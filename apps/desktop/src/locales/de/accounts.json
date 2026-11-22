@@ -187,5 +187,7 @@
   "Delete your account?": "Dein Konto löschen?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Alles in deinem Konto wird auf unserem Server gelöscht, für jeden PC. Dieser PC behält seine Bibliothek und läuft ohne Konto weiter.",
   "Type {{email}} to confirm": "Gib zur Bestätigung {{email}} ein",
-  "Your account is deleted": "Dein Konto wurde gelöscht"
+  "Your account is deleted": "Dein Konto wurde gelöscht",
+  "Games": "Spiele",
+  "Playtime": "Spielzeit"
 }

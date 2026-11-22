@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import type { AccountRecord } from "@playcounter/shared";
+import type { AccountCard, AccountRecord } from "@playcounter/shared";
 import { createBackupContents } from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
@@ -16,6 +16,7 @@ import { useAppStore } from "../store";
 import { getT } from "../i18n";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
+import { usePlayerCard } from "./playerCard";
 import { setAccountSession, useAccount } from "./session";
 import {
   createAccountSync,
@@ -39,6 +40,8 @@ const SAVE_PAUSE_MS = 2_000;
 const TICK_MS = 5 * 60_000;
 /** Coming back to the window asks at most this often. */
 const FOCUS_PAUSE_MS = 60_000;
+/** The card's numbers follow a change this long after it. */
+const CARD_PAUSE_MS = 5_000;
 /** After a reload: open the Account page (the account just replaced this
  *  PC's data). */
 const SHOW_AFTER_RELOAD = "playcounter:account:show";
@@ -86,7 +89,52 @@ function onSaved(payload: PersistedPayload) {
   }, SAVE_PAUSE_MS);
 }
 
+/**
+ * The numbers of the player's card as this PC's library shows them: every
+ * game, with tracked and imported playtime, the way My Games counts. Null
+ * until the library's list is built (playerCard.ts).
+ */
+function cardHere(): AccountCard | null {
+  const card = usePlayerCard.getState().card;
+  if (!card) return null;
+  return {
+    games: card.games,
+    playtimeSeconds: Math.round(card.playtimeSeconds),
+    sessions: useAppStore.getState().recentSessions.length,
+  };
+}
+
+/** The question before a sign-in changes anything, with the numbers of the
+ *  player's card for both sides where they are known. */
+export type JoinQuestionData = JoinStep & {
+  cards: { account: AccountCard | null; here: AccountCard | null };
+};
+
+let sentCard: string | null = null;
+let cardTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Tells the account the card's numbers when they changed. A PC that signs
+ *  in later sees them before it takes the library. */
+function sendCardSoon() {
+  if (!sync || cardTimer) return;
+  cardTimer = setTimeout(async () => {
+    cardTimer = undefined;
+    const card = cardHere();
+    const text = JSON.stringify(card);
+    if (!card || !sync || !token || text === sentCard) return;
+    try {
+      await server.updateCard(card);
+      sentCard = text;
+    } catch {
+      // Sent with the next change.
+    }
+  }, CARD_PAUSE_MS);
+}
+// Without a sign-in this does nothing.
+usePlayerCard.subscribe(sendCardSoon);
+
 function listen() {
+  sendCardSoon();
   listenToSaves(onSaved);
   window.addEventListener("focus", onFocus);
   tick ??= setInterval(() => void runSync({}), TICK_MS);
@@ -100,6 +148,9 @@ function stopListening() {
   clearInterval(tick);
   tick = undefined;
   latest = null;
+  clearTimeout(cardTimer);
+  cardTimer = undefined;
+  sentCard = null;
 }
 
 /** Ends the sign-in on this PC. The saved data stays as it is. */
@@ -161,6 +212,8 @@ export async function refreshAccount() {
       deviceName: account.device.name,
     });
     useAccount.setState({ devices: account.devices });
+    if (account.account.card) sentCard ??= JSON.stringify(account.account.card);
+    sendCardSoon();
   } catch {
     // The page shows what it knew; the sync reports a lost sign-in itself.
   }
@@ -223,17 +276,23 @@ function loadTaken(saved: Saved) {
  * backup file. A no changes nothing.
  */
 export async function takeAccountLibrary(
-  confirm: (step: JoinStep) => Promise<boolean>,
+  confirm: (question: JoinQuestionData) => Promise<boolean>,
 ): Promise<"reloading" | "cancelled" | "failed"> {
   const running = sync;
   if (!running || !token) return "failed";
   let joined;
   try {
+    const account = (await server.account()).account;
     joined = await running.join(currentSaved(), {
       foundHere: (exeName) => Boolean(readWatchFolders().pending[exeName]),
       // An account that turned out empty has nothing to take.
       confirm: (step) =>
-        step.kind === "replace" ? confirm(step) : Promise.resolve(false),
+        step.kind === "replace"
+          ? confirm({
+              ...step,
+              cards: { account: account.card, here: cardHere() },
+            })
+          : Promise.resolve(false),
     });
   } catch {
     return "failed";
@@ -277,7 +336,7 @@ export type SignInOutcome =
 export async function signInWithCode(
   email: string,
   code: string,
-  confirm: (step: JoinStep) => Promise<boolean>,
+  confirm: (question: JoinQuestionData) => Promise<boolean>,
 ): Promise<SignInOutcome> {
   appVersion = await getVersion().catch(() => appVersion);
   const state = useAppStore.getState();
@@ -311,7 +370,11 @@ export async function signInWithCode(
   try {
     joined = await joining.join(currentSaved(), {
       foundHere: (exeName) => Boolean(readWatchFolders().pending[exeName]),
-      confirm,
+      confirm: (step) =>
+        confirm({
+          ...step,
+          cards: { account: signIn.account.card, here: cardHere() },
+        }),
       onProgress: (done, total) =>
         useAccount.setState({ upload: { done, total } }),
     });

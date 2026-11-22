@@ -187,5 +187,7 @@
   "Delete your account?": "Удалить аккаунт?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Всё содержимое аккаунта будет удалено с нашего сервера, для каждого ПК. Этот ПК сохранит библиотеку и продолжит работать без аккаунта.",
   "Type {{email}} to confirm": "Введите {{email}} для подтверждения",
-  "Your account is deleted": "Аккаунт удалён"
+  "Your account is deleted": "Аккаунт удалён",
+  "Games": "Игры",
+  "Playtime": "Время в игре"
 }

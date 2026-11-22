@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../../account/api";
 import { requestSignInCode, signInWithCode } from "../../account/runtime";
 import { useAccount } from "../../account/session";
-import type { JoinStep } from "../../account/sync";
+import type { JoinQuestionData } from "../../account/runtime";
 import { appLocale, getT } from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
@@ -19,7 +19,11 @@ const t = getT("accounts");
 type Step =
   | { kind: "email" }
   | { kind: "code" }
-  | { kind: "ask"; question: JoinStep; answer: (yes: boolean) => void }
+  | {
+      kind: "ask";
+      question: JoinQuestionData;
+      answer: (yes: boolean) => void;
+    }
   /** Moving the library, or loading the account's. */
   | { kind: "working"; replacing: boolean };
 

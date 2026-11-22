@@ -241,6 +241,27 @@ describe("the player's name and the account's PCs", () => {
     expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
   });
 
+  it("sends the numbers of the player's card", async () => {
+    const card = { games: 251, playtimeSeconds: 4_622_400, sessions: 3_912 };
+    const calls = answering(() => ({
+      status: 200,
+      body: {
+        id: "a1",
+        email: "phil@example.com",
+        displayName: null,
+        createdAt: "2026-11-22T10:00:00.000Z",
+        card,
+      },
+    }));
+    expect((await server().updateCard(card)).card).toEqual(card);
+    expect([calls[0].init.method, calls[0].url]).toEqual([
+      "PATCH",
+      "https://api.example.test/api/account",
+    ]);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ card });
+    expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
+  });
+
   it("removes a PC by its id", async () => {
     const calls = answering(() => ({ status: 204 }));
     await server().removeDevice("d2");

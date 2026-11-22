@@ -1,5 +1,6 @@
 import {
   ACCOUNT_APP_VERSION_HEADER,
+  type AccountCard,
   type AccountProfile,
   type AccountRecordChange,
   type AccountRecordsPushResponse,
@@ -107,6 +108,12 @@ export function accountServer(connection: AccountConnection) {
     rename: (displayName: string | null) =>
       call<AccountProfile>("PATCH", "/api/account", {
         body: { displayName },
+        signedIn: true,
+      }),
+    /** The numbers on the player's card, as this PC's library shows them. */
+    updateCard: (card: AccountCard) =>
+      call<AccountProfile>("PATCH", "/api/account", {
+        body: { card },
         signedIn: true,
       }),
     /** Ends another PC's sign-in and takes it off the account's list. */

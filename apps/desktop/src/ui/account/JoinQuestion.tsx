@@ -1,7 +1,9 @@
 import { Cloud, CloudUpload, HardDrive, Laptop } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { JoinStep, LibrarySummary } from "../../account/sync";
+import type { AccountCard } from "@playcounter/shared";
+import type { JoinQuestionData } from "../../account/runtime";
+import type { LibrarySummary } from "../../account/sync";
 import { appLocale, getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
@@ -35,33 +37,60 @@ function Box({
   );
 }
 
-function Counted({ summary }: { summary: LibrarySummary }) {
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <li className="flex justify-between gap-3">
+      {label}
+      <b className="font-semibold text-text">{value}</b>
+    </li>
+  );
+}
+
+/**
+ * How much a library holds. `card`: games and playtime as My Games shows
+ * them, launcher imports included. Without it (the library's list is not
+ * built, or no PC has sent the account's numbers yet) only what the records
+ * themselves say: the tracked sessions.
+ */
+function Counted({
+  card,
+  summary,
+}: {
+  card: AccountCard | null;
+  summary: LibrarySummary;
+}) {
   const showDays = useAppStore((state) => state.settings.showDurationDays);
+  const count = (value: number) => value.toLocaleString(appLocale());
+  if (card) {
+    return (
+      <>
+        <Row label={t("Games")} value={count(card.games)} />
+        <Row
+          label={t("Playtime")}
+          value={formatDuration(card.playtimeSeconds, showDays)}
+        />
+        <Row label={commonT("Sessions")} value={count(card.sessions)} />
+      </>
+    );
+  }
   return (
     <>
-      <li className="flex justify-between gap-3">
-        {commonT("Sessions")}
-        <b className="font-semibold text-text">
-          {summary.sessions.toLocaleString(appLocale())}
-        </b>
-      </li>
-      <li className="flex justify-between gap-3">
-        {t("Tracked time")}
-        <b className="font-semibold text-text">
-          {formatDuration(summary.trackedSeconds, showDays)}
-        </b>
-      </li>
+      <Row label={commonT("Sessions")} value={count(summary.sessions)} />
+      <Row
+        label={t("Tracked time")}
+        value={formatDuration(summary.trackedSeconds, showDays)}
+      />
     </>
   );
 }
 
-export function joinQuestionTitle(step: JoinStep) {
+export function joinQuestionTitle(step: JoinQuestionData) {
   return step.kind === "move"
     ? t("Your library moves into your account")
     : t("This account already has a library");
 }
 
-export function joinQuestionLead(step: JoinStep) {
+export function joinQuestionLead(step: JoinQuestionData) {
   return step.kind === "move"
     ? t("Your account is new and empty. This PC's library becomes its library.")
     : t(
@@ -70,13 +99,13 @@ export function joinQuestionLead(step: JoinStep) {
 }
 
 /** What the player is shown before a sign-in changes anything. */
-export function JoinQuestion({ step }: { step: JoinStep }) {
+export function JoinQuestion({ step }: { step: JoinQuestionData }) {
   if (step.kind === "move") {
     return (
       <div className="grid gap-3 sm:grid-cols-2">
         <Box icon={CloudUpload} title={t("Goes to your account")} accent>
-          <Counted summary={step.here} />
-          <li>{t("Games with their hours")}</li>
+          <Counted card={step.cards.here} summary={step.here} />
+          {step.cards.here ? null : <li>{t("Games with their hours")}</li>}
           <li>{t("Tiers, status, notes and shelves")}</li>
           <li>{t("Milestones and most settings")}</li>
         </Box>
@@ -93,10 +122,10 @@ export function JoinQuestion({ step }: { step: JoinStep }) {
     <div className="grid gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Box icon={Cloud} title={t("In your account")} accent>
-          <Counted summary={step.account} />
+          <Counted card={step.cards.account} summary={step.account} />
         </Box>
         <Box icon={Laptop} title={t("On this PC")}>
-          <Counted summary={step.here} />
+          <Counted card={step.cards.here} summary={step.here} />
           <li>{t("Saved to a backup file first")}</li>
         </Box>
       </div>

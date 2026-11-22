@@ -1,4 +1,5 @@
 import type {
+  AccountCard,
   AccountRecord,
   AccountRecordChange,
   AccountRecordsPushResponse,
@@ -31,6 +32,8 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
   let minAppVersion: string | null = null;
   const server = {
     records,
+    /** The numbers of the player's card, once a PC has sent them. */
+    card: null as AccountCard | null,
     get version() {
       return version;
     },
@@ -87,6 +90,7 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
               email: "phil@example.com",
               displayName: null,
               createdAt: "2026-11-22T10:00:00.000Z",
+              card: server.card,
             },
             device: {
               id: pc,

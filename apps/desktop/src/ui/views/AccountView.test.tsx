@@ -30,7 +30,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import { publishPlayerCard } from "../../account/playerCard";
 import { setAccountSession, useAccount } from "../../account/session";
-import type { JoinStep } from "../../account/sync";
+import type { JoinQuestionData } from "../../account/runtime";
 import { useAppStore } from "../../store";
 import { AccountSidebarRow } from "../account/AccountSidebarRow";
 import AccountView from "./AccountView";
@@ -134,11 +134,17 @@ describe("without an account", () => {
       async (
         _email: string,
         _code: string,
-        confirm: (step: JoinStep) => Promise<boolean>,
+        confirm: (question: JoinQuestionData) => Promise<boolean>,
       ) => {
+        // Most of this library came from launcher imports: 5 sessions were
+        // tracked here, My Games shows 251 games and 1,284 hours.
         answer = confirm({
           kind: "move",
-          here: { sessions: 3912, trackedSeconds: 1284 * 3600 },
+          here: { sessions: 5, trackedSeconds: 2 * 3600 },
+          cards: {
+            account: null,
+            here: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
+          },
         });
         return (await answer)
           ? { kind: "signed-in", status: { state: "synced", at: 0 } }
@@ -170,7 +176,11 @@ describe("without an account", () => {
       expect.any(Function),
     );
     expect(text()).toContain("Your library moves into your account");
-    expect(text()).toContain("3,912");
+    // Games and playtime as My Games shows them, not the tracked 2 hours.
+    expect(text()).toContain("Games251");
+    expect(text()).toContain("Playtime1284h 0m");
+    expect(text()).toContain("Sessions5");
+    expect(text()).not.toContain("Tracked time");
     expect(text()).toContain("Folders and launch files");
 
     await click("Move my library");
@@ -179,6 +189,83 @@ describe("without an account", () => {
       title: "Your library is in your account",
     });
     expect(text()).not.toContain("Your library moves into your account");
+  });
+
+  it("shows both libraries by their games and playtime before the account replaces this PC's", async () => {
+    runtime.requestSignInCode.mockResolvedValue(null);
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<boolean>,
+      ) => {
+        await confirm({
+          kind: "replace",
+          account: { sessions: 5, trackedSeconds: 2 * 3600 },
+          here: { sessions: 1, trackedSeconds: 1800 },
+          cards: {
+            account: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
+            here: { games: 3, playtimeSeconds: 96 * 3600, sessions: 1 },
+          },
+        });
+        return { kind: "cancelled" };
+      },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+    expect(text()).toContain("This account already has a library");
+    expect(text()).toContain("Games251");
+    expect(text()).toContain("Playtime1284h 0m");
+    expect(text()).toContain("Games3");
+    expect(text()).toContain("Playtime96h 0m");
+    expect(text()).toContain("Saved to a backup file first");
+  });
+
+  it("falls back to the tracked sessions for an account whose numbers no PC has sent yet", async () => {
+    runtime.requestSignInCode.mockResolvedValue(null);
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<boolean>,
+      ) => {
+        await confirm({
+          kind: "replace",
+          account: { sessions: 5, trackedSeconds: 2 * 3600 },
+          here: { sessions: 1, trackedSeconds: 1800 },
+          cards: {
+            account: null,
+            here: { games: 3, playtimeSeconds: 96 * 3600, sessions: 1 },
+          },
+        });
+        return { kind: "cancelled" };
+      },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+    expect(text()).toContain("Sessions5");
+    expect(text()).toContain("Tracked time2h 0m");
+    expect(text()).toContain("Games3");
   });
 
   it("says when a code is wrong, and lets the player try again", async () => {

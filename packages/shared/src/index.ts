@@ -945,11 +945,28 @@ export interface AccountSignInFinishPayload {
   deviceName: string;
 }
 
+/** The numbers on the player's card, as the player's library shows them. */
+export interface AccountCard {
+  games: number;
+  /** Tracked and imported playtime together. */
+  playtimeSeconds: number;
+  sessions: number;
+}
+
 export interface AccountProfile {
   id: string;
   email: string;
   displayName: string | null;
   createdAt: string;
+  /** Sent by a PC of the account; null until one has. */
+  card: AccountCard | null;
+}
+
+/** What `PATCH /api/account` takes: the name, the numbers, or both. */
+export interface AccountProfileUpdate {
+  /** Null takes the name away. */
+  displayName?: string | null;
+  card?: AccountCard;
 }
 
 export interface AccountDevice {

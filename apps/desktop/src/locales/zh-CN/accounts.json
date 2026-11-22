@@ -187,5 +187,7 @@
   "Delete your account?": "删除你的账户？",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "账户中的所有内容都会从我们的服务器上删除，对每台电脑都是如此。这台电脑会保留游戏库，并在没有账户的情况下继续工作。",
   "Type {{email}} to confirm": "输入 {{email}} 以确认",
-  "Your account is deleted": "你的账户已删除"
+  "Your account is deleted": "你的账户已删除",
+  "Games": "游戏",
+  "Playtime": "游戏时长"
 }

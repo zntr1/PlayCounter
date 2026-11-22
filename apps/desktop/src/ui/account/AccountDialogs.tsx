@@ -7,9 +7,9 @@ import {
   renameAccount,
   signOutOfAccount,
   takeAccountLibrary,
+  type JoinQuestionData,
 } from "../../account/runtime";
 import { useAccount } from "../../account/session";
-import type { JoinStep } from "../../account/sync";
 import { getT } from "../../i18n";
 import { resetLocalData } from "../../resetLocalData";
 import { useAppStore } from "../../store";
@@ -353,7 +353,7 @@ export function NameDialog({ onClose }: { onClose: () => void }) {
  */
 export function UseAccountLibraryDialog({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState<{
-    step: JoinStep;
+    step: JoinQuestionData;
     answer: (yes: boolean) => void;
   } | null>(null);
   const [started, setStarted] = useState(false);

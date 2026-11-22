@@ -187,5 +187,7 @@
   "Delete your account?": "Delete your account?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
   "Type {{email}} to confirm": "Type {{email}} to confirm",
-  "Your account is deleted": "Your account is deleted"
+  "Your account is deleted": "Your account is deleted",
+  "Games": "Games",
+  "Playtime": "Playtime"
 }
