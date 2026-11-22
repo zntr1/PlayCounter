@@ -448,14 +448,169 @@ export function savedFromRecords(
   Object.assign(saved, folded);
 
   if (Array.isArray(saved.awardedMilestones)) {
-    saved.awardedMilestoneIds = [
-      ...new Set(
-        entries(saved.awardedMilestones).flatMap((milestone) => [
-          milestone.id,
-          ...(Array.isArray(milestone.aliasIds) ? milestone.aliasIds : []),
-        ]),
-      ),
-    ].filter((id) => typeof id === "string");
+    saved.awardedMilestoneIds = milestoneIds(saved.awardedMilestones);
   }
   return saved;
+}
+
+/** The ids the saved milestones are known by (DERIVED_FIELDS). */
+function milestoneIds(milestones: unknown) {
+  return [
+    ...new Set(
+      entries(milestones).flatMap((milestone) => [
+        milestone.id,
+        ...(Array.isArray(milestone.aliasIds) ? milestone.aliasIds : []),
+      ]),
+    ),
+  ].filter((id) => typeof id === "string");
+}
+
+/** A record as another PC left it: with its content, or deleted. */
+export type SavedChange =
+  | AccountRecordValue
+  | { kind: string; key: string; deleted: true };
+
+const LIST_OF_KIND = new Map(
+  Object.entries(ENTRY_LISTS).map(([field, list]) => [
+    list.kind,
+    { field, list },
+  ]),
+);
+const MAP_OF_KIND = new Map(
+  Object.entries(ENTRY_MAPS).map(([field, map]) => [map.kind, { field, map }]),
+);
+
+/**
+ * `saved` with single records of the account put in, for a PC that hears of
+ * another PC's changes while it runs. Only the entries named change; every
+ * other entry stays the object it was, and so does what only this PC knows
+ * (as in savedFromRecords). The same saved data comes back when nothing in
+ * it changes.
+ *
+ * Totals another PC folded are not taken this way: they arrive when a PC
+ * takes the whole account (savedFromRecords).
+ */
+export function applyRecordsToSaved(
+  saved: Record<string, unknown>,
+  changes: Iterable<SavedChange>,
+  options: { foundHere?: (exeName: string) => boolean } = {},
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...saved };
+  let changed = false;
+
+  /** A list being changed: its entries, and where each key is. */
+  type OpenList = { items: unknown[]; at: Map<string, number> };
+  const lists = new Map<string, OpenList>();
+  const openList = (field: string, list: EntryList) => {
+    let open = lists.get(field);
+    if (!open) {
+      const items = Array.isArray(saved[field]) ? [...saved[field]] : [];
+      const at = new Map<string, number>();
+      items.forEach((entry, index) => {
+        const key = isEntry(entry) ? list.key(entry) : null;
+        if (key !== null) at.set(key, index);
+      });
+      lists.set(field, (open = { items, at }));
+    }
+    return open;
+  };
+  const REMOVED = Symbol("removed");
+
+  const objects = new Map<string, Entry>();
+  const openObject = (field: string) => {
+    let open = objects.get(field);
+    if (!open) {
+      const value = saved[field];
+      objects.set(field, (open = isEntry(value) ? { ...value } : {}));
+    }
+    return open;
+  };
+
+  for (const change of changes) {
+    const { kind, key } = change;
+    const content = "deleted" in change ? undefined : change.content;
+
+    const inList = LIST_OF_KIND.get(kind);
+    if (inList) {
+      const { field, list } = inList;
+      const open = openList(field, list);
+      const index = open.at.get(key);
+      const here =
+        index === undefined ? undefined : (open.items[index] as Entry);
+      if (here && field === "exeCache" && isIgnored(here)) continue;
+      if (content === undefined) {
+        if (index === undefined) continue;
+        open.items[index] = REMOVED;
+        open.at.delete(key);
+      } else if (!isEntry(content)) {
+        continue;
+      } else if (index !== undefined && here) {
+        open.items[index] = { ...content, ...only(here, list.local) };
+      } else {
+        const entry = { ...content, ...list.whenNew?.(content) };
+        if (
+          field === "exeCache" &&
+          entry.state === "unmatched" &&
+          !options.foundHere?.(String(entry.exeName).toLowerCase())
+        ) {
+          entry.fromBackup = true;
+        }
+        open.at.set(key, open.items.push(entry) - 1);
+      }
+      changed = true;
+      continue;
+    }
+
+    const inMap = MAP_OF_KIND.get(kind);
+    if (inMap) {
+      const { field, map } = inMap;
+      const open = openObject(field);
+      const here = open[key];
+      if (isFileOnThisPc(here)) continue;
+      if (content === undefined) {
+        if (!(key in open)) continue;
+        delete open[key];
+      } else {
+        open[key] =
+          isEntry(here) && isEntry(content)
+            ? { ...content, ...only(here, map.local) }
+            : content;
+      }
+      changed = true;
+      continue;
+    }
+
+    if (kind === "setting") {
+      if (PC_SETTINGS.has(key)) continue;
+      const open = openObject("settings");
+      if (content === undefined) {
+        if (!(key in open)) continue;
+        delete open[key];
+      } else {
+        open[key] = content;
+      }
+      changed = true;
+      continue;
+    }
+
+    if (kind === "value" && VALUE_FIELDS.includes(key)) {
+      if (content === undefined) {
+        if (!(key in next)) continue;
+        delete next[key];
+      } else {
+        next[key] = content;
+      }
+      changed = true;
+    }
+  }
+
+  if (!changed) return saved;
+  for (const [field, open] of lists) {
+    next[field] = open.items.filter((entry) => entry !== REMOVED);
+  }
+  for (const [field, open] of objects) next[field] = open;
+  if (lists.has("awardedMilestones")) {
+    next.awardedMilestoneIds = milestoneIds(next.awardedMilestones);
+  }
+  return next;
 }

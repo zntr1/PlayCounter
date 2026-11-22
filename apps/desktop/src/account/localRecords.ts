@@ -4,7 +4,8 @@ import { eachSavedRecord, recordId } from "./records";
 
 type Remembered = { hash: string; at?: number };
 
-function sessionStart(kind: string, content: unknown) {
+/** A session's start in milliseconds; undefined for any other record. */
+export function sessionStart(kind: string, content: unknown) {
   if (kind !== "session" || typeof content !== "object" || content === null) {
     return undefined;
   }

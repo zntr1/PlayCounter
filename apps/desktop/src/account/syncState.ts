@@ -5,6 +5,11 @@ import type { Confirmed } from "./changes";
    what makes "only changes travel" survive a restart: a change that could
    not be sent is the difference between this and the saved data.
 
+   And the account's content of each record, as this PC last saw it. When
+   this PC and another both changed a record, it tells which fields this PC
+   changed (merge.ts). Read only then, record by record: it is about as
+   large as the account and is never held in memory as a whole.
+
    IndexedDB, not localStorage: every write to localStorage is handed to the
    live timer's and the popups' windows as a storage event with the old and
    the new value (persistence.ts, LIVE_STORAGE_KEY). */
@@ -17,11 +22,15 @@ export type SyncState = {
 
 export interface SyncStateStore {
   load(): Promise<SyncState>;
-  /** Writes the records that changed (null removes one) and the cursor. */
+  /** Writes the records that changed (null removes one), the cursor, and
+   *  the account's content of records (null forgets one). */
   save(
     changed: ReadonlyMap<string, Confirmed | null>,
     cursor: number,
+    contents?: ReadonlyMap<string, unknown | null>,
   ): Promise<void>;
+  /** The account's content of these records, as this PC last saw it. */
+  contents(ids: readonly string[]): Promise<Map<string, unknown>>;
   /** Forgets everything, as after a sign-out. */
   clear(): Promise<void>;
 }
@@ -30,28 +39,45 @@ export interface SyncStateStore {
 export function memorySyncState(): SyncStateStore {
   let cursor = 0;
   const records = new Map<string, Confirmed>();
+  // As text, the way a database keeps a copy.
+  const contents = new Map<string, string>();
   return {
     async load() {
       return { cursor, records: new Map(records) };
     },
-    async save(changed, nextCursor) {
+    async save(changed, nextCursor, changedContents) {
       for (const [id, value] of changed) {
         if (value === null) records.delete(id);
         else records.set(id, { ...value });
       }
+      for (const [id, content] of changedContents ?? []) {
+        if (content === null || content === undefined) contents.delete(id);
+        else contents.set(id, JSON.stringify(content));
+      }
       cursor = nextCursor;
+    },
+    async contents(ids) {
+      const found = new Map<string, unknown>();
+      for (const id of ids) {
+        const text = contents.get(id);
+        if (text !== undefined) found.set(id, JSON.parse(text));
+      }
+      return found;
     },
     async clear() {
       records.clear();
+      contents.clear();
       cursor = 0;
     },
   };
 }
 
 const DATABASE = "playcounter-account";
-const VERSION = 1;
+const VERSION = 2;
 const RECORDS = "records";
 const META = "meta";
+/** Since version 2. */
+const CONTENTS = "contents";
 const CURSOR = "cursor";
 
 function done(transaction: IDBTransaction) {
@@ -69,8 +95,10 @@ export function indexedDbSyncState(): SyncStateStore {
     (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DATABASE, VERSION);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(RECORDS);
-        request.result.createObjectStore(META);
+        const existing = request.result.objectStoreNames;
+        for (const name of [RECORDS, META, CONTENTS]) {
+          if (!existing.contains(name)) request.result.createObjectStore(name);
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -97,9 +125,9 @@ export function indexedDbSyncState(): SyncStateStore {
       await done(transaction);
       return state;
     },
-    async save(changed, nextCursor) {
+    async save(changed, nextCursor, changedContents) {
       const transaction = (await database()).transaction(
-        [RECORDS, META],
+        [RECORDS, META, CONTENTS],
         "readwrite",
       );
       const records = transaction.objectStore(RECORDS);
@@ -107,16 +135,36 @@ export function indexedDbSyncState(): SyncStateStore {
         if (value === null) records.delete(id);
         else records.put(value, id);
       }
+      const contents = transaction.objectStore(CONTENTS);
+      for (const [id, content] of changedContents ?? []) {
+        if (content === null || content === undefined) contents.delete(id);
+        else contents.put(content, id);
+      }
       transaction.objectStore(META).put(nextCursor, CURSOR);
       await done(transaction);
     },
+    async contents(ids) {
+      const found = new Map<string, unknown>();
+      if (ids.length === 0) return found;
+      const transaction = (await database()).transaction(CONTENTS, "readonly");
+      const contents = transaction.objectStore(CONTENTS);
+      for (const id of ids) {
+        const request = contents.get(id);
+        request.onsuccess = () => {
+          if (request.result !== undefined) found.set(id, request.result);
+        };
+      }
+      await done(transaction);
+      return found;
+    },
     async clear() {
       const transaction = (await database()).transaction(
-        [RECORDS, META],
+        [RECORDS, META, CONTENTS],
         "readwrite",
       );
       transaction.objectStore(RECORDS).clear();
       transaction.objectStore(META).clear();
+      transaction.objectStore(CONTENTS).clear();
       await done(transaction);
     },
   };

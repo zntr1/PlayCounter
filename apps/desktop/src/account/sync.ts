@@ -13,8 +13,10 @@ import {
   planChanges,
   type Confirmed,
 } from "./changes";
+import { takeIncoming } from "./incoming";
 import { createLocalRecordReader } from "./localRecords";
 import {
+  applyRecordsToSaved,
   isKnownRecord,
   recordId,
   recordsFromSaved,
@@ -31,8 +33,9 @@ import type { SyncStateStore } from "./syncState";
    (syncState.ts), worked out again on every run. A change that could not be
    sent is simply still a difference the next time.
 
-   Not built yet: taking another PC's changes while the app runs. Until then
-   a record another PC changed is marked "behind" and left alone. */
+   What another PC changed goes into the running app (incoming.ts), when the
+   run is given one. Without one, or when the app cannot load it, the record
+   is marked "behind" and left alone. */
 
 export type SyncStatus =
   | { state: "synced"; at: number }
@@ -71,6 +74,18 @@ export type LibrarySummary = {
   trackedSeconds: number;
 };
 
+/** The app while it runs, for taking what other PCs changed. */
+export type RunningApp = {
+  /** Resolves when the app can be given new saved data. */
+  ready?: () => Promise<void>;
+  /** The saved data as the app holds it at this moment. */
+  saved: () => Record<string, unknown>;
+  /** Loads saved data into the running app. Throws when it cannot. */
+  load: (saved: Record<string, unknown>) => void;
+  /** Whether a file was already found on this PC (records.ts). */
+  foundHere?: (exeName: string) => boolean;
+};
+
 /** What the player is asked before a sign-in changes anything. */
 export type JoinStep =
   /** The account is empty: this PC's library would move in. */
@@ -105,6 +120,9 @@ function summarize(
 
 /** Other PCs' changes are asked for at most this often, unless told to. */
 const PULL_PAUSE_MS = 5 * 60_000;
+/** Send, take what changed elsewhere, send what this PC kept of its own in
+ *  a record both changed. More than that waits for the next run. */
+const ROUNDS = 3;
 /** The server takes 500 changes and 2 MB a request. Sizes are counted in
  *  characters here, and a character can be three bytes. */
 const BATCH = { maxChanges: 500, maxBytes: 600_000 };
@@ -149,6 +167,8 @@ export function createAccountSync(deps: {
   let loaded = false;
   /** Changes to `confirmed` not yet written to the store. */
   const unsaved = new Map<string, Confirmed | null>();
+  /** The account's content of records, not yet written to the store. */
+  const unsavedContents = new Map<string, unknown | null>();
   // The first run after a start asks for changes.
   let lastPullAt = -Infinity;
   /** One run at a time. */
@@ -160,10 +180,18 @@ export function createAccountSync(deps: {
   };
 
   async function persist() {
-    if (unsaved.size === 0 && cursor === savedCursor) return;
+    if (
+      unsaved.size === 0 &&
+      unsavedContents.size === 0 &&
+      cursor === savedCursor
+    ) {
+      return;
+    }
     const changed = new Map(unsaved);
     unsaved.clear();
-    await deps.store.save(changed, cursor);
+    const contents = new Map(unsavedContents);
+    unsavedContents.clear();
+    await deps.store.save(changed, cursor, contents);
     savedCursor = cursor;
   }
 
@@ -173,87 +201,233 @@ export function createAccountSync(deps: {
     cursor = state.cursor;
     savedCursor = cursor;
     unsaved.clear();
+    unsavedContents.clear();
     loaded = true;
   }
 
-  /** Marks what other PCs changed since this PC last asked. */
-  async function askForChanges() {
+  /** Asks for what other PCs changed since this PC last asked. Gives each
+   *  record to `newer`, and says how far the account's changes were read. */
+  async function askForChanges(newer: (record: AccountRecord) => void) {
+    let reached = cursor;
     for (;;) {
-      const page = await deps.api.pull(cursor);
-      for (const record of page.records) {
-        const id = recordId(record.kind, record.key);
-        const known = confirmed.get(id);
-        // This PC's own change, on its way back.
-        if (known && known.version >= record.version) continue;
-        note(id, {
-          version: known?.version ?? 0,
-          hash: known?.hash ?? "",
-          here: known?.here ?? false,
-          ...(known?.at === undefined ? {} : { at: known.at }),
-          ...(known?.gone ? { gone: true as const } : {}),
-          behind: true,
-        });
-      }
+      const page = await deps.api.pull(reached);
+      for (const record of page.records) newer(record);
       const last = page.records.at(-1);
-      if (last) cursor = Math.max(cursor, last.version);
-      if (!page.hasMore || !last) return;
+      if (last) reached = Math.max(reached, last.version);
+      if (!page.hasMore || !last) return reached;
     }
+  }
+
+  /** Marks records the account has newer: left alone here, not sent. */
+  function markBehind(records: Iterable<AccountRecord>) {
+    for (const record of records) {
+      const id = recordId(record.kind, record.key);
+      const known = confirmed.get(id);
+      // This PC's own change, on its way back.
+      if (known && !known.behind && known.version >= record.version) continue;
+      note(id, {
+        version: known?.version ?? 0,
+        hash: known?.hash ?? "",
+        here: known?.here ?? false,
+        ...(known?.at === undefined ? {} : { at: known.at }),
+        ...(known?.gone ? { gone: true as const } : {}),
+        behind: true,
+      });
+    }
+  }
+
+  /**
+   * Puts other PCs' changes into the running app (incoming.ts). False when
+   * the app could not load them: nothing changed then.
+   */
+  async function take(app: RunningApp, incoming: Map<string, AccountRecord>) {
+    // Records this PC marked and the account did not send again: an app
+    // this PC stopped ignoring, say. The account's content is remembered.
+    const marked: string[] = [];
+    for (const [id, known] of confirmed) {
+      if (known.behind && !incoming.has(id)) marked.push(id);
+    }
+    await persist();
+    const contents = await deps.store.contents([...incoming.keys(), ...marked]);
+    await app.ready?.();
+
+    // From here on nothing waits: the app cannot change in between.
+    const fresh = app.saved();
+    const { records: local, heldBack } = read(fresh, { folded: false });
+    const plan = planChanges({ local, heldBack, confirmed, sessionLimit });
+    if (plan.suspicious) return false;
+    for (const [id, value] of plan.settle) note(id, value);
+
+    const records = [...incoming.values()];
+    for (const id of marked) {
+      const known = confirmed.get(id);
+      const content = contents.get(id);
+      if (!known?.behind || content === undefined) continue;
+      const space = id.indexOf(" ");
+      records.push({
+        kind: id.slice(0, space),
+        key: id.slice(space + 1),
+        version: known.version,
+        deleted: false,
+        content,
+      });
+    }
+    const taken = takeIncoming({
+      incoming: records,
+      local,
+      heldBack,
+      confirmed,
+      contents,
+    });
+    const next = applyRecordsToSaved(fresh, taken.apply, {
+      foundHere: app.foundHere,
+    });
+    if (next !== fresh) {
+      try {
+        app.load(next);
+      } catch {
+        return false;
+      }
+    }
+    const loaded =
+      taken.loaded.size > 0
+        ? read(app.saved(), { folded: false }).records
+        : undefined;
+    for (const [id, value] of taken.confirmed) {
+      if (!taken.loaded.has(id)) {
+        note(id, value);
+        continue;
+      }
+      const held = loaded?.get(id);
+      note(
+        id,
+        held
+          ? {
+              version: value.version,
+              hash: held.hash,
+              here: true,
+              ...(held.at === undefined ? {} : { at: held.at }),
+            }
+          : // The app did not keep it. That is this PC's matter.
+            { version: value.version, hash: "", here: false },
+      );
+    }
+    for (const [id, content] of taken.contents)
+      unsavedContents.set(id, content);
+    return true;
   }
 
   async function runOnce(
     saved: Record<string, unknown>,
     options: {
       pull?: boolean;
+      app?: RunningApp;
       onProgress?: (done: number, total: number) => void;
     },
   ): Promise<RunResult> {
     if (!loaded) await load();
+    const app = options.app;
     let sent = 0;
-    const { records, heldBack } = read(saved, {
-      // Nothing of this PC is in the account yet: its first upload.
-      folded: confirmed.size === 0,
-    });
-    const plan = planChanges({
-      local: records,
-      heldBack,
-      confirmed,
-      sessionLimit,
-    });
-    for (const [id, value] of plan.settle) note(id, value);
-    if (plan.suspicious) {
-      await persist();
-      return { sent, status: { state: "stopped", reason: "data-missing" } };
+    let pull = options.pull ?? now() - lastPullAt >= PULL_PAUSE_MS;
+    if (app) {
+      // What was left behind is settled in this run, or marked again.
+      for (const [id, known] of confirmed) {
+        if (!known.behind) continue;
+        const { behind: _behind, ...rest } = known;
+        note(id, rest);
+        pull = true;
+      }
     }
-    // The folded totals first: if the upload breaks off after the first
-    // request, they are in, and they are never sent later.
-    const ordered = [...plan.changes].sort(
-      (left, right) =>
-        Number(right.change.kind === "folded") -
-        Number(left.change.kind === "folded"),
-    );
-    let answered = 0;
-    try {
-      for (const part of batches(ordered, BATCH)) {
-        const response = await deps.api.push(
-          part.map((planned) => planned.change),
-        );
-        sent += applyResults(confirmed, part, response.results).accepted;
-        answered += part.length;
-        options.onProgress?.(answered, ordered.length);
-        for (const planned of part) {
-          unsaved.set(planned.id, confirmed.get(planned.id) ?? null);
-        }
-        cursor = nextCursor(cursor, response.results);
-        // After every request: an upload that breaks off goes on from here.
+
+    let current = saved;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const { records, heldBack } = read(current, {
+        // Nothing of this PC is in the account yet: its first upload.
+        folded: confirmed.size === 0,
+      });
+      const plan = planChanges({
+        local: records,
+        heldBack,
+        confirmed,
+        sessionLimit,
+      });
+      for (const [id, value] of plan.settle) note(id, value);
+      if (plan.suspicious) {
         await persist();
+        return { sent, status: { state: "stopped", reason: "data-missing" } };
       }
-      if (options.pull ?? now() - lastPullAt >= PULL_PAUSE_MS) {
-        await askForChanges();
-        lastPullAt = now();
+      // The folded totals first: if the upload breaks off after the first
+      // request, they are in, and they are never sent later.
+      const ordered = [...plan.changes].sort(
+        (left, right) =>
+          Number(right.change.kind === "folded") -
+          Number(left.change.kind === "folded"),
+      );
+
+      /** The account's newest version of what changed elsewhere. */
+      const incoming = new Map<string, AccountRecord>();
+      const newer = (record: AccountRecord) => {
+        const id = recordId(record.kind, record.key);
+        const seen = incoming.get(id);
+        if (!seen || seen.version <= record.version) incoming.set(id, record);
+      };
+      let reached = cursor;
+      let answered = 0;
+      try {
+        for (const part of batches(ordered, BATCH)) {
+          const response = await deps.api.push(
+            part.map((planned) => planned.change),
+          );
+          sent += applyResults(confirmed, part, response.results).accepted;
+          answered += part.length;
+          options.onProgress?.(answered, ordered.length);
+          part.forEach((planned, index) => {
+            unsaved.set(planned.id, confirmed.get(planned.id) ?? null);
+            const result = response.results[index];
+            if (!result) return;
+            if ("conflict" in result) {
+              newer(result.conflict);
+            } else {
+              unsavedContents.set(
+                planned.id,
+                "deleted" in planned.change ? null : planned.change.content,
+              );
+            }
+          });
+          cursor = nextCursor(cursor, response.results);
+          // After every request: an upload that breaks off goes on from here.
+          await persist();
+        }
+        reached = cursor;
+        if (pull) {
+          reached = await askForChanges(newer);
+          lastPullAt = now();
+          pull = false;
+        }
+      } catch (error) {
+        await persist();
+        return { sent, status: failure(error) };
       }
-    } catch (error) {
+
+      if (!app) {
+        markBehind(incoming.values());
+        cursor = Math.max(cursor, reached);
+        break;
+      }
+      const marked = [...confirmed.values()].some((known) => known.behind);
+      if (incoming.size === 0 && !marked) {
+        cursor = Math.max(cursor, reached);
+        break;
+      }
+      if (!(await take(app, incoming))) {
+        // Asked for again the next time: this PC stays where it was.
+        markBehind(incoming.values());
+        break;
+      }
+      cursor = Math.max(cursor, reached);
       await persist();
-      return { sent, status: failure(error) };
+      // What this PC kept of its own in a record both changed is sent now.
+      current = app.saved();
     }
     await persist();
     // Not the ones of a kind this version does not know: it could never
@@ -344,6 +518,9 @@ export function createAccountSync(deps: {
     await deps.store.clear();
     await load();
     for (const [id, record] of newest) {
+      if (!record.deleted && isKnownRecord(record.kind, record.key)) {
+        unsavedContents.set(id, record.content);
+      }
       note(
         id,
         record.deleted
@@ -363,10 +540,13 @@ export function createAccountSync(deps: {
 
     /**
      * Sends what changed since the account last had it, and asks for what
-     * other PCs changed when that is due (`pull: true`: now).
+     * other PCs changed when that is due (`pull: true`: now). With `app`,
+     * what they changed goes into the running app.
      */
-    run: (saved: Record<string, unknown>, options: { pull?: boolean } = {}) =>
-      inTurn(() => runOnce(saved, options)),
+    run: (
+      saved: Record<string, unknown>,
+      options: { pull?: boolean; app?: RunningApp } = {},
+    ) => inTurn(() => runOnce(saved, options)),
 
     /**
      * For a PC that just signed in. An empty account takes this PC's

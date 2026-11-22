@@ -174,7 +174,9 @@ import {
   isPersistenceSuspended,
   persistAppState,
   readPersistedRecord,
+  restorePersistedText,
   STORAGE_KEY,
+  writePersistedRecord,
 } from "./persistence";
 import { startAccount } from "./account/runtime";
 import { sanitizePersistedShape } from "./persistedShape";
@@ -199,7 +201,7 @@ import {
   sanitizeGameCounters,
   withCounts,
 } from "./counters";
-import { normalizeAccentColor } from "./theme";
+import { applyTheme, normalizeAccentColor } from "./theme";
 import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
@@ -318,7 +320,13 @@ import type {
   KnownEmulator,
   RawEmulatorSignals,
 } from "./emulators/types";
-import { appLocale, formatNumericDate, getT } from "./i18n";
+import {
+  appLocale,
+  applyFormats,
+  applyLanguage,
+  formatNumericDate,
+  getT,
+} from "./i18n";
 
 const t = getT("tracker");
 
@@ -548,7 +556,10 @@ export async function initializeTracker() {
   // A PC with an account syncs what it just loaded; without one this does
   // nothing. Never after a failed load: that state is not the saved data.
   if (loaded) {
-    void startAccount().catch((error) =>
+    void startAccount({
+      ready: whenNoScanRuns,
+      load: loadSavedDataWhileRunning,
+    }).catch((error) =>
       logRuntime(`account sync could not start: ${formatError(error)}`),
     );
   }
@@ -1089,8 +1100,15 @@ function reconcileLibraryImportIdentifierSources(
   return changed;
 }
 
-export function hydrate() {
-  const hadPersistedStateOnStartup = localStorage.getItem(STORAGE_KEY) !== null;
+/**
+ * Puts the saved data into the app. `whileRunning`: the app already runs
+ * (loadSavedDataWhileRunning); what belongs to this run is kept then.
+ */
+export function hydrate(options: { whileRunning?: boolean } = {}) {
+  const running = options.whileRunning ? useAppStore.getState() : null;
+  const hadPersistedStateOnStartup = running
+    ? running.hadPersistedStateOnStartup
+    : localStorage.getItem(STORAGE_KEY) !== null;
   const persisted = readPersisted();
   let shouldPersistAchievementMigration =
     (!Array.isArray(persisted.awardedMilestones) &&
@@ -1105,7 +1123,10 @@ export function hydrate() {
       )) ||
     !Array.isArray(persisted.autoDetectedGameKeys);
   const loadedSettings = applyBuildApiEndpoint({
-    ...useAppStore.getState().settings,
+    // While running the app's own settings are no base: a setting that is
+    // gone from the saved data goes back to how PlayCounter starts.
+    ...(running ? useAppStore.getInitialState() : useAppStore.getState())
+      .settings,
     ...persisted.settings,
     accentColor: normalizeAccentColor(persisted.settings?.accentColor),
     ignoredEmulatorIds: [
@@ -1147,7 +1168,8 @@ export function hydrate() {
     exeCache.map((entry) => {
       const { runningSince: _runningSince, ...rest } = entry;
       const normalized = normalizeApprovedCommunityIdentifierSource(
-        inferSuggestionStatus(rest),
+        // While the app runs, an app that runs keeps its open window.
+        inferSuggestionStatus(running ? entry : rest),
       );
       return [entry.exeName.toLowerCase(), normalized] as const;
     }),
@@ -1571,12 +1593,17 @@ export function hydrate() {
   useAppStore.setState({
     installUuid: persisted.installUuid ?? null,
     // Presence cooldowns belong to this run, so every startup reports again.
-    installPresenceMarker: null,
+    installPresenceMarker: running ? running.installPresenceMarker : null,
     contributionOwnerUuid: persisted.contributionOwnerUuid ?? null,
     settings,
-    activeView: settings.startView === "games" ? "games" : "now",
-    // Open running windows were removed while constructing exeCacheMap above;
-    // runtime while the app was closed must never be credited.
+    activeView: running
+      ? running.activeView
+      : settings.startView === "games"
+        ? "games"
+        : "now",
+    // At a start, open running windows were removed while constructing
+    // exeCacheMap above; runtime while the app was closed must never be
+    // credited.
     exeCache: exeCacheMap,
     launchTargets,
     manualLaunchTargets,
@@ -1597,8 +1624,9 @@ export function hydrate() {
     personalShelves: persisted.personalShelves ?? [],
     archivedPlaythroughSeconds: hydratedArchive.archivedPlaythroughSeconds,
     archivedCounts: hydratedArchive.archivedCounts,
-    journalTarget: null,
-    activeSessions: hydratedActiveSessions,
+    journalTarget: running ? running.journalTarget : null,
+    // What runs now is what the app tracks, not what was last saved of it.
+    activeSessions: running ? running.activeSessions : hydratedActiveSessions,
     // Pickers saved before the cap held every database candidate.
     ambiguousMatches: (persisted.ambiguousMatches ?? []).map((match) =>
       Array.isArray(match.candidates) &&
@@ -1617,7 +1645,7 @@ export function hydrate() {
     knownEmulators,
     emulatorObservations: (persisted.emulatorObservations ?? []).map(
       (observation) => {
-        if (observation.kind !== "content") return observation;
+        if (running || observation.kind !== "content") return observation;
         const { runningSince: _runningSince, ...rest } = observation;
         return rest;
       },
@@ -1694,6 +1722,58 @@ export function hydrate() {
   ) {
     persist();
   }
+}
+
+/** Resolves once no process scan runs. */
+async function whenNoScanRuns() {
+  while (scanInFlight) await scanInFlight;
+}
+
+/**
+ * Loads saved data into the app while it runs: another PC of the account
+ * changed something (account/sync.ts). The loading is the one of a start, so
+ * the app ends where a restart would. What belongs to this run stays: the
+ * page, a running session, an open journal.
+ *
+ * Call it when no process scan runs (whenNoScanRuns): a scan that started
+ * before would write its older view of the files over what was loaded.
+ * Throws when the data cannot be loaded; the app and its saved data are as
+ * before then.
+ */
+export function loadSavedDataWhileRunning(saved: Record<string, unknown>) {
+  const before = useAppStore.getState().settings;
+  const previous = localStorage.getItem(STORAGE_KEY);
+  const incoming = (
+    typeof saved.settings === "object" && saved.settings !== null
+      ? saved.settings
+      : {}
+  ) as Partial<Settings>;
+  try {
+    writePersistedRecord(saved);
+    // Switch first, so whatever re-renders on the change reads the new
+    // language.
+    applyFormats(incoming.formatRegion, incoming.clockFormat);
+    applyLanguage(incoming.language);
+    hydrate({ whileRunning: true });
+  } catch (error) {
+    restorePersistedText(previous);
+    applyFormats(before.formatRegion, before.clockFormat);
+    applyLanguage(before.language);
+    throw error;
+  }
+  const settings = useAppStore.getState().settings as Settings &
+    Record<string, unknown>;
+  applyTheme(settings.theme, settings.accentColor);
+  const hotkeyChanged = Object.keys({ ...before, ...settings }).some(
+    (key) =>
+      key.endsWith("Hotkey") &&
+      settings[key] !== (before as Settings & Record<string, unknown>)[key],
+  );
+  if (hotkeyChanged) {
+    disposeHotkeys();
+    initializeHotkeys();
+  }
+  persist();
 }
 
 async function loadEmulatorPrivacyContext() {

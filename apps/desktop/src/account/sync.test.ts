@@ -734,3 +734,433 @@ describe("a PC that already syncs takes the account's library again", () => {
     });
   });
 });
+
+// docs/accounts-plan.md, "Step 2: another PC's changes arrive while the app
+// runs". The rules there, one by one.
+describe("another PC's changes arrive while the app runs", () => {
+  /** A PC whose app runs: what the app holds, and how it loads saved data. */
+  function running(
+    server: ReturnType<typeof fakeAccountServer>,
+    name: string,
+    options: { sessionLimit?: number } = {},
+  ) {
+    const machine = pc(server, name, options);
+    const app = {
+      saved: {} as Save,
+      /** How often the app was given new saved data. */
+      loads: 0,
+      /** The app cannot load. */
+      failing: false,
+      /** Something the player does while the sync is asking the server. */
+      meanwhile: null as null | (() => void),
+    };
+    const runningApp = {
+      ready: async () => {
+        app.meanwhile?.();
+        app.meanwhile = null;
+      },
+      saved: () => app.saved,
+      load: (next: Save) => {
+        if (app.failing) throw new Error("could not load");
+        app.loads += 1;
+        app.saved = next;
+      },
+    };
+    return Object.assign(machine, {
+      app,
+      /** Sends, asks, and takes what changed elsewhere. */
+      syncNow: () =>
+        machine.sync.run(app.saved, { pull: true, app: runningApp }),
+      /** The player changes something on this PC. */
+      change(extra: Save) {
+        app.saved = { ...app.saved, ...extra };
+      },
+    });
+  }
+
+  const laptopOwn = {
+    installUuid: LAPTOP,
+    settings: { contentScale: 0.9 },
+    launchTargets: [{ exeName: "hades.exe", path: "E:\\Laptop\\Hades.exe" }],
+  };
+
+  /** Both PCs signed in, both apps running, both in step with the account. */
+  async function desktopAndLaptop(
+    options: { sessions?: unknown[]; laptopSessionLimit?: number } = {},
+  ) {
+    const server = fakeAccountServer();
+    const desktop = running(server, "DESKTOP");
+    desktop.app.saved = desktopSave(
+      options.sessions ? { sessions: options.sessions } : {},
+    );
+    await desktop.sync.join(desktop.app.saved);
+    const laptop = running(server, "LAPTOP", {
+      sessionLimit: options.laptopSessionLimit,
+    });
+    const joined = await laptop.sync.join(laptopOwn);
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    laptop.app.saved = joined.saved;
+    await laptop.syncNow();
+    await desktop.syncNow();
+    server.requests.length = 0;
+    return { server, desktop, laptop };
+  }
+
+  const hades = (journal: Save) => ({
+    gameJournals: { "igdb:113112": journal },
+  });
+  const synced = { status: { state: "synced" } };
+
+  describe("rule 1: changed, added, deleted", () => {
+    it("puts a changed record, an added one and a deleted one into the running app, and sends nothing for them", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change({
+        ...hades({ note: "Elysium is hard", tier: "S" }),
+        sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+        personalShelves: [],
+      });
+      await desktop.syncNow();
+      server.requests.length = 0;
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.loads).toBe(1);
+      expect(laptop.app.saved.gameJournals).toEqual({
+        "igdb:113112": { note: "Elysium is hard", tier: "S" },
+      });
+      expect(laptop.app.saved.sessions).toEqual([
+        session(2, day(2)),
+        session(1, day(1)),
+        session(3, day(3)),
+      ]);
+      expect(laptop.app.saved.personalShelves).toEqual([]);
+      expect(pushes(server)).toEqual([]);
+    });
+
+    it("loads nothing when nothing changed elsewhere, and nothing a second time", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      await laptop.syncNow();
+      expect(laptop.app.loads).toBe(0);
+
+      desktop.change(hades({ note: "Elysium is hard", tier: "S" }));
+      await desktop.syncNow();
+      await laptop.syncNow();
+      await laptop.syncNow();
+      expect(laptop.app.loads).toBe(1);
+      // The desktop's own change coming back is nothing new for it.
+      await desktop.syncNow();
+      expect(desktop.app.loads).toBe(0);
+      expect(sentKeys(server)).toEqual(["journal igdb:113112"]);
+    });
+
+    it("takes them at the next start when the app was closed", async () => {
+      const { desktop, laptop } = await desktopAndLaptop();
+      desktop.change(hades({ note: "Elysium is hard", tier: "S" }));
+      await desktop.syncNow();
+
+      await laptop.restart();
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.gameJournals).toEqual({
+        "igdb:113112": { note: "Elysium is hard", tier: "S" },
+      });
+    });
+  });
+
+  describe("rule 3: both PCs changed the same record", () => {
+    it("keeps the tier set on the laptop and the note written on the desktop", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      // The laptop is offline, and Hades gets tier A there.
+      laptop.change(hades({ note: "Bow build", tier: "A" }));
+      // On the desktop a note for Hades is written.
+      desktop.change(hades({ note: "Elysium is hard", tier: "S" }));
+      await desktop.syncNow();
+
+      // The laptop comes back.
+      const both = { note: "Elysium is hard", tier: "A" };
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.gameJournals).toEqual({ "igdb:113112": both });
+      expect(server.content("journal", "igdb:113112")).toEqual(both);
+      await desktop.syncNow();
+      expect(desktop.app.saved.gameJournals).toEqual({ "igdb:113112": both });
+
+      // And that is the end of it.
+      server.requests.length = 0;
+      await laptop.syncNow();
+      await desktop.syncNow();
+      expect(pushes(server)).toEqual([]);
+    });
+
+    it("lets this PC's value stay when both changed the same field, and gives it to the account", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      laptop.change(hades({ note: "Written on the laptop", tier: "S" }));
+      desktop.change(hades({ note: "Written on the desktop", tier: "S" }));
+      await desktop.syncNow();
+
+      const mine = { note: "Written on the laptop", tier: "S" };
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.gameJournals).toEqual({ "igdb:113112": mine });
+      expect(server.content("journal", "igdb:113112")).toEqual(mine);
+      await desktop.syncNow();
+      expect(desktop.app.saved.gameJournals).toEqual({ "igdb:113112": mine });
+    });
+
+    it("still knows what the account had after the app was closed and opened again", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      laptop.change(hades({ note: "Bow build", tier: "A" }));
+      desktop.change(hades({ note: "Elysium is hard", tier: "S" }));
+      await desktop.syncNow();
+
+      await laptop.restart();
+      await laptop.syncNow();
+      expect(server.content("journal", "igdb:113112")).toEqual({
+        note: "Elysium is hard",
+        tier: "A",
+      });
+    });
+
+    it("keeps a change the player makes while the sync is asking the server", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change(hades({ note: "Elysium is hard", tier: "S" }));
+      await desktop.syncNow();
+
+      laptop.app.meanwhile = () =>
+        laptop.change(hades({ note: "Bow build", tier: "A" }));
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      const both = { note: "Elysium is hard", tier: "A" };
+      expect(laptop.app.saved.gameJournals).toEqual({ "igdb:113112": both });
+      expect(server.content("journal", "igdb:113112")).toEqual(both);
+    });
+
+    it("merges a record this PC took from the account when it signed in", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      // The desktop moved the journal in; the laptop took it. Now the other
+      // way round: the desktop is the one that comes back.
+      desktop.change(hades({ note: "Bow build", tier: "B" }));
+      laptop.change(hades({ note: "Laptop note", tier: "S" }));
+      await laptop.syncNow();
+
+      await desktop.syncNow();
+      expect(server.content("journal", "igdb:113112")).toEqual({
+        note: "Laptop note",
+        tier: "B",
+      });
+    });
+  });
+
+  describe("rule 4: one PC deleted a record, the other changed it", () => {
+    const renamed = [{ id: "s1", name: "Roguelites" }];
+
+    it("keeps a shelf the desktop deleted and the laptop renamed, on both PCs", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ personalShelves: [] });
+      await desktop.syncNow();
+      laptop.change({ personalShelves: renamed });
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.personalShelves).toEqual(renamed);
+      expect(server.content("shelf", "s1")).toEqual(renamed[0]);
+      await desktop.syncNow();
+      expect(desktop.app.saved.personalShelves).toEqual(renamed);
+    });
+
+    it("brings back a shelf the laptop deleted and the desktop renamed", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ personalShelves: renamed });
+      await desktop.syncNow();
+      laptop.change({ personalShelves: [] });
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.personalShelves).toEqual(renamed);
+      expect(server.content("shelf", "s1")).toEqual(renamed[0]);
+    });
+
+    it("deletes on both PCs what both deleted", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ personalShelves: [] });
+      await desktop.syncNow();
+      laptop.change({ personalShelves: [] });
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.personalShelves).toEqual([]);
+      expect(server.content("shelf", "s1")).toBeUndefined();
+    });
+  });
+
+  describe("rule 5: both PCs added the same thing", () => {
+    const steam = (importedAt: string) => ({
+      provider: "steam",
+      externalId: "1145360",
+      name: "Hades",
+      importedAt,
+    });
+
+    it("makes one record of the same game imported on both PCs, the account's", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ libraryImports: [steam(day(3))] });
+      await desktop.syncNow();
+      laptop.change({ libraryImports: [steam(day(4))] });
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.libraryImports).toEqual([steam(day(3))]);
+      expect(server.content("import", "steam:1145360")).toEqual(steam(day(3)));
+      server.requests.length = 0;
+      await laptop.syncNow();
+      expect(pushes(server)).toEqual([]);
+    });
+
+    it("loads nothing when both hold exactly the same", async () => {
+      const { desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ libraryImports: [steam(day(3))] });
+      await desktop.syncNow();
+      laptop.change({ libraryImports: [steam(day(3))] });
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.loads).toBe(0);
+    });
+  });
+
+  describe("rule 6: a session this PC folded into its totals", () => {
+    it("is not added a second time when the other PC edits it", async () => {
+      const three = [
+        session(1, day(1)),
+        session(2, day(2)),
+        session(3, day(3)),
+      ];
+      const { server, desktop, laptop } = await desktopAndLaptop({
+        sessions: three,
+        laptopSessionLimit: 2,
+      });
+      expect(laptop.app.saved.sessions).toEqual([three[2], three[1]]);
+      expect(laptop.app.saved.archivedSeconds).toBe(1800);
+
+      desktop.change({
+        sessions: [{ ...three[0], note: "First run" }, three[1], three[2]],
+      });
+      await desktop.syncNow();
+      server.requests.length = 0;
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.loads).toBe(0);
+      expect(laptop.app.saved.sessions).toEqual([three[2], three[1]]);
+      expect(laptop.app.saved.archivedSeconds).toBe(1800);
+      expect(pushes(server)).toEqual([]);
+      expect(server.content("session", "1")).toMatchObject({
+        note: "First run",
+      });
+    });
+  });
+
+  describe("rule 7: what this PC keeps to itself", () => {
+    it("keeps its own settings, folders and launch files while it takes the other PC's", async () => {
+      const { desktop, laptop } = await desktopAndLaptop();
+      desktop.change({
+        settings: { theme: "light", language: "de", contentScale: 1.5 },
+        exeCache: [
+          {
+            exeName: "Hades.exe",
+            state: "matched",
+            gameId: 42,
+            lastCheckedAt: day(1),
+            exePath: "D:\\Games\\Hades\\Hades.exe",
+          },
+        ],
+      });
+      await desktop.syncNow();
+
+      await laptop.syncNow();
+      expect(laptop.app.saved.settings).toEqual({
+        theme: "light",
+        language: "de",
+        contentScale: 0.9,
+      });
+      expect(laptop.app.saved.exeCache).toEqual([
+        {
+          exeName: "Hades.exe",
+          state: "matched",
+          gameId: 42,
+          lastCheckedAt: "1970-01-01T00:00:00.000Z",
+        },
+      ]);
+      expect(laptop.app.saved.launchTargets).toEqual(laptopOwn.launchTargets);
+      expect(laptop.app.saved.installUuid).toBe(LAPTOP);
+    });
+
+    it("leaves an app ignored on this PC ignored when the other PC changes its record", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      const ignored = [{ exeName: "Hades.exe", state: "blacklisted" }];
+      laptop.change({ exeCache: ignored });
+      await laptop.syncNow();
+      expect(server.content("file", "hades.exe")).toMatchObject({
+        state: "matched",
+      });
+
+      desktop.change({
+        exeCache: [{ exeName: "Hades.exe", state: "matched", gameId: 42 }],
+      });
+      await desktop.syncNow();
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.exeCache).toEqual(ignored);
+      expect(server.content("file", "hades.exe")).toMatchObject({ gameId: 42 });
+    });
+
+    it("gives an app its place in the account back when this PC stops ignoring it", async () => {
+      const { server, laptop } = await desktopAndLaptop();
+      laptop.change({
+        exeCache: [{ exeName: "Hades.exe", state: "blacklisted" }],
+      });
+      await laptop.syncNow();
+      laptop.change({
+        exeCache: [
+          { exeName: "Hades.exe", state: "unmatched", lastCheckedAt: day(5) },
+        ],
+      });
+      server.requests.length = 0;
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.exeCache).toEqual([
+        {
+          exeName: "Hades.exe",
+          state: "matched",
+          gameId: 119171,
+          lastCheckedAt: day(5),
+        },
+      ]);
+      expect(pushes(server)).toEqual([]);
+    });
+  });
+
+  describe("rule 9: behind only when the app could not load", () => {
+    it("says so, changes nothing, and takes the changes the next time", async () => {
+      const { desktop, laptop } = await desktopAndLaptop();
+      desktop.change({ personalShelves: [{ id: "s1", name: "Roguelites" }] });
+      await desktop.syncNow();
+
+      laptop.app.failing = true;
+      expect((await laptop.syncNow()).status).toEqual({
+        state: "behind",
+        records: 1,
+      });
+      expect(laptop.app.saved.personalShelves).toEqual([
+        { id: "s1", name: "Roguelikes" },
+      ]);
+
+      laptop.app.failing = false;
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.saved.personalShelves).toEqual([
+        { id: "s1", name: "Roguelites" },
+      ]);
+    });
+
+    it("is not behind for a record of a kind this version does not know", async () => {
+      const { server, laptop } = await desktopAndLaptop();
+      await server
+        .api("DESKTOP")
+        .push([
+          { kind: "hologram", key: "1", baseVersion: 0, content: { x: 1 } },
+        ]);
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.loads).toBe(0);
+      expect(server.content("hologram", "1")).toEqual({ x: 1 });
+    });
+  });
+});

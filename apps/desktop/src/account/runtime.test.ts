@@ -21,6 +21,7 @@ import {
   signInWithCode,
   signOutOfAccount,
   startAccount,
+  syncNow,
 } from "./runtime";
 import { setAccountSession, useAccount } from "./session";
 import { memorySyncState } from "./syncState";
@@ -32,7 +33,7 @@ import {
   STORAGE_KEY,
 } from "../persistence";
 import { useAppStore } from "../store";
-import { hydrate } from "../tracker";
+import { hydrate, loadSavedDataWhileRunning } from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
 // this PC's library; an account with data replaces it after a backup;
@@ -132,6 +133,7 @@ function thisPc(installUuid: string, sessions: Session[]) {
 const reload = vi.fn();
 
 beforeEach(() => {
+  configureAccountRuntime({ app: null });
   usePlayerCard.setState({ card: null });
   vi.useFakeTimers({
     toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
@@ -521,5 +523,119 @@ describe("when the server no longer knows this PC's sign-in", () => {
     expect(useAppStore.getState().toasts[0]).toMatchObject({
       title: "This PC was signed out of your account",
     });
+  });
+});
+
+// docs/accounts-plan.md, "Step 2": something changed on the desktop is on
+// the laptop the next time the laptop asks. No reload, no button.
+describe("another PC's changes arrive while the app runs", () => {
+  /** The laptop, signed in to an account the desktop filled, app running. */
+  async function laptopInStep(
+    load: (saved: Record<string, unknown>) => void = loadSavedDataWhileRunning,
+  ) {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(LAPTOP, []);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    // The app starts again with what it took.
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load" ? "token-of-LAPTOP" : null,
+    );
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount({ load });
+    reload.mockClear();
+    server.requests.length = 0;
+    return server;
+  }
+
+  it("shows a session played on the desktop without a reload, and sends nothing back", async () => {
+    const server = await laptopInStep();
+    await server
+      .api("DESKTOP")
+      .push([
+        { kind: "session", key: "3", baseVersion: 0, content: session(3, 3) },
+      ]);
+
+    server.requests.length = 0;
+
+    await syncNow();
+
+    expect(useAppStore.getState().recentSessions).toEqual([
+      session(3, 3),
+      session(2, 2),
+      session(1, 1),
+    ]);
+    expect(reload).not.toHaveBeenCalled();
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(readPersistedRecord().sessions).toEqual([
+      session(3, 3),
+      session(2, 2),
+      session(1, 1),
+    ]);
+    // Also not with the sync that follows the save.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("takes them when the window gets focus again", async () => {
+    const server = await laptopInStep();
+    await server
+      .api("DESKTOP")
+      .push([
+        { kind: "session", key: "3", baseVersion: 0, content: session(3, 3) },
+      ]);
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(useAppStore.getState().recentSessions).toHaveLength(3);
+  });
+
+  it("keeps the page the player is on", async () => {
+    const server = await laptopInStep();
+    useAppStore.getState().setActiveView("history");
+    await server
+      .api("DESKTOP")
+      .push([
+        { kind: "session", key: "3", baseVersion: 0, content: session(3, 3) },
+      ]);
+
+    await syncNow();
+
+    expect(useAppStore.getState().recentSessions).toHaveLength(3);
+    expect(useAppStore.getState().activeView).toBe("history");
+  });
+
+  it("says it is behind when the app cannot load them, and leaves the app as it was", async () => {
+    const server = await laptopInStep(() => {
+      throw new Error("could not load");
+    });
+    await server
+      .api("DESKTOP")
+      .push([
+        { kind: "session", key: "3", baseVersion: 0, content: session(3, 3) },
+      ]);
+
+    await syncNow();
+
+    expect(useAccount.getState().status).toEqual({
+      state: "behind",
+      records: 1,
+    });
+    expect(useAppStore.getState().recentSessions).toHaveLength(2);
   });
 });

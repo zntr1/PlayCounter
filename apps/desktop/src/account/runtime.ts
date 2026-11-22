@@ -22,6 +22,7 @@ import {
   createAccountSync,
   type AccountSync,
   type JoinStep,
+  type RunningApp,
   type SyncStatus,
 } from "./sync";
 import { indexedDbSyncState, type SyncStateStore } from "./syncState";
@@ -30,7 +31,8 @@ import { indexedDbSyncState, type SyncStateStore } from "./syncState";
    in, runs it after a save, on focus and every few minutes, and holds the
    steps of signing in and out. Without a sign-in nothing here runs.
 
-   Does not import the tracker: the tracker starts this. */
+   Does not import the tracker: the tracker starts this, and tells it how
+   the app loads saved data while it runs (AccountAppHooks). */
 
 const t = getT("accounts");
 
@@ -48,6 +50,11 @@ const SHOW_AFTER_RELOAD = "playcounter:account:show";
 
 type Saved = Record<string, unknown>;
 
+/** The tracker's part in taking another PC's changes: when the app can be
+ *  given saved data, and how it loads it. */
+export type AccountAppHooks = Pick<RunningApp, "ready" | "load">;
+
+let appHooks: AccountAppHooks | null = null;
 let token: string | null = null;
 let appVersion = "0.0.0";
 let sync: AccountSync | null = null;
@@ -63,17 +70,23 @@ let server: AccountServer = accountServer({
 });
 let stateStore: () => SyncStateStore = indexedDbSyncState;
 
-/** For tests: another server, another place for what this PC knows. */
+/** For tests: another server, another place for what this PC knows, and
+ *  no running app from a test before. */
 export function configureAccountRuntime(options: {
   server?: AccountServer;
   stateStore?: () => SyncStateStore;
+  app?: AccountAppHooks | null;
 }) {
   if (options.server) server = options.server;
   if (options.stateStore) stateStore = options.stateStore;
+  if (options.app !== undefined) appHooks = options.app;
 }
 
 const currentSaved = () =>
   createPersistedPayload(useAppStore.getState()) as unknown as Saved;
+/** Whether a watched folder already found this file on this PC. */
+const foundHere = (exeName: string) =>
+  Boolean(readWatchFolders().pending[exeName]);
 
 function onFocus() {
   if (Date.now() - lastFocusRun < FOCUS_PAUSE_MS) return;
@@ -171,10 +184,13 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   useAccount.setState({ syncing: true });
   let status: SyncStatus;
   try {
-    ({ status } = await running.run(
-      saved ?? latest ?? currentSaved(),
-      options,
-    ));
+    ({ status } = await running.run(saved ?? latest ?? currentSaved(), {
+      ...options,
+      // What other PCs changed goes into the app as it runs.
+      ...(appHooks
+        ? { app: { ...appHooks, saved: currentSaved, foundHere } }
+        : {}),
+    }));
   } catch {
     // What this PC knows of the account could not be read or written.
     status = { state: "offline" };
@@ -221,9 +237,11 @@ export async function refreshAccount() {
 
 /**
  * Called once the saved data is loaded. Does nothing, and costs nothing,
- * on a PC without an account.
+ * on a PC without an account. `app`: how the app takes what other PCs
+ * changed; without it such records are only marked as behind.
  */
-export async function startAccount() {
+export async function startAccount(app: AccountAppHooks | null = null) {
+  appHooks = app;
   if (!useAccount.getState().session || sync) return;
   // What the app made of the saved data, before anything changes it: a PC
   // that just took the account's data compares exactly this with it.
@@ -284,7 +302,7 @@ export async function takeAccountLibrary(
   try {
     const account = (await server.account()).account;
     joined = await running.join(currentSaved(), {
-      foundHere: (exeName) => Boolean(readWatchFolders().pending[exeName]),
+      foundHere,
       // An account that turned out empty has nothing to take.
       confirm: (step) =>
         step.kind === "replace"
@@ -369,7 +387,7 @@ export async function signInWithCode(
   let joined;
   try {
     joined = await joining.join(currentSaved(), {
-      foundHere: (exeName) => Boolean(readWatchFolders().pending[exeName]),
+      foundHere,
       confirm: (step) =>
         confirm({
           ...step,

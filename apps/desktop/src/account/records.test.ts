@@ -11,6 +11,7 @@ import { createPersistedPayload, STORAGE_KEY } from "../persistence";
 import { createDefaultSettings, useAppStore } from "../store";
 import { hydrate } from "../tracker";
 import {
+  applyRecordsToSaved,
   PC_SETTINGS,
   recordsFromSaved,
   savedFieldHome,
@@ -882,5 +883,235 @@ describe("the app itself loads what a PC takes from the account", () => {
     expect(JSON.parse(JSON.stringify(createPersistedPayload(again)))).toEqual(
       saved,
     );
+  });
+});
+
+// docs/accounts-plan.md, "Step 2": the changed records are put into the
+// saved data. Rule 1: a record another PC changed replaces this PC's, a
+// record it added is added, a record it deleted disappears. Rule 7: what
+// this PC keeps to itself stays as it is.
+describe("another PC's changes are put into this PC's saved data", () => {
+  const laptopSave = (): Record<string, unknown> => ({
+    installUuid: LAPTOP,
+    settings: { theme: "dark", language: "de", contentScale: 0.9 },
+    sessions: [hadesSession],
+    gameJournals: { "igdb:113112": hadesJournal },
+    personalShelves: [
+      { id: "shelf-roguelikes", name: "Roguelikes" },
+      { id: "shelf-cozy", name: "Cozy" },
+    ],
+    exeCache: [
+      {
+        exeName: "Hades.exe",
+        state: "matched",
+        gameId: 119171,
+        lastCheckedAt: "2026-11-22T08:00:00.000Z",
+        exePath: "E:\\Laptop\\Hades\\Hades.exe",
+      },
+      { exeName: "ignored-here.exe", state: "blacklisted" },
+    ],
+    customCoverArt: {
+      "igdb:113112": "https://asset.localhost/C%3A%5Ccovers%5Chades.png",
+    },
+    launchTargets: [{ exeName: "hades.exe", path: "E:\\Laptop\\Hades.exe" }],
+    toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
+    tours: { done: ["welcome"] },
+  });
+
+  it("replaces a changed entry, and leaves every other entry the object it was", () => {
+    const saved = laptopSave();
+    const next = applyRecordsToSaved(saved, [
+      {
+        kind: "shelf",
+        key: "shelf-cozy",
+        content: { id: "shelf-cozy", name: "Cozy evenings" },
+      },
+    ]);
+    expect(next.personalShelves).toEqual([
+      { id: "shelf-roguelikes", name: "Roguelikes" },
+      { id: "shelf-cozy", name: "Cozy evenings" },
+    ]);
+    const shelves = (value: Record<string, unknown>) =>
+      value.personalShelves as object[];
+    expect(shelves(next)[0]).toBe(shelves(saved)[0]);
+    expect(next.sessions).toBe(saved.sessions);
+    expect(next.gameJournals).toBe(saved.gameJournals);
+    expect(next.launchTargets).toBe(saved.launchTargets);
+    expect(next.toolUsage).toBe(saved.toolUsage);
+    // The saved data it was given is not touched.
+    expect(saved).toEqual(laptopSave());
+  });
+
+  it("adds what another PC added: a session, a shelf, a game's journal", () => {
+    const session = { ...hadesSession, id: 1763892000000001, note: "" };
+    const next = applyRecordsToSaved(laptopSave(), [
+      { kind: "session", key: String(session.id), content: session },
+      { kind: "shelf", key: "s9", content: { id: "s9", name: "Backlog" } },
+      { kind: "journal", key: "igdb:7346", content: { tier: "A" } },
+    ]);
+    expect(next.sessions).toEqual([hadesSession, session]);
+    expect(next.personalShelves).toHaveLength(3);
+    expect(next.gameJournals).toEqual({
+      "igdb:113112": hadesJournal,
+      "igdb:7346": { tier: "A" },
+    });
+  });
+
+  it("removes what another PC deleted", () => {
+    const next = applyRecordsToSaved(laptopSave(), [
+      { kind: "shelf", key: "shelf-cozy", deleted: true },
+      { kind: "journal", key: "igdb:113112", deleted: true },
+      { kind: "session", key: String(hadesSession.id), deleted: true },
+      // Not here anyway.
+      { kind: "shelf", key: "never-seen", deleted: true },
+    ]);
+    expect(next.personalShelves).toEqual([
+      { id: "shelf-roguelikes", name: "Roguelikes" },
+    ]);
+    expect(next.gameJournals).toEqual({});
+    expect(next.sessions).toEqual([]);
+  });
+
+  it("keeps what this PC knows about a file the other PC changed: its path, and when it was checked", () => {
+    const next = applyRecordsToSaved(laptopSave(), [
+      {
+        kind: "file",
+        key: "hades.exe",
+        content: { exeName: "Hades.exe", state: "matched", gameId: 42 },
+      },
+    ]);
+    expect((next.exeCache as object[])[0]).toEqual({
+      exeName: "Hades.exe",
+      state: "matched",
+      gameId: 42,
+      lastCheckedAt: "2026-11-22T08:00:00.000Z",
+      exePath: "E:\\Laptop\\Hades\\Hades.exe",
+    });
+  });
+
+  it("hides a Discovered app of the other PC until it runs here, and shows one a watched folder found", () => {
+    const next = applyRecordsToSaved(
+      laptopSave(),
+      [
+        {
+          kind: "file",
+          key: "mystery.exe",
+          content: { exeName: "mystery.exe", state: "unmatched" },
+        },
+        {
+          kind: "file",
+          key: "found.exe",
+          content: { exeName: "found.exe", state: "unmatched" },
+        },
+      ],
+      { foundHere: (exeName) => exeName === "found.exe" },
+    );
+    expect((next.exeCache as object[]).slice(2)).toEqual([
+      {
+        exeName: "mystery.exe",
+        state: "unmatched",
+        lastCheckedAt: "1970-01-01T00:00:00.000Z",
+        fromBackup: true,
+      },
+      {
+        exeName: "found.exe",
+        state: "unmatched",
+        lastCheckedAt: "1970-01-01T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("leaves an app ignored on this PC ignored, and a cover that is a file here", () => {
+    const saved = laptopSave();
+    const next = applyRecordsToSaved(saved, [
+      {
+        kind: "file",
+        key: "ignored-here.exe",
+        content: { exeName: "ignored-here.exe", state: "matched", gameId: 7 },
+      },
+      {
+        kind: "cover",
+        key: "igdb:113112",
+        content: "https://cdn2.steamgriddb.com/grid/hades.png",
+      },
+    ]);
+    expect(next.exeCache).toEqual(saved.exeCache);
+    expect(next.customCoverArt).toEqual(saved.customCoverArt);
+    const gone = applyRecordsToSaved(saved, [
+      { kind: "file", key: "ignored-here.exe", deleted: true },
+      { kind: "cover", key: "igdb:113112", deleted: true },
+    ]);
+    expect(gone.exeCache).toEqual(saved.exeCache);
+    expect(gone.customCoverArt).toEqual(saved.customCoverArt);
+  });
+
+  it("takes a setting, and never a setting that depends on the PC", () => {
+    const next = applyRecordsToSaved(laptopSave(), [
+      { kind: "setting", key: "theme", content: "light" },
+      { kind: "setting", key: "quickNoteHotkey", content: "Ctrl+Alt+N" },
+      { kind: "setting", key: "contentScale", content: 1.5 },
+      { kind: "setting", key: "language", deleted: true },
+    ]);
+    expect(next.settings).toEqual({
+      theme: "light",
+      quickNoteHotkey: "Ctrl+Alt+N",
+      contentScale: 0.9,
+    });
+  });
+
+  it("takes the small things: finished tours", () => {
+    const next = applyRecordsToSaved(
+      { ...laptopSave(), collapsedSections: ["shelves"] },
+      [
+        { kind: "value", key: "tours", content: { done: ["welcome", "play"] } },
+        { kind: "value", key: "collapsedSections", deleted: true },
+      ],
+    );
+    expect(next.tours).toEqual({ done: ["welcome", "play"] });
+    expect("collapsedSections" in next).toBe(false);
+  });
+
+  it("rebuilds the list of milestone ids when a milestone arrives", () => {
+    const next = applyRecordsToSaved(
+      { ...laptopSave(), awardedMilestones: [], awardedMilestoneIds: [] },
+      [
+        {
+          kind: "milestone",
+          key: "hours-100",
+          content: { id: "hours-100", aliasIds: ["old-100"] },
+        },
+      ],
+    );
+    expect(next.awardedMilestoneIds).toEqual(["hours-100", "old-100"]);
+  });
+
+  it("leaves alone what it cannot place: a kind it does not know, another PC's folded totals, an entry without a key", () => {
+    const saved = {
+      ...laptopSave(),
+      archivedSeconds: 7200,
+      personalShelves: [{ name: "No id" }, { id: "s1", name: "Kept" }],
+    };
+    const next = applyRecordsToSaved(saved, [
+      { kind: "hologram", key: "1", content: { from: "the future" } },
+      { kind: "folded", key: DESKTOP, content: { archivedSeconds: 999 } },
+      { kind: "shelf", key: "s1", content: { id: "s1", name: "Renamed" } },
+    ]);
+    expect(next.archivedSeconds).toBe(7200);
+    expect(next.personalShelves).toEqual([
+      { name: "No id" },
+      { id: "s1", name: "Renamed" },
+    ]);
+    expect(JSON.stringify(next)).not.toContain("the future");
+  });
+
+  it("gives back the same saved data when nothing in it changes", () => {
+    const saved = laptopSave();
+    expect(applyRecordsToSaved(saved, [])).toBe(saved);
+    expect(
+      applyRecordsToSaved(saved, [
+        { kind: "hologram", key: "1", content: {} },
+        { kind: "shelf", key: "never-seen", deleted: true },
+      ]),
+    ).toBe(saved);
   });
 });
