@@ -19,7 +19,7 @@ import { contentHash } from "./hash";
 // PC's list of 2,500 is not a delete; totals folded before go to the account
 // once; a PC never deletes what it does not know.
 
-type Value = { kind: string; key: string; content: unknown; live?: boolean };
+type Value = { kind: string; key: string; content: unknown };
 const id = (value: { kind: string; key: string }) =>
   `${value.kind} ${value.key}`;
 
@@ -37,7 +37,6 @@ function local(values: Value[]): Map<string, LocalRecord> {
           key: value.key,
           hash: contentHash(value.content),
           content: () => value.content,
-          live: value.live ?? false,
           ...(startedAt === undefined ? {} : { at: startedAt }),
         },
       ];
@@ -84,22 +83,15 @@ function pc(account = fakeAccount(), sessionLimit = 2_500) {
   return {
     account,
     confirmed,
-    plan: (
-      values: Value[],
-      options: { heldBack?: string[]; includeLive?: boolean } = {},
-    ) =>
+    plan: (values: Value[], options: { heldBack?: string[] } = {}) =>
       planChanges({
         local: local(values),
         heldBack: new Set(options.heldBack ?? []),
         confirmed,
         sessionLimit,
-        includeLive: options.includeLive ?? true,
       }),
     /** Plans, sends and notes the answer. Returns what was sent. */
-    sync(
-      values: Value[],
-      options: { heldBack?: string[]; includeLive?: boolean } = {},
-    ) {
+    sync(values: Value[], options: { heldBack?: string[] } = {}) {
       const plan = this.plan(values, options);
       for (const [key, value] of plan.settle) confirmed.set(key, value);
       const sent = plan.changes.map((planned) => planned.change);
@@ -335,40 +327,6 @@ describe("totals folded before the account existed", () => {
         "folded 11111111-1111-4111-8111-111111111111",
       ),
     ).toMatchObject({ content: { archivedSeconds: 7200 } });
-  });
-});
-
-describe("things that tick while something runs", () => {
-  const discord = (seconds: number) => ({
-    kind: "tool-time",
-    key: "discord.exe",
-    content: { days: { "2026-11-22": seconds } },
-    live: true,
-  });
-
-  it("wait until their 5 minutes are over, while everything else goes at once", () => {
-    const desktop = pc();
-    desktop.sync([discord(60), theme("dark")]);
-
-    const early = desktop.sync([discord(65), theme("light")], {
-      includeLive: false,
-    });
-    expect(early.sent).toEqual([
-      { kind: "setting", key: "theme", baseVersion: 2, content: "light" },
-    ]);
-    expect(early.plan.waitingLive).toBe(1);
-
-    const later = desktop.sync([discord(360), theme("light")], {
-      includeLive: true,
-    });
-    expect(later.sent).toEqual([
-      {
-        kind: "tool-time",
-        key: "discord.exe",
-        baseVersion: 1,
-        content: { days: { "2026-11-22": 360 } },
-      },
-    ]);
   });
 });
 

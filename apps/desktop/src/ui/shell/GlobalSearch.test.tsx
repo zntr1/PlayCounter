@@ -50,6 +50,7 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   games: "page",
   import: "title bar",
   accounts: "title bar",
+  profile: "title bar",
   discovered: "page",
   history: "page",
   achievements: "title bar",

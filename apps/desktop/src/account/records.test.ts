@@ -369,27 +369,23 @@ describe("what lives in the account", () => {
     expect(records["file mystery.exe"]).toEqual({
       exeName: "mystery.exe",
       state: "unmatched",
-      trackedSeconds: 1800,
     });
   });
 
-  it("holds milestones, playtime corrections, software time and emulator games", () => {
+  it("holds milestones, playtime corrections and emulator games", () => {
     const records = byId(recordsFromSaved(desktopSave()));
     expect(records["milestone milestone:total:10"]).toMatchObject({
       title: "10 hours",
       aliasIds: ["milestone:old:10"],
     });
     expect(records["adjustment igdb:119171"]).toBe(3600);
-    expect(records["tool-time discord.exe"]).toEqual({
-      days: { "2026-11-22": 5400 },
-    });
     expect(records["emulator-game dolphin:title_id:GZLE01"]).toMatchObject({
       display: "The Wind Waker",
       gameId: 1033,
     });
     expect(records["emulator dolphin"]).toMatchObject({ label: "Dolphin" });
     expect(records["emulator-seen dolphin:rom:unknown-game"]).toMatchObject({
-      trackedSeconds: 600,
+      display: "unknown-game",
     });
     expect(records["rejected-file cs2.exe|igdb:9"]).toMatchObject({
       igdbId: 1942,
@@ -445,7 +441,6 @@ describe("what lives in the account", () => {
       "session",
       "setting",
       "shelf",
-      "tool-time",
       "value",
     ]);
   });
@@ -493,6 +488,38 @@ describe("what stays on the PC", () => {
     for (const setting of PC_SETTINGS) {
       expect(records).not.toHaveProperty(`setting ${setting}`);
     }
+  });
+
+  it("keeps the time each PC counts for itself: software time, and the time of apps and emulator games not yet matched", () => {
+    // One entry per program for two PCs would lose time: each PC would
+    // write its own count over the other's.
+    const records = recordsFromSaved(desktopSave());
+    expect(kinds(records)).not.toContain("tool-time");
+    const sent = JSON.stringify([...records.values()]);
+    expect(sent).not.toContain("trackedSeconds");
+    expect(sent).not.toContain("5400");
+
+    // And a PC that takes the account's data keeps its own counts.
+    const laptop = savedFromRecords(records.values(), {
+      installUuid: LAPTOP,
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 900 } } },
+      exeCache: [
+        {
+          exeName: "mystery.exe",
+          state: "unmatched",
+          lastCheckedAt: "2026-11-20T08:00:00.000Z",
+          trackedSeconds: 240,
+        },
+      ],
+    });
+    expect(laptop.toolUsage).toEqual({
+      "discord.exe": { days: { "2026-11-22": 900 } },
+    });
+    expect(
+      (laptop.exeCache as Record<string, unknown>[]).find(
+        (file) => file.exeName === "mystery.exe",
+      ),
+    ).toMatchObject({ trackedSeconds: 240 });
   });
 
   it("does not send when a file was last checked or an emulator last seen: that changes on every start and scan", () => {
@@ -624,7 +651,6 @@ describe("a PC gets the account's data", () => {
     expect(files.find((file) => file.exeName === "mystery.exe")).toEqual({
       exeName: "mystery.exe",
       state: "unmatched",
-      trackedSeconds: 1800,
       lastCheckedAt: "1970-01-01T00:00:00.000Z",
       fromBackup: true,
     });
@@ -834,7 +860,6 @@ describe("the app itself loads what a PC takes from the account", () => {
     expect(file(laptop, "mystery.exe")).toMatchObject({
       state: "unmatched",
       fromBackup: true,
-      trackedSeconds: 1800,
     });
     expect(file(laptop, "stays-ignored.exe")).toBeUndefined();
     expect(laptop.blacklist.size).toBe(0);

@@ -14,7 +14,12 @@ import {
   type Confirmed,
 } from "./changes";
 import { createLocalRecordReader } from "./localRecords";
-import { recordId, savedFromRecords } from "./records";
+import {
+  isKnownRecord,
+  recordId,
+  recordsFromSaved,
+  savedFromRecords,
+} from "./records";
 import type { SyncStateStore } from "./syncState";
 
 /* Keeps a PC and its account at the same state (docs/accounts-plan.md):
@@ -55,10 +60,49 @@ export type JoinResult =
   | ({ kind: "uploaded" } & RunResult)
   /** The account has data: `saved` is what this PC is to save and load. */
   | { kind: "take"; saved: Record<string, unknown> }
+  /** The player said no when asked. Nothing was sent and nothing changed. */
+  | { kind: "cancelled" }
   | { kind: "failed"; status: SyncStatus };
 
-/** Software time and the like are sent at most this often. */
-const LIVE_PAUSE_MS = 5 * 60_000;
+/** How much a library holds, counted the same way for a PC and an account. */
+export type LibrarySummary = {
+  sessions: number;
+  /** Time of the sessions, and of the ones folded into totals. */
+  trackedSeconds: number;
+};
+
+/** What the player is asked before a sign-in changes anything. */
+export type JoinStep =
+  /** The account is empty: this PC's library would move in. */
+  | { kind: "move"; here: LibrarySummary }
+  /** The account has a library: it would replace this PC's. */
+  | { kind: "replace"; account: LibrarySummary; here: LibrarySummary };
+
+export type JoinOptions = {
+  /** Whether a file was already found on this PC (records.ts). */
+  foundHere?: (exeName: string) => boolean;
+  /** Absent: nobody is asked. */
+  confirm?: (step: JoinStep) => Promise<boolean>;
+  /** Changes the server has answered, of all there are to send. */
+  onProgress?: (done: number, total: number) => void;
+};
+
+function summarize(
+  records: Iterable<{ kind: string; content?: unknown }>,
+): LibrarySummary {
+  const summary = { sessions: 0, trackedSeconds: 0 };
+  for (const { kind, content } of records) {
+    const entry = asRecord<unknown>(content);
+    if (kind === "session") {
+      summary.sessions += 1;
+      summary.trackedSeconds += asNumber(entry.durationSeconds);
+    } else if (kind === "folded") {
+      summary.trackedSeconds += asNumber(entry.archivedSeconds);
+    }
+  }
+  return summary;
+}
+
 /** Other PCs' changes are asked for at most this often, unless told to. */
 const PULL_PAUSE_MS = 5 * 60_000;
 /** The server takes 500 changes and 2 MB a request. Sizes are counted in
@@ -105,8 +149,7 @@ export function createAccountSync(deps: {
   let loaded = false;
   /** Changes to `confirmed` not yet written to the store. */
   const unsaved = new Map<string, Confirmed | null>();
-  // The first run after a start sends ticking records and asks for changes.
-  let lastLiveAt = -Infinity;
+  // The first run after a start asks for changes.
   let lastPullAt = -Infinity;
   /** One run at a time. */
   let turn: Promise<unknown> = Promise.resolve();
@@ -159,11 +202,13 @@ export function createAccountSync(deps: {
 
   async function runOnce(
     saved: Record<string, unknown>,
-    options: { pull?: boolean },
+    options: {
+      pull?: boolean;
+      onProgress?: (done: number, total: number) => void;
+    },
   ): Promise<RunResult> {
     if (!loaded) await load();
     let sent = 0;
-    const includeLive = now() - lastLiveAt >= LIVE_PAUSE_MS;
     const { records, heldBack } = read(saved, {
       // Nothing of this PC is in the account yet: its first upload.
       folded: confirmed.size === 0,
@@ -173,7 +218,6 @@ export function createAccountSync(deps: {
       heldBack,
       confirmed,
       sessionLimit,
-      includeLive,
     });
     for (const [id, value] of plan.settle) note(id, value);
     if (plan.suspicious) {
@@ -187,12 +231,15 @@ export function createAccountSync(deps: {
         Number(right.change.kind === "folded") -
         Number(left.change.kind === "folded"),
     );
+    let answered = 0;
     try {
       for (const part of batches(ordered, BATCH)) {
         const response = await deps.api.push(
           part.map((planned) => planned.change),
         );
         sent += applyResults(confirmed, part, response.results).accepted;
+        answered += part.length;
+        options.onProgress?.(answered, ordered.length);
         for (const planned of part) {
           unsaved.set(planned.id, confirmed.get(planned.id) ?? null);
         }
@@ -200,7 +247,6 @@ export function createAccountSync(deps: {
         // After every request: an upload that breaks off goes on from here.
         await persist();
       }
-      if (includeLive) lastLiveAt = now();
       if (options.pull ?? now() - lastPullAt >= PULL_PAUSE_MS) {
         await askForChanges();
         lastPullAt = now();
@@ -210,8 +256,18 @@ export function createAccountSync(deps: {
       return { sent, status: failure(error) };
     }
     await persist();
+    // Not the ones of a kind this version does not know: it could never
+    // take them, and "behind" would stay for good.
     let behind = 0;
-    for (const known of confirmed.values()) if (known.behind) behind += 1;
+    for (const [id, known] of confirmed) {
+      const space = id.indexOf(" ");
+      if (
+        known.behind &&
+        isKnownRecord(id.slice(0, space), id.slice(space + 1))
+      ) {
+        behind += 1;
+      }
+    }
     return {
       sent,
       status:
@@ -229,7 +285,7 @@ export function createAccountSync(deps: {
 
   async function takeAccount(
     saved: Record<string, unknown>,
-    options: { foundHere?: (exeName: string) => boolean },
+    options: JoinOptions,
   ): Promise<JoinResult> {
     // The newest version of every record, whatever page it came on.
     const newest = new Map<string, AccountRecord>();
@@ -243,13 +299,25 @@ export function createAccountSync(deps: {
       if (last) after = last.version;
       if (!page.hasMore || !last) break;
     }
+    if (
+      options.confirm &&
+      !(await options.confirm({
+        kind: "replace",
+        account: summarize(
+          [...newest.values()].filter((record) => !record.deleted),
+        ),
+        here: summarize(recordsFromSaved(saved).values()),
+      }))
+    ) {
+      return { kind: "cancelled" };
+    }
 
     const taken = savedFromRecords(
       [...newest.values()]
         .filter((record) => !record.deleted)
         .map(({ kind, key, content }) => ({ kind, key, content })),
       saved,
-      options,
+      { foundHere: options.foundHere },
     );
     // The account keeps every session, a PC the newest ones: the rest is
     // folded into this PC's totals, as the app does with its own.
@@ -272,6 +340,9 @@ export function createAccountSync(deps: {
       );
     }
 
+    // Only now: a no above leaves what this PC knew as it was.
+    await deps.store.clear();
+    await load();
     for (const [id, record] of newest) {
       note(
         id,
@@ -302,13 +373,8 @@ export function createAccountSync(deps: {
      * library. An account with data gives it: the caller backs up what the
      * PC has, saves `saved` and loads it; the PC's own data is replaced.
      */
-    join: (
-      saved: Record<string, unknown>,
-      options: { foundHere?: (exeName: string) => boolean } = {},
-    ) =>
+    join: (saved: Record<string, unknown>, options: JoinOptions = {}) =>
       inTurn(async (): Promise<JoinResult> => {
-        await deps.store.clear();
-        await load();
         try {
           const account = await deps.api.account();
           if (account.records.version > 0) {
@@ -317,8 +383,25 @@ export function createAccountSync(deps: {
         } catch (error) {
           return { kind: "failed", status: failure(error) };
         }
+        if (
+          options.confirm &&
+          !(await options.confirm({
+            kind: "move",
+            here: summarize(recordsFromSaved(saved).values()),
+          }))
+        ) {
+          return { kind: "cancelled" };
+        }
+        await deps.store.clear();
+        await load();
         lastPullAt = now();
-        return { kind: "uploaded", ...(await runOnce(saved, { pull: false })) };
+        return {
+          kind: "uploaded",
+          ...(await runOnce(saved, {
+            pull: false,
+            onProgress: options.onProgress,
+          })),
+        };
       }),
 
     /** Forgets what this PC knows of the account, as after a sign-out. */

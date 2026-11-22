@@ -18,9 +18,6 @@ export type LocalRecord = {
   hash: string;
   /** What would be sent. */
   content: () => unknown;
-  /** Ticks while something runs: software time, the time of a Discovered
-   *  app. Sent at most every few minutes. */
-  live: boolean;
   /** A session's start, in milliseconds. */
   at?: number;
 };
@@ -57,8 +54,6 @@ export type Plan = {
   settle: Map<string, Confirmed>;
   /** Records that wait for the account's newer version. */
   behind: number;
-  /** Changes to ticking records that wait for their next turn. */
-  waitingLive: number;
   /** Nearly everything would be deleted: this PC's data looks lost, and
    *  nothing is sent. */
   suspicious: boolean;
@@ -77,14 +72,11 @@ export function planChanges(input: {
   confirmed: ReadonlyMap<string, Confirmed>;
   /** How many sessions a PC keeps before it folds the oldest into totals. */
   sessionLimit: number;
-  /** False while ticking records wait for their next turn. */
-  includeLive: boolean;
 }): Plan {
   const { local, confirmed } = input;
   const changes: PlannedChange[] = [];
   const settle = new Map<string, Confirmed>();
   let behind = 0;
-  let waitingLive = 0;
 
   let sessions = 0;
   let oldestSession = Infinity;
@@ -117,10 +109,6 @@ export function planChanges(input: {
       continue;
     }
     if (known && WRITE_ONCE.has(record.kind)) continue;
-    if (record.live && !input.includeLive && known) {
-      waitingLive += 1;
-      continue;
-    }
     changes.push({
       id,
       hash: record.hash,
@@ -176,13 +164,12 @@ export function planChanges(input: {
   }
 
   if (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held) {
-    return { changes: [], settle, behind, waitingLive, suspicious: true };
+    return { changes: [], settle, behind, suspicious: true };
   }
   return {
     changes: [...changes, ...deletes],
     settle,
     behind,
-    waitingLive,
     suspicious: false,
   };
 }

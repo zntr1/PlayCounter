@@ -215,6 +215,42 @@ describe("syncing", () => {
   });
 });
 
+describe("the player's name and the account's PCs", () => {
+  it("sets the name on the card and takes it away", async () => {
+    const calls = answering(() => ({
+      status: 200,
+      body: {
+        id: "a1",
+        email: "phil@example.com",
+        displayName: "Phil",
+        createdAt: "2026-11-22T10:00:00.000Z",
+      },
+    }));
+    expect((await server().rename("Phil")).displayName).toBe("Phil");
+    await server().rename(null);
+    expect(calls.map((call) => [call.init.method, call.url])).toEqual([
+      ["PATCH", "https://api.example.test/api/account"],
+      ["PATCH", "https://api.example.test/api/account"],
+    ]);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      displayName: "Phil",
+    });
+    expect(JSON.parse(String(calls[1].init.body))).toEqual({
+      displayName: null,
+    });
+    expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
+  });
+
+  it("removes a PC by its id", async () => {
+    const calls = answering(() => ({ status: 204 }));
+    await server().removeDevice("d2");
+    expect(calls.map((call) => [call.init.method, call.url])).toEqual([
+      ["DELETE", "https://api.example.test/api/account/devices/d2"],
+    ]);
+    expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
+  });
+});
+
 describe("signing out and deleting the account", () => {
   it("tells the server, with the token", async () => {
     const calls = answering(() => ({ status: 204 }));

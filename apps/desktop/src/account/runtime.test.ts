@@ -1,0 +1,392 @@
+// @vitest-environment happy-dom
+import type { Session } from "@playcounter/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: invokeMock,
+  convertFileSrc: (value: string) => value,
+}));
+vi.mock("@tauri-apps/api/app", () => ({
+  getVersion: vi.fn(async () => "1.8.0"),
+}));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+
+import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { AccountApiError } from "./api";
+import type { AccountServer } from "./http";
+import {
+  configureAccountRuntime,
+  signInWithCode,
+  signOutOfAccount,
+  startAccount,
+} from "./runtime";
+import { setAccountSession, useAccount } from "./session";
+import { memorySyncState } from "./syncState";
+import {
+  listenToSaves,
+  persistAppState,
+  readPersistedRecord,
+  STORAGE_KEY,
+} from "../persistence";
+import { useAppStore } from "../store";
+import { hydrate } from "../tracker";
+
+// From docs/accounts-plan.md, "Signing in and out": an empty account takes
+// this PC's library; an account with data replaces it after a backup;
+// signing out keeps the library; without an account nothing runs. A no at
+// the question leaves no trace.
+
+const DESKTOP = "11111111-1111-4111-8111-111111111111";
+const LAPTOP = "22222222-2222-4222-8222-222222222222";
+
+const session = (id: number, day: number): Session => ({
+  id,
+  gameId: 119171,
+  source: "igdb",
+  gameName: "Hades",
+  exeName: "Hades.exe",
+  startedAt: `2026-11-${String(day).padStart(2, "0")}T18:00:00.000Z`,
+  endedAt: `2026-11-${String(day).padStart(2, "0")}T18:30:00.000Z`,
+  durationSeconds: 1800,
+});
+
+/** The fake account server with the calls of signing in and out. */
+function accountServerFor(
+  server: ReturnType<typeof fakeAccountServer>,
+  pc: string,
+  code = "481526",
+) {
+  const calls: string[] = [];
+  const api = server.api(pc);
+  const signedIn: AccountServer = {
+    ...api,
+    startSignIn: async () => null,
+    finishSignIn: async (payload) => {
+      if (payload.code !== code) {
+        throw new AccountApiError(401, "wrong", { code: "wrong-code" });
+      }
+      return {
+        token: `token-of-${pc}`,
+        account: {
+          id: "account-1",
+          email: payload.email,
+          displayName: null,
+          createdAt: "2026-11-22T10:00:00.000Z",
+        },
+        device: {
+          id: `device-${pc}`,
+          name: payload.deviceName,
+          installUuid: payload.installUuid,
+          createdAt: "2026-11-22T10:00:00.000Z",
+          lastSeenAt: "2026-11-22T10:00:00.000Z",
+        },
+        created: server.version === 0,
+      };
+    },
+    signOut: async () => {
+      calls.push("signOut");
+      return null;
+    },
+    deleteAccount: async () => null,
+    rename: async () => {
+      throw new Error("not in this test");
+    },
+    removeDevice: async () => null,
+  };
+  return { signedIn, calls };
+}
+
+const invoked = (command: string) =>
+  invokeMock.mock.calls.filter((call) => call[0] === command);
+const pushed = (server: ReturnType<typeof fakeAccountServer>) =>
+  server.requests.flatMap((request) =>
+    "push" in request ? request.push.map((change) => change.key) : [],
+  );
+
+/** This PC with a small library, as the app holds it after a start. */
+function thisPc(installUuid: string, sessions: Session[]) {
+  localStorage.clear();
+  sessionStorage.clear();
+  useAppStore.setState(useAppStore.getInitialState(), true);
+  useAppStore.setState({ installUuid, recentSessions: sessions });
+  persistAppState(useAppStore.getState());
+}
+
+const reload = vi.fn();
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+  });
+  reload.mockReset();
+  vi.stubGlobal("location", { ...window.location, reload });
+  invokeMock.mockReset();
+  invokeMock.mockImplementation(async (command: string) => {
+    if (command === "account_device_name") return "DESKTOP-PHIL";
+    if (command === "backup_local_data")
+      return "C:\\backups\\before-account.json";
+    if (command === "account_token_load") return null;
+    return null;
+  });
+  setAccountSession(null);
+});
+
+afterEach(async () => {
+  await signOutOfAccount();
+  listenToSaves(null);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("without an account", () => {
+  it("starts nothing and asks the server nothing", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    await startAccount();
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(server.requests).toEqual([]);
+    expect(invoked("account_token_load")).toEqual([]);
+    expect(useAccount.getState().session).toBeNull();
+  });
+});
+
+describe("signing in, the account is empty", () => {
+  it("moves the library after a yes, keeps the sign-in, and then sends each change", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    const asked: string[] = [];
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (step) => {
+        asked.push(step.kind);
+        return true;
+      },
+    );
+
+    expect(asked).toEqual(["move"]);
+    expect(outcome).toMatchObject({
+      kind: "signed-in",
+      status: { state: "synced" },
+    });
+    expect(server.content("session", "1")).toMatchObject({ id: 1 });
+    expect(invoked("account_token_save")).toEqual([
+      ["account_token_save", { token: "token-of-DESKTOP" }],
+    ]);
+    expect(useAccount.getState().session).toMatchObject({
+      email: "phil@example.com",
+      deviceId: "device-DESKTOP",
+    });
+    // The PC told the server its own name.
+    expect(invoked("account_device_name")).toHaveLength(1);
+    // The sign-in is no part of the saved data: a backup must not carry it.
+    expect(localStorage.getItem(STORAGE_KEY)).not.toContain("token-of-DESKTOP");
+
+    // A game is played: the save is heard, and only the new session goes out.
+    server.requests.length = 0;
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(pushed(server)).toEqual(["2"]);
+  });
+
+  it("leaves no trace after a no: signed out again, nothing sent, nothing kept", async () => {
+    const server = fakeAccountServer();
+    const { signedIn, calls } = accountServerFor(server, "DESKTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: memorySyncState });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => false,
+    );
+
+    expect(outcome).toEqual({ kind: "cancelled" });
+    expect(calls).toEqual(["signOut"]);
+    expect(server.records.size).toBe(0);
+    expect(invoked("account_token_save")).toEqual([]);
+    expect(useAccount.getState().session).toBeNull();
+    // And nothing listens: a later save reaches no server.
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("says so for a wrong code, and keeps nothing", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    const confirm = vi.fn(async () => true);
+
+    expect(await signInWithCode("phil@example.com", "000000", confirm)).toEqual(
+      {
+        kind: "wrong-code",
+      },
+    );
+    expect(confirm).not.toHaveBeenCalled();
+    expect(invoked("account_token_save")).toEqual([]);
+    expect(useAccount.getState().session).toBeNull();
+  });
+});
+
+describe("signing in, the account has a library", () => {
+  async function accountWithDesktopLibrary() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+    invokeMock.mockClear();
+    server.requests.length = 0;
+    return server;
+  }
+
+  it("backs up this PC, saves the account's library and starts the app from it", async () => {
+    const server = await accountWithDesktopLibrary();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(LAPTOP, [session(90, 9)]);
+    const asked: unknown[] = [];
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (step) => {
+        asked.push(step);
+        return true;
+      },
+    );
+
+    expect(asked).toEqual([
+      {
+        kind: "replace",
+        account: { sessions: 2, trackedSeconds: 3600 },
+        here: { sessions: 1, trackedSeconds: 1800 },
+      },
+    ]);
+    expect(outcome).toEqual({
+      kind: "reloading",
+      backupPath: "C:\\backups\\before-account.json",
+    });
+    // The backup holds what the laptop had.
+    const backup = invoked("backup_local_data")[0][1] as { contents: string };
+    expect(JSON.parse(backup.contents).data.sessions).toEqual([session(90, 9)]);
+    // The saved data is the account's now, with the laptop's own install id.
+    const saved = readPersistedRecord();
+    expect(saved.sessions).toEqual([session(2, 2), session(1, 1)]);
+    expect(saved.installUuid).toBe(LAPTOP);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(invoked("account_token_save")).toHaveLength(1);
+    expect(pushed(server)).toEqual([]);
+
+    // The app starts again: it loads what it took and sends nothing back.
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load" ? "token-of-LAPTOP" : null,
+    );
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount();
+    expect(useAppStore.getState().recentSessions).toEqual([
+      session(2, 2),
+      session(1, 1),
+    ]);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(pushed(server)).toEqual([]);
+    expect(server.content("session", "90")).toBeUndefined();
+  });
+
+  it("changes nothing after a no", async () => {
+    const server = await accountWithDesktopLibrary();
+    const { signedIn, calls } = accountServerFor(server, "LAPTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: memorySyncState });
+    thisPc(LAPTOP, [session(90, 9)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => false,
+    );
+
+    expect(outcome).toEqual({ kind: "cancelled" });
+    expect(calls).toEqual(["signOut"]);
+    expect(readPersistedRecord().sessions).toEqual([session(90, 9)]);
+    expect(invoked("backup_local_data")).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+    expect(useAccount.getState().session).toBeNull();
+  });
+});
+
+describe("signing out", () => {
+  it("keeps the library on this PC, removes the sign-in and stops sending", async () => {
+    const server = fakeAccountServer();
+    const { signedIn, calls } = accountServerFor(server, "DESKTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: memorySyncState });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.requests.length = 0;
+
+    await signOutOfAccount();
+
+    expect(calls).toEqual(["signOut"]);
+    expect(invoked("account_token_clear")).toHaveLength(1);
+    expect(useAccount.getState().session).toBeNull();
+    expect(readPersistedRecord().sessions).toEqual([session(1, 1)]);
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(server.requests).toEqual([]);
+    // The account keeps what it had.
+    expect(server.content("session", "1")).toMatchObject({ id: 1 });
+  });
+});
+
+describe("when the server no longer knows this PC's sign-in", () => {
+  it("signs this PC out, keeps its library and says so", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    server.failing = "signed-out";
+    server.failAfter = 0;
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(useAccount.getState().session).toBeNull();
+    expect(invoked("account_token_clear")).toHaveLength(1);
+    expect(readPersistedRecord().sessions).toHaveLength(2);
+    expect(useAppStore.getState().toasts[0]).toMatchObject({
+      title: "This PC was signed out of your account",
+    });
+  });
+});

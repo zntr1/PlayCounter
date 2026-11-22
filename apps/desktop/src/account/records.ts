@@ -60,8 +60,16 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   exeCache: {
     kind: "file",
     key: (entry) => lowerText(entry.exeName),
-    // When a file was last checked changes on every start: not worth a sync.
-    local: ["exePath", "runningSince", "fromBackup", "lastCheckedAt"],
+    // When a file was last checked changes on every start: not worth a
+    // sync. The time of an app that is not matched yet is counted by each PC
+    // for itself (see PC_FIELDS, toolUsage).
+    local: [
+      "exePath",
+      "runningSince",
+      "fromBackup",
+      "lastCheckedAt",
+      "trackedSeconds",
+    ],
     whenNew: () => ({ lastCheckedAt: EPOCH }),
   },
   rejectedGameFiles: {
@@ -89,7 +97,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   emulatorObservations: {
     kind: "emulator-seen",
     key: (entry) => text(entry.key),
-    local: ["runningSince"],
+    local: ["runningSince", "trackedSeconds"],
   },
   awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
 };
@@ -102,8 +110,6 @@ const ENTRY_MAPS: Record<string, EntryMap> = {
   playtimeAdjustments: { kind: "adjustment" },
   customCoverArt: { kind: "cover" },
   customHeroArt: { kind: "banner" },
-  // The path is this PC's; so is art picked here (toolUsage.ts).
-  toolUsage: { kind: "tool-time", local: ["exePath", "artUrl"] },
 };
 
 /** Saved fields that are one value each. */
@@ -130,6 +136,10 @@ const DERIVED_FIELDS = ["awardedMilestoneIds"];
 /** A backup carries these, an account does not: with an account every PC
  *  keeps its own install id, and the server counts per install. */
 const PC_FIELDS = [
+  // Software time. Each PC counts its own, and one record per program for
+  // two PCs would lose time: each would write its count over the other's.
+  // Until the account keeps a count per PC and shows their sum, it stays.
+  "toolUsage",
   "installUuid",
   "contributionOwnerUuid",
   "feedbackReplyCursor",

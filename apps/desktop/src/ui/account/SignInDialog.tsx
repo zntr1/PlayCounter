@@ -1,0 +1,343 @@
+import { CircleUserRound, CloudUpload, KeyRound, Mail } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { AccountApiError } from "../../account/api";
+import { requestSignInCode, signInWithCode } from "../../account/runtime";
+import { useAccount } from "../../account/session";
+import type { JoinStep } from "../../account/sync";
+import { appLocale, getT } from "../../i18n";
+import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
+import { useAppStore } from "../../store";
+import { Button, Input, Modal } from "../primitives";
+import {
+  JoinQuestion,
+  joinQuestionLead,
+  joinQuestionTitle,
+} from "./JoinQuestion";
+
+const t = getT("accounts");
+
+type Step =
+  | { kind: "email" }
+  | { kind: "code" }
+  | { kind: "ask"; question: JoinStep; answer: (yes: boolean) => void }
+  /** Moving the library, or loading the account's. */
+  | { kind: "working"; replacing: boolean };
+
+function signInError(error: unknown) {
+  if (error instanceof RateLimitError) return rateLimitMessage();
+  if (error instanceof AccountApiError) {
+    if (error.code === "sign-in-unavailable") {
+      return t("Sign-in is not available on this server yet.");
+    }
+    if (error.status === 400) return t("Enter a valid email address.");
+  }
+  return t("Could not reach PlayCounter. Check your connection and try again.");
+}
+
+/** Email, code, and the question before anything moves. */
+export function SignInDialog({ onClose }: { onClose: () => void }) {
+  const [step, setStep] = useState<Step>({ kind: "email" });
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const upload = useAccount((state) => state.upload);
+  const addToast = useAppStore((state) => state.addToast);
+  const address = email.trim();
+
+  async function sendCode(again = false) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setError(t("Enter a valid email address."));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await requestSignInCode(address);
+      setCode("");
+      setStep({ kind: "code" });
+      if (again) setNotice(t("A new code is on its way."));
+    } catch (caught) {
+      setError(signInError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signIn() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const outcome = await signInWithCode(
+      address,
+      code,
+      (question) =>
+        new Promise<boolean>((resolve) =>
+          setStep({
+            kind: "ask",
+            question,
+            answer: (yes) => {
+              if (yes) {
+                setStep({
+                  kind: "working",
+                  replacing: question.kind === "replace",
+                });
+              }
+              resolve(yes);
+            },
+          }),
+        ),
+    );
+    setBusy(false);
+    switch (outcome.kind) {
+      case "signed-in":
+        addToast(
+          outcome.status.state === "synced"
+            ? { tone: "success", title: t("Your library is in your account") }
+            : {
+                tone: "info",
+                title: t("You are signed in"),
+                detail: t(
+                  "The rest of your library is sent when the connection is back.",
+                ),
+              },
+        );
+        onClose();
+        return;
+      case "reloading":
+        // The app starts again with the account's library.
+        return;
+      case "cancelled":
+        onClose();
+        return;
+      case "wrong-code":
+        setStep({ kind: "code" });
+        setError(t("This code is wrong or no longer valid."));
+        return;
+      default:
+        setStep({ kind: "code" });
+        setError(
+          t(
+            "Could not reach PlayCounter. Check your connection and try again.",
+          ),
+        );
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (step.kind === "email") void sendCode();
+    else if (step.kind === "code" && code.length === 6) void signIn();
+  }
+
+  if (step.kind === "ask") {
+    const { question, answer } = step;
+    return (
+      <Modal
+        size="lg"
+        labelId="account-join-title"
+        title={joinQuestionTitle(question)}
+        icon={CloudUpload}
+        onClose={() => answer(false)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => answer(false)}>
+              {question.kind === "move"
+                ? t("Not now, sign out")
+                : t("Cancel and sign out")}
+            </Button>
+            <Button
+              variant="primary"
+              data-autofocus
+              onClick={() => answer(true)}
+            >
+              {question.kind === "move"
+                ? t("Move my library")
+                : t("Use the account's library")}
+            </Button>
+          </div>
+        }
+      >
+        <p className="mb-4 leading-6 text-text-muted">
+          {joinQuestionLead(question)}
+        </p>
+        <JoinQuestion step={question} />
+      </Modal>
+    );
+  }
+
+  if (step.kind === "working") {
+    const percent =
+      upload && upload.total > 0
+        ? Math.round((upload.done / upload.total) * 100)
+        : 0;
+    return (
+      <Modal
+        size="sm"
+        labelId="account-working-title"
+        title={
+          step.replacing
+            ? t("Loading your account's library")
+            : t("Moving your library")
+        }
+        icon={CloudUpload}
+        onClose={() => {
+          // Runs to its end: half a library in the account helps nobody.
+        }}
+      >
+        <p className="leading-6 text-text-muted">
+          {step.replacing
+            ? t("PlayCounter starts again in a moment.")
+            : upload
+              ? t("Entries sent: {{done}} of {{total}}", {
+                  done: upload.done.toLocaleString(appLocale()),
+                  total: upload.total.toLocaleString(appLocale()),
+                })
+              : t("Getting your library ready…")}
+        </p>
+        {step.replacing ? null : (
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            className="mt-4 h-2 overflow-hidden rounded-full bg-surface-hover"
+          >
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-300"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  const onEmail = step.kind === "email";
+  return (
+    <Modal
+      size="sm"
+      labelId="account-sign-in-title"
+      title={onEmail ? t("Sign in to PlayCounter") : t("Enter the code")}
+      icon={onEmail ? CircleUserRound : KeyRound}
+      onClose={onClose}
+      footer={
+        onEmail ? (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              {t("Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="account-sign-in-form"
+              loading={busy}
+            >
+              {t("Send code")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void sendCode(true)}
+            >
+              {t("Send a new code")}
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setNotice(null);
+                  setStep({ kind: "email" });
+                }}
+              >
+                {t("Back")}
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                form="account-sign-in-form"
+                loading={busy}
+                disabled={code.length !== 6}
+              >
+                {t("Sign in")}
+              </Button>
+            </div>
+          </div>
+        )
+      }
+    >
+      <form
+        id="account-sign-in-form"
+        // The app says what is wrong, in its own language.
+        noValidate
+        onSubmit={submit}
+        className="grid gap-3"
+      >
+        {onEmail ? (
+          <>
+            <p className="leading-6 text-text-muted">
+              {t("New here? The same steps create your account.")}
+            </p>
+            <label className="grid gap-1.5 text-[13px] font-semibold text-text">
+              {t("Email address")}
+              <span className="relative block">
+                <Mail
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-faint"
+                />
+                <Input
+                  data-autofocus
+                  type="email"
+                  autoComplete="email"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className="h-11 w-full pl-9 text-[15px] font-normal"
+                />
+              </span>
+            </label>
+            <p className="text-[13px] text-text-faint">
+              {t("No password. We send a 6-digit code to this address.")}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="leading-6 text-text-muted">
+              {t(
+                "We sent 6 digits to {{email}}. The code works for 10 minutes.",
+                { email: address },
+              )}
+            </p>
+            <Input
+              data-autofocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-label={t("Enter the code")}
+              maxLength={6}
+              value={code}
+              onChange={(event) =>
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className="h-14 w-full text-center font-mono text-2xl font-bold tracking-[0.5em]"
+            />
+          </>
+        )}
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : notice ? (
+          <p className="text-sm text-text-muted">{notice}</p>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}

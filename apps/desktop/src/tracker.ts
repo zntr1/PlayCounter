@@ -176,6 +176,7 @@ import {
   readPersistedRecord,
   STORAGE_KEY,
 } from "./persistence";
+import { startAccount } from "./account/runtime";
 import { sanitizePersistedShape } from "./persistedShape";
 import { normalizeCollapsedSections } from "./sectionCollapse";
 import { normalizeSessions, splitStoredSessions } from "./sessionPersistence";
@@ -536,11 +537,20 @@ export async function initializeTracker() {
   initialized = true;
   logRuntime("tracker initialize started");
 
+  let loaded = false;
   try {
     hydrate();
+    loaded = true;
   } catch (error) {
     logRuntime(`saved data failed to load: ${formatError(error)}`);
     blockPersistenceAfterFailedLoad();
+  }
+  // A PC with an account syncs what it just loaded; without one this does
+  // nothing. Never after a failed load: that state is not the saved data.
+  if (loaded) {
+    void startAccount().catch((error) =>
+      logRuntime(`account sync could not start: ${formatError(error)}`),
+    );
   }
   // Whatever replaced saved data that failed to load must never be saved over
   // it. Nothing runs that could save until an update, a restore or a reset.

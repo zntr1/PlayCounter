@@ -2,19 +2,7 @@ import type { LocalRecord } from "./changes";
 import { contentHash } from "./hash";
 import { eachSavedRecord, recordId } from "./records";
 
-type Remembered = { hash: string; live: boolean; at?: number };
-
-/** Ticks while something runs: software time, the time of an unrecognized
- *  emulator game, the time of an app waiting in Discovered. */
-function ticksWhileRunning(kind: string, content: unknown) {
-  if (kind === "tool-time" || kind === "emulator-seen") return true;
-  return (
-    kind === "file" &&
-    typeof content === "object" &&
-    content !== null &&
-    (content as { state?: unknown }).state !== "matched"
-  );
-}
+type Remembered = { hash: string; at?: number };
 
 function sessionStart(kind: string, content: unknown) {
   if (kind !== "session" || typeof content !== "object" || content === null) {
@@ -52,7 +40,6 @@ export function createLocalRecordReader() {
           const at = sessionStart(kind, value);
           known = {
             hash: contentHash(value),
-            live: ticksWhileRunning(kind, value),
             ...(at === undefined ? {} : { at }),
           };
           if (source) remembered.set(source, known);

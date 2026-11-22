@@ -1,5 +1,6 @@
 import {
   ACCOUNT_APP_VERSION_HEADER,
+  type AccountProfile,
   type AccountRecordChange,
   type AccountRecordsPushResponse,
   type AccountRecordsResponse,
@@ -26,7 +27,7 @@ const TIMEOUT_MS = 30_000;
 
 export function accountServer(connection: AccountConnection) {
   async function call<T>(
-    method: "GET" | "POST" | "DELETE",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     options: { body?: unknown; signedIn: boolean },
   ): Promise<T> {
@@ -102,6 +103,17 @@ export function accountServer(connection: AccountConnection) {
       call<null>("POST", "/api/account/sign-out", { signedIn: true }),
     deleteAccount: () =>
       call<null>("DELETE", "/api/account", { signedIn: true }),
+    /** The name on the player's card; null takes it away. */
+    rename: (displayName: string | null) =>
+      call<AccountProfile>("PATCH", "/api/account", {
+        body: { displayName },
+        signedIn: true,
+      }),
+    /** Ends another PC's sign-in and takes it off the account's list. */
+    removeDevice: (deviceId: string) =>
+      call<null>("DELETE", `/api/account/devices/${deviceId}`, {
+        signedIn: true,
+      }),
 
     account: () =>
       call<AccountResponse>("GET", "/api/account", { signedIn: true }),

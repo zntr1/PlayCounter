@@ -736,6 +736,8 @@ export type DesktopViewId =
   | "games"
   | "import"
   | "accounts"
+  /** The player's own PlayCounter account. */
+  | "profile"
   | "discovered"
   | "history"
   | "achievements"

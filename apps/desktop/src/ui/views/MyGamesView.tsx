@@ -16,6 +16,7 @@ import {
   publishLibrarySources,
   useLibrarySources,
 } from "../librarySources";
+import { buildPlayerCard, publishPlayerCard } from "../../account/playerCard";
 import { GameBanner } from "../GameBanner";
 import { useLibraryLaunchLock } from "../libraryLaunchLock";
 import { ArtPickerDialog } from "../ArtPickerDialog";
@@ -2378,6 +2379,16 @@ export function MyGamesView({
       }),
     [],
   );
+  // The player's card (Account page, sidebar) shows these games and hours.
+  // The player's own, also while a guide shows its sample.
+  useEffect(() => {
+    publishPlayerCard(
+      buildPlayerCard(
+        ownGames,
+        (game) => journalFor({ ...game, gameName: game.name }).tier,
+      ),
+    );
+  }, [ownGames, journalFor]);
   // Parking unmounts the cards and the scroll sentinel; leaving the tray
   // starts a fresh window whose observer watches the new sentinel.
   const renderWindowKey = `${activeLibraryTab}\u0000${query}\u0000${sortKey}\u0000${view}\u0000${shelfSelection}\u0000${JSON.stringify(libraryFilters)}\u0000${parked}`;
