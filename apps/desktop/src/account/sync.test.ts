@@ -99,13 +99,14 @@ describe("first sign-in, the account is empty", () => {
     const save = desktopSave();
 
     const joined = await desktop.sync.join(save);
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 7 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
     expect(sentKeys(server).sort()).toEqual(
       [
         "session 1",
         "session 2",
         "journal igdb:113112",
         "shelf s1",
+        "order shelf",
         "file hades.exe",
         "setting theme",
         "setting language",
@@ -203,7 +204,13 @@ describe("only changes travel", () => {
       }),
     );
     const sent = pushes(server).flat();
-    expect(sent).toHaveLength(2);
+    // The journal, the shelf, and the order of the shelves: none are left.
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toMatchObject({
+      kind: "order",
+      key: "shelf",
+      deleted: true,
+    });
     expect(sent[0]).toMatchObject({
       kind: "journal",
       key: "igdb:113112",
@@ -333,9 +340,9 @@ describe("a change waits on the PC until the server took it", () => {
     await desktop.restart();
     const rest = await desktop.sync.run(save);
     expect(rest.status).toEqual({ state: "synced", at: desktop.clock.now });
-    expect(rest.sent).toBe(1_200 + 5 - stored);
+    expect(rest.sent).toBe(1_200 + 6 - stored);
     expect(new Set(sentKeys(server)).size).toBe(sentKeys(server).length);
-    expect(server.records.size).toBe(1_205);
+    expect(server.records.size).toBe(1_206);
   });
 });
 
@@ -492,7 +499,7 @@ describe("a new PC signs in and everything is there", () => {
     expect(joined.saved.launchTargets).toEqual([
       { exeName: "other.exe", path: "C:\\Laptop\\other.exe" },
     ]);
-    expect(pushes(server).flat().length).toBe(7); // the desktop's upload only
+    expect(pushes(server).flat().length).toBe(8); // the desktop's upload only
   });
 
   it("sends nothing back after the app loaded what it took, and then only what the player changes", async () => {
@@ -600,7 +607,7 @@ describe("the player is asked before anything moves", () => {
     const joined = await desktop.sync.join(desktopSave(), {
       confirm: async () => true,
     });
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 7 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
   });
 
   it("says what the account holds and what this PC holds before the account replaces it, and changes nothing on a no", async () => {
@@ -666,8 +673,8 @@ describe("the first upload says how far it is", () => {
       onProgress: (done, total) => progress.push([done, total]),
     });
     expect(progress.length).toBeGreaterThanOrEqual(3);
-    expect(progress.at(-1)).toEqual([1_205, 1_205]);
-    expect(progress.every(([, total]) => total === 1_205)).toBe(true);
+    expect(progress.at(-1)).toEqual([1_206, 1_206]);
+    expect(progress.every(([, total]) => total === 1_206)).toBe(true);
     expect(progress.map(([done]) => done)).toEqual(
       [...progress.map(([done]) => done)].sort((a, b) => a - b),
     );
@@ -1162,5 +1169,128 @@ describe("another PC's changes arrive while the app runs", () => {
       expect(laptop.app.loads).toBe(0);
       expect(server.content("hologram", "1")).toEqual({ x: 1 });
     });
+  });
+});
+
+// docs/accounts-plan.md, "Step 3a: the order of the shelves".
+describe("the order of the shelves is the same on every PC", () => {
+  const TABLET = "33333333-3333-4333-8333-333333333333";
+  const s1 = { id: "s1", name: "Roguelikes" };
+  const s2 = { id: "s2", name: "Cozy" };
+  const s3 = { id: "s3", name: "Backlog" };
+  type Machine = { saved: Save };
+  const ids = (machine: Machine) =>
+    (machine.saved.personalShelves as { id: string }[]).map(
+      (entry) => entry.id,
+    );
+
+  /** Two PCs in step with the account, each holding what its app holds. */
+  async function twoPcs() {
+    const server = fakeAccountServer();
+    const make = (name: string) => {
+      const { sync } = pc(server, name);
+      const machine = {
+        sync,
+        /** What the app holds. */
+        saved: {} as Save,
+        syncNow: () =>
+          sync.run(machine.saved, {
+            pull: true,
+            app: {
+              saved: () => machine.saved,
+              load: (next: Save) => {
+                machine.saved = next;
+              },
+            },
+          }),
+        /** The player changes something on this PC. */
+        change(extra: Save) {
+          machine.saved = { ...machine.saved, ...extra };
+        },
+      };
+      return machine;
+    };
+    const desktop = make("DESKTOP");
+    desktop.saved = desktopSave({ personalShelves: [s1, s2, s3] });
+    await desktop.sync.join(desktop.saved);
+    const laptop = make("LAPTOP");
+    const joined = await laptop.sync.join({ installUuid: LAPTOP });
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    laptop.saved = joined.saved;
+    await laptop.syncNow();
+    return { server, desktop, laptop, make };
+  }
+
+  it("keeps a renamed shelf where it was, also on a PC that signs in later", async () => {
+    const { server, desktop, laptop, make } = await twoPcs();
+    expect(ids(laptop)).toEqual(["s1", "s2", "s3"]);
+
+    desktop.change({
+      personalShelves: [{ ...s1, name: "Roguelites" }, s2, s3],
+    });
+    await desktop.syncNow();
+    await laptop.syncNow();
+    expect(laptop.saved.personalShelves).toEqual([
+      { ...s1, name: "Roguelites" },
+      s2,
+      s3,
+    ]);
+
+    const tablet = make("TABLET");
+    const joined = await tablet.sync.join({ installUuid: TABLET });
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    expect(
+      (joined.saved.personalShelves as { id: string }[]).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["s1", "s2", "s3"]);
+    expect(server.content("order", "shelf")).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("shows a shelf added on the other PC, and sends nothing back for it", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    desktop.change({
+      personalShelves: [s1, s2, s3, { id: "s4", name: "Finished" }],
+    });
+    await desktop.syncNow();
+    server.requests.length = 0;
+
+    await laptop.syncNow();
+    expect(ids(laptop)).toEqual(["s1", "s2", "s3", "s4"]);
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("ends with the same order on both PCs when each added a shelf before it heard of the other", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    desktop.change({
+      personalShelves: [s1, s2, s3, { id: "desk", name: "At the desk" }],
+    });
+    laptop.change({
+      personalShelves: [s1, s2, s3, { id: "couch", name: "On the couch" }],
+    });
+    await desktop.syncNow();
+    await laptop.syncNow();
+    await desktop.syncNow();
+
+    expect(ids(desktop)).toEqual(ids(laptop));
+    expect([...ids(laptop)].sort()).toEqual(
+      ["s1", "s2", "s3", "desk", "couch"].sort(),
+    );
+    expect(server.content("order", "shelf")).toEqual(ids(laptop));
+    // And nobody has anything left to send.
+    server.requests.length = 0;
+    await laptop.syncNow();
+    await desktop.syncNow();
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("takes the order out of the account when the last shelf is deleted", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    desktop.change({ personalShelves: [] });
+    await desktop.syncNow();
+    expect(server.content("order", "shelf")).toBeUndefined();
+
+    await laptop.syncNow();
+    expect(laptop.saved.personalShelves).toEqual([]);
   });
 });

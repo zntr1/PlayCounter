@@ -438,6 +438,7 @@ describe("what lives in the account", () => {
       "journal",
       "library",
       "milestone",
+      "order",
       "rejected-file",
       "session",
       "setting",
@@ -1111,6 +1112,106 @@ describe("another PC's changes are put into this PC's saved data", () => {
       applyRecordsToSaved(saved, [
         { kind: "hologram", key: "1", content: {} },
         { kind: "shelf", key: "never-seen", deleted: true },
+      ]),
+    ).toBe(saved);
+  });
+});
+
+// docs/accounts-plan.md, "Step 3a: the order of the shelves".
+describe("the order of the shelves", () => {
+  const shelf = (id: string, name = id.toUpperCase()) => ({ id, name });
+  const three = [shelf("a"), shelf("b"), shelf("c")];
+  const ids = (saved: Record<string, unknown>) =>
+    (saved.personalShelves as { id: string }[]).map((entry) => entry.id);
+  const order = (...keys: string[]) => ({
+    kind: "order",
+    key: "shelf",
+    content: keys,
+  });
+
+  it("is one record of the account: the shelf ids, in order", () => {
+    const records = recordsFromSaved({ personalShelves: three });
+    expect(records.get("order shelf")).toEqual(order("a", "b", "c"));
+  });
+
+  it("is no record on a PC without shelves", () => {
+    expect(recordsFromSaved({ personalShelves: [] }).has("order shelf")).toBe(
+      false,
+    );
+    expect(recordsFromSaved({}).has("order shelf")).toBe(false);
+  });
+
+  it("is the order a PC shows after it took the account, though a renamed shelf arrives last", () => {
+    const account = recordsFromSaved({ personalShelves: three });
+    // As the server gives them: in the order they last changed.
+    const arrived = [
+      account.get("shelf b")!,
+      account.get("shelf c")!,
+      { kind: "shelf", key: "a", content: shelf("a", "Renamed") },
+      account.get("order shelf")!,
+    ];
+    const taken = savedFromRecords(arrived, { installUuid: LAPTOP });
+    expect(taken.personalShelves).toEqual([
+      shelf("a", "Renamed"),
+      shelf("b"),
+      shelf("c"),
+    ]);
+  });
+
+  it("puts a shelf the order does not name behind the ones it names", () => {
+    const account = recordsFromSaved({ personalShelves: three });
+    const taken = savedFromRecords(
+      [
+        account.get("shelf a")!,
+        account.get("shelf b")!,
+        account.get("shelf c")!,
+        order("c", "a", "gone-meanwhile"),
+      ],
+      { installUuid: LAPTOP },
+    );
+    expect(ids(taken)).toEqual(["c", "a", "b"]);
+  });
+
+  it("is taken from another PC while the app runs, and moves nothing else", () => {
+    const saved = { installUuid: LAPTOP, personalShelves: three, sessions: [] };
+    const next = applyRecordsToSaved(saved, [order("c", "a", "b")]);
+    expect(ids(next)).toEqual(["c", "a", "b"]);
+    expect((next.personalShelves as object[])[1]).toBe(three[0]);
+    expect(next.sessions).toBe(saved.sessions);
+  });
+
+  it("puts a shelf added on another PC where it is there, whichever of the two arrives first", () => {
+    const saved = { personalShelves: three };
+    const added = { kind: "shelf", key: "d", content: shelf("d") };
+    const there = order("a", "d", "b", "c");
+    expect(ids(applyRecordsToSaved(saved, [added, there]))).toEqual([
+      "a",
+      "d",
+      "b",
+      "c",
+    ]);
+    expect(ids(applyRecordsToSaved(saved, [there, added]))).toEqual([
+      "a",
+      "d",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("keeps a shelf that is new on this PC behind the ones the order names", () => {
+    const saved = { personalShelves: [...three, shelf("mine")] };
+    const next = applyRecordsToSaved(saved, [order("b", "a", "c")]);
+    expect(ids(next)).toEqual(["b", "a", "c", "mine"]);
+  });
+
+  it("changes nothing when the order is the one this PC has, or is no list", () => {
+    const saved = { personalShelves: three };
+    expect(applyRecordsToSaved(saved, [order("a", "b", "c")])).toBe(saved);
+    expect(
+      applyRecordsToSaved(saved, [
+        { kind: "order", key: "shelf", content: "a,b,c" },
+        { kind: "order", key: "shelf", deleted: true },
+        { kind: "order", key: "session", content: ["2", "1"] },
       ]),
     ).toBe(saved);
   });

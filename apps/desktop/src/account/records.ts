@@ -102,6 +102,28 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
 };
 
+/** Lists whose order is the player's and has to be the same on every PC.
+ *  A list travels entry by entry, and arrives in the order the entries last
+ *  changed, so its order is a record of its own: kind "order", under the
+ *  kind of the entries, holding their keys in order. */
+const ORDERED_LISTS = ["personalShelves"];
+const ORDER_KIND = "order";
+
+/** `items` with the entries `order` names first, in its order. The others
+ *  keep their place behind them. The same list when nothing moves. */
+function inOrder(items: unknown[], order: unknown, list: EntryList) {
+  if (!Array.isArray(order)) return items;
+  const place = new Map<unknown, number>();
+  order.forEach((key, index) => place.set(key, index));
+  const placeOf = (item: unknown) =>
+    (isEntry(item) ? place.get(list.key(item)) : undefined) ?? Infinity;
+  const sorted = items
+    .map((item, index) => ({ item, index, at: placeOf(item) }))
+    .sort((left, right) => left.at - right.at || left.index - right.index)
+    .map(({ item }) => item);
+  return sorted.every((item, index) => item === items[index]) ? items : sorted;
+}
+
 type EntryMap = { kind: string; local?: string[] };
 
 /** Saved objects: one record per entry, under the entry's own key. */
@@ -254,6 +276,17 @@ export function eachSavedRecord(
       }
     }
   }
+  for (const field of ORDERED_LISTS) {
+    const list = ENTRY_LISTS[field];
+    const value = saved[field];
+    const keys = entries(value)
+      .map(list.key)
+      .filter((key) => key !== null);
+    // The list itself is the source: it is a new one whenever it changes.
+    if (keys.length > 0) {
+      visitor.record(ORDER_KIND, list.kind, () => keys, value as object);
+    }
+  }
   for (const [field, map] of Object.entries(ENTRY_MAPS)) {
     const values = saved[field];
     if (!isEntry(values)) continue;
@@ -315,8 +348,13 @@ export function recordsFromSaved(
  *  deletes a record it does not know: a newer PlayCounter wrote it. */
 export function isKnownRecord(kind: string, key: string) {
   if (kind === "value") return VALUE_FIELDS.includes(key);
+  if (kind === ORDER_KIND) return orderedField(key) !== undefined;
   return KNOWN_KINDS.has(kind);
 }
+
+/** The list an order record is for, by the kind of its entries. */
+const orderedField = (kind: string) =>
+  ORDERED_LISTS.find((field) => ENTRY_LISTS[field].kind === kind);
 
 const KNOWN_KINDS = new Set([
   ...Object.values(ENTRY_LISTS).map((list) => list.kind),
@@ -402,7 +440,11 @@ export function savedFromRecords(
       }
       result.push(entry);
     }
-    if (result.length > 0 || local[field] !== undefined) saved[field] = result;
+    if (result.length > 0 || local[field] !== undefined) {
+      saved[field] = ORDERED_LISTS.includes(field)
+        ? inOrder(result, byKind.get(ORDER_KIND)?.get(list.kind), list)
+        : result;
+    }
   }
 
   for (const [field, map] of Object.entries(ENTRY_MAPS)) {
@@ -501,6 +543,8 @@ export function applyRecordsToSaved(
   /** A list being changed: its entries, and where each key is. */
   type OpenList = { items: unknown[]; at: Map<string, number> };
   const lists = new Map<string, OpenList>();
+  /** Lists to put into the order another PC gave them. */
+  const orders = new Map<string, unknown[]>();
   const openList = (field: string, list: EntryList) => {
     let open = lists.get(field);
     if (!open) {
@@ -529,6 +573,13 @@ export function applyRecordsToSaved(
   for (const change of changes) {
     const { kind, key } = change;
     const content = "deleted" in change ? undefined : change.content;
+
+    if (kind === ORDER_KIND) {
+      // Done last: entries that arrive with it are in the list by then.
+      const field = orderedField(key);
+      if (field && Array.isArray(content)) orders.set(field, content);
+      continue;
+    }
 
     const inList = LIST_OF_KIND.get(kind);
     if (inList) {
@@ -604,10 +655,25 @@ export function applyRecordsToSaved(
     }
   }
 
-  if (!changed) return saved;
+  const finished = new Map<string, unknown[]>();
   for (const [field, open] of lists) {
-    next[field] = open.items.filter((entry) => entry !== REMOVED);
+    finished.set(
+      field,
+      open.items.filter((entry) => entry !== REMOVED),
+    );
   }
+  for (const [field, order] of orders) {
+    const list = ENTRY_LISTS[field];
+    const items =
+      finished.get(field) ??
+      (Array.isArray(saved[field]) ? (saved[field] as unknown[]) : []);
+    const sorted = inOrder(items, order, list);
+    if (sorted === items) continue;
+    finished.set(field, sorted);
+    changed = true;
+  }
+  if (!changed) return saved;
+  for (const [field, items] of finished) next[field] = items;
   for (const [field, open] of objects) next[field] = open;
   if (lists.has("awardedMilestones")) {
     next.awardedMilestoneIds = milestoneIds(next.awardedMilestones);
