@@ -1,0 +1,861 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (value: string) => value,
+}));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+
+import { createPersistedPayload, STORAGE_KEY } from "../persistence";
+import { createDefaultSettings, useAppStore } from "../store";
+import { hydrate } from "../tracker";
+import {
+  PC_SETTINGS,
+  recordsFromSaved,
+  savedFieldHome,
+  savedFromRecords,
+  type AccountRecordValue,
+} from "./records";
+
+// Written from docs/accounts-plan.md, "What lives in the account": the
+// account holds what a backup file holds; paths, launch files, ignored apps,
+// notifications and the settings that depend on the PC stay on the PC.
+
+const DESKTOP = "11111111-1111-4111-8111-111111111111";
+const LAPTOP = "22222222-2222-4222-8222-222222222222";
+
+const hadesSession = {
+  id: 1763805600000001,
+  playthroughId: "run-2",
+  gameId: 119171,
+  igdbId: 113112,
+  gameName: "Hades",
+  coverUrl: "https://images.igdb.com/igdb/image/upload/t_cover_big/co39vc.jpg",
+  source: "igdb",
+  exeName: "Hades.exe",
+  startedAt: "2026-11-22T09:00:00.000Z",
+  endedAt: "2026-11-22T09:42:00.000Z",
+  durationSeconds: 2520,
+  note: "Got to Elysium",
+  counts: { deaths: 3 },
+};
+const hadesJournal = {
+  game: { gameId: 119171, source: "igdb", igdbId: 113112, gameName: "Hades" },
+  note: "Bow build",
+  favorite: true,
+  status: "playing",
+  tier: "S",
+  tierAt: "2026-11-20T18:00:00.000Z",
+  shelfIds: ["shelf-roguelikes"],
+  activePlaythroughId: "run-2",
+  playthroughs: [
+    {
+      id: "run-2",
+      name: "Second run",
+      note: "",
+      createdAt: "2026-11-01T10:00:00.000Z",
+      completedAt: null,
+    },
+  ],
+};
+
+/** A PC's saved data with every kind of thing in it. Values that must never
+ *  leave the PC carry the word STAYS. */
+function desktopSave(): Record<string, unknown> {
+  return {
+    installUuid: DESKTOP,
+    contributionOwnerUuid: DESKTOP,
+    settings: {
+      ...createDefaultSettings(),
+      theme: "light",
+      language: "de",
+      quickNoteHotkey: "Ctrl+Alt+N",
+      launchOnStartup: false,
+      apiEndpoint: "https://STAYS.example",
+      verboseLogs: true,
+      pollingIntervalSeconds: 7,
+      overlayMonitor: "STAYS-DISPLAY2",
+      overlayCorner: "bottom-left",
+      liveTimerCorner: "bottom-right",
+      contentScale: 1.25,
+      menuScale: 1.1,
+      libraryGridColumns: 7,
+      rememberLaunchPaths: true,
+      gameLaunchingEnabled: true,
+    },
+    sessions: [hadesSession],
+    activeSessions: [
+      { exeName: "STAYS-running.exe", startedAt: "2026-11-22T11:00:00.000Z" },
+    ],
+    ambiguousMatches: [{ exeName: "STAYS-ambiguous.exe" }],
+    gameJournals: { "igdb:113112": hadesJournal },
+    personalShelves: [{ id: "shelf-roguelikes", name: "Roguelikes" }],
+    playcounterLibrary: [
+      {
+        gameId: 7346,
+        igdbId: 7346,
+        source: "igdb",
+        name: "The Legend of Zelda: Breath of the Wild",
+        coverUrl:
+          "https://images.igdb.com/igdb/image/upload/t_cover_big/co3p2d.jpg",
+        addedAt: "2026-10-01T10:00:00.000Z",
+      },
+    ],
+    libraryImports: [
+      {
+        provider: "steam",
+        externalId: "1145360",
+        igdbId: 113112,
+        gameId: 119171,
+        source: "igdb",
+        name: "Hades",
+        coverUrl:
+          "https://images.igdb.com/igdb/image/upload/t_cover_big/co39vc.jpg",
+        importedAt: "2026-09-01T10:00:00.000Z",
+        providerSeconds: 360000,
+        lastReadAt: "2026-11-22T08:00:00.000Z",
+        linkedExeNames: ["hades.exe"],
+        linkedExeSources: ["igdb"],
+      },
+    ],
+    libraryInstalls: [
+      {
+        provider: "steam",
+        externalId: "1145360",
+        installPath: "D:\\STAYS\\Hades",
+      },
+    ],
+    gameMetadata: [
+      {
+        id: 119171,
+        igdbId: 113112,
+        name: "Hades",
+        coverUrl:
+          "https://images.igdb.com/igdb/image/upload/t_cover_big/co39vc.jpg",
+        releaseYear: 2020,
+        source: "igdb",
+      },
+    ],
+    exeCache: [
+      {
+        exeName: "Hades.exe",
+        state: "matched",
+        gameId: 119171,
+        igdbId: 113112,
+        gameName: "Hades",
+        source: "igdb",
+        lastCheckedAt: "2026-11-22T08:00:00.000Z",
+        addedAt: "2026-09-01T10:00:00.000Z",
+        exePath: "D:\\STAYS\\Hades\\Hades.exe",
+      },
+      {
+        exeName: "mystery.exe",
+        state: "unmatched",
+        lastCheckedAt: "2026-11-21T08:00:00.000Z",
+        trackedSeconds: 1800,
+        exePath: "C:\\STAYS\\mystery.exe",
+      },
+      {
+        exeName: "STAYS-ignored.exe",
+        state: "blacklisted",
+        lastCheckedAt: "2026-11-21T08:00:00.000Z",
+      },
+    ],
+    blacklist: ["STAYS-ignored.exe"],
+    launchTargets: [
+      { exeName: "hades.exe", path: "D:\\STAYS\\Hades\\Hades.exe" },
+    ],
+    manualLaunchTargets: [{ key: "igdb:1", path: "D:\\STAYS\\manual.exe" }],
+    emulatorAutoBinaries: [
+      { emulatorId: "dolphin", path: "C:\\STAYS\\Dolphin.exe" },
+    ],
+    emulatorManualBinaries: [
+      { emulatorId: "cemu", path: "C:\\STAYS\\Cemu.exe" },
+    ],
+    emulatorAutoLaunchTargets: [
+      { contentKey: "dolphin:rom:x", path: "C:\\STAYS\\x.iso" },
+    ],
+    emulatorManualLaunchTargets: [
+      { contentKey: "dolphin:rom:y", path: "C:\\STAYS\\y.iso" },
+    ],
+    emulatorLaunchCandidates: [
+      { contentKey: "dolphin:rom:z", path: "C:\\STAYS\\z.iso" },
+    ],
+    scopedExeLinks: [
+      {
+        exeName: "game.exe",
+        pathPrefix: "d:\\STAYS\\x",
+        gameId: -1000000123,
+        source: "custom",
+        gameName: "X",
+        coverUrl: "",
+        setAt: "2026-11-01T10:00:00.000Z",
+      },
+    ],
+    ignoredExeFolders: [
+      {
+        exeName: "launcher.exe",
+        pathPrefix: "d:\\STAYS\\y",
+        ignoredAt: "2026-11-01T10:00:00.000Z",
+      },
+    ],
+    rejectedGameFiles: [
+      {
+        exeName: "cs2.exe",
+        gameId: 9,
+        source: "igdb",
+        igdbId: 1942,
+        rejectedAt: "2026-11-02T10:00:00.000Z",
+      },
+    ],
+    emulatorMappings: [
+      {
+        contentKey: "dolphin:title_id:GZLE01",
+        emulatorId: "dolphin",
+        label: "Dolphin",
+        contentKind: "title_id",
+        contentValue: "GZLE01",
+        display: "The Wind Waker",
+        trust: "high",
+        decision: "game",
+        gameId: 1033,
+        confidence: "user",
+        decidedAt: "2026-10-10T10:00:00.000Z",
+        lastSeenAt: "2026-11-22T07:00:00.000Z",
+      },
+    ],
+    knownEmulators: [
+      {
+        emulatorId: "dolphin",
+        label: "Dolphin",
+        firstSeenAt: "2026-10-10T10:00:00.000Z",
+        lastSeenAt: "2026-11-22T07:00:00.000Z",
+        hostExeNames: ["dolphin.exe"],
+      },
+    ],
+    emulatorObservations: [
+      {
+        kind: "content",
+        key: "dolphin:rom:unknown-game",
+        emulatorId: "dolphin",
+        label: "Dolphin",
+        hostExeName: "dolphin.exe",
+        contentKind: "rom",
+        contentValue: "unknown-game",
+        display: "unknown-game",
+        trust: "low",
+        shareable: false,
+        state: "unknown",
+        detectedAt: "2026-11-05T10:00:00.000Z",
+        trackedSeconds: 600,
+      },
+    ],
+    notifications: [{ id: "n1", title: "STAYS notification" }],
+    feedbackReplyCursor: {
+      endpoint: "https://STAYS.example",
+      installUuid: DESKTOP,
+      afterId: "5",
+    },
+    discoveredReviewReminder: { remindedAt: "STAYS" },
+    seenContributionStatus: { "STAYS-contribution.exe": "verified" },
+    contributionCounts: {
+      suggested: 17,
+      verified: 17,
+      pending: 0,
+      rejected: 0,
+    },
+    emulatorContributionCounts: {
+      suggested: 1,
+      verified: 1,
+      pending: 0,
+      rejected: 0,
+    },
+    awardedMilestones: [
+      {
+        id: "milestone:total:10",
+        kind: "milestone-total",
+        title: "10 hours",
+        awardedAt: "2026-08-19T00:00:00.000Z",
+        aliasIds: ["milestone:old:10"],
+      },
+    ],
+    awardedMilestoneIds: ["milestone:total:10", "milestone:old:10"],
+    milestonesInitializedAt: "2026-08-01T00:00:00.000Z",
+    archivedSeconds: 7200,
+    archivedGameSeconds: { "igdb:119171": 7200 },
+    archivedConsoleSeconds: {},
+    archivedPlaythroughSeconds: { "igdb:113112|run-1": 7200 },
+    archivedCounts: { "igdb:113112": { deaths: 41 } },
+    playtimeAdjustments: { "igdb:119171": 3600 },
+    customCoverArt: {
+      "igdb:113112": "https://cdn2.steamgriddb.com/grid/abc.png",
+      "igdb:7346":
+        "http://asset.localhost/C%3A%5CSTAYS%5Ccovers%5Czelda.png?v=1",
+    },
+    customHeroArt: {
+      "igdb:113112": "https://cdn2.steamgriddb.com/hero/def.png",
+      "igdb:7346": "asset://localhost/%2FSTAYS%2Fbanners%2Fzelda.png?v=1",
+    },
+    toolUsage: {
+      "discord.exe": {
+        days: { "2026-11-22": 5400 },
+        exePath: "C:\\STAYS\\Discord.exe",
+        artUrl: "https://STAYS.example/discord.png",
+      },
+    },
+    collapsedSections: ["history-insights"],
+    autoDetectedGameKeys: ["igdb:119171"],
+    tours: { completed: ["welcome"] },
+    lastSeenReleaseNotesVersion: "STAYS-1.7.0",
+    suppressStartupNotificationsOnce: true,
+    languageNoticeSeen: true,
+    closedScanWarnings: ["STAYS-warning"],
+    discordInviteDone: true,
+  };
+}
+
+const byId = (records: Map<string, AccountRecordValue>) =>
+  Object.fromEntries(
+    [...records.values()].map((record) => [
+      `${record.kind} ${record.key}`,
+      record.content,
+    ]),
+  );
+const kinds = (records: Map<string, AccountRecordValue>) =>
+  [...new Set([...records.values()].map((record) => record.kind))].sort();
+
+describe("what lives in the account", () => {
+  it("holds a session as one record under its id, with its note and counts", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["session 1763805600000001"]).toEqual(hadesSession);
+  });
+
+  it("holds status, tier, favorite, notes, playthroughs and shelves of a game as one record", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["journal igdb:113112"]).toEqual(hadesJournal);
+  });
+
+  it("holds shelves, added games, launcher imports with their hours, and game names and covers", () => {
+    const save = desktopSave();
+    const records = byId(recordsFromSaved(save));
+    expect(records["shelf shelf-roguelikes"]).toEqual({
+      id: "shelf-roguelikes",
+      name: "Roguelikes",
+    });
+    expect(records["library igdb#7346"]).toEqual(
+      (save.playcounterLibrary as unknown[])[0],
+    );
+    expect(records["import steam:1145360"]).toMatchObject({
+      providerSeconds: 360000,
+      name: "Hades",
+    });
+    expect(records["game igdb:119171"]).toEqual(
+      (save.gameMetadata as unknown[])[0],
+    );
+  });
+
+  it("holds 'this file is that game' without the path, under the file's name in lower case", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["file hades.exe"]).toEqual({
+      exeName: "Hades.exe",
+      state: "matched",
+      gameId: 119171,
+      igdbId: 113112,
+      gameName: "Hades",
+      source: "igdb",
+      addedAt: "2026-09-01T10:00:00.000Z",
+    });
+    expect(records["file mystery.exe"]).toEqual({
+      exeName: "mystery.exe",
+      state: "unmatched",
+      trackedSeconds: 1800,
+    });
+  });
+
+  it("holds milestones, playtime corrections, software time and emulator games", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["milestone milestone:total:10"]).toMatchObject({
+      title: "10 hours",
+      aliasIds: ["milestone:old:10"],
+    });
+    expect(records["adjustment igdb:119171"]).toBe(3600);
+    expect(records["tool-time discord.exe"]).toEqual({
+      days: { "2026-11-22": 5400 },
+    });
+    expect(records["emulator-game dolphin:title_id:GZLE01"]).toMatchObject({
+      display: "The Wind Waker",
+      gameId: 1033,
+    });
+    expect(records["emulator dolphin"]).toMatchObject({ label: "Dolphin" });
+    expect(records["emulator-seen dolphin:rom:unknown-game"]).toMatchObject({
+      trackedSeconds: 600,
+    });
+    expect(records["rejected-file cs2.exe|igdb:9"]).toMatchObject({
+      igdbId: 1942,
+    });
+  });
+
+  it("holds covers and banners picked from SteamGridDB, which are links", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["cover igdb:113112"]).toBe(
+      "https://cdn2.steamgriddb.com/grid/abc.png",
+    );
+    expect(records["banner igdb:113112"]).toBe(
+      "https://cdn2.steamgriddb.com/hero/def.png",
+    );
+  });
+
+  it("holds every setting as its own record, hotkeys included", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["setting theme"]).toBe("light");
+    expect(records["setting language"]).toBe("de");
+    expect(records["setting quickNoteHotkey"]).toBe("Ctrl+Alt+N");
+    expect(records["setting showDurationDays"]).toBe(
+      createDefaultSettings().showDurationDays,
+    );
+  });
+
+  it("holds the small things a backup carries too: milestone start, folded sections, auto-detected games, tours", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records["value milestonesInitializedAt"]).toBe(
+      "2026-08-01T00:00:00.000Z",
+    );
+    expect(records["value collapsedSections"]).toEqual(["history-insights"]);
+    expect(records["value autoDetectedGameKeys"]).toEqual(["igdb:119171"]);
+    expect(records["value tours"]).toEqual({ completed: ["welcome"] });
+  });
+
+  it("uses exactly these kinds", () => {
+    expect(kinds(recordsFromSaved(desktopSave()))).toEqual([
+      "adjustment",
+      "banner",
+      "cover",
+      "emulator",
+      "emulator-game",
+      "emulator-seen",
+      "file",
+      "folded",
+      "game",
+      "import",
+      "journal",
+      "library",
+      "milestone",
+      "rejected-file",
+      "session",
+      "setting",
+      "shelf",
+      "tool-time",
+      "value",
+    ]);
+  });
+});
+
+describe("what stays on the PC", () => {
+  it("sends nothing that only fits this PC", () => {
+    // Every such value in the fixture carries the word STAYS: what runs right
+    // now, paths, launch files, installs, ignored apps and folders, folder
+    // links, notifications and "seen" marks, uploaded cover and banner files,
+    // the address of the API, the picked monitor.
+    const sent = JSON.stringify([...recordsFromSaved(desktopSave()).values()]);
+    expect(sent).not.toContain("STAYS");
+  });
+
+  it("never sends the install id, the contribution counts or the feedback cursor: each PC keeps its own", () => {
+    const records = recordsFromSaved(desktopSave());
+    const sent = JSON.stringify(
+      [...records.values()].filter((record) => record.kind !== "folded"),
+    );
+    expect(sent).not.toContain(DESKTOP);
+    expect(byId(records)).not.toHaveProperty("value contributionCounts");
+    expect(byId(records)).not.toHaveProperty("value seenContributionStatus");
+    expect(byId(records)).not.toHaveProperty("value feedbackReplyCursor");
+  });
+
+  it("keeps the settings that depend on the PC", () => {
+    expect([...PC_SETTINGS].sort()).toEqual(
+      [
+        "launchOnStartup",
+        "apiEndpoint",
+        "verboseLogs",
+        "pollingIntervalSeconds",
+        "overlayMonitor",
+        "overlayCorner",
+        "liveTimerCorner",
+        "contentScale",
+        "menuScale",
+        "libraryGridColumns",
+        "rememberLaunchPaths",
+        "gameLaunchingEnabled",
+      ].sort(),
+    );
+    const records = byId(recordsFromSaved(desktopSave()));
+    for (const setting of PC_SETTINGS) {
+      expect(records).not.toHaveProperty(`setting ${setting}`);
+    }
+  });
+
+  it("does not send when a file was last checked or an emulator last seen: that changes on every start and scan", () => {
+    const sent = JSON.stringify([...recordsFromSaved(desktopSave()).values()]);
+    expect(sent).not.toContain("lastCheckedAt");
+    expect(sent).not.toContain("lastSeenAt");
+  });
+});
+
+describe("totals folded before the account existed", () => {
+  it("go to the account as this PC's numbers, one record per PC", () => {
+    const records = byId(recordsFromSaved(desktopSave()));
+    expect(records[`folded ${DESKTOP}`]).toEqual({
+      archivedSeconds: 7200,
+      archivedGameSeconds: { "igdb:119171": 7200 },
+      archivedConsoleSeconds: {},
+      archivedPlaythroughSeconds: { "igdb:113112|run-1": 7200 },
+      archivedCounts: { "igdb:113112": { deaths: 41 } },
+    });
+  });
+
+  it("are not a record on a PC that never folded a session", () => {
+    const save = desktopSave();
+    save.archivedSeconds = 0;
+    save.archivedGameSeconds = {};
+    save.archivedPlaythroughSeconds = {};
+    delete save.archivedCounts;
+    expect(kinds(recordsFromSaved(save))).not.toContain("folded");
+  });
+
+  it("add up on a PC that gets the account's data", () => {
+    const records = [...recordsFromSaved(desktopSave()).values()];
+    records.push({
+      kind: "folded",
+      key: LAPTOP,
+      content: {
+        archivedSeconds: 600,
+        archivedGameSeconds: { "igdb:119171": 500, "igdb:7346": 100 },
+        archivedConsoleSeconds: { "igdb:7346": 100 },
+        archivedPlaythroughSeconds: {},
+        archivedCounts: { "igdb:113112": { deaths: 1, tries: 2 } },
+      },
+    });
+    const saved = savedFromRecords(records, { installUuid: LAPTOP });
+    expect(saved.archivedSeconds).toBe(7800);
+    expect(saved.archivedGameSeconds).toEqual({
+      "igdb:119171": 7700,
+      "igdb:7346": 100,
+    });
+    expect(saved.archivedConsoleSeconds).toEqual({ "igdb:7346": 100 });
+    expect(saved.archivedPlaythroughSeconds).toEqual({
+      "igdb:113112|run-1": 7200,
+    });
+    expect(saved.archivedCounts).toEqual({
+      "igdb:113112": { deaths: 42, tries: 2 },
+    });
+  });
+});
+
+describe("a PC gets the account's data", () => {
+  it("gives the same saved data back on the PC it came from", () => {
+    const save = desktopSave();
+    const back = savedFromRecords(recordsFromSaved(save).values(), save);
+    expect(back).toEqual(save);
+  });
+
+  it("fills an empty PC with everything of the account, and with nothing of the other PC", () => {
+    const save = desktopSave();
+    const laptop = savedFromRecords(recordsFromSaved(save).values(), {
+      installUuid: LAPTOP,
+      settings: { ...createDefaultSettings(), contentScale: 0.9 },
+    });
+
+    expect(laptop.sessions).toEqual([hadesSession]);
+    expect(laptop.gameJournals).toEqual({ "igdb:113112": hadesJournal });
+    expect(laptop.personalShelves).toEqual(save.personalShelves);
+    expect(laptop.playcounterLibrary).toEqual(save.playcounterLibrary);
+    expect(laptop.libraryImports).toEqual(save.libraryImports);
+    expect(laptop.gameMetadata).toEqual(save.gameMetadata);
+    expect(laptop.awardedMilestones).toEqual(save.awardedMilestones);
+    expect(laptop.awardedMilestoneIds).toEqual([
+      "milestone:total:10",
+      "milestone:old:10",
+    ]);
+    expect(laptop.playtimeAdjustments).toEqual({ "igdb:119171": 3600 });
+    expect(laptop.customCoverArt).toEqual({
+      "igdb:113112": "https://cdn2.steamgriddb.com/grid/abc.png",
+    });
+    expect(laptop.installUuid).toBe(LAPTOP);
+    expect(JSON.stringify(laptop)).not.toContain("STAYS");
+    for (const key of [
+      "launchTargets",
+      "scopedExeLinks",
+      "libraryInstalls",
+      "blacklist",
+      "notifications",
+      "contributionCounts",
+    ]) {
+      expect(laptop).not.toHaveProperty(key);
+    }
+  });
+
+  it("takes the account's settings and keeps the PC's own", () => {
+    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+      installUuid: LAPTOP,
+      settings: {
+        ...createDefaultSettings(),
+        theme: "dark",
+        contentScale: 0.9,
+        launchOnStartup: true,
+        overlayMonitor: "LAPTOP-SCREEN",
+      },
+    });
+    const settings = laptop.settings as Record<string, unknown>;
+    expect(settings.theme).toBe("light");
+    expect(settings.language).toBe("de");
+    expect(settings.quickNoteHotkey).toBe("Ctrl+Alt+N");
+    expect(settings.contentScale).toBe(0.9);
+    expect(settings.launchOnStartup).toBe(true);
+    expect(settings.overlayMonitor).toBe("LAPTOP-SCREEN");
+    expect(settings.apiEndpoint).toBe(createDefaultSettings().apiEndpoint);
+  });
+
+  it("hides the other PC's Discovered apps until they run here, as a backup import does", () => {
+    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+      installUuid: LAPTOP,
+    });
+    const files = laptop.exeCache as Record<string, unknown>[];
+    expect(files.find((file) => file.exeName === "mystery.exe")).toEqual({
+      exeName: "mystery.exe",
+      state: "unmatched",
+      trackedSeconds: 1800,
+      lastCheckedAt: "1970-01-01T00:00:00.000Z",
+      fromBackup: true,
+    });
+    expect(files.find((file) => file.exeName === "Hades.exe")).toEqual({
+      exeName: "Hades.exe",
+      state: "matched",
+      gameId: 119171,
+      igdbId: 113112,
+      gameName: "Hades",
+      source: "igdb",
+      addedAt: "2026-09-01T10:00:00.000Z",
+      lastCheckedAt: "1970-01-01T00:00:00.000Z",
+    });
+  });
+
+  it("shows a Discovered app a watched folder already found on this PC", () => {
+    const laptop = savedFromRecords(
+      recordsFromSaved(desktopSave()).values(),
+      { installUuid: LAPTOP },
+      { foundHere: (exeName) => exeName === "mystery.exe" },
+    );
+    const files = laptop.exeCache as Record<string, unknown>[];
+    expect(
+      files.find((file) => file.exeName === "mystery.exe"),
+    ).not.toHaveProperty("fromBackup");
+  });
+
+  it("keeps what this PC knows about a file the account also has: its path, and when it was checked", () => {
+    const account = recordsFromSaved(desktopSave()).values();
+    const laptop = savedFromRecords(account, {
+      installUuid: LAPTOP,
+      exeCache: [
+        {
+          exeName: "hades.exe",
+          state: "unmatched",
+          lastCheckedAt: "2026-11-20T08:00:00.000Z",
+          exePath: "E:\\Games\\Hades\\Hades.exe",
+        },
+        {
+          exeName: "ignored-here.exe",
+          state: "blacklisted",
+          lastCheckedAt: "2026-11-01T08:00:00.000Z",
+        },
+      ],
+      blacklist: ["ignored-here.exe"],
+      launchTargets: [
+        { exeName: "hades.exe", path: "E:\\Games\\Hades\\Hades.exe" },
+      ],
+    });
+    const files = laptop.exeCache as Record<string, unknown>[];
+    expect(files.find((file) => file.exeName === "Hades.exe")).toMatchObject({
+      state: "matched",
+      gameId: 119171,
+      exePath: "E:\\Games\\Hades\\Hades.exe",
+      lastCheckedAt: "2026-11-20T08:00:00.000Z",
+    });
+    expect(files.find((file) => file.exeName === "ignored-here.exe")).toEqual({
+      exeName: "ignored-here.exe",
+      state: "blacklisted",
+      lastCheckedAt: "2026-11-01T08:00:00.000Z",
+    });
+    expect(laptop.blacklist).toEqual(["ignored-here.exe"]);
+    expect(laptop.launchTargets).toEqual([
+      { exeName: "hades.exe", path: "E:\\Games\\Hades\\Hades.exe" },
+    ]);
+  });
+
+  it("keeps an app this PC ignores ignored, even when the account knows it as a game", () => {
+    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+      installUuid: LAPTOP,
+      exeCache: [
+        {
+          exeName: "Hades.exe",
+          state: "blacklisted",
+          lastCheckedAt: "2026-11-01T08:00:00.000Z",
+        },
+      ],
+    });
+    const files = (laptop.exeCache as Record<string, unknown>[]).filter(
+      (file) => String(file.exeName).toLowerCase() === "hades.exe",
+    );
+    expect(files).toEqual([
+      {
+        exeName: "Hades.exe",
+        state: "blacklisted",
+        lastCheckedAt: "2026-11-01T08:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("keeps a cover uploaded on this PC, which is a file here", () => {
+    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+      installUuid: LAPTOP,
+      customCoverArt: {
+        "igdb:7346":
+          "http://asset.localhost/C%3A%5Ccovers%5Czelda-laptop.png?v=2",
+        "igdb:999": "https://cdn2.steamgriddb.com/grid/old-pick.png",
+      },
+    });
+    expect(laptop.customCoverArt).toEqual({
+      "igdb:113112": "https://cdn2.steamgriddb.com/grid/abc.png",
+      "igdb:7346":
+        "http://asset.localhost/C%3A%5Ccovers%5Czelda-laptop.png?v=2",
+    });
+  });
+
+  it("ignores a record of a kind this version does not know", () => {
+    const records = [
+      ...recordsFromSaved(desktopSave()).values(),
+      { kind: "hologram", key: "1", content: { from: "a newer PlayCounter" } },
+      { kind: "value", key: "somethingNew", content: 1 },
+    ];
+    const laptop = savedFromRecords(records, { installUuid: LAPTOP });
+    expect(JSON.stringify(laptop)).not.toContain("hologram");
+    expect(laptop).not.toHaveProperty("somethingNew");
+  });
+});
+
+describe("every saved field has a home", () => {
+  it("knows for each field the app saves whether it goes to the account or stays on the PC", () => {
+    const fields = Object.keys(createPersistedPayload(useAppStore.getState()));
+    expect(fields.length).toBeGreaterThan(40);
+    expect(fields.filter((field) => savedFieldHome(field) === null)).toEqual(
+      [],
+    );
+  });
+
+  it("knows for each setting whether it goes to the account or stays on the PC", () => {
+    // PC_SETTINGS must name real settings: a typo would send a PC setting.
+    const settings = Object.keys(createDefaultSettings());
+    for (const setting of [
+      "launchOnStartup",
+      "apiEndpoint",
+      "verboseLogs",
+      "pollingIntervalSeconds",
+    ]) {
+      expect(settings).toContain(setting);
+      expect(PC_SETTINGS.has(setting)).toBe(true);
+    }
+  });
+});
+
+describe("the app itself loads what a PC takes from the account", () => {
+  /** Starts the app's data from saved data, as a start of the app does. */
+  function load(saved: Record<string, unknown>) {
+    const values = new Map<string, string>([
+      [STORAGE_KEY, JSON.stringify(saved)],
+    ]);
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => void values.set(key, value),
+        removeItem: (key: string) => void values.delete(key),
+      },
+    });
+    vi.stubGlobal("window", { location: { reload: vi.fn() } });
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    return useAppStore.getState();
+  }
+
+  it("a laptop with nothing on it ends with the desktop's games, sessions and decisions, and none of its paths", () => {
+    const desktop = load(desktopSave());
+    // What the desktop saves, as text, the way it is stored.
+    const desktopSaved = JSON.parse(
+      JSON.stringify(createPersistedPayload(desktop)),
+    ) as Record<string, unknown>;
+    const records = recordsFromSaved(desktopSaved);
+
+    const laptop = load(
+      savedFromRecords(records.values(), { installUuid: LAPTOP }),
+    );
+
+    expect(desktop.recentSessions).toHaveLength(1);
+    expect(laptop.recentSessions).toEqual(desktop.recentSessions);
+    expect(Object.keys(desktop.gameJournals)).toHaveLength(1);
+    expect(laptop.gameJournals).toEqual(desktop.gameJournals);
+    expect(laptop.personalShelves).toEqual(desktop.personalShelves);
+    expect(desktop.playcounterLibrary.size).toBe(1);
+    expect([...laptop.playcounterLibrary]).toEqual([
+      ...desktop.playcounterLibrary,
+    ]);
+    expect(desktop.libraryImports.size).toBe(1);
+    expect([...laptop.libraryImports]).toEqual([...desktop.libraryImports]);
+    expect([...laptop.gameMetadata]).toEqual([...desktop.gameMetadata]);
+    expect(desktop.awardedMilestones).toHaveLength(1);
+    expect(laptop.awardedMilestones).toEqual(desktop.awardedMilestones);
+    expect(laptop.playtimeAdjustments).toEqual(desktop.playtimeAdjustments);
+    expect(desktop.archivedSeconds).toBe(7200);
+    expect(laptop.archivedSeconds).toBe(desktop.archivedSeconds);
+    expect(laptop.archivedGameSeconds).toEqual(desktop.archivedGameSeconds);
+    expect(laptop.archivedCounts).toEqual(desktop.archivedCounts);
+    expect(laptop.settings.theme).toBe("light");
+    expect(laptop.settings.language).toBe("de");
+
+    const file = (state: typeof laptop, exeName: string) =>
+      [...state.exeCache.values()].find(
+        (entry) => entry.exeName.toLowerCase() === exeName,
+      );
+    expect(file(desktop, "hades.exe")).toMatchObject({ state: "matched" });
+    expect(file(laptop, "hades.exe")).toMatchObject({
+      state: "matched",
+      gameId: 119171,
+    });
+    expect(file(laptop, "hades.exe")?.exePath).toBeUndefined();
+    expect(file(laptop, "mystery.exe")).toMatchObject({
+      state: "unmatched",
+      fromBackup: true,
+      trackedSeconds: 1800,
+    });
+    expect(file(laptop, "stays-ignored.exe")).toBeUndefined();
+    expect(laptop.blacklist.size).toBe(0);
+    expect(laptop.launchTargets?.size ?? 0).toBe(0);
+    expect(laptop.scopedExeLinks?.size ?? 0).toBe(0);
+    expect(laptop.installUuid).not.toBe(DESKTOP);
+    expect(laptop.settings.contentScale).toBe(
+      createDefaultSettings().contentScale,
+    );
+  });
+
+  it("the desktop that takes its own data back is where it was", () => {
+    const desktop = load(desktopSave());
+    const saved = JSON.parse(
+      JSON.stringify(createPersistedPayload(desktop)),
+    ) as Record<string, unknown>;
+    const again = load(
+      savedFromRecords(recordsFromSaved(saved).values(), saved),
+    );
+    expect(JSON.parse(JSON.stringify(createPersistedPayload(again)))).toEqual(
+      saved,
+    );
+  });
+});

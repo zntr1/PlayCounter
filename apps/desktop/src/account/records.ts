@@ -1,0 +1,394 @@
+import { createTransferData } from "../backup";
+
+/* What an account holds, as records (docs/accounts-plan.md, "What lives in
+   the account"). The rule is the backup's: the account holds what a backup
+   file holds (createTransferData), cut into pieces so only what changed has
+   to travel: one record per session, per game's journal, per setting.
+
+   Both directions work on saved data, the JSON form `playcounter:v1` and
+   backup files have. Nothing here touches the running app.
+
+   A field the app saves must be named below, as the account's or as this
+   PC's. records.test.ts fails for a field that is not. */
+
+export type AccountRecordValue = {
+  kind: string;
+  key: string;
+  content: unknown;
+};
+
+type Entry = Record<string, unknown>;
+
+type EntryList = {
+  kind: string;
+  /** Null for an entry without a usable key: it is not sent. */
+  key: (entry: Entry) => string | null;
+  /** Parts of an entry only this PC knows. Not sent; kept when the account's
+   *  entry arrives. */
+  local?: string[];
+  /** The local parts of an entry this PC did not have. */
+  whenNew?: (content: Entry) => Entry;
+};
+
+const text = (value: unknown) =>
+  typeof value === "string" && value !== "" ? value : null;
+const lowerText = (value: unknown) => text(value)?.toLowerCase() ?? null;
+const numberText = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) ? String(value) : null;
+const joined = (separator: string, ...parts: (string | null)[]) =>
+  parts.every((part) => part !== null) ? parts.join(separator) : null;
+
+const EPOCH = "1970-01-01T00:00:00.000Z";
+
+/** Saved lists: one record per entry. The keys are the ones the app already
+ *  uses for these lists when it loads them (tracker.ts, hydrate). */
+const ENTRY_LISTS: Record<string, EntryList> = {
+  sessions: { kind: "session", key: (entry) => numberText(entry.id) },
+  personalShelves: { kind: "shelf", key: (entry) => text(entry.id) },
+  playcounterLibrary: {
+    kind: "library",
+    key: (entry) => joined("#", "igdb", numberText(entry.igdbId)),
+  },
+  libraryImports: {
+    kind: "import",
+    key: (entry) => joined(":", text(entry.provider), text(entry.externalId)),
+  },
+  gameMetadata: {
+    kind: "game",
+    key: (entry) => joined(":", text(entry.source), numberText(entry.id)),
+  },
+  exeCache: {
+    kind: "file",
+    key: (entry) => lowerText(entry.exeName),
+    // When a file was last checked changes on every start: not worth a sync.
+    local: ["exePath", "runningSince", "fromBackup", "lastCheckedAt"],
+    whenNew: () => ({ lastCheckedAt: EPOCH }),
+  },
+  rejectedGameFiles: {
+    kind: "rejected-file",
+    key: (entry) =>
+      joined(
+        "|",
+        lowerText(entry.exeName),
+        joined(":", text(entry.source), numberText(entry.gameId)),
+      ),
+  },
+  emulatorMappings: {
+    kind: "emulator-game",
+    key: (entry) => text(entry.contentKey),
+    // Written on every scan while the game runs.
+    local: ["lastSeenAt"],
+    whenNew: (content) => ({ lastSeenAt: text(content.decidedAt) ?? EPOCH }),
+  },
+  knownEmulators: {
+    kind: "emulator",
+    key: (entry) => text(entry.emulatorId),
+    local: ["lastSeenAt"],
+    whenNew: (content) => ({ lastSeenAt: text(content.firstSeenAt) ?? EPOCH }),
+  },
+  emulatorObservations: {
+    kind: "emulator-seen",
+    key: (entry) => text(entry.key),
+    local: ["runningSince"],
+  },
+  awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
+};
+
+type EntryMap = { kind: string; local?: string[] };
+
+/** Saved objects: one record per entry, under the entry's own key. */
+const ENTRY_MAPS: Record<string, EntryMap> = {
+  gameJournals: { kind: "journal" },
+  playtimeAdjustments: { kind: "adjustment" },
+  customCoverArt: { kind: "cover" },
+  customHeroArt: { kind: "banner" },
+  // The path is this PC's; so is art picked here (toolUsage.ts).
+  toolUsage: { kind: "tool-time", local: ["exePath", "artUrl"] },
+};
+
+/** Saved fields that are one value each. */
+const VALUE_FIELDS = [
+  "milestonesInitializedAt",
+  "collapsedSections",
+  "autoDetectedGameKeys",
+  "tours",
+];
+
+/** Totals of sessions this PC folded away (sessionPersistence.ts). They are
+ *  numbers without sessions, so they travel as one record per PC. */
+const FOLDED_FIELDS = [
+  "archivedSeconds",
+  "archivedGameSeconds",
+  "archivedConsoleSeconds",
+  "archivedPlaythroughSeconds",
+  "archivedCounts",
+];
+
+/** Rebuilt from the milestones when a PC gets the account's data. */
+const DERIVED_FIELDS = ["awardedMilestoneIds"];
+
+/** A backup carries these, an account does not: with an account every PC
+ *  keeps its own install id, and the server counts per install. */
+const PC_FIELDS = [
+  "installUuid",
+  "contributionOwnerUuid",
+  "feedbackReplyCursor",
+  "seenContributionStatus",
+  "contributionCounts",
+  "emulatorContributionCounts",
+];
+
+/** Settings that depend on the PC: screen, autostart, paths, diagnostics.
+ *  Every other setting comes from the account. */
+export const PC_SETTINGS: ReadonlySet<string> = new Set([
+  "launchOnStartup",
+  "apiEndpoint",
+  "verboseLogs",
+  "pollingIntervalSeconds",
+  "overlayMonitor",
+  "overlayCorner",
+  "liveTimerCorner",
+  "contentScale",
+  "menuScale",
+  "libraryGridColumns",
+  "rememberLaunchPaths",
+  "gameLaunchingEnabled",
+]);
+
+const ACCOUNT_FIELDS = new Set([
+  ...Object.keys(ENTRY_LISTS),
+  ...Object.keys(ENTRY_MAPS),
+  ...VALUE_FIELDS,
+  ...FOLDED_FIELDS,
+  ...DERIVED_FIELDS,
+  "settings",
+]);
+
+// What createTransferData drops from a made-up save holding every field is
+// what a backup leaves on the PC.
+const backupLeavesOnPc = (field: string) =>
+  !(field in createTransferData({ [field]: [] }));
+
+/** Where a saved field lives; null for a field nobody has decided about. */
+export function savedFieldHome(field: string): "account" | "pc" | null {
+  if (ACCOUNT_FIELDS.has(field)) return "account";
+  if (PC_FIELDS.includes(field) || backupLeavesOnPc(field)) return "pc";
+  return null;
+}
+
+const isEntry = (value: unknown): value is Entry =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const entries = (value: unknown): Entry[] =>
+  Array.isArray(value) ? value.filter(isEntry) : [];
+
+/** An uploaded cover or banner is a file on this PC, shown through the asset
+ *  protocol (http://asset.localhost on Windows, asset:// elsewhere). */
+const isFileOnThisPc = (value: unknown) =>
+  typeof value === "string" &&
+  /^(https?:\/\/asset\.localhost\/|asset:)/i.test(value);
+
+/** An ignored app: ignoring is this PC's decision. */
+const isIgnored = (entry: Entry) => entry.state === "blacklisted";
+
+function without(entry: Entry, fields: string[] | undefined) {
+  if (!fields?.length) return entry;
+  const copy = { ...entry };
+  for (const field of fields) delete copy[field];
+  return copy;
+}
+
+function only(entry: Entry, fields: string[] | undefined) {
+  const picked: Entry = {};
+  for (const field of fields ?? []) {
+    if (entry[field] !== undefined) picked[field] = entry[field];
+  }
+  return picked;
+}
+
+export function recordId(kind: string, key: string) {
+  return `${kind} ${key}`;
+}
+
+/** The account's records for a PC's saved data. */
+export function recordsFromSaved(
+  saved: Record<string, unknown>,
+): Map<string, AccountRecordValue> {
+  const records = new Map<string, AccountRecordValue>();
+  const add = (kind: string, key: string, content: unknown) => {
+    if (content !== undefined) {
+      records.set(recordId(kind, key), { kind, key, content });
+    }
+  };
+  // Drops what a backup leaves on the PC, ignored apps and paths included.
+  const data = createTransferData(saved);
+
+  for (const [field, list] of Object.entries(ENTRY_LISTS)) {
+    for (const entry of entries(data[field])) {
+      const key = list.key(entry);
+      if (key !== null) add(list.kind, key, without(entry, list.local));
+    }
+  }
+  for (const [field, map] of Object.entries(ENTRY_MAPS)) {
+    const values = data[field];
+    if (!isEntry(values)) continue;
+    for (const [key, value] of Object.entries(values)) {
+      if (isFileOnThisPc(value)) continue;
+      add(map.kind, key, isEntry(value) ? without(value, map.local) : value);
+    }
+  }
+  if (isEntry(data.settings)) {
+    for (const [key, value] of Object.entries(data.settings)) {
+      if (!PC_SETTINGS.has(key)) add("setting", key, value);
+    }
+  }
+  for (const field of VALUE_FIELDS) add("value", field, data[field]);
+
+  const installUuid = lowerText(saved.installUuid);
+  if (installUuid && hasFoldedTotals(data)) {
+    add(
+      "folded",
+      installUuid,
+      Object.fromEntries(
+        FOLDED_FIELDS.filter((field) => data[field] !== undefined).map(
+          (field) => [field, data[field]],
+        ),
+      ),
+    );
+  }
+  return records;
+}
+
+function hasFoldedTotals(data: Record<string, unknown>) {
+  return FOLDED_FIELDS.some((field) => {
+    const value = data[field];
+    return isEntry(value) ? Object.keys(value).length > 0 : Boolean(value);
+  });
+}
+
+/** Adds numbers, and objects of numbers to any depth, into `total`. */
+function addInto(total: Entry, more: Entry) {
+  for (const [key, value] of Object.entries(more)) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      const before = total[key];
+      total[key] = (typeof before === "number" ? before : 0) + value;
+    } else if (isEntry(value)) {
+      const before = total[key];
+      const inner = isEntry(before) ? before : {};
+      total[key] = inner;
+      addInto(inner, value);
+    }
+  }
+}
+
+/**
+ * Saved data for a PC that takes the account's data: everything the account
+ * holds, plus what only this PC knows, taken from `local` (its current saved
+ * data). What `local` holds of the account's kinds is replaced.
+ *
+ * `foundHere`: whether a file was already found on this PC (a watched
+ * folder). Another PC's Discovered apps stay hidden until they are.
+ */
+export function savedFromRecords(
+  records: Iterable<AccountRecordValue>,
+  local: Record<string, unknown>,
+  options: { foundHere?: (exeName: string) => boolean } = {},
+): Record<string, unknown> {
+  const byKind = new Map<string, Map<string, unknown>>();
+  for (const record of records) {
+    let ofKind = byKind.get(record.kind);
+    if (!ofKind) byKind.set(record.kind, (ofKind = new Map()));
+    ofKind.set(record.key, record.content);
+  }
+
+  // Start with what is this PC's alone.
+  const saved: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(local)) {
+    if (savedFieldHome(field) === "pc") saved[field] = value;
+  }
+
+  for (const [field, list] of Object.entries(ENTRY_LISTS)) {
+    const fromAccount = new Map(byKind.get(list.kind));
+    const result: Entry[] = [];
+    // This PC's order first, so a list that only got its own entries back
+    // is the list it was.
+    for (const entry of entries(local[field])) {
+      const key = list.key(entry);
+      if (field === "exeCache" && isIgnored(entry)) {
+        result.push(entry);
+        if (key !== null) fromAccount.delete(key);
+        continue;
+      }
+      const content = key === null ? undefined : fromAccount.get(key);
+      if (key === null || !isEntry(content)) continue;
+      fromAccount.delete(key);
+      result.push({ ...content, ...only(entry, list.local) });
+    }
+    for (const content of fromAccount.values()) {
+      if (!isEntry(content)) continue;
+      const entry = { ...content, ...list.whenNew?.(content) };
+      if (
+        field === "exeCache" &&
+        entry.state === "unmatched" &&
+        !options.foundHere?.(String(entry.exeName).toLowerCase())
+      ) {
+        entry.fromBackup = true;
+      }
+      result.push(entry);
+    }
+    if (result.length > 0 || local[field] !== undefined) saved[field] = result;
+  }
+
+  for (const [field, map] of Object.entries(ENTRY_MAPS)) {
+    const result: Entry = {};
+    for (const [key, content] of byKind.get(map.kind) ?? []) {
+      result[key] = content;
+    }
+    const here = local[field];
+    for (const [key, value] of Object.entries(isEntry(here) ? here : {})) {
+      const fromAccount = result[key];
+      if (isFileOnThisPc(value)) {
+        result[key] = value;
+      } else if (isEntry(fromAccount) && isEntry(value)) {
+        result[key] = { ...fromAccount, ...only(value, map.local) };
+      }
+    }
+    if (Object.keys(result).length > 0 || local[field] !== undefined) {
+      saved[field] = result;
+    }
+  }
+
+  const settings: Entry = {};
+  const settingsHere = local.settings;
+  for (const [key, value] of Object.entries(
+    isEntry(settingsHere) ? settingsHere : {},
+  )) {
+    if (PC_SETTINGS.has(key)) settings[key] = value;
+  }
+  for (const [key, content] of byKind.get("setting") ?? []) {
+    if (!PC_SETTINGS.has(key)) settings[key] = content;
+  }
+  if (Object.keys(settings).length > 0) saved.settings = settings;
+
+  for (const field of VALUE_FIELDS) {
+    const content = byKind.get("value")?.get(field);
+    if (content !== undefined) saved[field] = content;
+  }
+
+  const folded: Entry = {};
+  for (const content of byKind.get("folded")?.values() ?? []) {
+    if (isEntry(content)) addInto(folded, only(content, FOLDED_FIELDS));
+  }
+  Object.assign(saved, folded);
+
+  if (Array.isArray(saved.awardedMilestones)) {
+    saved.awardedMilestoneIds = [
+      ...new Set(
+        entries(saved.awardedMilestones).flatMap((milestone) => [
+          milestone.id,
+          ...(Array.isArray(milestone.aliasIds) ? milestone.aliasIds : []),
+        ]),
+      ),
+    ].filter((id) => typeof id === "string");
+  }
+  return saved;
+}
