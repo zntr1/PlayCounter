@@ -16,6 +16,7 @@ use tauri::{
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
+mod account_token;
 mod automatic_backups;
 mod close_game;
 mod controller;
@@ -689,6 +690,10 @@ pub fn run() {
             library::nintendo_account::library_nintendo_saved_games,
             library::nintendo_account::library_cancel_nintendo_account,
             library::playstation_trophies::playstation_read_trophies,
+            account_token::account_token_save,
+            account_token::account_token_load,
+            account_token::account_token_clear,
+            account_token::account_device_name,
             library::kept_logins::logins_list,
             library::kept_logins::logins_check,
             library::kept_logins::logins_sign_out,

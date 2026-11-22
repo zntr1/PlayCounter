@@ -1,0 +1,122 @@
+import {
+  ACCOUNT_APP_VERSION_HEADER,
+  type AccountRecordChange,
+  type AccountRecordsPushResponse,
+  type AccountRecordsResponse,
+  type AccountResponse,
+  type AccountSignInFinishPayload,
+  type AccountSignInFinishResponse,
+} from "@playcounter/shared";
+import { requestWithTimeout } from "../requestJson";
+import { AccountApiError, type AccountApi } from "./api";
+
+/* The account routes of the API (backend, accountRoutes.ts). */
+
+export type AccountConnection = {
+  /** The API's address, e.g. the `apiEndpoint` setting. */
+  endpoint: () => string;
+  /** This PC's token; null while it is not signed in. */
+  token: () => string | null;
+  /** This PlayCounter's version, sent with every request that syncs. */
+  appVersion: () => string;
+};
+
+// A first upload sends hundreds of records in one request.
+const TIMEOUT_MS = 30_000;
+
+export function accountServer(connection: AccountConnection) {
+  async function call<T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    options: { body?: unknown; signedIn: boolean },
+  ): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (options.signedIn) {
+      const token = connection.token();
+      // i18n-exempt: a diagnostic; the app shows its own text when signed out
+      if (!token) throw new AccountApiError(401, "Not signed in.");
+      headers.authorization = `Bearer ${token}`;
+      headers[ACCOUNT_APP_VERSION_HEADER] = connection.appVersion();
+    }
+    if (options.body !== undefined) {
+      headers["content-type"] = "application/json";
+    }
+    return requestWithTimeout(
+      `${connection.endpoint().replace(/\/+$/, "")}${path}`,
+      {
+        method,
+        headers,
+        ...(options.body === undefined
+          ? {}
+          : { body: JSON.stringify(options.body) }),
+        timeoutMs: TIMEOUT_MS,
+        // A refused sync must not pause the app's other requests.
+        rateLimitScope: "endpoint",
+      },
+      async (response) => {
+        const text = await response.text();
+        let data: unknown = null;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          // An answer that is no JSON is handled by its status below.
+        }
+        if (!response.ok) {
+          const details = (data ?? {}) as {
+            message?: unknown;
+            code?: unknown;
+            minAppVersion?: unknown;
+          };
+          throw new AccountApiError(
+            response.status,
+            typeof details.message === "string"
+              ? details.message
+              : response.statusText,
+            {
+              code: typeof details.code === "string" ? details.code : undefined,
+              minAppVersion:
+                typeof details.minAppVersion === "string"
+                  ? details.minAppVersion
+                  : undefined,
+            },
+          );
+        }
+        return data as T;
+      },
+    );
+  }
+
+  return {
+    /** Has a 6-digit code sent to the address. */
+    startSignIn: (email: string) =>
+      call<null>("POST", "/api/account/sign-in/start", {
+        body: { email },
+        signedIn: false,
+      }),
+    finishSignIn: (payload: AccountSignInFinishPayload) =>
+      call<AccountSignInFinishResponse>("POST", "/api/account/sign-in/finish", {
+        body: payload,
+        signedIn: false,
+      }),
+    signOut: () =>
+      call<null>("POST", "/api/account/sign-out", { signedIn: true }),
+    deleteAccount: () =>
+      call<null>("DELETE", "/api/account", { signedIn: true }),
+
+    account: () =>
+      call<AccountResponse>("GET", "/api/account", { signedIn: true }),
+    push: (changes: AccountRecordChange[]) =>
+      call<AccountRecordsPushResponse>("POST", "/api/account/records", {
+        body: { changes },
+        signedIn: true,
+      }),
+    pull: (after: number) =>
+      call<AccountRecordsResponse>(
+        "GET",
+        `/api/account/records?after=${after}`,
+        { signedIn: true },
+      ),
+  } satisfies AccountApi & Record<string, unknown>;
+}
+
+export type AccountServer = ReturnType<typeof accountServer>;
