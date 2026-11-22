@@ -17,7 +17,12 @@ import { getT } from "../i18n";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
+import { TOOL_TIME_KIND } from "./records";
 import { setAccountSession, useAccount } from "./session";
+import {
+  softwareTimeElsewhere,
+  useSoftwareTimeElsewhere,
+} from "./softwareTime";
 import {
   createAccountSync,
   type AccountSync,
@@ -166,9 +171,29 @@ function stopListening() {
   sentCard = null;
 }
 
+/** Reads what the other PCs counted of software time from what this PC
+ *  knows of the account, for the Software page. */
+async function showSoftwareTimeElsewhere() {
+  const running = sync;
+  if (!running) return;
+  try {
+    const contents = await running.accountContents(TOOL_TIME_KIND);
+    if (sync !== running) return;
+    useSoftwareTimeElsewhere.setState({
+      byExe: softwareTimeElsewhere(
+        contents,
+        useAppStore.getState().installUuid,
+      ),
+    });
+  } catch {
+    // The page shows what it knew.
+  }
+}
+
 /** Ends the sign-in on this PC. The saved data stays as it is. */
 async function endLocalSignIn() {
   stopListening();
+  useSoftwareTimeElsewhere.setState({ byExe: new Map() });
   const ending = sync;
   sync = null;
   token = null;
@@ -183,8 +208,9 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   if (!running || isPersistenceSuspended()) return null;
   useAccount.setState({ syncing: true });
   let status: SyncStatus;
+  let taken: string[] = [];
   try {
-    ({ status } = await running.run(saved ?? latest ?? currentSaved(), {
+    ({ status, taken } = await running.run(saved ?? latest ?? currentSaved(), {
       ...options,
       // What other PCs changed goes into the app as it runs.
       ...(appHooks
@@ -197,6 +223,7 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   }
   if (sync !== running) return null;
   useAccount.setState({ status, syncing: false });
+  if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out") {
     await endLocalSignIn();
     useAppStore.getState().addToast({
@@ -264,6 +291,8 @@ export async function startAccount(app: AccountAppHooks | null = null) {
   sync = createAccountSync({ api: server, store: stateStore() });
   listen();
   await runSync({ pull: true }, loaded);
+  // Also without news: what it knew before this start.
+  await showSoftwareTimeElsewhere();
   void refreshAccount();
 }
 

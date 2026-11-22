@@ -24,6 +24,7 @@ import {
   syncNow,
 } from "./runtime";
 import { setAccountSession, useAccount } from "./session";
+import { useSoftwareTimeElsewhere } from "./softwareTime";
 import { memorySyncState } from "./syncState";
 import {
   listenToSaves,
@@ -637,5 +638,86 @@ describe("another PC's changes arrive while the app runs", () => {
       records: 1,
     });
     expect(useAppStore.getState().recentSessions).toHaveLength(2);
+  });
+});
+
+// docs/accounts-plan.md, "Step 3b: software time, counted per PC, shown as
+// one". Rules 3, 6 and 8, in the app.
+describe("the Software page's time from the other PCs", () => {
+  const key = `${DESKTOP}:2026-11:discord.exe`;
+  const elsewhere = () => useSoftwareTimeElsewhere.getState().byExe;
+
+  /** The desktop counted Discord and moved its library in; the laptop took
+   *  the account and its app runs. */
+  async function laptopBesideDesktop() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    useAppStore.setState({
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
+    });
+    persistAppState(useAppStore.getState());
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(LAPTOP, []);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load" ? "token-of-LAPTOP" : null,
+    );
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    const load = vi.fn(loadSavedDataWhileRunning);
+    await startAccount({ load });
+    await vi.advanceTimersByTimeAsync(0);
+    return { server, load };
+  }
+
+  it("is there after the laptop's start, and is not in the laptop's saved data", async () => {
+    await laptopBesideDesktop();
+    expect(elsewhere().get("discord.exe")).toEqual([
+      { days: { "2026-11-22": 600 } },
+    ]);
+    expect(useAppStore.getState().toolUsage).toEqual({});
+    expect(localStorage.getItem(STORAGE_KEY)).not.toContain("discord.exe");
+  });
+
+  it("follows the desktop's count without loading the app's data anew", async () => {
+    const { server, load } = await laptopBesideDesktop();
+    await server.api("DESKTOP").push([
+      {
+        kind: "tool-time",
+        key,
+        baseVersion: server.records.get(`tool-time ${key}`)!.version,
+        content: { days: { "2026-11-22": 900 } },
+      },
+    ]);
+
+    await syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(elsewhere().get("discord.exe")).toEqual([
+      { days: { "2026-11-22": 900 } },
+    ]);
+    expect(load).not.toHaveBeenCalled();
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+
+  it("is gone when the laptop signs out: the page shows this PC's count again", async () => {
+    await laptopBesideDesktop();
+    await signOutOfAccount();
+    expect(elsewhere().size).toBe(0);
+  });
+
+  it("is nothing on a PC without an account", () => {
+    expect(elsewhere().size).toBe(0);
   });
 });

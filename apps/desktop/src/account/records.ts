@@ -158,9 +158,8 @@ const DERIVED_FIELDS = ["awardedMilestoneIds"];
 /** A backup carries these, an account does not: with an account every PC
  *  keeps its own install id, and the server counts per install. */
 const PC_FIELDS = [
-  // Software time. Each PC counts its own, and one record per program for
-  // two PCs would lose time: each would write its count over the other's.
-  // Until the account keeps a count per PC and shows their sum, it stays.
+  // Software time. Each PC counts its own and sends it as its own records
+  // (TOOL_TIME_KIND). Nothing of another PC's count comes into this field.
   "toolUsage",
   "installUuid",
   "contributionOwnerUuid",
@@ -169,6 +168,87 @@ const PC_FIELDS = [
   "contributionCounts",
   "emulatorContributionCounts",
 ];
+
+/**
+ * Software time, as a PC sends its own count: one record per program and
+ * month, under the PC's install id. One record per program for all PCs
+ * would lose time: each PC would write its count over the other's. A month,
+ * so a record stays small however long a program is used.
+ *
+ * Key: `<install id>:<month or "carried">:<file name>`. "carried" is the
+ * time from before the program was matched, which has no days.
+ */
+export const TOOL_TIME_KIND = "tool-time";
+const CARRIED = "carried";
+
+export function parseToolTimeKey(key: string) {
+  const first = key.indexOf(":");
+  const second = key.indexOf(":", first + 1);
+  if (first <= 0 || second < 0) return null;
+  const part = key.slice(first + 1, second);
+  const exeKey = key.slice(second + 1);
+  if (!exeKey || !(part === CARRIED || /^\d{4}-\d{2}$/.test(part))) return null;
+  return { pc: key.slice(0, first).toLowerCase(), part, exeKey };
+}
+
+/** A program's count cut into its records, worked out once per count: the
+ *  app makes a new object whenever a count changes (toolUsage.ts). */
+const toolTimeParts = new WeakMap<object, Map<string, Entry>>();
+function partsOfToolTime(usage: Entry) {
+  let parts = toolTimeParts.get(usage);
+  if (parts) return parts;
+  parts = new Map();
+  for (const [day, seconds] of Object.entries(
+    isEntry(usage.days) ? usage.days : {},
+  )) {
+    const month = day.slice(0, 7);
+    let part = parts.get(month);
+    if (!part) parts.set(month, (part = { days: {} }));
+    (part.days as Entry)[day] = seconds;
+  }
+  if (typeof usage.carriedSeconds === "number" && usage.carriedSeconds > 0) {
+    parts.set(CARRIED, { carriedSeconds: usage.carriedSeconds });
+  }
+  toolTimeParts.set(usage, parts);
+  return parts;
+}
+
+/**
+ * `usage` (a PC's software time) with what the account has of this PC's own
+ * count and the PC has not: a month it lost, the time from before a match.
+ * What the PC holds stays as it is; it counts for itself. The same object
+ * when nothing was lost.
+ */
+function withOwnToolTime(
+  usage: unknown,
+  records: ReadonlyMap<string, unknown> | undefined,
+  installUuid: string | null,
+) {
+  if (!records || !installUuid) return usage;
+  const held: Entry = isEntry(usage) ? usage : {};
+  const next: Entry = { ...held };
+  let restored = false;
+  for (const [key, content] of records) {
+    const parsed = parseToolTimeKey(key);
+    if (!parsed || parsed.pc !== installUuid || !isEntry(content)) continue;
+    const here = isEntry(next[parsed.exeKey])
+      ? (next[parsed.exeKey] as Entry)
+      : { days: {} };
+    const days: Entry = isEntry(here.days) ? here.days : {};
+    if (parsed.part === CARRIED) {
+      if (here.carriedSeconds !== undefined) continue;
+      if (typeof content.carriedSeconds !== "number") continue;
+      next[parsed.exeKey] = { ...here, carriedSeconds: content.carriedSeconds };
+    } else {
+      if (Object.keys(days).some((day) => day.startsWith(parsed.part)))
+        continue;
+      if (!isEntry(content.days)) continue;
+      next[parsed.exeKey] = { ...here, days: { ...days, ...content.days } };
+    }
+    restored = true;
+  }
+  return restored ? next : usage;
+}
 
 /** Settings that depend on the PC: screen, autostart, paths, diagnostics.
  *  Every other setting comes from the account. */
@@ -316,6 +396,19 @@ export function eachSavedRecord(
   }
 
   const installUuid = lowerText(saved.installUuid);
+  if (installUuid && isEntry(saved.toolUsage)) {
+    for (const [exeKey, usage] of Object.entries(saved.toolUsage)) {
+      if (!isEntry(usage)) continue;
+      for (const [part, content] of partsOfToolTime(usage)) {
+        visitor.record(
+          TOOL_TIME_KIND,
+          `${installUuid}:${part}:${exeKey.toLowerCase()}`,
+          () => content,
+          content,
+        );
+      }
+    }
+  }
   if (installUuid && hasFoldedTotals(saved)) {
     visitor.record(
       "folded",
@@ -361,6 +454,7 @@ const KNOWN_KINDS = new Set([
   ...Object.values(ENTRY_MAPS).map((map) => map.kind),
   "setting",
   "folded",
+  TOOL_TIME_KIND,
 ]);
 
 function hasFoldedTotals(data: Record<string, unknown>) {
@@ -482,6 +576,13 @@ export function savedFromRecords(
     const content = byKind.get("value")?.get(field);
     if (content !== undefined) saved[field] = content;
   }
+
+  const toolUsage = withOwnToolTime(
+    saved.toolUsage,
+    byKind.get(TOOL_TIME_KIND),
+    lowerText(local.installUuid),
+  );
+  if (toolUsage !== undefined) saved.toolUsage = toolUsage;
 
   const folded: Entry = {};
   for (const content of byKind.get("folded")?.values() ?? []) {

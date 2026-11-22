@@ -21,6 +21,7 @@ import {
   recordId,
   recordsFromSaved,
   savedFromRecords,
+  TOOL_TIME_KIND,
 } from "./records";
 import type { SyncStateStore } from "./syncState";
 
@@ -56,6 +57,8 @@ export type RunResult = {
   /** Changes the server took in this run. */
   sent: number;
   status: SyncStatus;
+  /** The kinds of records this PC heard news of from the account. */
+  taken: string[];
 };
 
 export type JoinResult =
@@ -120,6 +123,10 @@ function summarize(
 
 /** Other PCs' changes are asked for at most this often, unless told to. */
 const PULL_PAUSE_MS = 5 * 60_000;
+/** Records that tick while something runs (software time, with every
+ *  scan). Their changes go at most this often; a new one goes at once. */
+const TICKING_KINDS: ReadonlySet<string> = new Set([TOOL_TIME_KIND]);
+const TICKING_PAUSE_MS = 5 * 60_000;
 /** Send, take what changed elsewhere, send what this PC kept of its own in
  *  a record both changed. More than that waits for the next run. */
 const ROUNDS = 3;
@@ -171,6 +178,7 @@ export function createAccountSync(deps: {
   const unsavedContents = new Map<string, unknown | null>();
   // The first run after a start asks for changes.
   let lastPullAt = -Infinity;
+  let lastTickingAt = -Infinity;
   /** One run at a time. */
   let turn: Promise<unknown> = Promise.resolve();
 
@@ -240,7 +248,11 @@ export function createAccountSync(deps: {
    * Puts other PCs' changes into the running app (incoming.ts). False when
    * the app could not load them: nothing changed then.
    */
-  async function take(app: RunningApp, incoming: Map<string, AccountRecord>) {
+  async function take(
+    app: RunningApp,
+    incoming: Map<string, AccountRecord>,
+    kinds: Set<string>,
+  ) {
     // Records this PC marked and the account did not send again: an app
     // this PC stopped ignoring, say. The account's content is remembered.
     const marked: string[] = [];
@@ -312,8 +324,10 @@ export function createAccountSync(deps: {
             { version: value.version, hash: "", here: false },
       );
     }
-    for (const [id, content] of taken.contents)
+    for (const [id, content] of taken.contents) {
       unsavedContents.set(id, content);
+      kinds.add(id.slice(0, id.indexOf(" ")));
+    }
     return true;
   }
 
@@ -328,6 +342,9 @@ export function createAccountSync(deps: {
     if (!loaded) await load();
     const app = options.app;
     let sent = 0;
+    const kinds = new Set<string>();
+    const tickingDue = now() - lastTickingAt >= TICKING_PAUSE_MS;
+    if (tickingDue) lastTickingAt = now();
     let pull = options.pull ?? now() - lastPullAt >= PULL_PAUSE_MS;
     if (app) {
       // What was left behind is settled in this run, or marked again.
@@ -354,15 +371,27 @@ export function createAccountSync(deps: {
       for (const [id, value] of plan.settle) note(id, value);
       if (plan.suspicious) {
         await persist();
-        return { sent, status: { state: "stopped", reason: "data-missing" } };
+        return {
+          sent,
+          status: { state: "stopped", reason: "data-missing" },
+          taken: [...kinds],
+        };
       }
       // The folded totals first: if the upload breaks off after the first
       // request, they are in, and they are never sent later.
-      const ordered = [...plan.changes].sort(
-        (left, right) =>
-          Number(right.change.kind === "folded") -
-          Number(left.change.kind === "folded"),
-      );
+      const ordered = plan.changes
+        .filter(
+          ({ change }) =>
+            tickingDue ||
+            !TICKING_KINDS.has(change.kind) ||
+            "deleted" in change ||
+            change.baseVersion === 0,
+        )
+        .sort(
+          (left, right) =>
+            Number(right.change.kind === "folded") -
+            Number(left.change.kind === "folded"),
+        );
 
       /** The account's newest version of what changed elsewhere. */
       const incoming = new Map<string, AccountRecord>();
@@ -406,7 +435,7 @@ export function createAccountSync(deps: {
         }
       } catch (error) {
         await persist();
-        return { sent, status: failure(error) };
+        return { sent, status: failure(error), taken: [...kinds] };
       }
 
       if (!app) {
@@ -419,7 +448,7 @@ export function createAccountSync(deps: {
         cursor = Math.max(cursor, reached);
         break;
       }
-      if (!(await take(app, incoming))) {
+      if (!(await take(app, incoming, kinds))) {
         // Asked for again the next time: this PC stays where it was.
         markBehind(incoming.values());
         break;
@@ -448,6 +477,7 @@ export function createAccountSync(deps: {
         behind > 0
           ? { state: "behind", records: behind }
           : { state: "synced", at: now() },
+      taken: [...kinds],
     };
   }
 
@@ -582,6 +612,16 @@ export function createAccountSync(deps: {
             onProgress: options.onProgress,
           })),
         };
+      }),
+
+    /** The account's content of every record of one kind, by key, as this
+     *  PC last saw it. For what a PC does not keep in its saved data:
+     *  another PC's software time. */
+    accountContents: (kind: string) =>
+      inTurn(async () => {
+        if (!loaded) await load();
+        await persist();
+        return deps.store.contentsOfKind(kind);
       }),
 
     /** Forgets what this PC knows of the account, as after a sign-out. */

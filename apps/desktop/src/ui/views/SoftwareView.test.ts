@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExeCacheEntry } from "../../store";
+import type { ToolUsageRecord } from "../../toolUsage";
 import { buildSoftwareRows } from "./SoftwareView";
 
 const now = new Date(2026, 8, 26, 12).getTime();
@@ -96,5 +97,67 @@ describe("Software art", () => {
       Spotify: ["https://shared/spotify.png", false],
       Steam: ["", false],
     });
+  });
+});
+
+// docs/accounts-plan.md, "Step 3b": with an account the Software page shows a
+// program's time from all PCs together.
+describe("Software time from the other PCs of the account", () => {
+  const exeCache = new Map<string, ExeCacheEntry>([
+    tool("Discord.exe", { gameId: 7, gameName: "Discord" }),
+    tool("Spotify.exe", { gameId: 8, gameName: "Spotify" }),
+    tool("Krita.exe", { gameId: 9, gameName: "Krita" }),
+  ]);
+  const rowsWith = (
+    elsewhere?: ReadonlyMap<string, readonly ToolUsageRecord[]>,
+  ) =>
+    buildSoftwareRows({
+      exeCache,
+      toolUsage: { "discord.exe": { days: { [today]: 60 } } },
+      elsewhere,
+      runningExeKeys: new Set(),
+      userIgnoredProcesses: new Set(),
+      now,
+    });
+
+  it("is added to this PC's own: today, this week, total, days used", () => {
+    const rows = rowsWith(
+      new Map<string, ToolUsageRecord[]>([
+        [
+          "discord.exe",
+          [
+            { days: { [today]: 120, "2026-09-20": 600 } },
+            { days: {}, carriedSeconds: 30 },
+          ],
+        ],
+      ]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].summary).toEqual({
+      todaySeconds: 180,
+      // The 20th was the Sunday before.
+      weekSeconds: 180,
+      totalSeconds: 810,
+    });
+    expect(rows[0].details).toMatchObject({
+      daysUsed: 2,
+      firstDay: "2026-09-20",
+      longestDay: { day: "2026-09-20", seconds: 600 },
+    });
+  });
+
+  it("shows a program that was used only on another PC", () => {
+    const rows = rowsWith(
+      new Map([["spotify.exe", [{ days: { [today]: 45 } }]]]),
+    );
+    expect(rows.map((row) => [row.name, row.summary.totalSeconds])).toEqual([
+      ["Discord", 60],
+      ["Spotify", 45],
+    ]);
+  });
+
+  it("is this PC's count alone without an account", () => {
+    expect(rowsWith()[0].summary.totalSeconds).toBe(60);
+    expect(rowsWith(new Map())[0].summary.totalSeconds).toBe(60);
   });
 });

@@ -12,6 +12,7 @@ import { createDefaultSettings, useAppStore } from "../store";
 import { hydrate } from "../tracker";
 import {
   applyRecordsToSaved,
+  eachSavedRecord,
   PC_SETTINGS,
   recordsFromSaved,
   savedFieldHome,
@@ -443,6 +444,7 @@ describe("what lives in the account", () => {
       "session",
       "setting",
       "shelf",
+      "tool-time",
       "value",
     ]);
   });
@@ -460,10 +462,21 @@ describe("what stays on the PC", () => {
 
   it("never sends the install id, the contribution counts or the feedback cursor: each PC keeps its own", () => {
     const records = recordsFromSaved(desktopSave());
+    // Two things are a PC's own and filed under its install id: the totals
+    // it folded and its software time. Nothing else names it.
     const sent = JSON.stringify(
-      [...records.values()].filter((record) => record.kind !== "folded"),
+      [...records.values()].filter(
+        (record) => record.kind !== "folded" && record.kind !== "tool-time",
+      ),
     );
     expect(sent).not.toContain(DESKTOP);
+    expect(
+      JSON.stringify(
+        [...records.values()]
+          .filter((record) => record.kind === "tool-time")
+          .map((record) => record.content),
+      ),
+    ).not.toContain(DESKTOP);
     expect(byId(records)).not.toHaveProperty("value contributionCounts");
     expect(byId(records)).not.toHaveProperty("value seenContributionStatus");
     expect(byId(records)).not.toHaveProperty("value feedbackReplyCursor");
@@ -490,38 +503,6 @@ describe("what stays on the PC", () => {
     for (const setting of PC_SETTINGS) {
       expect(records).not.toHaveProperty(`setting ${setting}`);
     }
-  });
-
-  it("keeps the time each PC counts for itself: software time, and the time of apps and emulator games not yet matched", () => {
-    // One entry per program for two PCs would lose time: each PC would
-    // write its own count over the other's.
-    const records = recordsFromSaved(desktopSave());
-    expect(kinds(records)).not.toContain("tool-time");
-    const sent = JSON.stringify([...records.values()]);
-    expect(sent).not.toContain("trackedSeconds");
-    expect(sent).not.toContain("5400");
-
-    // And a PC that takes the account's data keeps its own counts.
-    const laptop = savedFromRecords(records.values(), {
-      installUuid: LAPTOP,
-      toolUsage: { "discord.exe": { days: { "2026-11-22": 900 } } },
-      exeCache: [
-        {
-          exeName: "mystery.exe",
-          state: "unmatched",
-          lastCheckedAt: "2026-11-20T08:00:00.000Z",
-          trackedSeconds: 240,
-        },
-      ],
-    });
-    expect(laptop.toolUsage).toEqual({
-      "discord.exe": { days: { "2026-11-22": 900 } },
-    });
-    expect(
-      (laptop.exeCache as Record<string, unknown>[]).find(
-        (file) => file.exeName === "mystery.exe",
-      ),
-    ).toMatchObject({ trackedSeconds: 240 });
   });
 
   it("does not send when a file was last checked or an emulator last seen: that changes on every start and scan", () => {
@@ -1214,5 +1195,162 @@ describe("the order of the shelves", () => {
         { kind: "order", key: "session", content: ["2", "1"] },
       ]),
     ).toBe(saved);
+  });
+});
+
+// docs/accounts-plan.md, "Step 3b: software time, counted per PC, shown as
+// one". Rule 1: a PC sends its own count, one record per program and month,
+// under its install id. Rule 6: another PC's count is not in the saved
+// data. Rule 7: a PC that takes the account gets its own earlier count back.
+describe("software time is counted per PC", () => {
+  const discord = {
+    days: { "2026-10-30": 600, "2026-10-31": 1200, "2026-11-01": 300 },
+    carriedSeconds: 90,
+    exePath: "C:\\STAYS\\Discord.exe",
+    artUrl: "https://STAYS.example/discord.png",
+  };
+  const desktop = {
+    installUuid: DESKTOP,
+    toolUsage: { "discord.exe": discord },
+  };
+  const key = (pc: string, part: string) =>
+    `tool-time ${pc}:${part}:discord.exe`;
+
+  it("goes to the account as this PC's own count: one record per program and month", () => {
+    const records = recordsFromSaved(desktop);
+    expect(records.get(key(DESKTOP, "2026-10"))?.content).toEqual({
+      days: { "2026-10-30": 600, "2026-10-31": 1200 },
+    });
+    expect(records.get(key(DESKTOP, "2026-11"))?.content).toEqual({
+      days: { "2026-11-01": 300 },
+    });
+    // Time from before the program was matched has no days.
+    expect(records.get(key(DESKTOP, "carried"))?.content).toEqual({
+      carriedSeconds: 90,
+    });
+    expect(kinds(records)).toEqual(["tool-time"]);
+    // The path and the art picked on this PC stay here.
+    expect(JSON.stringify([...records.values()])).not.toContain("STAYS");
+  });
+
+  it("is no record while the PC has no install id", () => {
+    expect(
+      kinds(recordsFromSaved({ toolUsage: { "discord.exe": discord } })),
+    ).toEqual([]);
+  });
+
+  it("does not hold the time of apps and emulator games that are not matched yet: each PC counts that for itself", () => {
+    const sent = JSON.stringify([...recordsFromSaved(desktopSave()).values()]);
+    expect(sent).not.toContain("trackedSeconds");
+    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+      installUuid: LAPTOP,
+      exeCache: [
+        {
+          exeName: "mystery.exe",
+          state: "unmatched",
+          lastCheckedAt: "2026-11-20T08:00:00.000Z",
+          trackedSeconds: 240,
+        },
+      ],
+    });
+    expect(
+      (laptop.exeCache as Record<string, unknown>[]).find(
+        (file) => file.exeName === "mystery.exe",
+      ),
+    ).toMatchObject({ trackedSeconds: 240 });
+  });
+
+  it("leaves another PC's count out of what a PC that takes the account saves", () => {
+    const laptop = savedFromRecords(recordsFromSaved(desktop).values(), {
+      installUuid: LAPTOP,
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 900 } } },
+    });
+    expect(laptop.toolUsage).toEqual({
+      "discord.exe": { days: { "2026-11-22": 900 } },
+    });
+    expect(JSON.stringify(laptop)).not.toContain("1200");
+  });
+
+  it("gives a PC its own earlier count back when its saved data was lost and its install id was not", () => {
+    const back = savedFromRecords(recordsFromSaved(desktop).values(), {
+      installUuid: DESKTOP,
+    });
+    expect(back.toolUsage).toEqual({
+      "discord.exe": {
+        days: { "2026-10-30": 600, "2026-10-31": 1200, "2026-11-01": 300 },
+        carriedSeconds: 90,
+      },
+    });
+  });
+
+  it("leaves what the PC holds as it is, and adds only the months it lost", () => {
+    const held = {
+      days: { "2026-11-01": 300, "2026-11-22": 60 },
+      exePath: "C:\\Here\\Discord.exe",
+    };
+    const spotify = { days: { "2026-11-22": 30 } };
+    const back = savedFromRecords(recordsFromSaved(desktop).values(), {
+      installUuid: DESKTOP,
+      toolUsage: { "discord.exe": held, "spotify.exe": spotify },
+    });
+    const usage = back.toolUsage as Record<string, unknown>;
+    expect(usage["discord.exe"]).toEqual({
+      days: {
+        "2026-10-30": 600,
+        "2026-10-31": 1200,
+        "2026-11-01": 300,
+        "2026-11-22": 60,
+      },
+      carriedSeconds: 90,
+      exePath: "C:\\Here\\Discord.exe",
+    });
+    expect(usage["spotify.exe"]).toBe(spotify);
+  });
+
+  it("is the same saved data again on a PC that lost nothing", () => {
+    expect(
+      savedFromRecords(recordsFromSaved(desktop).values(), desktop),
+    ).toEqual(desktop);
+  });
+
+  it("is never put into a running app's saved data, neither another PC's count nor this PC's own", () => {
+    const saved = {
+      installUuid: LAPTOP,
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 900 } } },
+    };
+    const count = { days: { "2026-11-22": 4_200 } };
+    expect(
+      applyRecordsToSaved(saved, [
+        {
+          kind: "tool-time",
+          key: `${DESKTOP}:2026-11:discord.exe`,
+          content: count,
+        },
+        {
+          kind: "tool-time",
+          key: `${LAPTOP}:2026-11:discord.exe`,
+          content: count,
+        },
+        {
+          kind: "tool-time",
+          key: `${LAPTOP}:2026-11:discord.exe`,
+          deleted: true,
+        },
+      ]),
+    ).toBe(saved);
+  });
+
+  it("works out a program's months once while its count does not change", () => {
+    const sources = () => {
+      const seen: (object | undefined)[] = [];
+      eachSavedRecord(desktop, {
+        record: (_kind, _key, _content, source) => seen.push(source),
+      });
+      return seen;
+    };
+    const first = sources();
+    expect(first).toHaveLength(3);
+    expect(first.every((source) => source !== undefined)).toBe(true);
+    sources().forEach((source, index) => expect(source).toBe(first[index]));
   });
 });

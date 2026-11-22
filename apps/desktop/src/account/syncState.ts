@@ -31,6 +31,8 @@ export interface SyncStateStore {
   ): Promise<void>;
   /** The account's content of these records, as this PC last saw it. */
   contents(ids: readonly string[]): Promise<Map<string, unknown>>;
+  /** The same for every record of one kind, by the record's key. */
+  contentsOfKind(kind: string): Promise<Map<string, unknown>>;
   /** Forgets everything, as after a sign-out. */
   clear(): Promise<void>;
 }
@@ -61,6 +63,15 @@ export function memorySyncState(): SyncStateStore {
       for (const id of ids) {
         const text = contents.get(id);
         if (text !== undefined) found.set(id, JSON.parse(text));
+      }
+      return found;
+    },
+    async contentsOfKind(kind) {
+      const found = new Map<string, unknown>();
+      for (const [id, text] of contents) {
+        if (id.startsWith(`${kind} `)) {
+          found.set(id.slice(kind.length + 1), JSON.parse(text));
+        }
       }
       return found;
     },
@@ -154,6 +165,22 @@ export function indexedDbSyncState(): SyncStateStore {
           if (request.result !== undefined) found.set(id, request.result);
         };
       }
+      await done(transaction);
+      return found;
+    },
+    async contentsOfKind(kind) {
+      const found = new Map<string, unknown>();
+      const transaction = (await database()).transaction(CONTENTS, "readonly");
+      // Ids are "<kind> <key>": every id that starts with the kind.
+      const walk = transaction
+        .objectStore(CONTENTS)
+        .openCursor(IDBKeyRange.bound(`${kind} `, `${kind} \uffff`));
+      walk.onsuccess = () => {
+        const at = walk.result;
+        if (!at) return;
+        found.set(String(at.key).slice(kind.length + 1), at.value);
+        at.continue();
+      };
       await done(transaction);
       return found;
     },

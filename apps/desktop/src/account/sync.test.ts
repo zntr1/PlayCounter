@@ -99,9 +99,10 @@ describe("first sign-in, the account is empty", () => {
     const save = desktopSave();
 
     const joined = await desktop.sync.join(save);
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 9 });
     expect(sentKeys(server).sort()).toEqual(
       [
+        `tool-time ${DESKTOP}:2026-11:discord.exe`,
         "session 1",
         "session 2",
         "journal igdb:113112",
@@ -248,29 +249,6 @@ describe("only changes travel", () => {
     expect(result.sent).toBe(0);
     expect(pushes(server)).toEqual([]);
   });
-
-  it("does not send software time, or the time of an app not yet matched: each PC counts its own", async () => {
-    const { server, desktop } = await signedIn();
-    const result = await desktop.sync.run(
-      desktopSave({
-        toolUsage: { "discord.exe": { days: { "2026-11-22": 4_200 } } },
-        exeCache: [
-          {
-            exeName: "Hades.exe",
-            state: "matched",
-            gameId: 119171,
-            lastCheckedAt: day(1),
-            exePath: "D:\\Games\\Hades\\Hades.exe",
-          },
-        ],
-      }),
-    );
-    expect(result.sent).toBe(0);
-    expect(pushes(server)).toEqual([]);
-    expect(
-      [...server.records.keys()].some((key) => key.startsWith("tool-time ")),
-    ).toBe(false);
-  });
 });
 
 describe("a change waits on the PC until the server took it", () => {
@@ -340,9 +318,9 @@ describe("a change waits on the PC until the server took it", () => {
     await desktop.restart();
     const rest = await desktop.sync.run(save);
     expect(rest.status).toEqual({ state: "synced", at: desktop.clock.now });
-    expect(rest.sent).toBe(1_200 + 6 - stored);
+    expect(rest.sent).toBe(1_200 + 7 - stored);
     expect(new Set(sentKeys(server)).size).toBe(sentKeys(server).length);
-    expect(server.records.size).toBe(1_206);
+    expect(server.records.size).toBe(1_207);
   });
 });
 
@@ -420,6 +398,7 @@ describe("the newest PlayCounter that synced is the least every PC needs", () =>
     expect(await laptop.sync.run(played)).toEqual({
       sent: 0,
       status: { state: "update-required", minAppVersion: "2.0.0" },
+      taken: [],
     });
     expect(server.content("session", "3")).toBeUndefined();
   });
@@ -456,6 +435,7 @@ describe("when this PC's data is gone", () => {
     expect(result).toEqual({
       sent: 0,
       status: { state: "stopped", reason: "data-missing" },
+      taken: [],
     });
     expect(pushes(server)).toEqual([]);
   });
@@ -499,7 +479,7 @@ describe("a new PC signs in and everything is there", () => {
     expect(joined.saved.launchTargets).toEqual([
       { exeName: "other.exe", path: "C:\\Laptop\\other.exe" },
     ]);
-    expect(pushes(server).flat().length).toBe(8); // the desktop's upload only
+    expect(pushes(server).flat().length).toBe(9); // the desktop's upload only
   });
 
   it("sends nothing back after the app loaded what it took, and then only what the player changes", async () => {
@@ -607,7 +587,7 @@ describe("the player is asked before anything moves", () => {
     const joined = await desktop.sync.join(desktopSave(), {
       confirm: async () => true,
     });
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 9 });
   });
 
   it("says what the account holds and what this PC holds before the account replaces it, and changes nothing on a no", async () => {
@@ -673,8 +653,8 @@ describe("the first upload says how far it is", () => {
       onProgress: (done, total) => progress.push([done, total]),
     });
     expect(progress.length).toBeGreaterThanOrEqual(3);
-    expect(progress.at(-1)).toEqual([1_206, 1_206]);
-    expect(progress.every(([, total]) => total === 1_206)).toBe(true);
+    expect(progress.at(-1)).toEqual([1_207, 1_207]);
+    expect(progress.every(([, total]) => total === 1_207)).toBe(true);
     expect(progress.map(([done]) => done)).toEqual(
       [...progress.map(([done]) => done)].sort((a, b) => a - b),
     );
@@ -1292,5 +1272,180 @@ describe("the order of the shelves is the same on every PC", () => {
 
     await laptop.syncNow();
     expect(laptop.saved.personalShelves).toEqual([]);
+  });
+});
+
+// docs/accounts-plan.md, "Step 3b: software time, counted per PC, shown as
+// one".
+describe("software time is counted per PC", () => {
+  const discordOf = (pc: string, part = "2026-11") =>
+    `${pc}:${part}:discord.exe`;
+  const counted = (seconds: number) => ({
+    toolUsage: { "discord.exe": { days: { "2026-11-22": seconds } } },
+  });
+
+  /** A PC with a running app that counts how often it loaded saved data. */
+  function machineOf(
+    server: ReturnType<typeof fakeAccountServer>,
+    name: string,
+  ) {
+    const { sync, clock } = pc(server, name);
+    const machine = {
+      sync,
+      clock,
+      saved: {} as Save,
+      loads: 0,
+      syncNow: () =>
+        sync.run(machine.saved, {
+          pull: true,
+          app: {
+            saved: () => machine.saved,
+            load: (next: Save) => {
+              machine.loads += 1;
+              machine.saved = next;
+            },
+          },
+        }),
+      change(extra: Save) {
+        machine.saved = { ...machine.saved, ...extra };
+      },
+    };
+    return machine;
+  }
+
+  /** The desktop moved its library in; the laptop took it and counts too. */
+  async function desktopAndLaptop() {
+    const server = fakeAccountServer();
+    const desktop = machineOf(server, "DESKTOP");
+    desktop.saved = desktopSave(counted(600));
+    await desktop.sync.join(desktop.saved);
+    const laptop = machineOf(server, "LAPTOP");
+    const joined = await laptop.sync.join({
+      installUuid: LAPTOP,
+      ...counted(900),
+    });
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    laptop.saved = joined.saved;
+    await laptop.syncNow();
+    return { server, desktop, laptop };
+  }
+
+  it("sends a PC's count under its own name, and each PC keeps its own", async () => {
+    const { server, laptop } = await desktopAndLaptop();
+    expect(server.content("tool-time", discordOf(DESKTOP))).toEqual({
+      days: { "2026-11-22": 600 },
+    });
+    expect(server.content("tool-time", discordOf(LAPTOP))).toEqual({
+      days: { "2026-11-22": 900 },
+    });
+    expect(laptop.saved.toolUsage).toEqual(counted(900).toolUsage);
+  });
+
+  it("sends the count at most every 5 minutes, and a program's first minute at once", async () => {
+    const { server, desktop } = await desktopAndLaptop();
+    server.requests.length = 0;
+
+    // A scan later.
+    desktop.clock.now += MINUTE;
+    desktop.change(counted(615));
+    expect((await desktop.syncNow()).sent).toBe(0);
+    expect(pushes(server)).toEqual([]);
+
+    desktop.clock.now += 4 * MINUTE;
+    desktop.change(counted(855));
+    expect((await desktop.syncNow()).sent).toBe(1);
+    expect(server.content("tool-time", discordOf(DESKTOP))).toEqual({
+      days: { "2026-11-22": 855 },
+    });
+
+    // Spotify is started for the first time; Discord goes on ticking.
+    desktop.clock.now += MINUTE;
+    desktop.change({
+      toolUsage: {
+        "discord.exe": { days: { "2026-11-22": 915 } },
+        "spotify.exe": { days: { "2026-11-22": 15 } },
+      },
+    });
+    expect((await desktop.syncNow()).sent).toBe(1);
+    expect(
+      server.content("tool-time", `${DESKTOP}:2026-11:spotify.exe`),
+    ).toEqual({ days: { "2026-11-22": 15 } });
+    expect(server.content("tool-time", discordOf(DESKTOP))).toEqual({
+      days: { "2026-11-22": 855 },
+    });
+  });
+
+  it("sends everything else at once while the count waits", async () => {
+    const { server, desktop } = await desktopAndLaptop();
+    desktop.clock.now += MINUTE;
+    desktop.change({
+      ...counted(615),
+      gameJournals: { "igdb:113112": { note: "Bow build", tier: "A" } },
+    });
+    expect((await desktop.syncNow()).sent).toBe(1);
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      tier: "A",
+    });
+  });
+
+  it("keeps another PC's count next to what it knows of the account, and loads nothing into the app for it", async () => {
+    const { desktop, laptop } = await desktopAndLaptop();
+    expect(await laptop.sync.accountContents("tool-time")).toEqual(
+      new Map([
+        [discordOf(DESKTOP), { days: { "2026-11-22": 600 } }],
+        [discordOf(LAPTOP), { days: { "2026-11-22": 900 } }],
+      ]),
+    );
+
+    // The desktop goes on counting.
+    desktop.clock.now += 5 * MINUTE;
+    desktop.change(counted(900));
+    await desktop.syncNow();
+
+    const result = await laptop.syncNow();
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      taken: ["tool-time"],
+    });
+    expect(laptop.loads).toBe(0);
+    expect(laptop.saved.toolUsage).toEqual(counted(900).toolUsage);
+    expect(
+      (await laptop.sync.accountContents("tool-time")).get(discordOf(DESKTOP)),
+    ).toEqual({ days: { "2026-11-22": 900 } });
+    // Nothing that was not software time was taken in a run without news.
+    expect((await laptop.syncNow()).taken).toEqual([]);
+  });
+
+  it("never changes or deletes another PC's count", async () => {
+    const { server, desktop, laptop } = await desktopAndLaptop();
+    server.requests.length = 0;
+
+    // The laptop's count for Discord goes away (the program became a game).
+    laptop.change({ toolUsage: {} });
+    await laptop.syncNow();
+    expect(sentKeys(server)).toEqual([`tool-time ${discordOf(LAPTOP)}`]);
+    expect(server.content("tool-time", discordOf(LAPTOP))).toBeUndefined();
+    expect(server.content("tool-time", discordOf(DESKTOP))).toEqual({
+      days: { "2026-11-22": 600 },
+    });
+
+    // And over many runs, with the app closed and opened in between.
+    for (let run = 0; run < 3; run += 1) {
+      laptop.clock.now += 6 * MINUTE;
+      await laptop.syncNow();
+    }
+    await desktop.syncNow();
+    expect(server.content("tool-time", discordOf(DESKTOP))).toEqual({
+      days: { "2026-11-22": 600 },
+    });
+    expect(sentKeys(server).filter((sent) => sent.includes(DESKTOP))).toEqual(
+      [],
+    );
+  });
+
+  it("forgets the other PCs' counts with the sign-in", async () => {
+    const { laptop } = await desktopAndLaptop();
+    await laptop.sync.forget();
+    expect((await laptop.sync.accountContents("tool-time")).size).toBe(0);
   });
 });
