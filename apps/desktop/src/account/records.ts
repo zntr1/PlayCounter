@@ -209,54 +209,111 @@ export function recordId(kind: string, key: string) {
   return `${kind} ${key}`;
 }
 
+/** What walking over saved data reports. */
+export type SavedRecordVisitor = {
+  /**
+   * A record of the account. `source` is the saved entry it was made from,
+   * the same object as long as the entry does not change, so a caller can
+   * remember what it worked out for it; absent for plain values. `content`
+   * builds what is sent.
+   */
+  record(
+    kind: string,
+    key: string,
+    content: () => unknown,
+    source: object | undefined,
+  ): void;
+  /** A record this PC has but keeps to itself: an app ignored here, a cover
+   *  that is a file here. The account's record of that key is left alone. */
+  heldBack?(kind: string, key: string): void;
+};
+
+/** Walks over a PC's saved data, record by record. */
+export function eachSavedRecord(
+  saved: Record<string, unknown>,
+  visitor: SavedRecordVisitor,
+) {
+  for (const [field, list] of Object.entries(ENTRY_LISTS)) {
+    for (const entry of entries(saved[field])) {
+      const key = list.key(entry);
+      if (key === null) continue;
+      if (field === "exeCache" && isIgnored(entry)) {
+        visitor.heldBack?.(list.kind, key);
+      } else {
+        visitor.record(list.kind, key, () => without(entry, list.local), entry);
+      }
+    }
+  }
+  for (const [field, map] of Object.entries(ENTRY_MAPS)) {
+    const values = saved[field];
+    if (!isEntry(values)) continue;
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) continue;
+      if (isFileOnThisPc(value)) {
+        visitor.heldBack?.(map.kind, key);
+      } else if (isEntry(value)) {
+        visitor.record(map.kind, key, () => without(value, map.local), value);
+      } else {
+        visitor.record(map.kind, key, () => value, undefined);
+      }
+    }
+  }
+  const settings = saved.settings;
+  if (isEntry(settings)) {
+    for (const [key, value] of Object.entries(settings)) {
+      if (value === undefined || PC_SETTINGS.has(key)) continue;
+      visitor.record("setting", key, () => value, undefined);
+    }
+  }
+  for (const field of VALUE_FIELDS) {
+    const value = saved[field];
+    if (value !== undefined) {
+      visitor.record("value", field, () => value, undefined);
+    }
+  }
+
+  const installUuid = lowerText(saved.installUuid);
+  if (installUuid && hasFoldedTotals(saved)) {
+    visitor.record(
+      "folded",
+      installUuid,
+      () =>
+        Object.fromEntries(
+          FOLDED_FIELDS.filter((field) => saved[field] !== undefined).map(
+            (field) => [field, saved[field]],
+          ),
+        ),
+      undefined,
+    );
+  }
+}
+
 /** The account's records for a PC's saved data. */
 export function recordsFromSaved(
   saved: Record<string, unknown>,
 ): Map<string, AccountRecordValue> {
   const records = new Map<string, AccountRecordValue>();
-  const add = (kind: string, key: string, content: unknown) => {
-    if (content !== undefined) {
-      records.set(recordId(kind, key), { kind, key, content });
-    }
-  };
-  // Drops what a backup leaves on the PC, ignored apps and paths included.
-  const data = createTransferData(saved);
-
-  for (const [field, list] of Object.entries(ENTRY_LISTS)) {
-    for (const entry of entries(data[field])) {
-      const key = list.key(entry);
-      if (key !== null) add(list.kind, key, without(entry, list.local));
-    }
-  }
-  for (const [field, map] of Object.entries(ENTRY_MAPS)) {
-    const values = data[field];
-    if (!isEntry(values)) continue;
-    for (const [key, value] of Object.entries(values)) {
-      if (isFileOnThisPc(value)) continue;
-      add(map.kind, key, isEntry(value) ? without(value, map.local) : value);
-    }
-  }
-  if (isEntry(data.settings)) {
-    for (const [key, value] of Object.entries(data.settings)) {
-      if (!PC_SETTINGS.has(key)) add("setting", key, value);
-    }
-  }
-  for (const field of VALUE_FIELDS) add("value", field, data[field]);
-
-  const installUuid = lowerText(saved.installUuid);
-  if (installUuid && hasFoldedTotals(data)) {
-    add(
-      "folded",
-      installUuid,
-      Object.fromEntries(
-        FOLDED_FIELDS.filter((field) => data[field] !== undefined).map(
-          (field) => [field, data[field]],
-        ),
-      ),
-    );
-  }
+  eachSavedRecord(saved, {
+    record(kind, key, content) {
+      records.set(recordId(kind, key), { kind, key, content: content() });
+    },
+  });
   return records;
 }
+
+/** Whether this version knows a record of this kind and key. A PC never
+ *  deletes a record it does not know: a newer PlayCounter wrote it. */
+export function isKnownRecord(kind: string, key: string) {
+  if (kind === "value") return VALUE_FIELDS.includes(key);
+  return KNOWN_KINDS.has(kind);
+}
+
+const KNOWN_KINDS = new Set([
+  ...Object.values(ENTRY_LISTS).map((list) => list.kind),
+  ...Object.values(ENTRY_MAPS).map((map) => map.kind),
+  "setting",
+  "folded",
+]);
 
 function hasFoldedTotals(data: Record<string, unknown>) {
   return FOLDED_FIELDS.some((field) => {

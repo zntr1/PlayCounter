@@ -1,0 +1,574 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  convertFileSrc: (value: string) => value,
+}));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+
+import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { createAccountSync } from "./sync";
+import { memorySyncState } from "./syncState";
+
+// Written from docs/accounts-plan.md: a change counts once the server took
+// it and waits on the PC until then; the PC sends what changed and asks for
+// what changed since; a new PC signs in and everything is there.
+
+const DESKTOP = "11111111-1111-4111-8111-111111111111";
+const LAPTOP = "22222222-2222-4222-8222-222222222222";
+const MINUTE = 60_000;
+
+const session = (id: number, startedAt: string, minutes = 30) => ({
+  id,
+  gameId: 119171,
+  source: "igdb",
+  gameName: "Hades",
+  exeName: "Hades.exe",
+  startedAt,
+  endedAt: new Date(Date.parse(startedAt) + minutes * MINUTE).toISOString(),
+  durationSeconds: minutes * 60,
+});
+const day = (n: number) =>
+  `2026-11-${String(n).padStart(2, "0")}T18:00:00.000Z`;
+
+type Save = Record<string, unknown>;
+function desktopSave(extra: Save = {}): Save {
+  return {
+    installUuid: DESKTOP,
+    settings: { theme: "dark", language: "de", contentScale: 1.25 },
+    sessions: [session(1, day(1)), session(2, day(2))],
+    gameJournals: { "igdb:113112": { note: "Bow build", tier: "S" } },
+    personalShelves: [{ id: "s1", name: "Roguelikes" }],
+    exeCache: [
+      {
+        exeName: "Hades.exe",
+        state: "matched",
+        gameId: 119171,
+        lastCheckedAt: day(1),
+        exePath: "D:\\Games\\Hades\\Hades.exe",
+      },
+    ],
+    launchTargets: [
+      { exeName: "hades.exe", path: "D:\\Games\\Hades\\Hades.exe" },
+    ],
+    toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
+    ...extra,
+  };
+}
+
+function pc(
+  server: ReturnType<typeof fakeAccountServer>,
+  name: string,
+  options: { appVersion?: string; sessionLimit?: number } = {},
+) {
+  const store = memorySyncState();
+  const clock = { now: Date.parse("2026-11-22T10:00:00.000Z") };
+  const make = () =>
+    createAccountSync({
+      api: server.api(name, options.appVersion),
+      store,
+      now: () => clock.now,
+      sessionLimit: options.sessionLimit ?? 2_500,
+    });
+  const machine = {
+    clock,
+    sync: make(),
+    /** The app is closed and opened again. */
+    async restart() {
+      machine.sync = make();
+      await machine.sync.load();
+    },
+  };
+  return machine;
+}
+
+const pushes = (server: ReturnType<typeof fakeAccountServer>) =>
+  server.requests.flatMap((request) =>
+    "push" in request ? [request.push] : [],
+  );
+const sentKeys = (server: ReturnType<typeof fakeAccountServer>) =>
+  pushes(server)
+    .flat()
+    .map((change) => `${change.kind} ${change.key}`);
+
+describe("first sign-in, the account is empty", () => {
+  it("moves this PC's library into the account, and sends nothing a second time", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const save = desktopSave();
+
+    const joined = await desktop.sync.join(save);
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
+    expect(sentKeys(server).sort()).toEqual(
+      [
+        "session 1",
+        "session 2",
+        "journal igdb:113112",
+        "shelf s1",
+        "file hades.exe",
+        "tool-time discord.exe",
+        "setting theme",
+        "setting language",
+      ].sort(),
+    );
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Bow build",
+      tier: "S",
+    });
+    expect(JSON.stringify([...server.records.values()])).not.toContain(
+      "D:\\\\Games",
+    );
+    expect(server.content("setting", "contentScale")).toBeUndefined();
+
+    server.requests.length = 0;
+    const again = await desktop.sync.run(save);
+    expect(again).toMatchObject({ sent: 0, status: { state: "synced" } });
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("sends the totals this PC folded before it had an account, first of all, and never again", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const save = desktopSave({
+      archivedSeconds: 7_200,
+      archivedGameSeconds: { "igdb:119171": 7_200 },
+    });
+    await desktop.sync.join(save);
+    expect(sentKeys(server)[0]).toBe(`folded ${DESKTOP}`);
+    expect(server.content("folded", DESKTOP)).toEqual({
+      archivedSeconds: 7_200,
+      archivedGameSeconds: { "igdb:119171": 7_200 },
+    });
+
+    // Later this PC folds more sessions; those are sessions in the account.
+    server.requests.length = 0;
+    await desktop.sync.run({
+      ...save,
+      archivedSeconds: 9_000,
+      archivedGameSeconds: { "igdb:119171": 9_000 },
+    });
+    expect(pushes(server)).toEqual([]);
+    expect(server.content("folded", DESKTOP)).toMatchObject({
+      archivedSeconds: 7_200,
+    });
+  });
+
+  it("sends a large library in several requests the server takes", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const sessions = Array.from({ length: 1_200 }, (_unused, index) =>
+      session(index + 1, new Date(Date.UTC(2025, 0, 1, index)).toISOString()),
+    );
+    const joined = await desktop.sync.join(desktopSave({ sessions }));
+    expect(joined).toMatchObject({ kind: "uploaded" });
+    expect(pushes(server).every((changes) => changes.length <= 500)).toBe(true);
+    expect(pushes(server).length).toBeGreaterThanOrEqual(3);
+    expect(
+      [...server.records.values()].filter(
+        (record) => record.kind === "session",
+      ),
+    ).toHaveLength(1_200);
+  });
+});
+
+describe("only changes travel", () => {
+  async function signedIn() {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    server.requests.length = 0;
+    return { server, desktop };
+  }
+
+  it("sends only the new session after a game was played", async () => {
+    const { server, desktop } = await signedIn();
+    const played = session(3, day(3), 45);
+    const result = await desktop.sync.run(
+      desktopSave({
+        sessions: [session(1, day(1)), session(2, day(2)), played],
+      }),
+    );
+    expect(result).toMatchObject({ sent: 1, status: { state: "synced" } });
+    expect(pushes(server)).toEqual([
+      [{ kind: "session", key: "3", baseVersion: 0, content: played }],
+    ]);
+  });
+
+  it("sends a new tier on top of the version the account has, and a removed shelf as a delete", async () => {
+    const { server, desktop } = await signedIn();
+    await desktop.sync.run(
+      desktopSave({
+        gameJournals: { "igdb:113112": { note: "Bow build", tier: "A" } },
+        personalShelves: [],
+      }),
+    );
+    const sent = pushes(server).flat();
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({
+      kind: "journal",
+      key: "igdb:113112",
+      content: { note: "Bow build", tier: "A" },
+    });
+    expect(sent[0].baseVersion).toBeGreaterThan(0);
+    expect(sent[1]).toMatchObject({ kind: "shelf", key: "s1", deleted: true });
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Bow build",
+      tier: "A",
+    });
+    expect(server.records.get("shelf s1")).toMatchObject({ deleted: true });
+  });
+
+  it("sends nothing for what only this PC knows: a new path, a launch file, when a file was checked", async () => {
+    const { server, desktop } = await signedIn();
+    const result = await desktop.sync.run(
+      desktopSave({
+        exeCache: [
+          {
+            exeName: "Hades.exe",
+            state: "matched",
+            gameId: 119171,
+            lastCheckedAt: day(20),
+            exePath: "E:\\Moved\\Hades\\Hades.exe",
+          },
+        ],
+        launchTargets: [
+          { exeName: "hades.exe", path: "E:\\Moved\\Hades\\Hades.exe" },
+        ],
+        settings: { theme: "dark", language: "de", contentScale: 0.9 },
+        notifications: [{ id: "n1" }],
+      }),
+    );
+    expect(result.sent).toBe(0);
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("sends software time at most every 5 minutes, and a new session at once", async () => {
+    const { server, desktop } = await signedIn();
+    const withDiscord = (seconds: number, extra: Save = {}) =>
+      desktopSave({
+        toolUsage: { "discord.exe": { days: { "2026-11-22": seconds } } },
+        ...extra,
+      });
+
+    desktop.clock.now += 1 * MINUTE;
+    expect((await desktop.sync.run(withDiscord(660))).sent).toBe(0);
+    desktop.clock.now += 1 * MINUTE;
+    const played = {
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    };
+    expect((await desktop.sync.run(withDiscord(720, played))).sent).toBe(1);
+    expect(sentKeys(server)).toEqual(["session 3"]);
+
+    desktop.clock.now += 4 * MINUTE;
+    expect((await desktop.sync.run(withDiscord(960, played))).sent).toBe(1);
+    expect(server.content("tool-time", "discord.exe")).toEqual({
+      days: { "2026-11-22": 960 },
+    });
+  });
+});
+
+describe("a change waits on the PC until the server took it", () => {
+  it("keeps changes waiting without internet and sends them with the next run", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    const played = desktopSave({
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    });
+
+    server.failing = "offline";
+    server.failAfter = 0;
+    expect(await desktop.sync.run(played)).toMatchObject({
+      sent: 0,
+      status: { state: "offline" },
+    });
+    expect(server.content("session", "3")).toBeUndefined();
+
+    server.failing = null;
+    expect(await desktop.sync.run(played)).toMatchObject({
+      sent: 1,
+      status: { state: "synced" },
+    });
+    expect(server.content("session", "3")).toMatchObject({ id: 3 });
+  });
+
+  it("still knows what waits after the app was closed and opened again", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    server.failing = "offline";
+    server.failAfter = 0;
+    const played = desktopSave({
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    });
+    await desktop.sync.run(played);
+
+    await desktop.restart();
+    server.failing = null;
+    server.requests.length = 0;
+    expect((await desktop.sync.run(played)).sent).toBe(1);
+    expect(sentKeys(server)).toEqual(["session 3"]);
+  });
+
+  it("goes on where it stopped when the connection breaks in the middle of the first upload", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const sessions = Array.from({ length: 1_200 }, (_unused, index) =>
+      session(index + 1, new Date(Date.UTC(2025, 0, 1, index)).toISOString()),
+    );
+    const save = desktopSave({ sessions });
+
+    server.failing = "offline";
+    server.failAfter = 2; // the look at the account and one request get through
+    const joined = await desktop.sync.join(save);
+    expect(joined).toMatchObject({
+      kind: "uploaded",
+      status: { state: "offline" },
+    });
+    const stored = server.records.size;
+    expect(stored).toBeGreaterThan(0);
+    expect(stored).toBeLessThan(1_200);
+
+    server.failing = null;
+    server.requests.length = 0;
+    await desktop.restart();
+    const rest = await desktop.sync.run(save);
+    expect(rest.status).toEqual({ state: "synced", at: desktop.clock.now });
+    expect(rest.sent).toBe(1_200 + 6 - stored);
+    expect(new Set(sentKeys(server)).size).toBe(sentKeys(server).length);
+    expect(server.records.size).toBe(1_206);
+  });
+});
+
+describe("asking for what changed in the account", () => {
+  it("does not ask for its own changes again", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    server.requests.length = 0;
+
+    desktop.clock.now += 6 * MINUTE;
+    await desktop.sync.run(desktopSave());
+    expect(server.requests).toEqual([{ pc: "DESKTOP", pull: server.version }]);
+  });
+
+  it("asks at most every 5 minutes, and at once when told to", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    server.requests.length = 0;
+
+    desktop.clock.now += 1 * MINUTE;
+    await desktop.sync.run(desktopSave());
+    expect(server.requests).toEqual([]);
+    await desktop.sync.run(desktopSave(), { pull: true });
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it("notices that another PC changed something, and does not send over it", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    // The laptop, signed in to the same account, writes a note for Hades.
+    const journal = server.records.get("journal igdb:113112")!;
+    await server.api("LAPTOP").push([
+      {
+        kind: "journal",
+        key: "igdb:113112",
+        baseVersion: journal.version,
+        content: { note: "Elysium is hard", tier: "S" },
+      },
+    ]);
+
+    // The desktop, not knowing, sets another tier.
+    const changed = desktopSave({
+      gameJournals: { "igdb:113112": { note: "Bow build", tier: "A" } },
+    });
+    const result = await desktop.sync.run(changed, { pull: true });
+    expect(result.status).toEqual({ state: "behind", records: 1 });
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Elysium is hard",
+      tier: "S",
+    });
+    // Everything else still syncs.
+    const played = {
+      ...changed,
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    };
+    expect((await desktop.sync.run(played)).sent).toBe(1);
+    expect(server.content("session", "3")).toMatchObject({ id: 3 });
+  });
+});
+
+describe("the newest PlayCounter that synced is the least every PC needs", () => {
+  it("stops syncing on the older PC and says which version it needs", async () => {
+    const server = fakeAccountServer();
+    const laptop = pc(server, "LAPTOP", { appVersion: "1.8.0" });
+    await laptop.sync.join(desktopSave({ installUuid: LAPTOP }));
+    await server.api("DESKTOP", "2.0.0").pull(0);
+
+    const played = desktopSave({
+      installUuid: LAPTOP,
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    });
+    expect(await laptop.sync.run(played)).toEqual({
+      sent: 0,
+      status: { state: "update-required", minAppVersion: "2.0.0" },
+    });
+    expect(server.content("session", "3")).toBeUndefined();
+  });
+});
+
+describe("when the server no longer knows this PC's sign-in", () => {
+  it("stops and says so", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    server.failing = "signed-out";
+    server.failAfter = 0;
+    const played = desktopSave({ sessions: [session(3, day(3))] });
+    expect((await desktop.sync.run(played)).status).toEqual({
+      state: "signed-out",
+    });
+  });
+});
+
+describe("when this PC's data is gone", () => {
+  it("does not empty the account, and stops", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const sessions = Array.from({ length: 40 }, (_unused, index) =>
+      session(index + 1, new Date(Date.UTC(2026, 9, 1, index)).toISOString()),
+    );
+    await desktop.sync.join(desktopSave({ sessions }));
+    server.requests.length = 0;
+
+    const result = await desktop.sync.run({
+      installUuid: DESKTOP,
+      settings: { theme: "dark", language: "de" },
+    });
+    expect(result).toEqual({
+      sent: 0,
+      status: { state: "stopped", reason: "data-missing" },
+    });
+    expect(pushes(server)).toEqual([]);
+  });
+});
+
+describe("a new PC signs in and everything is there", () => {
+  async function account() {
+    const server = fakeAccountServer({ pageRecords: 4 });
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    return { server, desktop };
+  }
+
+  it("gets the account's games, sessions and decisions, and keeps what only it knows", async () => {
+    const { server } = await account();
+    const laptop = pc(server, "LAPTOP");
+    const joined = await laptop.sync.join({
+      installUuid: LAPTOP,
+      settings: { theme: "light", contentScale: 0.9 },
+      launchTargets: [{ exeName: "other.exe", path: "C:\\Laptop\\other.exe" }],
+    });
+
+    expect(joined.kind).toBe("take");
+    if (joined.kind !== "take") return;
+    expect(joined.saved.sessions).toEqual([
+      session(2, day(2)),
+      session(1, day(1)),
+    ]);
+    expect(joined.saved.gameJournals).toEqual({
+      "igdb:113112": { note: "Bow build", tier: "S" },
+    });
+    expect(joined.saved.personalShelves).toEqual([
+      { id: "s1", name: "Roguelikes" },
+    ]);
+    expect(joined.saved.settings).toEqual({
+      theme: "dark",
+      language: "de",
+      contentScale: 0.9,
+    });
+    expect(joined.saved.installUuid).toBe(LAPTOP);
+    expect(joined.saved.launchTargets).toEqual([
+      { exeName: "other.exe", path: "C:\\Laptop\\other.exe" },
+    ]);
+    expect(pushes(server).flat().length).toBe(8); // the desktop's upload only
+  });
+
+  it("sends nothing back after the app loaded what it took, and then only what the player changes", async () => {
+    const { server } = await account();
+    const laptop = pc(server, "LAPTOP");
+    const joined = await laptop.sync.join({
+      installUuid: LAPTOP,
+      settings: {},
+    });
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    server.requests.length = 0;
+
+    // The app starts again with the saved data it took.
+    await laptop.restart();
+    const first = await laptop.sync.run(joined.saved);
+    expect(first).toMatchObject({ sent: 0, status: { state: "synced" } });
+    expect(pushes(server)).toEqual([]);
+
+    const journals = { "igdb:113112": { note: "Bow build", tier: "A" } };
+    const changed = await laptop.sync.run({
+      ...joined.saved,
+      gameJournals: journals,
+    });
+    expect(changed.sent).toBe(1);
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Bow build",
+      tier: "A",
+    });
+  });
+
+  it("folds the account's sessions beyond the PC's list into totals, and never deletes them in the account", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(
+      desktopSave({
+        sessions: [1, 2, 3, 4, 5].map((n) => session(n, day(n), 10 * n)),
+        archivedSeconds: 7_200,
+        archivedGameSeconds: { "igdb:119171": 7_200 },
+      }),
+    );
+
+    const laptop = pc(server, "LAPTOP", { sessionLimit: 3 });
+    const joined = await laptop.sync.join({
+      installUuid: LAPTOP,
+      settings: {},
+    });
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    expect(
+      (joined.saved.sessions as { id: number }[]).map((entry) => entry.id),
+    ).toEqual([5, 4, 3]);
+    // The desktop's folded 7,200 s, plus sessions 1 and 2 (10 and 20 minutes).
+    expect(joined.saved.archivedSeconds).toBe(7_200 + 600 + 1_200);
+    expect(joined.saved.archivedGameSeconds).toEqual({
+      "igdb:119171": 7_200 + 600 + 1_200,
+    });
+
+    await laptop.restart();
+    server.requests.length = 0;
+    expect((await laptop.sync.run(joined.saved)).sent).toBe(0);
+    // The laptop plays; its oldest kept session leaves its list.
+    const played = {
+      ...joined.saved,
+      sessions: [
+        session(6, day(6)),
+        session(5, day(5), 50),
+        session(4, day(4), 40),
+      ],
+    };
+    expect((await laptop.sync.run(played)).sent).toBe(1);
+    expect(sentKeys(server)).toEqual(["session 6"]);
+    for (const key of ["1", "2", "3"]) {
+      expect(server.content("session", key)).toMatchObject({ id: Number(key) });
+    }
+    // The laptop's own totals never go to the account: the sessions are there.
+    expect(server.records.has(`folded ${LAPTOP}`)).toBe(false);
+  });
+});
