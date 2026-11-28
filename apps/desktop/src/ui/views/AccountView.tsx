@@ -18,18 +18,27 @@ import {
   refreshAccount,
   syncNow,
 } from "../../account/runtime";
+import { HOLDS_EVERYTHING } from "../../account/records";
 import { useAccount } from "../../account/session";
 import type { SyncStatus } from "../../account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import {
   DeleteAccountDialog,
+  HoldsDialog,
   NameDialog,
   RemovePcDialog,
   SignOutDialog,
   SignOutOthersDialog,
   UseAccountLibraryDialog,
 } from "../account/AccountDialogs";
+import {
+  alwaysHeld,
+  HOLD_IDS,
+  HoldPill,
+  holdText,
+  type HoldId,
+} from "../account/HoldsParts";
 import { PlayerCard } from "../account/PlayerCard";
 import { SignInDialog } from "../account/SignInDialog";
 import { syncDot, syncLine } from "../account/syncText";
@@ -252,6 +261,60 @@ function UpdateBanner({ needed }: { needed: string | null }) {
   );
 }
 
+/** What the account holds: what is always in it, and the player's
+ *  choices with a way to change each. */
+function HoldsCard() {
+  // Everything while nobody chose: an account from before there was a choice.
+  const holds = useAccount((state) => state.session?.holds) ?? HOLDS_EVERYTHING;
+  const [changing, setChanging] = useState<HoldId | null>(null);
+  const row =
+    "flex items-center gap-3 border-t border-border/60 py-2.5 first:border-t-0";
+  return (
+    <Panel className="p-5">
+      <h2 className="text-[15px] font-semibold text-text">
+        {t("What your account holds")}
+      </h2>
+      <p className="mt-0.5 text-sm text-text-muted">
+        {t("The same on every PC of your account.")}
+      </p>
+      <ul className="mt-2">
+        {alwaysHeld().map((label) => (
+          <li key={label} className={row}>
+            <b className="min-w-0 flex-1 font-semibold text-text">{label}</b>
+            <span className="shrink-0 rounded-full bg-surface-hover px-2 py-px text-[11.5px] font-semibold text-text-muted">
+              {t("Always")}
+            </span>
+          </li>
+        ))}
+        {HOLD_IDS.map((id) => {
+          const words = holdText(id);
+          return (
+            <li key={id} className={row}>
+              <div className="min-w-0 flex-1">
+                <b className="block font-semibold text-text">{words.name}</b>
+                <div className="text-[12.5px] text-text-faint">
+                  {words.about}
+                </div>
+              </div>
+              <HoldPill inAccount={holds[id]} />
+              <Button variant="ghost" onClick={() => setChanging(id)}>
+                {t("Change")}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {changing ? (
+        <HoldsDialog
+          id={changing}
+          holds={holds}
+          onClose={() => setChanging(null)}
+        />
+      ) : null}
+    </Panel>
+  );
+}
+
 function SignedIn() {
   const session = useAccount((state) => state.session);
   const status = useAccount((state) => state.status);
@@ -297,6 +360,7 @@ function SignedIn() {
       <PlayerCard onEditName={() => setDialog("name")} />
       <SyncCard onTake={() => setDialog("take")} />
       <div className="grid gap-4 lg:grid-cols-2">
+        <HoldsCard />
         <Panel className="p-5">
           <h2 className="text-[15px] font-semibold text-text">
             {t("Your PCs")}
@@ -350,7 +414,7 @@ function SignedIn() {
             )}
           </p>
         </Panel>
-        <Panel className="p-5">
+        <Panel className="p-5 lg:col-span-2">
           <h2 className="text-[15px] font-semibold text-text">
             {t("Account")}
           </h2>

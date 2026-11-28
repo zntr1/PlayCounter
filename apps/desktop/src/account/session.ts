@@ -1,4 +1,4 @@
-import type { AccountDevice } from "@playcounter/shared";
+import type { AccountDevice, AccountHolds } from "@playcounter/shared";
 import { create } from "zustand";
 import type { SyncStatus } from "./sync";
 
@@ -18,12 +18,26 @@ export type AccountSession = {
   /** The cover of the most played game, as the library last had it: the
    *  sidebar shows it at once, before the library is built. */
   picture?: string | null;
+  /** What the account holds, as the server last said. Null or absent: the
+   *  player has not chosen, and the account holds everything. */
+  holds?: AccountHolds | null;
+  /** Notes went out of the account, and this PC has not yet taken them out
+   *  of the records it does not hold itself (sync.ts, takeOutNotes). */
+  notesToTakeOut?: true;
 };
 
 /** A small entry of its own, not part of the saved data: a backup file must
  *  not carry a sign-in, and the app has to know at once, on start, whether
  *  this PC has an account. */
 const STORAGE_KEY = "playcounter:account";
+
+function readHolds(value: unknown): AccountHolds | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { notes, softwareTime } = value as Record<string, unknown>;
+  return typeof notes === "boolean" && typeof softwareTime === "boolean"
+    ? { notes, softwareTime }
+    : null;
+}
 
 function readSession(): AccountSession | null {
   try {
@@ -44,6 +58,10 @@ function readSession(): AccountSession | null {
       deviceId: session.deviceId as string,
       deviceName: session.deviceName as string,
       picture: typeof session.picture === "string" ? session.picture : null,
+      holds: readHolds(session.holds),
+      ...(session.notesToTakeOut === true
+        ? { notesToTakeOut: true as const }
+        : {}),
     };
   } catch {
     return null;

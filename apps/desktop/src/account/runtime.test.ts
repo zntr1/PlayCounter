@@ -17,8 +17,10 @@ import { usePlayerCard } from "./playerCard";
 import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
 import {
+  accountHolds,
   configureAccountRuntime,
   requestSignInCode,
+  setAccountHolds,
   signInWithCode,
   signOutOtherPcs,
   signOutOfAccount,
@@ -86,6 +88,7 @@ function accountServerFor(
           displayName: null,
           createdAt: "2026-11-22T10:00:00.000Z",
           card: server.card,
+          holds: server.holds,
         },
         device: {
           id: `device-${pc}`,
@@ -113,6 +116,19 @@ function accountServerFor(
         displayName: null,
         createdAt: "2026-11-22T10:00:00.000Z",
         card,
+        holds: server.holds,
+      };
+    },
+    updateHolds: async (holds) => {
+      calls.push("updateHolds");
+      server.setHolds(holds);
+      return {
+        id: "account-1",
+        email: "phil@example.com",
+        displayName: null,
+        createdAt: "2026-11-22T10:00:00.000Z",
+        card: server.card,
+        holds,
       };
     },
     removeDevice: async () => null,
@@ -349,6 +365,8 @@ describe("signing in, the account has a library", () => {
         here: { sessions: 1, trackedSeconds: 1800 },
         // Nobody has built a library list in this test.
         cards: { account: null, here: null },
+        // What the account's player chose: shown, not asked again.
+        holds: { notes: true, softwareTime: false },
       },
     ]);
     expect(outcome).toEqual({
@@ -436,6 +454,7 @@ describe("the numbers of the player's card", () => {
           account: null,
           here: { games: 251, playtimeSeconds: 1_284 * 3600, sessions: 2 },
         },
+        holds: { notes: true, softwareTime: false },
       },
     ]);
   });
@@ -525,6 +544,7 @@ describe("signing out", () => {
     thisPc(DESKTOP, [session(1, 1)]);
     await signInWithCode("phil@example.com", "481526", async () => true);
     server.requests.length = 0;
+    calls.length = 0;
 
     await signOutOfAccount();
 
@@ -538,6 +558,100 @@ describe("signing out", () => {
     expect(server.requests).toEqual([]);
     // The account keeps what it had.
     expect(server.content("session", "1")).toMatchObject({ id: 1 });
+  });
+});
+
+// docs/accounts-plan.md, "The player chooses what the account holds".
+describe("the player chooses what the account holds", () => {
+  const withNotes = (id: number, day: number, note: string) => ({
+    ...session(id, day),
+    note,
+  });
+  const softwareTimeIn = (server: ReturnType<typeof fakeAccountServer>) =>
+    [...server.records.values()].filter(
+      (record) => record.kind === "tool-time" && !record.deleted,
+    );
+  function pcWithNotesAndSoftware() {
+    thisPc(DESKTOP, [withNotes(1, 1, "Got to Elysium")]);
+    useAppStore.setState({
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
+    });
+    persistAppState(useAppStore.getState());
+  }
+
+  it("is asked with a new account, and nothing that was not chosen is sent", async () => {
+    const server = fakeAccountServer();
+    const { signedIn, calls } = accountServerFor(server, "DESKTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: memorySyncState });
+    pcWithNotesAndSoftware();
+
+    const asked: unknown[] = [];
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (question) => {
+        asked.push(question.holds);
+        // Before the answer nothing was sent.
+        expect(server.records.size).toBe(0);
+        return { holds: { notes: false, softwareTime: false } };
+      },
+    );
+
+    expect(outcome.kind).toBe("signed-in");
+    // What a new account is set to, shown in the question.
+    expect(asked).toEqual([{ notes: true, softwareTime: false }]);
+    expect(calls).toContain("updateHolds");
+    expect(server.holds).toEqual({ notes: false, softwareTime: false });
+    expect(server.content("session", "1")).toMatchObject({ id: 1 });
+    expect(server.content("session", "1")).not.toHaveProperty("note");
+    expect(softwareTimeIn(server)).toEqual([]);
+    expect(accountHolds()).toEqual({ notes: false, softwareTime: false });
+    expect(useAccount.getState().session?.holds).toEqual({
+      notes: false,
+      softwareTime: false,
+    });
+  });
+
+  it("takes a plain yes as what a new account is set to: notes yes, software time no", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    pcWithNotesAndSoftware();
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    expect(server.holds).toEqual({ notes: true, softwareTime: false });
+    expect(server.content("session", "1")).toMatchObject({
+      note: "Got to Elysium",
+    });
+    expect(softwareTimeIn(server)).toEqual([]);
+  });
+
+  it("follows a change of the choice at once: software time goes in, notes come out", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    pcWithNotesAndSoftware();
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    await setAccountHolds({ notes: false, softwareTime: true });
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(server.holds).toEqual({ notes: false, softwareTime: true });
+    expect(accountHolds()).toEqual({ notes: false, softwareTime: true });
+    expect(server.content("session", "1")).not.toHaveProperty("note");
+    expect(softwareTimeIn(server)).toHaveLength(1);
+    // The note is still on this PC.
+    expect(readPersistedRecord().sessions).toEqual([
+      withNotes(1, 1, "Got to Elysium"),
+    ]);
+  });
+
+  it("holds everything while nobody chose: an account from before there was a choice", () => {
+    expect(accountHolds()).toEqual({ notes: true, softwareTime: true });
   });
 });
 
@@ -871,7 +985,10 @@ describe("the Software page's time from the other PCs", () => {
       toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
     });
     persistAppState(useAppStore.getState());
-    await signInWithCode("phil@example.com", "481526", async () => true);
+    // The player put software time into the account.
+    await signInWithCode("phil@example.com", "481526", async () => ({
+      holds: { notes: true, softwareTime: true },
+    }));
     await signOutOfAccount();
 
     const store = memorySyncState();

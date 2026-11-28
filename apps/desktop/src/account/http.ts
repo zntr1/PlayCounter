@@ -1,6 +1,7 @@
 import {
   ACCOUNT_APP_VERSION_HEADER,
   type AccountCard,
+  type AccountHolds,
   type AccountProfile,
   type AccountRecordChange,
   type AccountRecordsPushResponse,
@@ -115,6 +116,12 @@ export function accountServer(connection: AccountConnection) {
     updateCard: (card: AccountCard) =>
       call<AccountProfile>("PATCH", "/api/account", {
         body: { card },
+        signedIn: true,
+      }),
+    /** What the account holds beyond its core, for every PC of it. */
+    updateHolds: (holds: AccountHolds) =>
+      call<AccountProfile>("PATCH", "/api/account", {
+        body: { holds },
         signedIn: true,
       }),
     /** Ends another PC's sign-in and takes it off the account's list. */

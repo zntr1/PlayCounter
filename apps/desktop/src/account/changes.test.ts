@@ -613,3 +613,72 @@ describe("telling whether content changed", () => {
     expect(new Set(marks).size).toBe(marks.length);
   });
 });
+
+// docs/accounts-plan.md, "The player chooses what the account holds", rule 6:
+// software time is taken out of an account. The server deletes it at once
+// and takes none; a PC has nothing to send.
+describe("a kind the account no longer holds", () => {
+  const forgotten = (version: number): Confirmed => ({
+    version,
+    hash: "",
+    here: false,
+    gone: true,
+  });
+
+  it("is forgotten here, this PC's records and the other PCs', and nothing is sent", () => {
+    const shelf = { kind: "shelf", key: "s1", content: { id: "s1" } };
+    const confirmed = new Map<string, Confirmed>([
+      [
+        "tool-time pc1:2026-11:discord.exe",
+        { version: 3, hash: "h", here: true },
+      ],
+      [
+        "tool-time pc2:2026-11:discord.exe",
+        { version: 4, hash: "", here: false },
+      ],
+      [
+        "tool-time pc2:2026-09:discord.exe",
+        { version: 6, hash: "", here: false, behind: true },
+      ],
+      ["tool-time pc2:2026-10:discord.exe", forgotten(5)],
+      [
+        "shelf s1",
+        { version: 1, hash: contentHash(shelf.content), here: true },
+      ],
+    ]);
+    const plan = planChanges({
+      local: local([shelf]),
+      heldBack: new Set(),
+      confirmed,
+      sessionLimit: 2_500,
+      notHeld: new Set(["tool-time"]),
+    });
+    expect(plan.suspicious).toBe(false);
+    expect(plan.changes).toEqual([]);
+    expect(plan.behind).toBe(0);
+    expect([...plan.settle]).toEqual([
+      ["tool-time pc1:2026-11:discord.exe", forgotten(3)],
+      ["tool-time pc2:2026-11:discord.exe", forgotten(4)],
+      ["tool-time pc2:2026-09:discord.exe", forgotten(6)],
+    ]);
+  });
+
+  it("is not what 'nearly everything is gone' means: taking it out is the player's will", () => {
+    const confirmed = new Map<string, Confirmed>(
+      Array.from({ length: 40 }, (_unused, index) => [
+        `tool-time pc1:2026-11:app${index}.exe`,
+        { version: index + 1, hash: "h", here: true },
+      ]),
+    );
+    const plan = planChanges({
+      local: new Map(),
+      heldBack: new Set(),
+      confirmed,
+      sessionLimit: 2_500,
+      notHeld: new Set(["tool-time"]),
+    });
+    expect(plan.suspicious).toBe(false);
+    expect(plan.changes).toEqual([]);
+    expect(plan.settle.size).toBe(40);
+  });
+});

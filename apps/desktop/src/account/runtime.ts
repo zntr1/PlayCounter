@@ -1,7 +1,11 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import type { AccountCard, AccountRecord } from "@playcounter/shared";
+import type {
+  AccountCard,
+  AccountHolds,
+  AccountRecord,
+} from "@playcounter/shared";
 import { createBackupContents } from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
@@ -17,12 +21,13 @@ import { appLanguage, getT } from "../i18n";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
-import { TOOL_TIME_KIND } from "./records";
+import { HOLDS_EVERYTHING, NEW_ACCOUNT_HOLDS, TOOL_TIME_KIND } from "./records";
 import {
   endedSignIn,
   setAccountSession,
   setEndedSignIn,
   useAccount,
+  type AccountSession,
 } from "./session";
 import {
   softwareTimeElsewhere,
@@ -72,6 +77,13 @@ let latest: Saved | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
 let lastFocusRun = 0;
+/** What the account holds, as the server last said. Null: the player has
+ *  not chosen. Kept with the session. */
+let heldByAccount: AccountHolds | null = null;
+/** Notes went out of the account, and this PC has not yet taken them out of
+ *  the records it does not hold itself. Kept with the session, so a closed
+ *  app goes on with it. */
+let notesToTakeOut = false;
 
 let server: AccountServer = accountServer({
   endpoint: () => useAppStore.getState().settings.apiEndpoint,
@@ -131,7 +143,80 @@ function cardHere(): AccountCard | null {
  *  player's card for both sides where they are known. */
 export type JoinQuestionData = JoinStep & {
   cards: { account: AccountCard | null; here: AccountCard | null };
+  /** What the account holds. "move": a new account, this is what it is set
+   *  to until the player says otherwise. "replace": what its player chose. */
+  holds: AccountHolds;
 };
+
+/** Yes or no. For a new account a yes can say what it holds; a plain yes
+ *  takes what the question showed. */
+export type JoinAnswer = boolean | { holds: AccountHolds };
+
+/**
+ * What the account holds beyond its core. Everything while the player has
+ * not chosen: an account from before there was a choice.
+ */
+export function accountHolds(): AccountHolds {
+  return heldByAccount ?? HOLDS_EVERYTHING;
+}
+
+const sameHolds = (left: AccountHolds | null, right: AccountHolds | null) =>
+  left === right ||
+  (left !== null &&
+    right !== null &&
+    left.notes === right.notes &&
+    left.softwareTime === right.softwareTime);
+
+/** `session` with what this PC knows of the account's choice. */
+function withHolds(session: AccountSession): AccountSession {
+  const { notesToTakeOut: _before, ...rest } = session;
+  return {
+    ...rest,
+    holds: heldByAccount,
+    ...(notesToTakeOut ? { notesToTakeOut: true as const } : {}),
+  };
+}
+
+/** Keeps the choice with the session, for the next start and the UI. */
+function rememberHolds() {
+  const session = useAccount.getState().session;
+  if (
+    !session ||
+    (sameHolds(session.holds ?? null, heldByAccount) &&
+      (session.notesToTakeOut === true) === notesToTakeOut)
+  ) {
+    return;
+  }
+  setAccountSession(withHolds(session));
+}
+
+/** The server said what the account holds: with a sign-in, a change made
+ *  here, or an answer of a sync (another PC changed it). */
+function hearHolds(next: AccountHolds | null) {
+  const before = accountHolds();
+  heldByAccount = next;
+  const held = accountHolds();
+  if (!held.notes && before.notes) notesToTakeOut = true;
+  if (held.notes) notesToTakeOut = false;
+  rememberHolds();
+  if (before.softwareTime && !held.softwareTime) {
+    // As without an account: this PC's count alone.
+    useSoftwareTimeElsewhere.setState({ byExe: new Map() });
+  }
+}
+
+function forgetHolds() {
+  heldByAccount = null;
+  notesToTakeOut = false;
+}
+
+const newSync = () =>
+  createAccountSync({
+    api: server,
+    store: stateStore(),
+    holds: accountHolds,
+    onHolds: hearHolds,
+  });
 
 let sentCard: string | null = null;
 let cardTimer: ReturnType<typeof setTimeout> | undefined;
@@ -181,6 +266,10 @@ function stopListening() {
 async function showSoftwareTimeElsewhere() {
   const running = sync;
   if (!running) return;
+  if (!accountHolds().softwareTime) {
+    useSoftwareTimeElsewhere.setState({ byExe: new Map() });
+    return;
+  }
   try {
     const contents = await running.accountContents(TOOL_TIME_KIND);
     if (sync !== running) return;
@@ -210,6 +299,7 @@ async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
   const ending = sync;
   sync = null;
   token = null;
+  forgetHolds();
   setAccountSession(null);
   if (options.keepAccount && session) {
     setEndedSignIn({ accountId: session.accountId, email: session.email });
@@ -227,19 +317,28 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   useAccount.setState({ syncing: true });
   let status: SyncStatus;
   let taken: string[] = [];
+  let notesTakenOut: true | undefined;
   try {
-    ({ status, taken } = await running.run(saved ?? latest ?? currentSaved(), {
-      ...options,
-      // What other PCs changed goes into the app as it runs.
-      ...(appHooks
-        ? { app: { ...appHooks, saved: currentSaved, foundHere } }
-        : {}),
-    }));
+    ({ status, taken, notesTakenOut } = await running.run(
+      saved ?? latest ?? currentSaved(),
+      {
+        ...options,
+        takeOutNotes: notesToTakeOut,
+        // What other PCs changed goes into the app as it runs.
+        ...(appHooks
+          ? { app: { ...appHooks, saved: currentSaved, foundHere } }
+          : {}),
+      },
+    ));
   } catch {
     // What this PC knows of the account could not be read or written.
     status = { state: "offline" };
   }
   if (sync !== running) return null;
+  if (notesTakenOut) {
+    notesToTakeOut = false;
+    rememberHolds();
+  }
   useAccount.setState({ status, syncing: false });
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out") {
@@ -309,7 +408,9 @@ export async function startAccount(app: AccountAppHooks | null = null) {
     setAccountSession(null);
     return;
   }
-  sync = createAccountSync({ api: server, store: stateStore() });
+  heldByAccount = session.holds ?? null;
+  notesToTakeOut = session.notesToTakeOut === true;
+  sync = newSync();
   listen();
   await runSync({ pull: true }, loaded);
   // Also without news: what it knew before this start.
@@ -344,7 +445,7 @@ function loadTaken(saved: Saved) {
  * backup file. A no changes nothing.
  */
 export async function takeAccountLibrary(
-  confirm: (question: JoinQuestionData) => Promise<boolean>,
+  confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
 ): Promise<"reloading" | "cancelled" | "failed"> {
   const running = sync;
   if (!running || !token) return "failed";
@@ -354,13 +455,16 @@ export async function takeAccountLibrary(
     joined = await running.join(currentSaved(), {
       foundHere,
       // An account that turned out empty has nothing to take.
-      confirm: (step) =>
+      confirm: async (step) =>
         step.kind === "replace"
-          ? confirm({
-              ...step,
-              cards: { account: account.card, here: cardHere() },
-            })
-          : Promise.resolve(false),
+          ? Boolean(
+              await confirm({
+                ...step,
+                cards: { account: account.card, here: cardHere() },
+                holds: account.holds ?? HOLDS_EVERYTHING,
+              }),
+            )
+          : false,
     });
   } catch {
     return "failed";
@@ -401,11 +505,15 @@ export type SignInOutcome =
  * Signs this PC in with the code. `confirm` asks the player before the
  * library moves into an empty account, or before an account's library
  * replaces this PC's; a no signs the PC out again and changes nothing.
+ *
+ * With a new account the yes says what the account holds (JoinAnswer). The
+ * account is told before the library moves: nothing the player kept on the
+ * PC is sent, also not with the first upload.
  */
 export async function signInWithCode(
   email: string,
   code: string,
-  confirm: (question: JoinQuestionData) => Promise<boolean>,
+  confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
 ): Promise<SignInOutcome> {
   appVersion = await getVersion().catch(() => appVersion);
   const state = useAppStore.getState();
@@ -428,8 +536,10 @@ export async function signInWithCode(
     return { kind: "failed", status: { state: "offline" } };
   }
   token = signIn.token;
-  const joining = createAccountSync({ api: server, store: stateStore() });
-  const session = {
+  forgetHolds();
+  hearHolds(signIn.account.holds);
+  const joining = newSync();
+  const session: AccountSession = {
     accountId: signIn.account.id,
     email: signIn.account.email,
     displayName: signIn.account.displayName,
@@ -450,7 +560,7 @@ export async function signInWithCode(
       await invoke("account_token_save", { token }).catch(() => {});
       sync = joining;
       setEndedSignIn(null);
-      setAccountSession(session);
+      setAccountSession(withHolds(session));
       listen();
       const status = (await runSync({ pull: true })) ?? {
         state: "offline" as const,
@@ -467,6 +577,7 @@ export async function signInWithCode(
   const giveUp = async () => {
     await server.signOut().catch(() => {});
     token = null;
+    forgetHolds();
     await joining.forget().catch(() => {});
   };
 
@@ -474,11 +585,24 @@ export async function signInWithCode(
   try {
     joined = await joining.join(currentSaved(), {
       foundHere,
-      confirm: (step) =>
-        confirm({
-          ...step,
-          cards: { account: signIn.account.card, here: cardHere() },
-        }),
+      confirm: async (step) => {
+        const cards = { account: signIn.account.card, here: cardHere() };
+        if (step.kind === "replace") {
+          return Boolean(
+            await confirm({ ...step, cards, holds: accountHolds() }),
+          );
+        }
+        const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
+        const answer = await confirm({ ...step, cards, holds: shown });
+        if (!answer) return false;
+        const chosen = answer === true ? shown : answer.holds;
+        if (!sameHolds(signIn.account.holds, chosen)) {
+          // Before the first upload. When the account cannot be told,
+          // nothing is sent: this throws and the sign-in is given up.
+          hearHolds((await server.updateHolds(chosen)).holds);
+        }
+        return true;
+      },
       onProgress: (done, total) =>
         useAccount.setState({ upload: { done, total } }),
     });
@@ -505,13 +629,13 @@ export async function signInWithCode(
       await invoke("account_token_clear").catch(() => {});
       return { kind: "failed", status: { state: "offline" } };
     }
-    setAccountSession(session);
+    setAccountSession(withHolds(session));
     loadTaken(joined.saved);
     return { kind: "reloading", backupPath };
   }
 
   sync = joining;
-  setAccountSession(session);
+  setAccountSession(withHolds(session));
   useAccount.setState({ status: joined.status });
   listen();
   void refreshAccount();
@@ -540,6 +664,23 @@ export async function renameAccount(displayName: string | null) {
   if (session?.accountId === profile.id) {
     setAccountSession({ ...session, displayName: profile.displayName });
   }
+}
+
+/**
+ * Sets what the account holds, for every PC of it. This PC follows at once:
+ * what went out is taken out of the account, what came in is sent. The other
+ * PCs hear of it with their next sync. Throws AccountApiError; nothing
+ * changed then.
+ */
+export async function setAccountHolds(holds: AccountHolds) {
+  const running = sync;
+  if (!running || !token) return;
+  // Not while a sync runs: its answer would still say the old choice.
+  const profile = await running.whileIdle(() => server.updateHolds(holds));
+  if (sync !== running) return;
+  hearHolds(profile.holds);
+  await syncNow();
+  if (accountHolds().softwareTime) await showSoftwareTimeElsewhere();
 }
 
 /** Ends another PC's sign-in and takes it off the account's list. */

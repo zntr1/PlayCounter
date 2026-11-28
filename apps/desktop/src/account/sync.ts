@@ -1,4 +1,4 @@
-import type { AccountRecord, Session } from "@playcounter/shared";
+import type { AccountHolds, AccountRecord, Session } from "@playcounter/shared";
 import type { ArchivedCounts } from "../counters";
 import {
   MAX_STORED_SESSIONS,
@@ -12,14 +12,19 @@ import {
   nextCursor,
   planChanges,
   type Confirmed,
+  type LocalRecord,
+  type PlannedChange,
 } from "./changes";
 import { takeIncoming } from "./incoming";
 import { createLocalRecordReader } from "./localRecords";
 import {
   applyRecordsToSaved,
+  HOLDS_EVERYTHING,
   isKnownRecord,
+  NOTED_KINDS,
   recordId,
   recordsFromSaved,
+  recordWithoutNotes,
   savedFromRecords,
   TOOL_TIME_KIND,
 } from "./records";
@@ -59,6 +64,8 @@ export type RunResult = {
   status: SyncStatus;
   /** The kinds of records this PC heard news of from the account. */
   taken: string[];
+  /** Asked for with `takeOutNotes`, and done. */
+  notesTakenOut?: true;
 };
 
 export type JoinResult =
@@ -126,6 +133,14 @@ const PULL_PAUSE_MS = 5 * 60_000;
 /** Records that tick while something runs (software time, with every
  *  scan). Their changes go at most this often; a new one goes at once. */
 const TICKING_KINDS: ReadonlySet<string> = new Set([TOOL_TIME_KIND]);
+/** The kinds that are the player's software time (AccountHolds). */
+const SOFTWARE_TIME_KINDS: ReadonlySet<string> = new Set([TOOL_TIME_KIND]);
+/** The kinds an account does not hold. The server deletes their records
+ *  when the choice is made and takes none (backend, kindsNotHeld). */
+const kindsNotHeld = (holds: AccountHolds) =>
+  holds.softwareTime ? undefined : SOFTWARE_TIME_KINDS;
+const sameChoice = (left: AccountHolds, right: AccountHolds) =>
+  left.notes === right.notes && left.softwareTime === right.softwareTime;
 const TICKING_PAUSE_MS = 5 * 60_000;
 /** Send, take what changed elsewhere, send what this PC kept of its own in
  *  a record both changed. More than that waits for the next run. */
@@ -163,10 +178,19 @@ export function createAccountSync(deps: {
   now?: () => number;
   /** How many sessions this PC keeps (sessionPersistence.ts). */
   sessionLimit?: number;
+  /** What the account holds, as this PC last heard. Absent: everything. */
+  holds?: () => AccountHolds;
+  /** The server said what the account holds, with an answer of a sync.
+   *  Null: the player has not chosen. */
+  onHolds?: (holds: AccountHolds | null) => void;
 }) {
   const now = deps.now ?? Date.now;
   const sessionLimit = deps.sessionLimit ?? MAX_STORED_SESSIONS;
   const read = createLocalRecordReader();
+  // Asked for where it is used: an answer in the middle of a run can change
+  // it, and what is sent or taken after that follows the new choice.
+  const holdsNow = () => deps.holds?.() ?? HOLDS_EVERYTHING;
+  const heard = (holds: AccountHolds | null) => deps.onHolds?.(holds);
 
   let confirmed = new Map<string, Confirmed>();
   let cursor = 0;
@@ -185,6 +209,14 @@ export function createAccountSync(deps: {
   const note = (id: string, value: Confirmed) => {
     confirmed.set(id, value);
     unsaved.set(id, value);
+  };
+  /** What a plan learned without asking. A record of a kind the account
+   *  no longer holds is forgotten with its content. */
+  const settleAll = (settled: ReadonlyMap<string, Confirmed>) => {
+    for (const [id, value] of settled) {
+      note(id, value);
+      if (value.gone) unsavedContents.set(id, null);
+    }
   };
 
   async function persist() {
@@ -219,6 +251,7 @@ export function createAccountSync(deps: {
     let reached = cursor;
     for (;;) {
       const page = await deps.api.pull(reached);
+      heard(page.holds);
       for (const record of page.records) newer(record);
       const last = page.records.at(-1);
       if (last) reached = Math.max(reached, last.version);
@@ -264,11 +297,18 @@ export function createAccountSync(deps: {
     await app.ready?.();
 
     // From here on nothing waits: the app cannot change in between.
+    const holds = holdsNow();
     const fresh = app.saved();
-    const { records: local, heldBack } = read(fresh, { folded: false });
-    const plan = planChanges({ local, heldBack, confirmed, sessionLimit });
+    const { records: local, heldBack } = read(fresh, { folded: false, holds });
+    const plan = planChanges({
+      local,
+      heldBack,
+      confirmed,
+      sessionLimit,
+      notHeld: kindsNotHeld(holds),
+    });
     if (plan.suspicious) return false;
-    for (const [id, value] of plan.settle) note(id, value);
+    settleAll(plan.settle);
 
     const records = [...incoming.values()];
     for (const id of marked) {
@@ -293,6 +333,7 @@ export function createAccountSync(deps: {
     });
     const next = applyRecordsToSaved(fresh, taken.apply, {
       foundHere: app.foundHere,
+      holds,
     });
     if (next !== fresh) {
       try {
@@ -303,7 +344,7 @@ export function createAccountSync(deps: {
     }
     const loaded =
       taken.loaded.size > 0
-        ? read(app.saved(), { folded: false }).records
+        ? read(app.saved(), { folded: false, holds }).records
         : undefined;
     for (const [id, value] of taken.confirmed) {
       if (!taken.loaded.has(id)) {
@@ -331,12 +372,56 @@ export function createAccountSync(deps: {
     return true;
   }
 
+  /**
+   * Notes went out of the account. A run sends the records this PC holds
+   * without them. This does the same for the ones it does not hold (a
+   * session folded into its totals), from the account's content as this PC
+   * last saw it. A record another PC changed meanwhile is left: it arrives
+   * with the next changes.
+   */
+  async function takeNotesOut(local: ReadonlyMap<string, LocalRecord>) {
+    for (const kind of NOTED_KINDS) {
+      const planned: PlannedChange[] = [];
+      for (const [key, content] of await deps.store.contentsOfKind(kind)) {
+        const id = recordId(kind, key);
+        const known = confirmed.get(id);
+        if (!known || known.gone || known.behind || local.has(id)) continue;
+        const stripped = recordWithoutNotes(kind, content);
+        if (!stripped) continue;
+        planned.push({
+          id,
+          hash: known.hash,
+          change: { kind, key, baseVersion: known.version, content: stripped },
+        });
+      }
+      for (const part of batches(planned, BATCH)) {
+        const response = await deps.api.push(
+          part.map((change) => change.change),
+        );
+        heard(response.holds);
+        part.forEach((sent, index) => {
+          const result = response.results[index];
+          const known = confirmed.get(sent.id);
+          if (!result || !known || "conflict" in result) return;
+          note(sent.id, { ...known, version: result.version });
+          unsavedContents.set(
+            sent.id,
+            "content" in sent.change ? sent.change.content : null,
+          );
+        });
+        cursor = nextCursor(cursor, response.results);
+        await persist();
+      }
+    }
+  }
+
   async function runOnce(
     saved: Record<string, unknown>,
     options: {
       pull?: boolean;
       app?: RunningApp;
       onProgress?: (done: number, total: number) => void;
+      takeOutNotes?: boolean;
     },
   ): Promise<RunResult> {
     if (!loaded) await load();
@@ -358,17 +443,20 @@ export function createAccountSync(deps: {
 
     let current = saved;
     for (let round = 0; round < ROUNDS; round += 1) {
+      const holds = holdsNow();
       const { records, heldBack } = read(current, {
         // Nothing of this PC is in the account yet: its first upload.
         folded: confirmed.size === 0,
+        holds,
       });
       const plan = planChanges({
         local: records,
         heldBack,
         confirmed,
         sessionLimit,
+        notHeld: kindsNotHeld(holds),
       });
-      for (const [id, value] of plan.settle) note(id, value);
+      settleAll(plan.settle);
       if (plan.suspicious) {
         await persist();
         return {
@@ -407,6 +495,7 @@ export function createAccountSync(deps: {
           const response = await deps.api.push(
             part.map((planned) => planned.change),
           );
+          heard(response.holds);
           sent += applyResults(confirmed, part, response.results).accepted;
           answered += part.length;
           options.onProgress?.(answered, ordered.length);
@@ -438,14 +527,22 @@ export function createAccountSync(deps: {
         return { sent, status: failure(error), taken: [...kinds] };
       }
 
+      // An answer said the account holds something else now: once more,
+      // by the new choice, so nothing of the old one stays behind.
+      const choiceChanged = !sameChoice(holds, holdsNow());
       if (!app) {
         markBehind(incoming.values());
         cursor = Math.max(cursor, reached);
+        if (choiceChanged) continue;
         break;
       }
       const marked = [...confirmed.values()].some((known) => known.behind);
       if (incoming.size === 0 && !marked) {
         cursor = Math.max(cursor, reached);
+        if (choiceChanged) {
+          current = app.saved();
+          continue;
+        }
         break;
       }
       if (!(await take(app, incoming, kinds))) {
@@ -459,6 +556,20 @@ export function createAccountSync(deps: {
       current = app.saved();
     }
     await persist();
+    let notesTakenOut = false;
+    if (options.takeOutNotes && !holdsNow().notes) {
+      try {
+        const here = read(app?.saved() ?? current, {
+          folded: false,
+          holds: holdsNow(),
+        }).records;
+        await takeNotesOut(here);
+        notesTakenOut = true;
+      } catch (error) {
+        await persist();
+        return { sent, status: failure(error), taken: [...kinds] };
+      }
+    }
     // Not the ones of a kind this version does not know: it could never
     // take them, and "behind" would stay for good.
     let behind = 0;
@@ -478,6 +589,7 @@ export function createAccountSync(deps: {
           ? { state: "behind", records: behind }
           : { state: "synced", at: now() },
       taken: [...kinds],
+      ...(notesTakenOut ? { notesTakenOut: true as const } : {}),
     };
   }
 
@@ -496,6 +608,7 @@ export function createAccountSync(deps: {
     let after = 0;
     for (;;) {
       const page = await deps.api.pull(after);
+      heard(page.holds);
       for (const record of page.records) {
         newest.set(recordId(record.kind, record.key), record);
       }
@@ -521,7 +634,7 @@ export function createAccountSync(deps: {
         .filter((record) => !record.deleted)
         .map(({ kind, key, content }) => ({ kind, key, content })),
       saved,
-      { foundHere: options.foundHere },
+      { foundHere: options.foundHere, holds: holdsNow() },
     );
     // The account keeps every session, a PC the newest ones: the rest is
     // folded into this PC's totals, as the app does with its own.
@@ -575,8 +688,18 @@ export function createAccountSync(deps: {
      */
     run: (
       saved: Record<string, unknown>,
-      options: { pull?: boolean; app?: RunningApp } = {},
+      options: {
+        pull?: boolean;
+        app?: RunningApp;
+        /** Notes went out of the account: take them out of the records
+         *  this PC does not hold too. Done when the result says so. */
+        takeOutNotes?: boolean;
+      } = {},
     ) => inTurn(() => runOnce(saved, options)),
+
+    /** Runs `task` while no sync runs, and no sync starts meanwhile: for a
+     *  change to the account a sync's answer must not cross. */
+    whileIdle: <T>(task: () => Promise<T>) => inTurn(task),
 
     /**
      * For a PC that just signed in. An empty account takes this PC's

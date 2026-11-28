@@ -72,6 +72,10 @@ export function planChanges(input: {
   confirmed: ReadonlyMap<string, Confirmed>;
   /** How many sessions a PC keeps before it folds the oldest into totals. */
   sessionLimit: number;
+  /** Kinds the account does not hold, by the player's choice. The server
+   *  deleted their records when the choice was made and takes none: this PC
+   *  forgets what it knew of them and sends nothing. */
+  notHeld?: ReadonlySet<string>;
 }): Plan {
   const { local, confirmed } = input;
   const changes: PlannedChange[] = [];
@@ -125,10 +129,23 @@ export function planChanges(input: {
   const deletes: PlannedChange[] = [];
   let held = 0;
   for (const [id, known] of confirmed) {
-    if (known.gone || !known.here) continue;
     const space = id.indexOf(" ");
     const kind = id.slice(0, space);
     const key = id.slice(space + 1);
+    if (input.notHeld?.has(kind)) {
+      // The player's will, not a sign of lost data: not counted as "nearly
+      // everything is gone".
+      if (!known.gone || known.behind) {
+        settle.set(id, {
+          version: known.version,
+          hash: "",
+          here: false,
+          gone: true,
+        });
+      }
+      continue;
+    }
+    if (known.gone || !known.here) continue;
     if (kind !== "setting" && kind !== "value") held += 1;
     if (local.has(id)) continue;
     if (known.behind) {

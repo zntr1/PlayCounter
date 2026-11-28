@@ -1569,3 +1569,148 @@ describe("what only a PC knows never arrives from the account", () => {
     }
   });
 });
+
+// docs/accounts-plan.md, "The player chooses what the account holds": notes
+// and software time are in the account or stay on each PC, as the player
+// chose for the account.
+describe("the player chose that notes stay on each PC", () => {
+  const NO_NOTES = { notes: false, softwareTime: true };
+  const session = { ...hadesSession, note: "Got to Elysium" };
+  const journal = (notes: { game: string; run: string }) => ({
+    ...hadesJournal,
+    note: notes.game,
+    playthroughs: [
+      {
+        id: "run-2",
+        name: "Second run",
+        note: notes.run,
+        createdAt: "2026-11-01T10:00:00.000Z",
+        completedAt: null,
+      },
+    ],
+  });
+  const desktop = () => ({
+    installUuid: DESKTOP,
+    sessions: [session],
+    gameJournals: {
+      "igdb:113112": journal({ game: "Bow build", run: "Fists only" }),
+    },
+  });
+  const laptop = () => ({
+    installUuid: LAPTOP,
+    sessions: [{ ...hadesSession, note: "Laptop evening" }],
+    gameJournals: {
+      "igdb:113112": {
+        ...journal({ game: "My laptop note", run: "Laptop run" }),
+        tier: "B",
+      },
+    },
+  });
+  const notesOf = (saved: Record<string, unknown>) => {
+    const game = (saved.gameJournals as Record<string, any>)["igdb:113112"];
+    return {
+      session: (saved.sessions as any[])[0].note,
+      game: game.note,
+      run: game.playthroughs[0].note,
+      tier: game.tier,
+    };
+  };
+
+  it("sends games and sessions without their notes, and everything else of them", () => {
+    const records = byId(recordsFromSaved(desktop(), NO_NOTES));
+    const sent = JSON.stringify(records);
+    for (const note of ["Got to Elysium", "Bow build", "Fists only"]) {
+      expect(sent).not.toContain(note);
+    }
+    expect(records["session 1763805600000001"]).toMatchObject({
+      durationSeconds: 2520,
+      counts: { deaths: 3 },
+    });
+    expect(records["session 1763805600000001"]).not.toHaveProperty("note");
+    const game = records["journal igdb:113112"] as Record<string, any>;
+    expect(game).not.toHaveProperty("note");
+    expect(game).toMatchObject({ tier: "S", status: "playing" });
+    expect(game.playthroughs).toEqual([
+      {
+        id: "run-2",
+        name: "Second run",
+        createdAt: "2026-11-01T10:00:00.000Z",
+        completedAt: null,
+      },
+    ]);
+  });
+
+  it("sends them with their notes when the notes are in the account", () => {
+    const sent = JSON.stringify(byId(recordsFromSaved(desktop())));
+    for (const note of ["Got to Elysium", "Bow build", "Fists only"]) {
+      expect(sent).toContain(note);
+    }
+  });
+
+  it("keeps this PC's notes and takes the rest when another PC's change arrives", () => {
+    // What the desktop sends: no notes, and its tier S.
+    const changes = [...recordsFromSaved(desktop(), NO_NOTES).values()];
+    const next = applyRecordsToSaved(laptop(), changes, { holds: NO_NOTES });
+    expect(notesOf(next)).toEqual({
+      session: "Laptop evening",
+      game: "My laptop note",
+      run: "Laptop run",
+      tier: "S",
+    });
+  });
+
+  it("takes no note either that a record still carries: an account from before the choice", () => {
+    const withNotes = [...recordsFromSaved(desktop()).values()];
+    const next = applyRecordsToSaved(laptop(), withNotes, { holds: NO_NOTES });
+    expect(notesOf(next)).toMatchObject({
+      session: "Laptop evening",
+      game: "My laptop note",
+      run: "Laptop run",
+    });
+    // A PC that has no note for it gets none.
+    const empty = applyRecordsToSaved({ installUuid: LAPTOP }, withNotes, {
+      holds: NO_NOTES,
+    });
+    expect(JSON.stringify(empty)).not.toContain("Bow build");
+    expect(JSON.stringify(empty)).not.toContain("Got to Elysium");
+    expect(JSON.stringify(empty)).not.toContain("Fists only");
+  });
+
+  it("keeps its notes when it takes the whole account", () => {
+    const account = recordsFromSaved(desktop()).values();
+    const taken = savedFromRecords(account, laptop(), { holds: NO_NOTES });
+    expect(notesOf(taken)).toEqual({
+      session: "Laptop evening",
+      game: "My laptop note",
+      run: "Laptop run",
+      tier: "S",
+    });
+  });
+});
+
+describe("the player chose that software time stays on each PC", () => {
+  const NO_SOFTWARE = { notes: true, softwareTime: false };
+  const save = () => ({
+    installUuid: DESKTOP,
+    sessions: [hadesSession],
+    toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
+  });
+
+  it("sends no software time, and everything else", () => {
+    expect(kinds(recordsFromSaved(save()))).toContain("tool-time");
+    const records = recordsFromSaved(save(), NO_SOFTWARE);
+    expect(kinds(records)).toEqual(["session"]);
+  });
+
+  it("gets no count back from the account when it takes it", () => {
+    const account = [
+      {
+        kind: "tool-time",
+        key: `${DESKTOP}:2026-10:discord.exe`,
+        content: { days: { "2026-10-01": 3600 } },
+      },
+    ];
+    const taken = savedFromRecords(account, save(), { holds: NO_SOFTWARE });
+    expect(taken.toolUsage).toEqual(save().toolUsage);
+  });
+});

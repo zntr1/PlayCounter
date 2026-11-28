@@ -1,3 +1,4 @@
+import type { AccountHolds } from "@playcounter/shared";
 import { CircleUserRound, CloudUpload, KeyRound, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../../account/api";
@@ -8,7 +9,7 @@ import {
 } from "../../account/pendingCode";
 import { requestSignInCode, signInWithCode } from "../../account/runtime";
 import { endedSignIn, useAccount } from "../../account/session";
-import type { JoinQuestionData } from "../../account/runtime";
+import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { appLocale, getT } from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
@@ -27,7 +28,7 @@ type Step =
   | {
       kind: "ask";
       question: JoinQuestionData;
-      answer: (yes: boolean) => void;
+      answer: (answer: JoinAnswer) => void;
     }
   /** Moving the library, or loading the account's. */
   | { kind: "working"; replacing: boolean };
@@ -72,6 +73,9 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What the player picked for a new account; null: nothing picked, what
+  // the question shows stands.
+  const [picked, setPicked] = useState<AccountHolds | null>(null);
   const upload = useAccount((state) => state.upload);
   const addToast = useAppStore((state) => state.addToast);
   const address = email.trim();
@@ -116,18 +120,18 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
       address,
       code,
       (question) =>
-        new Promise<boolean>((resolve) =>
+        new Promise<JoinAnswer>((resolve) =>
           setStep({
             kind: "ask",
             question,
-            answer: (yes) => {
-              if (yes) {
+            answer: (given) => {
+              if (given) {
                 setStep({
                   kind: "working",
                   replacing: question.kind === "replace",
                 });
               }
-              resolve(yes);
+              resolve(given);
             },
           }),
         ),
@@ -181,6 +185,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
 
   if (step.kind === "ask") {
     const { question, answer } = step;
+    const holds = picked ?? question.holds;
     return (
       <Modal
         size="lg"
@@ -198,7 +203,10 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             <Button
               variant="primary"
               data-autofocus
-              onClick={() => answer(true)}
+              onClick={() =>
+                // A new account is told what it holds with the yes.
+                answer(question.kind === "move" ? { holds } : true)
+              }
             >
               {question.kind === "move"
                 ? t("Move my library")
@@ -210,7 +218,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         <p className="mb-4 leading-6 text-text-muted">
           {joinQuestionLead(question)}
         </p>
-        <JoinQuestion step={question} />
+        <JoinQuestion step={question} holds={holds} onHolds={setPicked} />
       </Modal>
     );
   }

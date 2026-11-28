@@ -1,3 +1,4 @@
+import type { AccountHolds } from "@playcounter/shared";
 import { createTransferData } from "../backup";
 
 /* What an account holds, as records (docs/accounts-plan.md, "What lives in
@@ -20,10 +21,36 @@ export type AccountRecordValue = {
 
 type Entry = Record<string, unknown>;
 
+/**
+ * An account that holds everything a player can choose: what it held before
+ * there was a choice, and what a caller gets that names none.
+ */
+export const HOLDS_EVERYTHING: AccountHolds = {
+  notes: true,
+  softwareTime: true,
+};
+
+/** What a new account is set to until the player says otherwise: notes are
+ *  what a player expects on every PC; which apps run when is not about games. */
+export const NEW_ACCOUNT_HOLDS: AccountHolds = {
+  notes: true,
+  softwareTime: false,
+};
+
+/** The player's notes in an entry: fields of the entry, and the same fields
+ *  of the entries of a list inside it (a game's playthroughs). */
+type NoteParts = {
+  fields: string[];
+  inside?: { list: string; id: string; fields: string[] };
+};
+
 type EntryList = {
   kind: string;
   /** Null for an entry without a usable key: it is not sent. */
   key: (entry: Entry) => string | null;
+  /** Where the entry has notes. They are in the account or stay on each PC,
+   *  as the player chose (AccountHolds.notes). */
+  notes?: NoteParts;
   /** Parts of an entry only this PC knows. Not sent; kept when the account's
    *  entry arrives. */
   local?: string[];
@@ -44,7 +71,11 @@ const EPOCH = "1970-01-01T00:00:00.000Z";
 /** Saved lists: one record per entry. The keys are the ones the app already
  *  uses for these lists when it loads them (tracker.ts, hydrate). */
 const ENTRY_LISTS: Record<string, EntryList> = {
-  sessions: { kind: "session", key: (entry) => numberText(entry.id) },
+  sessions: {
+    kind: "session",
+    key: (entry) => numberText(entry.id),
+    notes: { fields: ["note"] },
+  },
   personalShelves: { kind: "shelf", key: (entry) => text(entry.id) },
   playcounterLibrary: {
     kind: "library",
@@ -125,11 +156,17 @@ function inOrder(items: unknown[], order: unknown, list: EntryList) {
   return sorted.every((item, index) => item === items[index]) ? items : sorted;
 }
 
-type EntryMap = { kind: string; local?: string[] };
+type EntryMap = { kind: string; local?: string[]; notes?: NoteParts };
 
 /** Saved objects: one record per entry, under the entry's own key. */
 const ENTRY_MAPS: Record<string, EntryMap> = {
-  gameJournals: { kind: "journal" },
+  gameJournals: {
+    kind: "journal",
+    notes: {
+      fields: ["note"],
+      inside: { list: "playthroughs", id: "id", fields: ["note"] },
+    },
+  },
   playtimeAdjustments: { kind: "adjustment" },
   customCoverArt: { kind: "cover" },
   customHeroArt: { kind: "banner" },
@@ -324,6 +361,106 @@ const notForThisPc = (field: string, content: unknown) =>
   ((field === "customCoverArt" || field === "customHeroArt") &&
     isFileOnThisPc(content));
 
+/** `entry` without the player's notes. The same entry when it has none. */
+function withoutNotes(entry: Entry, notes: NoteParts | undefined): Entry {
+  if (!notes) return entry;
+  let stripped = without(entry, notes.fields);
+  const inside = notes.inside;
+  const list = inside && stripped[inside.list];
+  if (inside && Array.isArray(list)) {
+    stripped = {
+      ...stripped,
+      [inside.list]: list.map((item) =>
+        isEntry(item) ? without(item, inside.fields) : item,
+      ),
+    };
+  }
+  return stripped;
+}
+
+const isNote = (value: unknown) =>
+  value !== undefined && value !== null && value !== "";
+
+/**
+ * The content of a record of `kind` without the player's notes. Undefined
+ * when it has none to take out. For a record a PC does not hold itself: the
+ * ones it holds are sent without notes by a run.
+ */
+export function recordWithoutNotes(
+  kind: string,
+  content: unknown,
+): Record<string, unknown> | undefined {
+  const notes = (LIST_OF_KIND.get(kind)?.list ?? MAP_OF_KIND.get(kind)?.map)
+    ?.notes;
+  if (!notes || !isEntry(content)) return undefined;
+  const inside = notes.inside;
+  const list = inside && content[inside.list];
+  const noted =
+    notes.fields.some((field) => isNote(content[field])) ||
+    (inside !== undefined &&
+      Array.isArray(list) &&
+      list.some(
+        (item) =>
+          isEntry(item) && inside.fields.some((field) => isNote(item[field])),
+      ));
+  return noted ? withoutNotes(content, notes) : undefined;
+}
+
+/** `taken` with the notes this PC has in `here`: its own stay its own. */
+function withOwnNotes(
+  taken: Entry,
+  here: Entry | undefined,
+  notes: NoteParts,
+): Entry {
+  if (!here) return taken;
+  const kept: Entry = { ...taken, ...only(here, notes.fields) };
+  const inside = notes.inside;
+  const list = inside && kept[inside.list];
+  const own = inside && here[inside.list];
+  if (inside && Array.isArray(list) && Array.isArray(own)) {
+    kept[inside.list] = list.map((item) => {
+      if (!isEntry(item)) return item;
+      const mine = own.find(
+        (candidate) =>
+          isEntry(candidate) && candidate[inside.id] === item[inside.id],
+      );
+      return isEntry(mine) ? { ...item, ...only(mine, inside.fields) } : item;
+    });
+  }
+  return kept;
+}
+
+/**
+ * What a PC sends of an entry: without the parts only it knows, and without
+ * the notes when the account does not hold them.
+ */
+function sentEntry(
+  entry: Entry,
+  parts: { local?: string[]; notes?: NoteParts },
+  holds: AccountHolds,
+) {
+  const sent = without(entry, parts.local);
+  return holds.notes ? sent : withoutNotes(sent, parts.notes);
+}
+
+/**
+ * An entry of the account as this PC takes it (fromAccount), with the parts
+ * only this PC knows from `here`. When the account does not hold notes, a
+ * note in the record is dropped and this PC's own notes stay.
+ */
+function takenEntry(
+  content: Entry,
+  here: Entry | undefined,
+  parts: { local?: string[]; notes?: NoteParts },
+  holds: AccountHolds,
+) {
+  let taken = fromAccount(content, parts.local);
+  if (!holds.notes && parts.notes) {
+    taken = withOwnNotes(withoutNotes(taken, parts.notes), here, parts.notes);
+  }
+  return here ? { ...taken, ...only(here, parts.local) } : taken;
+}
+
 function only(entry: Entry, fields: string[] | undefined) {
   const picked: Entry = {};
   for (const field of fields ?? []) {
@@ -359,6 +496,7 @@ export type SavedRecordVisitor = {
 export function eachSavedRecord(
   saved: Record<string, unknown>,
   visitor: SavedRecordVisitor,
+  holds: AccountHolds = HOLDS_EVERYTHING,
 ) {
   for (const [field, list] of Object.entries(ENTRY_LISTS)) {
     for (const entry of entries(saved[field])) {
@@ -367,7 +505,12 @@ export function eachSavedRecord(
       if (field === "exeCache" && isIgnored(entry)) {
         visitor.heldBack?.(list.kind, key);
       } else {
-        visitor.record(list.kind, key, () => without(entry, list.local), entry);
+        visitor.record(
+          list.kind,
+          key,
+          () => sentEntry(entry, list, holds),
+          entry,
+        );
       }
     }
   }
@@ -390,7 +533,12 @@ export function eachSavedRecord(
       if (isFileOnThisPc(value)) {
         visitor.heldBack?.(map.kind, key);
       } else if (isEntry(value)) {
-        visitor.record(map.kind, key, () => without(value, map.local), value);
+        visitor.record(
+          map.kind,
+          key,
+          () => sentEntry(value, map, holds),
+          value,
+        );
       } else {
         visitor.record(map.kind, key, () => value, undefined);
       }
@@ -411,7 +559,7 @@ export function eachSavedRecord(
   }
 
   const installUuid = lowerText(saved.installUuid);
-  if (installUuid && isEntry(saved.toolUsage)) {
+  if (holds.softwareTime && installUuid && isEntry(saved.toolUsage)) {
     for (const [exeKey, usage] of Object.entries(saved.toolUsage)) {
       if (!isEntry(usage)) continue;
       for (const [part, content] of partsOfToolTime(usage)) {
@@ -442,13 +590,18 @@ export function eachSavedRecord(
 /** The account's records for a PC's saved data. */
 export function recordsFromSaved(
   saved: Record<string, unknown>,
+  holds: AccountHolds = HOLDS_EVERYTHING,
 ): Map<string, AccountRecordValue> {
   const records = new Map<string, AccountRecordValue>();
-  eachSavedRecord(saved, {
-    record(kind, key, content) {
-      records.set(recordId(kind, key), { kind, key, content: content() });
+  eachSavedRecord(
+    saved,
+    {
+      record(kind, key, content) {
+        records.set(recordId(kind, key), { kind, key, content: content() });
+      },
     },
-  });
+    holds,
+  );
   return records;
 }
 
@@ -505,8 +658,13 @@ function addInto(total: Entry, more: Entry) {
 export function savedFromRecords(
   records: Iterable<AccountRecordValue>,
   local: Record<string, unknown>,
-  options: { foundHere?: (exeName: string) => boolean } = {},
+  options: {
+    foundHere?: (exeName: string) => boolean;
+    /** What the account holds; everything when not named. */
+    holds?: AccountHolds;
+  } = {},
 ): Record<string, unknown> {
+  const holds = options.holds ?? HOLDS_EVERYTHING;
   const byKind = new Map<string, Map<string, unknown>>();
   for (const record of records) {
     let ofKind = byKind.get(record.kind);
@@ -538,15 +696,12 @@ export function savedFromRecords(
       const content = key === null ? undefined : inAccount.get(key);
       if (key === null || !isEntry(content)) continue;
       inAccount.delete(key);
-      result.push({
-        ...fromAccount(content, list.local),
-        ...only(entry, list.local),
-      });
+      result.push(takenEntry(content, entry, list, holds));
     }
     for (const content of inAccount.values()) {
       if (!isEntry(content)) continue;
       const entry = {
-        ...fromAccount(content, list.local),
+        ...takenEntry(content, undefined, list, holds),
         ...list.whenNew?.(content),
       };
       if (
@@ -567,20 +722,16 @@ export function savedFromRecords(
 
   for (const [field, map] of Object.entries(ENTRY_MAPS)) {
     const result: Entry = {};
+    const here = isEntry(local[field]) ? (local[field] as Entry) : {};
     for (const [key, content] of byKind.get(map.kind) ?? []) {
       if (notForThisPc(field, content)) continue;
+      const own = here[key];
       result[key] = isEntry(content)
-        ? fromAccount(content, map.local)
+        ? takenEntry(content, isEntry(own) ? own : undefined, map, holds)
         : content;
     }
-    const here = local[field];
-    for (const [key, value] of Object.entries(isEntry(here) ? here : {})) {
-      const taken = result[key];
-      if (isFileOnThisPc(value)) {
-        result[key] = value;
-      } else if (isEntry(taken) && isEntry(value)) {
-        result[key] = { ...taken, ...only(value, map.local) };
-      }
+    for (const [key, value] of Object.entries(here)) {
+      if (isFileOnThisPc(value)) result[key] = value;
     }
     if (Object.keys(result).length > 0 || local[field] !== undefined) {
       saved[field] = result;
@@ -600,11 +751,14 @@ export function savedFromRecords(
     if (content !== undefined) saved[field] = content;
   }
 
-  const toolUsage = withOwnToolTime(
-    saved.toolUsage,
-    byKind.get(TOOL_TIME_KIND),
-    lowerText(local.installUuid),
-  );
+  // Only an account that holds software time has this PC's earlier count.
+  const toolUsage = holds.softwareTime
+    ? withOwnToolTime(
+        saved.toolUsage,
+        byKind.get(TOOL_TIME_KIND),
+        lowerText(local.installUuid),
+      )
+    : saved.toolUsage;
   if (toolUsage !== undefined) saved.toolUsage = toolUsage;
 
   const folded: Entry = {};
@@ -646,6 +800,14 @@ const MAP_OF_KIND = new Map(
   Object.entries(ENTRY_MAPS).map(([field, map]) => [map.kind, { field, map }]),
 );
 
+/** The kinds whose records can carry notes of the player. */
+export const NOTED_KINDS: readonly string[] = [
+  ...[...LIST_OF_KIND].flatMap(([kind, { list }]) =>
+    list.notes ? [kind] : [],
+  ),
+  ...[...MAP_OF_KIND].flatMap(([kind, { map }]) => (map.notes ? [kind] : [])),
+];
+
 /**
  * `saved` with single records of the account put in, for a PC that hears of
  * another PC's changes while it runs. Only the entries named change; every
@@ -659,8 +821,13 @@ const MAP_OF_KIND = new Map(
 export function applyRecordsToSaved(
   saved: Record<string, unknown>,
   changes: Iterable<SavedChange>,
-  options: { foundHere?: (exeName: string) => boolean } = {},
+  options: {
+    foundHere?: (exeName: string) => boolean;
+    /** What the account holds; everything when not named. */
+    holds?: AccountHolds;
+  } = {},
 ): Record<string, unknown> {
+  const holds = options.holds ?? HOLDS_EVERYTHING;
   const next: Record<string, unknown> = { ...saved };
   let changed = false;
 
@@ -721,13 +888,10 @@ export function applyRecordsToSaved(
       } else if (!isEntry(content)) {
         continue;
       } else if (index !== undefined && here) {
-        open.items[index] = {
-          ...fromAccount(content, list.local),
-          ...only(here, list.local),
-        };
+        open.items[index] = takenEntry(content, here, list, holds);
       } else {
         const entry = {
-          ...fromAccount(content, list.local),
+          ...takenEntry(content, undefined, list, holds),
           ...list.whenNew?.(content),
         };
         if (
@@ -754,10 +918,12 @@ export function applyRecordsToSaved(
         if (!(key in open)) continue;
         delete open[key];
       } else if (isEntry(content)) {
-        open[key] = {
-          ...fromAccount(content, map.local),
-          ...(isEntry(here) ? only(here, map.local) : {}),
-        };
+        open[key] = takenEntry(
+          content,
+          isEntry(here) ? here : undefined,
+          map,
+          holds,
+        );
       } else {
         open[key] = content;
       }

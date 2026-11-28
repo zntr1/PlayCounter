@@ -34,7 +34,52 @@ export function mergeRecord(
   for (const field of new Set([...Object.keys(base), ...Object.keys(mine)])) {
     if (same(mine[field], base[field])) continue;
     if (mine[field] === undefined) delete merged[field];
-    else merged[field] = mine[field];
+    else if (field === NOTE) {
+      merged[field] = bothNotes(base[field], theirs[field], mine[field]);
+    } else if (field === NOTED_LIST) {
+      merged[field] = withBothNotes(base[field], theirs[field], mine[field]);
+    } else merged[field] = mine[field];
   }
   return merged;
+}
+
+/* A note is free text, and a PC can have one the account never saw: notes
+   may stay on each PC and come into the account later (AccountHolds.notes).
+   When both PCs wrote a note where there was none, neither may vanish without
+   a word: both are kept, this PC's first. A note that was there and that both
+   edited follows the rule above: this PC's stays. */
+const NOTE = "note";
+/** A game's playthroughs: each has a note of its own. */
+const NOTED_LIST = "playthroughs";
+
+const text = (value: unknown) =>
+  typeof value === "string" && value.trim() !== "" ? value : null;
+
+function bothNotes(base: unknown, theirs: unknown, mine: unknown) {
+  const there = text(theirs);
+  const here = text(mine);
+  if (text(base) !== null || there === null || here === null) return mine;
+  return here === there ? here : `${here}\n\n${there}`;
+}
+
+/** This PC's list, with both notes for an entry both PCs wrote a first note
+ *  on. Entries are matched by their id. */
+function withBothNotes(base: unknown, theirs: unknown, mine: unknown) {
+  if (!Array.isArray(mine) || !Array.isArray(theirs)) return mine;
+  const byId = (list: unknown, id: unknown) =>
+    Array.isArray(list)
+      ? list.find((entry) => isObject(entry) && entry.id === id)
+      : undefined;
+  return mine.map((entry) => {
+    if (!isObject(entry)) return entry;
+    const there = byId(theirs, entry.id);
+    if (!isObject(there)) return entry;
+    const before = byId(base, entry.id);
+    const note = bothNotes(
+      isObject(before) ? before[NOTE] : undefined,
+      there[NOTE],
+      entry[NOTE],
+    );
+    return note === entry[NOTE] ? entry : { ...entry, [NOTE]: note };
+  });
 }

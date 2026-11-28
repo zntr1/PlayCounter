@@ -16,6 +16,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     downloadAccountData: vi.fn(),
     refreshAccount: vi.fn(),
     syncNow: vi.fn(),
+    setAccountHolds: vi.fn(),
   },
   resetMock: vi.fn(),
 }));
@@ -36,7 +37,7 @@ import {
   setEndedSignIn,
   useAccount,
 } from "../../account/session";
-import type { JoinQuestionData } from "../../account/runtime";
+import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { useAppStore } from "../../store";
 import { AccountSidebarRow } from "../account/AccountSidebarRow";
 import AccountView from "./AccountView";
@@ -56,6 +57,27 @@ const button = (label: string) => {
   return found.at(-1)!;
 };
 const click = (label: string) => act(async () => button(label).click());
+/** Every button with this label, in the order they are on the page. */
+const buttons = (label: string) =>
+  [...document.body.querySelectorAll("button")].filter(
+    (candidate) => candidate.textContent?.trim() === label,
+  );
+/** One of two visible answers, by its first line. */
+const answerOption = (title: string) => {
+  const found = [
+    ...document.body.querySelectorAll<HTMLElement>('[role="radio"]'),
+  ].find((candidate) => candidate.textContent?.startsWith(title));
+  if (!found) throw new Error(`no answer "${title}"`);
+  return found;
+};
+/** The text of the list under a heading of the sign-in question. */
+const listUnder = (heading: string) => {
+  const title = [...document.body.querySelectorAll("h3")].find(
+    (candidate) => candidate.textContent?.trim() === heading,
+  );
+  if (!title) throw new Error(`no list "${heading}"`);
+  return title.parentElement?.textContent ?? "";
+};
 async function type(input: HTMLInputElement, value: string) {
   await act(() => {
     Object.getOwnPropertyDescriptor(
@@ -138,12 +160,12 @@ describe("without an account", () => {
 
   it("signs in with email and code, and asks before the library moves", async () => {
     runtime.requestSignInCode.mockResolvedValue(null);
-    let answer: Promise<boolean> | undefined;
+    let answer: Promise<JoinAnswer> | undefined;
     runtime.signInWithCode.mockImplementation(
       async (
         _email: string,
         _code: string,
-        confirm: (question: JoinQuestionData) => Promise<boolean>,
+        confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
       ) => {
         // Most of this library came from launcher imports: 5 sessions were
         // tracked here, My Games shows 251 games and 1,284 hours.
@@ -154,6 +176,7 @@ describe("without an account", () => {
             account: null,
             here: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
           },
+          holds: { notes: true, softwareTime: false },
         });
         return (await answer)
           ? { kind: "signed-in", status: { state: "synced", at: 0 } }
@@ -193,7 +216,10 @@ describe("without an account", () => {
     expect(text()).toContain("Folders and launch files");
 
     await click("Move my library");
-    expect(await answer).toBe(true);
+    // Nothing picked: what a new account is set to.
+    expect(await answer).toEqual({
+      holds: { notes: true, softwareTime: false },
+    });
     expect(useAppStore.getState().toasts[0]).toMatchObject({
       title: "Your library is in your account",
     });
@@ -216,6 +242,7 @@ describe("without an account", () => {
             account: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
             here: { games: 3, playtimeSeconds: 96 * 3600, sessions: 1 },
           },
+          holds: { notes: true, softwareTime: false },
         });
         return { kind: "cancelled" };
       },
@@ -256,6 +283,7 @@ describe("without an account", () => {
             account: null,
             here: { games: 3, playtimeSeconds: 96 * 3600, sessions: 1 },
           },
+          holds: { notes: true, softwareTime: true },
         });
         return { kind: "cancelled" };
       },
@@ -512,5 +540,222 @@ describe("the account in the sidebar", () => {
     expect(document.body.querySelector("button")?.getAttribute("title")).toBe(
       "Phil: Update needed",
     );
+  });
+});
+
+// docs/accounts-plan.md, "The player chooses what the account holds", and
+// docs/accounts-sync-choices-mockups.html (variant A, picked 2026-11-28).
+describe("the player chooses what the account holds", () => {
+  /** Signs in up to the question, which the runtime asks with `question`. */
+  async function upToTheQuestion(question: JoinQuestionData) {
+    runtime.requestSignInCode.mockResolvedValue(null);
+    const asked: { answer?: Promise<JoinAnswer> } = {};
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+      ) => {
+        asked.answer = confirm(question);
+        return (await asked.answer)
+          ? { kind: "signed-in", status: { state: "synced", at: 0 } }
+          : { kind: "cancelled" };
+      },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+    return asked;
+  }
+  const newAccount: JoinQuestionData = {
+    kind: "move",
+    here: { sessions: 5, trackedSeconds: 2 * 3600 },
+    cards: { account: null, here: null },
+    holds: { notes: true, softwareTime: false },
+  };
+
+  it("is asked in the question before the library moves, and what is picked changes sides", async () => {
+    const asked = await upToTheQuestion(newAccount);
+
+    expect(text()).toContain("You decide");
+    expect(text()).toContain("On games, sessions and playthroughs");
+    expect(text()).toContain("How long apps like Discord and Spotify run");
+    expect(text()).toContain("You can change this later on the Account page.");
+    // Set at the start: notes in the account, software time on the PC.
+    expect(listUnder("Goes to your account")).toContain("Notes");
+    expect(listUnder("Goes to your account")).not.toContain("Software time");
+    expect(listUnder("Stays on this PC")).toContain("Software time");
+    expect(listUnder("Stays on this PC")).not.toContain("Notes");
+    expect(
+      buttons("In my account").map((pick) => pick.getAttribute("aria-pressed")),
+    ).toEqual(["true", "false"]);
+
+    // Notes: only on this PC. Software time: in the account.
+    await act(async () => buttons("Only on this PC")[0].click());
+    await act(async () => buttons("In my account")[1].click());
+    expect(listUnder("Goes to your account")).toContain("Software time");
+    expect(listUnder("Goes to your account")).not.toContain("Notes");
+    expect(listUnder("Stays on this PC")).toContain("Notes");
+    expect(
+      buttons("Only on this PC").map((pick) =>
+        pick.getAttribute("aria-pressed"),
+      ),
+    ).toEqual(["true", "false"]);
+
+    await click("Move my library");
+    expect(await asked.answer).toEqual({
+      holds: { notes: false, softwareTime: true },
+    });
+  });
+
+  it("is not asked of a PC that signs in to an account that exists: the question says what the account holds", async () => {
+    await upToTheQuestion({
+      kind: "replace",
+      account: { sessions: 5, trackedSeconds: 2 * 3600 },
+      here: { sessions: 1, trackedSeconds: 1800 },
+      cards: { account: null, here: null },
+      holds: { notes: false, softwareTime: true },
+    });
+
+    expect(text()).toContain("This account already has a library");
+    expect(text()).not.toContain("You decide");
+    expect(buttons("Only on this PC")).toEqual([]);
+    expect(text()).toContain("What your account holds");
+    expect(text()).toContain("NotesOnly on each PC");
+    expect(text()).toContain("Software timeIn your account");
+  });
+
+  describe("on the Account page", () => {
+    beforeEach(() => {
+      runtime.refreshAccount.mockResolvedValue(undefined);
+      useAccount.setState({ devices: [] });
+    });
+    const signedIn = (holds?: { notes: boolean; softwareTime: boolean }) =>
+      setAccountSession({ ...phil, ...(holds ? { holds } : {}) });
+
+    it("shows what the account always holds and what the player chose", async () => {
+      signedIn({ notes: true, softwareTime: false });
+      await render(createElement(AccountView));
+
+      expect(text()).toContain("What your account holds");
+      expect(text()).toContain("The same on every PC of your account.");
+      expect(text()).toContain("Games with their hoursAlways");
+      expect(text()).toContain("Tiers, status, favorites and shelvesAlways");
+      expect(text()).toContain("Milestones, your language and formatsAlways");
+      expect(text()).toContain(
+        "NotesOn games, sessions and playthroughsIn your account",
+      );
+      expect(text()).toContain(
+        "Software timeHow long apps like Discord and Spotify runOnly on each PC",
+      );
+      expect(buttons("Change")).toHaveLength(2);
+    });
+
+    it("shows everything in the account while nobody chose: an account from before there was a choice", async () => {
+      signedIn();
+      await render(createElement(AccountView));
+      expect(text()).toContain(
+        "NotesOn games, sessions and playthroughsIn your account",
+      );
+      expect(text()).toContain(
+        "Software timeHow long apps like Discord and Spotify runIn your account",
+      );
+    });
+
+    it("puts software time into the account, after saying what that does", async () => {
+      runtime.setAccountHolds.mockResolvedValue(undefined);
+      signedIn({ notes: true, softwareTime: false });
+      await render(createElement(AccountView));
+
+      await act(async () => buttons("Change")[1].click());
+      expect(text()).toContain(
+        "How long apps like Discord and Spotify run. Applies to every PC of your account.",
+      );
+      expect(answerOption("Only on each PC").getAttribute("aria-checked")).toBe(
+        "true",
+      );
+      // Nothing picked yet: nothing to do.
+      expect(button("Nothing to change").disabled).toBe(true);
+      expect(text()).not.toContain("Put software time into your account?");
+
+      await act(async () => answerOption("In my account").click());
+      expect(text()).toContain("Put software time into your account?");
+      expect(text()).toContain(
+        "Each PC sends the time it counted. The Software page then shows the time from all your PCs together.",
+      );
+      await click("Put it in");
+
+      expect(runtime.setAccountHolds).toHaveBeenCalledWith({
+        notes: true,
+        softwareTime: true,
+      });
+      expect(text()).not.toContain("Put software time into your account?");
+    });
+
+    it("takes the notes out of the account, after saying what that does", async () => {
+      runtime.setAccountHolds.mockResolvedValue(undefined);
+      signedIn({ notes: true, softwareTime: false });
+      await render(createElement(AccountView));
+
+      await act(async () => buttons("Change")[0].click());
+      await act(async () => answerOption("Only on each PC").click());
+      expect(text()).toContain("Take your notes out of your account?");
+      expect(text()).toContain(
+        "Your notes are deleted from your account. Each PC keeps the notes it has now. From then on a note you write stays on the PC you write it on.",
+      );
+      await click("Take them out");
+
+      expect(runtime.setAccountHolds).toHaveBeenCalledWith({
+        notes: false,
+        softwareTime: false,
+      });
+    });
+
+    it("says what putting notes back and taking software time out does", async () => {
+      signedIn({ notes: false, softwareTime: true });
+      await render(createElement(AccountView));
+
+      await act(async () => buttons("Change")[0].click());
+      await act(async () => answerOption("In my account").click());
+      expect(text()).toContain("Put your notes into your account?");
+      expect(text()).toContain(
+        "Where another PC has a different note for the same game, both are kept, one below the other.",
+      );
+      expect(button("Put them in").disabled).toBe(false);
+      await click("Cancel");
+
+      await act(async () => buttons("Change")[1].click());
+      await act(async () => answerOption("Only on each PC").click());
+      expect(text()).toContain("Take software time out of your account?");
+      expect(text()).toContain(
+        "The time your PCs counted is deleted from your account. Each PC goes on counting for itself, and the Software page shows this PC's time alone.",
+      );
+      expect(button("Take it out").disabled).toBe(false);
+      expect(runtime.setAccountHolds).not.toHaveBeenCalled();
+    });
+
+    it("stays open and says so when the account could not be told", async () => {
+      runtime.setAccountHolds.mockRejectedValue(new Error("offline"));
+      signedIn({ notes: true, softwareTime: false });
+      await render(createElement(AccountView));
+
+      await act(async () => buttons("Change")[1].click());
+      await act(async () => answerOption("In my account").click());
+      await click("Put it in");
+
+      expect(text()).toContain(
+        "Could not reach PlayCounter. Check your connection and try again.",
+      );
+      expect(text()).toContain("Put software time into your account?");
+    });
   });
 });

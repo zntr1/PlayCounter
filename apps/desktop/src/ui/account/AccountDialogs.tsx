@@ -1,10 +1,18 @@
-import type { AccountDevice } from "@playcounter/shared";
-import { CloudDownload, LogOut, Monitor, Pencil, Trash2 } from "lucide-react";
+import type { AccountDevice, AccountHolds } from "@playcounter/shared";
+import {
+  Cloud,
+  CloudDownload,
+  LogOut,
+  Monitor,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   deleteAccount,
   removeAccountPc,
   renameAccount,
+  setAccountHolds,
   signOutOfAccount,
   signOutOtherPcs,
   takeAccountLibrary,
@@ -16,6 +24,7 @@ import { resetLocalData } from "../../resetLocalData";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
+import { holdText, type HoldId } from "./HoldsParts";
 import {
   JoinQuestion,
   joinQuestionLead,
@@ -269,6 +278,96 @@ export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
           "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
         )}
       </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
+/**
+ * One thing the account holds or not: two visible answers, and what the
+ * change does to the data, said before it is made. `holds` is what the
+ * account holds now.
+ */
+export function HoldsDialog({
+  id,
+  holds,
+  onClose,
+}: {
+  id: HoldId;
+  holds: AccountHolds;
+  onClose: () => void;
+}) {
+  const [inAccount, setInAccount] = useState(holds[id]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const words = holdText(id);
+  const differs = inAccount !== holds[id];
+  const change = inAccount ? words.putIn : words.takeOut;
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setAccountHolds({ ...holds, [id]: inAccount });
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-holds-title"
+      title={words.name}
+      icon={Cloud}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!differs}
+            loading={busy}
+            onClick={() => void apply()}
+          >
+            {differs ? change.action : t("Nothing to change")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mb-3 leading-6 text-text-muted">{words.lead}</p>
+      <div
+        role="radiogroup"
+        aria-labelledby="account-holds-title"
+        className="grid gap-2"
+      >
+        <Choice
+          selected={inAccount}
+          title={t("In my account")}
+          text={t("The same on every PC")}
+          onSelect={() => setInAccount(true)}
+        />
+        <Choice
+          selected={!inAccount}
+          title={t("Only on each PC")}
+          text={t("Never sent to the account")}
+          onSelect={() => setInAccount(false)}
+        />
+      </div>
+      {differs ? (
+        <div className="mt-3.5">
+          <b className="block font-semibold text-text">{change.title}</b>
+          <p className="mt-0.5 leading-6 text-text-muted">{change.text}</p>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
           {error}

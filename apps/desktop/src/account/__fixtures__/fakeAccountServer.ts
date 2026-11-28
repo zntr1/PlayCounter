@@ -1,5 +1,6 @@
 import type {
   AccountCard,
+  AccountHolds,
   AccountRecord,
   AccountRecordChange,
   AccountRecordsPushResponse,
@@ -11,9 +12,11 @@ import { AccountApiError, type AccountApi } from "../api";
 /* The account server's rules, small enough to read at a glance, for tests of
    the desktop's sync: a change is taken only on top of the version the
    server has; "everything after N" in pages; the newest PlayCounter that
-   synced is the least the account needs. The real ones are tested in the
-   backend (accounts.test.ts). */
+   synced is the least the account needs; software time an account does
+   not hold is deleted and not kept. The real ones are tested in the backend
+   (accounts.test.ts). */
 
+const SOFTWARE_TIME = "tool-time";
 const id = (value: { kind: string; key: string }) =>
   `${value.kind} ${value.key}`;
 const numbers = (version: string) =>
@@ -34,6 +37,21 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
     records,
     /** The numbers of the player's card, once a PC has sent them. */
     card: null as AccountCard | null,
+    /** What the player chose that the account holds; null: not chosen. */
+    holds: null as AccountHolds | null,
+    /** The player's choice arrives. As the real server: software time the
+     *  account no longer holds is deleted at once, record by record. */
+    setHolds(holds: AccountHolds) {
+      server.holds = holds;
+      if (holds.softwareTime) return;
+      const counts = [...records.values()]
+        .filter((record) => record.kind === SOFTWARE_TIME && !record.deleted)
+        .sort((left, right) => left.version - right.version);
+      for (const { kind, key } of counts) {
+        version += 1;
+        records.set(id({ kind, key }), { kind, key, version, deleted: true });
+      }
+    },
     get version() {
       return version;
     },
@@ -91,6 +109,7 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
               displayName: null,
               createdAt: "2026-11-22T10:00:00.000Z",
               card: server.card,
+              holds: server.holds,
             },
             device: {
               id: pc,
@@ -123,9 +142,12 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
               };
             }
             version += 1;
+            // Software time the account does not hold is not kept.
+            const refused =
+              kind === SOFTWARE_TIME && server.holds?.softwareTime === false;
             records.set(
               id(change),
-              "deleted" in change
+              "deleted" in change || refused
                 ? { kind, key, version, deleted: true }
                 : {
                     kind,
@@ -138,7 +160,11 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
             );
             return { kind, key, version };
           });
-          return { results, version } satisfies AccountRecordsPushResponse;
+          return {
+            results,
+            version,
+            holds: server.holds,
+          } satisfies AccountRecordsPushResponse;
         },
         async pull(after) {
           syncing();
@@ -151,6 +177,7 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
             records: page,
             version,
             hasMore: page.length < newer.length,
+            holds: server.holds,
           } satisfies AccountRecordsResponse;
         },
       };

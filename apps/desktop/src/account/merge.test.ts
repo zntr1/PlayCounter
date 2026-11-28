@@ -35,9 +35,11 @@ describe("this PC's change put on top of the other PC's", () => {
     ).toEqual(theirs);
   });
 
+  // A first note written on both PCs is the one exception: both are kept
+  // (see "both PCs wrote a note where there was none" below).
   it("lets this PC's value win when both changed the same field", () => {
-    const theirs = { ...base, note: "Written on the desktop" };
-    const mine = { ...base, note: "Written on the laptop" };
+    const theirs = { ...base, tier: "S" };
+    const mine = { ...base, tier: "B" };
     expect(mergeRecord(base, theirs, mine)).toEqual(mine);
   });
 
@@ -86,5 +88,50 @@ describe("this PC's change put on top of the other PC's", () => {
     expect(mergeRecord(undefined, theirs, { ...base, tier: "S" })).toEqual(
       theirs,
     );
+  });
+});
+
+// docs/accounts-plan.md, "The player chooses what the account holds", rule 7:
+// notes that were only on each PC come into the account, and two PCs have a
+// different note for the same game. Neither may vanish without a word.
+describe("both PCs wrote a note where there was none", () => {
+  it("keeps both notes, this PC's first", () => {
+    expect(
+      mergeRecord(
+        { tier: "A" },
+        { tier: "A", note: "From the desktop" },
+        { tier: "A", note: "From the laptop" },
+      ),
+    ).toEqual({ tier: "A", note: "From the laptop\n\nFrom the desktop" });
+  });
+
+  it("keeps one note when both wrote the same, and the one note when only one PC wrote", () => {
+    expect(
+      mergeRecord({ note: "" }, { note: "Same" }, { note: "Same", tier: "S" }),
+    ).toEqual({ note: "Same", tier: "S" });
+    expect(
+      mergeRecord({ tier: "A" }, { tier: "A", note: "There" }, { tier: "S" }),
+    ).toEqual({ tier: "S", note: "There" });
+  });
+
+  it("still lets this PC's edit win when both edited a note that was there", () => {
+    expect(
+      mergeRecord(
+        { note: "Old" },
+        { note: "Old, edited there" },
+        { note: "Old, edited here" },
+      ),
+    ).toEqual({ note: "Old, edited here" });
+  });
+
+  it("keeps both notes of a playthrough both PCs wrote on", () => {
+    const run = (extra: object) => ({ id: "run-1", name: "First", ...extra });
+    expect(
+      mergeRecord(
+        { playthroughs: [run({})] },
+        { playthroughs: [run({ note: "There" })] },
+        { playthroughs: [run({ note: "Here" })] },
+      ),
+    ).toEqual({ playthroughs: [run({ note: "Here\n\nThere" })] });
   });
 });

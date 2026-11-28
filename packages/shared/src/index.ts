@@ -988,6 +988,22 @@ export interface AccountCard {
   sessions: number;
 }
 
+/**
+ * What a player chose to keep in the account beyond its core (games,
+ * playtime, status, tiers, shelves, milestones). The choice belongs to the
+ * account: every PC of it follows it. "No" means the thing stays on each PC
+ * and is never sent.
+ *
+ * A choice PlayCounter gets later starts as "no" for an account that exists:
+ * nothing more is kept without the player saying so.
+ */
+export interface AccountHolds {
+  /** Notes on games, sessions and playthroughs. */
+  notes: boolean;
+  /** How long apps ran, counted by each PC. */
+  softwareTime: boolean;
+}
+
 export interface AccountProfile {
   id: string;
   email: string;
@@ -995,13 +1011,17 @@ export interface AccountProfile {
   createdAt: string;
   /** Sent by a PC of the account; null until one has. */
   card: AccountCard | null;
+  /** Null until the player chose, which a new account's first PC asks. */
+  holds: AccountHolds | null;
 }
 
-/** What `PATCH /api/account` takes: the name, the numbers, or both. */
+/** What `PATCH /api/account` takes: the name, the numbers, the choice of
+ *  what the account holds, or several of them. */
 export interface AccountProfileUpdate {
   /** Null takes the name away. */
   displayName?: string | null;
   card?: AccountCard;
+  holds?: AccountHolds;
 }
 
 export interface AccountDevice {
@@ -1077,6 +1097,8 @@ export interface AccountRecordsPushResponse {
   results: AccountRecordPushResult[];
   /** The account's newest record version after this push. */
   version: number;
+  /** What the account holds, so a PC hears of a change with its next sync. */
+  holds: AccountHolds | null;
 }
 
 export interface AccountRecordsResponse {
@@ -1086,4 +1108,6 @@ export interface AccountRecordsResponse {
   version: number;
   /** True when more records follow: ask again after the last one's version. */
   hasMore: boolean;
+  /** What the account holds, so a PC hears of a change with its next sync. */
+  holds: AccountHolds | null;
 }

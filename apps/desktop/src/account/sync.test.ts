@@ -7,7 +7,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
+import type { AccountHolds } from "@playcounter/shared";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { HOLDS_EVERYTHING } from "./records";
 import { createAccountSync } from "./sync";
 import { memorySyncState } from "./syncState";
 
@@ -64,15 +66,23 @@ function pc(
 ) {
   const store = memorySyncState();
   const clock = { now: Date.parse("2026-11-22T10:00:00.000Z") };
+  /** What this PC was told the account holds; it follows the server, as
+   *  the app does. Undefined: nobody chose, the account holds everything. */
+  const heard: { holds?: AccountHolds | null } = {};
   const make = () =>
     createAccountSync({
       api: server.api(name, options.appVersion),
       store,
       now: () => clock.now,
       sessionLimit: options.sessionLimit ?? 2_500,
+      holds: () => heard.holds ?? HOLDS_EVERYTHING,
+      onHolds: (holds) => {
+        heard.holds = holds;
+      },
     });
   const machine = {
     clock,
+    heard,
     sync: make(),
     /** The app is closed and opened again. */
     async restart() {
@@ -1474,5 +1484,152 @@ describe("software time is counted per PC", () => {
     const { laptop } = await desktopAndLaptop();
     await laptop.sync.forget();
     expect((await laptop.sync.accountContents("tool-time")).size).toBe(0);
+  });
+});
+
+// docs/accounts-plan.md, "The player chooses what the account holds".
+describe("the account holds what the player chose", () => {
+  const journalOf = (server: ReturnType<typeof fakeAccountServer>) =>
+    server.content("journal", "igdb:113112");
+  const softwareTimeIn = (server: ReturnType<typeof fakeAccountServer>) =>
+    [...server.records.values()].filter(
+      (record) => record.kind === "tool-time" && !record.deleted,
+    );
+
+  it("never gets notes or software time it does not hold, also not with the first upload", async () => {
+    const server = fakeAccountServer();
+    server.setHolds({ notes: false, softwareTime: false });
+    const desktop = pc(server, "DESKTOP");
+    desktop.heard.holds = server.holds;
+
+    const joined = await desktop.sync.join(desktopSave());
+    expect(joined.kind).toBe("uploaded");
+    expect(journalOf(server)).toEqual({ tier: "S" });
+    expect(softwareTimeIn(server)).toEqual([]);
+    expect(JSON.stringify([...server.records.values()])).not.toContain(
+      "Bow build",
+    );
+  });
+
+  it("hears from the server what the account holds, with a sync", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    expect(desktop.heard.holds).toBeNull();
+
+    server.setHolds({ notes: false, softwareTime: true });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    expect(desktop.heard.holds).toEqual({ notes: false, softwareTime: true });
+  });
+
+  it("has no software time once the player takes it out, and its PCs settle without sending anything", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    await server.api("LAPTOP").push([
+      {
+        kind: "tool-time",
+        key: `${LAPTOP}:2026-11:discord.exe`,
+        baseVersion: 0,
+        content: { days: { "2026-11-20": 1200 } },
+      },
+    ]);
+    // As the app runs: what other PCs changed is taken.
+    const app = { saved: () => desktopSave(), load: () => {} };
+    await desktop.sync.run(desktopSave(), { pull: true, app });
+    expect(softwareTimeIn(server)).toHaveLength(2);
+
+    server.setHolds({ notes: true, softwareTime: false });
+    expect(softwareTimeIn(server)).toEqual([]);
+
+    // The desktop hears of it and has nothing to send or to delete.
+    server.requests.length = 0;
+    const run = await desktop.sync.run(desktopSave(), { pull: true, app });
+    expect(run.status.state).toBe("synced");
+    expect(sentKeys(server)).toEqual([]);
+    expect(desktop.heard.holds).toEqual({ notes: true, softwareTime: false });
+    // What it knew of the other PC's count is forgotten.
+    expect(await desktop.sync.accountContents("tool-time")).toEqual(new Map());
+
+    // A laptop that has not heard yet sends its count: not kept.
+    await server.api("LAPTOP").push([
+      {
+        kind: "tool-time",
+        key: `${LAPTOP}:2026-12:discord.exe`,
+        baseVersion: 0,
+        content: { days: { "2026-12-01": 60 } },
+      },
+    ]);
+    expect(softwareTimeIn(server)).toEqual([]);
+    expect(
+      (await desktop.sync.run(desktopSave(), { pull: true, app })).status,
+    ).toMatchObject({ state: "synced" });
+    // Nothing else went with it.
+    expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
+    expect(server.content("session", "1")).toMatchObject({ id: 1 });
+  });
+
+  // Rule 5: "so the account loses them". A PC keeps the newest sessions;
+  // the account keeps all of them.
+  it("loses the note of a session no PC holds any more: one folded into the PC's totals", async () => {
+    const server = fakeAccountServer();
+    const noted = (id: number) => ({
+      ...session(id, day(id)),
+      note: `Evening ${id}`,
+    });
+    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    await desktop.sync.join({
+      installUuid: DESKTOP,
+      sessions: [noted(1), noted(2)],
+    });
+    // A third session: the first leaves the desktop's list.
+    const later = { installUuid: DESKTOP, sessions: [noted(2), noted(3)] };
+    await desktop.sync.run(later, { pull: true });
+    expect(server.content("session", "1")).toMatchObject({ note: "Evening 1" });
+
+    server.setHolds({ notes: false, softwareTime: true });
+    desktop.heard.holds = server.holds;
+    const run = await desktop.sync.run(later, {
+      pull: true,
+      takeOutNotes: true,
+    });
+
+    expect(run.notesTakenOut).toBe(true);
+    for (const id of ["1", "2", "3"]) {
+      expect(server.content("session", id)).toMatchObject({ id: Number(id) });
+      expect(server.content("session", id)).not.toHaveProperty("note");
+    }
+    // Done once: the next time nothing is sent.
+    server.requests.length = 0;
+    await desktop.sync.run(later, { pull: true, takeOutNotes: true });
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("acts on a choice it hears of in the same sync", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+
+    server.setHolds({ notes: false, softwareTime: false });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    expect(journalOf(server)).toEqual({ tier: "S" });
+    expect(softwareTimeIn(server)).toEqual([]);
+  });
+
+  it("loses its notes when the player takes them out, and gets them back when they are put in again", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
+
+    server.setHolds({ notes: false, softwareTime: true });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    expect(journalOf(server)).toEqual({ tier: "S" });
+
+    server.setHolds({ notes: true, softwareTime: true });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    await desktop.sync.run(desktopSave(), { pull: true });
+    expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
   });
 });

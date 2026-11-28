@@ -1,6 +1,7 @@
+import type { AccountHolds } from "@playcounter/shared";
 import type { LocalRecord } from "./changes";
 import { contentHash } from "./hash";
-import { eachSavedRecord, recordId } from "./records";
+import { eachSavedRecord, HOLDS_EVERYTHING, recordId } from "./records";
 
 type Remembered = { hash: string; at?: number };
 
@@ -22,35 +23,50 @@ export function sessionStart(kind: string, content: unknown) {
  * library where nothing changed costs a lookup per entry.
  */
 export function createLocalRecordReader() {
-  const remembered = new WeakMap<object, Remembered>();
+  let remembered = new WeakMap<object, Remembered>();
+  let rememberedFor = "";
   return function read(
     saved: Record<string, unknown>,
     options: {
       /** The totals this PC folded travel only with its first upload. */
       folded: boolean;
+      /** What the account holds; everything when not named. */
+      holds?: AccountHolds;
     },
   ) {
+    const holds = options.holds ?? HOLDS_EVERYTHING;
+    // What is sent of an entry depends on the choice: the marks worked out
+    // for another choice are no longer the entries' marks.
+    const choice = JSON.stringify([holds.notes, holds.softwareTime]);
+    if (choice !== rememberedFor) {
+      remembered = new WeakMap();
+      rememberedFor = choice;
+    }
     const records = new Map<string, LocalRecord>();
     const heldBack = new Set<string>();
-    eachSavedRecord(saved, {
-      record(kind, key, content, source) {
-        if (kind === "folded" && !options.folded) return;
-        let known = source && remembered.get(source);
-        if (!known) {
-          const value = content();
-          const at = sessionStart(kind, value);
-          known = {
-            hash: contentHash(value),
-            ...(at === undefined ? {} : { at }),
-          };
-          if (source) remembered.set(source, known);
-        }
-        records.set(recordId(kind, key), { kind, key, content, ...known });
+    eachSavedRecord(
+      saved,
+      {
+        record(kind, key, content, source) {
+          if (kind === "folded" && !options.folded) return;
+          let known = source && remembered.get(source);
+          if (!known) {
+            const value = content();
+            const at = sessionStart(kind, value);
+            known = {
+              hash: contentHash(value),
+              ...(at === undefined ? {} : { at }),
+            };
+            if (source) remembered.set(source, known);
+          }
+          records.set(recordId(kind, key), { kind, key, content, ...known });
+        },
+        heldBack(kind, key) {
+          heldBack.add(recordId(kind, key));
+        },
       },
-      heldBack(kind, key) {
-        heldBack.add(recordId(kind, key));
-      },
-    });
+      holds,
+    );
     return { records, heldBack };
   };
 }
