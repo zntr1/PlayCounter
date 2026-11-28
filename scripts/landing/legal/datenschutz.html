@@ -101,15 +101,21 @@
   bei Feedback und Community-Einreichungen verwendet werden.
 </p>
 <p>
-  Pro Kennung speichert der Server den ersten und letzten Empfangszeitpunkt,
-  keine Liste einzelner Meldungen. Präsenzmeldungen enthalten keine Spielnamen,
+  Pro Kennung speichert der Server den ersten und letzten Empfangszeitpunkt
+  sowie die Kalendermonate, in denen eine Meldung einging, keine Liste
+  einzelner Meldungen. Präsenzmeldungen enthalten keine Spielnamen,
   Spielzeiten, Sitzungsverläufe, Dateipfade oder Kontodaten. Die IP-Adresse wird
   für die Verbindung technisch verarbeitet und kann in Hosting- und
   Sicherheitsprotokollen erscheinen; sie ist kein Feld der Präsenztabelle.
 </p>
 <p>
   Verantwortlich ist der in Abschnitt 1 genannte Betreiber. Zweck ist, die Zahl
-  aktuell und kürzlich aktiver Installationen zu ermitteln. Die interne
+  aktuell und kürzlich aktiver Installationen zu ermitteln. Meldest du dich
+  später bei einem PlayCounter-Konto an, verwendet der Server den ersten
+  Empfangszeitpunkt außerdem für die Angabe „Bei PlayCounter seit“ (siehe
+  „Optionales PlayCounter-Konto“). Die Kalendermonate werden bisher nirgends
+  angezeigt; sie sind dafür gedacht, in einem späteren Profil zu zeigen, in
+  welchen Monaten PlayCounter genutzt wurde. Die interne
   Administrationsansicht zeigt zusammengefasste Zähler. Als online gilt eine
   Installation mit einer Meldung innerhalb der letzten zwei Stunden; dieser
   Zeitraum ist keine Löschfrist. Empfänger sind unser API- und
@@ -402,6 +408,14 @@
     wenn du einen einträgst, den Namen auf deiner Spielerkarte;
   </li>
   <li>
+    das Datum „Bei PlayCounter seit“: Meldet sich ein PC an, sieht der Server
+    nach, wann er dessen Installations-Kennung zum ersten Mal selbst erfasst
+    hat (erste Präsenzmeldung, erster Community-Vorschlag, erste Meldung zu
+    einer Datei oder erstes Feedback), und speichert den frühesten dieser
+    Zeitpunkte an deinem Konto. Angaben deines PCs zu Sitzungen oder
+    Spielzeiten fließen in dieses Datum nicht ein;
+  </li>
+  <li>
     die Zahlen deiner Spielerkarte (Anzahl der Spiele, Spielzeit, Anzahl der
     Sitzungen), die dein PC berechnet und sendet;
   </li>
@@ -423,7 +437,12 @@
 <p>
   Durch die Anmeldung ist die Installations-Kennung deinem Konto zugeordnet.
   Präsenzmeldungen, Feedback und Community-Vorschläge mit derselben Kennung
-  lassen sich dadurch mit deiner E-Mail-Adresse in Verbindung bringen.
+  lassen sich dadurch mit deiner E-Mail-Adresse in Verbindung bringen. Diese
+  Zuordnung bleibt bestehen, auch nachdem du den PC abmeldest oder entfernst,
+  bis du das Konto löschst. Eine Installation zählt nur für ein Konto, das
+  erste, das sich mit ihr anmeldet: So kann eine weitergegebene
+  Sicherungsdatei, die die Installations-Kennung enthält, kein zweites Konto
+  zurückdatieren.
 </p>
 <p>
   <strong>Was synchronisiert wird.</strong> Die App sendet, was auch eine
@@ -640,8 +659,11 @@
     Die Daten eines PlayCounter-Kontos bleiben gespeichert, bis du einzelne
     Einträge oder das Konto löschst; unbenutzte Konten werden derzeit nicht
     automatisch gelöscht. „Konto löschen“ entfernt das Konto, seine
-    angemeldeten PCs, alle Einträge und offene Anmeldecodes sofort aus der
-    Datenbank; in deren Sicherungen bleiben sie noch bis zu 7 Tage. Wird ein
+    angemeldeten PCs, die Zuordnung seiner Installations-Kennungen, alle
+    Einträge und offene Anmeldecodes sofort aus der Datenbank; in deren
+    Sicherungen bleiben sie noch bis zu 7 Tage. Das Datum „Bei PlayCounter
+    seit“ und die Zuordnung einer Installations-Kennung zu deinem Konto
+    bleiben bis dahin gespeichert, auch wenn du den PC abmeldest. Wird ein
     einzelner Eintrag gelöscht, löscht der Server seinen Inhalt und behält Art
     und Kennung als leeren Vermerk, damit deine anderen PCs von der Löschung
     erfahren. Die Kennung kann selbst Angaben enthalten, bei Software-Zeit die
@@ -814,15 +836,20 @@
     for feedback and community submissions.
   </p>
   <p>
-    For each ID the server stores the first and latest report receipt times, not
-    a list of individual heartbeats. Presence reports contain no game names,
+    For each ID the server stores the first and latest report receipt times and
+    the calendar months in which a report arrived, not a list of individual
+    heartbeats. Presence reports contain no game names,
     playtime, session history, file paths or account details. IP addresses are
     necessarily processed for the connection and may appear in hosting and
     security logs; they are not a field in the presence table.
   </p>
   <p>
     The controller is identified in section 1. The purpose is to count online
-    and recently active installations. The private admin dashboard displays
+    and recently active installations. If you later sign in to a PlayCounter
+    account, the server also uses the first receipt time for “With PlayCounter
+    since” (see “Optional PlayCounter account”). The calendar months are not
+    shown anywhere yet; they are meant for a later profile to show in which
+    months PlayCounter was used. The private admin dashboard displays
     aggregate counts. An installation is online if it reported within the last
     two hours; this is not a deletion deadline. Recipients are our API and
     PostgreSQL hosting providers (section 5). You can send access, deletion and
@@ -1088,6 +1115,14 @@
       one, the name on your player card;
     </li>
     <li>
+      the date “With PlayCounter since”: when a PC signs in, the server looks
+      up when it first recorded that PC’s installation ID itself (first
+      presence report, first community suggestion, first report about a file
+      or first feedback) and stores the earliest of these times with your
+      account. What your PC says about sessions or playtime is not part of
+      this date;
+    </li>
+    <li>
       the numbers on your player card (number of games, playtime, number of
       sessions), which your PC works out and sends;
     </li>
@@ -1108,7 +1143,11 @@
   <p>
     Signing in links the installation ID to your account. Presence reports,
     feedback and community suggestions carrying the same ID can therefore be
-    connected with your email address.
+    connected with your email address. This link stays, also after you sign
+    the PC out or remove it, until you delete the account. An installation
+    counts for one account only, the first that signs in with it: a backup
+    file that was passed on, which carries the installation ID, can then not
+    date a second account back.
   </p>
   <p>
     <strong>What is synced.</strong> The app sends what a backup of your
@@ -1311,8 +1350,11 @@
       The data of a PlayCounter account is kept until you delete single
       entries or the account; unused accounts are currently not deleted
       automatically. “Delete account” removes the account, its signed-in PCs,
-      all entries and open sign-in codes from the database at once; they
-      remain in its backups for up to 7 days. When a single entry is deleted,
+      the link to its installation IDs, all entries and open sign-in codes
+      from the database at once; they remain in its backups for up to 7 days.
+      The date “With PlayCounter since” and the link between an installation
+      ID and your account are kept until then, also when you sign the PC out.
+      When a single entry is deleted,
       the server deletes its content and keeps its kind and identifier as an
       empty marker, so that your other PCs learn of the deletion. The
       identifier itself can carry information: for software time, the
