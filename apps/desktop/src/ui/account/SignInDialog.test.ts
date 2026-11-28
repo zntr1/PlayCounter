@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { AccountApiError } from "../../account/api";
-import { signInError } from "./SignInDialog";
+import { privacyPolicyUrl, signInError } from "./SignInDialog";
+
+// The privacy policy is one page, German first and English below it; each
+// half has its own account section (scripts/landing/legal/datenschutz.html).
+describe("where the sign-in window's privacy policy link leads", () => {
+  it("leads to the German account section when the app is in German", () => {
+    expect(privacyPolicyUrl("de")).toBe(
+      "https://playcounter.app/datenschutz#account-de",
+    );
+  });
+
+  it("leads to the English account section in every other language", () => {
+    for (const language of ["en", "fr", "zh-CN"] as const) {
+      expect(privacyPolicyUrl(language)).toBe(
+        "https://playcounter.app/datenschutz#account-en",
+      );
+    }
+  });
+});
 
 // docs/accounts-plan.md, "Step 6, first part", point 5.
 describe("what the sign-in window says when no code comes", () => {

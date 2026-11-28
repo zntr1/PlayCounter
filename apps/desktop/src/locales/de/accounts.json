@@ -136,6 +136,7 @@
   "New here? The same steps create your account.": "Neu hier? Mit denselben Schritten legst du dein Konto an.",
   "Email address": "E-Mail-Adresse",
   "No password. We send a 6-digit code to this address.": "Kein Passwort. Wir schicken einen 6-stelligen Code an diese Adresse.",
+  "Privacy policy": "Datenschutzerklärung",
   "Send code": "Code senden",
   "Enter the code": "Code eingeben",
   "We sent 6 digits to {{email}}. The code works for 10 minutes.": "Wir haben 6 Ziffern an {{email}} geschickt. Der Code gilt 10 Minuten.",

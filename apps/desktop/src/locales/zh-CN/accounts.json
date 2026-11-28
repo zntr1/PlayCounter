@@ -136,6 +136,7 @@
   "New here? The same steps create your account.": "第一次来？同样的步骤即可创建账户。",
   "Email address": "邮箱地址",
   "No password. We send a 6-digit code to this address.": "无需密码。我们会向此邮箱发送 6 位验证码。",
+  "Privacy policy": "隐私政策",
   "Send code": "发送验证码",
   "Enter the code": "输入验证码",
   "We sent 6 digits to {{email}}. The code works for 10 minutes.": "我们已向 {{email}} 发送 6 位数字。验证码 10 分钟内有效。",

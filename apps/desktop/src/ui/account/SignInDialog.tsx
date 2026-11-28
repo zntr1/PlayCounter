@@ -1,4 +1,5 @@
 import type { AccountHolds } from "@playcounter/shared";
+import { invoke } from "@tauri-apps/api/core";
 import { CircleUserRound, CloudUpload, KeyRound, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../../account/api";
@@ -10,7 +11,12 @@ import {
 import { requestSignInCode, signInWithCode } from "../../account/runtime";
 import { endedSignIn, useAccount } from "../../account/session";
 import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
-import { appLocale, getT } from "../../i18n";
+import {
+  appLanguage,
+  appLocale,
+  getT,
+  type AppLanguage,
+} from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
 import { Button, Input, Modal } from "../primitives";
@@ -21,6 +27,14 @@ import {
 } from "./JoinQuestion";
 
 const t = getT("accounts");
+const shellT = getT("shell");
+
+/** What happens with an account's data, on the website: one page, German
+ *  first and English below it, each with its own account section. The native
+ *  side opens only the two links it knows (lib.rs, open_external_url). */
+export function privacyPolicyUrl(language: AppLanguage) {
+  return `https://playcounter.app/datenschutz#account-${language === "de" ? "de" : "en"}`;
+}
 
 type Step =
   | { kind: "email" }
@@ -173,6 +187,19 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             "Could not reach PlayCounter. Check your connection and try again.",
           ),
         );
+    }
+  }
+
+  async function openPrivacyPolicy() {
+    setError(null);
+    try {
+      await invoke("open_external_url", {
+        url: privacyPolicyUrl(appLanguage()),
+      });
+    } catch {
+      setError(
+        shellT("Could not open {{label}}", { label: t("Privacy policy") }),
+      );
     }
   }
 
@@ -363,6 +390,15 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             <p className="text-[13px] text-text-faint">
               {t("No password. We send a 6-digit code to this address.")}
             </p>
+            {/* The address goes to our server: where to read what happens
+                with it, before it is sent. */}
+            <button
+              type="button"
+              onClick={() => void openPrivacyPolicy()}
+              className="justify-self-start rounded-md text-[13px] text-text-muted underline underline-offset-2 transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {t("Privacy policy")}
+            </button>
           </>
         ) : (
           <>

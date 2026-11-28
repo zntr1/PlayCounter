@@ -13,6 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
 }));
 
+import { invoke } from "@tauri-apps/api/core";
 import { AccountApiError } from "../../account/api";
 import { CODE_VALID_MS, forgetCodeSent } from "../../account/pendingCode";
 import { SignInDialog } from "./SignInDialog";
@@ -85,6 +86,31 @@ async function sendCodeTo(address: string) {
   await type(address);
   await click("Send code");
 }
+
+// The address a player types here goes to our server. So the window says
+// where to read what happens with it, before the address is sent.
+describe("the sign-in window links to the privacy policy", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
+  });
+
+  it("opens the privacy policy's account section from the address step, and sends no code", async () => {
+    await open();
+    await click("Privacy policy");
+    expect(invoke).toHaveBeenCalledWith("open_external_url", {
+      url: "https://playcounter.app/datenschutz#account-en",
+    });
+    expect(runtime.requestSignInCode).not.toHaveBeenCalled();
+    expect(onAddressStep()).toBe(true);
+  });
+
+  it("says so when the page could not be opened", async () => {
+    vi.mocked(invoke).mockRejectedValue(new Error("no browser"));
+    await open();
+    await click("Privacy policy");
+    expect(text()).toContain("Could not open Privacy policy");
+  });
+});
 
 describe("the sign-in window comes back to the code", () => {
   it("opens at the code again, with the address, after it was closed with a code on its way", async () => {

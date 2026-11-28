@@ -136,6 +136,7 @@
   "New here? The same steps create your account.": "Впервые здесь? Те же шаги создадут аккаунт.",
   "Email address": "Адрес электронной почты",
   "No password. We send a 6-digit code to this address.": "Без пароля. Мы отправим 6-значный код на этот адрес.",
+  "Privacy policy": "Политика конфиденциальности",
   "Send code": "Отправить код",
   "Enter the code": "Введите код",
   "We sent 6 digits to {{email}}. The code works for 10 minutes.": "Мы отправили 6 цифр на {{email}}. Код действует 10 минут.",
