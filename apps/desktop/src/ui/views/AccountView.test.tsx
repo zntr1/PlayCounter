@@ -28,6 +28,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
 }));
 
+import { forgetCodeSent } from "../../account/pendingCode";
 import { publishPlayerCard } from "../../account/playerCard";
 import { setAccountSession, useAccount } from "../../account/session";
 import type { JoinQuestionData } from "../../account/runtime";
@@ -78,6 +79,8 @@ beforeEach(() => {
   resetMock.mockReset();
   useAppStore.setState(useAppStore.getInitialState(), true);
   setAccountSession(null);
+  // A code a test before asked for is not this test's.
+  forgetCodeSent();
   publishPlayerCard({
     playtimeSeconds: 212 * 3600,
     games: 3,

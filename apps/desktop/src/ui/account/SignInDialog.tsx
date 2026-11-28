@@ -1,6 +1,11 @@
 import { CircleUserRound, CloudUpload, KeyRound, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../../account/api";
+import {
+  codeSentTo,
+  forgetCodeSent,
+  rememberCodeSent,
+} from "../../account/pendingCode";
 import { requestSignInCode, signInWithCode } from "../../account/runtime";
 import { useAccount } from "../../account/session";
 import type { JoinQuestionData } from "../../account/runtime";
@@ -53,8 +58,13 @@ export function signInError(error: unknown) {
 
 /** Email, code, and the question before anything moves. */
 export function SignInDialog({ onClose }: { onClose: () => void }) {
-  const [step, setStep] = useState<Step>({ kind: "email" });
-  const [email, setEmail] = useState("");
+  // A code that is on its way and still works: back to it, with its address
+  // (pendingCode.ts). The window may have been closed by a click next to it.
+  const [waitingFor] = useState(() => codeSentTo());
+  const [step, setStep] = useState<Step>(
+    waitingFor ? { kind: "code" } : { kind: "email" },
+  );
+  const [email, setEmail] = useState(waitingFor ?? "");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,10 +83,22 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setNotice(null);
     try {
       await requestSignInCode(address);
+      rememberCodeSent(address);
       setCode("");
       setStep({ kind: "code" });
       if (again) setNotice(t("A new code is on its way."));
     } catch (caught) {
+      if (
+        caught instanceof AccountApiError &&
+        caught.code === "code-sent-recently"
+      ) {
+        // The code that was sent still works: on to entering it, instead of
+        // staying at the address with no way to the code.
+        if (codeSentTo() !== address) rememberCodeSent(address);
+        setStep({ kind: "code" });
+        setNotice(signInError(caught));
+        return;
+      }
       setError(signInError(caught));
     } finally {
       setBusy(false);
@@ -108,6 +130,10 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         ),
     );
     setBusy(false);
+    // Anything but a wrong code or no connection has used the code up.
+    if (outcome.kind !== "wrong-code" && outcome.kind !== "failed") {
+      forgetCodeSent();
+    }
     switch (outcome.kind) {
       case "signed-in":
         addToast(
@@ -270,6 +296,8 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
                 variant="ghost"
                 disabled={busy}
                 onClick={() => {
+                  // Another address is wanted: the window starts there.
+                  forgetCodeSent();
                   setError(null);
                   setNotice(null);
                   setStep({ kind: "email" });
