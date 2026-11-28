@@ -139,6 +139,8 @@
   "Back": "返回",
   "Sign-in is not available on this server yet.": "此服务器暂不支持登录。",
   "The code could not be sent. Try again in a moment.": "验证码发送失败。请稍后再试。",
+  "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.": "验证码刚刚已发送。请查看收件箱和垃圾邮件文件夹，或在一分钟后重试。",
+  "Too many codes were asked for. Try again later.": "请求的验证码过多。请稍后再试。",
   "Enter a valid email address.": "请输入有效的邮箱地址。",
   "A new code is on its way.": "新的验证码已发送。",
   "This code is wrong or no longer valid.": "验证码错误或已失效。",

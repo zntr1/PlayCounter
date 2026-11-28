@@ -139,6 +139,8 @@
   "Back": "Wstecz",
   "Sign-in is not available on this server yet.": "Logowanie nie jest jeszcze dostępne na tym serwerze.",
   "The code could not be sent. Try again in a moment.": "Nie udało się wysłać kodu. Spróbuj ponownie za chwilę.",
+  "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.": "Kod został właśnie wysłany. Sprawdź skrzynkę odbiorczą i folder spam albo spróbuj ponownie za minutę.",
+  "Too many codes were asked for. Try again later.": "Poproszono o zbyt wiele kodów. Spróbuj ponownie później.",
   "Enter a valid email address.": "Wpisz prawidłowy adres e-mail.",
   "A new code is on its way.": "Nowy kod jest w drodze.",
   "This code is wrong or no longer valid.": "Ten kod jest błędny lub już nieważny.",

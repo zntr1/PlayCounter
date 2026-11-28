@@ -36,6 +36,16 @@ export function signInError(error: unknown) {
     if (error.code === "code-not-sent") {
       return t("The code could not be sent. Try again in a moment.");
     }
+    if (error.code === "code-sent-recently") {
+      return t(
+        "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.",
+      );
+    }
+    // The server's limits for codes, or the app holding the request back
+    // for as long as the server said.
+    if (error.status === 429) {
+      return t("Too many codes were asked for. Try again later.");
+    }
     if (error.status === 400) return t("Enter a valid email address.");
   }
   return t("Could not reach PlayCounter. Check your connection and try again.");

@@ -26,4 +26,28 @@ describe("what the sign-in window says when no code comes", () => {
       "Could not reach PlayCounter. Check your connection and try again.",
     );
   });
+  // "Step 6, second part: limits for the sign-in mail", point 5.
+  it("says a code was just sent, and where to look, when the address asked again within a minute", () => {
+    expect(
+      signInError(
+        new AccountApiError(429, "A code was sent a moment ago.", {
+          code: "code-sent-recently",
+        }),
+      ),
+    ).toBe(
+      "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.",
+    );
+  });
+
+  it("says too many codes were asked for, also when the app itself holds the request back", () => {
+    const tooMany = "Too many codes were asked for. Try again later.";
+    expect(
+      signInError(
+        new AccountApiError(429, "Too many codes.", { code: "too-many-codes" }),
+      ),
+    ).toBe(tooMany);
+    expect(signInError(new AccountApiError(429, "Too Many Requests"))).toBe(
+      tooMany,
+    );
+  });
 });

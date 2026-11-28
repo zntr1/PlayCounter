@@ -139,6 +139,8 @@
   "Back": "Назад",
   "Sign-in is not available on this server yet.": "Вход на этом сервере пока недоступен.",
   "The code could not be sent. Try again in a moment.": "Не удалось отправить код. Попробуйте ещё раз чуть позже.",
+  "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.": "Код только что был отправлен. Проверьте входящие и папку «Спам» или попробуйте ещё раз через минуту.",
+  "Too many codes were asked for. Try again later.": "Запрошено слишком много кодов. Попробуйте позже.",
   "Enter a valid email address.": "Введите действительный адрес электронной почты.",
   "A new code is on its way.": "Новый код уже отправлен.",
   "This code is wrong or no longer valid.": "Код неверный или больше не действует.",
