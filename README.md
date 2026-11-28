@@ -365,6 +365,13 @@ Run the desktop app in dev mode:
 pnpm desktop:dev
 ```
 
+A second copy next to it, with saved data of its own, to try what needs two
+PCs:
+
+```bash
+pnpm desktop:dev:pc2
+```
+
 Build the desktop app:
 
 ```bash

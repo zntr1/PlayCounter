@@ -1,0 +1,7 @@
+{
+  "identifier": "app.playcounter.desktop.pc2",
+  "build": {
+    "beforeDevCommand": "corepack pnpm dev --port 1421",
+    "devUrl": "http://127.0.0.1:1421"
+  }
+}
