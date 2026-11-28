@@ -191,6 +191,7 @@
   "This PC could not be emptied": "This PC could not be emptied",
   "This PC was signed out of your account": "This PC was signed out of your account",
   "Your library stays on this PC. Sign in again to sync it.": "Your library stays on this PC. Sign in again to sync it.",
+  "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
   "Delete your account?": "Delete your account?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
   "Type {{email}} to confirm": "Type {{email}} to confirm",

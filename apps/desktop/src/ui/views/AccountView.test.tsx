@@ -31,7 +31,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import { forgetCodeSent } from "../../account/pendingCode";
 import { publishPlayerCard } from "../../account/playerCard";
-import { setAccountSession, useAccount } from "../../account/session";
+import {
+  setAccountSession,
+  setEndedSignIn,
+  useAccount,
+} from "../../account/session";
 import type { JoinQuestionData } from "../../account/runtime";
 import { useAppStore } from "../../store";
 import { AccountSidebarRow } from "../account/AccountSidebarRow";
@@ -80,6 +84,7 @@ beforeEach(() => {
   resetMock.mockReset();
   useAppStore.setState(useAppStore.getInitialState(), true);
   setAccountSession(null);
+  setEndedSignIn(null);
   // A code a test before asked for is not this test's.
   forgetCodeSent();
   publishPlayerCard({
@@ -301,6 +306,29 @@ describe("without an account", () => {
     await click("Send code");
     expect(runtime.requestSignInCode).not.toHaveBeenCalled();
     expect(text()).toContain("Enter a valid email address.");
+  });
+});
+
+// docs/accounts-plan.md, "A PC that signs in again goes on where it
+// stopped", point 6.
+describe("on a PC the server signed out", () => {
+  beforeEach(() => {
+    setEndedSignIn({ accountId: "account-1", email: "phil@example.com" });
+  });
+
+  it("says that signing in again goes on where the PC stopped", async () => {
+    await render(createElement(AccountView));
+    expect(text()).toContain(
+      "This PC was signed out of phil@example.com. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
+    );
+  });
+
+  it("has the address ready in the sign-in window", async () => {
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    expect(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!.value,
+    ).toBe("phil@example.com");
   });
 });
 

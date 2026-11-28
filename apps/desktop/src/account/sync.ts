@@ -624,6 +624,14 @@ export function createAccountSync(deps: {
         return deps.store.contentsOfKind(kind);
       }),
 
+    /** Whether this PC still knows an account: it synced with one and has
+     *  not forgotten it. */
+    knowsAccount: () =>
+      inTurn(async () => {
+        if (!loaded) await load();
+        return cursor > 0 || confirmed.size > 0;
+      }),
+
     /** Forgets what this PC knows of the account, as after a sign-out. */
     forget: () =>
       inTurn(async () => {

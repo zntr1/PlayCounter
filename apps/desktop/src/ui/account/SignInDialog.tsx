@@ -7,7 +7,7 @@ import {
   rememberCodeSent,
 } from "../../account/pendingCode";
 import { requestSignInCode, signInWithCode } from "../../account/runtime";
-import { useAccount } from "../../account/session";
+import { endedSignIn, useAccount } from "../../account/session";
 import type { JoinQuestionData } from "../../account/runtime";
 import { appLocale, getT } from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
@@ -64,7 +64,10 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>(
     waitingFor ? { kind: "code" } : { kind: "email" },
   );
-  const [email, setEmail] = useState(waitingFor ?? "");
+  // On a PC the server signed out, the account's address is ready.
+  const [email, setEmail] = useState(
+    () => waitingFor ?? endedSignIn()?.email ?? "",
+  );
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

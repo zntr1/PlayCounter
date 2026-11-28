@@ -50,9 +50,41 @@ function readSession(): AccountSession | null {
   }
 }
 
+/**
+ * The account the server signed this PC out of: its sign-in ran out, or
+ * another PC removed it. What this PC knows of that account is still here
+ * (syncState.ts), so signing in to it again goes on where the PC stopped
+ * instead of asking which library to keep. Like the session, it is not part
+ * of the saved data.
+ */
+export type EndedSignIn = { accountId: string; email: string };
+
+const ENDED_KEY = "playcounter:account-ended";
+
+function readEnded(): EndedSignIn | null {
+  try {
+    const value: unknown = JSON.parse(
+      localStorage.getItem(ENDED_KEY) ?? "null",
+    );
+    if (typeof value !== "object" || value === null) return null;
+    const { accountId, email } = value as Record<string, unknown>;
+    return typeof accountId === "string" &&
+      accountId &&
+      typeof email === "string" &&
+      email
+      ? { accountId, email }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export type AccountState = {
   /** Null: this PC has no account, and no account code runs. */
   session: AccountSession | null;
+  /** Set while the PC is signed out by the server and still knows the
+   *  account. */
+  ended: EndedSignIn | null;
   /** How the last sync ended; null before the first one. */
   status: SyncStatus | null;
   syncing: boolean;
@@ -64,6 +96,7 @@ export type AccountState = {
 
 export const useAccount = create<AccountState>(() => ({
   session: readSession(),
+  ended: readEnded(),
   status: null,
   syncing: false,
   devices: [],
@@ -88,6 +121,20 @@ export function setAccountSession(session: AccountSession | null) {
           upload: null,
         },
   );
+}
+
+export function endedSignIn() {
+  return useAccount.getState().ended;
+}
+
+export function setEndedSignIn(ended: EndedSignIn | null) {
+  try {
+    if (ended) localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+    else localStorage.removeItem(ENDED_KEY);
+  } catch {
+    // Without storage it is remembered until the app closes.
+  }
+  useAccount.setState({ ended });
 }
 
 /** Remembers the picture of the signed-in player for the next start. */

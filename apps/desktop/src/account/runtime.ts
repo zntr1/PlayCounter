@@ -18,7 +18,12 @@ import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
 import { TOOL_TIME_KIND } from "./records";
-import { setAccountSession, useAccount } from "./session";
+import {
+  endedSignIn,
+  setAccountSession,
+  setEndedSignIn,
+  useAccount,
+} from "./session";
 import {
   softwareTimeElsewhere,
   useSoftwareTimeElsewhere,
@@ -190,15 +195,28 @@ async function showSoftwareTimeElsewhere() {
   }
 }
 
-/** Ends the sign-in on this PC. The saved data stays as it is. */
-async function endLocalSignIn() {
+/**
+ * Ends the sign-in on this PC. The saved data stays as it is.
+ *
+ * `keepAccount`: the server ended it, not the player (it ran out, or
+ * another PC removed this one). What the PC knows of the account stays, so
+ * that signing in to it again goes on where the PC stopped: what it tracks
+ * until then is sent, nothing is replaced.
+ */
+async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
+  const session = useAccount.getState().session;
   stopListening();
   useSoftwareTimeElsewhere.setState({ byExe: new Map() });
   const ending = sync;
   sync = null;
   token = null;
   setAccountSession(null);
-  await ending?.forget().catch(() => {});
+  if (options.keepAccount && session) {
+    setEndedSignIn({ accountId: session.accountId, email: session.email });
+  } else {
+    setEndedSignIn(null);
+    await ending?.forget().catch(() => {});
+  }
   await invoke("account_token_clear").catch(() => {});
 }
 
@@ -225,7 +243,7 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   useAccount.setState({ status, syncing: false });
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out") {
-    await endLocalSignIn();
+    await endLocalSignIn({ keepAccount: true });
     useAppStore.getState().addToast({
       tone: "info",
       title: t("This PC was signed out of your account"),
@@ -269,7 +287,8 @@ export async function refreshAccount() {
  */
 export async function startAccount(app: AccountAppHooks | null = null) {
   appHooks = app;
-  if (!useAccount.getState().session || sync) return;
+  const session = useAccount.getState().session;
+  if (!session || sync) return;
   // What the app made of the saved data, before anything changes it: a PC
   // that just took the account's data compares exactly this with it.
   const loaded = currentSaved();
@@ -284,7 +303,9 @@ export async function startAccount(app: AccountAppHooks | null = null) {
   appVersion = await getVersion().catch(() => appVersion);
   token = await invoke<string | null>("account_token_load").catch(() => null);
   if (!token) {
-    // Signed in, but the sign-in is not on this PC (any more).
+    // Signed in, but the sign-in is not on this PC (any more). What the PC
+    // knows of the account stays for the next sign-in.
+    setEndedSignIn({ accountId: session.accountId, email: session.email });
     setAccountSession(null);
     return;
   }
@@ -408,6 +429,41 @@ export async function signInWithCode(
   }
   token = signIn.token;
   const joining = createAccountSync({ api: server, store: stateStore() });
+  const session = {
+    accountId: signIn.account.id,
+    email: signIn.account.email,
+    displayName: signIn.account.displayName,
+    createdAt: signIn.account.createdAt,
+    deviceId: signIn.device.id,
+    deviceName: signIn.device.name,
+  };
+
+  const ended = endedSignIn();
+  if (ended) {
+    if (
+      ended.accountId === signIn.account.id &&
+      (await joining.knowsAccount().catch(() => false))
+    ) {
+      // The account the server signed this PC out of, and the PC still
+      // knows it: on where it stopped. What it tracked in between is sent,
+      // what the other PCs changed is taken. Nothing is asked or replaced.
+      await invoke("account_token_save", { token }).catch(() => {});
+      sync = joining;
+      setEndedSignIn(null);
+      setAccountSession(session);
+      listen();
+      const status = (await runSync({ pull: true })) ?? {
+        state: "offline" as const,
+      };
+      await showSoftwareTimeElsewhere();
+      void refreshAccount();
+      return { kind: "signed-in", status };
+    }
+    // Another account, or nothing left of the old one: as any PC with data.
+    setEndedSignIn(null);
+    await joining.forget().catch(() => {});
+  }
+
   const giveUp = async () => {
     await server.signOut().catch(() => {});
     token = null;
@@ -439,14 +495,6 @@ export async function signInWithCode(
   await invoke("account_token_save", { token }).catch(() => {
     // Not kept (other systems than Windows): signed in until the app closes.
   });
-  const session = {
-    accountId: signIn.account.id,
-    email: signIn.account.email,
-    displayName: signIn.account.displayName,
-    createdAt: signIn.account.createdAt,
-    deviceId: signIn.device.id,
-    deviceName: signIn.device.name,
-  };
 
   if (joined.kind === "take") {
     let backupPath: string | null;

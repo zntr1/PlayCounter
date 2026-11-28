@@ -191,6 +191,7 @@
   "This PC could not be emptied": "No se pudo vaciar este PC",
   "This PC was signed out of your account": "Se cerró la sesión de tu cuenta en este PC",
   "Your library stays on this PC. Sign in again to sync it.": "Tu biblioteca se queda en este PC. Vuelve a iniciar sesión para sincronizarla.",
+  "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "Se cerró la sesión de {{email}} en este PC. Vuelve a iniciar sesión y seguirá donde lo dejó: lo que ha registrado desde entonces pasa a tu cuenta.",
   "Delete your account?": "¿Eliminar tu cuenta?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Todo lo que hay en tu cuenta se elimina de nuestro servidor, para todos los PC. Este PC conserva su biblioteca y sigue funcionando sin cuenta.",
   "Type {{email}} to confirm": "Escribe {{email}} para confirmar",

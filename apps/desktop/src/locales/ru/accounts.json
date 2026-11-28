@@ -191,6 +191,7 @@
   "This PC could not be emptied": "Не удалось очистить этот ПК",
   "This PC was signed out of your account": "Этот ПК вышел из вашего аккаунта",
   "Your library stays on this PC. Sign in again to sync it.": "Ваша библиотека остаётся на этом ПК. Войдите снова, чтобы синхронизировать её.",
+  "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "На этом ПК выполнен выход из {{email}}. Войдите снова, и он продолжит с того места, где остановился: всё, что он записал с тех пор, попадёт в ваш аккаунт.",
   "Delete your account?": "Удалить аккаунт?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Всё содержимое аккаунта будет удалено с нашего сервера, для каждого ПК. Этот ПК сохранит библиотеку и продолжит работать без аккаунта.",
   "Type {{email}} to confirm": "Введите {{email}} для подтверждения",

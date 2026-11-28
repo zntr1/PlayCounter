@@ -191,6 +191,7 @@
   "This PC could not be emptied": "Nie udało się wyczyścić tego komputera",
   "This PC was signed out of your account": "Ten komputer został wylogowany z konta",
   "Your library stays on this PC. Sign in again to sync it.": "Twoja biblioteka zostaje na tym komputerze. Zaloguj się ponownie, aby ją synchronizować.",
+  "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "Ten komputer został wylogowany z {{email}}. Zaloguj się ponownie, a będzie kontynuował od miejsca, w którym przerwał: to, co zarejestrował od tego czasu, trafi na twoje konto.",
   "Delete your account?": "Usunąć konto?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Wszystko z konta zostaje usunięte z naszego serwera, dla każdego komputera. Ten komputer zachowuje bibliotekę i działa dalej bez konta.",
   "Type {{email}} to confirm": "Wpisz {{email}}, aby potwierdzić",

@@ -41,6 +41,7 @@ const t = getT("accounts");
 
 function SignedOut() {
   const [signingIn, setSigningIn] = useState(false);
+  const ended = useAccount((state) => state.ended);
   const points = [
     {
       icon: Monitor,
@@ -76,6 +77,14 @@ function SignedOut() {
               </li>
             ))}
           </ul>
+          {ended ? (
+            <p className="rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2.5 text-sm leading-6 text-text-muted">
+              {t(
+                "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
+                { email: ended.email },
+              )}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="primary"

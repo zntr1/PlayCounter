@@ -191,6 +191,7 @@
   "This PC could not be emptied": "无法清空这台电脑",
   "This PC was signed out of your account": "这台电脑已退出你的账户",
   "Your library stays on this PC. Sign in again to sync it.": "你的游戏库保留在这台电脑上。重新登录即可同步。",
+  "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "这台电脑已退出 {{email}}。重新登录后，它会从中断的地方继续：此后记录的内容会进入你的账户。",
   "Delete your account?": "删除你的账户？",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "账户中的所有内容都会从我们的服务器上删除，对每台电脑都是如此。这台电脑会保留游戏库，并在没有账户的情况下继续工作。",
   "Type {{email}} to confirm": "输入 {{email}} 以确认",
