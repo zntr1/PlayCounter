@@ -500,6 +500,13 @@ export async function removeAccountPc(deviceId: string) {
   await refreshAccount();
 }
 
+/** Ends the sign-in of every other PC of the account. This PC stays signed
+ *  in; the others keep their library and sign in again with a new code. */
+export async function signOutOtherPcs() {
+  await server.signOutOthers();
+  await refreshAccount();
+}
+
 /**
  * Saves everything the account holds as one file the player picks.
  * False when the player closed the file dialog.

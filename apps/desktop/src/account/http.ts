@@ -122,6 +122,9 @@ export function accountServer(connection: AccountConnection) {
       call<null>("DELETE", `/api/account/devices/${deviceId}`, {
         signedIn: true,
       }),
+    /** Ends the sign-in of every PC of the account but this one. */
+    signOutOthers: () =>
+      call<null>("POST", "/api/account/sign-out-others", { signedIn: true }),
 
     account: () =>
       call<AccountResponse>("GET", "/api/account", { signedIn: true }),

@@ -27,6 +27,7 @@ import {
   NameDialog,
   RemovePcDialog,
   SignOutDialog,
+  SignOutOthersDialog,
   UseAccountLibraryDialog,
 } from "../account/AccountDialogs";
 import { PlayerCard } from "../account/PlayerCard";
@@ -251,6 +252,7 @@ function SignedIn() {
     "sign-out" | "delete" | "name" | "take" | null
   >(null);
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
+  const [signingOthersOut, setSigningOthersOut] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
@@ -326,6 +328,18 @@ function SignedIn() {
               );
             })}
           </ul>
+          {devices.length > 1 ? (
+            <div className="mt-3">
+              <Button icon={LogOut} onClick={() => setSigningOthersOut(true)}>
+                {t("Sign out all other PCs")}
+              </Button>
+            </div>
+          ) : null}
+          <p className="mt-3 text-[12.5px] text-text-faint">
+            {t(
+              "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
+            )}
+          </p>
         </Panel>
         <Panel className="p-5">
           <h2 className="text-[15px] font-semibold text-text">
@@ -371,6 +385,9 @@ function SignedIn() {
       ) : null}
       {removing ? (
         <RemovePcDialog device={removing} onClose={() => setRemoving(null)} />
+      ) : null}
+      {signingOthersOut ? (
+        <SignOutOthersDialog onClose={() => setSigningOthersOut(false)} />
       ) : null}
     </div>
   );

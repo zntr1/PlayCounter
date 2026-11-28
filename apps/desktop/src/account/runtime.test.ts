@@ -20,6 +20,7 @@ import {
   configureAccountRuntime,
   requestSignInCode,
   signInWithCode,
+  signOutOtherPcs,
   signOutOfAccount,
   startAccount,
   syncNow,
@@ -110,6 +111,7 @@ function accountServerFor(
       };
     },
     removeDevice: async () => null,
+    signOutOthers: async () => null,
   };
   return { signedIn, calls };
 }
@@ -530,6 +532,35 @@ describe("signing out", () => {
     expect(server.requests).toEqual([]);
     // The account keeps what it had.
     expect(server.content("session", "1")).toMatchObject({ id: 1 });
+  });
+});
+
+// docs/accounts-plan.md, "Step 6, third part".
+describe("signing out all other PCs", () => {
+  it("tells the server, then reads the account's PCs again", async () => {
+    const calls: string[] = [];
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    configureAccountRuntime({
+      server: {
+        ...signedIn,
+        signOutOthers: async () => {
+          calls.push("sign-out-others");
+          return null;
+        },
+        account: async () => {
+          calls.push("account");
+          return signedIn.account();
+        },
+      },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await vi.advanceTimersByTimeAsync(100);
+    calls.length = 0;
+
+    await signOutOtherPcs();
+    expect(calls).toEqual(["sign-out-others", "account"]);
   });
 });
 

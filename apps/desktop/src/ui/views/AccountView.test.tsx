@@ -11,6 +11,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     deleteAccount: vi.fn(),
     renameAccount: vi.fn(),
     removeAccountPc: vi.fn(),
+    signOutOtherPcs: vi.fn(),
     takeAccountLibrary: vi.fn(),
     downloadAccountData: vi.fn(),
     refreshAccount: vi.fn(),
@@ -344,6 +345,44 @@ describe("with an account", () => {
         (candidate) => candidate.textContent?.trim() === "Remove",
       ),
     ).toHaveLength(1);
+  });
+
+  // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other
+  // PCs can be signed out".
+  it("signs out all other PCs after asking, and says what that means for them", async () => {
+    runtime.signOutOtherPcs.mockResolvedValue(undefined);
+    await render(createElement(AccountView));
+    await click("Sign out all other PCs");
+    expect(text()).toContain("Sign out all other PCs?");
+    expect(text()).toContain(
+      "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
+    );
+    expect(runtime.signOutOtherPcs).not.toHaveBeenCalled();
+
+    await click("Sign out all other PCs");
+    expect(runtime.signOutOtherPcs).toHaveBeenCalledOnce();
+    expect(text()).not.toContain("Sign out all other PCs?");
+  });
+
+  it("changes nothing when the player says no to signing the others out", async () => {
+    await render(createElement(AccountView));
+    await click("Sign out all other PCs");
+    await click("Cancel");
+    expect(runtime.signOutOtherPcs).not.toHaveBeenCalled();
+    expect(text()).not.toContain("Sign out all other PCs?");
+  });
+
+  it("offers it only when the account has another PC", async () => {
+    useAccount.setState({ devices: useAccount.getState().devices.slice(0, 1) });
+    await render(createElement(AccountView));
+    expect(text()).not.toContain("Sign out all other PCs");
+  });
+
+  it("says that a PC which stays away is signed out by itself", async () => {
+    await render(createElement(AccountView));
+    expect(text()).toContain(
+      "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
+    );
   });
 
   it("asks at sign-out whether to keep tracking on this PC or start fresh", async () => {

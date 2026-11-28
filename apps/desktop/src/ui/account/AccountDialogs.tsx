@@ -6,6 +6,7 @@ import {
   removeAccountPc,
   renameAccount,
   signOutOfAccount,
+  signOutOtherPcs,
   takeAccountLibrary,
   type JoinQuestionData,
 } from "../../account/runtime";
@@ -220,6 +221,59 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
           </p>
         ) : null}
       </form>
+    </Modal>
+  );
+}
+
+/** Asks before every other PC of the account is signed out. */
+export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function signOut() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signOutOtherPcs();
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-sign-out-others-title"
+      title={t("Sign out all other PCs?")}
+      icon={LogOut}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() => void signOut()}
+          >
+            {t("Sign out all other PCs")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="leading-6 text-text-muted">
+        {t(
+          "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
+        )}
+      </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
     </Modal>
   );
 }

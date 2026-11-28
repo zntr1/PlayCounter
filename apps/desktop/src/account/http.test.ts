@@ -271,6 +271,15 @@ describe("the player's name and the account's PCs", () => {
     ]);
     expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
   });
+
+  it("signs out all other PCs, with this PC's token", async () => {
+    const calls = answering(() => ({ status: 204 }));
+    await server().signOutOthers();
+    expect(calls.map((call) => [call.init.method, call.url])).toEqual([
+      ["POST", "https://api.example.test/api/account/sign-out-others"],
+    ]);
+    expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
+  });
 });
 
 describe("signing out and deleting the account", () => {
