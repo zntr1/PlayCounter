@@ -263,6 +263,7 @@ export const PC_SETTINGS: ReadonlySet<string> = new Set([
   "contentScale",
   "menuScale",
   "libraryGridColumns",
+  "libraryCoverGap",
   "rememberLaunchPaths",
   "gameLaunchingEnabled",
 ]);
