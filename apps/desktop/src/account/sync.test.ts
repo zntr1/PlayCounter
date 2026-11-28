@@ -99,7 +99,7 @@ describe("first sign-in, the account is empty", () => {
     const save = desktopSave();
 
     const joined = await desktop.sync.join(save);
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 9 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
     expect(sentKeys(server).sort()).toEqual(
       [
         `tool-time ${DESKTOP}:2026-11:discord.exe`,
@@ -109,7 +109,6 @@ describe("first sign-in, the account is empty", () => {
         "shelf s1",
         "order shelf",
         "file hades.exe",
-        "setting theme",
         "setting language",
       ].sort(),
     );
@@ -120,6 +119,8 @@ describe("first sign-in, the account is empty", () => {
     expect(JSON.stringify([...server.records.values()])).not.toContain(
       "D:\\\\Games",
     );
+    // Settings are the PC's; the language is the one the account holds.
+    expect(server.content("setting", "theme")).toBeUndefined();
     expect(server.content("setting", "contentScale")).toBeUndefined();
 
     server.requests.length = 0;
@@ -318,9 +319,9 @@ describe("a change waits on the PC until the server took it", () => {
     await desktop.restart();
     const rest = await desktop.sync.run(save);
     expect(rest.status).toEqual({ state: "synced", at: desktop.clock.now });
-    expect(rest.sent).toBe(1_200 + 7 - stored);
+    expect(rest.sent).toBe(1_200 + 6 - stored);
     expect(new Set(sentKeys(server)).size).toBe(sentKeys(server).length);
-    expect(server.records.size).toBe(1_207);
+    expect(server.records.size).toBe(1_206);
   });
 });
 
@@ -470,8 +471,9 @@ describe("a new PC signs in and everything is there", () => {
     expect(joined.saved.personalShelves).toEqual([
       { id: "s1", name: "Roguelikes" },
     ]);
+    // Its own settings, and the account's language.
     expect(joined.saved.settings).toEqual({
-      theme: "dark",
+      theme: "light",
       language: "de",
       contentScale: 0.9,
     });
@@ -479,7 +481,32 @@ describe("a new PC signs in and everything is there", () => {
     expect(joined.saved.launchTargets).toEqual([
       { exeName: "other.exe", path: "C:\\Laptop\\other.exe" },
     ]);
-    expect(pushes(server).flat().length).toBe(9); // the desktop's upload only
+    expect(pushes(server).flat().length).toBe(8); // the desktop's upload only
+  });
+
+  it("leaves a setting an earlier build put into the account: not taken, not deleted", async () => {
+    const { server, desktop } = await account();
+    await server
+      .api("EARLIER-BUILD")
+      .push([
+        { kind: "setting", key: "theme", baseVersion: 0, content: "light" },
+      ]);
+
+    const heard = await desktop.sync.run(desktopSave());
+    expect(heard).toMatchObject({
+      sent: 0,
+      taken: [],
+      status: { state: "synced" },
+    });
+
+    const laptop = pc(server, "LAPTOP");
+    const laptopOwn = { installUuid: LAPTOP, settings: { theme: "dark" } };
+    const joined = await laptop.sync.join(laptopOwn);
+    if (joined.kind !== "take") throw new Error("expected to take the account");
+    expect(joined.saved.settings).toEqual({ theme: "dark", language: "de" });
+    const after = await laptop.sync.run(joined.saved);
+    expect(after).toMatchObject({ sent: 0, status: { state: "synced" } });
+    expect(server.content("setting", "theme")).toBe("light");
   });
 
   it("sends nothing back after the app loaded what it took, and then only what the player changes", async () => {
@@ -587,7 +614,7 @@ describe("the player is asked before anything moves", () => {
     const joined = await desktop.sync.join(desktopSave(), {
       confirm: async () => true,
     });
-    expect(joined).toMatchObject({ kind: "uploaded", sent: 9 });
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
   });
 
   it("says what the account holds and what this PC holds before the account replaces it, and changes nothing on a no", async () => {
@@ -653,8 +680,8 @@ describe("the first upload says how far it is", () => {
       onProgress: (done, total) => progress.push([done, total]),
     });
     expect(progress.length).toBeGreaterThanOrEqual(3);
-    expect(progress.at(-1)).toEqual([1_207, 1_207]);
-    expect(progress.every(([, total]) => total === 1_207)).toBe(true);
+    expect(progress.at(-1)).toEqual([1_206, 1_206]);
+    expect(progress.every(([, total]) => total === 1_206)).toBe(true);
     expect(progress.map(([done]) => done)).toEqual(
       [...progress.map(([done]) => done)].sort((a, b) => a - b),
     );
@@ -1040,7 +1067,7 @@ describe("another PC's changes arrive while the app runs", () => {
     it("keeps its own settings, folders and launch files while it takes the other PC's", async () => {
       const { desktop, laptop } = await desktopAndLaptop();
       desktop.change({
-        settings: { theme: "light", language: "de", contentScale: 1.5 },
+        settings: { theme: "light", language: "fr", contentScale: 1.5 },
         exeCache: [
           {
             exeName: "Hades.exe",
@@ -1054,9 +1081,9 @@ describe("another PC's changes arrive while the app runs", () => {
       await desktop.syncNow();
 
       await laptop.syncNow();
+      // Rule 8: the language arrives, no other setting does.
       expect(laptop.app.saved.settings).toEqual({
-        theme: "light",
-        language: "de",
+        language: "fr",
         contentScale: 0.9,
       });
       expect(laptop.app.saved.exeCache).toEqual([

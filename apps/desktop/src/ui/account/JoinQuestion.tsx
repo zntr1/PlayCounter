@@ -107,13 +107,13 @@ export function JoinQuestion({ step }: { step: JoinQuestionData }) {
           <Counted card={step.cards.here} summary={step.here} />
           {step.cards.here ? null : <li>{t("Games with their hours")}</li>}
           <li>{t("Tiers, status, notes and shelves")}</li>
-          <li>{t("Milestones and most settings")}</li>
+          <li>{t("Milestones and your language")}</li>
         </Box>
         <Box icon={HardDrive} title={t("Stays on this PC")}>
           <li>{t("Folders and launch files")}</li>
           <li>{t("Ignored apps")}</li>
           <li>{t("Launcher sign-ins")}</li>
-          <li>{t("Window, screen and startup settings")}</li>
+          <li>{t("Your settings, except the language")}</li>
         </Box>
       </div>
     );

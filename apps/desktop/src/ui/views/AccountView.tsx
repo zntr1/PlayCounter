@@ -354,7 +354,9 @@ function SignedIn() {
             </Button>
           </div>
           <p className="mt-3 text-[12.5px] text-text-faint">
-            {t("Launcher sign-ins, paths and launch files stay on each PC.")}
+            {t(
+              "Settings, launcher sign-ins, paths and launch files stay on each PC.",
+            )}
           </p>
         </Panel>
       </div>

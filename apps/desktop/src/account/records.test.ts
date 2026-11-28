@@ -11,9 +11,10 @@ import { createPersistedPayload, STORAGE_KEY } from "../persistence";
 import { createDefaultSettings, useAppStore } from "../store";
 import { hydrate } from "../tracker";
 import {
+  ACCOUNT_SETTINGS,
   applyRecordsToSaved,
   eachSavedRecord,
-  PC_SETTINGS,
+  isKnownRecord,
   recordsFromSaved,
   savedFieldHome,
   savedFromRecords,
@@ -405,22 +406,19 @@ describe("what lives in the account", () => {
     );
   });
 
-  it("holds every setting as its own record, hotkeys included", () => {
+  it("holds the language, and no setting of how PlayCounter looks or behaves", () => {
     const records = byId(recordsFromSaved(desktopSave()));
-    expect(records["setting theme"]).toBe("light");
     expect(records["setting language"]).toBe("de");
-    expect(records["setting quickNoteHotkey"]).toBe("Ctrl+Alt+N");
-    expect(records["setting showDurationDays"]).toBe(
-      createDefaultSettings().showDurationDays,
-    );
+    expect(records).not.toHaveProperty("setting theme");
+    expect(records).not.toHaveProperty("setting quickNoteHotkey");
+    expect(records).not.toHaveProperty("setting showDurationDays");
   });
 
-  it("holds the small things a backup carries too: milestone start, folded sections, auto-detected games, tours", () => {
+  it("holds the small things a backup carries too: milestone start, auto-detected games, tours", () => {
     const records = byId(recordsFromSaved(desktopSave()));
     expect(records["value milestonesInitializedAt"]).toBe(
       "2026-08-01T00:00:00.000Z",
     );
-    expect(records["value collapsedSections"]).toEqual(["history-insights"]);
     expect(records["value autoDetectedGameKeys"]).toEqual(["igdb:119171"]);
     expect(records["value tours"]).toEqual({ completed: ["welcome"] });
   });
@@ -483,28 +481,36 @@ describe("what stays on the PC", () => {
     expect(byId(records)).not.toHaveProperty("value feedbackReplyCursor");
   });
 
-  it("keeps the settings that depend on the PC", () => {
-    expect([...PC_SETTINGS].sort()).toEqual(
-      [
-        "launchOnStartup",
-        "apiEndpoint",
-        "verboseLogs",
-        "pollingIntervalSeconds",
-        "overlayMonitor",
-        "overlayCorner",
-        "liveTimerCorner",
-        "contentScale",
-        "menuScale",
-        "libraryGridColumns",
-        "libraryCoverGap",
-        "rememberLaunchPaths",
-        "gameLaunchingEnabled",
-      ].sort(),
-    );
+  // docs/accounts-plan.md, "Decided 2026-11-28": every setting belongs to
+  // the PC; the language is the one setting the account holds.
+  it("keeps every setting on the PC and sends the language alone", () => {
+    expect([...ACCOUNT_SETTINGS]).toEqual(["language"]);
     const records = byId(recordsFromSaved(desktopSave()));
-    for (const setting of PC_SETTINGS) {
-      expect(records).not.toHaveProperty(`setting ${setting}`);
-    }
+    expect(
+      Object.keys(records).filter((id) => id.startsWith("setting ")),
+    ).toEqual(["setting language"]);
+    expect(records["setting language"]).toBe("de");
+  });
+
+  it("keeps a setting PlayCounter gets later on the PC without anyone naming it", () => {
+    const save = desktopSave();
+    (save.settings as Record<string, unknown>).settingOfNextYear = true;
+    expect(byId(recordsFromSaved(save))).not.toHaveProperty(
+      "setting settingOfNextYear",
+    );
+  });
+
+  it("keeps which sections are folded on the PC", () => {
+    expect(byId(recordsFromSaved(desktopSave()))).not.toHaveProperty(
+      "value collapsedSections",
+    );
+    expect(savedFieldHome("collapsedSections")).toBe("pc");
+  });
+
+  it("knows no setting record but the language: one an earlier build left is neither taken nor deleted", () => {
+    expect(isKnownRecord("setting", "language")).toBe(true);
+    expect(isKnownRecord("setting", "theme")).toBe(false);
+    expect(isKnownRecord("value", "collapsedSections")).toBe(false);
   });
 
   it("does not send when a file was last checked or an emulator last seen: that changes on every start and scan", () => {
@@ -607,25 +613,39 @@ describe("a PC gets the account's data", () => {
     }
   });
 
-  it("takes the account's settings and keeps the PC's own", () => {
+  it("keeps its own settings and takes the account's language", () => {
     const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
       installUuid: LAPTOP,
+      collapsedSections: ["shelves"],
       settings: {
         ...createDefaultSettings(),
         theme: "dark",
+        language: "en",
+        quickNoteHotkey: "Ctrl+Alt+L",
         contentScale: 0.9,
         launchOnStartup: true,
         overlayMonitor: "LAPTOP-SCREEN",
       },
     });
     const settings = laptop.settings as Record<string, unknown>;
-    expect(settings.theme).toBe("light");
     expect(settings.language).toBe("de");
-    expect(settings.quickNoteHotkey).toBe("Ctrl+Alt+N");
+    expect(settings.theme).toBe("dark");
+    expect(settings.quickNoteHotkey).toBe("Ctrl+Alt+L");
+    expect(laptop.collapsedSections).toEqual(["shelves"]);
     expect(settings.contentScale).toBe(0.9);
     expect(settings.launchOnStartup).toBe(true);
     expect(settings.overlayMonitor).toBe("LAPTOP-SCREEN");
     expect(settings.apiEndpoint).toBe(createDefaultSettings().apiEndpoint);
+  });
+
+  it("keeps its language while the account has none", () => {
+    const save = desktopSave();
+    delete (save.settings as Record<string, unknown>).language;
+    const laptop = savedFromRecords(recordsFromSaved(save).values(), {
+      installUuid: LAPTOP,
+      settings: { theme: "dark", language: "en" },
+    });
+    expect(laptop.settings).toEqual({ theme: "dark", language: "en" });
   });
 
   it("hides the other PC's Discovered apps until they run here, as a backup import does", () => {
@@ -763,17 +783,11 @@ describe("every saved field has a home", () => {
     );
   });
 
-  it("knows for each setting whether it goes to the account or stays on the PC", () => {
-    // PC_SETTINGS must name real settings: a typo would send a PC setting.
+  it("names real settings as the account's", () => {
+    // A typo in ACCOUNT_SETTINGS would keep the language on the PC.
     const settings = Object.keys(createDefaultSettings());
-    for (const setting of [
-      "launchOnStartup",
-      "apiEndpoint",
-      "verboseLogs",
-      "pollingIntervalSeconds",
-    ]) {
+    for (const setting of ACCOUNT_SETTINGS) {
       expect(settings).toContain(setting);
-      expect(PC_SETTINGS.has(setting)).toBe(true);
     }
   });
 });
@@ -829,7 +843,8 @@ describe("the app itself loads what a PC takes from the account", () => {
     expect(laptop.archivedSeconds).toBe(desktop.archivedSeconds);
     expect(laptop.archivedGameSeconds).toEqual(desktop.archivedGameSeconds);
     expect(laptop.archivedCounts).toEqual(desktop.archivedCounts);
-    expect(laptop.settings.theme).toBe("light");
+    // Its own look, the account's language.
+    expect(laptop.settings.theme).toBe(createDefaultSettings().theme);
     expect(laptop.settings.language).toBe("de");
 
     const file = (state: typeof laptop, exeName: string) =>
@@ -1029,21 +1044,30 @@ describe("another PC's changes are put into this PC's saved data", () => {
     expect(gone.customCoverArt).toEqual(saved.customCoverArt);
   });
 
-  it("takes a setting, and never a setting that depends on the PC", () => {
+  it("takes the language, and no other setting of another PC", () => {
     const next = applyRecordsToSaved(laptopSave(), [
+      { kind: "setting", key: "language", content: "fr" },
       { kind: "setting", key: "theme", content: "light" },
       { kind: "setting", key: "quickNoteHotkey", content: "Ctrl+Alt+N" },
       { kind: "setting", key: "contentScale", content: 1.5 },
-      { kind: "setting", key: "language", deleted: true },
     ]);
     expect(next.settings).toEqual({
-      theme: "light",
-      quickNoteHotkey: "Ctrl+Alt+N",
+      theme: "dark",
+      language: "fr",
       contentScale: 0.9,
     });
   });
 
-  it("takes the small things: finished tours", () => {
+  it("keeps its settings when one is deleted in the account", () => {
+    const saved = laptopSave();
+    expect(
+      applyRecordsToSaved(saved, [
+        { kind: "setting", key: "theme", deleted: true },
+      ]),
+    ).toBe(saved);
+  });
+
+  it("takes the small things: finished tours, and not which sections are folded", () => {
     const next = applyRecordsToSaved(
       { ...laptopSave(), collapsedSections: ["shelves"] },
       [
@@ -1052,7 +1076,7 @@ describe("another PC's changes are put into this PC's saved data", () => {
       ],
     );
     expect(next.tours).toEqual({ done: ["welcome", "play"] });
-    expect("collapsedSections" in next).toBe(false);
+    expect(next.collapsedSections).toEqual(["shelves"]);
   });
 
   it("rebuilds the list of milestone ids when a milestone arrives", () => {

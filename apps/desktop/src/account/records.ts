@@ -3,7 +3,8 @@ import { createTransferData } from "../backup";
 /* What an account holds, as records (docs/accounts-plan.md, "What lives in
    the account"). The rule is the backup's: the account holds what a backup
    file holds (createTransferData), cut into pieces so only what changed has
-   to travel: one record per session, per game's journal, per setting.
+   to travel: one record per session, per game's journal. Of the settings
+   the account holds the language alone (ACCOUNT_SETTINGS).
 
    Both directions work on saved data, the JSON form `playcounter:v1` and
    backup files have. Nothing here touches the running app.
@@ -137,7 +138,6 @@ const ENTRY_MAPS: Record<string, EntryMap> = {
 /** Saved fields that are one value each. */
 const VALUE_FIELDS = [
   "milestonesInitializedAt",
-  "collapsedSections",
   "autoDetectedGameKeys",
   "tours",
 ];
@@ -167,6 +167,8 @@ const PC_FIELDS = [
   "seenContributionStatus",
   "contributionCounts",
   "emulatorContributionCounts",
+  // Which sections are folded: how PlayCounter looks on this PC.
+  "collapsedSections",
 ];
 
 /**
@@ -250,23 +252,11 @@ function withOwnToolTime(
   return restored ? next : usage;
 }
 
-/** Settings that depend on the PC: screen, autostart, paths, diagnostics.
- *  Every other setting comes from the account. */
-export const PC_SETTINGS: ReadonlySet<string> = new Set([
-  "launchOnStartup",
-  "apiEndpoint",
-  "verboseLogs",
-  "pollingIntervalSeconds",
-  "overlayMonitor",
-  "overlayCorner",
-  "liveTimerCorner",
-  "contentScale",
-  "menuScale",
-  "libraryGridColumns",
-  "libraryCoverGap",
-  "rememberLaunchPaths",
-  "gameLaunchingEnabled",
-]);
+/** The settings the account holds. Every other setting belongs to the PC:
+ *  how PlayCounter looks and behaves there, so each PC has its own view,
+ *  theme, hotkeys and popups. A new setting stays on the PC unless it is
+ *  named here. */
+export const ACCOUNT_SETTINGS: ReadonlySet<string> = new Set(["language"]);
 
 const ACCOUNT_FIELDS = new Set([
   ...Object.keys(ENTRY_LISTS),
@@ -385,7 +375,7 @@ export function eachSavedRecord(
   const settings = saved.settings;
   if (isEntry(settings)) {
     for (const [key, value] of Object.entries(settings)) {
-      if (value === undefined || PC_SETTINGS.has(key)) continue;
+      if (value === undefined || !ACCOUNT_SETTINGS.has(key)) continue;
       visitor.record("setting", key, () => value, undefined);
     }
   }
@@ -442,6 +432,7 @@ export function recordsFromSaved(
  *  deletes a record it does not know: a newer PlayCounter wrote it. */
 export function isKnownRecord(kind: string, key: string) {
   if (kind === "value") return VALUE_FIELDS.includes(key);
+  if (kind === "setting") return ACCOUNT_SETTINGS.has(key);
   if (kind === ORDER_KIND) return orderedField(key) !== undefined;
   return KNOWN_KINDS.has(kind);
 }
@@ -453,7 +444,6 @@ const orderedField = (kind: string) =>
 const KNOWN_KINDS = new Set([
   ...Object.values(ENTRY_LISTS).map((list) => list.kind),
   ...Object.values(ENTRY_MAPS).map((map) => map.kind),
-  "setting",
   "folded",
   TOOL_TIME_KIND,
 ]);
@@ -561,15 +551,11 @@ export function savedFromRecords(
     }
   }
 
-  const settings: Entry = {};
-  const settingsHere = local.settings;
-  for (const [key, value] of Object.entries(
-    isEntry(settingsHere) ? settingsHere : {},
-  )) {
-    if (PC_SETTINGS.has(key)) settings[key] = value;
-  }
+  // The PC's settings stay its own. Of the account's it takes the ones the
+  // account holds; while the account has none, the PC's stays and is sent.
+  const settings: Entry = isEntry(local.settings) ? { ...local.settings } : {};
   for (const [key, content] of byKind.get("setting") ?? []) {
-    if (!PC_SETTINGS.has(key)) settings[key] = content;
+    if (ACCOUNT_SETTINGS.has(key)) settings[key] = content;
   }
   if (Object.keys(settings).length > 0) saved.settings = settings;
 
@@ -734,7 +720,7 @@ export function applyRecordsToSaved(
     }
 
     if (kind === "setting") {
-      if (PC_SETTINGS.has(key)) continue;
+      if (!ACCOUNT_SETTINGS.has(key)) continue;
       const open = openObject("settings");
       if (content === undefined) {
         if (!(key in open)) continue;
