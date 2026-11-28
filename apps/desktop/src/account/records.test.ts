@@ -406,12 +406,15 @@ describe("what lives in the account", () => {
     );
   });
 
-  it("holds the language, and no setting of how PlayCounter looks or behaves", () => {
+  it("holds the language and the formats, and no setting of how PlayCounter looks or behaves", () => {
     const records = byId(recordsFromSaved(desktopSave()));
     expect(records["setting language"]).toBe("de");
+    expect(records["setting showDurationDays"]).toBe(
+      createDefaultSettings().showDurationDays,
+    );
     expect(records).not.toHaveProperty("setting theme");
     expect(records).not.toHaveProperty("setting quickNoteHotkey");
-    expect(records).not.toHaveProperty("setting showDurationDays");
+    expect(records).not.toHaveProperty("setting startView");
   });
 
   it("holds the small things a backup carries too: milestone start, auto-detected games, tours", () => {
@@ -482,14 +485,36 @@ describe("what stays on the PC", () => {
   });
 
   // docs/accounts-plan.md, "Decided 2026-11-28": every setting belongs to
-  // the PC; the language is the one setting the account holds.
-  it("keeps every setting on the PC and sends the language alone", () => {
-    expect([...ACCOUNT_SETTINGS]).toEqual(["language"]);
-    const records = byId(recordsFromSaved(desktopSave()));
+  // the PC; the account holds the language and how dates, times and
+  // playtimes are written.
+  it("keeps every setting on the PC and sends the language and the formats alone", () => {
+    expect([...ACCOUNT_SETTINGS].sort()).toEqual([
+      "clockFormat",
+      "formatRegion",
+      "language",
+      "showDurationDays",
+    ]);
+    const save = desktopSave();
+    Object.assign(save.settings as Record<string, unknown>, {
+      formatRegion: "AT",
+      clockFormat: "24h",
+      showDurationDays: true,
+    });
+    const records = byId(recordsFromSaved(save));
     expect(
-      Object.keys(records).filter((id) => id.startsWith("setting ")),
-    ).toEqual(["setting language"]);
+      Object.keys(records)
+        .filter((id) => id.startsWith("setting "))
+        .sort(),
+    ).toEqual([
+      "setting clockFormat",
+      "setting formatRegion",
+      "setting language",
+      "setting showDurationDays",
+    ]);
     expect(records["setting language"]).toBe("de");
+    expect(records["setting formatRegion"]).toBe("AT");
+    expect(records["setting clockFormat"]).toBe("24h");
+    expect(records["setting showDurationDays"]).toBe(true);
   });
 
   it("keeps a setting PlayCounter gets later on the PC without anyone naming it", () => {
@@ -507,8 +532,11 @@ describe("what stays on the PC", () => {
     expect(savedFieldHome("collapsedSections")).toBe("pc");
   });
 
-  it("knows no setting record but the language: one an earlier build left is neither taken nor deleted", () => {
+  it("knows no setting record but the language and the formats: one an earlier build left is neither taken nor deleted", () => {
     expect(isKnownRecord("setting", "language")).toBe(true);
+    expect(isKnownRecord("setting", "formatRegion")).toBe(true);
+    expect(isKnownRecord("setting", "clockFormat")).toBe(true);
+    expect(isKnownRecord("setting", "showDurationDays")).toBe(true);
     expect(isKnownRecord("setting", "theme")).toBe(false);
     expect(isKnownRecord("value", "collapsedSections")).toBe(false);
   });
@@ -613,14 +641,23 @@ describe("a PC gets the account's data", () => {
     }
   });
 
-  it("keeps its own settings and takes the account's language", () => {
-    const laptop = savedFromRecords(recordsFromSaved(desktopSave()).values(), {
+  it("keeps its own settings and takes the account's language and formats", () => {
+    const desktop = desktopSave();
+    Object.assign(desktop.settings as Record<string, unknown>, {
+      formatRegion: "AT",
+      clockFormat: "24h",
+      showDurationDays: true,
+    });
+    const laptop = savedFromRecords(recordsFromSaved(desktop).values(), {
       installUuid: LAPTOP,
       collapsedSections: ["shelves"],
       settings: {
         ...createDefaultSettings(),
         theme: "dark",
         language: "en",
+        formatRegion: "US",
+        clockFormat: "12h",
+        showDurationDays: false,
         quickNoteHotkey: "Ctrl+Alt+L",
         contentScale: 0.9,
         launchOnStartup: true,
@@ -629,6 +666,9 @@ describe("a PC gets the account's data", () => {
     });
     const settings = laptop.settings as Record<string, unknown>;
     expect(settings.language).toBe("de");
+    expect(settings.formatRegion).toBe("AT");
+    expect(settings.clockFormat).toBe("24h");
+    expect(settings.showDurationDays).toBe(true);
     expect(settings.theme).toBe("dark");
     expect(settings.quickNoteHotkey).toBe("Ctrl+Alt+L");
     expect(laptop.collapsedSections).toEqual(["shelves"]);
@@ -645,7 +685,14 @@ describe("a PC gets the account's data", () => {
       installUuid: LAPTOP,
       settings: { theme: "dark", language: "en" },
     });
-    expect(laptop.settings).toEqual({ theme: "dark", language: "en" });
+    // The formats come from the account, the language stays the laptop's.
+    expect(laptop.settings).toEqual({
+      theme: "dark",
+      language: "en",
+      formatRegion: createDefaultSettings().formatRegion,
+      clockFormat: createDefaultSettings().clockFormat,
+      showDurationDays: createDefaultSettings().showDurationDays,
+    });
   });
 
   it("hides the other PC's Discovered apps until they run here, as a backup import does", () => {
@@ -784,7 +831,7 @@ describe("every saved field has a home", () => {
   });
 
   it("names real settings as the account's", () => {
-    // A typo in ACCOUNT_SETTINGS would keep the language on the PC.
+    // A typo in ACCOUNT_SETTINGS would keep that setting on the PC.
     const settings = Object.keys(createDefaultSettings());
     for (const setting of ACCOUNT_SETTINGS) {
       expect(settings).toContain(setting);
@@ -1044,9 +1091,10 @@ describe("another PC's changes are put into this PC's saved data", () => {
     expect(gone.customCoverArt).toEqual(saved.customCoverArt);
   });
 
-  it("takes the language, and no other setting of another PC", () => {
+  it("takes the language and the formats, and no other setting of another PC", () => {
     const next = applyRecordsToSaved(laptopSave(), [
       { kind: "setting", key: "language", content: "fr" },
+      { kind: "setting", key: "clockFormat", content: "12h" },
       { kind: "setting", key: "theme", content: "light" },
       { kind: "setting", key: "quickNoteHotkey", content: "Ctrl+Alt+N" },
       { kind: "setting", key: "contentScale", content: 1.5 },
@@ -1054,6 +1102,7 @@ describe("another PC's changes are put into this PC's saved data", () => {
     expect(next.settings).toEqual({
       theme: "dark",
       language: "fr",
+      clockFormat: "12h",
       contentScale: 0.9,
     });
   });

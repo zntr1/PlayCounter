@@ -4,7 +4,7 @@ import { createTransferData } from "../backup";
    the account"). The rule is the backup's: the account holds what a backup
    file holds (createTransferData), cut into pieces so only what changed has
    to travel: one record per session, per game's journal. Of the settings
-   the account holds the language alone (ACCOUNT_SETTINGS).
+   the account holds the language and the formats (ACCOUNT_SETTINGS).
 
    Both directions work on saved data, the JSON form `playcounter:v1` and
    backup files have. Nothing here touches the running app.
@@ -252,11 +252,17 @@ function withOwnToolTime(
   return restored ? next : usage;
 }
 
-/** The settings the account holds. Every other setting belongs to the PC:
- *  how PlayCounter looks and behaves there, so each PC has its own view,
- *  theme, hotkeys and popups. A new setting stays on the PC unless it is
- *  named here. */
-export const ACCOUNT_SETTINGS: ReadonlySet<string> = new Set(["language"]);
+/** The settings the account holds: the language and how dates, times and
+ *  playtimes are written. Every other setting belongs to the PC: how
+ *  PlayCounter looks and behaves there, so each PC has its own view, theme,
+ *  hotkeys and popups. A new setting stays on the PC unless it is named
+ *  here. */
+export const ACCOUNT_SETTINGS: ReadonlySet<string> = new Set([
+  "language",
+  "formatRegion",
+  "clockFormat",
+  "showDurationDays",
+]);
 
 const ACCOUNT_FIELDS = new Set([
   ...Object.keys(ENTRY_LISTS),
