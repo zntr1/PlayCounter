@@ -18,7 +18,7 @@ export type AccountApi = {
 export class AccountApiError extends Error {
   readonly status: number;
   /** "update-required", "account-full", "record-too-large", "wrong-code",
-   *  "sign-in-unavailable", when the server names one. */
+   *  "sign-in-unavailable", "code-not-sent", when the server names one. */
   readonly code?: string;
   readonly minAppVersion?: string | null;
 

@@ -8,6 +8,7 @@ import {
   type AccountResponse,
   type AccountSignInFinishPayload,
   type AccountSignInFinishResponse,
+  type AccountSignInStartPayload,
 } from "@playcounter/shared";
 import { requestWithTimeout } from "../requestJson";
 import { AccountApiError, type AccountApi } from "./api";
@@ -89,10 +90,10 @@ export function accountServer(connection: AccountConnection) {
   }
 
   return {
-    /** Has a 6-digit code sent to the address. */
-    startSignIn: (email: string) =>
+    /** Has a 6-digit code sent to the address, in a mail in `language`. */
+    startSignIn: (email: string, language: string) =>
       call<null>("POST", "/api/account/sign-in/start", {
-        body: { email },
+        body: { email, language } satisfies AccountSignInStartPayload,
         signedIn: false,
       }),
     finishSignIn: (payload: AccountSignInFinishPayload) =>

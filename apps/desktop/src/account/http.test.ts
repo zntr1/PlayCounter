@@ -37,9 +37,9 @@ const header = (call: Call, name: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("signing in", () => {
-  it("asks for a code for an email address, without a token", async () => {
+  it("asks for a code for an email address in the app's language, without a token", async () => {
     const calls = answering(() => ({ status: 204 }));
-    await server(null).startSignIn("phil@example.com");
+    await server(null).startSignIn("phil@example.com", "de");
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe(
       "https://api.example.test/api/account/sign-in/start",
@@ -47,6 +47,7 @@ describe("signing in", () => {
     expect(calls[0].init.method).toBe("POST");
     expect(JSON.parse(String(calls[0].init.body))).toEqual({
       email: "phil@example.com",
+      language: "de",
     });
     expect(header(calls[0], "authorization")).toBeNull();
   });
@@ -110,7 +111,7 @@ describe("signing in", () => {
       body: { message: "Sign-in is not set up.", code: "sign-in-unavailable" },
     }));
     await expect(
-      server(null).startSignIn("phil@example.com"),
+      server(null).startSignIn("phil@example.com", "en"),
     ).rejects.toMatchObject({ status: 503, code: "sign-in-unavailable" });
   });
 });

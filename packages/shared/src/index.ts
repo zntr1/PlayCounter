@@ -965,6 +965,9 @@ export interface Settings {
 
 export interface AccountSignInStartPayload {
   email: string;
+  /** The language PlayCounter runs in on this PC: the code's email is
+   *  written in it. English when absent or unknown. */
+  language?: string;
 }
 
 export interface AccountSignInFinishPayload {

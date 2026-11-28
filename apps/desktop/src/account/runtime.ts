@@ -13,7 +13,7 @@ import {
   type PersistedPayload,
 } from "../persistence";
 import { useAppStore } from "../store";
-import { getT } from "../i18n";
+import { appLanguage, getT } from "../i18n";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
@@ -359,9 +359,10 @@ export async function takeAccountLibrary(
   return "reloading";
 }
 
-/** Has a 6-digit code sent to the address. Throws AccountApiError. */
+/** Has a 6-digit code sent to the address, in a mail in the language
+ *  PlayCounter runs in. Throws AccountApiError. */
 export function requestSignInCode(email: string) {
-  return server.startSignIn(email);
+  return server.startSignIn(email, appLanguage());
 }
 
 export type SignInOutcome =

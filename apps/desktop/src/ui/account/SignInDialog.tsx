@@ -27,11 +27,14 @@ type Step =
   /** Moving the library, or loading the account's. */
   | { kind: "working"; replacing: boolean };
 
-function signInError(error: unknown) {
+export function signInError(error: unknown) {
   if (error instanceof RateLimitError) return rateLimitMessage();
   if (error instanceof AccountApiError) {
     if (error.code === "sign-in-unavailable") {
       return t("Sign-in is not available on this server yet.");
+    }
+    if (error.code === "code-not-sent") {
+      return t("The code could not be sent. Try again in a moment.");
     }
     if (error.status === 400) return t("Enter a valid email address.");
   }

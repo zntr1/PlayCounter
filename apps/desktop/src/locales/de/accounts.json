@@ -138,6 +138,7 @@
   "Send a new code": "Neuen Code senden",
   "Back": "Zurück",
   "Sign-in is not available on this server yet.": "Die Anmeldung ist auf diesem Server noch nicht verfügbar.",
+  "The code could not be sent. Try again in a moment.": "Der Code konnte nicht gesendet werden. Versuch es gleich noch einmal.",
   "Enter a valid email address.": "Gib eine gültige E-Mail-Adresse ein.",
   "A new code is on its way.": "Ein neuer Code ist unterwegs.",
   "This code is wrong or no longer valid.": "Dieser Code ist falsch oder nicht mehr gültig.",

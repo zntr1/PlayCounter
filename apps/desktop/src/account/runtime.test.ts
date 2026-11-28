@@ -18,6 +18,7 @@ import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
 import {
   configureAccountRuntime,
+  requestSignInCode,
   signInWithCode,
   signOutOfAccount,
   startAccount,
@@ -33,6 +34,7 @@ import {
   restorePersistedText,
   STORAGE_KEY,
 } from "../persistence";
+import { applyLanguage } from "../i18n";
 import { useAppStore } from "../store";
 import { hydrate, loadSavedDataWhileRunning } from "../tracker";
 
@@ -111,6 +113,35 @@ function accountServerFor(
   };
   return { signedIn, calls };
 }
+
+// docs/accounts-plan.md, "Step 6, first part": the mail with the code is in
+// the language PlayCounter runs in on that PC.
+describe("asking for a sign-in code", () => {
+  afterEach(() => applyLanguage("en"));
+
+  it("asks for the mail in the language PlayCounter runs in", async () => {
+    const asked: unknown[][] = [];
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    configureAccountRuntime({
+      server: {
+        ...signedIn,
+        startSignIn: async (...parts) => {
+          asked.push(parts);
+          return null;
+        },
+      },
+    });
+
+    applyLanguage("de");
+    await requestSignInCode("phil@example.com");
+    applyLanguage("pt-BR");
+    await requestSignInCode("phil@example.com");
+    expect(asked).toEqual([
+      ["phil@example.com", "de"],
+      ["phil@example.com", "pt-BR"],
+    ]);
+  });
+});
 
 const invoked = (command: string) =>
   invokeMock.mock.calls.filter((call) => call[0] === command);

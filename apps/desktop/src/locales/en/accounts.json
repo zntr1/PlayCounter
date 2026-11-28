@@ -138,6 +138,7 @@
   "Send a new code": "Send a new code",
   "Back": "Back",
   "Sign-in is not available on this server yet.": "Sign-in is not available on this server yet.",
+  "The code could not be sent. Try again in a moment.": "The code could not be sent. Try again in a moment.",
   "Enter a valid email address.": "Enter a valid email address.",
   "A new code is on its way.": "A new code is on its way.",
   "This code is wrong or no longer valid.": "This code is wrong or no longer valid.",
