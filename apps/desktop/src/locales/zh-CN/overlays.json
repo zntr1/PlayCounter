@@ -62,12 +62,6 @@
   "SCREENSHOT SAVED": "截图已保存",
   "NO SCREENSHOT": "未能截图",
   "Screenshot": "截图",
-  "SCREENSHOT": "截图",
-  "Picture saved · {{time}}": "图片已保存 · {{time}}",
-  "Caption": "说明",
-  "What's happening in this picture?": "这张图里发生了什么？",
-  "Enter saves · Esc keeps the picture without a caption": "Enter 保存 · Esc 保留图片，不加说明",
-  "Skip": "跳过",
   "“{{caption}}”": "“{{caption}}”",
   "TIMER PAUSED": "计时已暂停",
   "TIMER RESUMED": "计时已继续",
@@ -77,5 +71,7 @@
   "This playthrough": "本周目",
   "COUNTERS": "计数器",
   "This game has no counters yet. Add one in the counter box.": "这个游戏还没有计数器。请在计数器窗口中添加一个。",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "没有计数器带手柄图标。请在手柄要计数的计数器上点击该图标。"
+  "No counter has the controller icon. Click it on the counter the controller should count.": "没有计数器带手柄图标。请在手柄要计数的计数器上点击该图标。",
+  "SCREENSHOTS": "截图",
+  "No screenshots of this game yet.": "这个游戏还没有截图。"
 }

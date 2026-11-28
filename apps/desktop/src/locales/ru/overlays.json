@@ -62,12 +62,6 @@
   "SCREENSHOT SAVED": "СКРИНШОТ СОХРАНЁН",
   "NO SCREENSHOT": "СКРИНШОТ НЕ СДЕЛАН",
   "Screenshot": "Скриншот",
-  "SCREENSHOT": "СКРИНШОТ",
-  "Picture saved · {{time}}": "Снимок сохранён · {{time}}",
-  "Caption": "Подпись",
-  "What's happening in this picture?": "Что происходит на этом снимке?",
-  "Enter saves · Esc keeps the picture without a caption": "Enter — сохранить · Esc — оставить снимок без подписи",
-  "Skip": "Пропустить",
   "“{{caption}}”": "«{{caption}}»",
   "TIMER PAUSED": "ТАЙМЕР НА ПАУЗЕ",
   "TIMER RESUMED": "ТАЙМЕР ВОЗОБНОВЛЁН",
@@ -77,5 +71,7 @@
   "This playthrough": "Это прохождение",
   "COUNTERS": "СЧЁТЧИКИ",
   "This game has no counters yet. Add one in the counter box.": "У этой игры пока нет счётчиков. Добавьте его в окне счётчиков.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Ни у одного счётчика нет значка геймпада. Нажмите его у счётчика, который должен считать геймпад."
+  "No counter has the controller icon. Click it on the counter the controller should count.": "Ни у одного счётчика нет значка геймпада. Нажмите его у счётчика, который должен считать геймпад.",
+  "SCREENSHOTS": "СКРИНШОТЫ",
+  "No screenshots of this game yet.": "Скриншотов этой игры пока нет."
 }

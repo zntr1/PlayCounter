@@ -30,6 +30,8 @@ mod install_source;
 mod launch;
 mod library;
 mod live_timer;
+mod mouse_hotkeys;
+mod moved_drives;
 mod notification_overlay;
 mod play_activity;
 mod playstation_pad;
@@ -551,6 +553,7 @@ pub fn run() {
         .manage(emulator_launch::EmulatorLaunchGuard::default())
         .manage(notification_overlay::OverlayState::default())
         .manage(hotkeys::HotkeyState::default())
+        .manage(mouse_hotkeys::MouseHotkeys::default())
         .manage(quick_note::QuickNoteState::default())
         .manage(screenshot::commands::ScreenshotState::default())
         .manage(live_timer::LiveTimerState::default())
@@ -628,6 +631,7 @@ pub fn run() {
             main_window_parked,
             fullscreen::set_main_fullscreen,
             hotkeys::set_global_hotkey,
+            mouse_hotkeys::set_mouse_hotkey_games,
             install_uuid,
             adopt_install_uuid,
             date_format::system_date_pattern,
@@ -660,6 +664,7 @@ pub fn run() {
             close_game::close_game_processes,
             launch::reveal_executable,
             launch::verify_launch_paths,
+            moved_drives::find_moved_paths,
             library::library_detect_providers,
             library::library_list_accounts,
             library::library_scan,
@@ -727,10 +732,14 @@ pub fn run() {
             quick_note::quick_add_fit,
             quick_note::counter_box_action,
             quick_note::counter_box_update,
+            quick_note::quick_note_foreground_pid,
+            quick_note::screenshot_box_action,
+            quick_note::screenshot_box_update,
             screenshot::commands::screenshot_take,
             screenshot::commands::screenshot_list,
             screenshot::commands::screenshot_preview,
             screenshot::commands::screenshot_caption,
+            screenshot::commands::screenshot_markup,
             screenshot::commands::screenshot_open,
             screenshot::commands::screenshot_reveal,
             screenshot::commands::screenshot_delete,

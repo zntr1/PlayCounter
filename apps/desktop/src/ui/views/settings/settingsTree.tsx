@@ -205,12 +205,21 @@ const screenshotKey = hotkey(
     ),
   screenshotsUnsupported,
 );
-const screenshotCaptionKey = hotkey(
-  "screenshotCaptionHotkey",
-  () => t("Screenshot with caption"),
+const screenshotMarkUpKey = hotkey(
+  "screenshotMarkUpHotkey",
+  () => t("Screenshot and mark up"),
   () =>
     t(
-      "Takes the picture at once, then opens a small box over your game for a caption. Enter saves and takes you back to the game. Esc keeps the picture without one.",
+      "Takes the picture at once, then opens it over your game to mark it up. You can add a caption there too. Saving or Esc takes you back to the game.",
+    ),
+  screenshotsUnsupported,
+);
+const screenshotViewerKey = hotkey(
+  "screenshotViewerHotkey",
+  () => t("Show screenshots"),
+  () =>
+    t(
+      "Opens the newest picture of the game you're playing, right over the game. The arrows go to older ones, and you can mark them up there. Esc takes you back to the game.",
     ),
   screenshotsUnsupported,
 );
@@ -425,7 +434,7 @@ const GROUPS: SettingsGroupDef[] = [
       {
         id: "screenshots",
         title: () => t("Screenshots"),
-        nodes: [screenshotKey, screenshotCaptionKey],
+        nodes: [screenshotKey, screenshotMarkUpKey, screenshotViewerKey],
       },
     ],
   },
@@ -505,7 +514,8 @@ const GROUPS: SettingsGroupDef[] = [
             Row: ScreenshotFolderRow,
           },
           screenshotKey,
-          screenshotCaptionKey,
+          screenshotMarkUpKey,
+          screenshotViewerKey,
         ],
       },
     ],

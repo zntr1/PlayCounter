@@ -315,7 +315,81 @@ describe("hotkeys save as soon as you press them", () => {
     await press(key, { key: "n", code: "KeyN" });
     expect(mocks.saveHotkey).not.toHaveBeenCalled();
     expect(text()).toContain(
-      "Use Ctrl, Alt or Win / Cmd with a letter, number or navigation key, or use F1–F24.",
+      "Use Ctrl, Alt or Win / Cmd with a letter, a number, a navigation key or one of + - , . or press F1–F24, a Numpad key, Pause, Scroll Lock, Print Screen or a media key alone.",
+    );
+  });
+
+  // docs/mouse-hotkeys-plan.md.
+  const MOUSE_HINT =
+    "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.";
+  const mouseDown = (target: EventTarget, button: number) =>
+    act(() => {
+      target.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button }),
+      );
+    });
+
+  it("saves a mouse button pressed while the keys wait, wherever the pointer is", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Take a screenshot hotkey");
+    await click(key);
+    await mouseDown(document.body, 4);
+    expect(mocks.saveHotkey).toHaveBeenCalledWith("screenshotHotkey", "Mouse5");
+  });
+
+  it("says mouse buttons work too when a key doesn't", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Take a screenshot hotkey");
+    await click(key);
+    await press(key, { key: "n", code: "KeyN" });
+    expect(text()).toContain(MOUSE_HINT);
+  });
+
+  it("explains on a right click instead of saving it", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Take a screenshot hotkey");
+    await click(key);
+    await mouseDown(key, 2);
+    expect(mocks.saveHotkey).not.toHaveBeenCalled();
+    expect(text()).toContain(MOUSE_HINT);
+  });
+
+  it("keeps Quick add game on the keyboard: no game is in front for it", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Quick add game hotkey");
+    await click(key);
+    await mouseDown(key, 3);
+    expect(mocks.saveHotkey).not.toHaveBeenCalled();
+    expect(text()).not.toContain(MOUSE_HINT);
+  });
+
+  it("takes no mouse button on macOS", async () => {
+    mocks.platform.value = "macos";
+    await renderSettings("shortcuts");
+    // This row works on macOS; the screenshot rows don't.
+    const key = byLabel<HTMLButtonElement>("Bring PlayCounter to front hotkey");
+    await click(key);
+    await mouseDown(document.body, 3);
+    expect(mocks.saveHotkey).not.toHaveBeenCalled();
+    expect(text()).not.toContain(MOUSE_HINT);
+  });
+
+  it("saves Print Screen, which Windows only sends when the key goes up", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Take a screenshot hotkey");
+    await click(key);
+    await act(() => {
+      key.dispatchEvent(
+        new KeyboardEvent("keyup", {
+          bubbles: true,
+          key: "PrintScreen",
+          code: "PrintScreen",
+        }),
+      );
+    });
+    expect(mocks.saveHotkey).toHaveBeenCalledWith(
+      "screenshotHotkey",
+      "PrintScreen",
     );
   });
 
@@ -358,7 +432,8 @@ describe("hotkeys save as soon as you press them", () => {
       "counterUndoHotkey",
       "screenshotFolder",
       "screenshotHotkey",
-      "screenshotCaptionHotkey",
+      "screenshotMarkUpHotkey",
+      "screenshotViewerHotkey",
     ]);
   });
 
@@ -937,5 +1012,52 @@ describe("formats regardless of language", () => {
     expect(useAppStore.getState().settings.clockFormat ?? "auto").toBe("auto");
     expect(appLocale()).not.toContain("DE-u");
     expect(appLocale()).not.toContain("-u-hc");
+  });
+});
+
+describe("the controller skips what it can't finish", () => {
+  // A Windows folder or file window takes a mouse, and so do a guide and the
+  // Launcher accounts page (its sign-ins open launcher windows): the
+  // controller never selects the buttons that open them.
+  const skipped: [SettingsGroupId, string[]][] = [
+    ["shortcuts", ["Show me how"]],
+    ["play", ["Show me how", "Open folder"]],
+    ["launching", ["Show me how"]],
+    ["library", ["Show me how", "Add folder", "Manage accounts"]],
+    ["emulators", ["Show me how"]],
+    ["discovery", ["Show me how", "Folder"]],
+    [
+      "backup",
+      ["Show me how", "Export", "Import", "Choose folder", "Open folder"],
+    ],
+  ];
+
+  it.each(skipped)(
+    "leaves the %s page's %j to the mouse",
+    async (group, labels) => {
+      await renderSettings(group);
+      for (const label of labels) {
+        const button = buttonByText(label, container);
+        expect(button.closest("[data-controller-ignore]"), label).not.toBeNull();
+      }
+    },
+  );
+
+  it("leaves Import's Choose file to the mouse too", async () => {
+    await renderSettings("backup");
+    await click(buttonByText("Import", container));
+    const choose = buttonByText("Choose file");
+    expect(choose.closest("[data-controller-ignore]")).not.toBeNull();
+    expect(buttonByText("Cancel").closest("[data-controller-ignore]")).toBeNull();
+  });
+
+  it("still lets the controller remove a watched folder", async () => {
+    localStorage.setItem(
+      "playcounter.watchFolders",
+      JSON.stringify({ folders: ["D:/Games"], dismissed: [] }),
+    );
+    await renderSettings("library");
+    const remove = byLabel("Stop watching D:/Games");
+    expect(remove.closest("[data-controller-ignore]")).toBeNull();
   });
 });

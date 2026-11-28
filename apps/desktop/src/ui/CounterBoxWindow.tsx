@@ -18,7 +18,8 @@ import type {
   CounterBoxRow,
   CounterBoxState,
 } from "../counterBox";
-import { shortcutFromKey } from "../shortcutKeys";
+import { recordsOnKeyUp, shortcutFromKey } from "../shortcutKeys";
+import { useMouseShortcut } from "./useMouseShortcut";
 
 /* The counter box (docs/counters-plan.md): the running game's counters over
    the game. ↑↓ pick a counter, + and − count it, Esc goes back to the game.
@@ -93,6 +94,23 @@ export function CounterBoxWindow({
     if (row) onAction({ kind: "count", counterId: row.id, delta });
   };
 
+  function record(key: string | null) {
+    // A key nobody types may stand alone (shortcutKeys.ts).
+    if (key && recording) {
+      onAction({ kind: "key", counterId: recording, key });
+      setRecording(null);
+    }
+  }
+  // Or a mouse button (docs/mouse-hotkeys-plan.md).
+  useMouseShortcut(recording !== null, record);
+
+  function onKeyUp(event: React.KeyboardEvent) {
+    if (event.target instanceof HTMLInputElement) return;
+    if (!recording || !recordsOnKeyUp(event)) return;
+    event.preventDefault();
+    record(shortcutFromKey(event.nativeEvent));
+  }
+
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.target instanceof HTMLInputElement) return;
     if (recording) {
@@ -101,12 +119,7 @@ export function CounterBoxWindow({
         setRecording(null);
         return;
       }
-      // A counter's key may be a Numpad key alone (shortcutKeys.ts).
-      const key = shortcutFromKey(event.nativeEvent, { plain: true });
-      if (key) {
-        onAction({ kind: "key", counterId: recording, key });
-        setRecording(null);
-      }
+      record(shortcutFromKey(event.nativeEvent));
       return;
     }
     if (event.key === "Escape") {
@@ -155,6 +168,7 @@ export function CounterBoxWindow({
       ref={rootRef}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
       className="w-full p-1 outline-none"
     >
       <div className="quick-note-card quick-add-card">

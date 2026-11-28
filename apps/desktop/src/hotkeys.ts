@@ -8,8 +8,10 @@ import { cycleLiveTimer } from "./liveTimer";
 import { openQuickNoteForCurrentSession } from "./quickNote";
 import { openQuickAdd } from "./quickAdd";
 import { takeScreenshot } from "./screenshots";
+import { openScreenshotBox, openToMarkUp } from "./screenshotBox";
 import { togglePauseFromHotkey } from "./tracker";
 import { useAppStore } from "./store";
+import type { Settings } from "@playcounter/shared";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
 
@@ -22,7 +24,8 @@ export type HotkeySetting =
   | "liveTimerHotkey"
   | "pauseTimerHotkey"
   | "screenshotHotkey"
-  | "screenshotCaptionHotkey"
+  | "screenshotViewerHotkey"
+  | "screenshotMarkUpHotkey"
   | "quickAddHotkey"
   | "counterUndoHotkey"
   | "counterBoxHotkey";
@@ -33,7 +36,8 @@ const actions: Record<HotkeySetting, string> = {
   liveTimerHotkey: "live-timer",
   pauseTimerHotkey: "pause-timer",
   screenshotHotkey: "screenshot",
-  screenshotCaptionHotkey: "screenshot-caption",
+  screenshotViewerHotkey: "screenshot-viewer",
+  screenshotMarkUpHotkey: "screenshot-markup",
   quickAddHotkey: "quick-add",
   counterUndoHotkey: "counter-undo",
   counterBoxHotkey: "counter-box",
@@ -49,7 +53,9 @@ const listened: Partial<Record<HotkeySetting, () => void>> = {
   // With nothing running, the session popup says so.
   pauseTimerHotkey: () => togglePauseFromHotkey(),
   screenshotHotkey: () => void takeScreenshot(),
-  screenshotCaptionHotkey: () => void takeScreenshot({ caption: true }),
+  // With nothing running, the session popup says so.
+  screenshotViewerHotkey: () => void openScreenshotBox(),
+  screenshotMarkUpHotkey: () => void takeScreenshot({ markUp: openToMarkUp }),
   // A game doesn't have to be running.
   quickAddHotkey: () => openQuickAdd(),
   // With nothing running, the session popup says so.
@@ -62,11 +68,29 @@ const hotkeyEvents: Partial<Record<HotkeySetting, string>> = {
   liveTimerHotkey: "playcounter:live-timer-hotkey",
   pauseTimerHotkey: "playcounter:pause-timer-hotkey",
   screenshotHotkey: "playcounter:screenshot-hotkey",
-  screenshotCaptionHotkey: "playcounter:screenshot-caption-hotkey",
+  screenshotViewerHotkey: "playcounter:screenshot-viewer-hotkey",
+  screenshotMarkUpHotkey: "playcounter:screenshot-markup-hotkey",
   quickAddHotkey: "playcounter:quick-add-hotkey",
   counterUndoHotkey: "playcounter:counter-undo-hotkey",
   counterBoxHotkey: "playcounter:counter-box-hotkey",
 };
+/** "Screenshot with caption" is gone (docs/session-screenshots-plan.md): a
+ *  key saved for it goes to "Screenshot and mark up", which has the caption
+ *  field, unless that one has a key of its own. */
+export function moveCaptionHotkey<T extends object>(
+  saved: T | undefined,
+): Partial<Settings> {
+  if (!saved || !("screenshotCaptionHotkey" in saved)) return saved ?? {};
+  const { screenshotCaptionHotkey: captionKey, ...rest } = saved as T & {
+    screenshotCaptionHotkey?: unknown;
+  } & Partial<Settings>;
+  return typeof captionKey === "string" &&
+    captionKey &&
+    !rest.screenshotMarkUpHotkey
+    ? { ...rest, screenshotMarkUpHotkey: captionKey }
+    : rest;
+}
+
 export const useHotkeyStatus = create<{
   errors: Partial<Record<HotkeySetting, string>>;
 }>(() => ({ errors: {} }));
@@ -181,6 +205,27 @@ export function disposeHotkeys() {
   });
 }
 
-export { shortcutFromKey } from "./shortcutKeys";
+export {
+  recordsOnKeyUp,
+  shortcutFromKey,
+  shortcutFromMouse,
+} from "./shortcutKeys";
+
+let mouseGames: string | null = null;
+
+/** The running games' processes, after each scan: a mouse button acts only
+ *  while one of their windows is in front (mouse_hotkeys.rs). Sent only when
+ *  they change. */
+export function setMouseHotkeyGames(pids: number[]) {
+  const sorted = [...new Set(pids)].sort((left, right) => left - right);
+  const key = sorted.join(",");
+  if (key === mouseGames) return;
+  mouseGames = key;
+  invoke("set_mouse_hotkey_games", { pids: sorted }).catch((error) => {
+    // The next scan tries again.
+    mouseGames = null;
+    console.warn("Mouse hotkey games could not be set", error);
+  });
+}
 
 export { formatHotkey } from "./hotkeyFormat";

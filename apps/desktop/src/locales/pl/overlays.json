@@ -62,12 +62,6 @@
   "SCREENSHOT SAVED": "ZAPISANO ZRZUT EKRANU",
   "NO SCREENSHOT": "BRAK ZRZUTU EKRANU",
   "Screenshot": "Zrzut ekranu",
-  "SCREENSHOT": "ZRZUT EKRANU",
-  "Picture saved · {{time}}": "Obraz zapisany · {{time}}",
-  "Caption": "Podpis",
-  "What's happening in this picture?": "Co dzieje się na tym obrazie?",
-  "Enter saves · Esc keeps the picture without a caption": "Enter zapisuje · Esc zachowuje obraz bez podpisu",
-  "Skip": "Pomiń",
   "“{{caption}}”": "„{{caption}}”",
   "TIMER PAUSED": "STOPER WSTRZYMANY",
   "TIMER RESUMED": "STOPER WZNOWIONY",
@@ -77,5 +71,7 @@
   "This playthrough": "To przejście",
   "COUNTERS": "LICZNIKI",
   "This game has no counters yet. Add one in the counter box.": "Ta gra nie ma jeszcze liczników. Dodaj jeden w okienku liczników.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Żaden licznik nie ma ikony kontrolera. Kliknij ją przy liczniku, który kontroler ma liczyć."
+  "No counter has the controller icon. Click it on the counter the controller should count.": "Żaden licznik nie ma ikony kontrolera. Kliknij ją przy liczniku, który kontroler ma liczyć.",
+  "SCREENSHOTS": "ZRZUTY EKRANU",
+  "No screenshots of this game yet.": "Nie ma jeszcze zrzutów ekranu z tej gry."
 }

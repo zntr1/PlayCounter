@@ -2,6 +2,7 @@ import { Check, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatHotkeyParts } from "../../../hotkeyFormat";
 import {
+  recordsOnKeyUp,
   saveHotkey,
   shortcutFromKey,
   useHotkeyStatus,
@@ -12,6 +13,7 @@ import { currentPlatform } from "../../../platform";
 import { useAppStore } from "../../../store";
 import { cn } from "../../cn";
 import { IconButton } from "../../primitives";
+import { useMouseShortcut } from "../../useMouseShortcut";
 import { SettingsRow, type SettingsRowProps } from "./SettingsKit";
 
 const t = getT("settings");
@@ -68,6 +70,15 @@ function HotkeyKeys({
   const [saving, setSaving] = useState(false);
   const [hint, setHint] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  // A mouse button acts only while a running game is in front
+  // (docs/mouse-hotkeys-plan.md); Quick add is for games PlayCounter doesn't
+  // track, so no tracked game is in front for it.
+  const mouseAllowed =
+    setting !== "quickAddHotkey" && currentPlatform() !== "macos";
+  useMouseShortcut(recording, (shortcut) => {
+    if (shortcut && mouseAllowed) void apply(shortcut);
+    else setHint(true);
+  });
 
   useEffect(() => {
     if (!justSaved) return;
@@ -87,6 +98,12 @@ function HotkeyKeys({
     } finally {
       setSaving(false);
     }
+  }
+
+  function record(event: React.KeyboardEvent) {
+    const shortcut = shortcutFromKey(event.nativeEvent);
+    if (shortcut) void apply(shortcut);
+    else if (!event.repeat) setHint(true);
   }
 
   const keys = formatHotkeyParts(saved);
@@ -133,9 +150,12 @@ function HotkeyKeys({
               return;
             }
             if (MODIFIER_KEYS.has(event.key)) return;
-            const shortcut = shortcutFromKey(event);
-            if (shortcut) void apply(shortcut);
-            else if (!event.repeat) setHint(true);
+            record(event);
+          }}
+          onKeyUp={(event) => {
+            if (!recording || !recordsOnKeyUp(event)) return;
+            event.preventDefault();
+            record(event);
           }}
           className={cn(
             "inline-flex h-9 min-w-[11.5rem] items-center gap-1 rounded-lg border bg-bg/55 px-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50",
@@ -189,8 +209,16 @@ function HotkeyKeys({
       {hint ? (
         <p className="max-w-[20rem] text-right text-xs text-warning">
           {t(
-            "Use Ctrl, Alt or Win / Cmd with a letter, number or navigation key, or use F1–F24.",
+            "Use Ctrl, Alt or Win / Cmd with a letter, a number, a navigation key or one of + - , . or press F1–F24, a Numpad key, Pause, Scroll Lock, Print Screen or a media key alone.",
           )}
+          {mouseAllowed ? (
+            <>
+              {" "}
+              {t(
+                "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.",
+              )}
+            </>
+          ) : null}
         </p>
       ) : null}
       {error ? (

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -13,6 +13,12 @@ import { SessionScreenshots } from "./SessionScreenshots";
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
   convertFileSrc: (path: string) => `asset://${path}`,
+}));
+// happy-dom can't load asset:// files: every picture would fail.
+vi.mock("./ArtImage", () => ({
+  ArtImage: ({ onError: _failed, ...props }: ComponentProps<"img">) => (
+    <img {...props} />
+  ),
 }));
 
 function file(name: string, caption: string | null): ScreenshotFile {
@@ -67,10 +73,49 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("shows a picture's new preview once it was marked up", async () => {
+  const [first, second] = useScreenshots.getState().files;
+  await act(() =>
+    useScreenshots.setState({
+      files: [
+        {
+          ...first,
+          modifiedMs: 9000,
+          pictureMs: 9000,
+          previewPath: "C:\\previews\\marked.jpg",
+        },
+        second,
+      ],
+    }),
+  );
+  const [tile] = [...container.querySelectorAll("li button img")];
+  expect(tile.getAttribute("src")).toBe("asset://C:\\previews\\marked.jpg");
+});
+
 it("marks pictures with a caption and shows the caption on hover", () => {
   const [captioned, plain] = [...container.querySelectorAll("li button")];
   expect(captioned.getAttribute("title")).toBe("Boss arena");
   expect(captioned.querySelector("[data-caption-mark]")).not.toBeNull();
   expect(plain.hasAttribute("title")).toBe(false);
   expect(plain.querySelector("[data-caption-mark]")).toBeNull();
+});
+
+it("keeps a small picture as it is when only its caption changes", async () => {
+  const [first, second] = useScreenshots.getState().files;
+  const before = container.querySelector("li button img");
+  await act(() =>
+    useScreenshots.setState({
+      files: [
+        {
+          ...first,
+          caption: "Boss arena, again",
+          modifiedMs: 7000,
+          previewPath: "C:\\previews\\renamed.jpg",
+        },
+        second,
+      ],
+    }),
+  );
+  // The same element: nothing loads again or shimmers.
+  expect(container.querySelector("li button img")).toBe(before);
 });

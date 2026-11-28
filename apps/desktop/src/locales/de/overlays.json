@@ -62,12 +62,6 @@
   "SCREENSHOT SAVED": "SCREENSHOT GESPEICHERT",
   "NO SCREENSHOT": "KEIN SCREENSHOT",
   "Screenshot": "Screenshot",
-  "SCREENSHOT": "SCREENSHOT",
-  "Picture saved · {{time}}": "Bild gespeichert · {{time}}",
-  "Caption": "Bildunterschrift",
-  "What's happening in this picture?": "Was passiert auf diesem Bild?",
-  "Enter saves · Esc keeps the picture without a caption": "Enter speichert · Esc behält das Bild ohne Bildunterschrift",
-  "Skip": "Überspringen",
   "“{{caption}}”": "„{{caption}}“",
   "TIMER PAUSED": "TIMER PAUSIERT",
   "TIMER RESUMED": "TIMER LÄUFT WEITER",
@@ -77,5 +71,7 @@
   "This playthrough": "Dieser Durchgang",
   "COUNTERS": "ZÄHLER",
   "This game has no counters yet. Add one in the counter box.": "Dieses Spiel hat noch keine Zähler. Füg einen in der Zählerbox hinzu.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Kein Zähler hat das Controller-Symbol. Klick es bei dem Zähler an, den der Controller zählen soll."
+  "No counter has the controller icon. Click it on the counter the controller should count.": "Kein Zähler hat das Controller-Symbol. Klick es bei dem Zähler an, den der Controller zählen soll.",
+  "SCREENSHOTS": "SCREENSHOTS",
+  "No screenshots of this game yet.": "Von diesem Spiel gibt es noch keine Screenshots."
 }

@@ -29,8 +29,12 @@ export async function resetSettings() {
   await saveHotkey("pauseTimerHotkey", defaults.pauseTimerHotkey ?? null);
   await saveHotkey("screenshotHotkey", defaults.screenshotHotkey ?? null);
   await saveHotkey(
-    "screenshotCaptionHotkey",
-    defaults.screenshotCaptionHotkey ?? null,
+    "screenshotViewerHotkey",
+    defaults.screenshotViewerHotkey ?? null,
+  );
+  await saveHotkey(
+    "screenshotMarkUpHotkey",
+    defaults.screenshotMarkUpHotkey ?? null,
   );
   await saveHotkey("quickAddHotkey", defaults.quickAddHotkey ?? null);
   await saveHotkey("counterUndoHotkey", defaults.counterUndoHotkey ?? null);

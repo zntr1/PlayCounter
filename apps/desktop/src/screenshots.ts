@@ -1,16 +1,22 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Session } from "@playcounter/shared";
+import { useMemo } from "react";
 import { create } from "zustand";
 import {
   showCurrentSessionOverlay,
   showScreenshotOverlay,
 } from "./desktopOverlayBridge";
+import { appLocale, getT } from "./i18n";
 import { screenshotBlackNotification } from "./notifications";
 import { coverOverride } from "./pickedCovers";
 import { isSampleShot, useSampleScreenshots } from "./screenshotSample";
-import { openScreenshotCaptionBox } from "./quickNote";
-import { useAppStore, type ActiveSession } from "./store";
+import {
+  resolvedCanonicalGameKey,
+  useAppStore,
+  type ActiveSession,
+} from "./store";
+
+const t = getT("history");
 
 /* Screenshots (docs/memory-book-plan.md). The screenshot key saves a picture
    of the game to Pictures\PlayCounter\<Game>\. That folder is the whole list:
@@ -31,12 +37,14 @@ export type ScreenshotFile = {
   caption: string | null;
 };
 
-/** Sent by Rust when the caption box closes, with or without a caption. */
-export const SCREENSHOT_CAPTION_CLOSE_EVENT =
-  "playcounter:screenshot-caption-close";
-
-/** With the moment it was taken: the time in its name, else the file's. */
-export type Screenshot = ScreenshotFile & { takenAtMs: number };
+/** With the moment it was taken: the time in its name, else the file's.
+ *  `pictureMs` is the file's time when its picture last changed (marked up).
+ *  A caption changes the file, not the picture: the picture keeps its
+ *  address (`pictureSource`), so nothing shown loads again and flickers. */
+export type Screenshot = ScreenshotFile & {
+  takenAtMs: number;
+  pictureMs?: number;
+};
 
 /** What the screenshot key's Rust side answers. */
 type TakeResult =
@@ -85,7 +93,13 @@ export function toScreenshot(file: ScreenshotFile): Screenshot {
   return {
     ...file,
     takenAtMs: screenshotTimeFromName(file.name) ?? file.modifiedMs,
+    pictureMs: file.modifiedMs,
   };
+}
+
+/** The picture as listed now, for keeping what didn't change. */
+function listed(path: string) {
+  return useScreenshots.getState().files.find((entry) => entry.path === path);
 }
 
 function sessionSpan(session: SessionLike, nowMs: number) {
@@ -166,12 +180,12 @@ let memo: {
 } | null = null;
 const NONE: Screenshot[] = [];
 
-/** The pictures of one session, oldest first. */
-export function useSessionScreenshots(sessionId: number): Screenshot[] {
-  const files = useScreenshots((state) => state.files);
-  const recent = useAppStore((state) => state.recentSessions);
-  const active = useAppStore((state) => state.activeSessions);
-  if (!files.length) return NONE;
+/** Every session's pictures, worked out once per change of the lists. */
+function sessionPictures(
+  files: Screenshot[],
+  recent: Session[],
+  active: ActiveSession[],
+) {
   if (
     !memo ||
     memo.files !== files ||
@@ -185,18 +199,142 @@ export function useSessionScreenshots(sessionId: number): Screenshot[] {
       map: screenshotsBySession(files, [...recent, ...active], Date.now()),
     };
   }
-  return memo.map.get(sessionId) ?? NONE;
+  return memo.map;
+}
+
+/** The pictures of one session, oldest first. */
+export function useSessionScreenshots(sessionId: number): Screenshot[] {
+  const files = useScreenshots((state) => state.files);
+  const recent = useAppStore((state) => state.recentSessions);
+  const active = useAppStore((state) => state.activeSessions);
+  if (!files.length) return NONE;
+  return sessionPictures(files, recent, active).get(sessionId) ?? NONE;
+}
+
+/** One of a game's own pictures, with the session it was taken in when that
+ *  session is still kept. */
+export type GameScreenshot = {
+  shot: Screenshot;
+  session?: Session | ActiveSession;
+};
+
+const NO_GAME_SHOTS: GameScreenshot[] = [];
+
+/** A game's own pictures, newest first (Game Details): those taken in its
+ *  sessions, plus those in its own folder that no kept session claims, such
+ *  as one from a session that has aged out of the list. `gameKey` is the
+ *  game's historyGameKey. */
+export function useGameScreenshots(
+  gameKey: string | null,
+  gameName: string,
+): GameScreenshot[] {
+  const files = useScreenshots((state) => state.files);
+  const recent = useAppStore((state) => state.recentSessions);
+  const active = useAppStore((state) => state.activeSessions);
+  return useMemo(
+    () => gameScreenshotList(files, recent, active, gameKey, gameName),
+    [files, recent, active, gameKey, gameName],
+  );
+}
+
+/** useGameScreenshots' list, from the lists given. */
+export function gameScreenshotList(
+  files: Screenshot[],
+  recent: Session[],
+  active: ActiveSession[],
+  gameKey: string | null,
+  gameName: string,
+): GameScreenshot[] {
+  if (!files.length) return NO_GAME_SHOTS;
+  const bySession = sessionPictures(files, recent, active);
+  const result: GameScreenshot[] = [];
+  if (gameKey)
+    for (const session of [...recent, ...active]) {
+      if (resolvedCanonicalGameKey(session) !== gameKey) continue;
+      for (const shot of bySession.get(session.id) ?? [])
+        result.push({ shot, session });
+    }
+  const claimed = new Set(
+    [...bySession.values()].flat().map((shot) => shot.path),
+  );
+  const folder = simplified(gameName);
+  if (folder)
+    for (const shot of files)
+      if (!claimed.has(shot.path) && simplified(shot.folder) === folder)
+        result.push({ shot });
+  if (!result.length) return NO_GAME_SHOTS;
+  return result.sort(
+    (left, right) => right.shot.takenAtMs - left.shot.takenAtMs,
+  );
+}
+
+/** Where a picture sits in the viewer's row (docs/session-screenshots-plan.md):
+ *  under its session's day, the running session's under "This session". */
+export type PictureGroup = { key: string; label: string; current: boolean };
+
+function localDay(ms: number) {
+  const date = new Date(ms);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "Sat 23 Nov", with the year when it isn't this year's. */
+function dayLabel(ms: number, nowMs: number) {
+  const thisYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
+  return new Date(ms).toLocaleDateString(appLocale(), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(thisYear ? {} : { year: "numeric" }),
+  });
+}
+
+/** All of a game's own pictures, oldest first, each with its group: the
+ *  viewer's list from Now Playing and the screenshot box's. */
+export function gamePictures(gameKey: string | null, gameName: string) {
+  const { files } = useScreenshots.getState();
+  const { recentSessions, activeSessions } = useAppStore.getState();
+  const running = new Set(activeSessions.map((session) => session.id));
+  const nowMs = Date.now();
+  const list = [
+    ...gameScreenshotList(
+      files,
+      recentSessions,
+      activeSessions,
+      gameKey,
+      gameName,
+    ),
+  ].reverse();
+  const groups = new Map<string, PictureGroup>();
+  for (const { shot, session } of list) {
+    if (session && running.has(session.id))
+      groups.set(shot.path, {
+        key: `session:${session.id}`,
+        label: t("This session"),
+        current: true,
+      });
+    else if (session) {
+      const startMs = Date.parse(session.startedAt);
+      groups.set(shot.path, {
+        key: `session:${session.id}`,
+        label: dayLabel(startMs, nowMs),
+        current: false,
+      });
+    } else
+      groups.set(shot.path, {
+        key: `day:${localDay(shot.takenAtMs)}`,
+        label: dayLabel(shot.takenAtMs, nowMs),
+        current: false,
+      });
+  }
+  return { shots: list.map(({ shot }) => shot), groups };
 }
 
 let pidsOf: ((session: ActiveSession) => number[]) | null = null;
-let lifecycle: { disposed: boolean; unlisten?: UnlistenFn } | null = null;
-
-type PopupGame = { gameName?: string; coverUrl?: string };
-/** Pictures whose caption box is open, with the game for the popup after. */
-const captionBoxes = new Map<string, PopupGame>();
+let lifecycle: { disposed: boolean } | null = null;
 
 /** A game on this PC. Console and hand-timed sessions have no window here. */
-function onThisPc(session: ActiveSession) {
+export function onThisPc(session: ActiveSession) {
   return !session.recoveredFromCheckpoint && !session.timer && !session.console;
 }
 
@@ -206,54 +344,14 @@ export function initializeScreenshots(
 ) {
   pidsOf = pids;
   if (lifecycle) return;
-  const state: { disposed: boolean; unlisten?: UnlistenFn } = {
-    disposed: false,
-  };
-  lifecycle = state;
+  lifecycle = { disposed: false };
   void loadScreenshots();
-  void listen<{ path: string; caption: string | null }>(
-    SCREENSHOT_CAPTION_CLOSE_EVENT,
-    ({ payload }) => {
-      if (!state.disposed) void captionBoxClosed(payload.path, payload.caption);
-    },
-  )
-    .then((unlisten) => {
-      if (state.disposed) unlisten();
-      else state.unlisten = unlisten;
-    })
-    .catch((error) => console.error("caption listener failed", error));
 }
 
 export function disposeScreenshots() {
-  if (lifecycle) {
-    lifecycle.disposed = true;
-    lifecycle.unlisten?.();
-  }
+  if (lifecycle) lifecycle.disposed = true;
   lifecycle = null;
   pidsOf = null;
-  captionBoxes.clear();
-}
-
-/** The caption box closed: save what was written, then show the popup the
- *  picture would have had at once. */
-async function captionBoxClosed(path: string, caption: string | null) {
-  const game = captionBoxes.get(path) ?? {};
-  captionBoxes.delete(path);
-  if (caption?.trim()) {
-    try {
-      const shot = await setScreenshotCaption(path, caption);
-      showScreenshotOverlay({
-        outcome: "saved",
-        ...game,
-        caption: shot.caption ?? undefined,
-      });
-      return;
-    } catch (error) {
-      // The picture is saved anyway; the popup just has no caption.
-      console.error("screenshot caption failed", error);
-    }
-  }
-  showScreenshotOverlay({ outcome: "saved", ...game });
 }
 
 /** Writes the caption into the picture (null removes it) and updates the
@@ -268,8 +366,10 @@ export async function setScreenshotCaption(
       .getState()
       .shots.find((entry) => entry.path === path)!;
     const sample = { ...current, caption: caption?.trim() || null };
-    const swapSample = (shots: Screenshot[]) =>
-      shots.map((entry) => (entry.path === path ? sample : entry));
+    const swapSample = <T extends ViewerPicture>(shots: T[]) =>
+      shots.map((entry) =>
+        !isWebPicture(entry) && entry.path === path ? sample : entry,
+      );
     useSampleScreenshots.setState((state) => ({
       shots: swapSample(state.shots),
     }));
@@ -282,9 +382,21 @@ export async function setScreenshotCaption(
     path,
     caption,
   });
-  const shot = toScreenshot({ ...file, path });
-  const swap = (shots: Screenshot[]) =>
-    shots.map((entry) => (entry.path === path ? shot : entry));
+  const before = listed(path);
+  // The file's time moved, not the picture or the moment it was taken.
+  const shot: Screenshot = {
+    ...toScreenshot({ ...file, path }),
+    ...(before
+      ? {
+          takenAtMs: before.takenAtMs,
+          pictureMs: before.pictureMs ?? before.modifiedMs,
+        }
+      : {}),
+  };
+  const swap = <T extends ViewerPicture>(shots: T[]) =>
+    shots.map((entry) =>
+      !isWebPicture(entry) && entry.path === path ? shot : entry,
+    );
   useScreenshots.setState((current) => ({ files: swap(current.files) }));
   useScreenshotViewer.setState((current) => ({ shots: swap(current.shots) }));
   return shot;
@@ -304,9 +416,14 @@ export async function loadScreenshots() {
 }
 
 /** The screenshot key: a picture of the game in front, or of the game
- *  started last, added to its running session. With `caption`, the caption
- *  box opens over the game first and the popup comes when it closes. */
-export async function takeScreenshot({ caption = false } = {}) {
+ *  started last, added to its running session. With `markUp` ("Screenshot
+ *  and mark up"), the picture opens over the game to mark it up, caption
+ *  field included (screenshotBox.ts); it answers whether it opened. */
+export async function takeScreenshot({
+  markUp,
+}: {
+  markUp?: (path: string) => Promise<boolean>;
+} = {}) {
   const state = useAppStore.getState();
   const sessions = state.activeSessions
     .filter(onThisPc)
@@ -349,17 +466,12 @@ export async function takeScreenshot({ caption = false } = {}) {
           shot,
         ],
       }));
-      if (caption) {
-        captionBoxes.set(shot.path, game(session));
-        const opened = await openScreenshotCaptionBox(shot, {
-          sessionId: session.id,
-          ...game(session),
-        }).catch((error) => {
-          console.error("caption box failed", error);
+      if (markUp) {
+        const opened = await markUp(shot.path).catch((error) => {
+          console.error("mark up box failed", error);
           return false;
         });
         if (opened) return;
-        captionBoxes.delete(shot.path);
       }
       showScreenshotOverlay({ outcome: "saved", ...game(session) });
       return;
@@ -384,9 +496,54 @@ export async function takeScreenshot({ caption = false } = {}) {
   }
 }
 
-/** An address the window can show a picture file from. */
-export function screenshotSource(path: string) {
-  return isSampleShot(path) ? path : convertFileSrc(path);
+/** An address the window can show a picture file from. `version` (the
+ *  file's modifiedMs) gives a picture that changed in place, such as a marked
+ *  up one, a new address, so the window doesn't show its old copy. The asset
+ *  protocol ignores the query. */
+export function screenshotSource(path: string, version?: number) {
+  if (isSampleShot(path)) return path;
+  const source = convertFileSrc(path);
+  return version ? `${source}?v=${version}` : source;
+}
+
+/** The picture's address: new when the picture changed, not when only its
+ *  caption did. */
+export function pictureSource(shot: Screenshot) {
+  return screenshotSource(shot.path, shot.pictureMs ?? shot.modifiedMs);
+}
+
+/** Only the player's own pictures can be marked up, and only JPEGs: that's
+ *  what the screenshot key saves. Not IGDB's, not the guide's sample, not a
+ *  PNG or WebP put into the folder by hand. */
+export function canMarkUp(picture: ViewerPicture) {
+  return (
+    !isWebPicture(picture) &&
+    !isSampleShot(picture.path) &&
+    /\.jpe?g$/i.test(picture.path)
+  );
+}
+
+/** Draws the marks (a see-through PNG as big as the picture) into the picture
+ *  for good; the picture without them goes to the Recycle Bin. Updates the
+ *  list and the viewer. */
+export async function markUpScreenshot(path: string, marks: Uint8Array) {
+  const file = await invoke<ScreenshotFile>("screenshot_markup", {
+    path,
+    marks: Array.from(marks),
+  });
+  const before = listed(path);
+  // A new picture (new address), taken at the same moment.
+  const shot: Screenshot = {
+    ...toScreenshot({ ...file, path }),
+    ...(before ? { takenAtMs: before.takenAtMs } : {}),
+  };
+  const swap = <T extends ViewerPicture>(shots: T[]) =>
+    shots.map((entry) =>
+      !isWebPicture(entry) && entry.path === path ? shot : entry,
+    );
+  useScreenshots.setState((current) => ({ files: swap(current.files) }));
+  useScreenshotViewer.setState((current) => ({ shots: swap(current.shots) }));
+  return shot;
 }
 
 /** The preview of a picture that has none yet, made now. Null on failure. */
@@ -431,26 +588,47 @@ export function openScreenshotsFolder() {
   return invoke("screenshot_open_folder");
 }
 
+/** A picture from the web, such as IGDB's screenshots of a game, shown in
+ *  the viewer next to the player's own. It has no file: no caption, folder
+ *  or Recycle Bin. */
+export type WebPicture = { url: string };
+
+/** What the viewer pages through. */
+export type ViewerPicture = Screenshot | WebPicture;
+
+export function isWebPicture(picture: ViewerPicture): picture is WebPicture {
+  return "url" in picture;
+}
+
 /** The picture viewer: the pictures it pages through, the one shown, and the
  *  game's name for its title. */
 export const useScreenshotViewer = create<{
-  shots: Screenshot[];
+  shots: ViewerPicture[];
   index: number;
   title?: string;
+  /** Each picture's session by its path, when the row shows sessions. */
+  groups?: Map<string, PictureGroup>;
 }>(() => ({ shots: [], index: 0 }));
 
 export function openScreenshotViewer(
-  shots: Screenshot[],
+  shots: ViewerPicture[],
   index: number,
   title?: string,
+  groups?: Map<string, PictureGroup>,
 ) {
   useScreenshotViewer.setState({
     shots,
     index: Math.min(Math.max(0, index), shots.length - 1),
     title,
+    groups,
   });
 }
 
 export function closeScreenshotViewer() {
-  useScreenshotViewer.setState({ shots: [], index: 0, title: undefined });
+  useScreenshotViewer.setState({
+    shots: [],
+    index: 0,
+    title: undefined,
+    groups: undefined,
+  });
 }

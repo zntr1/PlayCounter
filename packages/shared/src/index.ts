@@ -501,6 +501,21 @@ export interface GameCoversResponse {
 }
 
 /**
+ * GET /api/games/cover-changes: the covers the server replaced after `since`,
+ * for every game it stores, oldest change first. The app remembers `next` and
+ * sends it as `since` the next time, so it reads every change once. Without
+ * `since` the answer has no covers, only where to start reading. A change is
+ * handed out once it is a few minutes old.
+ */
+export interface GameCoverChangesResponse {
+  covers: GameCover[];
+  /** Where this answer ends: the `since` of the next request. */
+  next: string;
+  /** More changes wait: ask again with `next`. */
+  more: boolean;
+}
+
+/**
  * Extended IGDB facts for one game, shown in the desktop's game details view.
  * Everything past `gameId`/`igdbId` is optional or an empty array: IGDB entries
  * are unevenly filled, and a community game may have no IGDB entry at all.
@@ -763,8 +778,11 @@ export interface Settings {
   /** Pauses or resumes the running game's clock. */
   pauseTimerHotkey?: string | null;
   screenshotHotkey?: string | null;
-  /** Takes the picture, then opens a box for its caption. */
-  screenshotCaptionHotkey?: string | null;
+  /** Opens the running game's pictures over the game
+   *  (docs/session-screenshots-plan.md). */
+  screenshotViewerHotkey?: string | null;
+  /** Takes the picture, then opens it over the game to mark it up. */
+  screenshotMarkUpHotkey?: string | null;
   quickAddHotkey?: string | null;
   /** Takes one off the counter counted last (docs/counters-plan.md). */
   counterUndoHotkey?: string | null;
@@ -784,7 +802,7 @@ export interface Settings {
   clockFormat?: ClockFormat;
   showDurationDays: boolean;
   /** My Games card density. Absent on older persisted settings. */
-  libraryCardSize?: "grid" | "large" | "list";
+  libraryCardSize?: "grid" | "large" | "covers" | "list";
   /** Custom grid columns. Null or absent uses the selected view's responsive default. */
   libraryGridColumns?: number | null;
   librarySortKey?:
@@ -811,6 +829,20 @@ export interface Settings {
   libraryShowTierBadges?: boolean;
   /** Warn on covers of games with no known .exe yet. Absent = enabled. */
   libraryShowTrackingWarnings?: boolean;
+  /** Covers view: its own badge choices, so Standard and Large cards keep
+   *  theirs. Absent = off: the Covers view shows only the cover until the
+   *  player turns a badge on there. */
+  libraryCoversShowOriginBadges?: boolean;
+  libraryCoversShowMatchBadges?: boolean;
+  libraryCoversShowStatusBadges?: boolean;
+  libraryCoversShowNoteBadges?: boolean;
+  libraryCoversShowTierBadges?: boolean;
+  /** Covers view: the other covers step back while one is pointed at.
+   *  Absent = off. */
+  libraryCoverSpotlight?: boolean;
+  /** Covers view: the space between covers in px, 8-128 (columns; rows get
+   *  a little more). Absent = 44. */
+  libraryCoverGap?: number;
   /** Request IGDB cover art one size up. Absent = off, the smaller default.
    *  Replaced by coverQuality; still read while coverQuality is absent. */
   libraryHighResCovers?: boolean;

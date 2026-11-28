@@ -7,12 +7,15 @@ import {
   formatHotkey,
   initializeHotkeys,
   saveHotkey,
+  setMouseHotkeyGames,
   shortcutFromKey,
+  shortcutFromMouse,
   useHotkeyStatus,
 } from "./hotkeys";
 import { showCurrentSessionOverlay } from "./desktopOverlayBridge";
 import { cycleLiveTimer } from "./liveTimer";
 import { openQuickNoteForCurrentSession } from "./quickNote";
+import { openScreenshotBox, openToMarkUp } from "./screenshotBox";
 import { openQuickAdd } from "./quickAdd";
 import { takeScreenshot } from "./screenshots";
 import { togglePauseFromHotkey } from "./tracker";
@@ -29,6 +32,10 @@ vi.mock("./quickNote", () => ({
 vi.mock("./quickAdd", () => ({ openQuickAdd: vi.fn() }));
 vi.mock("./liveTimer", () => ({ cycleLiveTimer: vi.fn() }));
 vi.mock("./screenshots", () => ({ takeScreenshot: vi.fn() }));
+vi.mock("./screenshotBox", () => ({
+  openScreenshotBox: vi.fn(),
+  openToMarkUp: vi.fn(),
+}));
 vi.mock("./tracker", () => ({ togglePauseFromHotkey: vi.fn() }));
 const invokeMock = vi.mocked(invoke);
 const listenMock = vi.mocked(listen);
@@ -52,7 +59,8 @@ beforeEach(() => {
       liveTimerHotkey: null,
       pauseTimerHotkey: null,
       screenshotHotkey: null,
-      screenshotCaptionHotkey: null,
+      screenshotViewerHotkey: null,
+      screenshotMarkUpHotkey: null,
       quickAddHotkey: null,
     },
   }));
@@ -74,7 +82,8 @@ describe("global hotkeys", () => {
         liveTimerHotkey: "Alt+F10",
         pauseTimerHotkey: "Alt+F6",
         screenshotHotkey: "Alt+F11",
-        screenshotCaptionHotkey: "Alt+F12",
+        screenshotViewerHotkey: "Alt+F5",
+        screenshotMarkUpHotkey: "Alt+F4",
         quickAddHotkey: "Alt+F7",
       },
     }));
@@ -87,7 +96,8 @@ describe("global hotkeys", () => {
       "playcounter:live-timer-hotkey",
       "playcounter:pause-timer-hotkey",
       "playcounter:screenshot-hotkey",
-      "playcounter:screenshot-caption-hotkey",
+      "playcounter:screenshot-viewer-hotkey",
+      "playcounter:screenshot-markup-hotkey",
       "playcounter:quick-add-hotkey",
       "playcounter:counter-undo-hotkey",
       "playcounter:counter-box-hotkey",
@@ -104,7 +114,11 @@ describe("global hotkeys", () => {
       ["set_global_hotkey", { action: "screenshot", shortcut: "Alt+F11" }],
       [
         "set_global_hotkey",
-        { action: "screenshot-caption", shortcut: "Alt+F12" },
+        { action: "screenshot-viewer", shortcut: "Alt+F5" },
+      ],
+      [
+        "set_global_hotkey",
+        { action: "screenshot-markup", shortcut: "Alt+F4" },
       ],
       ["set_global_hotkey", { action: "quick-add", shortcut: "Alt+F7" }],
       ["set_global_hotkey", { action: "counter-undo", shortcut: null }],
@@ -129,10 +143,14 @@ describe("global hotkeys", () => {
     listenMock.mock.calls[4][1]({ payload: null } as never);
     expect(takeScreenshot).toHaveBeenCalledOnce();
     expect(takeScreenshot).toHaveBeenLastCalledWith();
-    // The caption key takes the same picture, then asks for a caption.
+    // docs/session-screenshots-plan.md: the game's pictures, over the game.
     listenMock.mock.calls[5][1]({ payload: null } as never);
+    expect(openScreenshotBox).toHaveBeenCalledOnce();
+    expect(takeScreenshot).toHaveBeenCalledTimes(1);
+    // The same picture, then straight into mark up over the game.
+    listenMock.mock.calls[6][1]({ payload: null } as never);
     expect(takeScreenshot).toHaveBeenCalledTimes(2);
-    expect(takeScreenshot).toHaveBeenLastCalledWith({ caption: true });
+    expect(takeScreenshot).toHaveBeenLastCalledWith({ markUp: openToMarkUp });
   });
 
   it("opens the quick add box from its hotkey, with no game running", async () => {
@@ -210,7 +228,8 @@ describe("global hotkeys", () => {
       ["set_global_hotkey", { action: "live-timer", shortcut: null }],
       ["set_global_hotkey", { action: "pause-timer", shortcut: null }],
       ["set_global_hotkey", { action: "screenshot", shortcut: null }],
-      ["set_global_hotkey", { action: "screenshot-caption", shortcut: null }],
+      ["set_global_hotkey", { action: "screenshot-viewer", shortcut: null }],
+      ["set_global_hotkey", { action: "screenshot-markup", shortcut: null }],
       ["set_global_hotkey", { action: "quick-add", shortcut: null }],
       ["set_global_hotkey", { action: "counter-undo", shortcut: null }],
       ["set_global_hotkey", { action: "counter-box", shortcut: null }],
@@ -265,5 +284,229 @@ describe("shortcut recorder", () => {
     } finally {
       await i18next.changeLanguage("en");
     }
+  });
+
+  // Keys nobody types may stand alone: Numpad, Pause, Scroll Lock, Print
+  // Screen and the media keys.
+  it("takes a key nobody types alone", () => {
+    for (const code of [
+      "Numpad1",
+      "NumpadAdd",
+      "Pause",
+      "ScrollLock",
+      "PrintScreen",
+      "MediaPlayPause",
+      "MediaStop",
+      "MediaTrackNext",
+      "MediaTrackPrevious",
+      "AudioVolumeUp",
+      "AudioVolumeDown",
+      "AudioVolumeMute",
+    ])
+      expect(shortcutFromKey({ ...key, key: "", code }), code).toBe(code);
+    expect(
+      shortcutFromKey({ ...key, key: "", code: "Pause", altKey: true }),
+    ).toBe("Alt+Pause");
+  });
+
+  it("keeps letters, numbers and the space bar for typing unless Ctrl, Alt or Win is held", () => {
+    for (const [code, typed] of [
+      ["KeyN", "n"],
+      ["Digit1", "1"],
+      ["Space", " "],
+    ]) {
+      expect(shortcutFromKey({ ...key, code, key: typed }), code).toBeNull();
+      expect(
+        shortcutFromKey({ ...key, code, key: typed, shiftKey: true }),
+        code,
+      ).toBeNull();
+    }
+    // Numpad Enter is Enter to Windows.
+    expect(
+      shortcutFromKey({ ...key, code: "NumpadEnter", key: "Enter" }),
+    ).toBeNull();
+  });
+
+  it("takes + - , . with Ctrl, Alt or Win, on a German keyboard too", () => {
+    // German layout: - sits where US has /, + where US has ]. Windows gives
+    // them the same code as on a US keyboard.
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Slash",
+        key: "-",
+        keyCode: 189,
+        ctrlKey: true,
+      }),
+    ).toBe("Control+Minus");
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "BracketRight",
+        key: "+",
+        keyCode: 187,
+        altKey: true,
+      }),
+    ).toBe("Alt+Equal");
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Comma",
+        key: ";",
+        keyCode: 188,
+        ctrlKey: true,
+        shiftKey: true,
+      }),
+    ).toBe("Control+Shift+Comma");
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Period",
+        key: ".",
+        keyCode: 190,
+        metaKey: true,
+      }),
+    ).toBe("Super+Period");
+    // US layout.
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Minus",
+        key: "-",
+        keyCode: 189,
+        ctrlKey: true,
+      }),
+    ).toBe("Control+Minus");
+    // Alone they stay free for typing.
+    expect(
+      shortcutFromKey({ ...key, code: "Slash", key: "-", keyCode: 189 }),
+    ).toBeNull();
+  });
+
+  it("leaves out keys whose Windows code changes with the layout, so ß never binds the - key", () => {
+    // German ß sits where US has -, but Windows calls it VK_OEM_4, not VK_OEM_MINUS.
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Minus",
+        key: "ß",
+        keyCode: 219,
+        ctrlKey: true,
+      }),
+    ).toBeNull();
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "BracketLeft",
+        key: "ü",
+        keyCode: 186,
+        ctrlKey: true,
+      }),
+    ).toBeNull();
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "IntlBackslash",
+        key: "<",
+        keyCode: 226,
+        ctrlKey: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("does not take Ctrl+Pause, which Windows turns into Break", () => {
+    expect(
+      shortcutFromKey({
+        ...key,
+        code: "Pause",
+        key: "Cancel",
+        keyCode: 3,
+        ctrlKey: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("names the new keys in the app's language", async () => {
+    expect(formatHotkey("Control+Minus")).toBe("Ctrl+-");
+    expect(formatHotkey("Alt+Equal")).toBe("Alt++");
+    expect(formatHotkey("Control+Comma")).toBe("Ctrl+,");
+    expect(formatHotkey("Control+Period")).toBe("Ctrl+.");
+    expect(formatHotkey("ScrollLock")).toBe("Scroll Lock");
+    expect(formatHotkey("PrintScreen")).toBe("Print Screen");
+    expect(formatHotkey("MediaPlayPause")).toBe("Play/Pause");
+    expect(formatHotkey("AudioVolumeUp")).toBe("Volume up");
+    await i18next.changeLanguage("de");
+    try {
+      expect(formatHotkey("Pause")).toBe("Pause");
+      expect(formatHotkey("ScrollLock")).toBe("Rollen");
+      expect(formatHotkey("PrintScreen")).toBe("Druck");
+      expect(formatHotkey("AudioVolumeUp")).toBe("Lauter");
+    } finally {
+      await i18next.changeLanguage("en");
+    }
+  });
+});
+
+// docs/mouse-hotkeys-plan.md, "Which buttons" and "How it fits the app".
+describe("mouse buttons", () => {
+  const press = (button: number, mods: Partial<MouseEvent> = {}) => ({
+    button,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...mods,
+  });
+
+  it("takes the middle button, Mouse 4 and Mouse 5, alone or with Ctrl/Alt/Shift/Win", () => {
+    expect(shortcutFromMouse(press(1), "windows")).toBe("MouseMiddle");
+    expect(shortcutFromMouse(press(3), "windows")).toBe("Mouse4");
+    expect(shortcutFromMouse(press(4), "windows")).toBe("Mouse5");
+    expect(
+      shortcutFromMouse(press(3, { ctrlKey: true, shiftKey: true }), "windows"),
+    ).toBe("Control+Shift+Mouse4");
+    expect(
+      shortcutFromMouse(press(4, { altKey: true, metaKey: true }), "windows"),
+    ).toBe("Alt+Super+Mouse5");
+  });
+
+  it("never takes left or right, which shoot and aim", () => {
+    expect(shortcutFromMouse(press(0), "windows")).toBeNull();
+    expect(shortcutFromMouse(press(2, { ctrlKey: true }), "windows")).toBeNull();
+  });
+
+  it("takes no mouse button on macOS", () => {
+    expect(shortcutFromMouse(press(3), "macos")).toBeNull();
+  });
+
+  it("names mouse buttons in the app's language", async () => {
+    expect(formatHotkey("Mouse4")).toBe("Mouse 4");
+    expect(formatHotkey("Control+MouseMiddle")).toBe("Ctrl+Middle mouse button");
+    await i18next.changeLanguage("de");
+    try {
+      expect(formatHotkey("Mouse5")).toBe("Maus 5");
+      expect(formatHotkey("Shift+MouseMiddle")).toBe(
+        "Umschalt+Mittlere Maustaste",
+      );
+    } finally {
+      await i18next.changeLanguage("en");
+    }
+  });
+
+  it("tells Rust which processes are running games, only when that changes", async () => {
+    const sent = () =>
+      invokeMock.mock.calls.filter(
+        ([command]) => command === "set_mouse_hotkey_games",
+      );
+    setMouseHotkeyGames([42, 7]);
+    setMouseHotkeyGames([7, 42]);
+    await flush();
+    expect(sent()).toEqual([["set_mouse_hotkey_games", { pids: [7, 42] }]]);
+    setMouseHotkeyGames([]);
+    await flush();
+    expect(sent()).toEqual([
+      ["set_mouse_hotkey_games", { pids: [7, 42] }],
+      ["set_mouse_hotkey_games", { pids: [] }],
+    ]);
   });
 });
