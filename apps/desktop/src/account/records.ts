@@ -306,6 +306,24 @@ function without(entry: Entry, fields: string[] | undefined) {
   return copy;
 }
 
+/**
+ * An entry of the account as a PC takes it: without the parts only a PC
+ * knows. A PC never sends them, but whoever holds a sign-in of the account
+ * can put anything into a record, so they are dropped on the way in too. A
+ * path that came from the account would be asked for its icon and could
+ * become a file to start.
+ */
+const fromAccount = (content: Entry, local: string[] | undefined) =>
+  without(content, local);
+
+/** What a PC never takes from the account: an app marked as ignored (that
+ *  is each PC's own decision) and art that is a file (it is on the PC that
+ *  made it, if anywhere). */
+const notForThisPc = (field: string, content: unknown) =>
+  (field === "exeCache" && isEntry(content) && isIgnored(content)) ||
+  ((field === "customCoverArt" || field === "customHeroArt") &&
+    isFileOnThisPc(content));
+
 function only(entry: Entry, fields: string[] | undefined) {
   const picked: Entry = {};
   for (const field of fields ?? []) {
@@ -503,7 +521,10 @@ export function savedFromRecords(
   }
 
   for (const [field, list] of Object.entries(ENTRY_LISTS)) {
-    const fromAccount = new Map(byKind.get(list.kind));
+    const inAccount = new Map(byKind.get(list.kind));
+    for (const [key, content] of inAccount) {
+      if (notForThisPc(field, content)) inAccount.delete(key);
+    }
     const result: Entry[] = [];
     // This PC's order first, so a list that only got its own entries back
     // is the list it was.
@@ -511,17 +532,23 @@ export function savedFromRecords(
       const key = list.key(entry);
       if (field === "exeCache" && isIgnored(entry)) {
         result.push(entry);
-        if (key !== null) fromAccount.delete(key);
+        if (key !== null) inAccount.delete(key);
         continue;
       }
-      const content = key === null ? undefined : fromAccount.get(key);
+      const content = key === null ? undefined : inAccount.get(key);
       if (key === null || !isEntry(content)) continue;
-      fromAccount.delete(key);
-      result.push({ ...content, ...only(entry, list.local) });
+      inAccount.delete(key);
+      result.push({
+        ...fromAccount(content, list.local),
+        ...only(entry, list.local),
+      });
     }
-    for (const content of fromAccount.values()) {
+    for (const content of inAccount.values()) {
       if (!isEntry(content)) continue;
-      const entry = { ...content, ...list.whenNew?.(content) };
+      const entry = {
+        ...fromAccount(content, list.local),
+        ...list.whenNew?.(content),
+      };
       if (
         field === "exeCache" &&
         entry.state === "unmatched" &&
@@ -541,15 +568,18 @@ export function savedFromRecords(
   for (const [field, map] of Object.entries(ENTRY_MAPS)) {
     const result: Entry = {};
     for (const [key, content] of byKind.get(map.kind) ?? []) {
-      result[key] = content;
+      if (notForThisPc(field, content)) continue;
+      result[key] = isEntry(content)
+        ? fromAccount(content, map.local)
+        : content;
     }
     const here = local[field];
     for (const [key, value] of Object.entries(isEntry(here) ? here : {})) {
-      const fromAccount = result[key];
+      const taken = result[key];
       if (isFileOnThisPc(value)) {
         result[key] = value;
-      } else if (isEntry(fromAccount) && isEntry(value)) {
-        result[key] = { ...fromAccount, ...only(value, map.local) };
+      } else if (isEntry(taken) && isEntry(value)) {
+        result[key] = { ...taken, ...only(value, map.local) };
       }
     }
     if (Object.keys(result).length > 0 || local[field] !== undefined) {
@@ -683,6 +713,7 @@ export function applyRecordsToSaved(
       const here =
         index === undefined ? undefined : (open.items[index] as Entry);
       if (here && field === "exeCache" && isIgnored(here)) continue;
+      if (notForThisPc(field, content)) continue;
       if (content === undefined) {
         if (index === undefined) continue;
         open.items[index] = REMOVED;
@@ -690,9 +721,15 @@ export function applyRecordsToSaved(
       } else if (!isEntry(content)) {
         continue;
       } else if (index !== undefined && here) {
-        open.items[index] = { ...content, ...only(here, list.local) };
+        open.items[index] = {
+          ...fromAccount(content, list.local),
+          ...only(here, list.local),
+        };
       } else {
-        const entry = { ...content, ...list.whenNew?.(content) };
+        const entry = {
+          ...fromAccount(content, list.local),
+          ...list.whenNew?.(content),
+        };
         if (
           field === "exeCache" &&
           entry.state === "unmatched" &&
@@ -712,14 +749,17 @@ export function applyRecordsToSaved(
       const open = openObject(field);
       const here = open[key];
       if (isFileOnThisPc(here)) continue;
+      if (notForThisPc(field, content)) continue;
       if (content === undefined) {
         if (!(key in open)) continue;
         delete open[key];
+      } else if (isEntry(content)) {
+        open[key] = {
+          ...fromAccount(content, map.local),
+          ...(isEntry(here) ? only(here, map.local) : {}),
+        };
       } else {
-        open[key] =
-          isEntry(here) && isEntry(content)
-            ? { ...content, ...only(here, map.local) }
-            : content;
+        open[key] = content;
       }
       changed = true;
       continue;

@@ -1429,3 +1429,143 @@ describe("software time is counted per PC", () => {
     sources().forEach((source, index) => expect(source).toBe(first[index]));
   });
 });
+
+// Security review of 2026-11-28. A PC never sends what only it knows, but
+// whoever holds a sign-in of the account can put anything into a record. So
+// those parts are dropped on the way in too: a path that comes from the
+// account is no path on this PC (the app asks Windows for the file's icon,
+// and a link made from it can be started).
+describe("what only a PC knows never arrives from the account", () => {
+  const SHARE = "\\\\elsewhere.example\\share\\game.exe";
+  const planted = (state: string) => ({
+    exeName: "game.exe",
+    state,
+    gameId: 119171,
+    source: "igdb",
+    exePath: SHARE,
+    runningSince: "2026-11-28T10:00:00.000Z",
+    trackedSeconds: 99_999,
+    fromBackup: false,
+    lastCheckedAt: "2026-11-28T10:00:00.000Z",
+  });
+  const files = (saved: Record<string, unknown>) =>
+    saved.exeCache as Record<string, unknown>[];
+  const file = (saved: Record<string, unknown>, exeName: string) =>
+    files(saved).find((entry) => entry.exeName === exeName);
+
+  it("takes a file the PC did not know without the account's path, running time and tracked time", () => {
+    const record = {
+      kind: "file",
+      key: "game.exe",
+      content: planted("matched"),
+    };
+    for (const taken of [
+      savedFromRecords([record], { installUuid: LAPTOP }),
+      applyRecordsToSaved({ installUuid: LAPTOP, exeCache: [] }, [record]),
+    ]) {
+      const entry = file(taken, "game.exe")!;
+      expect(entry).toMatchObject({ state: "matched", gameId: 119171 });
+      expect(entry).not.toHaveProperty("exePath");
+      expect(entry).not.toHaveProperty("runningSince");
+      expect(entry).not.toHaveProperty("trackedSeconds");
+      expect(JSON.stringify(taken)).not.toContain("elsewhere.example");
+    }
+  });
+
+  it("keeps the PC's own path and gets none where it had none", () => {
+    const record = {
+      kind: "file",
+      key: "game.exe",
+      content: planted("matched"),
+    };
+    const own = {
+      installUuid: LAPTOP,
+      exeCache: [
+        {
+          exeName: "game.exe",
+          state: "unmatched",
+          lastCheckedAt: "2026-11-01T00:00:00.000Z",
+        },
+      ],
+    };
+    const withPath = {
+      installUuid: LAPTOP,
+      exeCache: [{ ...own.exeCache[0], exePath: "D:\\Games\\Mine\\game.exe" }],
+    };
+    for (const take of [
+      (local: Record<string, unknown>) => savedFromRecords([record], local),
+      (local: Record<string, unknown>) => applyRecordsToSaved(local, [record]),
+    ]) {
+      expect(file(take(own), "game.exe")).not.toHaveProperty("exePath");
+      expect(file(take(withPath), "game.exe")?.exePath).toBe(
+        "D:\\Games\\Mine\\game.exe",
+      );
+    }
+  });
+
+  it("marks an app the account says is not matched yet as from elsewhere, whatever the record claims", () => {
+    const record = {
+      kind: "file",
+      key: "game.exe",
+      content: planted("unmatched"),
+    };
+    for (const taken of [
+      savedFromRecords([record], { installUuid: LAPTOP }),
+      applyRecordsToSaved({ installUuid: LAPTOP, exeCache: [] }, [record]),
+    ]) {
+      expect(file(taken, "game.exe")?.fromBackup).toBe(true);
+    }
+  });
+
+  it("never takes 'ignored' from the account: ignoring is this PC's decision", () => {
+    const record = {
+      kind: "file",
+      key: "game.exe",
+      content: planted("blacklisted"),
+    };
+    const own = {
+      installUuid: LAPTOP,
+      exeCache: [
+        {
+          exeName: "game.exe",
+          state: "matched",
+          gameId: 119171,
+          lastCheckedAt: "2026-11-01T00:00:00.000Z",
+        },
+      ],
+    };
+    // A change that arrives leaves the PC's entry as it is...
+    expect(applyRecordsToSaved(own, [record])).toBe(own);
+    expect(
+      files(
+        applyRecordsToSaved({ installUuid: LAPTOP, exeCache: [] }, [record]),
+      ),
+    ).toEqual([]);
+    // ...and a PC that takes the account gets no ignored app with it.
+    expect(
+      (savedFromRecords([record], { installUuid: LAPTOP }).exeCache ??
+        []) as unknown[],
+    ).toEqual([]);
+  });
+
+  it("never takes a cover or banner that is a file: that file is on another PC, if anywhere", () => {
+    const records = [
+      {
+        kind: "cover",
+        key: "igdb:113112",
+        content: "http://asset.localhost/C%3A/Users/someone/secret.png",
+      },
+      {
+        kind: "banner",
+        key: "igdb:113112",
+        content: "asset://localhost/x.png",
+      },
+    ];
+    for (const taken of [
+      savedFromRecords(records, { installUuid: LAPTOP }),
+      applyRecordsToSaved({ installUuid: LAPTOP }, records),
+    ]) {
+      expect(JSON.stringify(taken)).not.toContain("asset");
+    }
+  });
+});
