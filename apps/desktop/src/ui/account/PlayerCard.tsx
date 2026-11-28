@@ -101,11 +101,11 @@ export function PlayerCard({
     : "";
   const count = (value: number) => value.toLocaleString(appLocale());
   const since =
-    !preview && session?.createdAt
+    !preview && session?.since
       ? new Intl.DateTimeFormat(appLocale(), {
           month: "long",
           year: "numeric",
-        }).format(new Date(session.createdAt))
+        }).format(new Date(session.since))
       : null;
 
   return (

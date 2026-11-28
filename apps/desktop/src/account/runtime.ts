@@ -368,7 +368,7 @@ export async function refreshAccount() {
       ...session,
       email: account.account.email,
       displayName: account.account.displayName,
-      createdAt: account.account.createdAt,
+      since: account.account.since,
       deviceName: account.device.name,
     });
     useAccount.setState({ devices: account.devices });
@@ -543,7 +543,7 @@ export async function signInWithCode(
     accountId: signIn.account.id,
     email: signIn.account.email,
     displayName: signIn.account.displayName,
-    createdAt: signIn.account.createdAt,
+    since: signIn.account.since,
     deviceId: signIn.device.id,
     deviceName: signIn.device.name,
   };

@@ -19,6 +19,7 @@ import type { AccountServer } from "./http";
 import {
   accountHolds,
   configureAccountRuntime,
+  refreshAccount,
   requestSignInCode,
   setAccountHolds,
   signInWithCode,
@@ -87,6 +88,8 @@ function accountServerFor(
           email: payload.email,
           displayName: null,
           createdAt: "2026-11-22T10:00:00.000Z",
+          // The PC's install first reached the server in August.
+          since: "2026-08-25T09:36:36.527Z",
           card: server.card,
           holds: server.holds,
         },
@@ -115,6 +118,7 @@ function accountServerFor(
         email: "phil@example.com",
         displayName: null,
         createdAt: "2026-11-22T10:00:00.000Z",
+        since: "2026-08-25T09:36:36.527Z",
         card,
         holds: server.holds,
       };
@@ -127,6 +131,7 @@ function accountServerFor(
         email: "phil@example.com",
         displayName: null,
         createdAt: "2026-11-22T10:00:00.000Z",
+        since: "2026-08-25T09:36:36.527Z",
         card: server.card,
         holds,
       };
@@ -655,6 +660,54 @@ describe("the player chooses what the account holds", () => {
   });
 });
 
+// docs/accounts-plan.md, "Profiles": "With PlayCounter since" is the day the
+// server dated the account back to, never the day the account was made.
+describe("since when the player is with PlayCounter", () => {
+  it("is the day the server says at sign-in", async () => {
+    configureAccountRuntime({
+      server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    expect(useAccount.getState().session?.since).toBe(
+      "2026-08-25T09:36:36.527Z",
+    );
+  });
+
+  it("follows the server when another PC's sign-in moved it to an older day", async () => {
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    let since = "2026-08-25T09:36:36.527Z";
+    configureAccountRuntime({
+      server: {
+        ...signedIn,
+        account: async () => {
+          const answer = await signedIn.account();
+          return { ...answer, account: { ...answer.account, since } };
+        },
+      },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await vi.advanceTimersByTimeAsync(100);
+
+    // The laptop signs in: it wrote feedback in May.
+    since = "2026-05-29T16:37:39.439Z";
+    await refreshAccount();
+
+    expect(useAccount.getState().session?.since).toBe(
+      "2026-05-29T16:37:39.439Z",
+    );
+    // And it is there at the next start, before the server answers.
+    expect(localStorage.getItem("playcounter:account")).toContain(
+      "2026-05-29T16:37:39.439Z",
+    );
+  });
+});
+
 // docs/accounts-plan.md, "Step 6, third part".
 describe("signing out all other PCs", () => {
   it("tells the server, then reads the account's PCs again", async () => {
@@ -837,7 +890,7 @@ describe("a PC whose sign-in the server ended signs in again", () => {
       accountId: "account-1",
       email: "phil@example.com",
       displayName: null,
-      createdAt: "2026-11-22T10:00:00.000Z",
+      since: "2026-11-22T10:00:00.000Z",
       deviceId: "device-DESKTOP",
       deviceName: "DESKTOP-PHIL",
     });

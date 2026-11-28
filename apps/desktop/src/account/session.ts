@@ -10,8 +10,10 @@ export type AccountSession = {
   email: string;
   /** The name on the player's card; null until the player sets one. */
   displayName: string | null;
-  /** When the account was made. */
-  createdAt: string;
+  /** Since when the player is with PlayCounter, as the server says: the
+   *  earliest it knows of one of the account's installs, not the day the
+   *  account was made. Empty until the server has said it. */
+  since: string;
   deviceId: string;
   /** What the account's list of PCs calls this one. */
   deviceName: string;
@@ -54,7 +56,7 @@ function readSession(): AccountSession | null {
       email: session.email as string,
       displayName:
         typeof session.displayName === "string" ? session.displayName : null,
-      createdAt: typeof session.createdAt === "string" ? session.createdAt : "",
+      since: typeof session.since === "string" ? session.since : "",
       deviceId: session.deviceId as string,
       deviceName: session.deviceName as string,
       picture: typeof session.picture === "string" ? session.picture : null,

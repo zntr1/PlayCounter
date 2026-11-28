@@ -1009,6 +1009,10 @@ export interface AccountProfile {
   email: string;
   displayName: string | null;
   createdAt: string;
+  /** "With PlayCounter since": the earliest time the server itself wrote
+   *  down about one of the account's installs (first contact, a file added,
+   *  a report, feedback), and never later than `createdAt`. */
+  since: string;
   /** Sent by a PC of the account; null until one has. */
   card: AccountCard | null;
   /** Null until the player chose, which a new account's first PC asks. */

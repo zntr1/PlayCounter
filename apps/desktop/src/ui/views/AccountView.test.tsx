@@ -94,7 +94,7 @@ const phil = {
   accountId: "account-1",
   email: "phil@example.com",
   displayName: "Phil",
-  createdAt: "2026-11-22T10:00:00.000Z",
+  since: "2026-11-22T10:00:00.000Z",
   deviceId: "device-desktop",
   deviceName: "DESKTOP-PHIL",
 };
@@ -405,6 +405,22 @@ describe("with an account", () => {
 
   // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other
   // PCs can be signed out".
+  // docs/accounts-plan.md, "Profiles": the card shows how far the account
+  // goes back, not when it was made.
+  it("says since when the player is with PlayCounter, by the day the server dated the account back to", async () => {
+    // Made in November; its PC first reached the server on 25 August.
+    setAccountSession({ ...phil, since: "2026-08-25T09:36:36.527Z" });
+    await render(createElement(AccountView));
+    expect(text()).toContain("With PlayCounter since August 2026");
+    expect(text()).not.toContain("November 2026");
+  });
+
+  it("says no day while the server has not told one", async () => {
+    setAccountSession({ ...phil, since: "" });
+    await render(createElement(AccountView));
+    expect(text()).not.toContain("With PlayCounter since");
+  });
+
   it("signs out all other PCs after asking, and says what that means for them", async () => {
     runtime.signOutOtherPcs.mockResolvedValue(undefined);
     await render(createElement(AccountView));
