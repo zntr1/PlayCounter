@@ -5,6 +5,8 @@ import type {
   AccountCard,
   AccountHolds,
   AccountRecord,
+  ContributionsResponse,
+  ProfileBadgeId,
 } from "@playcounter/shared";
 import { createBackupContents } from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
@@ -71,6 +73,8 @@ export type AccountAppHooks = Pick<RunningApp, "ready" | "load">;
 
 let appHooks: AccountAppHooks | null = null;
 let token: string | null = null;
+/** Reading the sign-in at start; what asks the account before waits. */
+let tokenRead: Promise<unknown> = Promise.resolve();
 let appVersion = "0.0.0";
 let sync: AccountSync | null = null;
 let latest: Saved | null = null;
@@ -369,6 +373,7 @@ export async function refreshAccount() {
       email: account.account.email,
       displayName: account.account.displayName,
       since: account.account.since,
+      title: account.account.title ?? null,
       deviceName: account.device.name,
     });
     useAccount.setState({ devices: account.devices });
@@ -399,15 +404,19 @@ export async function startAccount(app: AccountAppHooks | null = null) {
   } catch {
     // Without session storage the app opens on its usual page.
   }
-  appVersion = await getVersion().catch(() => appVersion);
-  token = await invoke<string | null>("account_token_load").catch(() => null);
-  if (!token) {
-    // Signed in, but the sign-in is not on this PC (any more). What the PC
-    // knows of the account stays for the next sign-in.
-    setEndedSignIn({ accountId: session.accountId, email: session.email });
-    setAccountSession(null);
-    return;
-  }
+  const reading = (async () => {
+    appVersion = await getVersion().catch(() => appVersion);
+    token = await invoke<string | null>("account_token_load").catch(() => null);
+    if (!token) {
+      // Signed in, but the sign-in is not on this PC (any more). What the
+      // PC knows of the account stays for the next sign-in.
+      setEndedSignIn({ accountId: session.accountId, email: session.email });
+      setAccountSession(null);
+    }
+  })();
+  tokenRead = reading;
+  await reading;
+  if (!token) return;
   heldByAccount = session.holds ?? null;
   notesToTakeOut = session.notesToTakeOut === true;
   sync = newSync();
@@ -544,6 +553,7 @@ export async function signInWithCode(
     email: signIn.account.email,
     displayName: signIn.account.displayName,
     since: signIn.account.since,
+    title: signIn.account.title ?? null,
     deviceId: signIn.device.id,
     deviceName: signIn.device.name,
   };
@@ -664,6 +674,25 @@ export async function renameAccount(displayName: string | null) {
   if (session?.accountId === profile.id) {
     setAccountSession({ ...session, displayName: profile.displayName });
   }
+}
+
+/** Saves the title in the account (docs/account-facts-plan.md), which checks
+ *  the badges it stands behind. Throws AccountApiError; the title stays as
+ *  it was then. */
+export async function setAccountTitle(title: ProfileBadgeId | null) {
+  const profile = await server.setTitle(title);
+  const session = useAccount.getState().session;
+  if (session?.accountId === profile.id) {
+    setAccountSession({ ...session, title: profile.title ?? null });
+  }
+}
+
+/** The contributions of all the account's PCs; null while this PC is not
+ *  signed in, and it asks for its own install's. Throws AccountApiError. */
+export async function fetchAccountContributions(): Promise<ContributionsResponse | null> {
+  await tokenRead;
+  if (!useAccount.getState().session) return null;
+  return server.contributions();
 }
 
 /**

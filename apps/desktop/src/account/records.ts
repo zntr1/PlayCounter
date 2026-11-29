@@ -177,6 +177,8 @@ const VALUE_FIELDS = [
   "milestonesInitializedAt",
   "autoDetectedGameKeys",
   "tours",
+  // What the player picked for their profile (account/profile.ts).
+  "profile",
 ];
 
 /** Totals of sessions this PC folded away (sessionPersistence.ts). They are

@@ -111,6 +111,7 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
               since: "2026-08-25T09:36:36.527Z",
               card: server.card,
               holds: server.holds,
+              title: null,
             },
             device: {
               id: pc,

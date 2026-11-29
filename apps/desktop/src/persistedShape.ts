@@ -53,6 +53,7 @@ const OBJECTS = [
   "customHeroArt",
   "customCoverArt",
   "tours",
+  "profile",
   "activeSession",
 ];
 

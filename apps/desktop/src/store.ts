@@ -88,6 +88,7 @@ import {
   markWelcomeSeen,
   type TourProgress,
 } from "./ui/tour/tourState";
+import { normalizeProfile, type PlayerProfile } from "./account/profile";
 import {
   DEFAULT_IMPORT_PROVIDER,
   type BuiltinImportProviderId,
@@ -615,6 +616,8 @@ export type AppState = {
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
   tourProgress: TourProgress;
+  /** What the player picked for their profile; see account/profile.ts. */
+  playerProfile: PlayerProfile;
   lastSeenReleaseNotesVersion: string | null;
   hadPersistedStateOnStartup: boolean;
   currentNotesOpen: boolean;
@@ -658,6 +661,9 @@ export type AppState = {
   finishTourAndOpenHelp: () => void;
   setHelpMenuOpen: (open: boolean) => void;
   markTourWelcomeSeen: () => void;
+  /** Changes the profile; a field set to undefined goes back to its
+   *  "Automatic" or default. */
+  updatePlayerProfile: (patch: Partial<PlayerProfile>) => void;
   resetTourProgress: () => void;
   markReleaseNotesSeen: (version: string) => void;
   dismissLanguageNotice: () => void;
@@ -1119,6 +1125,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   collapsedSections: [],
   autoDetectedGameKeys: [],
   tourProgress: defaultTourProgress(),
+  playerProfile: {},
   lastSeenReleaseNotesVersion: null,
   hadPersistedStateOnStartup: false,
   currentNotesOpen: false,
@@ -1223,6 +1230,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   setHelpMenuOpen: (helpMenuOpen) => set({ helpMenuOpen }),
   markTourWelcomeSeen: () => {
     set((state) => ({ tourProgress: markWelcomeSeen(state.tourProgress) }));
+    persistSoon();
+  },
+  updatePlayerProfile: (patch) => {
+    set((state) => ({
+      playerProfile: normalizeProfile({ ...state.playerProfile, ...patch }),
+    }));
     persistSoon();
   },
   resetTourProgress: () => {

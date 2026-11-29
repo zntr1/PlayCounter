@@ -443,6 +443,9 @@ export interface Contribution {
   reviewNote?: string;
   reviewedAt?: string;
   createdAt: string;
+  /** Asked through the account: made on another PC of it, never on the PC
+   *  that asks. Absent for a PC's own contributions and without an account. */
+  elsewhere?: true;
 }
 
 export interface ContributionCounts {
@@ -460,6 +463,8 @@ export interface EmulatorContribution extends EmulatorContentRef {
   reviewNote?: string;
   reviewedAt?: string;
   createdAt: string;
+  /** As on `Contribution`: made on another PC of the account. */
+  elsewhere?: true;
 }
 
 export interface ContributionsResponse {
@@ -576,6 +581,10 @@ export interface GameTimeToBeat {
 
 export interface GameDetailsResponse {
   details: GameDetails[];
+  /** Games the server asks IGDB for only on a later request (it asks for a
+   *  few unknown games per request). Ask for these again; the others not in
+   *  `details` have none. Absent: none, and on servers from before. */
+  later?: number[];
 }
 
 /**
@@ -1017,6 +1026,9 @@ export interface AccountProfile {
   card: AccountCard | null;
   /** Null until the player chose, which a new account's first PC asks. */
   holds: AccountHolds | null;
+  /** The badge the player shows as their title; null: none. The server
+   *  gives `early` and `helper` only while the account has them. */
+  title: ProfileBadgeId | null;
 }
 
 /** What `PATCH /api/account` takes: the name, the numbers, the choice of
@@ -1026,6 +1038,54 @@ export interface AccountProfileUpdate {
   displayName?: string | null;
   card?: AccountCard;
   holds?: AccountHolds;
+  /** Null takes the title away. `early` and `helper` only once the server
+   *  finds the account has them (409 otherwise). */
+  title?: ProfileBadgeId | null;
+}
+
+/* The badges of a player's card (docs/profile-plan.md and
+   docs/account-facts-plan.md in the desktop repo). The server stands behind
+   `early` (its own "since") and `helper` (approved contributions of all the
+   account's installs); the others the PC works out from its library. */
+
+export type ProfileBadgeId =
+  | "early"
+  | "helper"
+  | "hours"
+  | "finished"
+  | "emulators";
+
+export const PROFILE_BADGE_IDS: readonly ProfileBadgeId[] = [
+  "early",
+  "helper",
+  "hours",
+  "finished",
+  "emulators",
+];
+
+/** The badges the server checks before it takes one as a title. */
+export const SERVER_BADGE_IDS: readonly ProfileBadgeId[] = ["early", "helper"];
+
+/** PlayCounter's release on Steam. An account dated before it was here
+ *  before it. */
+export const STEAM_RELEASE = "2026-12-10T00:00:00.000Z";
+
+export function hereBeforeSteam(since: string | undefined | null) {
+  const at = since ? Date.parse(since) : Number.NaN;
+  return Number.isFinite(at) && at < Date.parse(STEAM_RELEASE);
+}
+
+/** Approved game contributions that reach a milestone, and so a helper
+ *  level. */
+export const VERIFIED_COUNTS = [1, 5, 10, 25, 50, 100, 150, 200];
+
+/** The player's place among the helpers: the steps reached by `helped`
+ *  (approved games and emulator matches together), and how many more reach
+ *  the next. */
+export function helperLevel(helped: number) {
+  const level = VERIFIED_COUNTS.filter((step) => helped >= step).length;
+  const next = VERIFIED_COUNTS[level] ?? null;
+  return { level, next, left: next === null ? 0 : next - helped };
 }
 
 export interface AccountDevice {

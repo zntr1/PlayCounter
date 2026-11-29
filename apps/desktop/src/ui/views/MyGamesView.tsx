@@ -2431,10 +2431,26 @@ export function MyGamesView({
     publishPlayerCard(
       buildPlayerCard(
         ownGames,
-        (game) => journalFor({ ...game, gameName: game.name }).tier,
+        (game) => {
+          const journal = journalFor({ ...game, gameName: game.name });
+          return {
+            tier: journal.tier,
+            status: journal.status,
+            statusAt: journal.statusAt,
+            favorite: journal.favorite,
+            completedAt: journal.playthroughs.flatMap((playthrough) =>
+              playthrough.completedAt ? [playthrough.completedAt] : [],
+            ),
+            shelfIds: personalShelves
+              .filter((shelf) =>
+                matchesShelf(game, journal, shelf.id, personalShelves),
+              )
+              .map((shelf) => shelf.id),
+          };
+        },
       ),
     );
-  }, [ownGames, journalFor]);
+  }, [ownGames, journalFor, personalShelves]);
   // Parking unmounts the cards and the scroll sentinel; leaving the tray
   // starts a fresh window whose observer watches the new sentinel.
   const renderWindowKey = `${activeLibraryTab}\u0000${query}\u0000${sortKey}\u0000${view}\u0000${shelfSelection}\u0000${JSON.stringify(libraryFilters)}\u0000${parked}`;
