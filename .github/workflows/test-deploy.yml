@@ -18,6 +18,9 @@ env:
 # Every push to test builds and publishes a test build, numbered after the
 # release it leads to plus the run (1.7.4-test.5, scripts/ci/test-version.mjs).
 # The number is written into the runner's checkout only, never committed.
+# No check-desktop-version-sync here: the numbering step has just written the
+# same number into every version file, and the release notes it asks for are
+# for releases (prod-deploy.yml checks them).
 jobs:
   build-desktop-windows:
     name: Build Windows desktop
@@ -61,9 +64,6 @@ jobs:
           node scripts/ci/sync-desktop-version.mjs "${version}"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "Test build: ${version}"
-
-      - name: Check desktop version sync
-        run: node scripts/ci/check-desktop-version-sync.mjs
 
       - name: Build desktop distributables
         env:
@@ -131,9 +131,6 @@ jobs:
           version="$(node scripts/ci/test-version.mjs "${GITHUB_RUN_NUMBER}")"
           node scripts/ci/sync-desktop-version.mjs "${version}"
           echo "Test build: ${version}"
-
-      - name: Check desktop version sync
-        run: node scripts/ci/check-desktop-version-sync.mjs
 
       - name: Build macOS test installer
         run: |
