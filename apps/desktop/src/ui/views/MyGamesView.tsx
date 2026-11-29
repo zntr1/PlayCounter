@@ -7197,19 +7197,28 @@ export function GameLibraryCard({
           footerSize,
           controllerNavigable ? "min-w-0 flex-auto px-2" : "shrink-0",
         );
+    // Running and the session's time on the left, a square Stop flush at the
+    // right edge. No padding on the row itself: it left a green strip beside
+    // Stop. No transition on Stop either (see the Play footer below).
     const launchFooter = canCloseGame ? (
       <div
         className={clsx(
-          "flex items-stretch border-success-border bg-success-tint font-semibold",
-          footerShape,
+          "flex min-w-0 flex-auto items-stretch overflow-hidden font-semibold",
+          isCovers
+            ? "covers-hover-button whitespace-nowrap rounded-lg bg-success-tint"
+            : clsx(
+                "border-t border-success-border/45 bg-gradient-to-r from-success-tint/90 to-success-tint/35",
+                footerSize,
+              ),
         )}
       >
-        <span className="flex min-w-0 flex-1 items-center justify-center gap-2 text-success">
-          <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+        <span className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-success">
+          <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
             <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-50" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_rgb(var(--color-success)/0.8)]" />
           </span>
-          {t("Running")}
+          <span className="min-w-0 truncate">{t("Running")}</span>
+          <RunningSessionClock sessionId={closableSessionId} />
         </span>
         <button
           type="button"
@@ -7217,10 +7226,17 @@ export function GameLibraryCard({
           aria-label={t("Stop {{name}}", { name: game.name })}
           title={t("Stop game")}
           onClick={handleCloseGame}
-          className="flex shrink-0 items-center gap-1.5 border-l border-success-border bg-danger-solid px-3 text-white transition hover:bg-danger-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-danger/60"
+          className={clsx(
+            "flex shrink-0 items-center justify-center text-danger hover:bg-danger-solid hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-danger/60",
+            isCovers
+              ? "covers-hover-more bg-black/25"
+              : clsx(
+                  "border-l border-success-border/30 bg-bg/40",
+                  isLarge ? "w-12" : compact ? "w-8" : "w-10",
+                ),
+          )}
         >
-          <CloseKeyHint size={isLarge ? 12 : 11} />
-          {t("Stop")}
+          <CloseKeyHint size={isLarge ? 14 : compact ? 11 : 12} />
         </button>
       </div>
     ) : showLaunchFooter ? (
@@ -8354,6 +8370,35 @@ export function GameLibraryCard({
 }
 
 const MemoizedGameLibraryCard = memo(GameLibraryCard);
+
+// The running session's time on its card. It reads the session and ticks on
+// its own, so a checkpoint or the second hand re-renders only this span, not
+// the card. A pause stops it (playedSeconds).
+function RunningSessionClock({
+  sessionId,
+}: {
+  sessionId?: ActiveSession["id"];
+}) {
+  const session = useAppStore((state) =>
+    state.activeSessions.find((active) => active.id === sessionId),
+  );
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!session) return null;
+  return (
+    <>
+      <span aria-hidden="true" className="shrink-0 opacity-55">
+        ·
+      </span>
+      <span className="shrink-0 font-mono tabular-nums tracking-tight">
+        {formatClock(playedSeconds(session, now))}
+      </span>
+    </>
+  );
+}
 
 // Counts while the Playtime menu is open; menus only render while open.
 function StopTimerMenuItem({
