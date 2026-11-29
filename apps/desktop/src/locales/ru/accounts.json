@@ -113,7 +113,6 @@
   "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.": "На другом ПК вашего аккаунта установлен PlayCounter {{needed}}. На этом ПК версия {{current}}, а каждому ПК нужна самая новая версия, которая синхронизировалась.",
   "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.": "На другом ПК вашего аккаунта установлен более новый PlayCounter, а каждому ПК нужна самая новая версия, которая синхронизировалась.",
   "Open updates": "Открыть обновления",
-  "Your PCs": "Ваши ПК",
   "This PC": "Этот ПК",
   "Last seen {{date}}": "Последняя активность: {{date}}",
   "Remove": "Убрать",
@@ -121,7 +120,6 @@
   "Sign out all other PCs": "Выйти на всех остальных ПК",
   "Sign out all other PCs?": "Выйти на всех остальных ПК?",
   "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.": "На всех остальных ПК будет выполнен выход из аккаунта. Каждый сохранит свою библиотеку, а в аккаунте останется всё. Чтобы снова синхронизироваться, на ПК нужно войти с новым кодом.",
-  "A PC that has not synced for three months is signed out by itself. Its library stays on it.": "ПК, который три месяца не синхронизировался, выходит из аккаунта сам. Его библиотека остаётся на нём.",
   "That PC is signed out of your account. Its library stays on it, and your account keeps everything.": "Этот ПК выйдет из вашего аккаунта. Его библиотека останется на нём, а в аккаунте всё сохранится.",
   "Download my data": "Скачать мои данные",
   "Delete account": "Удалить аккаунт",
@@ -341,5 +339,12 @@
   "Your title could not be saved": "Не удалось сохранить ваш титул",
   "Previous": "Назад",
   "Next": "Далее",
-  "Page {{page}} of {{pageCount}}": "Страница {{page}} из {{pageCount}}"
+  "Page {{page}} of {{pageCount}}": "Страница {{page}} из {{pageCount}}",
+  "Your PCs and browsers": "Ваши ПК и браузеры",
+  "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.": "ПК или браузер, которые три месяца не синхронизировались, выходят из аккаунта сами. ПК сохраняет свою библиотеку.",
+  "Browser": "Браузер",
+  "Only looks. Last seen {{date}}": "Только просмотр. Последняя активность: {{date}}",
+  "Your library on your phone": "Ваша библиотека на телефоне",
+  "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.": "Откройте playcounter.app/me в любом браузере и войдите с адресом этого аккаунта. Там только показывается ваша библиотека; ничто там её не меняет.",
+  "Open in browser": "Открыть в браузере"
 }

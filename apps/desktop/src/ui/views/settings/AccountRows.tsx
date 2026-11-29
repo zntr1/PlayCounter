@@ -1,12 +1,15 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import type { AccountDevice } from "@playcounter/shared";
 import {
   Download,
+  ExternalLink,
   Laptop,
   LogOut,
   Mail,
   Monitor,
   RefreshCw,
+  Smartphone,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -43,6 +46,10 @@ import { Button } from "../../primitives";
 import { SettingsRow, type SettingsRowProps } from "./SettingsKit";
 
 const t = getT("accounts");
+const shellT = getT("shell");
+
+/** The library in a browser (docs/web-library-plan.md). lib.rs knows it. */
+export const WEB_LIBRARY_URL = "https://playcounter.app/me/";
 
 /** Whether this PC is signed in to an account: the rows of the Account
  *  group show one or the other. */
@@ -309,9 +316,9 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
         id="accountPcs"
         level={level}
         disabled={disabled}
-        title={t("Your PCs")}
+        title={t("Your PCs and browsers")}
         description={t(
-          "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
+          "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
         )}
         control={
           devices.length > 1 ? (
@@ -329,7 +336,8 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
             <ul className="overflow-hidden rounded-[10px] border border-border">
               {devices.map((device) => {
                 const here = device.id === session?.deviceId;
-                const Icon = here ? Monitor : Laptop;
+                const browser = device.kind === "web";
+                const Icon = browser ? Smartphone : here ? Monitor : Laptop;
                 return (
                   <li key={device.id} className={cn(listRow, "min-h-11")}>
                     <Icon size={17} className="shrink-0 text-text-muted" />
@@ -341,11 +349,18 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                         {here ? (
                           <span className={pill}>{t("This PC")}</span>
                         ) : null}
+                        {browser ? (
+                          <span className={pill}>{t("Browser")}</span>
+                        ) : null}
                       </div>
                       <div className="text-[12.5px] text-text-faint">
-                        {t("Last seen {{date}}", {
-                          date: formatNumericDate(device.lastSeenAt),
-                        })}
+                        {browser
+                          ? t("Only looks. Last seen {{date}}", {
+                              date: formatNumericDate(device.lastSeenAt),
+                            })
+                          : t("Last seen {{date}}", {
+                              date: formatNumericDate(device.lastSeenAt),
+                            })}
                       </div>
                     </div>
                     {here ? null : (
@@ -372,6 +387,41 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
         <SignOutOthersDialog onClose={() => setSigningOthersOut(false)} />
       ) : null}
     </>
+  );
+}
+
+/** The library in any browser, a phone's too: where it is. */
+export function WebLibraryRow({ level, disabled }: SettingsRowProps) {
+  const addToast = useAppStore((state) => state.addToast);
+  return (
+    <SettingsRow
+      id="accountWeb"
+      level={level}
+      disabled={disabled}
+      title={t("Your library on your phone")}
+      description={t(
+        "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+      )}
+      control={
+        <Button
+          icon={ExternalLink}
+          disabled={disabled}
+          onClick={() =>
+            void invoke("open_external_url", { url: WEB_LIBRARY_URL }).catch(
+              () =>
+                addToast({
+                  tone: "error",
+                  title: shellT("Could not open {{label}}", {
+                    label: "playcounter.app/me",
+                  }),
+                }),
+            )
+          }
+        >
+          {t("Open in browser")}
+        </Button>
+      }
+    />
   );
 }
 

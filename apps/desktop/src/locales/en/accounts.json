@@ -113,7 +113,6 @@
   "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.": "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.",
   "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.": "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.",
   "Open updates": "Open updates",
-  "Your PCs": "Your PCs",
   "This PC": "This PC",
   "Last seen {{date}}": "Last seen {{date}}",
   "Remove": "Remove",
@@ -121,7 +120,6 @@
   "Sign out all other PCs": "Sign out all other PCs",
   "Sign out all other PCs?": "Sign out all other PCs?",
   "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.": "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
-  "A PC that has not synced for three months is signed out by itself. Its library stays on it.": "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
   "That PC is signed out of your account. Its library stays on it, and your account keeps everything.": "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
   "Download my data": "Download my data",
   "Delete account": "Delete account",
@@ -317,5 +315,12 @@
   "Your title could not be saved": "Your title could not be saved",
   "Previous": "Previous",
   "Next": "Next",
-  "Page {{page}} of {{pageCount}}": "Page {{page}} of {{pageCount}}"
+  "Page {{page}} of {{pageCount}}": "Page {{page}} of {{pageCount}}",
+  "Your PCs and browsers": "Your PCs and browsers",
+  "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.": "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
+  "Browser": "Browser",
+  "Only looks. Last seen {{date}}": "Only looks. Last seen {{date}}",
+  "Your library on your phone": "Your library on your phone",
+  "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.": "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+  "Open in browser": "Open in browser"
 }
