@@ -1670,11 +1670,19 @@ async function syncLaunchOnStartupPreference() {
   const addToast = useAppStore.getState().addToast;
   const desired = readPersistedLaunchOnStartup();
 
+  // A dev run has a Run value of its own ("PlayCounter (Dev)"), and its exe
+  // shows a blank window without the dev server: never write it by itself.
+  if (import.meta.env.DEV) {
+    setLaunchOnStartup(desired);
+    addRuntimeLogEntry("launch on startup left alone in a dev run");
+    return;
+  }
+
   try {
     const enabled = await isEnabled();
     // Written again on every start, so Windows starts the copy you started
-    // last (Steam or website). A dev run shares the name and leaves it alone.
-    if (desired && (!enabled || !import.meta.env.DEV)) await enable();
+    // last (Steam or website).
+    if (desired) await enable();
     if (!desired && enabled) await disable();
     setLaunchOnStartup(desired);
     addRuntimeLogEntry(`launch on startup ${desired ? "enabled" : "disabled"}`);

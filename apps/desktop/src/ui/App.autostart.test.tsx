@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /* docs/steam-release-plan.md, 6: with autostart on, the copy you start last
- * (Steam or website) is the one Windows starts. A dev run shares the name
- * "PlayCounter" and must not take it. */
+ * (Steam or website) is the one Windows starts. A dev run never touches
+ * autostart (docs/test-environment-plan.md, 1). */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -81,6 +81,26 @@ it("leaves an existing autostart entry alone in a dev run", async () => {
   vi.stubEnv("DEV", true);
   await startApp();
   expect(mocks.enable).not.toHaveBeenCalled();
+});
+
+/* docs/test-environment-plan.md, 1: a dev run now has a Run value of its own
+ * ("PlayCounter (Dev)"). It must never put the dev exe into autostart, and
+ * never take an entry out either. */
+it("never registers a dev run with Windows", async () => {
+  vi.stubEnv("DEV", true);
+  mocks.isEnabled.mockResolvedValue(false);
+  await startApp();
+  expect(mocks.enable).not.toHaveBeenCalled();
+});
+
+it("never removes an autostart entry in a dev run", async () => {
+  vi.stubEnv("DEV", true);
+  localStorage.setItem(
+    "playcounter:v1",
+    JSON.stringify({ settings: { launchOnStartup: false } }),
+  );
+  await startApp();
+  expect(mocks.disable).not.toHaveBeenCalled();
 });
 
 it("keeps autostart off when the player turned it off", async () => {
