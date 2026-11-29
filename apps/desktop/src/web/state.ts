@@ -53,6 +53,58 @@ export function useGameOfSession() {
   }, [games]);
 }
 
+/** Whether the page is scrolled down further than `px`. */
+export function useScrolledPast(px: number) {
+  const [past, setPast] = useState(() => window.scrollY > px);
+  useEffect(() => {
+    const check = () => setPast(window.scrollY > px);
+    window.addEventListener("scroll", check, { passive: true });
+    check();
+    return () => window.removeEventListener("scroll", check);
+  }, [px]);
+  return past;
+}
+
+const TEXT_INPUTS = new Set(["text", "search", "email", "number", "tel", "url", "password"]);
+
+function isTextField(element: Element | null) {
+  if (element instanceof HTMLTextAreaElement) return true;
+  return element instanceof HTMLInputElement && TEXT_INPUTS.has(element.type);
+}
+
+/** Whether a text field has the focus, so a phone shows its keyboard. Bars
+ *  fixed to the bottom of the screen ride up with the keyboard there: the
+ *  page hides them while one types. */
+export function useTyping() {
+  const [typing, setTyping] = useState(() => isTextField(document.activeElement));
+  useEffect(() => {
+    const check = () => setTyping(isTextField(document.activeElement));
+    // On focusout the next element has no focus yet: look once it has.
+    const later = () => window.setTimeout(check, 0);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", later);
+    };
+  }, []);
+  return typing;
+}
+
+export function toTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/** The search field of My Games. */
+export const SEARCH_ID = "web-search";
+
+/** Back to the search field, with the cursor in it. Focused in the tap
+ *  itself: a phone opens its keyboard only then. */
+export function goToSearch() {
+  document.getElementById(SEARCH_ID)?.focus({ preventScroll: true });
+  toTop();
+}
+
 export type Tab = "library" | "history" | "profile";
 
 function tabFromHash(): Tab {
@@ -68,6 +120,8 @@ export function useTab(): [Tab, (tab: Tab) => void] {
     return () => window.removeEventListener("hashchange", changed);
   }, []);
   const setTab = (next: Tab) => {
+    // The tab that is open: back to its top, as on a phone's own apps.
+    if (next === tabFromHash()) return toTop();
     location.hash = next === "library" ? "#/" : `#/${next}`;
     window.scrollTo(0, 0);
   };

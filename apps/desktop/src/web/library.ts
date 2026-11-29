@@ -11,7 +11,12 @@ import { hydrate } from "../tracker";
 import { matchesShelf } from "../ui/LibraryOrganization";
 import { create } from "zustand";
 import { forgetRecords, keepRecords, keptRecords } from "./recordCache";
-import { forgetSignIn, sessionFrom, webServer } from "./webAccount";
+import {
+  apiEndpoint,
+  forgetSignIn,
+  sessionFrom,
+  webServer,
+} from "./webAccount";
 
 /* The library in the browser: the account's records, turned into the saved
  * data a PC would have, loaded the way the app loads at its start (hydrate),
@@ -78,6 +83,12 @@ export function readCopySettings() {
  *  pages need beside it. */
 function load() {
   hydrate();
+  // Game details (banners, artworks) go to the API this page reaches. The
+  // build's own address is "localhost" in development, which a phone in the
+  // Wi-Fi does not reach (webAccount.ts, apiEndpoint).
+  useAppStore.setState((current) => ({
+    settings: { ...current.settings, apiEndpoint: apiEndpoint() },
+  }));
   const state = useAppStore.getState();
   applyLanguage(state.settings.language);
   applyFormats(state.settings.formatRegion ?? null, state.settings.clockFormat);

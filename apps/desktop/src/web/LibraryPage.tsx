@@ -30,6 +30,7 @@ import { Button } from "../ui/primitives";
 import { useWebLibrary } from "./library";
 import { Sheet, TierChip, clockTime, dayLabel } from "./parts";
 import {
+  SEARCH_ID,
   gameKey,
   openGame,
   setView,
@@ -163,11 +164,12 @@ export function LibraryPage() {
         <label className="flex h-[42px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-text-muted md:max-w-[420px] md:flex-1">
           <Search size={17} />
           <input
+            id={SEARCH_ID}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search your games")}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-text outline-none placeholder:text-text-faint"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-faint"
           />
         </label>
         <div className="my-2.5 flex gap-2 md:my-0">

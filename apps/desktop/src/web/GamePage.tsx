@@ -15,8 +15,10 @@ import { useEffect, useMemo } from "react";
 import { appLocale, getT } from "../i18n";
 import { launcherPlaytimes } from "../library/playtimeFloor";
 import { journalNote } from "../personalLibrary";
-import { useCoverLookup } from "../pickedCovers";
-import { customHeroArtKey, useAppStore } from "../store";
+import { useGameDetails } from "../gameDetails";
+import { useCoverLookup, usePickedBanner } from "../pickedCovers";
+import { useAppStore } from "../store";
+import { heroArtwork } from "../ui/GameBanner";
 import { formatDuration, ProviderBadge } from "../ui/components";
 import { GameCover } from "../ui/GameCover";
 import { matchesShelf } from "../ui/LibraryOrganization";
@@ -34,10 +36,15 @@ export function GamePage({ id }: { id: string }) {
   const journalOf = useJournalOf();
   const shelves = useAppStore((state) => state.personalShelves);
   const sessions = useAppStore((state) => state.recentSessions);
-  const heroArt = useAppStore((state) => state.customHeroArt);
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const coverOf = useCoverLookup();
   const game = games.find((entry) => gameKey(entry) === id) ?? null;
+  const picked = usePickedBanner(game);
+  const details = useGameDetails(game?.igdbId);
+  const wide = heroArtwork(
+    picked,
+    details.status === "ready" ? details.details : null,
+  );
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -67,7 +74,6 @@ export function GamePage({ id }: { id: string }) {
   if (!game) return null;
   const journal = journalOf(game);
   const cover = coverOf(game, game.coverUrl);
-  const hero = heroArt[customHeroArtKey(game)];
   const note = journalNote(journal).trim();
   const launchers = launcherPlaytimes(
     game.libraryImports.map((item) => item.entry),
@@ -98,8 +104,8 @@ export function GamePage({ id }: { id: string }) {
       />
       <div className="absolute inset-0 overflow-y-auto bg-bg [scrollbar-width:none] md:inset-x-auto md:inset-y-6 md:left-1/2 md:w-[780px] md:-translate-x-1/2 md:rounded-2xl md:border md:border-border md:shadow-2xl">
         <div className="relative h-[210px] overflow-hidden bg-[#101012] md:h-[240px]">
-          {hero && /^https?:\/\//.test(hero) ? (
-            <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          {wide ? (
+            <img src={wide} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : cover ? (
             <GameCover
               src={cover}
@@ -143,7 +149,7 @@ export function GamePage({ id }: { id: string }) {
             </div>
           </div>
         </div>
-        <div className="grid gap-3.5 px-4 pb-[max(env(safe-area-inset-bottom),30px)] pt-4 md:grid-cols-2 md:px-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 px-4 pb-[max(env(safe-area-inset-bottom),30px)] pt-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-6">
           <div className="grid grid-cols-2 gap-2 md:col-span-2 md:grid-cols-4">
             <Stat value={formatDuration(game.totalSeconds, showDays)} label={accounts("played")} />
             <Stat value={game.sessionCount.toLocaleString(appLocale())} label={accounts("sessions")} />

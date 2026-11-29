@@ -24,10 +24,10 @@ export function ProfilePage() {
         {accounts("Profile")}
       </h1>
       <OfflineNote />
-      <div className="mt-1 grid gap-3 md:gap-4">
+      <div className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-4">
         <PlayerCard readOnly />
         <Showcase editing={false} onDone={() => undefined} />
-        <Card className="grid gap-3">
+        <Card className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <div className="flex items-center gap-3">
             <Mail size={18} className="shrink-0 text-text-muted" />
             <div className="min-w-0 flex-1">

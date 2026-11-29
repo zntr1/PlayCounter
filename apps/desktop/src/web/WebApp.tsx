@@ -1,4 +1,11 @@
-import { Gamepad2, History, RefreshCw, UserRound } from "lucide-react";
+import {
+  ArrowUp,
+  Gamepad2,
+  History,
+  RefreshCw,
+  Search,
+  UserRound,
+} from "lucide-react";
 import i18next from "i18next";
 import { useEffect, useReducer } from "react";
 import { usePlayerCard } from "../account/playerCard";
@@ -14,7 +21,15 @@ import { LibraryPage } from "./LibraryPage";
 import { Brand } from "./parts";
 import { ProfilePage } from "./ProfilePage";
 import { SignInPage } from "./SignInPage";
-import { useOpenGame, useTab, type Tab } from "./state";
+import {
+  goToSearch,
+  toTop,
+  useOpenGame,
+  useScrolledPast,
+  useTab,
+  useTyping,
+  type Tab,
+} from "./state";
 import { webToken } from "./webAccount";
 
 const t = getT("web");
@@ -45,6 +60,11 @@ export function WebApp() {
 function Library() {
   const [tab, setTab] = useTab();
   const open = useOpenGame((state) => state.key);
+  // The search field is out of sight: the header offers it.
+  const searchGone = useScrolledPast(240) && tab === "library";
+  const far = useScrolledPast(900);
+  // The keyboard is open: the bars at the bottom would ride up with it.
+  const typing = useTyping();
 
   // The copy at once, then what changed; again whenever the page comes back.
   useEffect(() => {
@@ -62,7 +82,10 @@ function Library() {
       <header className="sticky top-0 z-20 border-b border-transparent bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur md:border-border/55 md:bg-gradient-to-b md:from-surface md:to-bg">
         <div className="flex h-14 items-center justify-between gap-2.5 px-4 md:hidden">
           <Brand size={19} />
-          <RefreshButton />
+          <span className="flex items-center">
+            {searchGone ? <SearchButton /> : null}
+            <RefreshButton />
+          </span>
         </div>
         <div className="mx-auto hidden h-16 max-w-[1120px] items-center gap-7 px-7 md:flex">
           <Brand size={19} />
@@ -85,6 +108,7 @@ function Library() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
+            {searchGone ? <SearchButton /> : null}
             <RefreshButton />
             <Me />
           </div>
@@ -93,7 +117,12 @@ function Library() {
       <main className="mx-auto w-full max-w-[1120px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] md:px-7 md:pb-12">
         {tab === "history" ? <HistoryPage /> : tab === "profile" ? <ProfilePage /> : <LibraryPage />}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border/60 bg-surface/95 px-2.5 pb-[max(env(safe-area-inset-bottom),10px)] pt-1.5 backdrop-blur md:hidden">
+      <nav
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border/60 bg-surface/95 px-2.5 pb-[max(env(safe-area-inset-bottom),10px)] pt-1.5 backdrop-blur md:hidden",
+          typing && "hidden",
+        )}
+      >
         {tabs().map((entry) => (
           <button
             key={entry.id}
@@ -109,8 +138,33 @@ function Library() {
           </button>
         ))}
       </nav>
+      {far && !open && !typing ? (
+        <button
+          type="button"
+          onClick={toTop}
+          aria-label={t("Back to top")}
+          title={t("Back to top")}
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-border bg-surface/95 text-text shadow-raised backdrop-blur md:bottom-8 md:right-8"
+        >
+          <ArrowUp size={20} />
+        </button>
+      ) : null}
       {open ? <GamePage id={open} /> : null}
     </div>
+  );
+}
+
+function SearchButton() {
+  return (
+    <button
+      type="button"
+      title={t("Search your games")}
+      aria-label={t("Search your games")}
+      onClick={goToSearch}
+      className="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-text-muted hover:bg-surface-hover hover:text-text"
+    >
+      <Search size={18} />
+    </button>
   );
 }
 
