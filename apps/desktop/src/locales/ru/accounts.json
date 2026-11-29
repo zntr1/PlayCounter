@@ -256,7 +256,6 @@
   "Change picture": "Изменить изображение",
   "Search your games": "Поиск по вашим играм",
   "No game matches.": "Подходящих игр нет.",
-  "Show more": "Показать ещё",
   "Automatic": "Автоматически",
   "From your picture's game": "Из игры вашего изображения",
   "Your most played game": "Ваша самая играемая игра",
@@ -339,5 +338,8 @@
   "Sync": "Синхронизация",
   "Everything your account holds, saved as one file.": "Всё, что хранится в аккаунте, в одном файле.",
   "Download": "Скачать",
-  "Your title could not be saved": "Не удалось сохранить ваш титул"
+  "Your title could not be saved": "Не удалось сохранить ваш титул",
+  "Previous": "Назад",
+  "Next": "Далее",
+  "Page {{page}} of {{pageCount}}": "Страница {{page}} из {{pageCount}}"
 }

@@ -248,7 +248,6 @@
   "Change picture": "Change picture",
   "Search your games": "Search your games",
   "No game matches.": "No game matches.",
-  "Show more": "Show more",
   "Automatic": "Automatic",
   "From your picture's game": "From your picture's game",
   "Your most played game": "Your most played game",
@@ -315,5 +314,8 @@
   "Sync": "Sync",
   "Everything your account holds, saved as one file.": "Everything your account holds, saved as one file.",
   "Download": "Download",
-  "Your title could not be saved": "Your title could not be saved"
+  "Your title could not be saved": "Your title could not be saved",
+  "Previous": "Previous",
+  "Next": "Next",
+  "Page {{page}} of {{pageCount}}": "Page {{page}} of {{pageCount}}"
 }

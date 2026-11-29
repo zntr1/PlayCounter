@@ -30,7 +30,10 @@ import {
 
 const t = getT("accounts");
 
-const PAGE = 96;
+/** Games a page: 4 rows of banners, about 4 rows of covers. Only the page
+ *  shown is built, and only its banners are looked up. */
+const BANNER_PAGE = 12;
+const COVER_PAGE = 28;
 const CIRCLE = 180;
 
 function Picked() {
@@ -46,26 +49,76 @@ const tile =
 const tileOn = "shadow-[0_0_0_2px_rgb(var(--color-accent))]";
 
 /** The library's games to pick from, with search: most played first, a page
- *  at a time. */
-export function useGameSearch(library: readonly CardGame[]) {
+ *  at a time. `first`: tiles the grid puts before the games on the first
+ *  page while nothing is searched ("Automatic"); they take a place of the
+ *  page, so its rows stay full. */
+export function useGameSearch(
+  library: readonly CardGame[],
+  pageSize: number,
+  first = 0,
+) {
   const [query, setQuery] = useState("");
-  const [shown, setShown] = useState(PAGE);
+  const [wanted, setPage] = useState(1);
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle
       ? library.filter((game) => game.name.toLowerCase().includes(needle))
       : library;
   }, [library, query]);
+  const before = query.trim() ? 0 : first;
+  const pageCount = Math.max(
+    1,
+    Math.ceil((matches.length + before) / pageSize),
+  );
+  // A library that shrank keeps the page in range.
+  const page = Math.min(wanted, pageCount);
+  const start = Math.max(0, (page - 1) * pageSize - before);
   return {
     query,
     setQuery: (value: string) => {
       setQuery(value);
-      setShown(PAGE);
+      setPage(1);
     },
-    games: matches.slice(0, shown),
-    more: matches.length > shown ? () => setShown(shown + PAGE) : null,
+    games: matches.slice(start, page * pageSize - before),
+    /** Whether the tiles before the games show: first page, no search. */
+    showsFirst: before > 0 && page === 1,
+    page,
+    pageCount,
+    setPage,
     none: matches.length === 0,
   };
+}
+
+/** Previous and Next under a grid, while there is more than one page. */
+function Pager({
+  page,
+  pageCount,
+  setPage,
+}: {
+  page: number;
+  pageCount: number;
+  setPage: (page: number) => void;
+}) {
+  if (pageCount <= 1) return null;
+  return (
+    <div className="flex items-center justify-end gap-3 text-sm text-text-muted">
+      <Button
+        variant="ghost"
+        disabled={page === 1}
+        onClick={() => setPage(page - 1)}
+      >
+        {t("Previous")}
+      </Button>
+      <span>{t("Page {{page}} of {{pageCount}}", { page, pageCount })}</span>
+      <Button
+        variant="ghost"
+        disabled={page === pageCount}
+        onClick={() => setPage(page + 1)}
+      >
+        {t("Next")}
+      </Button>
+    </div>
+  );
 }
 
 export function GameSearchField({
@@ -105,12 +158,12 @@ export function CoverGrid({
   automatic?: { label: string; text: string; selected: boolean; onPick: () => void };
 }) {
   const coverOf = useCoverLookup();
-  const search = useGameSearch(library);
+  const search = useGameSearch(library, COVER_PAGE, automatic ? 1 : 0);
   return (
     <div className="grid gap-3">
       <GameSearchField value={search.query} onChange={search.setQuery} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2.5">
-        {automatic && !search.query ? (
+        {automatic && search.showsFirst ? (
           <button
             type="button"
             aria-pressed={automatic.selected}
@@ -149,11 +202,11 @@ export function CoverGrid({
       {search.none ? (
         <p className="text-sm text-text-faint">{t("No game matches.")}</p>
       ) : null}
-      {search.more ? (
-        <Button variant="ghost" className="justify-self-start" onClick={search.more}>
-          {t("Show more")}
-        </Button>
-      ) : null}
+      <Pager
+        page={search.page}
+        pageCount={search.pageCount}
+        setPage={search.setPage}
+      />
     </div>
   );
 }
@@ -265,12 +318,12 @@ function BannerGrid({
   picture: string;
   onPick: (game: CardGame | null) => void;
 }) {
-  const search = useGameSearch(library);
+  const search = useGameSearch(library, BANNER_PAGE, 1);
   return (
     <div className="grid gap-3">
       <GameSearchField value={search.query} onChange={search.setQuery} />
       <div className="grid grid-cols-3 gap-2.5">
-        {search.query ? null : (
+        {search.showsFirst ? (
           <button
             type="button"
             aria-pressed={selectedKey === null}
@@ -291,7 +344,7 @@ function BannerGrid({
             </span>
             {selectedKey === null ? <Picked /> : null}
           </button>
-        )}
+        ) : null}
         {search.games.map((game) => (
           <BannerTile
             key={game.key}
@@ -304,11 +357,11 @@ function BannerGrid({
       {search.none ? (
         <p className="text-sm text-text-faint">{t("No game matches.")}</p>
       ) : null}
-      {search.more ? (
-        <Button variant="ghost" className="justify-self-start" onClick={search.more}>
-          {t("Show more")}
-        </Button>
-      ) : null}
+      <Pager
+        page={search.page}
+        pageCount={search.pageCount}
+        setPage={search.setPage}
+      />
     </div>
   );
 }

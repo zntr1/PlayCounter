@@ -256,7 +256,6 @@
   "Change picture": "Zmień obraz",
   "Search your games": "Szukaj w swoich grach",
   "No game matches.": "Żadna gra nie pasuje.",
-  "Show more": "Pokaż więcej",
   "Automatic": "Automatycznie",
   "From your picture's game": "Z gry twojego obrazu",
   "Your most played game": "Twoja najczęściej grana gra",
@@ -339,5 +338,8 @@
   "Sync": "Synchronizacja",
   "Everything your account holds, saved as one file.": "Wszystko, co jest na twoim koncie, zapisane w jednym pliku.",
   "Download": "Pobierz",
-  "Your title could not be saved": "Nie udało się zapisać tytułu"
+  "Your title could not be saved": "Nie udało się zapisać tytułu",
+  "Previous": "Wstecz",
+  "Next": "Dalej",
+  "Page {{page}} of {{pageCount}}": "Strona {{page}} z {{pageCount}}"
 }
