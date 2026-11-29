@@ -202,6 +202,38 @@ describe("release note display decision", () => {
   });
 });
 
+// docs/test-environment-plan.md, 3: a test build (1.7.4-test.5) shows the
+// notes of the release it leads to (1.7.4), once, like 1.7.4 would.
+describe("test builds", () => {
+  const history: ReleaseNote[] = [
+    { version: "1.7.4", headline: "Next", highlights: ["Next"] },
+    { version: "1.7.3", headline: "Current", highlights: ["Current"] },
+  ];
+  const decide = (version: string, lastSeenVersion: string | null) =>
+    decideReleaseNotesDisplay(
+      { version, lastSeenVersion, hadPersistedState: true, blocked: false },
+      history,
+    );
+
+  it("finds the note of the release a test build leads to", () => {
+    expect(findReleaseNote("1.7.4-test.5", history)?.headline).toBe("Next");
+  });
+
+  it("shows that note after the last seen release", () => {
+    const decision = decide("1.7.4-test.5", "1.7.3");
+    expect(decision.action).toBe("show");
+    if (decision.action === "show") {
+      expect(decision.notes.map((note) => note.version)).toEqual(["1.7.4"]);
+      expect(decision.version).toBe("1.7.4");
+    }
+  });
+
+  it("shows nothing new for the next test build of the same release", () => {
+    expect(decide("1.7.4-test.6", "1.7.4").action).toBe("wait");
+    expect(decide("1.7.4-test.6", "1.7.4-test.5").action).toBe("wait");
+  });
+});
+
 describe("points with pictures (paged What's new)", () => {
   // Shaped like 1.5.0's entry: points with pictures become pages, the rest
   // goes to "Also new", and older entries keep plain lines.

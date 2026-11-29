@@ -53,7 +53,10 @@ if (macOsArm64Artifact) {
   await addUpdaterPlatform(platforms, "darwin-aarch64", macOsArm64Artifact);
 }
 
-const releaseNotes = await readReleaseNotes(version);
+// A test build (1.7.4-test.5) carries the notes of the release it leads to.
+const releaseNotes = await readReleaseNotes(
+  version.replace(/-test\.\d+$/, ""),
+);
 const manifest = {
   version,
   // Every app version reads the English "notes"; versions with languages

@@ -129,6 +129,32 @@ describe("latest.json", () => {
     });
   });
 
+  // docs/test-environment-plan.md, 3: CI writes e.g. 9.9.9-test.5 into a test
+  // build's checkout; its latest.json carries that number (the test updater
+  // compares it) and the notes of the release it leads to.
+  it("keeps a test build's number and takes its release's notes", async () => {
+    await rm(join(root, "bundle", "nsis"), { recursive: true });
+    await mkdir(join(root, "bundle", "nsis"));
+    const name = "PlayCounter (Test)_9.9.9-test.5_x64-setup.exe";
+    await writeFile(join(root, "bundle", "nsis", name), installer);
+    await writeFile(join(root, "bundle", "nsis", `${name}.sig`), signature);
+    await writeFile(
+      join(root, "tauri.conf.json"),
+      JSON.stringify({
+        version: "9.9.9-test.5",
+        plugins: { updater: { pubkey: testPubkey } },
+      }),
+    );
+    await createManifest();
+    const manifest = JSON.parse(await readFile(manifestPath(), "utf8"));
+    assert.equal(manifest.version, "9.9.9-test.5");
+    assert.equal(manifest.notes, "Headline\n• One");
+    assert.equal(
+      manifest.platforms["windows-x86_64"].url,
+      "https://example.test/releases/PlayCounter%20(Test)_9.9.9-test.5_x64-setup.exe",
+    );
+  });
+
   it("adds the release notes in every language they are written in", async () => {
     await writeFile(
       join(root, "releaseNotes.json"),
