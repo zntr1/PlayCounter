@@ -18,6 +18,8 @@ ERRORS.md
 # Node
 node_modules/
 dist/
+# The library in a browser, built by pnpm web:build (docs/web-library-plan.md)
+landing/me/
 .turbo/
 .pnpm-store/
 

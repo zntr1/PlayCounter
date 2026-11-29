@@ -764,6 +764,11 @@ body {
   color: rgb(var(--color-text));
 }
 
+/* The library in a browser (src/web): a phone is narrower than the app. */
+html[data-window="web"] body {
+  min-width: 0;
+}
+
 html[data-window="notification-overlay"],
 html[data-window="notification-overlay"] body,
 html[data-window="notification-overlay"] #overlay-root,

@@ -1,0 +1,155 @@
+import { Gamepad2, History, RefreshCw, UserRound } from "lucide-react";
+import i18next from "i18next";
+import { useEffect, useReducer } from "react";
+import { usePlayerCard } from "../account/playerCard";
+import { useAccount } from "../account/session";
+import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
+import { getT } from "../i18n";
+import { cn } from "../ui/cn";
+import { GameCover } from "../ui/GameCover";
+import { usePlayerProfileArt } from "../ui/account/profileArt";
+import { GamePage } from "./GamePage";
+import { HistoryPage } from "./HistoryPage";
+import { refreshLibrary, showCopy, useWebLibrary } from "./library";
+import { LibraryPage } from "./LibraryPage";
+import { ProfilePage } from "./ProfilePage";
+import { SignInPage } from "./SignInPage";
+import { useOpenGame, useTab, type Tab } from "./state";
+import { webToken } from "./webAccount";
+
+const t = getT("web");
+const myGames = getT("myGames");
+const accounts = getT("accounts");
+
+function tabs(): { id: Tab; icon: typeof Gamepad2; label: string }[] {
+  return [
+    { id: "library", icon: Gamepad2, label: myGames("My Games") },
+    { id: "history", icon: History, label: myGames("My History") },
+    { id: "profile", icon: UserRound, label: accounts("Profile") },
+  ];
+}
+
+/** The library in the browser (docs/web-library-plan.md). */
+export function WebApp() {
+  const signedIn = useAccount((state) => Boolean(state.session)) && webToken() !== null;
+  // The account's language arrives with the library: draw everything anew.
+  const [language, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    i18next.on("languageChanged", redraw);
+    return () => i18next.off("languageChanged", redraw);
+  }, []);
+  if (!signedIn) return <SignInPage key={language} />;
+  return <Library key={language} />;
+}
+
+function Library() {
+  const [tab, setTab] = useTab();
+  const open = useOpenGame((state) => state.key);
+
+  // The copy at once, then what changed; again whenever the page comes back.
+  useEffect(() => {
+    showCopy();
+    void refreshLibrary();
+    const back = () => {
+      if (document.visibilityState === "visible") void refreshLibrary();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+
+  const title = tabs().find((entry) => entry.id === tab)!.label;
+  return (
+    <div className="min-h-[100dvh] bg-bg text-text">
+      <header className="sticky top-0 z-20 border-b border-transparent bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur md:border-border/55 md:bg-gradient-to-b md:from-surface md:to-bg">
+        <div className="flex h-14 items-center gap-2.5 px-4 md:hidden">
+          <img
+            src={`${import.meta.env.BASE_URL}brand/playcounter-mark.svg`}
+            alt=""
+            className="h-[30px] w-[30px]"
+          />
+          <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">
+            {title}
+          </h1>
+          <RefreshButton />
+        </div>
+        <div className="mx-auto hidden h-16 max-w-[1120px] items-center gap-7 px-7 md:flex">
+          <PlayCounterWordmark size={20} assetBase={`${import.meta.env.BASE_URL}brand`} />
+          <nav className="flex gap-1">
+            {tabs().map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setTab(entry.id)}
+                className={cn(
+                  "flex h-[38px] items-center gap-2 rounded-[10px] px-3.5 text-[14.5px] font-medium",
+                  tab === entry.id
+                    ? "bg-accent/[0.12] text-accent"
+                    : "text-text/75 hover:bg-surface-hover",
+                )}
+              >
+                <entry.icon size={17} />
+                {entry.label}
+              </button>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2.5">
+            <RefreshButton />
+            <Me />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1120px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] md:px-7 md:pb-12">
+        {tab === "history" ? <HistoryPage /> : tab === "profile" ? <ProfilePage /> : <LibraryPage />}
+      </main>
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border/60 bg-surface/95 px-2.5 pb-[max(env(safe-area-inset-bottom),10px)] pt-1.5 backdrop-blur md:hidden">
+        {tabs().map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            onClick={() => setTab(entry.id)}
+            className={cn(
+              "flex flex-col items-center gap-[3px] py-1.5 text-[11px] font-semibold",
+              tab === entry.id ? "text-accent" : "text-text-muted",
+            )}
+          >
+            <entry.icon size={22} />
+            {entry.label}
+          </button>
+        ))}
+      </nav>
+      {open ? <GamePage id={open} /> : null}
+    </div>
+  );
+}
+
+function RefreshButton() {
+  const loading = useWebLibrary((state) => state.loading);
+  return (
+    <button
+      type="button"
+      title={t("Look for changes")}
+      aria-label={t("Look for changes")}
+      disabled={loading}
+      onClick={() => void refreshLibrary()}
+      className="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-text-muted hover:bg-surface-hover hover:text-text"
+    >
+      <RefreshCw size={18} className={loading ? "animate-spin" : undefined} />
+    </button>
+  );
+}
+
+function Me() {
+  const name = useAccount((state) => state.session?.displayName);
+  const art = usePlayerProfileArt();
+  const card = usePlayerCard((state) => state.card);
+  return (
+    <span className="flex items-center gap-2.5 font-semibold">
+      <span className="h-8 w-8 overflow-hidden rounded-full bg-surface-hover shadow-[0_0_0_2px_rgb(var(--color-accent)/0.8)]">
+        {art.picture && card ? (
+          <GameCover src={art.picture} alt="" className="h-full w-full object-cover" />
+        ) : null}
+      </span>
+      {name ?? null}
+    </span>
+  );
+}
