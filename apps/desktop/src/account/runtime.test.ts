@@ -100,6 +100,7 @@ function accountServerFor(
           id: `device-${pc}`,
           name: payload.deviceName,
           installUuid: payload.installUuid,
+          kind: "pc",
           createdAt: "2026-11-22T10:00:00.000Z",
           lastSeenAt: "2026-11-22T10:00:00.000Z",
         },

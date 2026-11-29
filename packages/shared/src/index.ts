@@ -987,7 +987,13 @@ export interface AccountSignInFinishPayload {
   installUuid: string;
   /** What the account's list of PCs calls this one. */
   deviceName: string;
+  /** "web": a browser that only looks (playcounter.app/me). It makes no
+   *  account, is no install and cannot change the account. Default "pc". */
+  kind?: AccountDeviceKind;
 }
+
+/** A PC with PlayCounter, or a browser that only looks at the account. */
+export type AccountDeviceKind = "pc" | "web";
 
 /** The numbers on the player's card, as the player's library shows them. */
 export interface AccountCard {
@@ -1091,7 +1097,9 @@ export function helperLevel(helped: number) {
 export interface AccountDevice {
   id: string;
   name: string;
+  /** For a browser: its own random id, not an install. */
   installUuid: string;
+  kind: AccountDeviceKind;
   createdAt: string;
   lastSeenAt: string;
 }
