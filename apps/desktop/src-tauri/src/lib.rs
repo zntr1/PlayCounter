@@ -538,6 +538,7 @@ pub fn run() {
     if cfg!(target_os = "macos") {
         configure_macos_test_storage(context.config_mut());
     }
+    library::xbox_login::remember_identifier(&context.config().identifier);
 
     tauri::Builder::default()
         .manage(TrayState {
