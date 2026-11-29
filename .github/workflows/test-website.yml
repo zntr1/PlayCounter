@@ -1,0 +1,64 @@
+name: Test website
+
+# test.playcounter.app: the website as the test branch has it, with the
+# library in a browser (/me) talking to the test API (apps/desktop/.env.test).
+# Its own free Static Web App, stapp-playcounter-test-euw; playcounter.app
+# deploys from main (azure-static-web-apps-purple-bush-05715bb03.yml).
+# Never indexed: the pages are prod's, under another name.
+on:
+  push:
+    branches:
+      - test
+    paths:
+      - "landing/**"
+      - "scripts/landing/**"
+      - "apps/desktop/**"
+      - "packages/shared/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/test-website.yml"
+  workflow_dispatch:
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "9.15.4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Validate landing content and generated files
+        run: |
+          node scripts/landing/build.mjs --check
+          node scripts/landing/check.mjs
+      - name: Build the library in a browser against the test API
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @playcounter/shared build
+          pnpm web:build:test
+      - name: Keep the test site out of search engines
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = "landing/staticwebapp.config.json";
+          const config = JSON.parse(fs.readFileSync(path, "utf8"));
+          config.globalHeaders = { ...config.globalHeaders, "X-Robots-Tag": "noindex, nofollow" };
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + "\n");
+          fs.writeFileSync("landing/robots.txt", "User-agent: *\nDisallow: /\n");
+          '
+      - name: Deploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_TEST }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: "upload"
+          skip_app_build: true # built above: static HTML plus landing/me
+          app_location: "/landing"
+          api_location: ""
+          output_location: ""

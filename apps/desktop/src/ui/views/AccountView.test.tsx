@@ -400,6 +400,7 @@ describe("with an account", () => {
           id: "device-desktop",
           name: "DESKTOP-PHIL",
           installUuid: "11111111-1111-4111-8111-111111111111",
+          kind: "pc",
           createdAt: "2026-11-22T10:00:00.000Z",
           lastSeenAt: "2026-11-22T12:00:00.000Z",
         },
@@ -407,6 +408,7 @@ describe("with an account", () => {
           id: "device-laptop",
           name: "LAPTOP",
           installUuid: "22222222-2222-4222-8222-222222222222",
+          kind: "pc",
           createdAt: "2026-11-22T11:00:00.000Z",
           lastSeenAt: "2026-11-19T12:00:00.000Z",
         },
@@ -553,11 +555,47 @@ describe("with an account", () => {
     expect(text()).not.toContain("Sign out all other PCs");
   });
 
-  it("says that a PC which stays away is signed out by itself", async () => {
+  it("says that a PC or browser which stays away is signed out by itself", async () => {
     await renderAccountSettings();
     expect(text()).toContain(
-      "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
+      "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
     );
+  });
+
+  // docs/web-library-plan.md: a browser signed in to look at the library is
+  // listed with the PCs, marked as one, and removed like a PC.
+  it("lists a browser with the PCs, as one that only looks, and lets it be removed", async () => {
+    useAccount.setState({
+      devices: [
+        ...useAccount.getState().devices,
+        {
+          id: "device-phone",
+          name: "Safari · iPhone",
+          installUuid: "33333333-3333-4333-8333-333333333333",
+          kind: "web",
+          createdAt: "2026-11-29T10:00:00.000Z",
+          lastSeenAt: "2026-11-29T12:00:00.000Z",
+        },
+      ],
+    });
+    await renderAccountSettings();
+    expect(text()).toContain("Your PCs and browsers");
+    const phone = [...document.querySelectorAll("li")].find((row) =>
+      row.textContent?.includes("Safari · iPhone"),
+    )!;
+    expect(phone.textContent).toContain("Browser");
+    expect(phone.textContent).toContain("Only looks.");
+    expect(phone.querySelector("button")?.textContent).toBe("Remove");
+  });
+
+  it("points to the library on the phone, and opens it in the browser", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await renderAccountSettings();
+    expect(text()).toContain("Your library on your phone");
+    await click("Open in browser");
+    expect(invoke).toHaveBeenCalledWith("open_external_url", {
+      url: "https://playcounter.app/me/",
+    });
   });
 
   it("asks at sign-out whether to keep tracking on this PC or start fresh", async () => {

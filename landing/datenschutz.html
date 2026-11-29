@@ -578,6 +578,25 @@
   beendet ist.
 </p>
 <p>
+  <strong>Bibliothek im Browser.</strong> Unter playcounter.app/me kannst du
+  deine Bibliothek, deinen Verlauf und dein Profil in einem Browser ansehen,
+  auch auf dem Handy. Du meldest dich dort mit der E-Mail-Adresse deines
+  Kontos und einem Code an; ein Konto entsteht dabei nicht. Ein Browser kann
+  dein Konto nur lesen, nichts daran ändern. Zu jedem angemeldeten Browser
+  speichert der Server eine zufällige Kennung, die der Browser selbst erzeugt
+  (keine Installations-Kennung), den Namen von Browser und Gerät
+  (z.&nbsp;B. „Safari · iPhone“), den Zeitpunkt der Anmeldung, wann er zuletzt
+  Daten abgerufen hat, und einen Hashwert des Anmeldeschlüssels. In der App
+  steht er in der Liste deiner PCs und Browser und lässt sich dort entfernen;
+  wie ein PC wird er nach 90 Tagen ohne Abruf von selbst abgemeldet. Der
+  Browser speichert den Anmeldeschlüssel und eine Kopie deiner Bibliothek in
+  seinem eigenen Speicher (Local Storage und IndexedDB), damit sie beim
+  nächsten Öffnen sofort da ist; meldest du dich im Browser ab, wird beides
+  gelöscht. Die Seite lädt keine Skripte von Dritten. Cover-Bilder lädt sie
+  von den Adressen, die deine Bibliothek dafür enthält (z.&nbsp;B. IGDB, Steam
+  oder SteamGridDB); diese Anbieter sehen dabei die IP-Adresse deines Geräts.
+</p>
+<p>
   <strong>Launcher-Importe mit Konto.</strong> Wo die Abschnitte zu den
   Importen sagen, dass Spielzeiten oder Sitzungen auf deinem Gerät bleiben,
   gilt das ohne PlayCounter-Konto. Mit einem Konto gehen die importierten
@@ -1295,6 +1314,24 @@
     and folders, all other settings, screenshots, uploaded cover and banner
     files, and the launchers’ achievement and trophy lists stay on each PC.
     A running session is sent only once it has ended.
+  </p>
+  <p>
+    <strong>Your library in a browser.</strong> At playcounter.app/me you
+    can look at your library, your history and your profile in a browser,
+    on a phone too. You sign in there with your account’s email address and
+    a code; this never creates an account. A browser can only read your
+    account, not change it. For each signed-in browser the server stores a
+    random id the browser makes itself (not an installation id), the name of
+    the browser and device (e.g. “Safari · iPhone”), when it signed in, when
+    it last fetched data, and a hash of its sign-in key. The app lists it
+    with your PCs and browsers, where you can remove it; like a PC, it is
+    signed out by itself after 90 days without fetching. The browser keeps
+    the sign-in key and a copy of your library in its own storage (Local
+    Storage and IndexedDB), so it shows at once the next time; signing out
+    in the browser deletes both. The page loads no third-party scripts. It
+    loads cover images from the addresses your library holds for them (e.g.
+    IGDB, Steam or SteamGridDB); those providers see your device’s IP
+    address.
   </p>
   <p>
     <strong>Launcher imports with an account.</strong> Where the import

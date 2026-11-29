@@ -113,7 +113,6 @@
   "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.": "你账户中的另一台电脑运行的是 PlayCounter {{needed}}。这台电脑是 {{current}}，而每台电脑都需要已同步过的最新版本。",
   "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.": "你账户中的另一台电脑运行的是更新的 PlayCounter，而每台电脑都需要已同步过的最新版本。",
   "Open updates": "打开更新",
-  "Your PCs": "你的电脑",
   "This PC": "这台电脑",
   "Last seen {{date}}": "上次活动：{{date}}",
   "Remove": "移除",
@@ -121,7 +120,6 @@
   "Sign out all other PCs": "退出所有其他电脑",
   "Sign out all other PCs?": "要退出所有其他电脑吗？",
   "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.": "所有其他电脑都会退出你的账户。每台电脑保留自己的游戏库，账户保留全部内容。要再次同步，电脑需用新的验证码登录。",
-  "A PC that has not synced for three months is signed out by itself. Its library stays on it.": "三个月未同步的电脑会自动退出登录。它的游戏库仍保留在那台电脑上。",
   "That PC is signed out of your account. Its library stays on it, and your account keeps everything.": "那台电脑将退出你的账户。它的游戏库会保留在那台电脑上，你的账户也保留全部内容。",
   "Download my data": "下载我的数据",
   "Delete account": "删除账户",
@@ -305,5 +303,12 @@
   "Your title could not be saved": "无法保存你的头衔",
   "Previous": "上一页",
   "Next": "下一页",
-  "Page {{page}} of {{pageCount}}": "第 {{page}} 页，共 {{pageCount}} 页"
+  "Page {{page}} of {{pageCount}}": "第 {{page}} 页，共 {{pageCount}} 页",
+  "Your PCs and browsers": "你的电脑和浏览器",
+  "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.": "三个月未同步的电脑或浏览器会自动退出登录。电脑会保留自己的游戏库。",
+  "Browser": "浏览器",
+  "Only looks. Last seen {{date}}": "仅可查看。上次活动：{{date}}",
+  "Your library on your phone": "手机上的游戏库",
+  "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.": "在任意浏览器中打开 playcounter.app/me，并用此账户的邮箱地址登录。那里只显示你的游戏库，无法在那里修改。",
+  "Open in browser": "在浏览器中打开"
 }

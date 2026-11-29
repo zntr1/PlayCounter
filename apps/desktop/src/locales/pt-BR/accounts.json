@@ -113,7 +113,6 @@
   "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.": "Outro PC da sua conta usa o PlayCounter {{needed}}. Este PC tem a versão {{current}}, e todo PC precisa da versão mais recente que sincronizou.",
   "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.": "Outro PC da sua conta usa um PlayCounter mais recente, e todo PC precisa da versão mais recente que sincronizou.",
   "Open updates": "Abrir atualizações",
-  "Your PCs": "Seus PCs",
   "This PC": "Este PC",
   "Last seen {{date}}": "Visto por último: {{date}}",
   "Remove": "Remover",
@@ -121,7 +120,6 @@
   "Sign out all other PCs": "Sair em todos os outros PCs",
   "Sign out all other PCs?": "Sair em todos os outros PCs?",
   "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.": "Todos os outros PCs saem da sua conta. Cada um mantém a própria biblioteca, e sua conta mantém tudo. Para sincronizar de novo, o PC entra com um código novo.",
-  "A PC that has not synced for three months is signed out by itself. Its library stays on it.": "Um PC que não sincroniza há três meses sai da conta sozinho. A biblioteca dele continua nele.",
   "That PC is signed out of your account. Its library stays on it, and your account keeps everything.": "Esse PC é desconectado da sua conta. A biblioteca fica nele, e a sua conta mantém tudo.",
   "Download my data": "Baixar meus dados",
   "Delete account": "Excluir conta",
@@ -329,5 +327,12 @@
   "Your title could not be saved": "Não foi possível salvar seu título",
   "Previous": "Anterior",
   "Next": "Próximo",
-  "Page {{page}} of {{pageCount}}": "Página {{page}} de {{pageCount}}"
+  "Page {{page}} of {{pageCount}}": "Página {{page}} de {{pageCount}}",
+  "Your PCs and browsers": "Seus PCs e navegadores",
+  "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.": "Um PC ou navegador que não sincroniza há três meses sai da conta sozinho. Um PC mantém a própria biblioteca.",
+  "Browser": "Navegador",
+  "Only looks. Last seen {{date}}": "Só visualiza. Visto por último: {{date}}",
+  "Your library on your phone": "Sua biblioteca no celular",
+  "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.": "Abra playcounter.app/me em qualquer navegador e entre com o endereço desta conta. Ele só mostra a sua biblioteca; nada que você faça lá a altera.",
+  "Open in browser": "Abrir no navegador"
 }

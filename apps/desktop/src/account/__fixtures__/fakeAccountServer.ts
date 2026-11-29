@@ -117,6 +117,7 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
               id: pc,
               name: pc,
               installUuid: pc,
+              kind: "pc",
               createdAt: "2026-11-22T10:00:00.000Z",
               lastSeenAt: "2026-11-22T10:00:00.000Z",
             },

@@ -200,13 +200,23 @@ function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
 function TitlePicker({
   badges,
   title,
+  readOnly = false,
 }: {
   badges: ProfileBadge[];
   title: ProfileBadge | null;
+  readOnly?: boolean;
 }) {
   const addToast = useAppStore((state) => state.addToast);
   const menu = useAnchoredMenu();
   if (badges.length === 0) return null;
+  if (readOnly) {
+    return title ? (
+      <div className="mt-0.5 flex items-center gap-1.5 text-[13.5px] font-semibold text-[rgb(var(--pa))]">
+        <Award size={15} />
+        {titleText(title)}
+      </div>
+    ) : null;
+  }
 
   // The account keeps the title and checks it; without a connection it
   // stays as it was, like the name.
@@ -361,19 +371,40 @@ function PreviewCard({ className }: { className?: string }) {
   );
 }
 
+const PICTURE_CLASS =
+  "relative grid h-[88px] w-[88px] shrink-0 place-items-center overflow-hidden rounded-full bg-surface-hover text-text-muted shadow-[0_0_0_4px_rgb(var(--color-surface)),0_0_0_6px_rgb(var(--pa)/0.85),0_12px_32px_rgb(0_0_0/0.5)] sm:h-[120px] sm:w-[120px]";
+
+/** The player's picture, or the empty one. */
+function Picture({ art }: { art: ReturnType<typeof usePlayerProfileArt> }) {
+  return art.picture ? (
+    <GameCover
+      src={art.picture}
+      alt=""
+      large
+      className="h-full w-full object-cover"
+      style={cropStyle(art.crop)}
+    />
+  ) : (
+    <UserRound size={40} />
+  );
+}
+
 /**
  * The player's card: who they are in PlayCounter (docs/profile-plan.md).
  * `preview`: for a PC without an account, the card it would get.
  * `onOpenSettings`: the account's settings, which live in Settings.
+ * `readOnly`: only shown, nothing on it changes (the web library).
  */
 export function PlayerCard({
   preview = false,
+  readOnly = false,
   onEditName,
   onEditShowcase,
   onOpenSettings,
   className,
 }: {
   preview?: boolean;
+  readOnly?: boolean;
   onEditName?: () => void;
   onEditShowcase?: () => void;
   onOpenSettings?: () => void;
@@ -409,8 +440,11 @@ export function PlayerCard({
       )}
     >
       <div
-        className="relative h-[200px] cursor-pointer overflow-hidden bg-bg"
-        onClick={() => setEditing("banner")}
+        className={cn(
+          "relative h-[150px] overflow-hidden bg-bg sm:h-[200px]",
+          !readOnly && "cursor-pointer",
+        )}
+        onClick={readOnly ? undefined : () => setEditing("banner")}
       >
         <ProfileBannerArt
           bannerGame={art.bannerGame}
@@ -424,16 +458,18 @@ export function PlayerCard({
         <div className="absolute inset-x-3.5 top-3.5 flex items-start gap-2">
           <PlayingNow />
           <div className="ml-auto flex max-w-full shrink-0 flex-wrap justify-end gap-2">
-            <Button
-              icon={ImageIcon}
-              className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
-              onClick={(event) => {
-                event.stopPropagation();
-                setEditing("banner");
-              }}
-            >
-              {t("Change banner")}
-            </Button>
+            {readOnly ? null : (
+              <Button
+                icon={ImageIcon}
+                className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setEditing("banner");
+                }}
+              >
+                {t("Change banner")}
+              </Button>
+            )}
             {onEditShowcase ? (
               <Button
                 icon={LayoutGrid}
@@ -461,32 +497,31 @@ export function PlayerCard({
           </div>
         </div>
       </div>
-      <div className="relative -mt-16 flex items-end gap-5 px-6">
-        <button
-          type="button"
-          title={t("Change picture")}
-          aria-label={t("Change picture")}
-          onClick={() => setEditing("picture")}
-          className="group/picture relative grid h-[120px] w-[120px] shrink-0 place-items-center overflow-hidden rounded-full bg-surface-hover text-text-muted shadow-[0_0_0_4px_rgb(var(--color-surface)),0_0_0_6px_rgb(var(--pa)/0.85),0_12px_32px_rgb(0_0_0/0.5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-        >
-          {art.picture ? (
-            <GameCover
-              src={art.picture}
-              alt=""
-              large
-              className="h-full w-full object-cover"
-              style={cropStyle(art.crop)}
-            />
-          ) : (
-            <UserRound size={40} />
-          )}
-          <span className="absolute inset-0 grid place-items-center bg-black/50 text-white opacity-0 transition group-hover/picture:opacity-100">
-            <Pencil size={20} />
-          </span>
-        </button>
+      <div className="relative -mt-12 flex items-end gap-3.5 px-4 sm:-mt-16 sm:gap-5 sm:px-6">
+        {readOnly ? (
+          <div className={PICTURE_CLASS}>
+            <Picture art={art} />
+          </div>
+        ) : (
+          <button
+            type="button"
+            title={t("Change picture")}
+            aria-label={t("Change picture")}
+            onClick={() => setEditing("picture")}
+            className={cn(
+              PICTURE_CLASS,
+              "group/picture focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+            )}
+          >
+            <Picture art={art} />
+            <span className="absolute inset-0 grid place-items-center bg-black/50 text-white opacity-0 transition group-hover/picture:opacity-100">
+              <Pencil size={20} />
+            </span>
+          </button>
+        )}
         <div className="min-w-0 flex-1 pb-0.5">
           <div className="flex items-center gap-1.5">
-            <span className="truncate text-[28px] font-bold leading-tight tracking-tight text-text">
+            <span className="truncate text-[22px] font-bold leading-tight tracking-tight text-text sm:text-[28px]">
               {name}
             </span>
             {onEditName ? (
@@ -503,7 +538,7 @@ export function PlayerCard({
               </button>
             ) : null}
           </div>
-          <TitlePicker badges={badges} title={title} />
+          <TitlePicker badges={badges} title={title} readOnly={readOnly} />
           {since ? (
             <div className="text-sm text-text-muted">
               {t("With PlayCounter since {{date}}", { date: since })}
@@ -519,7 +554,7 @@ export function PlayerCard({
           ) : null}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2.5 px-6 pb-6 pt-5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 px-4 pb-4 pt-4 sm:grid-cols-4 sm:px-6 sm:pb-6 sm:pt-5">
         <CardStat
           value={formatDuration(card?.playtimeSeconds ?? 0, showDays)}
           label={t("played")}

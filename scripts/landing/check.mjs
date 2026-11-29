@@ -9,9 +9,12 @@ const outputs = buildOutputs();
 const expectedHtml = [...outputs.keys()].filter((path) =>
   path.endsWith(".html"),
 );
+// landing/me is the library in a browser, built from apps/desktop (pnpm
+// web:build), not a page of this site.
 const actualHtml = readdirSync(directory, { recursive: true })
   .filter((path) => path.endsWith(".html"))
-  .map((path) => path.replaceAll("\\", "/"));
+  .map((path) => path.replaceAll("\\", "/"))
+  .filter((path) => !path.startsWith("me/"));
 assert.deepEqual(
   actualHtml.sort(),
   expectedHtml.sort(),

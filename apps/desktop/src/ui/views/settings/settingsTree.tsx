@@ -27,6 +27,7 @@ import {
   DownloadDataRow,
   HoldsRow,
   PcsRow,
+  WebLibraryRow,
   signedIn,
   SignInRow,
   SignOutRow,
@@ -992,11 +993,22 @@ const GROUPS: SettingsGroupDef[] = [
         id: "account-pcs",
         nodes: [
           {
-            id: "accountPcs",
-            title: () => accountsT("Your PCs"),
+            id: "accountWeb",
+            title: () => accountsT("Your library on your phone"),
             description: () =>
               accountsT(
-                "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
+                "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+              ),
+            keywords: () => [accountsT("Open in browser")],
+            available: signedIn,
+            Row: WebLibraryRow,
+          },
+          {
+            id: "accountPcs",
+            title: () => accountsT("Your PCs and browsers"),
+            description: () =>
+              accountsT(
+                "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
               ),
             keywords: () => [
               accountsT("Sign out all other PCs"),
