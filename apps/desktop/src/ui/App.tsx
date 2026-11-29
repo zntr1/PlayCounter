@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   BarChart3,
   Bug,
+  CircleUserRound,
   Check,
   ChevronDown,
   Cpu,
@@ -99,6 +100,7 @@ import {
   type ControllerControl,
 } from "./ControllerButtonGlyph";
 import { useControllerKind } from "../controllerKind";
+import { AccountSidebarRow } from "./account/AccountSidebarRow";
 import { Button, IconButton } from "./primitives";
 import { useNeedsReviewCount } from "./views/DiscoveredView";
 import { DevToolsView } from "./views/DevToolsView";
@@ -149,8 +151,10 @@ import { appLocale, getT } from "../i18n";
 const t = getT("shell");
 const accountsT = getT("accounts");
 
+
 const ImportLibraryView = lazy(() => import("./import/ImportLibraryView"));
 const LauncherAccountsView = lazy(() => import("./views/LauncherAccountsView"));
+const AccountView = lazy(() => import("./views/AccountView"));
 
 class ImporterErrorBoundary extends Component<
   { children: ReactNode },
@@ -297,6 +301,25 @@ function views(): Record<ViewId, ViewMeta> {
           }
         >
           <LauncherAccountsView />
+        </Suspense>
+      ),
+    },
+    // The player's own PlayCounter account. Not in the navigation lists: the
+    // row at the bottom of the sidebar opens it.
+    profile: {
+      label: accountsT("Account"),
+      subtitle: accountsT("Keep your library on every PC"),
+      icon: CircleUserRound,
+      component: (
+        <Suspense
+          fallback={
+            <PlayCounterLoader
+              label={accountsT("Account")}
+              className="min-h-[320px] text-text-muted"
+            />
+          }
+        >
+          <AccountView />
         </Suspense>
       ),
     },
@@ -452,8 +475,9 @@ export function App() {
   }, [activeView]);
   // Paint navigation first, then build the library in an interruptible render.
   // Keep it mounted after opening so filters, card state, and covers survive.
+  // The Account page's player card shows the library's games and hours.
   const deferredGamesRequested = useDeferredValue(
-    activeView === "games" || viewBannerEnabled,
+    activeView === "games" || activeView === "profile" || viewBannerEnabled,
     false,
   );
   const [gamesMounted, setGamesMounted] = useState(false);
@@ -1229,6 +1253,11 @@ export function App() {
             );
           })}
         </nav>
+        <AccountSidebarRow
+          collapsed={sidebarCollapsed}
+          active={activeView === "profile"}
+          onClick={() => setActiveView("profile")}
+        />
         <div
           className={clsx(
             "border-t border-border/50 py-3",

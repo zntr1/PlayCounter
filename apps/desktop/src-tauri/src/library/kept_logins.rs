@@ -267,12 +267,12 @@ impl Store {
 const ENTROPY: &[u8] = b"playcounter.kept-sign-in.v1";
 
 #[cfg(windows)]
-fn seal(bytes: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn seal(bytes: &[u8]) -> Result<Vec<u8>, String> {
     dpapi(bytes, true).ok_or_else(|| "Windows could not encrypt the sign-in.".into())
 }
 
 #[cfg(windows)]
-fn unseal(bytes: &[u8]) -> Result<Vec<u8>, ()> {
+pub(crate) fn unseal(bytes: &[u8]) -> Result<Vec<u8>, ()> {
     dpapi(bytes, false).ok_or(())
 }
 
@@ -332,12 +332,12 @@ fn dpapi(input: &[u8], protect: bool) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(windows))]
-fn seal(_: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn seal(_: &[u8]) -> Result<Vec<u8>, String> {
     Err("Sign-ins are kept only on Windows.".into())
 }
 
 #[cfg(not(windows))]
-fn unseal(_: &[u8]) -> Result<Vec<u8>, ()> {
+pub(crate) fn unseal(_: &[u8]) -> Result<Vec<u8>, ()> {
     Err(())
 }
 

@@ -23,6 +23,13 @@ mod library {
     }
 }
 
+// Nor a sign-in to a PlayCounter account.
+mod account_token {
+    pub fn clear(_app: &tauri::AppHandle) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 use std::{fs, sync::atomic::Ordering, time::Duration};
 use tauri::{Manager, WebviewUrl, WebviewWindow};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};

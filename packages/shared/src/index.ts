@@ -751,6 +751,8 @@ export type DesktopViewId =
   | "games"
   | "import"
   | "accounts"
+  /** The player's own PlayCounter account. */
+  | "profile"
   | "discovered"
   | "history"
   | "achievements"
@@ -955,4 +957,161 @@ export interface Settings {
   /** Include SteamGridDB art marked 18+ in the art picker. Never for art that
    * is shared with the community. Absent = disabled. */
   showAdultArt?: boolean;
+}
+
+// --- Accounts ---------------------------------------------------------------
+// An account is optional. With one, the server holds the player's data as
+// records and the PC syncs changes both ways.
+
+export interface AccountSignInStartPayload {
+  email: string;
+  /** The language PlayCounter runs in on this PC: the code's email is
+   *  written in it. English when absent or unknown. */
+  language?: string;
+}
+
+export interface AccountSignInFinishPayload {
+  email: string;
+  /** The 6-digit code sent to that address. */
+  code: string;
+  /** Which PC signs in. An address for the PC, never a login by itself. */
+  installUuid: string;
+  /** What the account's list of PCs calls this one. */
+  deviceName: string;
+}
+
+/** The numbers on the player's card, as the player's library shows them. */
+export interface AccountCard {
+  games: number;
+  /** Tracked and imported playtime together. */
+  playtimeSeconds: number;
+  sessions: number;
+}
+
+/**
+ * What a player chose to keep in the account beyond its core (games,
+ * playtime, status, tiers, shelves, milestones). The choice belongs to the
+ * account: every PC of it follows it. "No" means the thing stays on each PC
+ * and is never sent.
+ *
+ * A choice PlayCounter gets later starts as "no" for an account that exists:
+ * nothing more is kept without the player saying so.
+ */
+export interface AccountHolds {
+  /** Notes on games, sessions and playthroughs. */
+  notes: boolean;
+  /** How long apps ran, counted by each PC. */
+  softwareTime: boolean;
+}
+
+export interface AccountProfile {
+  id: string;
+  email: string;
+  displayName: string | null;
+  createdAt: string;
+  /** "With PlayCounter since": the earliest time the server itself wrote
+   *  down about one of the account's installs (first contact, a file added,
+   *  a report, feedback), and never later than `createdAt`. */
+  since: string;
+  /** Sent by a PC of the account; null until one has. */
+  card: AccountCard | null;
+  /** Null until the player chose, which a new account's first PC asks. */
+  holds: AccountHolds | null;
+}
+
+/** What `PATCH /api/account` takes: the name, the numbers, the choice of
+ *  what the account holds, or several of them. */
+export interface AccountProfileUpdate {
+  /** Null takes the name away. */
+  displayName?: string | null;
+  card?: AccountCard;
+  holds?: AccountHolds;
+}
+
+export interface AccountDevice {
+  id: string;
+  name: string;
+  installUuid: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export interface AccountSignInFinishResponse {
+  /** Sent as `Authorization: Bearer <token>`. One per PC; shown only here. */
+  token: string;
+  account: AccountProfile;
+  device: AccountDevice;
+  /** True when this sign-in created the account. */
+  created: boolean;
+}
+
+export interface AccountResponse {
+  account: AccountProfile;
+  /** The PC that asked. */
+  device: AccountDevice;
+  devices: AccountDevice[];
+  /** The newest PlayCounter version that has synced with this account. A PC
+   *  needs at least this version to sync; null while none has synced. */
+  minAppVersion: string | null;
+  records: {
+    /** The account's newest record version; 0 while it never held a record. */
+    version: number;
+    /** Records that are not deleted. */
+    count: number;
+    /** Size of their content as JSON text. */
+    bytes: number;
+  };
+}
+
+/** Sent with every request that syncs records: the PlayCounter version of
+ *  the PC, e.g. "1.8.0". An older one than the account's is answered with 426
+ *  and `{ code: "update-required", minAppVersion }`. */
+export const ACCOUNT_APP_VERSION_HEADER = "x-playcounter-version";
+
+/** One piece of the player's data. The server stores `content` as it is. */
+export interface AccountRecord {
+  kind: string;
+  key: string;
+  /** Counts up per account with every accepted change. */
+  version: number;
+  deleted: boolean;
+  /** Absent when deleted. */
+  content?: unknown;
+}
+
+export type AccountRecordChange = {
+  kind: string;
+  key: string;
+  /** The version this change was made on top of; 0 for a record the PC
+   *  believes is new. The server refuses a change on top of an older one. */
+  baseVersion: number;
+} & ({ content: unknown } | { deleted: true });
+
+export interface AccountRecordsPushPayload {
+  changes: AccountRecordChange[];
+}
+
+export type AccountRecordPushResult =
+  | { kind: string; key: string; version: number }
+  /** Refused: the server's record is newer than `baseVersion`. */
+  | { kind: string; key: string; conflict: AccountRecord };
+
+export interface AccountRecordsPushResponse {
+  /** One per change, in the order sent. */
+  results: AccountRecordPushResult[];
+  /** The account's newest record version after this push. */
+  version: number;
+  /** What the account holds, so a PC hears of a change with its next sync. */
+  holds: AccountHolds | null;
+}
+
+export interface AccountRecordsResponse {
+  /** Records changed after the version asked for, oldest change first. */
+  records: AccountRecord[];
+  /** The account's newest record version. */
+  version: number;
+  /** True when more records follow: ask again after the last one's version. */
+  hasMore: boolean;
+  /** What the account holds, so a PC hears of a change with its next sync. */
+  holds: AccountHolds | null;
 }

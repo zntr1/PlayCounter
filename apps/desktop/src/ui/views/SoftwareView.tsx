@@ -31,6 +31,10 @@ import {
   type ToolUsage,
   type ToolUsageSummary,
 } from "../../toolUsage";
+import {
+  useSoftwareTimeElsewhere,
+  type SoftwareTimeElsewhere,
+} from "../../account/softwareTime";
 import { matchesProcessPatternSet } from "../../ignoredProcessPatterns";
 import { ArtPickerDialog } from "../ArtPickerDialog";
 import { formatDuration, Panel } from "../components";
@@ -74,6 +78,8 @@ export type SoftwareRow = {
 export function buildSoftwareRows(input: {
   exeCache: ReadonlyMap<string, ExeCacheEntry>;
   toolUsage: ToolUsage;
+  /** What the other PCs of the account counted, added to this PC's own. */
+  elsewhere?: SoftwareTimeElsewhere;
   runningExeKeys: ReadonlySet<string>;
   userIgnoredProcesses: Set<string>;
   now: number;
@@ -89,7 +95,10 @@ export function buildSoftwareRows(input: {
   const rows: SoftwareRow[] = [];
   for (const [toolKey, entries] of groups) {
     const exeKeys = entries.map((entry) => entry.exeName.toLowerCase());
-    const records = exeKeys.map((exeKey) => input.toolUsage[exeKey]);
+    const records = exeKeys.flatMap((exeKey) => [
+      input.toolUsage[exeKey],
+      ...(input.elsewhere?.get(exeKey) ?? []),
+    ]);
     const summary = summarizeToolUsage(records, input.now);
     const running = exeKeys.some((exeKey) => input.runningExeKeys.has(exeKey));
     if (!running && summary.totalSeconds < 1) continue;
@@ -130,6 +139,7 @@ export function SoftwareView() {
   const setSoftwareLayout = useAppStore((state) => state.setSoftwareLayout);
   const exeCache = useAppStore((state) => state.exeCache);
   const toolUsage = useAppStore((state) => state.toolUsage);
+  const elsewhere = useSoftwareTimeElsewhere((state) => state.byExe);
   const processes = useAppStore((state) => state.processes);
   const userIgnoredProcesses = useAppStore(
     (state) => state.userIgnoredProcesses,
@@ -152,13 +162,14 @@ export function SoftwareView() {
       buildSoftwareRows({
         exeCache,
         toolUsage,
+        elsewhere,
         runningExeKeys: new Set(
           processes.map((process) => process.exeName.toLowerCase()),
         ),
         userIgnoredProcesses,
         now: Date.now(),
       }),
-    [exeCache, processes, toolUsage, userIgnoredProcesses],
+    [elsewhere, exeCache, processes, toolUsage, userIgnoredProcesses],
   );
   const sampleRows = useMemo(
     () => (sample ? sampleSoftwareRows() : []),

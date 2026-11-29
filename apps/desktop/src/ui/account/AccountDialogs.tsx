@@ -1,0 +1,604 @@
+import type { AccountDevice, AccountHolds } from "@playcounter/shared";
+import {
+  Cloud,
+  CloudDownload,
+  LogOut,
+  Monitor,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { useState, type FormEvent } from "react";
+import {
+  deleteAccount,
+  removeAccountPc,
+  renameAccount,
+  setAccountHolds,
+  signOutOfAccount,
+  signOutOtherPcs,
+  takeAccountLibrary,
+  type JoinQuestionData,
+} from "../../account/runtime";
+import { useAccount } from "../../account/session";
+import { getT } from "../../i18n";
+import { resetLocalData } from "../../resetLocalData";
+import { useAppStore } from "../../store";
+import { cn } from "../cn";
+import { Button, Input, Modal } from "../primitives";
+import { holdText, type HoldId } from "./HoldsParts";
+import {
+  JoinQuestion,
+  joinQuestionLead,
+  joinQuestionTitle,
+} from "./JoinQuestion";
+
+const t = getT("accounts");
+
+const unreachable = () =>
+  t("Could not reach PlayCounter. Check your connection and try again.");
+
+function Choice({
+  selected,
+  title,
+  text,
+  onSelect,
+}: {
+  selected: boolean;
+  title: string;
+  text: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full gap-3 rounded-lg border p-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+        selected
+          ? "border-accent/70 bg-accent-tint"
+          : "border-border bg-bg/50 hover:bg-surface-hover",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2",
+          selected ? "border-accent" : "border-text-faint",
+        )}
+      >
+        {selected ? <span className="h-2 w-2 rounded-full bg-accent" /> : null}
+      </span>
+      <span>
+        <b className="block font-semibold text-text">{title}</b>
+        <span className="text-sm text-text-muted">{text}</span>
+      </span>
+    </button>
+  );
+}
+
+/** "Keep tracking on this PC" or "Start fresh". */
+export function SignOutDialog({ onClose }: { onClose: () => void }) {
+  const [fresh, setFresh] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const addToast = useAppStore((state) => state.addToast);
+
+  async function signOut() {
+    setBusy(true);
+    await signOutOfAccount();
+    if (fresh) {
+      // Empties this PC and starts PlayCounter again.
+      await resetLocalData().catch((error) =>
+        addToast({
+          tone: "error",
+          title: t("This PC could not be emptied"),
+          detail: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return;
+    }
+    addToast({
+      tone: "info",
+      title: t("Signed out"),
+      detail: t("Your library stays on this PC."),
+    });
+    onClose();
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-sign-out-title"
+      title={t("Sign out on this PC")}
+      icon={LogOut}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() => void signOut()}
+          >
+            {t("Sign out")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mb-4 leading-6 text-text-muted">
+        {t("Your account keeps everything. What should this PC do?")}
+      </p>
+      <div role="radiogroup" className="grid gap-2.5">
+        <Choice
+          selected={!fresh}
+          title={t("Keep tracking on this PC")}
+          text={t(
+            "The library stays here as a copy. PlayCounter works on without an account.",
+          )}
+          onSelect={() => setFresh(false)}
+        />
+        <Choice
+          selected={fresh}
+          title={t("Start fresh")}
+          text={t("This PC is emptied, as after a new install.")}
+          onSelect={() => setFresh(true)}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+/** The address has to be typed: nothing brings a deleted account back. */
+export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const email = useAccount((state) => state.session?.email ?? "");
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const addToast = useAppStore((state) => state.addToast);
+  const matches = typed.trim().toLowerCase() === email.toLowerCase();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!matches || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount();
+      addToast({
+        tone: "info",
+        title: t("Your account is deleted"),
+        detail: t("Your library stays on this PC."),
+      });
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-delete-title"
+      title={t("Delete your account?")}
+      icon={Trash2}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            type="submit"
+            form="account-delete-form"
+            loading={busy}
+            disabled={!matches}
+          >
+            {t("Delete account")}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id="account-delete-form"
+        noValidate
+        onSubmit={submit}
+        className="grid gap-3"
+      >
+        <p className="leading-6 text-text-muted">
+          {t(
+            "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+          )}
+        </p>
+        <label className="grid gap-1.5 text-[13px] font-semibold text-text">
+          {t("Type {{email}} to confirm", { email })}
+          <Input
+            data-autofocus
+            type="email"
+            spellCheck={false}
+            autoComplete="off"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            className="h-10 w-full font-normal"
+          />
+        </label>
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}
+
+/** Asks before every other PC of the account is signed out. */
+export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function signOut() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signOutOtherPcs();
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-sign-out-others-title"
+      title={t("Sign out all other PCs?")}
+      icon={LogOut}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() => void signOut()}
+          >
+            {t("Sign out all other PCs")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="leading-6 text-text-muted">
+        {t(
+          "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
+        )}
+      </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
+/**
+ * One thing the account holds or not: two visible answers, and what the
+ * change does to the data, said before it is made. `holds` is what the
+ * account holds now.
+ */
+export function HoldsDialog({
+  id,
+  holds,
+  onClose,
+}: {
+  id: HoldId;
+  holds: AccountHolds;
+  onClose: () => void;
+}) {
+  const [inAccount, setInAccount] = useState(holds[id]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const words = holdText(id);
+  const differs = inAccount !== holds[id];
+  const change = inAccount ? words.putIn : words.takeOut;
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setAccountHolds({ ...holds, [id]: inAccount });
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-holds-title"
+      title={words.name}
+      icon={Cloud}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!differs}
+            loading={busy}
+            onClick={() => void apply()}
+          >
+            {differs ? change.action : t("Nothing to change")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mb-3 leading-6 text-text-muted">{words.lead}</p>
+      <div
+        role="radiogroup"
+        aria-labelledby="account-holds-title"
+        className="grid gap-2"
+      >
+        <Choice
+          selected={inAccount}
+          title={t("In my account")}
+          text={t("The same on every PC")}
+          onSelect={() => setInAccount(true)}
+        />
+        <Choice
+          selected={!inAccount}
+          title={t("Only on each PC")}
+          text={t("Never sent to the account")}
+          onSelect={() => setInAccount(false)}
+        />
+      </div>
+      {differs ? (
+        <div className="mt-3.5">
+          <b className="block font-semibold text-text">{change.title}</b>
+          <p className="mt-0.5 leading-6 text-text-muted">{change.text}</p>
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
+export function RemovePcDialog({
+  device,
+  onClose,
+}: {
+  device: AccountDevice;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await removeAccountPc(device.id);
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-remove-pc-title"
+      title={t("Remove {{name}}?", { name: device.name })}
+      icon={Monitor}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() => void remove()}
+          >
+            {t("Remove")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="leading-6 text-text-muted">
+        {t(
+          "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
+        )}
+      </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}
+
+export function NameDialog({ onClose }: { onClose: () => void }) {
+  const current = useAccount((state) => state.session?.displayName ?? "");
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await renameAccount(name.trim() || null);
+      onClose();
+    } catch {
+      setError(unreachable());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-name-title"
+      title={t("Your name")}
+      icon={Pencil}
+      onClose={busy ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            type="submit"
+            form="account-name-form"
+            loading={busy}
+          >
+            {t("Save")}
+          </Button>
+        </div>
+      }
+    >
+      <form id="account-name-form" onSubmit={submit} className="grid gap-3">
+        <Input
+          data-autofocus
+          aria-label={t("Your name")}
+          maxLength={40}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className="h-11 w-full text-[15px]"
+        />
+        <p className="text-[13px] text-text-faint">
+          {t("The name on your card. It does not have to be unique.")}
+        </p>
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * For a PC that fell behind or lost its data: asks, then lets the
+ * account's library replace what is here.
+ */
+export function UseAccountLibraryDialog({ onClose }: { onClose: () => void }) {
+  const [question, setQuestion] = useState<{
+    step: JoinQuestionData;
+    answer: (yes: boolean) => void;
+  } | null>(null);
+  const [started, setStarted] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function start() {
+    setStarted(true);
+    setFailed(false);
+    const outcome = await takeAccountLibrary(
+      (step) =>
+        new Promise<boolean>((resolve) =>
+          setQuestion({
+            step,
+            answer: (yes) => {
+              setQuestion(null);
+              resolve(yes);
+            },
+          }),
+        ),
+    );
+    if (outcome === "cancelled") onClose();
+    else if (outcome === "failed") setFailed(true);
+    // "reloading": the app starts again with the account's library.
+  }
+
+  if (question) {
+    return (
+      <Modal
+        size="lg"
+        labelId="account-take-title"
+        title={joinQuestionTitle(question.step)}
+        icon={CloudDownload}
+        onClose={() => question.answer(false)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => question.answer(false)}>
+              {t("Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              data-autofocus
+              onClick={() => question.answer(true)}
+            >
+              {t("Use the account's library")}
+            </Button>
+          </div>
+        }
+      >
+        <p className="mb-4 leading-6 text-text-muted">
+          {joinQuestionLead(question.step)}
+        </p>
+        <JoinQuestion step={question.step} />
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      size="sm"
+      labelId="account-take-title"
+      title={t("Use the account's library")}
+      icon={CloudDownload}
+      onClose={started && !failed ? () => {} : onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="ghost"
+            disabled={started && !failed}
+            onClick={onClose}
+          >
+            {t("Cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            loading={started && !failed}
+            onClick={() => void start()}
+          >
+            {t("Look at my account")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="leading-6 text-text-muted">
+        {t(
+          "PlayCounter reads your account and shows what it holds. Nothing changes before you say so.",
+        )}
+      </p>
+      {failed ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {unreachable()}
+        </p>
+      ) : null}
+    </Modal>
+  );
+}

@@ -1,0 +1,130 @@
+import type { AccountRecord } from "@playcounter/shared";
+import type { Confirmed, LocalRecord } from "./changes";
+import { contentHash } from "./hash";
+import { sessionStart } from "./localRecords";
+import { mergeRecord } from "./merge";
+import { isKnownRecord, recordId, type SavedChange } from "./records";
+
+/* What a PC does with records another PC changed (docs/accounts-plan.md,
+   "Step 2"). Pure: no storage, no network, no app.
+
+   A change wins over a delete, and when in doubt a PC keeps what it has. */
+
+export type Taken = {
+  /** What goes into this PC's saved data. */
+  apply: SavedChange[];
+  /** What this PC knows of these records in the account after that. */
+  confirmed: Map<string, Confirmed>;
+  /** Records taken as the account has them. Their mark is read from the app
+   *  once it loaded them: what the app makes of a record is the record. */
+  loaded: Set<string>;
+  /** The account's content of the records, to remember (null: forget). */
+  contents: Map<string, unknown | null>;
+};
+
+export function takeIncoming(input: {
+  /** The account's newest version of each record that changed. */
+  incoming: Iterable<AccountRecord>;
+  /** The records as this PC holds them now. */
+  local: ReadonlyMap<string, LocalRecord>;
+  /** Ids of records this PC has but keeps to itself. */
+  heldBack: ReadonlySet<string>;
+  confirmed: ReadonlyMap<string, Confirmed>;
+  /** The account's content of these records as this PC last saw it. */
+  contents: ReadonlyMap<string, unknown>;
+}): Taken {
+  const { local, heldBack, confirmed, contents } = input;
+  const taken: Taken = {
+    apply: [],
+    confirmed: new Map(),
+    loaded: new Set(),
+    contents: new Map(),
+  };
+
+  for (const record of input.incoming) {
+    const { kind, key, version } = record;
+    const id = recordId(kind, key);
+    const known = confirmed.get(id);
+    // This PC's own change on its way back, or one it has taken already.
+    if (known && !known.behind && known.version >= version) continue;
+
+    const deleted = record.deleted || record.content === undefined;
+    const gone: Confirmed = { version, hash: "", here: false, gone: true };
+
+    // A newer PlayCounter's record, or totals another PC folded: those
+    // arrive only when a PC takes the whole account.
+    if (!isKnownRecord(kind, key) || kind === "folded") {
+      taken.confirmed.set(
+        id,
+        deleted ? gone : { version, hash: "", here: false },
+      );
+      continue;
+    }
+    taken.contents.set(id, deleted ? null : record.content);
+
+    const mine = local.get(id);
+    // On purpose not held here: an app ignored on this PC, a cover that is a
+    // file here, a session folded into this PC's totals.
+    if (heldBack.has(id) || (known && !known.gone && !known.here && !mine)) {
+      taken.confirmed.set(
+        id,
+        deleted
+          ? gone
+          : {
+              version,
+              hash: "",
+              here: false,
+              ...(known?.at === undefined ? {} : { at: known.at }),
+            },
+      );
+      continue;
+    }
+
+    const changedHere =
+      !known || known.gone
+        ? mine !== undefined
+        : known.here
+          ? mine === undefined || mine.hash !== known.hash
+          : // This PC did not hold the record: the account's stays.
+            false;
+
+    if (deleted) {
+      // Changed here: the change wins, the record stays and is sent again.
+      if (mine && !changedHere) taken.apply.push({ kind, key, deleted: true });
+      taken.confirmed.set(id, gone);
+      continue;
+    }
+
+    const theirs = record.content;
+    const theirHash = contentHash(theirs);
+    const at = sessionStart(kind, theirs);
+    const inAccount: Confirmed = {
+      version,
+      hash: theirHash,
+      here: true,
+      ...(at === undefined ? {} : { at }),
+    };
+    taken.confirmed.set(id, inAccount);
+    if (mine?.hash === theirHash) continue;
+
+    if (mine && changedHere) {
+      const merged = mergeRecord(
+        known && !known.gone ? contents.get(id) : undefined,
+        theirs,
+        mine.content(),
+      );
+      const mergedHash = contentHash(merged);
+      if (mergedHash !== theirHash) {
+        // Something of this PC's stays. The next push sends it: what this PC
+        // holds then differs from what the account has.
+        if (mergedHash !== mine.hash) {
+          taken.apply.push({ kind, key, content: merged });
+        }
+        continue;
+      }
+    }
+    taken.apply.push({ kind, key, content: theirs });
+    taken.loaded.add(id);
+  }
+  return taken;
+}

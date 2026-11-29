@@ -46,6 +46,9 @@ pub async fn reset_local_data(app: tauri::AppHandle, window: WebviewWindow) -> R
     }
     // Kept launcher sign-ins go first: Epic's session ends at Epic too.
     super::library::kept_logins::sign_out_everywhere(&app).await?;
+    // And this PC's sign-in to its PlayCounter account. The account itself
+    // keeps everything.
+    super::account_token::clear(&app)?;
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let data = handle
