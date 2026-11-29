@@ -432,6 +432,20 @@ describe("with an account", () => {
     expect(buttons("Delete account")).toEqual([]);
   });
 
+  // Phil, 2026-11-29: the button showed on hovering the banner and was gone
+  // on the way to it (the name row covers the banner's lower part). It now
+  // stands with the card's other buttons, always shown.
+  it("keeps 'Change banner' with the card's other buttons, always shown", async () => {
+    await render(createElement(AccountView));
+    const change = button("Change banner");
+    expect(change.parentElement).toBe(button("Edit showcase").parentElement);
+    expect(change.parentElement).toBe(button("Account settings").parentElement);
+    expect(change.className).not.toContain("opacity-0");
+
+    await click("Change banner");
+    expect(text()).toContain("Picture and banner");
+  });
+
   it("opens Settings, under Account, from the player's page", async () => {
     await render(createElement(AccountView));
     await click("Account settings");

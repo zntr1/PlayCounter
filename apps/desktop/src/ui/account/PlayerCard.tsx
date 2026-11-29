@@ -277,7 +277,7 @@ function PlayingNow() {
   if (!running) return null;
   const cover = coverOf(running, running.coverUrl);
   return (
-    <div className="absolute left-3.5 top-3.5 flex max-w-[60%] items-center gap-2.5 rounded-full border border-white/10 bg-black/55 py-1 pl-1 pr-3.5 text-[13px] text-white backdrop-blur">
+    <div className="flex min-w-0 items-center gap-2.5 rounded-full border border-white/10 bg-black/55 py-1 pl-1 pr-3.5 text-[13px] text-white backdrop-blur">
       {cover ? (
         <GameCover
           src={cover}
@@ -403,7 +403,7 @@ export function PlayerCard({
       )}
     >
       <div
-        className="group relative h-[200px] cursor-pointer overflow-hidden bg-bg"
+        className="relative h-[200px] cursor-pointer overflow-hidden bg-bg"
         onClick={() => setEditing("banner")}
       >
         <ProfileBannerArt
@@ -412,9 +412,22 @@ export function PlayerCard({
           picture={art.picture}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent from-30% via-surface/70 via-75% to-surface" />
-        <PlayingNow />
-        {onEditShowcase || onOpenSettings ? (
-          <div className="absolute right-3.5 top-3.5 flex gap-2">
+        {/* The name row covers the banner's lower part, so the buttons stay
+            up here, where hovering the banner can't lose them. What is
+            playing gives way to them: its name is cut short first. */}
+        <div className="absolute inset-x-3.5 top-3.5 flex items-start gap-2">
+          <PlayingNow />
+          <div className="ml-auto flex max-w-full shrink-0 flex-wrap justify-end gap-2">
+            <Button
+              icon={ImageIcon}
+              className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
+              onClick={(event) => {
+                event.stopPropagation();
+                setEditing("banner");
+              }}
+            >
+              {t("Change banner")}
+            </Button>
             {onEditShowcase ? (
               <Button
                 icon={LayoutGrid}
@@ -440,17 +453,7 @@ export function PlayerCard({
               </Button>
             ) : null}
           </div>
-        ) : null}
-        <Button
-          icon={ImageIcon}
-          className="absolute bottom-3.5 right-3.5 border-white/10 bg-black/55 text-white opacity-0 backdrop-blur transition hover:bg-black/70 focus-visible:opacity-100 group-hover:opacity-100"
-          onClick={(event) => {
-            event.stopPropagation();
-            setEditing("banner");
-          }}
-        >
-          {t("Change banner")}
-        </Button>
+        </div>
       </div>
       <div className="relative -mt-16 flex items-end gap-5 px-6">
         <button
