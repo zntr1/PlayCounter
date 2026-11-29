@@ -581,6 +581,10 @@ export interface GameTimeToBeat {
 
 export interface GameDetailsResponse {
   details: GameDetails[];
+  /** Games the server asks IGDB for only on a later request (it asks for a
+   *  few unknown games per request). Ask for these again; the others not in
+   *  `details` have none. Absent: none, and on servers from before. */
+  later?: number[];
 }
 
 /**
