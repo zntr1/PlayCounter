@@ -690,7 +690,7 @@ export function buildOutputs() {
       // The library in a browser (docs/web-library-plan.md), built from
       // apps/desktop by pnpm web:build into landing/me. Its files carry their
       // hash in the name; the page runs only its own scripts, talks only to
-      // the API and is never indexed.
+      // the API (prod, or test on test.playcounter.app) and is never indexed.
       {
         route: "/me/assets/*",
         headers: { "Cache-Control": "public, max-age=31536000, immutable" },
@@ -699,7 +699,7 @@ export function buildOutputs() {
         route: "/me/*",
         headers: {
           "Content-Security-Policy":
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
           "X-Robots-Tag": "noindex",
         },
       },
