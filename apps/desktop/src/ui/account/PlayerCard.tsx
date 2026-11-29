@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { usePlayerCard } from "../../account/playerCard";
+import { setAccountTitle } from "../../account/runtime";
 import {
   profileBadges,
   profileTitle,
@@ -203,9 +204,24 @@ function TitlePicker({
   badges: ProfileBadge[];
   title: ProfileBadge | null;
 }) {
-  const update = useAppStore((state) => state.updatePlayerProfile);
+  const addToast = useAppStore((state) => state.addToast);
   const menu = useAnchoredMenu();
   if (badges.length === 0) return null;
+
+  // The account keeps the title and checks it; without a connection it
+  // stays as it was, like the name.
+  function pick(badge: ProfileBadge | null) {
+    menu.close();
+    setAccountTitle(badge?.id ?? null).catch(() =>
+      addToast({
+        tone: "error",
+        title: t("Your title could not be saved"),
+        detail: t(
+          "Could not reach PlayCounter. Check your connection and try again.",
+        ),
+      }),
+    );
+  }
   return (
     <>
       <button
@@ -235,21 +251,12 @@ function TitlePicker({
             key={badge.id}
             icon={badgeText(badge).icon}
             selected={title?.id === badge.id}
-            onClick={() => {
-              update({ title: badge.id });
-              menu.close();
-            }}
+            onClick={() => pick(badge)}
           >
             {titleText(badge)}
           </ContextMenuItem>
         ))}
-        <ContextMenuItem
-          selected={!title}
-          onClick={() => {
-            update({ title: undefined });
-            menu.close();
-          }}
-        >
+        <ContextMenuItem selected={!title} onClick={() => pick(null)}>
           {t("No title")}
         </ContextMenuItem>
       </ContextMenu>
@@ -377,7 +384,6 @@ export function PlayerCard({
   const sessions = useAppStore((state) => state.recentSessions.length);
   const milestones = useAppStore((state) => state.awardedMilestones.length);
   const showDays = useAppStore((state) => state.settings.showDurationDays);
-  const profile = useAppStore((state) => state.playerProfile);
   const art = usePlayerProfileArt();
   const color = usePictureColor(art.picture || undefined);
   const badges = useProfileBadges();
@@ -386,7 +392,7 @@ export function PlayerCard({
   if (preview) return <PreviewCard className={className} />;
 
   const name = session?.displayName ?? t("Player");
-  const title = profileTitle(profile, badges);
+  const title = profileTitle(session?.title, badges);
   const since = session?.since
     ? new Intl.DateTimeFormat(appLocale(), {
         month: "long",

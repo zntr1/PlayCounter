@@ -17,6 +17,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     refreshAccount: vi.fn(),
     syncNow: vi.fn(),
     setAccountHolds: vi.fn(),
+    setAccountTitle: vi.fn(),
   },
   resetMock: vi.fn(),
 }));
@@ -444,6 +445,39 @@ describe("with an account", () => {
 
     await click("Change banner");
     expect(text()).toContain("Picture and banner");
+  });
+
+  // docs/account-facts-plan.md: the title lives in the account, which checks
+  // it; changing it needs a connection, like the name.
+  it("picks a title through the account", async () => {
+    runtime.setAccountTitle.mockResolvedValue(undefined);
+    await render(createElement(AccountView));
+    await click("Pick a title");
+    await click("Here before Steam");
+    expect(runtime.setAccountTitle).toHaveBeenCalledWith("early");
+  });
+
+  it("says so when the title could not be saved, and keeps the old one", async () => {
+    runtime.setAccountTitle.mockRejectedValue(new Error("offline"));
+    await render(createElement(AccountView));
+    await click("Pick a title");
+    await click("Here before Steam");
+    expect(useAppStore.getState().toasts).toEqual([
+      expect.objectContaining({
+        tone: "error",
+        title: "Your title could not be saved",
+        detail:
+          "Could not reach PlayCounter. Check your connection and try again.",
+      }),
+    ]);
+    expect(buttons("Pick a title")).toHaveLength(1);
+  });
+
+  it("shows the title the account has", async () => {
+    setAccountSession({ ...phil, title: "early" });
+    await render(createElement(AccountView));
+    expect(buttons("Pick a title")).toEqual([]);
+    expect(buttons("Here before Steam")).toHaveLength(1);
   });
 
   it("opens Settings, under Account, from the player's page", async () => {

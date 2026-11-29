@@ -115,17 +115,19 @@ describe("the title", () => {
     { id: "hours" as const, count: 1000 },
   ];
 
+  // docs/account-facts-plan.md: the title the account holds.
   it("is the badge the player picked, while they have it", () => {
-    expect(profileTitle({ title: "hours" }, badges)).toEqual({
+    expect(profileTitle("hours", badges)).toEqual({
       id: "hours",
       count: 1000,
     });
-    expect(profileTitle({ title: "early" }, badges)).toEqual({ id: "early" });
+    expect(profileTitle("early", badges)).toEqual({ id: "early" });
   });
 
   it("is none by default and none for a badge the player no longer has", () => {
-    expect(profileTitle({}, badges)).toBeNull();
-    expect(profileTitle({ title: "finished" }, badges)).toBeNull();
+    expect(profileTitle(null, badges)).toBeNull();
+    expect(profileTitle(undefined, badges)).toBeNull();
+    expect(profileTitle("finished", badges)).toBeNull();
   });
 });
 
@@ -150,6 +152,8 @@ describe("saved profile", () => {
       normalizeProfile({
         picture: { game: hades, x: 140, y: -3, zoom: 9 },
         banner: { game: hades, y: 30 },
+        // docs/account-facts-plan.md: the title left the profile for the
+        // account; one saved before is dropped.
         title: "hours",
         showcase: ["places", "calendar", "places", "favorite", 4],
         favorite: hades,
@@ -159,7 +163,6 @@ describe("saved profile", () => {
     ).toEqual({
       picture: { game: hades, x: 100, y: 0, zoom: 2.5 },
       banner: { game: hades, y: 30 },
-      title: "hours",
       showcase: ["places", "favorite"],
       favorite: hades,
       shelfId: "shelf-1",

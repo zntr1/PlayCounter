@@ -184,7 +184,8 @@ import {
   STORAGE_KEY,
   writePersistedRecord,
 } from "./persistence";
-import { startAccount } from "./account/runtime";
+import { fetchAccountContributions, startAccount } from "./account/runtime";
+import { useAccount } from "./account/session";
 import { sanitizePersistedShape } from "./persistedShape";
 import { normalizeCollapsedSections } from "./sectionCollapse";
 import { normalizeSessions, splitStoredSessions } from "./sessionPersistence";
@@ -500,6 +501,7 @@ let readyTimer: number | undefined;
 let readyWork: Promise<void> | undefined;
 let backendHealthTimer: number | undefined;
 let contributionsTimer: number | undefined;
+let stopAccountContributions: (() => void) | undefined;
 let stopFeedbackReplies: (() => void) | undefined;
 let stopCurrentCoverRefresh: (() => void) | undefined;
 
@@ -741,6 +743,8 @@ async function finishTrackerStartup() {
     backendHealthTimer = undefined;
     if (contributionsTimer) window.clearInterval(contributionsTimer);
     contributionsTimer = undefined;
+    stopAccountContributions?.();
+    stopAccountContributions = undefined;
     stopFeedbackReplies?.();
     stopFeedbackReplies = undefined;
     stopCurrentCoverRefresh?.();
@@ -822,6 +826,13 @@ async function finishTrackerStartup() {
       () => void pollContributions("interval"),
       30 * 60 * 1000,
     );
+    // Signed in, the contributions are the account's; signed out, this
+    // install's again (docs/account-facts-plan.md).
+    stopAccountContributions = useAccount.subscribe((state, before) => {
+      if (state.session?.accountId !== before.session?.accountId) {
+        void pollContributions("account changed");
+      }
+    });
   }
 }
 
@@ -7656,13 +7667,19 @@ export async function pollContributions(
 
   try {
     const pollStartedAt = Date.now();
-    const params = new URLSearchParams({ installUuid });
-    const response = await requestJsonResponse<ContributionsResponse>(
-      `${state.settings.apiEndpoint}/api/community/contributions?${params}`,
-      { timeoutMs: API_REQUEST_TIMEOUT_MS },
-    );
-    if (!response.ok) throw responseError(response);
-    const body = response.data;
+    // Signed in: the account's contributions, those of all its PCs
+    // (docs/account-facts-plan.md). Otherwise this install's.
+    const body =
+      (await fetchAccountContributions()) ??
+      (await (async () => {
+        const params = new URLSearchParams({ installUuid });
+        const response = await requestJsonResponse<ContributionsResponse>(
+          `${state.settings.apiEndpoint}/api/community/contributions?${params}`,
+          { timeoutMs: API_REQUEST_TIMEOUT_MS },
+        );
+        if (!response.ok) throw responseError(response);
+        return response.data;
+      })());
     const previous = useAppStore.getState().seenContributionStatus;
     const arrived: AppNotification[] = [];
     const seenContributionStatus = { ...previous };
@@ -7675,7 +7692,10 @@ export async function pollContributions(
             (gameId) => previous[contributionKey({ ...contribution, gameId })],
           )
           .find((status) => status !== undefined);
+      // Another PC's contribution: only a change this PC saw coming, never
+      // what that PC did before this one joined the account.
       if (
+        (previousStatus !== undefined || !contribution.elsewhere) &&
         shouldNotifyContributionTransition(previousStatus, contribution.status)
       ) {
         const notification = contributionNotification(contribution);
@@ -7688,6 +7708,7 @@ export async function pollContributions(
       for (const contribution of emulator.items) {
         const key = emulatorContributionKey(contribution);
         if (
+          (previous[key] !== undefined || !contribution.elsewhere) &&
           shouldNotifyContributionTransition(previous[key], contribution.status)
         ) {
           const notification = emulatorContributionNotification(

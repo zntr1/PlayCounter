@@ -1,5 +1,8 @@
 import type { Contribution, Game, Session } from "@playcounter/shared";
 import type { EmulatorMapping } from "./emulators/types";
+import type { AccountServer } from "./account/http";
+import { configureAccountRuntime } from "./account/runtime";
+import { setAccountSession } from "./account/session";
 import { rateLimitedFetch } from "./rateLimitedFetch";
 import { validateBackupData } from "./backupValidation";
 import * as overlayBridge from "./desktopOverlayBridge";
@@ -3152,6 +3155,148 @@ describe("post-import notification baseline", () => {
     expect(useAppStore.getState().suppressContributionNotificationsOnce).toBe(
       true,
     );
+  });
+});
+
+// docs/account-facts-plan.md: a signed-in PC's contributions are the
+// account's, those of all its PCs.
+describe("contributions through the account", () => {
+  const installUuid = "550e8400-e29b-41d4-a716-446655440000";
+  const counts = (verified: number) => ({
+    suggested: verified,
+    verified,
+    pending: 0,
+    rejected: 0,
+  });
+
+  function signedIn(answer: () => unknown) {
+    const contributions = vi.fn(async () => answer());
+    configureAccountRuntime({
+      server: { contributions } as unknown as AccountServer,
+    });
+    setAccountSession({
+      accountId: "account-1",
+      email: "phil@example.com",
+      displayName: "Phil",
+      since: "2026-08-25T09:36:36.527Z",
+      deviceId: "device-desktop",
+      deviceName: "DESKTOP",
+    });
+    return contributions;
+  }
+
+  beforeEach(() => {
+    useAppStore.setState({
+      installUuid,
+      seenContributionStatus: {},
+      contributionCounts: counts(0),
+      milestonesInitializedAt: "2026-08-01T00:00:00.000Z",
+      notifications: [],
+      toasts: [],
+    });
+  });
+
+  afterEach(() => {
+    setAccountSession(null);
+  });
+
+  /** What the PC told about contributions; milestones aside. */
+  const told = () =>
+    useAppStore
+      .getState()
+      .notifications.filter((item) => item.kind.startsWith("suggestion-"));
+
+  it("asks the account, not this install, while the PC is signed in", async () => {
+    const contributions = signedIn(() => ({
+      items: [contribution({ status: "verified", reviewNote: undefined })],
+      counts: counts(7),
+      emulator: { items: [], counts: counts(2) },
+    }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await pollContributions("interval");
+
+    expect(contributions).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(useAppStore.getState().contributionCounts.verified).toBe(7);
+    expect(useAppStore.getState().emulatorContributionCounts?.verified).toBe(2);
+  });
+
+  it("asks this install again once the PC is signed out", async () => {
+    const contributions = signedIn(() => ({ items: [], counts: counts(7) }));
+    setAccountSession(null);
+    const fetchMock = vi.fn(async (_url: string) => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      json: async () => ({ items: [], counts: counts(1) }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await pollContributions("interval");
+
+    expect(contributions).not.toHaveBeenCalled();
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
+      `/api/community/contributions?installUuid=${installUuid}`,
+    );
+    expect(useAppStore.getState().contributionCounts.verified).toBe(1);
+  });
+
+  it("tells nothing of another PC's contributions this PC never saw, but a change of one it saw", async () => {
+    const seenPending = contribution({
+      value: "Seen.exe",
+      gameId: 7,
+      gameName: "Seen",
+      status: "pending",
+      reviewNote: undefined,
+      elsewhere: true,
+    });
+    signedIn(() => ({
+      items: [
+        // Approved long ago on the laptop: this PC never saw it.
+        contribution({
+          value: "Old.exe",
+          gameId: 5,
+          gameName: "Old",
+          status: "verified",
+          reviewNote: undefined,
+          elsewhere: true,
+        }),
+        seenPending,
+      ],
+      counts: counts(1),
+    }));
+    await pollContributions("interval");
+    expect(told()).toEqual([]);
+
+    signedIn(() => ({
+      items: [{ ...seenPending, status: "verified" }],
+      counts: counts(2),
+    }));
+    await pollContributions("interval");
+
+    expect(told()).toHaveLength(1);
+    expect(JSON.stringify(told())).toContain("Seen");
+  });
+
+  it("still tells of this PC's own contribution once it is approved", async () => {
+    signedIn(() => ({
+      items: [
+        contribution({
+          value: "Mine.exe",
+          gameId: 9,
+          gameName: "Mine",
+          status: "verified",
+          reviewNote: undefined,
+        }),
+      ],
+      counts: counts(1),
+    }));
+
+    await pollContributions("interval");
+
+    expect(told()).toHaveLength(1);
   });
 });
 

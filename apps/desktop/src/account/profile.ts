@@ -2,9 +2,10 @@ import type { GameSource } from "@playcounter/shared";
 import { providerFloorKey } from "../library/playtimeFloor";
 
 /* What the player picks for their profile (docs/profile-plan.md): picture,
-   banner, title and showcase. Saved next to the library as `profile` and
-   synced as the account's record "value profile", so it is the same on every
-   PC. The badges are in profileBadges.ts. */
+   banner and showcase. Saved next to the library as `profile` and synced as
+   the account's record "value profile", so it is the same on every PC. The
+   badges are in profileBadges.ts; the title lives in the account itself,
+   which checks it (docs/account-facts-plan.md, AccountSession.title). */
 
 /** A game the player picked, as the library knows it. Name and cover show
  *  it before the library is built. */
@@ -39,8 +40,6 @@ export type PlayerProfile = {
   picture?: { game: ProfileGameRef; x: number; y: number; zoom: number };
   /** Absent: "Automatic", the picture's game. y in %. */
   banner?: { game: ProfileGameRef; y: number };
-  /** The id of one of the player's badges. Absent: no title. */
-  title?: string;
   /** Absent: DEFAULT_SHOWCASE. */
   showcase?: ShowcaseBlock[];
   /** Absent: the most played favorite, else the most played game. */
@@ -102,7 +101,6 @@ export function normalizeProfile(value: unknown): PlayerProfile {
       profile.banner = { game, y: clamp(banner.y, 0, 100) };
     }
   }
-  if (typeof value.title === "string" && value.title) profile.title = value.title;
   if (Array.isArray(value.showcase)) {
     profile.showcase = [
       ...new Set(

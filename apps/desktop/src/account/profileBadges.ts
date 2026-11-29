@@ -1,25 +1,17 @@
-import { parseMilestoneId, VERIFIED_COUNTS } from "../milestones";
-import type { PlayerProfile } from "./profile";
+import {
+  helperLevel,
+  hereBeforeSteam,
+  STEAM_RELEASE,
+  type ProfileBadgeId,
+} from "@playcounter/shared";
+import { parseMilestoneId } from "../milestones";
 
 /* The badges of the player's card (docs/profile-plan.md, "Badges and
-   title"), worked out from data the PC already has. */
+   title"). Here before Steam and the helper level count as the server does
+   (packages/shared): "since" is the server's, and with an account the
+   contribution counts are the account's (docs/account-facts-plan.md). */
 
-/** The player's place among the helpers: the reached steps of the approved
- *  contributions' milestones, and how many more reach the next. */
-export function helperLevel(helped: number) {
-  const level = VERIFIED_COUNTS.filter((step) => helped >= step).length;
-  const next = VERIFIED_COUNTS[level] ?? null;
-  return { level, next, left: next === null ? 0 : next - helped };
-}
-
-/** PlayCounter's release on Steam. An account dated before it was here
- *  before it. */
-export const STEAM_RELEASE = "2026-12-10T00:00:00.000Z";
-
-export function hereBeforeSteam(since: string | undefined) {
-  const at = since ? Date.parse(since) : Number.NaN;
-  return Number.isFinite(at) && at < Date.parse(STEAM_RELEASE);
-}
+export { helperLevel, hereBeforeSteam, STEAM_RELEASE };
 
 /** Games finished, as a badge: the highest step reached. */
 export const FINISHED_STEPS = [10, 25, 50, 100, 250];
@@ -73,10 +65,11 @@ export function profileBadges(input: {
   return badges;
 }
 
-/** The badge the player shows as their title, while they have it. */
+/** The badge the player shows as their title (the account's), while they
+ *  have it. */
 export function profileTitle(
-  profile: PlayerProfile,
+  title: ProfileBadgeId | null | undefined,
   badges: readonly ProfileBadge[],
 ): ProfileBadge | null {
-  return badges.find((badge) => badge.id === profile.title) ?? null;
+  return badges.find((badge) => badge.id === title) ?? null;
 }

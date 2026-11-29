@@ -338,5 +338,6 @@
   "Sign in to keep your library on every PC. No password: we send you a code.": "Zaloguj się, aby mieć swoją bibliotekę na każdym komputerze. Bez hasła: wysyłamy ci kod.",
   "Sync": "Synchronizacja",
   "Everything your account holds, saved as one file.": "Wszystko, co jest na twoim koncie, zapisane w jednym pliku.",
-  "Download": "Pobierz"
+  "Download": "Pobierz",
+  "Your title could not be saved": "Nie udało się zapisać tytułu"
 }
