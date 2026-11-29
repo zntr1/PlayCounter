@@ -69,7 +69,6 @@
   "Sign-in link": "Lien de connexion",
   "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.": "Le lien vous connecte comme votre mot de passe pendant dix minutes. PlayCounter ne l'envoie qu'à Nintendo.",
   "Account": "Compte",
-  "Keep your library on every PC": "Votre bibliothèque sur chaque PC",
   "Player": "Joueur",
   "Syncing…": "Synchronisation…",
   "Up to date": "À jour",
@@ -207,7 +206,6 @@
   "Only on each PC": "Seulement sur chaque PC",
   "The same on every PC": "Pareil sur chaque PC",
   "Never sent to the account": "Jamais envoyé au compte",
-  "You can change this later on the Account page.": "Vous pourrez le modifier plus tard sur la page Compte.",
   "What your account holds": "Ce que contient votre compte",
   "The same on every PC of your account.": "Pareil sur chaque PC de votre compte.",
   "Always": "Toujours",
@@ -319,5 +317,14 @@
   "Done": "Terminé",
   "Add to your showcase": "Ajouter à votre vitrine",
   "Everything is on your showcase.": "Tout est dans votre vitrine.",
-  "Your profile: picture, banner and showcase": "Votre profil : image, bannière et vitrine"
+  "Your profile: picture, banner and showcase": "Votre profil : image, bannière et vitrine",
+  "Account settings": "Paramètres du compte",
+  "Profile": "Profil",
+  "Your player card and showcase": "Votre carte de joueur et votre vitrine",
+  "You can change this later in Settings, under Account.": "Vous pourrez le modifier plus tard dans Paramètres, sous Compte.",
+  "Sync your library to every PC, choose what your account holds and manage your PCs.": "Synchronisez votre bibliothèque sur chaque PC, choisissez ce que contient votre compte et gérez vos PC.",
+  "Sign in to keep your library on every PC. No password: we send you a code.": "Connectez-vous pour retrouver votre bibliothèque sur chaque PC. Pas de mot de passe : nous vous envoyons un code.",
+  "Sync": "Synchronisation",
+  "Everything your account holds, saved as one file.": "Tout ce que contient votre compte, enregistré dans un seul fichier.",
+  "Download": "Télécharger"
 }

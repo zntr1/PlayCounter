@@ -69,7 +69,6 @@
   "Sign-in link": "Sign-in link",
   "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.": "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.",
   "Account": "Account",
-  "Keep your library on every PC": "Keep your library on every PC",
   "Player": "Player",
   "Syncing…": "Syncing…",
   "Up to date": "Up to date",
@@ -207,7 +206,6 @@
   "Only on each PC": "Only on each PC",
   "The same on every PC": "The same on every PC",
   "Never sent to the account": "Never sent to the account",
-  "You can change this later on the Account page.": "You can change this later on the Account page.",
   "What your account holds": "What your account holds",
   "The same on every PC of your account.": "The same on every PC of your account.",
   "Always": "Always",
@@ -307,5 +305,14 @@
   "Done": "Done",
   "Add to your showcase": "Add to your showcase",
   "Everything is on your showcase.": "Everything is on your showcase.",
-  "Your profile: picture, banner and showcase": "Your profile: picture, banner and showcase"
+  "Your profile: picture, banner and showcase": "Your profile: picture, banner and showcase",
+  "Account settings": "Account settings",
+  "Profile": "Profile",
+  "Your player card and showcase": "Your player card and showcase",
+  "You can change this later in Settings, under Account.": "You can change this later in Settings, under Account.",
+  "Sync your library to every PC, choose what your account holds and manage your PCs.": "Sync your library to every PC, choose what your account holds and manage your PCs.",
+  "Sign in to keep your library on every PC. No password: we send you a code.": "Sign in to keep your library on every PC. No password: we send you a code.",
+  "Sync": "Sync",
+  "Everything your account holds, saved as one file.": "Everything your account holds, saved as one file.",
+  "Download": "Download"
 }

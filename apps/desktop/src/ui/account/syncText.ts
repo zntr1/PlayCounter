@@ -5,7 +5,7 @@ const t = getT("accounts");
 
 export type SyncTone = "ok" | "wait" | "stop";
 
-/** The sync state in a few words, for the sidebar and the Account page. */
+/** The sync state in a few words, for the sidebar and Settings. */
 export function syncLine(
   status: SyncStatus | null,
   syncing: boolean,

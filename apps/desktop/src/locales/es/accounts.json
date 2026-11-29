@@ -69,7 +69,6 @@
   "Sign-in link": "Enlace de inicio de sesión",
   "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.": "El enlace te inicia sesión como tu contraseña durante diez minutos. PlayCounter solo lo envía a Nintendo.",
   "Account": "Cuenta",
-  "Keep your library on every PC": "Tu biblioteca en cada PC",
   "Player": "Jugador",
   "Syncing…": "Sincronizando…",
   "Up to date": "Al día",
@@ -207,7 +206,6 @@
   "Only on each PC": "Solo en cada PC",
   "The same on every PC": "Igual en todos los PC",
   "Never sent to the account": "Nunca se envía a la cuenta",
-  "You can change this later on the Account page.": "Puedes cambiarlo más tarde en la página Cuenta.",
   "What your account holds": "Qué guarda tu cuenta",
   "The same on every PC of your account.": "Igual en todos los PC de tu cuenta.",
   "Always": "Siempre",
@@ -319,5 +317,14 @@
   "Done": "Listo",
   "Add to your showcase": "Añadir a tu vitrina",
   "Everything is on your showcase.": "Todo está en tu vitrina.",
-  "Your profile: picture, banner and showcase": "Tu perfil: imagen, banner y vitrina"
+  "Your profile: picture, banner and showcase": "Tu perfil: imagen, banner y vitrina",
+  "Account settings": "Configuración de la cuenta",
+  "Profile": "Perfil",
+  "Your player card and showcase": "Tu tarjeta de jugador y tu vitrina",
+  "You can change this later in Settings, under Account.": "Puedes cambiarlo más tarde en Configuración, en Cuenta.",
+  "Sync your library to every PC, choose what your account holds and manage your PCs.": "Sincroniza tu biblioteca en cada PC, elige qué guarda tu cuenta y administra tus PC.",
+  "Sign in to keep your library on every PC. No password: we send you a code.": "Inicia sesión para tener tu biblioteca en cada PC. Sin contraseña: te enviamos un código.",
+  "Sync": "Sincronización",
+  "Everything your account holds, saved as one file.": "Todo lo que guarda tu cuenta, en un solo archivo.",
+  "Download": "Descargar"
 }

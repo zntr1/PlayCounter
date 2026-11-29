@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Pencil,
   Rocket,
+  Settings,
   Trophy,
   UserRound,
   type LucideIcon,
@@ -356,16 +357,19 @@ function PreviewCard({ className }: { className?: string }) {
 /**
  * The player's card: who they are in PlayCounter (docs/profile-plan.md).
  * `preview`: for a PC without an account, the card it would get.
+ * `onOpenSettings`: the account's settings, which live in Settings.
  */
 export function PlayerCard({
   preview = false,
   onEditName,
   onEditShowcase,
+  onOpenSettings,
   className,
 }: {
   preview?: boolean;
   onEditName?: () => void;
   onEditShowcase?: () => void;
+  onOpenSettings?: () => void;
   className?: string;
 }) {
   const card = usePlayerCard((state) => state.card);
@@ -409,18 +413,32 @@ export function PlayerCard({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent from-30% via-surface/70 via-75% to-surface" />
         <PlayingNow />
-        {onEditShowcase ? (
+        {onEditShowcase || onOpenSettings ? (
           <div className="absolute right-3.5 top-3.5 flex gap-2">
-            <Button
-              icon={LayoutGrid}
-              className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
-              onClick={(event) => {
-                event.stopPropagation();
-                onEditShowcase();
-              }}
-            >
-              {t("Edit showcase")}
-            </Button>
+            {onEditShowcase ? (
+              <Button
+                icon={LayoutGrid}
+                className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onEditShowcase();
+                }}
+              >
+                {t("Edit showcase")}
+              </Button>
+            ) : null}
+            {onOpenSettings ? (
+              <Button
+                icon={Settings}
+                className="border-white/10 bg-black/55 text-white backdrop-blur hover:bg-black/70"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenSettings();
+                }}
+              >
+                {t("Account settings")}
+              </Button>
+            ) : null}
           </div>
         ) : null}
         <Button

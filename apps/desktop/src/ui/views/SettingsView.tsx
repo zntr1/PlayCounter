@@ -2,6 +2,7 @@ import type { Settings } from "@playcounter/shared";
 import { isEnabled } from "@tauri-apps/plugin-autostart";
 import { ChevronRight, Search, SearchX, X } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
@@ -37,7 +38,7 @@ import { TabBumperHint } from "../TabBumperHint";
 const t = getT("settings");
 
 // The menu leaves a little room before these groups.
-const MENU_BREAKS = new Set<SettingsGroupId>(["play", "library", "backup"]);
+const MENU_BREAKS = new Set<SettingsGroupId>(["play", "library", "account"]);
 
 /** Settings: a menu of groups, one group per page, and a search over all. */
 export function SettingsView() {
@@ -47,6 +48,8 @@ export function SettingsView() {
   const settings = useAppStore((state) => state.settings);
   const updateReady = useAppStore((state) => state.availableUpdate !== null);
   const startupSyncing = useSettingsOps((state) => state.startupSyncing);
+  // The Account group shows other rows once this PC signs in or out.
+  useAccount((state) => state.session !== null);
   const [query, setQuery] = useState("");
   useLaunchOnStartupCheck();
 

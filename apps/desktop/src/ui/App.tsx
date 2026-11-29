@@ -304,17 +304,18 @@ function views(): Record<ViewId, ViewMeta> {
         </Suspense>
       ),
     },
-    // The player's own PlayCounter account. Not in the navigation lists: the
-    // row at the bottom of the sidebar opens it.
+    // The player's page: their card and showcase, or what an account is for.
+    // Not in the navigation lists: the row at the bottom of the sidebar opens
+    // it. The account's settings are a group of Settings.
     profile: {
-      label: accountsT("Account"),
-      subtitle: accountsT("Keep your library on every PC"),
+      label: accountsT("Profile"),
+      subtitle: accountsT("Your player card and showcase"),
       icon: CircleUserRound,
       component: (
         <Suspense
           fallback={
             <PlayCounterLoader
-              label={accountsT("Account")}
+              label={accountsT("Profile")}
               className="min-h-[320px] text-text-muted"
             />
           }

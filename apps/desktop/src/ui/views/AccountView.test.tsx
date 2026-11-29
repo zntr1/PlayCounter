@@ -29,6 +29,11 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(async () => null),
   convertFileSrc: (value: string) => value,
 }));
+vi.mock("@tauri-apps/plugin-autostart", () => ({
+  isEnabled: vi.fn(async () => true),
+  enable: vi.fn(),
+  disable: vi.fn(),
+}));
 
 import { forgetCodeSent } from "../../account/pendingCode";
 import {
@@ -44,9 +49,13 @@ import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { useAppStore } from "../../store";
 import { AccountSidebarRow } from "../account/AccountSidebarRow";
 import AccountView from "./AccountView";
+import { SettingsView } from "./SettingsView";
 
 // The Account page and its dialogs, as picked from docs/accounts-mockups.html:
 // A (sidebar row), player card 1 (banner), and the texts of the mockup.
+// Phil, 2026-11-29: the account's settings (sync, what it holds, the PCs,
+// sign out, download, delete) are a group of Settings, "Account"; the
+// player's page keeps the card and the showcase.
 
 let container: HTMLDivElement;
 let root: Root;
@@ -92,6 +101,13 @@ async function type(input: HTMLInputElement, value: string) {
 }
 const render = (element: ReturnType<typeof createElement>) =>
   act(async () => root.render(element));
+/** Settings, opened on its Account group. */
+async function renderAccountSettings() {
+  useAppStore.getState().setSettingsGroup("account");
+  await render(createElement(SettingsView));
+  // Let the version and auto-start checks answer.
+  await act(async () => {});
+}
 
 const phil = {
   accountId: "account-1",
@@ -149,6 +165,25 @@ describe("without an account", () => {
     );
     // The card it would get, from what this PC has tracked.
     expect(text()).toContain("Your card, from what this PC has tracked");
+    expect(runtime.refreshAccount).not.toHaveBeenCalled();
+  });
+
+  it("says in Settings, under Account, that this PC is not signed in, and signs in from there", async () => {
+    await renderAccountSettings();
+    expect(
+      container.querySelector("[data-settings-page] h2")?.textContent,
+    ).toBe("Account");
+    expect(text()).toContain("Not signed in");
+    // Nothing of a signed-in account.
+    expect(text()).not.toContain("Your PCs");
+    expect(text()).not.toContain("What your account holds");
+    expect(buttons("Sign out")).toEqual([]);
+    expect(buttons("Delete account")).toEqual([]);
+
+    await click("Sign in with email");
+    expect(
+      document.querySelector<HTMLInputElement>('input[type="email"]'),
+    ).not.toBeNull();
     expect(runtime.refreshAccount).not.toHaveBeenCalled();
   });
 
@@ -378,7 +413,7 @@ describe("with an account", () => {
     });
   });
 
-  it("shows the player's card, the sync state, the PCs and the account", async () => {
+  it("shows the player's card and showcase, and none of the account's settings", async () => {
     await render(createElement(AccountView));
     expect(text()).toContain("Phil");
     // docs/profile-plan.md: the showcase starts with these four.
@@ -386,6 +421,29 @@ describe("with an account", () => {
     expect(text()).toContain("Tier list");
     expect(text()).toContain("Where you play");
     expect(text()).toContain("Most played");
+    expect(runtime.refreshAccount).toHaveBeenCalledOnce();
+    // Those are in Settings, under Account.
+    expect(text()).not.toContain("Up to date");
+    expect(text()).not.toContain("Your PCs");
+    expect(text()).not.toContain("What your account holds");
+    expect(text()).not.toContain("phil@example.com");
+    expect(buttons("Sign out")).toEqual([]);
+    expect(buttons("Download my data")).toEqual([]);
+    expect(buttons("Delete account")).toEqual([]);
+  });
+
+  it("opens Settings, under Account, from the player's page", async () => {
+    await render(createElement(AccountView));
+    await click("Account settings");
+    expect(useAppStore.getState().activeView).toBe("settings");
+    expect(useAppStore.getState().settingsGroup).toBe("account");
+  });
+
+  it("shows the sync state, the PCs and the account in Settings, under Account", async () => {
+    await renderAccountSettings();
+    expect(
+      container.querySelector("[data-settings-page] h2")?.textContent,
+    ).toBe("Account");
     expect(text()).toContain("Up to date");
     expect(text()).toContain("DESKTOP-PHIL");
     expect(text()).toContain("This PC");
@@ -420,7 +478,7 @@ describe("with an account", () => {
 
   it("signs out all other PCs after asking, and says what that means for them", async () => {
     runtime.signOutOtherPcs.mockResolvedValue(undefined);
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await click("Sign out all other PCs");
     expect(text()).toContain("Sign out all other PCs?");
     expect(text()).toContain(
@@ -434,7 +492,7 @@ describe("with an account", () => {
   });
 
   it("changes nothing when the player says no to signing the others out", async () => {
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await click("Sign out all other PCs");
     await click("Cancel");
     expect(runtime.signOutOtherPcs).not.toHaveBeenCalled();
@@ -443,12 +501,12 @@ describe("with an account", () => {
 
   it("offers it only when the account has another PC", async () => {
     useAccount.setState({ devices: useAccount.getState().devices.slice(0, 1) });
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     expect(text()).not.toContain("Sign out all other PCs");
   });
 
   it("says that a PC which stays away is signed out by itself", async () => {
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     expect(text()).toContain(
       "A PC that has not synced for three months is signed out by itself. Its library stays on it.",
     );
@@ -457,7 +515,7 @@ describe("with an account", () => {
   it("asks at sign-out whether to keep tracking on this PC or start fresh", async () => {
     runtime.signOutOfAccount.mockResolvedValue(undefined);
     resetMock.mockResolvedValue(undefined);
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await click("Sign out");
     expect(text()).toContain("Keep tracking on this PC");
     expect(text()).toContain("Start fresh");
@@ -476,7 +534,7 @@ describe("with an account", () => {
     resetMock.mockImplementation(async () => {
       order.push("empty this PC");
     });
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await click("Sign out");
     await act(async () =>
       [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')]
@@ -489,7 +547,7 @@ describe("with an account", () => {
 
   it("deletes the account only once the email address is typed", async () => {
     runtime.deleteAccount.mockResolvedValue(undefined);
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await click("Delete account");
     expect(button("Delete account").disabled).toBe(true);
     await type(
@@ -505,7 +563,7 @@ describe("with an account", () => {
     useAccount.setState({
       status: { state: "update-required", minAppVersion: "1.9.0" },
     });
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     await act(async () => {});
     expect(text()).toContain("Update PlayCounter to keep syncing");
     expect(text()).toContain(
@@ -516,9 +574,20 @@ describe("with an account", () => {
 
   it("offers the account's library when this PC is behind", async () => {
     useAccount.setState({ status: { state: "behind", records: 2 } });
-    await render(createElement(AccountView));
+    await renderAccountSettings();
     expect(text()).toContain("Behind your account");
     expect(button("Use the account's library")).toBeTruthy();
+  });
+
+  it("is found by the Settings search", async () => {
+    await renderAccountSettings();
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="search"]')!,
+      "sign out",
+    );
+    const found = container.querySelector('[data-result-group="account"]');
+    expect(found?.textContent).toContain("phil@example.com");
+    expect(found?.textContent).toContain("Sign out all other PCs");
   });
 });
 
@@ -602,7 +671,7 @@ describe("the player chooses what the account holds", () => {
     expect(text()).toContain("You decide");
     expect(text()).toContain("On games, sessions and playthroughs");
     expect(text()).toContain("How long apps like Discord and Spotify run");
-    expect(text()).toContain("You can change this later on the Account page.");
+    expect(text()).toContain("You can change this later in Settings, under Account.");
     // Set at the start: notes in the account, software time on the PC.
     expect(listUnder("Goes to your account")).toContain("Notes");
     expect(listUnder("Goes to your account")).not.toContain("Software time");
@@ -647,7 +716,7 @@ describe("the player chooses what the account holds", () => {
     expect(text()).toContain("Software timeIn your account");
   });
 
-  describe("on the Account page", () => {
+  describe("in Settings, under Account", () => {
     beforeEach(() => {
       runtime.refreshAccount.mockResolvedValue(undefined);
       useAccount.setState({ devices: [] });
@@ -657,7 +726,7 @@ describe("the player chooses what the account holds", () => {
 
     it("shows what the account always holds and what the player chose", async () => {
       signedIn({ notes: true, softwareTime: false });
-      await render(createElement(AccountView));
+      await renderAccountSettings();
 
       expect(text()).toContain("What your account holds");
       expect(text()).toContain("The same on every PC of your account.");
@@ -675,7 +744,7 @@ describe("the player chooses what the account holds", () => {
 
     it("shows everything in the account while nobody chose: an account from before there was a choice", async () => {
       signedIn();
-      await render(createElement(AccountView));
+      await renderAccountSettings();
       expect(text()).toContain(
         "NotesOn games, sessions and playthroughsIn your account",
       );
@@ -687,7 +756,7 @@ describe("the player chooses what the account holds", () => {
     it("puts software time into the account, after saying what that does", async () => {
       runtime.setAccountHolds.mockResolvedValue(undefined);
       signedIn({ notes: true, softwareTime: false });
-      await render(createElement(AccountView));
+      await renderAccountSettings();
 
       await act(async () => buttons("Change")[1].click());
       expect(text()).toContain(
@@ -717,7 +786,7 @@ describe("the player chooses what the account holds", () => {
     it("takes the notes out of the account, after saying what that does", async () => {
       runtime.setAccountHolds.mockResolvedValue(undefined);
       signedIn({ notes: true, softwareTime: false });
-      await render(createElement(AccountView));
+      await renderAccountSettings();
 
       await act(async () => buttons("Change")[0].click());
       await act(async () => answerOption("Only on each PC").click());
@@ -735,7 +804,7 @@ describe("the player chooses what the account holds", () => {
 
     it("says what putting notes back and taking software time out does", async () => {
       signedIn({ notes: false, softwareTime: true });
-      await render(createElement(AccountView));
+      await renderAccountSettings();
 
       await act(async () => buttons("Change")[0].click());
       await act(async () => answerOption("In my account").click());
@@ -759,7 +828,7 @@ describe("the player chooses what the account holds", () => {
     it("stays open and says so when the account could not be told", async () => {
       runtime.setAccountHolds.mockRejectedValue(new Error("offline"));
       signedIn({ notes: true, softwareTime: false });
-      await render(createElement(AccountView));
+      await renderAccountSettings();
 
       await act(async () => buttons("Change")[1].click());
       await act(async () => answerOption("In my account").click());

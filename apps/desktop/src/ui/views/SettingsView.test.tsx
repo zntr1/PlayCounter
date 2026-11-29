@@ -162,7 +162,7 @@ async function press(
 }
 
 describe("one group per page, picked in a side menu", () => {
-  it("lists the eleven groups in order and opens General first", async () => {
+  it("lists the twelve groups in order and opens General first", async () => {
     await renderSettings();
     expect(menuItems()).toEqual([
       "General",
@@ -174,6 +174,7 @@ describe("one group per page, picked in a side menu", () => {
       "Library import",
       "Emulators",
       "Discovery",
+      "Account",
       "Backup & transfer",
       "About",
     ]);

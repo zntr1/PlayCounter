@@ -69,7 +69,6 @@
   "Sign-in link": "登录链接",
   "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.": "此链接在十分钟内的作用等同于你的密码。PlayCounter 只会将其发送给 Nintendo。",
   "Account": "账户",
-  "Keep your library on every PC": "在每台电脑上使用你的游戏库",
   "Player": "玩家",
   "Syncing…": "正在同步…",
   "Up to date": "已是最新",
@@ -207,7 +206,6 @@
   "Only on each PC": "仅保留在各自的电脑上",
   "The same on every PC": "每台电脑上都一样",
   "Never sent to the account": "永不发送到账户",
-  "You can change this later on the Account page.": "之后可以在“账户”页面更改。",
   "What your account holds": "你的账户保存哪些内容",
   "The same on every PC of your account.": "在你账户的每台电脑上都一样。",
   "Always": "始终",
@@ -295,5 +293,14 @@
   "Done": "完成",
   "Add to your showcase": "添加到你的展示柜",
   "Everything is on your showcase.": "所有内容都已在展示柜中。",
-  "Your profile: picture, banner and showcase": "你的个人资料：头像、横幅和展示柜"
+  "Your profile: picture, banner and showcase": "你的个人资料：头像、横幅和展示柜",
+  "Account settings": "账户设置",
+  "Profile": "个人资料",
+  "Your player card and showcase": "你的玩家名片和展示柜",
+  "You can change this later in Settings, under Account.": "之后可以在“设置”的“账户”中更改。",
+  "Sync your library to every PC, choose what your account holds and manage your PCs.": "把你的游戏库同步到每台电脑，选择账户保存哪些内容，并管理你的电脑。",
+  "Sign in to keep your library on every PC. No password: we send you a code.": "登录后，你的游戏库会出现在每台电脑上。无需密码：我们会给你发送验证码。",
+  "Sync": "同步",
+  "Everything your account holds, saved as one file.": "账户保存的所有内容，存为一个文件。",
+  "Download": "下载"
 }

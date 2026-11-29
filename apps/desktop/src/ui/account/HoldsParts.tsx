@@ -5,7 +5,7 @@ import { cn } from "../cn";
 const t = getT("accounts");
 
 /* What a player decides for the account (AccountHolds): the words for it,
-   shared by the question at sign-in, the Account page and its dialog.
+   shared by the question at sign-in, Settings and its dialog.
    Everything is read while rendering, so a language switch updates it. */
 
 /** The things a player decides, in the order they are shown. */

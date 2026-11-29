@@ -14,7 +14,7 @@ const t = getT("accounts");
 /**
  * The account at the bottom of the sidebar: the player's picture and name
  * with the sync state under it, or "Account · Not signed in". Opens the
- * Account page.
+ * player's page.
  */
 export function AccountSidebarRow({
   collapsed,

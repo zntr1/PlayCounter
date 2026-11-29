@@ -69,7 +69,6 @@
   "Sign-in link": "Ссылка для входа",
   "The link signs you in like your password for ten minutes. PlayCounter only sends it to Nintendo.": "Ссылка действует как ваш пароль в течение десяти минут. PlayCounter отправляет её только Nintendo.",
   "Account": "Аккаунт",
-  "Keep your library on every PC": "Ваша библиотека на каждом ПК",
   "Player": "Игрок",
   "Syncing…": "Синхронизация…",
   "Up to date": "Всё актуально",
@@ -207,7 +206,6 @@
   "Only on each PC": "Только на каждом ПК отдельно",
   "The same on every PC": "Одинаково на всех ПК",
   "Never sent to the account": "Никогда не отправляется в аккаунт",
-  "You can change this later on the Account page.": "Это можно изменить позже на странице «Аккаунт».",
   "What your account holds": "Что хранится в аккаунте",
   "The same on every PC of your account.": "Одинаково на всех ПК вашего аккаунта.",
   "Always": "Всегда",
@@ -331,5 +329,14 @@
   "Done": "Готово",
   "Add to your showcase": "Добавить на витрину",
   "Everything is on your showcase.": "Всё уже на витрине.",
-  "Your profile: picture, banner and showcase": "Ваш профиль: изображение, баннер и витрина"
+  "Your profile: picture, banner and showcase": "Ваш профиль: изображение, баннер и витрина",
+  "Account settings": "Настройки аккаунта",
+  "Profile": "Профиль",
+  "Your player card and showcase": "Ваша карточка игрока и витрина",
+  "You can change this later in Settings, under Account.": "Это можно изменить позже в настройках, в разделе «Аккаунт».",
+  "Sync your library to every PC, choose what your account holds and manage your PCs.": "Синхронизируйте библиотеку на каждом ПК, выбирайте, что хранится в аккаунте, и управляйте своими ПК.",
+  "Sign in to keep your library on every PC. No password: we send you a code.": "Войдите, чтобы библиотека была на каждом ПК. Без пароля: мы отправим вам код.",
+  "Sync": "Синхронизация",
+  "Everything your account holds, saved as one file.": "Всё, что хранится в аккаунте, в одном файле.",
+  "Download": "Скачать"
 }
