@@ -3,12 +3,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Session } from "@playcounter/shared";
 import {
+  canMarkUp,
   disposeScreenshots,
   initializeScreenshots,
-  SCREENSHOT_CAPTION_CLOSE_EVENT,
+  markUpScreenshot,
+  openScreenshotViewer,
+  pictureSource,
+  screenshotSource,
   screenshotTimeFromName,
   screenshotsBySession,
   setScreenshotCaption,
+  useScreenshotViewer,
   takeScreenshot,
   toScreenshot,
   useScreenshots,
@@ -19,7 +24,6 @@ import {
   showCurrentSessionOverlay,
   showScreenshotOverlay,
 } from "./desktopOverlayBridge";
-import { openScreenshotCaptionBox } from "./quickNote";
 import { useAppStore, type ActiveSession } from "./store";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -31,10 +35,8 @@ vi.mock("./desktopOverlayBridge", () => ({
   showCurrentSessionOverlay: vi.fn(),
   showScreenshotOverlay: vi.fn(),
 }));
-vi.mock("./quickNote", () => ({ openScreenshotCaptionBox: vi.fn() }));
 const invokeMock = vi.mocked(invoke);
 const listenMock = vi.mocked(listen);
-const openBoxMock = vi.mocked(openScreenshotCaptionBox);
 
 const local = (
   year: number,
@@ -228,21 +230,10 @@ describe("the screenshot key", () => {
   }
   const pidsOf = (session: ActiveSession) => [session.id * 100];
 
-  /** The caption box closing, as Rust tells the main window. */
-  let closeBox: (path: string, caption: string | null) => Promise<void>;
-
   beforeEach(async () => {
     vi.clearAllMocks();
     invokeMock.mockReset().mockResolvedValue([]);
-    openBoxMock.mockReset().mockResolvedValue(true);
-    listenMock.mockReset().mockImplementation((event, handler) => {
-      if (event === SCREENSHOT_CAPTION_CLOSE_EVENT)
-        closeBox = async (path, caption) => {
-          handler({ payload: { path, caption } } as never);
-          for (let i = 0; i < 10; i++) await Promise.resolve();
-        };
-      return Promise.resolve(vi.fn());
-    });
+    listenMock.mockReset().mockResolvedValue(vi.fn());
     useAppStore.setState((state) => ({
       activeSessions: [],
       notifications: [],
@@ -338,10 +329,12 @@ describe("the screenshot key", () => {
     error.mockRestore();
   });
 
-  describe("with a caption", () => {
+  // docs/session-screenshots-plan.md: "Screenshot and mark up" takes the
+  // picture and opens it over the game to mark it up, instead of the popup.
+  describe("to mark up", () => {
     const saved = file("Game 1 2026-11-07 19-14-03.jpg", "Game 1", 5);
 
-    async function takeWithCaption() {
+    async function takeToMarkUp(opened: boolean) {
       useAppStore.setState({
         activeSessions: [active(1, "2026-11-07T18:00:00.000Z")],
       });
@@ -350,107 +343,120 @@ describe("the screenshot key", () => {
         sessionId: 1,
         file: saved,
       });
-      await takeScreenshot({ caption: true });
+      const markUp = vi.fn().mockResolvedValue(opened);
+      await takeScreenshot({ markUp });
+      return markUp;
     }
 
-    it("opens the caption box with the picture instead of the popup", async () => {
-      await takeWithCaption();
+    it("opens the picture just taken to mark up instead of the popup", async () => {
+      const markUp = await takeToMarkUp(true);
+      expect(markUp).toHaveBeenCalledExactlyOnceWith(saved.path);
       expect(useScreenshots.getState().files).toEqual([toScreenshot(saved)]);
-      expect(openBoxMock).toHaveBeenCalledWith(
-        toScreenshot(saved),
-        expect.objectContaining({ gameName: "Game 1" }),
-      );
       expect(showScreenshotOverlay).not.toHaveBeenCalled();
     });
 
-    it("saves the caption into the picture, then the popup shows it", async () => {
-      await takeWithCaption();
-      invokeMock.mockResolvedValueOnce({
-        ...saved,
-        bytes: 1200,
-        caption: "Finally beat Malenia",
-      });
-      await closeBox(saved.path, "Finally beat Malenia");
-      expect(invokeMock).toHaveBeenLastCalledWith("screenshot_caption", {
-        path: saved.path,
-        caption: "Finally beat Malenia",
-      });
-      expect(useScreenshots.getState().files[0].caption).toBe(
-        "Finally beat Malenia",
-      );
-      expect(showScreenshotOverlay).toHaveBeenCalledWith(
-        expect.objectContaining({
-          outcome: "saved",
-          gameName: "Game 1",
-          caption: "Finally beat Malenia",
-        }),
-      );
-    });
-
-    it("keeps the picture without a caption when the box is skipped", async () => {
-      await takeWithCaption();
-      invokeMock.mockClear();
-      await closeBox(saved.path, null);
-      expect(invokeMock).not.toHaveBeenCalledWith(
-        "screenshot_caption",
-        expect.anything(),
-      );
-      expect(useScreenshots.getState().files).toEqual([toScreenshot(saved)]);
-      const [[popup]] = vi.mocked(showScreenshotOverlay).mock.calls;
-      expect(popup).toMatchObject({ outcome: "saved", gameName: "Game 1" });
-      expect(popup.caption).toBeUndefined();
-    });
-
-    it("still says the picture is saved when the caption can't be", async () => {
-      await takeWithCaption();
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-      invokeMock.mockRejectedValueOnce("The file is in use.");
-      await closeBox(saved.path, "Finally beat Malenia");
-      const [[popup]] = vi.mocked(showScreenshotOverlay).mock.calls;
-      expect(popup).toMatchObject({ outcome: "saved", gameName: "Game 1" });
-      expect(popup.caption).toBeUndefined();
-      error.mockRestore();
-    });
-
-    it("shows the popup at once when a box is already open", async () => {
-      openBoxMock.mockResolvedValueOnce(false);
-      await takeWithCaption();
+    it("still says the picture is saved when the box can't open", async () => {
+      await takeToMarkUp(false);
       expect(showScreenshotOverlay).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "saved", gameName: "Game 1" }),
       );
     });
+  });
+});
 
-    it("opens no box when there is no picture", async () => {
-      useAppStore.setState({
-        activeSessions: [active(1, "2026-11-07T18:00:00.000Z")],
-      });
-      invokeMock.mockResolvedValueOnce({ status: "black", sessionId: 1 });
-      await takeScreenshot({ caption: true });
-      expect(openBoxMock).not.toHaveBeenCalled();
-      expect(showScreenshotOverlay).toHaveBeenCalledWith(
-        expect.objectContaining({ outcome: "black" }),
-      );
-    });
+describe("marking up a screenshot", () => {
+  const picture = file(
+    "Elden Ring 2026-11-25 21-44-07.jpg",
+    "Elden Ring",
+    1000,
+  );
 
-    it("changes a caption later, from the viewer", async () => {
-      useScreenshots.setState({ files: [toScreenshot(saved)] });
-      invokeMock.mockResolvedValueOnce({
-        ...saved,
-        bytes: 1200,
-        caption: "Boss arena",
-      });
-      await setScreenshotCaption(saved.path, "Boss arena");
-      expect(invokeMock).toHaveBeenLastCalledWith("screenshot_caption", {
-        path: saved.path,
-        caption: "Boss arena",
-      });
-      const [shot] = useScreenshots.getState().files;
-      expect(shot).toMatchObject({
-        path: saved.path,
-        caption: "Boss arena",
-        bytes: 1200,
-      });
-      expect(shot.takenAtMs).toBe(toScreenshot(saved).takenAtMs);
+  it("sends the marks and puts the marked picture in the list and the viewer", async () => {
+    useScreenshots.setState({ files: [toScreenshot(picture)] });
+    openScreenshotViewer([toScreenshot(picture)], 0, "Elden Ring");
+    const marked = {
+      ...picture,
+      bytes: 2400,
+      modifiedMs: 5000,
+      previewPath: "C:\\previews\\new.jpg",
+    };
+    invokeMock.mockResolvedValueOnce(marked);
+    await markUpScreenshot(picture.path, new Uint8Array([137, 80, 78, 71]));
+    expect(invokeMock).toHaveBeenLastCalledWith("screenshot_markup", {
+      path: picture.path,
+      marks: [137, 80, 78, 71],
     });
+    const [listed] = useScreenshots.getState().files;
+    expect(listed).toMatchObject({
+      modifiedMs: 5000,
+      previewPath: "C:\\previews\\new.jpg",
+    });
+    // Same name: it stays with its session.
+    expect(listed.takenAtMs).toBe(toScreenshot(picture).takenAtMs);
+    expect(useScreenshotViewer.getState().shots[0]).toMatchObject({
+      modifiedMs: 5000,
+    });
+  });
+
+  it("gives a picture that changed in place a new address", () => {
+    expect(screenshotSource(picture.path, 1000)).not.toBe(
+      screenshotSource(picture.path, 5000),
+    );
+    expect(screenshotSource(picture.path, 1000)).toContain(
+      `asset://${picture.path}`,
+    );
+  });
+
+  it("marks up only the player's own JPEG pictures", () => {
+    expect(canMarkUp(toScreenshot(picture))).toBe(true);
+    expect(
+      canMarkUp(toScreenshot(file("Elden Ring 2026-11-25 21-44-07.JPEG"))),
+    ).toBe(true);
+    expect(canMarkUp(toScreenshot(file("Map.png")))).toBe(false);
+    expect(canMarkUp(toScreenshot(file("Map.webp")))).toBe(false);
+    expect(canMarkUp({ url: "https://images.igdb.com/shot.jpg" })).toBe(false);
+    // The Screenshots guide's sample picture has no file.
+    expect(
+      canMarkUp({ ...toScreenshot(picture), path: "/tour/sample-shot-1.jpg" }),
+    ).toBe(false);
+  });
+});
+
+/* Writing a caption changes the file (its time, its size, its preview's
+   name), not the picture: the picture keeps its address, so nothing shown
+   loads again and flickers. */
+describe("a caption changes the file, not the picture", () => {
+  // No time in the name: the picture's time is the file's.
+  const map = file("Map.jpg", "Elden Ring", 1000);
+
+  it("keeps the picture's address and time when only its caption changes", async () => {
+    useScreenshots.setState({ files: [toScreenshot(map)] });
+    const [before] = useScreenshots.getState().files;
+    invokeMock.mockResolvedValueOnce({
+      ...map,
+      caption: "Where the map was",
+      bytes: 1200,
+      modifiedMs: 7000,
+      previewPath: "C:\\previews\\renamed.jpg",
+    });
+    await setScreenshotCaption(map.path, "Where the map was");
+    const [after] = useScreenshots.getState().files;
+    expect(after).toMatchObject({
+      caption: "Where the map was",
+      modifiedMs: 7000,
+      previewPath: "C:\\previews\\renamed.jpg",
+    });
+    expect(pictureSource(after)).toBe(pictureSource(before));
+    expect(after.takenAtMs).toBe(before.takenAtMs);
+  });
+
+  it("gives a marked up picture a new address", async () => {
+    useScreenshots.setState({ files: [toScreenshot(map)] });
+    const [before] = useScreenshots.getState().files;
+    invokeMock.mockResolvedValueOnce({ ...map, modifiedMs: 7000 });
+    await markUpScreenshot(map.path, new Uint8Array([137, 80, 78, 71]));
+    const [after] = useScreenshots.getState().files;
+    expect(pictureSource(after)).not.toBe(pictureSource(before));
+    expect(after.takenAtMs).toBe(before.takenAtMs);
   });
 });

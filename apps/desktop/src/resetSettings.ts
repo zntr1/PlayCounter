@@ -11,10 +11,13 @@ export async function resetSettings() {
   if (isPersistenceSuspended())
     throw new Error(t("PlayCounter is being reset."));
   const defaults = createDefaultSettings();
-  const startupEnabled = await isEnabled();
-  if (startupEnabled !== defaults.launchOnStartup) {
-    if (defaults.launchOnStartup) await enable();
-    else await disable();
+  // A dev build never writes its Run value by itself (see App.tsx).
+  if (!import.meta.env.DEV) {
+    const startupEnabled = await isEnabled();
+    if (startupEnabled !== defaults.launchOnStartup) {
+      if (defaults.launchOnStartup) await enable();
+      else await disable();
+    }
   }
   // Keep the saved preference consistent with each successful native change,
   // even when a later step fails and the user needs to retry.
@@ -29,8 +32,12 @@ export async function resetSettings() {
   await saveHotkey("pauseTimerHotkey", defaults.pauseTimerHotkey ?? null);
   await saveHotkey("screenshotHotkey", defaults.screenshotHotkey ?? null);
   await saveHotkey(
-    "screenshotCaptionHotkey",
-    defaults.screenshotCaptionHotkey ?? null,
+    "screenshotViewerHotkey",
+    defaults.screenshotViewerHotkey ?? null,
+  );
+  await saveHotkey(
+    "screenshotMarkUpHotkey",
+    defaults.screenshotMarkUpHotkey ?? null,
   );
   await saveHotkey("quickAddHotkey", defaults.quickAddHotkey ?? null);
   await saveHotkey("counterUndoHotkey", defaults.counterUndoHotkey ?? null);

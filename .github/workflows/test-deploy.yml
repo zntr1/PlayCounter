@@ -12,56 +12,20 @@ permissions:
 env:
   NODE_VERSION: "22"
   PNPM_VERSION: "9.15.4"
-  DESKTOP_TAURI_CONFIG: apps/desktop/src-tauri/tauri.conf.json
   AZURE_RELEASE_BASE_URL: https://stplaycountereuw.blob.core.windows.net/releases-test
   AZURE_STORAGE_CONTAINER: releases-test
 
+# Every push to test builds and publishes a test build, numbered after the
+# release it leads to plus the run (1.7.4-test.5, scripts/ci/test-version.mjs).
+# The number is written into the runner's checkout only, never committed.
 jobs:
-  detect-desktop-version:
-    name: Detect desktop version
-    runs-on: ubuntu-latest
-    # Manual runs build Mac installers only; Windows publishing stays gated by
-    # a version change pushed to the test branch.
-    if: github.event_name == 'push'
-    outputs:
-      version: ${{ steps.version.outputs.current }}
-      version_changed: ${{ steps.version.outputs.changed }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Compare desktop version
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          current="$(node scripts/ci/read-desktop-version.mjs)"
-          changed="true"
-          before="${{ github.event.before }}"
-
-          if [ "${before}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${before}:${DESKTOP_TAURI_CONFIG}" 2>/dev/null; then
-            tmp_previous="$(mktemp)"
-            git show "${before}:${DESKTOP_TAURI_CONFIG}" > "${tmp_previous}"
-            previous="$(node scripts/ci/read-desktop-version.mjs "${tmp_previous}")"
-
-            if [ "${current}" = "${previous}" ]; then
-              changed="false"
-            fi
-          fi
-
-          echo "current=${current}" >> "${GITHUB_OUTPUT}"
-          echo "changed=${changed}" >> "${GITHUB_OUTPUT}"
-          echo "Desktop version: ${current}; changed: ${changed}"
-
   build-desktop-windows:
     name: Build Windows desktop
     runs-on: windows-latest
-    needs:
-      - detect-desktop-version
-    if: needs.detect-desktop-version.outputs.version_changed == 'true'
+    # Manual runs build Mac installers only.
+    if: github.event_name == 'push'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -87,6 +51,16 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Number the test build
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node scripts/ci/test-version.mjs "${GITHUB_RUN_NUMBER}")"
+          node scripts/ci/sync-desktop-version.mjs "${version}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "Test build: ${version}"
 
       - name: Check desktop version sync
         run: node scripts/ci/check-desktop-version-sync.mjs
@@ -150,6 +124,14 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
 
+      - name: Number the test build
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node scripts/ci/test-version.mjs "${GITHUB_RUN_NUMBER}")"
+          node scripts/ci/sync-desktop-version.mjs "${version}"
+          echo "Test build: ${version}"
+
       - name: Check desktop version sync
         run: node scripts/ci/check-desktop-version-sync.mjs
 
@@ -208,9 +190,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: test
     needs:
-      - detect-desktop-version
       - build-desktop-windows
-    if: needs.detect-desktop-version.outputs.version_changed == 'true'
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -219,6 +199,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+
+      # The same number the installer was built with, for latest.json.
+      - name: Number the test build
+        shell: bash
+        env:
+          TEST_VERSION: ${{ needs.build-desktop-windows.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "${TEST_VERSION}"
+          node scripts/ci/sync-desktop-version.mjs "${TEST_VERSION}"
 
       - name: Download Windows bundle artifact
         uses: actions/download-artifact@v4

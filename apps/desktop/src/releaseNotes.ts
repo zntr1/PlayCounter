@@ -82,8 +82,12 @@ function cleanText(value: unknown, maxLength: number): string | null {
   return cleaned.slice(0, maxLength);
 }
 
+/** "v1.7.4" and a test build's "1.7.4-test.5" both mean release 1.7.4. */
 function normalizeVersion(version: string) {
-  return version.trim().replace(/^v/i, "");
+  return version
+    .trim()
+    .replace(/^v/i, "")
+    .replace(/-test\.\d+$/, "");
 }
 
 function parseReleaseVersion(version: string): [number, number, number] | null {

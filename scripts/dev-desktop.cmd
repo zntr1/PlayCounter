@@ -13,4 +13,6 @@ if not exist "%VSDEVCMD%" (
 
 call "%VSDEVCMD%" -arch=x64
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
-corepack pnpm --filter @playcounter/desktop tauri dev
+rem A dev run has an identity of its own (saved data, install id, sign-ins,
+rem autostart entry), so it never touches the installed PlayCounter.
+corepack pnpm --filter @playcounter/desktop tauri dev --config src-tauri/tauri.dev.conf.json

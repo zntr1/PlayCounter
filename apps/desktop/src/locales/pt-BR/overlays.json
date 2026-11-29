@@ -62,12 +62,6 @@
   "SCREENSHOT SAVED": "CAPTURA SALVA",
   "NO SCREENSHOT": "SEM CAPTURA",
   "Screenshot": "Captura de tela",
-  "SCREENSHOT": "CAPTURA DE TELA",
-  "Picture saved · {{time}}": "Imagem salva · {{time}}",
-  "Caption": "Legenda",
-  "What's happening in this picture?": "O que está acontecendo nesta imagem?",
-  "Enter saves · Esc keeps the picture without a caption": "Enter salva · Esc mantém a imagem sem legenda",
-  "Skip": "Pular",
   "“{{caption}}”": "“{{caption}}”",
   "TIMER PAUSED": "CRONÔMETRO PAUSADO",
   "TIMER RESUMED": "CRONÔMETRO RETOMADO",
@@ -77,5 +71,7 @@
   "This playthrough": "Esta campanha",
   "COUNTERS": "CONTADORES",
   "This game has no counters yet. Add one in the counter box.": "Este jogo ainda não tem contadores. Adicione um na caixa de contadores.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Nenhum contador tem o ícone do controle. Clique nele no contador que o controle deve contar."
+  "No counter has the controller icon. Click it on the counter the controller should count.": "Nenhum contador tem o ícone do controle. Clique nele no contador que o controle deve contar.",
+  "SCREENSHOTS": "CAPTURAS DE TELA",
+  "No screenshots of this game yet.": "Ainda não há capturas de tela deste jogo."
 }

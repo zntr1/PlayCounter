@@ -776,8 +776,11 @@ export interface Settings {
   /** Pauses or resumes the running game's clock. */
   pauseTimerHotkey?: string | null;
   screenshotHotkey?: string | null;
-  /** Takes the picture, then opens a box for its caption. */
-  screenshotCaptionHotkey?: string | null;
+  /** Opens the running game's pictures over the game
+   *  (docs/session-screenshots-plan.md). */
+  screenshotViewerHotkey?: string | null;
+  /** Takes the picture, then opens it over the game to mark it up. */
+  screenshotMarkUpHotkey?: string | null;
   quickAddHotkey?: string | null;
   /** Takes one off the counter counted last (docs/counters-plan.md). */
   counterUndoHotkey?: string | null;

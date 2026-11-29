@@ -7,12 +7,26 @@ use super::kept_logins::{KeptLogin, Service, Store};
 use super::login_status::LoginStatus;
 use serde::{Deserialize, Serialize};
 use std::{
-    sync::Mutex,
+    sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, WebviewWindow};
 
 const PRODUCTION_ORIGIN: &str = "https://api.playcounter.app";
+/// The test build's server (apps/desktop/.env.test).
+const TEST_ORIGIN: &str = "https://app-playcounter-api-001.azurewebsites.net";
+const TEST_IDENTIFIER: &str = "app.playcounter.desktop.test";
+static TEST_BUILD: OnceLock<bool> = OnceLock::new();
+
+fn is_test_identifier(identifier: &str) -> bool {
+    identifier == TEST_IDENTIFIER
+}
+
+/// Called once at start, with the app's identifier: a test build may also
+/// send sign-ins to the test server.
+pub fn remember_identifier(identifier: &str) {
+    let _ = TEST_BUILD.set(is_test_identifier(identifier));
+}
 const CLAIM_LIFETIME: Duration = Duration::from_secs(15 * 60);
 const MAX_OPEN_CLAIMS: usize = 8;
 
@@ -43,9 +57,13 @@ static CLAIMS: Mutex<Vec<Claim>> = Mutex::new(Vec::new());
 /// newest one.
 static SYNCING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// The PlayCounter server a sign-in may be sent to: production, and a local
-/// server in development builds only.
+/// The PlayCounter server a sign-in may be sent to: production, the test
+/// server in test builds, and a local server in development builds only.
 fn trusted_origin(endpoint: &str) -> Option<String> {
+    trusted_origin_for(endpoint, TEST_BUILD.get().copied().unwrap_or(false))
+}
+
+fn trusted_origin_for(endpoint: &str, test_build: bool) -> Option<String> {
     let url = tauri::Url::parse(endpoint.trim_end_matches('/')).ok()?;
     if !url.username().is_empty()
         || url.password().is_some()
@@ -58,7 +76,10 @@ fn trusted_origin(endpoint: &str) -> Option<String> {
     let origin = url.origin().ascii_serialization();
     let local = url.scheme() == "http"
         && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
-    (origin == PRODUCTION_ORIGIN || (cfg!(debug_assertions) && local)).then_some(origin)
+    (origin == PRODUCTION_ORIGIN
+        || (test_build && origin == TEST_ORIGIN)
+        || (cfg!(debug_assertions) && local))
+        .then_some(origin)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -723,6 +744,58 @@ mod tests {
             cfg!(debug_assertions)
         );
         assert_eq!(trusted_origin("http://localhost.evil.test:3003"), None);
+    }
+
+    // docs/test-environment-plan.md, 2: a test build signs in at the test API
+    // (apps/desktop/.env.test) and at production; a prod build only at
+    // production.
+    const TEST_API: &str = "https://app-playcounter-api-001.azurewebsites.net";
+
+    #[test]
+    fn a_test_build_may_sign_in_at_the_test_api() {
+        assert_eq!(
+            trusted_origin_for(TEST_API, true).as_deref(),
+            Some(TEST_API)
+        );
+        assert_eq!(
+            trusted_origin_for("https://app-playcounter-api-001.azurewebsites.net/", true)
+                .as_deref(),
+            Some(TEST_API)
+        );
+        assert_eq!(
+            trusted_origin_for("https://api.playcounter.app", true).as_deref(),
+            Some(PRODUCTION_ORIGIN)
+        );
+    }
+
+    #[test]
+    fn a_prod_build_refuses_the_test_api() {
+        assert_eq!(trusted_origin_for(TEST_API, false), None);
+        assert_eq!(trusted_origin(TEST_API), None);
+    }
+
+    #[test]
+    fn a_test_build_refuses_look_alikes() {
+        for endpoint in [
+            "http://app-playcounter-api-001.azurewebsites.net",
+            "https://app-playcounter-api-001.azurewebsites.net.evil.test",
+            "https://app-playcounter-api-002.azurewebsites.net",
+            "https://user@app-playcounter-api-001.azurewebsites.net",
+            "https://app-playcounter-api-001.azurewebsites.net/api",
+            "https://app-playcounter-api-001.azurewebsites.net:444",
+            "http://api.playcounter.app",
+            "https://api.playcounter.app.evil.test",
+            "https://api.playcounter.app/api",
+        ] {
+            assert_eq!(trusted_origin_for(endpoint, true), None, "{endpoint}");
+        }
+    }
+
+    #[test]
+    fn only_the_test_identifier_makes_a_test_build() {
+        assert!(is_test_identifier("app.playcounter.desktop.test"));
+        assert!(!is_test_identifier("app.playcounter.desktop"));
+        assert!(!is_test_identifier("app.playcounter.desktop.dev"));
     }
 
     #[test]

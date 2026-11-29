@@ -1,9 +1,11 @@
 name: Azure Static Web Apps CI/CD
 
+# The site goes live from main, with the release; test holds work that is
+# still being tried (docs/test-environment-plan.md, 3).
 on:
   push:
     branches:
-      - test
+      - main
     paths:
       - "landing/**"
       - "scripts/landing/**"
@@ -12,7 +14,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
-      - test
+      - main
 
 jobs:
   build_and_deploy_job:

@@ -5,6 +5,7 @@ import {
   FolderOpen,
   ImageOff,
   Pencil,
+  PenLine,
   Trash2,
   X,
 } from "lucide-react";
@@ -18,19 +19,22 @@ import {
 import clsx from "clsx";
 import { createPortal } from "react-dom";
 import {
+  canMarkUp,
   closeScreenshotViewer,
   deleteScreenshot,
   isWebPicture,
   openScreenshot,
+  pictureSource,
   revealScreenshot,
-  screenshotSource,
   setScreenshotCaption,
   useScreenshotViewer,
+  type PictureGroup,
   type Screenshot,
   type ViewerPicture,
 } from "../screenshots";
 import { ArtImage } from "./ArtImage";
 import { igdbScreenshotLarge, igdbScreenshotThumb } from "./artSrcSet";
+import { ScreenshotMarkup } from "./ScreenshotMarkup";
 import { ScreenshotThumb } from "./SessionScreenshots";
 import { isSampleShot } from "../screenshotSample";
 import { useAppStore } from "../store";
@@ -53,11 +57,13 @@ export function ScreenshotViewer() {
 }
 
 function OpenViewer() {
-  const { shots, index, title } = useScreenshotViewer();
+  const { shots, index, title, groups } = useScreenshotViewer();
   const shot = shots[Math.min(index, shots.length - 1)];
   const panelRef = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  /** Mark up mode (ScreenshotMarkup), which handles Esc itself. */
+  const [marking, setMarking] = useState(false);
   useEscapeKey(closeScreenshotViewer, panelRef);
   useDialogFocus(panelRef);
 
@@ -71,6 +77,9 @@ function OpenViewer() {
   const web = isWebPicture(shot);
   const shotKey = pictureKey(shot);
   useEffect(() => setMissing(false), [shotKey]);
+  // A marked up picture keeps its path: its time makes it a new address.
+  // A new caption doesn't: the picture stays as it is.
+  const source = web ? igdbScreenshotLarge(shot.url) : pictureSource(shot);
 
   // The title and buttons line up with the picture's edges, so they take
   // its width as shown.
@@ -88,11 +97,11 @@ function OpenViewer() {
     const observer = new ResizeObserver(measure);
     observer.observe(image);
     return () => observer.disconnect();
-  }, [shotKey, missing]);
+  }, [source, missing]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || marking) return;
       // Arrows in the caption field move the text cursor.
       if (
         event.target instanceof Element &&
@@ -106,7 +115,7 @@ function OpenViewer() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [go]);
+  }, [go, marking]);
 
   const failed = () =>
     useAppStore.getState().addToast({
@@ -149,6 +158,7 @@ function OpenViewer() {
       });
   const name = title || (web ? "" : shot.folder);
   const position = { index: index + 1, total: shots.length };
+  const current = !web && groups?.get(shot.path)?.current === true;
 
   return createPortal(
     <div
@@ -158,17 +168,19 @@ function OpenViewer() {
       }
       className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) closeScreenshotViewer();
+        if (!marking && event.target === event.currentTarget)
+          closeScreenshotViewer();
       }}
     >
       <ModalWindowDragRegion />
       {/* The panel fills the screen, so the empty space around the picture
           is the panel itself: a click there closes the viewer, like one on
-          the backdrop. */}
+          the backdrop. Not while marking up: a stroke may end there. */}
       <div
         ref={panelRef}
         onMouseDown={(event) => {
-          if (event.target === event.currentTarget) closeScreenshotViewer();
+          if (!marking && event.target === event.currentTarget)
+            closeScreenshotViewer();
         }}
         role="dialog"
         aria-modal="true"
@@ -195,38 +207,64 @@ function OpenViewer() {
             >
               {name || t("Screenshot")}
             </h2>
-            <p className="text-sm text-white/60">
-              {web
-                ? shots.length > 1
-                  ? t("Screenshot from IGDB · {{index}} of {{total}}", position)
-                  : t("Screenshot from IGDB")
-                : shots.length > 1
-                  ? t("{{takenAt}} · {{index}} of {{total}}", {
-                      takenAt,
-                      ...position,
-                    })
-                  : takenAt}
+            <p className="flex items-center gap-2 text-sm text-white/60">
+              {current && !marking ? (
+                <span
+                  data-current-session
+                  className="shrink-0 rounded-full bg-success/15 px-2 text-xs font-semibold text-success"
+                >
+                  {t("This session")}
+                </span>
+              ) : null}
+              {marking
+                ? t(
+                    "Draw on the picture. Drag stickers and numbers to move them.",
+                  )
+                : web
+                  ? shots.length > 1
+                    ? t(
+                        "Screenshot from IGDB · {{index}} of {{total}}",
+                        position,
+                      )
+                    : t("Screenshot from IGDB")
+                  : shots.length > 1
+                    ? t("{{takenAt}} · {{index}} of {{total}}", {
+                        takenAt,
+                        ...position,
+                      })
+                    : takenAt}
             </p>
           </div>
           {/* Above the window's drag region, which reaches as far down as
-              the app's title bar; the title stays draggable. */}
-          <div className="relative z-10 flex items-center gap-3">
-            {web ? null : (
-              <OwnPictureButtons
-                shot={shot}
-                deleting={deleting}
-                onFailed={failed}
-                onRemove={() => void remove()}
+              the app's title bar; the title stays draggable. While marking
+              up, Cancel and Save under the picture take their place. */}
+          {marking ? null : (
+            <div className="relative z-10 flex items-center gap-3">
+              {canMarkUp(shot) && !missing ? (
+                <IconButton
+                  icon={PenLine}
+                  aria-label={t("Mark up")}
+                  title={t("Mark up")}
+                  onClick={() => setMarking(true)}
+                />
+              ) : null}
+              {web ? null : (
+                <OwnPictureButtons
+                  shot={shot}
+                  deleting={deleting}
+                  onFailed={failed}
+                  onRemove={() => void remove()}
+                />
+              )}
+              <IconButton
+                icon={X}
+                aria-label={t("Close")}
+                title={t("Close")}
+                data-autofocus
+                onClick={closeScreenshotViewer}
               />
-            )}
-            <IconButton
-              icon={X}
-              aria-label={t("Close")}
-              title={t("Close")}
-              data-autofocus
-              onClick={closeScreenshotViewer}
-            />
-          </div>
+            </div>
+          )}
         </div>
         {missing ? (
           <div className="flex flex-col items-center gap-3 text-center text-white/70">
@@ -241,11 +279,9 @@ function OpenViewer() {
                 all pictures below. While it loads it has no size of its own,
                 so it holds a 16:9 box as tall as it may get, and shimmers. */}
             <ArtImage
-              key={shotKey}
+              key={source}
               ref={imageRef}
-              src={
-                web ? igdbScreenshotLarge(shot.url) : screenshotSource(shot.path)
-              }
+              src={source}
               alt={
                 web
                   ? t("Screenshot from IGDB")
@@ -256,18 +292,38 @@ function OpenViewer() {
               onError={() => setMissing(true)}
               className={clsx(
                 "min-h-0 max-w-full rounded-lg object-contain shadow-raised data-[img-loading]:aspect-video data-[img-loading]:h-full",
-                shots.length > 1
-                  ? "max-h-[calc(100%-13rem)]"
-                  : "max-h-[calc(100%-8.5rem)]",
+                marking
+                  ? "max-h-[calc(100%-18rem)]"
+                  : shots.length > 1
+                    ? "max-h-[calc(100%-13rem)]"
+                    : "max-h-[calc(100%-8.5rem)]",
               )}
             />
-            <div className="mt-3 flex h-16 max-w-full shrink-0 items-start justify-center">
-              {web ? null : <CaptionLine key={shotKey} shot={shot} />}
-            </div>
+            {marking && !isWebPicture(shot) ? (
+              <ScreenshotMarkup
+                key={shotKey}
+                shot={shot}
+                image={imageRef}
+                width={pictureWidth}
+                onDone={() => setMarking(false)}
+                // A caption can come with the marks, under the tools.
+                caption={
+                  <div className="flex h-16 max-w-full shrink-0 items-start justify-center">
+                    <CaptionLine key={shotKey} shot={shot} />
+                  </div>
+                }
+              />
+            ) : (
+              <div className="mt-3 flex h-16 max-w-full shrink-0 items-start justify-center">
+                {web ? null : <CaptionLine key={shotKey} shot={shot} />}
+              </div>
+            )}
           </>
         )}
-        {shots.length > 1 ? <PictureRow shots={shots} index={index} /> : null}
-        {shots.length > 1 ? (
+        {shots.length > 1 && !marking ? (
+          <PictureRow shots={shots} index={index} groups={groups} />
+        ) : null}
+        {shots.length > 1 && !marking ? (
           <>
             <IconButton
               icon={ChevronLeft}
@@ -351,9 +407,12 @@ function OwnPictureButtons({
 function PictureRow({
   shots,
   index,
+  groups,
 }: {
   shots: ViewerPicture[];
   index: number;
+  /** Each picture's session: its label shows over the first one of it. */
+  groups?: Map<string, PictureGroup>;
 }) {
   const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -370,40 +429,72 @@ function PictureRow({
       {shots.map((picture, position) => {
         const web = isWebPicture(picture);
         const afterOwn = position > 0 && !isWebPicture(shots[position - 1]);
+        const group = web ? undefined : groups?.get(picture.path);
+        const before = shots[position - 1];
+        const startsGroup =
+          group &&
+          (!before ||
+            isWebPicture(before) ||
+            groups?.get(before.path)?.key !== group.key);
         return (
-          <li key={pictureKey(picture)} className="flex shrink-0 items-center">
+          <li
+            key={pictureKey(picture)}
+            className={clsx(
+              "flex shrink-0",
+              groups ? "items-end" : "items-center",
+            )}
+          >
             {web && afterOwn ? (
               <span aria-hidden className="mx-2 h-8 w-px bg-white/20" />
             ) : null}
-            <button
-              ref={position === index ? activeRef : undefined}
-              type="button"
-              aria-label={t("Open screenshot {{index}} of {{total}}", {
-                index: position + 1,
-                total: shots.length,
-              })}
-              aria-current={position === index ? "true" : undefined}
-              onClick={() => useScreenshotViewer.setState({ index: position })}
-              className={clsx(
-                "relative block h-12 w-[86px] overflow-hidden rounded-md bg-white/5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                position === index
-                  ? "opacity-100 ring-2 ring-accent"
-                  : "opacity-50 hover:opacity-90",
-              )}
-            >
-              {web ? (
-                <ArtImage
-                  src={igdbScreenshotThumb(picture.url)}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <ScreenshotThumb shot={picture} />
-              )}
-            </button>
+            {startsGroup && position > 0 ? (
+              <span aria-hidden className="w-2.5 shrink-0" />
+            ) : null}
+            <div className="grid gap-0.5">
+              {groups ? (
+                <span
+                  data-picture-group={startsGroup ? "" : undefined}
+                  className={clsx(
+                    "h-4 truncate text-[11px] font-semibold leading-4",
+                    group?.current ? "text-success" : "text-white/50",
+                    !startsGroup && "invisible",
+                  )}
+                >
+                  {startsGroup ? group.label : null}
+                </span>
+              ) : null}
+              <button
+                ref={position === index ? activeRef : undefined}
+                type="button"
+                aria-label={t("Open screenshot {{index}} of {{total}}", {
+                  index: position + 1,
+                  total: shots.length,
+                })}
+                aria-current={position === index ? "true" : undefined}
+                onClick={() =>
+                  useScreenshotViewer.setState({ index: position })
+                }
+                className={clsx(
+                  "relative block h-12 w-[86px] overflow-hidden rounded-md bg-white/5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                  position === index
+                    ? "opacity-100 ring-2 ring-accent"
+                    : "opacity-50 hover:opacity-90",
+                )}
+              >
+                {web ? (
+                  <ArtImage
+                    src={igdbScreenshotThumb(picture.url)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ScreenshotThumb shot={picture} />
+                )}
+              </button>
+            </div>
           </li>
         );
       })}

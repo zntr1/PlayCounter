@@ -6,12 +6,18 @@ import {
   disposePostGameAchievementRefresh,
   schedulePostGameAchievementRefresh,
 } from "./achievements/backgroundRefresh";
-import { initializeHotkeys, disposeHotkeys } from "./hotkeys";
+import {
+  initializeHotkeys,
+  disposeHotkeys,
+  moveCaptionHotkey,
+  setMouseHotkeyGames,
+} from "./hotkeys";
 import { initializeQuickNotes, disposeQuickNotes } from "./quickNote";
 import { initializeQuickAdd, disposeQuickAdd } from "./quickAdd";
 import { disposeCounterKeys, initializeCounterKeys } from "./counterInput";
 import { disposeCounterBox, initializeCounterBox } from "./counterBox";
 import { initializeScreenshots, disposeScreenshots } from "./screenshots";
+import { disposeScreenshotBox, initializeScreenshotBox } from "./screenshotBox";
 import {
   initializeLiveTimer,
   disposeLiveTimer,
@@ -585,6 +591,7 @@ export async function initializeTracker() {
     togglePauseSession(sessionId);
   });
   initializeScreenshots(runningGamePids);
+  initializeScreenshotBox(runningGamePids);
   initializeAutoPause({
     gamePids: runningGamePids,
     pause: (sessionId, at) => pauseSession(sessionId, { at, kind: "away" }),
@@ -649,6 +656,7 @@ export async function stopTrackerForReset() {
   disposeCounterBox();
   disposeLiveTimer();
   disposeScreenshots();
+  disposeScreenshotBox();
   disposeAutoPause();
   disposePlayStationLive();
   disposeNintendoRefresh();
@@ -744,6 +752,7 @@ async function finishTrackerStartup() {
     disposeCounterBox();
     disposeLiveTimer();
     disposeScreenshots();
+    disposeScreenshotBox();
     disposeAutoPause();
     disposePlayStationLive();
     disposeNintendoRefresh();
@@ -1115,7 +1124,7 @@ export function hydrate() {
     !Array.isArray(persisted.autoDetectedGameKeys);
   const loadedSettings = applyBuildApiEndpoint({
     ...useAppStore.getState().settings,
-    ...persisted.settings,
+    ...moveCaptionHotkey(persisted.settings),
     accentColor: normalizeAccentColor(persisted.settings?.accentColor),
     ignoredEmulatorIds: [
       ...new Set(
@@ -2587,6 +2596,12 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
   }
   // A game can open its window from a process that started after it did.
   syncLiveTimer();
+  // A mouse hotkey acts only while one of these is in front.
+  setMouseHotkeyGames(
+    [...runningGameProcesses.values()]
+      .flat()
+      .flatMap((process) => (process.pid === undefined ? [] : [process.pid])),
+  );
   // A Game.exe matched through its folder link is not the unknown Game.exe
   // that Discovered or the picker waits for; its time must not count there.
   const matchedProcesses = new Set(matches.map((match) => match.process));

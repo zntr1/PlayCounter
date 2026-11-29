@@ -47,6 +47,7 @@ import {
   lazy,
   Suspense,
 } from "react";
+import { createPortal } from "react-dom";
 import { initializeTracker } from "../tracker";
 import {
   useLauncherAccountChecks,
@@ -1669,11 +1670,19 @@ async function syncLaunchOnStartupPreference() {
   const addToast = useAppStore.getState().addToast;
   const desired = readPersistedLaunchOnStartup();
 
+  // A dev run has a Run value of its own ("PlayCounter (Dev)"), and its exe
+  // shows a blank window without the dev server: never write it by itself.
+  if (import.meta.env.DEV) {
+    setLaunchOnStartup(desired);
+    addRuntimeLogEntry("launch on startup left alone in a dev run");
+    return;
+  }
+
   try {
     const enabled = await isEnabled();
     // Written again on every start, so Windows starts the copy you started
-    // last (Steam or website). A dev run shares the name and leaves it alone.
-    if (desired && (!enabled || !import.meta.env.DEV)) await enable();
+    // last (Steam or website).
+    if (desired) await enable();
     if (!desired && enabled) await disable();
     setLaunchOnStartup(desired);
     addRuntimeLogEntry(`launch on startup ${desired ? "enabled" : "disabled"}`);
@@ -1705,10 +1714,13 @@ export function ToastViewport() {
   const toasts = useAppStore((state) => state.toasts);
   const dismissToast = useAppStore((state) => state.dismissToast);
 
-  return (
+  // On the page body above every window-covering layer (dialogs z-50, the
+  // screenshot viewer, the guide and the welcome prompt z-70), or a toast
+  // shown while one is open is hidden behind it. Tooltips stay above.
+  return createPortal(
     <div
       aria-label={t("Notifications")}
-      className="pointer-events-none fixed bottom-5 right-5 z-50 grid w-[min(22rem,calc(100vw-2.5rem))] gap-3"
+      className="pointer-events-none fixed bottom-5 right-5 z-[75] grid w-[min(22rem,calc(100vw-2.5rem))] gap-3"
     >
       {toasts.map((toast) => (
         <ToastCard
@@ -1717,7 +1729,8 @@ export function ToastViewport() {
           onDismiss={() => dismissToast(toast.id)}
         />
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

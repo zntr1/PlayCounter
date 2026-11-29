@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { saveHotkey } from "./hotkeys";
 import { resetSettings } from "./resetSettings";
 import { createDefaultSettings, useAppStore } from "./store";
@@ -19,6 +19,8 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
 vi.mock("./hotkeys", () => ({ saveHotkey: vi.fn() }));
 
 beforeEach(() => {
+  // A release build; the dev build's rule is at the end of this file.
+  vi.stubEnv("DEV", false);
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
@@ -36,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 it("restores defaults and native preferences while keeping saved data, running sessions, and backup preferences", async () => {
@@ -194,3 +197,23 @@ it("keeps the startup preference accurate after a shortcut failure and completes
   expect(useAppStore.getState().settings).toEqual(createDefaultSettings());
   expect(enable).toHaveBeenCalledOnce();
 });
+
+/* docs/test-environment-plan.md, 1: a dev build has a Run value of its own
+ * ("PlayCounter (Dev)"), and its exe shows a blank window without the dev
+ * server. So in a dev build PlayCounter never writes the Run value by itself,
+ * "Reset settings" included. */
+it.each([false, true])(
+  "leaves autostart alone in a dev build (autostart on: %s)",
+  async (startupEnabled) => {
+    vi.stubEnv("DEV", true);
+    vi.mocked(isEnabled).mockResolvedValue(startupEnabled);
+    useAppStore.setState((state) => ({
+      settings: { ...state.settings, launchOnStartup: false },
+    }));
+    await resetSettings();
+    expect(enable).not.toHaveBeenCalled();
+    expect(disable).not.toHaveBeenCalled();
+    // The saved preference is still the default.
+    expect(useAppStore.getState().settings).toEqual(createDefaultSettings());
+  },
+);

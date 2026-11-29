@@ -815,7 +815,8 @@ export type AppState = {
       | "liveTimerHotkey"
       | "pauseTimerHotkey"
       | "screenshotHotkey"
-      | "screenshotCaptionHotkey"
+      | "screenshotViewerHotkey"
+      | "screenshotMarkUpHotkey"
       | "quickAddHotkey"
       | "counterUndoHotkey"
       | "counterBoxHotkey",
