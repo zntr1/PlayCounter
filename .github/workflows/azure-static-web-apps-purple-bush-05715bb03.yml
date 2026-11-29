@@ -1,18 +1,24 @@
 name: Azure Static Web Apps CI/CD
 
+# The site goes live from main, with the release; test holds work that is
+# still being tried (docs/test-environment-plan.md, 3).
 on:
   push:
     branches:
-      - test
+      - main
     paths:
       - "landing/**"
       - "scripts/landing/**"
       - "package.json"
+      # The library in a browser (playcounter.app/me) is built from the app.
+      - "apps/desktop/**"
+      - "packages/shared/**"
+      - "pnpm-lock.yaml"
       - ".github/workflows/azure-static-web-apps-purple-bush-05715bb03.yml"
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
-      - test
+      - main
 
 jobs:
   build_and_deploy_job:
@@ -24,13 +30,24 @@ jobs:
         with:
           submodules: true
           lfs: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "9.15.4"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: pnpm
       - name: Validate landing content and generated files
         run: |
           node scripts/landing/build.mjs --check
           node scripts/landing/check.mjs
+      # playcounter.app/me: the library in a browser, built into landing/me
+      # (docs/web-library-plan.md). Talks to the API in .env.production.
+      - name: Build the library in a browser
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @playcounter/shared build
+          pnpm web:build
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
@@ -38,7 +55,7 @@ jobs:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PURPLE_BUSH_05715BB03 }}
           repo_token: ${{ secrets.GITHUB_TOKEN }} # Used for Github integrations (i.e. PR comments)
           action: "upload"
-          skip_app_build: true # plain static HTML, no build step
+          skip_app_build: true # built above: static HTML plus landing/me
           ###### Repository/Build Configurations - These values can be configured to match your app requirements. ######
           # For more information regarding Static Web App workflow configurations, please visit: https://aka.ms/swaworkflowconfig
           app_location: "/landing" # App source code path
