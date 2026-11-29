@@ -210,6 +210,7 @@ import {
 import { applyTheme, normalizeAccentColor } from "./theme";
 import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
 import { tours } from "./ui/tour/tourDefinitions";
+import { normalizeProfile } from "./account/profile";
 import { normalizeTourProgress } from "./ui/tour/tourState";
 import { loadExeDetails } from "./ui/exeDetails";
 import { decideCollision } from "./softwareCollision";
@@ -416,6 +417,7 @@ type PersistedState = {
   toolUsage?: unknown;
   collapsedSections?: unknown;
   tours?: unknown;
+  profile?: unknown;
   lastSeenReleaseNotesVersion?: unknown;
   autoDetectedGameKeys?: string[];
   suppressStartupNotificationsOnce?: boolean;
@@ -1715,6 +1717,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
       persisted.tours,
       tours().map((tour) => tour.id),
     ),
+    playerProfile: normalizeProfile(persisted.profile),
     lastSeenReleaseNotesVersion:
       typeof persisted.lastSeenReleaseNotesVersion === "string" &&
       persisted.lastSeenReleaseNotesVersion.trim()

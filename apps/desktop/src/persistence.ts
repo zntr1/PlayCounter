@@ -26,6 +26,7 @@ import type {
 } from "./emulators/types";
 import { defaultTourProgress, type TourProgress } from "./ui/tour/tourState";
 import type { ToolUsage } from "./toolUsage";
+import type { PlayerProfile } from "./account/profile";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -101,6 +102,7 @@ type PersistableAppState = {
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
   tourProgress?: TourProgress;
+  playerProfile?: PlayerProfile;
   lastSeenReleaseNotesVersion: string | null;
   suppressStartupNotificationsOnce?: boolean;
   suppressContributionNotificationsOnce?: boolean;
@@ -162,6 +164,8 @@ export type PersistedPayload = {
   collapsedSections?: string[];
   autoDetectedGameKeys?: string[];
   tours?: TourProgress;
+  /** Absent while the player picked nothing. */
+  profile?: PlayerProfile;
   lastSeenReleaseNotesVersion?: string;
   suppressStartupNotificationsOnce?: boolean;
   suppressContributionNotificationsOnce?: boolean;
@@ -287,6 +291,10 @@ function buildPersistedPayload(
     collapsedSections: state.collapsedSections,
     autoDetectedGameKeys: [...new Set(state.autoDetectedGameKeys)],
     tours: state.tourProgress ?? defaultTourProgress(),
+    profile:
+      state.playerProfile && Object.keys(state.playerProfile).length > 0
+        ? state.playerProfile
+        : undefined,
     lastSeenReleaseNotesVersion: state.lastSeenReleaseNotesVersion ?? undefined,
     suppressStartupNotificationsOnce:
       state.suppressStartupNotificationsOnce || undefined,

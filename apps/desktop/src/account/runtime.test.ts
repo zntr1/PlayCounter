@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/app", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
-import { usePlayerCard } from "./playerCard";
+import { buildPlayerCard, usePlayerCard } from "./playerCard";
 import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
 import {
@@ -430,10 +430,9 @@ describe("the numbers of the player's card", () => {
   // As My Games shows them: 251 games and 1,284 hours, most of them from
   // launcher imports, with only 2 sessions tracked here.
   const library = {
+    ...buildPlayerCard([], () => ({})),
     playtimeSeconds: 1_284 * 3600,
     games: 251,
-    top: [],
-    sTier: [],
   };
 
   it("are what the question before the move shows, not only the tracked sessions", async () => {
@@ -514,7 +513,7 @@ describe("the numbers of the player's card", () => {
     });
     thisPc(LAPTOP, [session(90, 9)]);
     usePlayerCard.setState({
-      card: { playtimeSeconds: 1800, games: 1, top: [], sTier: [] },
+      card: { ...library, playtimeSeconds: 1800, games: 1 },
     });
     const asked: { cards?: unknown }[] = [];
     await signInWithCode("phil@example.com", "481526", async (step) => {

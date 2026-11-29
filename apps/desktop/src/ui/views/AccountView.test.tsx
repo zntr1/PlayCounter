@@ -31,7 +31,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { forgetCodeSent } from "../../account/pendingCode";
-import { publishPlayerCard } from "../../account/playerCard";
+import {
+  buildPlayerCard,
+  publishPlayerCard,
+} from "../../account/playerCard";
 import {
   setAccountSession,
   setEndedSignIn,
@@ -109,30 +112,21 @@ beforeEach(() => {
   setEndedSignIn(null);
   // A code a test before asked for is not this test's.
   forgetCodeSent();
-  publishPlayerCard({
-    playtimeSeconds: 212 * 3600,
-    games: 3,
-    top: [
-      {
-        gameId: 1,
-        source: "igdb",
-        igdbId: 1,
-        name: "Hades",
-        coverUrl: "https://images.example/hades.jpg",
-        seconds: 212 * 3600,
-      },
-    ],
-    sTier: [
-      {
-        gameId: 1,
-        source: "igdb",
-        igdbId: 1,
-        name: "Hades",
-        coverUrl: "https://images.example/hades.jpg",
-        seconds: 212 * 3600,
-      },
-    ],
-  });
+  publishPlayerCard(
+    buildPlayerCard(
+      [
+        {
+          gameId: 1,
+          source: "igdb",
+          igdbId: 1,
+          name: "Hades",
+          coverUrl: "https://images.example/hades.jpg",
+          totalSeconds: 212 * 3600,
+        },
+      ],
+      () => ({ tier: "S" }),
+    ),
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -387,8 +381,11 @@ describe("with an account", () => {
   it("shows the player's card, the sync state, the PCs and the account", async () => {
     await render(createElement(AccountView));
     expect(text()).toContain("Phil");
+    // docs/profile-plan.md: the showcase starts with these four.
+    expect(text()).toContain("Favorite game");
+    expect(text()).toContain("Tier list");
+    expect(text()).toContain("Where you play");
     expect(text()).toContain("Most played");
-    expect(text()).toContain("Your S tier");
     expect(text()).toContain("Up to date");
     expect(text()).toContain("DESKTOP-PHIL");
     expect(text()).toContain("This PC");

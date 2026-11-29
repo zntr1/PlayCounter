@@ -336,6 +336,7 @@ describe("bulk progress status", () => {
       ...before,
       game: expect.objectContaining(alias),
       status: "finished",
+      statusAt: expect.any(String),
     });
     expect(useAppStore.getState().recentSessions).toEqual(sessionsBefore);
     expect(Object.keys(useAppStore.getState().gameJournals)).toHaveLength(2);
@@ -416,6 +417,86 @@ describe("bulk progress status", () => {
     );
     expect(useAppStore.getState().gameJournals["igdb:80"]).toBeUndefined();
     expect(state.undoGameStatuses(changes)).toBe(0);
+  });
+});
+
+// docs/profile-plan.md, "Finished in 2026": a status gets the date it was
+// set, as a tier does.
+describe("the date of a status", () => {
+  const journal = () => getGameJournal(useAppStore.getState(), game);
+  const recent = (value: string | undefined) =>
+    value !== undefined && Math.abs(Date.parse(value) - Date.now()) < 5_000;
+
+  it("is set when the status changes, from the journal and from the card menu", () => {
+    useAppStore.getState().updateGameJournal(game, { status: "playing" });
+    expect(recent(journal().statusAt)).toBe(true);
+    useAppStore.setState({
+      gameJournals: {
+        "igdb:42": {
+          ...journal(),
+          statusAt: "2026-01-05T10:00:00.000Z",
+        },
+      },
+    });
+    useAppStore.getState().setGameStatuses([game], "finished");
+    expect(journal().status).toBe("finished");
+    expect(recent(journal().statusAt)).toBe(true);
+  });
+
+  it("stays when the status stays, and when something else changes", () => {
+    useAppStore.setState({
+      gameJournals: {
+        "igdb:42": {
+          ...emptyJournal(game),
+          status: "finished",
+          statusAt: "2026-01-05T10:00:00.000Z",
+        },
+      },
+    });
+    const state = useAppStore.getState();
+    state.setGameStatuses([game], "finished");
+    state.updateGameJournal(game, { status: "finished", note: "Done" });
+    state.updateGameJournal(game, { favorite: true });
+    expect(journal().statusAt).toBe("2026-01-05T10:00:00.000Z");
+  });
+
+  it("goes with the status when it is cleared", () => {
+    useAppStore.getState().updateGameJournal(game, { status: "finished" });
+    useAppStore.getState().setGameStatuses([game], null);
+    expect(journal().status).toBeNull();
+    expect(journal()).not.toHaveProperty("statusAt");
+  });
+
+  it("comes back with the status an undo brings back", () => {
+    useAppStore.setState({
+      gameJournals: {
+        "igdb:42": {
+          ...emptyJournal(game),
+          status: "finished",
+          statusAt: "2025-04-01T10:00:00.000Z",
+        },
+      },
+    });
+    const state = useAppStore.getState();
+    const changes = state.setGameStatuses([game], "on-hold");
+    expect(state.undoGameStatuses(changes)).toBe(1);
+    expect(journal()).toMatchObject({
+      status: "finished",
+      statusAt: "2025-04-01T10:00:00.000Z",
+    });
+  });
+
+  it("is kept in backups", () => {
+    useAppStore.getState().updateGameJournal(game, { status: "finished" });
+    expect(journal().statusAt).toBeDefined();
+    const data = createTransferData(
+      createPersistedPayload(useAppStore.getState()),
+    );
+    expect(() => validateBackupData(data, "data")).not.toThrow();
+    expect(
+      (data.gameJournals as Record<string, { statusAt?: string }>)["igdb:42"]
+        .statusAt,
+    ).toBe(journal().statusAt);
   });
 });
 

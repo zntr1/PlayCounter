@@ -85,6 +85,15 @@
   --color-favorite: 252 211 77;
 }
 
+/* The profile's ring and title: the picture's color (ui/account/
+   pictureColor.ts), set per theme; the accent while it has none. */
+.profile-color {
+  --pa: var(--pa-dark, var(--color-accent));
+}
+:root[data-theme="light"] .profile-color {
+  --pa: var(--pa-light, var(--color-accent-ink));
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 

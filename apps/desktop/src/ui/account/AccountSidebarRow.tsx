@@ -1,10 +1,12 @@
 import { ChevronRight, UserRound } from "lucide-react";
+import { useEffect } from "react";
 import { usePlayerCard } from "../../account/playerCard";
-import { useAccount } from "../../account/session";
+import { rememberAccountPicture, useAccount } from "../../account/session";
 import { getT } from "../../i18n";
-import { useCoverLookup } from "../../pickedCovers";
 import { cn } from "../cn";
 import { GameCover } from "../GameCover";
+import { pictureColorStyle, usePictureColor } from "./pictureColor";
+import { cropStyle, usePlayerProfileArt } from "./profileArt";
 import { syncDot, syncLine } from "./syncText";
 
 const t = getT("accounts");
@@ -26,14 +28,15 @@ export function AccountSidebarRow({
   const session = useAccount((state) => state.session);
   const status = useAccount((state) => state.status);
   const syncing = useAccount((state) => state.syncing);
-  const top = usePlayerCard((state) => state.card?.top[0]);
-  const coverOf = useCoverLookup();
-  // Until the library is built, the picture it had the last time.
-  const picture = !session
-    ? ""
-    : top
-      ? coverOf({ ...top, gameName: top.name }, top.coverUrl)
-      : (session.picture ?? "");
+  // The picked picture, or the most played game's; until the library is
+  // built, the picture it had the last time.
+  const art = usePlayerProfileArt();
+  const picture = session ? art.picture : "";
+  const color = usePictureColor(picture || undefined);
+  const built = usePlayerCard((state) => state.card !== null);
+  useEffect(() => {
+    if (session && built) rememberAccountPicture(art.picture || null);
+  }, [session, built, art.picture]);
   const line = session ? syncLine(status, syncing) : null;
   const name = session ? (session.displayName ?? t("Player")) : t("Account");
   const state = line ? line.label : t("Not signed in");
@@ -56,18 +59,24 @@ export function AccountSidebarRow({
           : "border-border/70 bg-surface hover:bg-surface-hover",
       )}
     >
-      <span className="relative shrink-0">
+      <span
+        className="profile-color relative shrink-0"
+        style={pictureColorStyle(color)}
+      >
         <span
           className={cn(
             "grid h-[34px] w-[34px] place-items-center overflow-hidden rounded-full bg-surface-hover text-text-muted",
-            session ? "ring-2 ring-accent/55" : "ring-1 ring-border",
+            session
+              ? "shadow-[0_0_0_2px_rgb(var(--pa)/0.7)]"
+              : "ring-1 ring-border",
           )}
         >
           {picture ? (
             <GameCover
               src={picture}
               alt=""
-              className="h-full w-full object-cover object-[50%_22%]"
+              className="h-full w-full object-cover"
+              style={cropStyle(art.crop)}
             />
           ) : (
             <UserRound size={17} />

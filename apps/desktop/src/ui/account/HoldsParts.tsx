@@ -80,6 +80,7 @@ export function alwaysHeld(): string[] {
     t("Games with their hours"),
     t("Tiers, status, favorites and shelves"),
     t("Milestones, your language and formats"),
+    t("Your profile: picture, banner and showcase"),
   ];
 }
 

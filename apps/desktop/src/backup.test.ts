@@ -519,7 +519,48 @@ describe("backup import", () => {
         feedbackReplyCursor: { ...feedbackReplyCursor, suppressThrough: "bad" },
       },
     ],
+    ["profile", { profile: [] }],
+    [
+      "profile.picture.zoom",
+      {
+        profile: {
+          picture: {
+            game: { gameId: 2, source: "igdb", name: "Hades", coverUrl: "" },
+            x: 50,
+            y: 20,
+            zoom: "big",
+          },
+        },
+      },
+    ],
+    ["profile.showcase[0]", { profile: { showcase: [7] } }],
   ];
+
+  // docs/profile-plan.md, "Where it is stored": backups carry the profile.
+  it("imports a backup with the player's profile and keeps it", async () => {
+    const values = installLocalStorage(null);
+    const profile = {
+      picture: {
+        game: { gameId: 2, source: "igdb", igdbId: 2, name: "Hades", coverUrl: "" },
+        x: 50,
+        y: 22,
+        zoom: 1.2,
+      },
+      banner: {
+        game: { gameId: 3, source: "igdb", name: "Elden Ring", coverUrl: "" },
+        y: 40,
+      },
+      title: "hours",
+      showcase: ["favorite", "places"],
+      shelfId: "shelf-1",
+    };
+    openMock.mockResolvedValue("backup.json");
+    invokeMock.mockResolvedValue(backup({ profile }));
+    await expect(importLocalData()).resolves.toMatchObject({ imported: true });
+    expect(JSON.parse(values.get(STORAGE_KEY) ?? "{}").profile).toEqual(
+      profile,
+    );
+  });
 
   it.each(invalidCases)(
     "rejects malformed %s before writing data or adopting identity",

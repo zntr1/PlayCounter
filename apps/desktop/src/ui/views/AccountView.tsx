@@ -40,6 +40,7 @@ import {
   type HoldId,
 } from "../account/HoldsParts";
 import { PlayerCard } from "../account/PlayerCard";
+import { Showcase } from "../account/Showcase";
 import { SignInDialog } from "../account/SignInDialog";
 import { syncDot, syncLine } from "../account/syncText";
 import { cn } from "../cn";
@@ -326,6 +327,7 @@ function SignedIn() {
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
   const [signingOthersOut, setSigningOthersOut] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [editingShowcase, setEditingShowcase] = useState(false);
 
   useEffect(() => {
     void refreshAccount();
@@ -357,7 +359,14 @@ function SignedIn() {
       {status?.state === "update-required" ? (
         <UpdateBanner needed={status.minAppVersion} />
       ) : null}
-      <PlayerCard onEditName={() => setDialog("name")} />
+      <PlayerCard
+        onEditName={() => setDialog("name")}
+        onEditShowcase={() => setEditingShowcase(true)}
+      />
+      <Showcase
+        editing={editingShowcase}
+        onDone={() => setEditingShowcase(false)}
+      />
       <SyncCard onTake={() => setDialog("take")} />
       <div className="grid gap-4 lg:grid-cols-2">
         <HoldsCard />
