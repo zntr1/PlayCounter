@@ -3,7 +3,6 @@ import i18next from "i18next";
 import { useEffect, useReducer } from "react";
 import { usePlayerCard } from "../account/playerCard";
 import { useAccount } from "../account/session";
-import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import { getT } from "../i18n";
 import { cn } from "../ui/cn";
 import { GameCover } from "../ui/GameCover";
@@ -12,6 +11,7 @@ import { GamePage } from "./GamePage";
 import { HistoryPage } from "./HistoryPage";
 import { refreshLibrary, showCopy, useWebLibrary } from "./library";
 import { LibraryPage } from "./LibraryPage";
+import { Brand } from "./parts";
 import { ProfilePage } from "./ProfilePage";
 import { SignInPage } from "./SignInPage";
 import { useOpenGame, useTab, type Tab } from "./state";
@@ -57,23 +57,15 @@ function Library() {
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
-  const title = tabs().find((entry) => entry.id === tab)!.label;
   return (
     <div className="min-h-[100dvh] bg-bg text-text">
       <header className="sticky top-0 z-20 border-b border-transparent bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur md:border-border/55 md:bg-gradient-to-b md:from-surface md:to-bg">
-        <div className="flex h-14 items-center gap-2.5 px-4 md:hidden">
-          <img
-            src={`${import.meta.env.BASE_URL}brand/playcounter-mark.svg`}
-            alt=""
-            className="h-[30px] w-[30px]"
-          />
-          <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">
-            {title}
-          </h1>
+        <div className="flex h-14 items-center justify-between gap-2.5 px-4 md:hidden">
+          <Brand size={19} />
           <RefreshButton />
         </div>
         <div className="mx-auto hidden h-16 max-w-[1120px] items-center gap-7 px-7 md:flex">
-          <PlayCounterWordmark size={20} assetBase={`${import.meta.env.BASE_URL}brand`} />
+          <Brand size={19} />
           <nav className="flex gap-1">
             {tabs().map((entry) => (
               <button

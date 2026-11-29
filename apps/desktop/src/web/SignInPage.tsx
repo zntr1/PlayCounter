@@ -1,10 +1,10 @@
 import { Info } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../account/api";
-import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import { getT } from "../i18n";
 import { signInError } from "../ui/account/SignInDialog";
 import { Button } from "../ui/primitives";
+import { Brand } from "./parts";
 import { sendCode, signIn } from "./webAccount";
 
 const t = getT("web");
@@ -75,7 +75,7 @@ export function SignInPage() {
     <div className="flex min-h-[100dvh] flex-col bg-bg px-6 pb-[max(env(safe-area-inset-bottom),24px)] pt-[max(env(safe-area-inset-top),28px)] text-text md:items-center md:justify-center">
       <div className="mx-auto w-full max-w-[380px]">
         <div className="mb-8 mt-4 flex justify-center">
-          <PlayCounterWordmark size={24} assetBase={`${import.meta.env.BASE_URL}brand`} />
+          <Brand size={24} />
         </div>
         {step === "email" ? (
           <form onSubmit={send} noValidate>

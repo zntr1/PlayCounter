@@ -143,7 +143,7 @@ export function LibraryPage() {
 
   return (
     <>
-      <h1 className="hidden pb-3 pt-6 text-[26px] font-bold tracking-tight md:block">
+      <h1 className="pb-3 pt-2 text-[26px] font-bold tracking-tight md:pt-6">
         {myGames("My Games")}
       </h1>
       <div className="mb-3 flex items-center justify-between gap-2.5 text-[13.5px]">

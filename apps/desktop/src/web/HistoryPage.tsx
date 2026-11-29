@@ -67,7 +67,7 @@ export function HistoryPage() {
 
   return (
     <div className="md:mx-auto md:max-w-[760px]">
-      <h1 className="hidden pb-3 pt-6 text-[26px] font-bold tracking-tight md:block">
+      <h1 className="pb-3 pt-2 text-[26px] font-bold tracking-tight md:pt-6">
         {myGames("My History")}
       </h1>
       <OfflineNote />

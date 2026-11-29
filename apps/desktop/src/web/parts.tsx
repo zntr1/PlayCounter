@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import { appLocale, getT } from "../i18n";
 import type { GameStatus, GameTier } from "../personalLibrary";
 import { gameStatusLabel } from "../personalLibrary";
@@ -9,6 +10,23 @@ import { GameStatusIcon } from "../ui/GameStatusIcon";
 /* Small parts the web library's pages share. */
 
 const t = getT("web");
+
+/** The mark and the lettering, as the app's sidebar shows them. */
+export function Brand({ size = 20 }: { size?: number }) {
+  const base = `${import.meta.env.BASE_URL}brand`;
+  return (
+    <span className="flex items-center gap-2">
+      <img
+        src={`${base}/playcounter-mark.svg`}
+        alt=""
+        draggable={false}
+        style={{ width: size * 1.8, height: size * 1.8 }}
+        className="shrink-0 object-contain"
+      />
+      <PlayCounterWordmark size={size} assetBase={base} />
+    </span>
+  );
+}
 const common = getT("common");
 
 const TIER_BG: Record<GameTier, string> = {
