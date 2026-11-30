@@ -14,6 +14,7 @@ import {
   createPersistedPayload,
   isPersistenceSuspended,
   listenToSaves,
+  suspendPersistenceForReset,
   STORAGE_KEY,
   writePersistedRecord,
   type PersistedPayload,
@@ -43,6 +44,8 @@ import {
   type SyncStatus,
 } from "./sync";
 import { indexedDbSyncState, type SyncStateStore } from "./syncState";
+import { endVisit, parkForVisit, undoVisitStart } from "./visit";
+import { isVisiting } from "./visitFlag";
 
 /* The account in the running app: starts the sync when this PC is signed
    in, runs it after a save, on focus and every few minutes, and holds the
@@ -110,6 +113,12 @@ export function configureAccountRuntime(options: {
 
 const currentSaved = () =>
   createPersistedPayload(useAppStore.getState()) as unknown as Saved;
+/** What a visit starts from: the PC's install id and settings, nothing of
+ *  its owner's library (docs/visit-mode-plan.md). */
+const visitBase = (): Saved => {
+  const { settings, installUuid } = currentSaved();
+  return { settings, installUuid };
+};
 /** Whether a watched folder already found this file on this PC. */
 const foundHere = (exeName: string) =>
   Boolean(readWatchFolders().pending[exeName]);
@@ -214,11 +223,17 @@ function forgetHolds() {
   notesToTakeOut = false;
 }
 
+/** What this PC sends of what the account holds. On a visit no software
+ *  time: what runs on someone else's PC is not the guest's
+ *  (docs/visit-mode-plan.md). The account's own is left alone. */
+const sentHolds = (): AccountHolds =>
+  isVisiting() ? { ...accountHolds(), softwareTime: false } : accountHolds();
+
 const newSync = () =>
   createAccountSync({
     api: server,
     store: stateStore(),
-    holds: accountHolds,
+    holds: sentHolds,
     onHolds: hearHolds,
   });
 
@@ -345,6 +360,12 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   }
   useAccount.setState({ status, syncing: false });
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
+  if (status.state === "signed-out" && isVisiting()) {
+    // Another device removed the visit: it ends here as at sign-out
+    // (docs/visit-mode-plan.md). Nothing waits for a new sign-in.
+    await endVisitHere({ serverTold: true });
+    return status;
+  }
   if (status.state === "signed-out") {
     await endLocalSignIn({ keepAccount: true });
     useAppStore.getState().addToast({
@@ -523,7 +544,9 @@ export async function signInWithCode(
   email: string,
   code: string,
   confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+  options: { visit?: boolean } = {},
 ): Promise<SignInOutcome> {
+  const visit = options.visit === true;
   appVersion = await getVersion().catch(() => appVersion);
   const state = useAppStore.getState();
   let signIn;
@@ -537,6 +560,7 @@ export async function signInWithCode(
       deviceName: await invoke<string>("account_device_name").catch(
         () => "PC", // i18n-exempt: stands in for a computer name
       ),
+      ...(visit ? { kind: "visit" as const } : {}),
     });
   } catch (error) {
     if (error instanceof AccountApiError && error.code === "wrong-code") {
@@ -545,6 +569,17 @@ export async function signInWithCode(
     return { kind: "failed", status: { state: "offline" } };
   }
   token = signIn.token;
+  if (visit) {
+    // Before anything of the account is kept: the owner's PlayCounter goes
+    // aside, and the sync's memory is the visit's own from here on.
+    try {
+      await parkForVisit();
+    } catch {
+      await server.signOut().catch(() => {});
+      token = null;
+      return { kind: "failed", status: { state: "offline" } };
+    }
+  }
   forgetHolds();
   hearHolds(signIn.account.holds);
   const joining = newSync();
@@ -556,9 +591,11 @@ export async function signInWithCode(
     title: signIn.account.title ?? null,
     deviceId: signIn.device.id,
     deviceName: signIn.device.name,
+    ...(visit ? { visit: true } : {}),
   };
 
-  const ended = endedSignIn();
+  // The owner's ended sign-in waits aside with the rest of their things.
+  const ended = visit ? null : endedSignIn();
   if (ended) {
     if (
       ended.accountId === signIn.account.id &&
@@ -589,12 +626,14 @@ export async function signInWithCode(
     token = null;
     forgetHolds();
     await joining.forget().catch(() => {});
+    if (visit) await undoVisitStart().catch(() => {});
   };
 
   let joined;
   try {
-    joined = await joining.join(currentSaved(), {
+    joined = await joining.join(visit ? visitBase() : currentSaved(), {
       foundHere,
+      visit,
       confirm: async (step) => {
         const cards = { account: signIn.account.card, here: cardHere() };
         if (step.kind === "replace") {
@@ -630,6 +669,13 @@ export async function signInWithCode(
     // Not kept (other systems than Windows): signed in until the app closes.
   });
 
+  if (joined.kind === "take" && visit) {
+    // Nothing of the owner's is replaced: it waits aside, no backup needed.
+    setAccountSession(withHolds(session));
+    loadTaken(joined.saved);
+    return { kind: "reloading", backupPath: null };
+  }
+
   if (joined.kind === "take") {
     let backupPath: string | null;
     try {
@@ -650,6 +696,28 @@ export async function signInWithCode(
   listen();
   void refreshAccount();
   return { kind: "signed-in", status: joined.status };
+}
+
+/**
+ * Ends a visit on this PC (docs/visit-mode-plan.md): the server is told, or
+ * will be once it can be; the guest's data is erased and the owner's
+ * PlayCounter comes back and starts again. `serverTold`: the server ended
+ * the visit itself (another device removed it).
+ */
+export async function endVisitHere(options: { serverTold?: boolean } = {}) {
+  const told =
+    options.serverTold ||
+    !token ||
+    (await server.signOut().then(
+      () => true,
+      (error: unknown) =>
+        error instanceof AccountApiError && error.status === 401,
+    ));
+  stopListening();
+  sync = null;
+  // Nothing of the guest's may be saved over the owner's data now.
+  suspendPersistenceForReset();
+  await endVisit({ serverTold: told });
 }
 
 /**

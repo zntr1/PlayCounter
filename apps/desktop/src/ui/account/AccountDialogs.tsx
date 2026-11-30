@@ -25,6 +25,7 @@ import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { holdText, type HoldId } from "./HoldsParts";
+import { EndVisitDialog, useVisiting } from "./VisitParts";
 import {
   JoinQuestion,
   joinQuestionLead,
@@ -88,6 +89,8 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const addToast = useAppStore((state) => state.addToast);
   // Absent: nobody chose, and the account holds everything.
   const holds = useAccount((state) => state.session?.holds ?? null);
+  // Signing out of a visit ends it: nothing of the guest's stays here.
+  const visiting = useVisiting();
 
   async function signOut() {
     setBusy(true);
@@ -110,6 +113,8 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
     });
     onClose();
   }
+
+  if (visiting) return <EndVisitDialog onClose={onClose} />;
 
   if (confirming) {
     return (
@@ -485,9 +490,13 @@ export function RemovePcDialog({
       }
     >
       <p className="leading-6 text-text-muted">
-        {t(
-          "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
-        )}
+        {device.kind === "visit"
+          ? t(
+              "That PC removes your data the next time it is online. Your account keeps everything.",
+            )
+          : t(
+              "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
+            )}
       </p>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">

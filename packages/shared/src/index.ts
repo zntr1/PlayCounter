@@ -992,12 +992,15 @@ export interface AccountSignInFinishPayload {
   /** What the account's list of PCs calls this one. */
   deviceName: string;
   /** "web": a browser that only looks (playcounter.app/me). It makes no
-   *  account, is no install and cannot change the account. Default "pc". */
+   *  account, is no install and cannot change the account. "visit": a PC
+   *  that is not the player's (docs/visit-mode-plan.md in the desktop repo):
+   *  it writes like one, but its install is not the player's. Default "pc". */
   kind?: AccountDeviceKind;
 }
 
-/** A PC with PlayCounter, or a browser that only looks at the account. */
-export type AccountDeviceKind = "pc" | "web";
+/** A PC with PlayCounter, someone else's PC on a visit, or a browser that
+ *  only looks at the account. */
+export type AccountDeviceKind = "pc" | "visit" | "web";
 
 /** The numbers on the player's card, as the player's library shows them. */
 export interface AccountCard {

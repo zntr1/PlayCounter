@@ -1,4 +1,5 @@
 import type { AccountHolds } from "@playcounter/shared";
+import { isVisiting } from "./visitFlag";
 import { createTransferData } from "../backup";
 
 /* What an account holds, as records (docs/accounts-plan.md, "What lives in
@@ -338,6 +339,11 @@ const isFileOnThisPc = (value: unknown) =>
 /** An ignored app: ignoring is this PC's decision. */
 const isIgnored = (entry: Entry) => entry.state === "blacklisted";
 
+/** On a visit only a game's file goes into the guest's account: the
+ *  owner's programs are not the guest's business (docs/visit-mode-plan.md). */
+const isKeptFromVisit = (entry: Entry) =>
+  isVisiting() && !(entry.state === "matched" && entry.gameId !== undefined);
+
 function without(entry: Entry, fields: string[] | undefined) {
   if (!fields?.length) return entry;
   const copy = { ...entry };
@@ -504,7 +510,10 @@ export function eachSavedRecord(
     for (const entry of entries(saved[field])) {
       const key = list.key(entry);
       if (key === null) continue;
-      if (field === "exeCache" && isIgnored(entry)) {
+      if (
+        field === "exeCache" &&
+        (isIgnored(entry) || isKeptFromVisit(entry))
+      ) {
         visitor.heldBack?.(list.kind, key);
       } else {
         visitor.record(

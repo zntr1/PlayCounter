@@ -1,9 +1,19 @@
 import type { AccountHolds } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
-import { CircleUserRound, CloudUpload, KeyRound, Mail } from "lucide-react";
+import {
+  CircleUserRound,
+  CloudUpload,
+  House,
+  Info,
+  KeyRound,
+  Mail,
+  MapPin,
+  type LucideIcon,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AccountApiError } from "../../account/api";
 import {
+  codeSentForVisit,
   codeSentTo,
   forgetCodeSent,
   rememberCodeSent,
@@ -19,6 +29,7 @@ import {
 } from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
+import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import {
   JoinQuestion,
@@ -46,6 +57,9 @@ type Step =
     }
   /** Moving the library, or loading the account's. */
   | { kind: "working"; replacing: boolean };
+
+/** The answer to "Whose PC is this?"; null until the player gives one. */
+type Whose = "mine" | "visit";
 
 export function signInError(error: unknown) {
   if (error instanceof RateLimitError) return rateLimitMessage();
@@ -83,6 +97,12 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState(
     () => waitingFor ?? endedSignIn()?.email ?? "",
   );
+  // No answer is set for the player: one set already was too easy to miss
+  // (docs/visit-mode-plan.md). A code on its way keeps the answer it had.
+  const [whose, setWhose] = useState<Whose | null>(() =>
+    waitingFor ? (codeSentForVisit() ? "visit" : "mine") : null,
+  );
+  const visit = whose === "visit";
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +124,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setNotice(null);
     try {
       await requestSignInCode(address);
-      rememberCodeSent(address);
+      rememberCodeSent(address, Date.now(), visit);
       setCode("");
       setStep({ kind: "code" });
       if (again) setNotice(t("A new code is on its way."));
@@ -115,7 +135,9 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
       ) {
         // The code that was sent still works: on to entering it, instead of
         // staying at the address with no way to the code.
-        if (codeSentTo() !== address) rememberCodeSent(address);
+        if (codeSentTo() !== address) {
+          rememberCodeSent(address, Date.now(), visit);
+        }
         setStep({ kind: "code" });
         setNotice(signInError(caught));
         return;
@@ -149,6 +171,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             },
           }),
         ),
+      { visit },
     );
     setBusy(false);
     // Anything but a wrong code or no connection has used the code up.
@@ -206,7 +229,9 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (step.kind === "email") void sendCode();
+    if (step.kind === "email") {
+      if (whose) void sendCode();
+    }
     else if (step.kind === "code" && code.length === 6) void signIn();
   }
 
@@ -300,7 +325,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   const onEmail = step.kind === "email";
   return (
     <Modal
-      size="sm"
+      size="md"
       labelId="account-sign-in-title"
       title={onEmail ? t("Sign in to PlayCounter") : t("Enter the code")}
       icon={onEmail ? CircleUserRound : KeyRound}
@@ -316,6 +341,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
               type="submit"
               form="account-sign-in-form"
               loading={busy}
+              disabled={!whose}
             >
               {t("Send code")}
             </Button>
@@ -399,6 +425,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             >
               {t("Privacy policy")}
             </button>
+            <WhosePc whose={whose} onWhose={setWhose} />
           </>
         ) : (
           <>
@@ -431,5 +458,81 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         ) : null}
       </form>
     </Modal>
+  );
+}
+
+/** "Whose PC is this?", under the address (docs/visit-mode-plan.md). */
+function WhosePc({
+  whose,
+  onWhose,
+}: {
+  whose: Whose | null;
+  onWhose: (whose: Whose) => void;
+}) {
+  const choice = (id: Whose, Icon: LucideIcon, title: string, text: string) => {
+    const chosen = whose === id;
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={chosen}
+        onClick={() => onWhose(id)}
+        className={cn(
+          "grid content-start gap-2.5 rounded-xl border-[1.5px] p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+          chosen
+            ? "border-accent bg-accent/[0.09] ring-1 ring-accent/50"
+            : "border-border bg-bg/40 hover:border-text-muted/60 hover:bg-surface-hover/60",
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid h-10 w-10 place-items-center rounded-[11px]",
+            chosen ? "bg-accent/20 text-accent-ink" : "bg-surface-hover text-text",
+          )}
+        >
+          <Icon size={20} />
+        </span>
+        <span>
+          <span className="block text-[15px] font-bold text-text">{title}</span>
+          <span className="mt-0.5 block text-[13px] leading-[1.45] text-text-muted">
+            {text}
+          </span>
+        </span>
+      </button>
+    );
+  };
+  return (
+    <div className="mt-3">
+      <h3 id="whose-pc-title" className="mb-2.5 text-base font-bold text-text">
+        {t("Whose PC is this?")}
+      </h3>
+      <div
+        role="radiogroup"
+        aria-labelledby="whose-pc-title"
+        className="grid gap-2.5 sm:grid-cols-2"
+      >
+        {choice(
+          "mine",
+          House,
+          t("My PC"),
+          t("Your library stays on this PC and syncs with your account."),
+        )}
+        {choice(
+          "visit",
+          MapPin,
+          t("Someone else's PC"),
+          t(
+            "A visit: you play on your account. When it ends, nothing of yours stays here, and the owner's PlayCounter comes back.",
+          ),
+        )}
+      </div>
+      {whose ? null : (
+        <p className="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-accent-ink">
+          <Info size={15} aria-hidden="true" />
+          {t("Choose whose PC this is.")}
+        </p>
+      )}
+    </div>
   );
 }

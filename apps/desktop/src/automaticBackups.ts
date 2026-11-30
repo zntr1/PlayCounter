@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { createBackupContents, createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 import { createPersistedPayload, isPersistenceSuspended } from "./persistence";
+import { isVisiting } from "./account/visitFlag";
 import { useAppStore } from "./store";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
@@ -111,8 +112,12 @@ function readPreferences(): AutomaticBackupPreferences {
   };
 }
 
+/** A guest's library never lands in a file on someone else's PC, and the
+ *  PC's schedule stays as its owner set it (docs/visit-mode-plan.md). */
+const backupsOff = () => isPersistenceSuspended() || isVisiting();
+
 function persistPreferences(preferences: AutomaticBackupPreferences) {
-  if (isPersistenceSuspended()) return;
+  if (backupsOff()) return;
   localStorage.setItem(
     AUTOMATIC_BACKUP_STORAGE_KEY,
     JSON.stringify(preferences),
@@ -158,7 +163,7 @@ export function setAutomaticBackupPreferences(
 
 /** Called once after app data hydrates. Checks also catch up after sleep. */
 export function initializeAutomaticBackups() {
-  if (isPersistenceSuspended()) return;
+  if (backupsOff()) return;
   if (stopScheduler) return;
   if (!useAutomaticBackupStore.getState().loaded) {
     try {
@@ -211,7 +216,7 @@ export async function stopAutomaticBackupsForReset() {
 export function runAutomaticBackup(
   force = false,
 ): Promise<BackupResult | null> {
-  if (isPersistenceSuspended()) return Promise.resolve(null);
+  if (backupsOff()) return Promise.resolve(null);
   if (inFlight) return inFlight;
   const { preferences, loaded } = useAutomaticBackupStore.getState();
   if (

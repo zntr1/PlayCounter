@@ -1,4 +1,5 @@
 import type { Confirmed } from "./changes";
+import { visitDatabase } from "./visitFlag";
 
 /* What this PC knows of its account, kept between starts: per record the
    version and a mark of its content, and how far this PC has asked. It is
@@ -104,7 +105,7 @@ export function indexedDbSyncState(): SyncStateStore {
   let opening: Promise<IDBDatabase> | undefined;
   const database = () =>
     (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DATABASE, VERSION);
+      const request = indexedDB.open(visitDatabase(DATABASE), VERSION);
       request.onupgradeneeded = () => {
         const existing = request.result.objectStoreNames;
         for (const name of [RECORDS, META, CONTENTS]) {

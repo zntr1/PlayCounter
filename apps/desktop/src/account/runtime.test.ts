@@ -11,6 +11,16 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn(async () => "1.8.0"),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
+const { relaunchMock, suspendMock } = vi.hoisted(() => ({
+  relaunchMock: vi.fn(),
+  suspendMock: vi.fn(),
+}));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: relaunchMock }));
+// The pause of saving lasts until the app starts again; the tests go on.
+vi.mock("../persistence", async (original) => ({
+  ...(await original<typeof import("../persistence")>()),
+  suspendPersistenceForReset: suspendMock,
+}));
 
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
 import { buildPlayerCard, usePlayerCard } from "./playerCard";
@@ -19,6 +29,7 @@ import type { AccountServer } from "./http";
 import {
   accountHolds,
   configureAccountRuntime,
+  endVisitHere,
   fetchAccountContributions,
   refreshAccount,
   requestSignInCode,
@@ -550,6 +561,183 @@ describe("the numbers of the player's card", () => {
     usePlayerCard.setState({ card: library });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(server.card).toBeNull();
+  });
+});
+
+// docs/visit-mode-plan.md (Phil, 2026-11-30): signing in on someone else's
+// PC. The owner's PlayCounter is put aside, never backed up, and never goes
+// into the guest's account; the account's library is loaded without asking.
+describe("a visit: signing in on someone else's PC", () => {
+  const OWNER = "33333333-3333-4333-8333-333333333333";
+  /** What Rust holds aside during the visit. */
+  let parked: string | null;
+  let kinds: (string | undefined)[];
+
+  beforeEach(() => {
+    parked = null;
+    kinds = [];
+    relaunchMock.mockReset();
+    const plain = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) => {
+      if (command === "visit_park") {
+        parked = (args as { state: string }).state;
+        return null;
+      }
+      if (command === "visit_parked_state") return parked;
+      if (command === "visit_unpark") {
+        parked = null;
+        return null;
+      }
+      return plain(command, args);
+    });
+  });
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  /** The guest's account, with the library of their own desktop. */
+  async function guestsAccount() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+    invokeMock.mockClear();
+    server.requests.length = 0;
+    return server;
+  }
+
+  /** The PC Bang's PC, with its owner's library and settings. */
+  function ownersPc(server: ReturnType<typeof fakeAccountServer>) {
+    const pc = accountServerFor(server, "OWNER");
+    const finish = pc.signedIn.finishSignIn;
+    pc.signedIn.finishSignIn = async (payload) => {
+      kinds.push(payload.kind);
+      return finish(payload);
+    };
+    configureAccountRuntime({ server: pc.signedIn, stateStore: memorySyncState });
+    thisPc(OWNER, [session(90, 9)]);
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, launchOnStartup: false },
+    });
+    persistAppState(useAppStore.getState());
+    return pc;
+  }
+
+  it("puts the owner's PlayCounter aside and loads the account's library, without asking or a backup", async () => {
+    const server = await guestsAccount();
+    ownersPc(server);
+    const asked: unknown[] = [];
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (step) => {
+        asked.push(step);
+        return true;
+      },
+      { visit: true },
+    );
+
+    expect(kinds).toEqual(["visit"]);
+    expect(asked).toEqual([]);
+    expect(outcome).toEqual({ kind: "reloading", backupPath: null });
+    expect(invoked("backup_local_data")).toEqual([]);
+    // The owner's library waits aside.
+    const aside = JSON.parse(parked!) as Record<string, string>;
+    expect(JSON.parse(aside[STORAGE_KEY]).sessions).toEqual([session(90, 9)]);
+    // The account's library, with the PC's install id and settings only.
+    const saved = readPersistedRecord();
+    expect(saved.sessions).toEqual([session(2, 2), session(1, 1)]);
+    expect(saved.installUuid).toBe(OWNER);
+    expect(
+      (saved.settings as { launchOnStartup: boolean }).launchOnStartup,
+    ).toBe(false);
+    expect(invoked("account_token_save")).toHaveLength(1);
+    expect(useAccount.getState().session?.visit).toBe(true);
+    expect(pushed(server)).toEqual([]);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("starts an empty account empty: the owner's library never goes into it", async () => {
+    const server = fakeAccountServer();
+    ownersPc(server);
+
+    await signInWithCode("phil@example.com", "481526", async () => true, {
+      visit: true,
+    });
+
+    expect(readPersistedRecord().sessions ?? []).toEqual([]);
+    expect(pushed(server)).toEqual([]);
+    expect(server.content("session", "90")).toBeUndefined();
+  });
+
+  it("ends at sign-out: tells the server, brings the owner's PlayCounter back and starts it again", async () => {
+    const server = await guestsAccount();
+    const { calls } = ownersPc(server);
+    await signInWithCode("phil@example.com", "481526", async () => true, {
+      visit: true,
+    });
+    // The app loads the visit.
+    invokeMock.mockImplementation(async (command: string, args?: unknown) => {
+      if (command === "account_token_load") return "token-of-OWNER";
+      if (command === "visit_parked_state") return parked;
+      if (command === "visit_unpark") {
+        parked = null;
+        return null;
+      }
+      return command === "visit_park" ? (parked = (args as { state: string }).state, null) : null;
+    });
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount();
+    calls.length = 0;
+
+    await endVisitHere();
+
+    expect(calls).toEqual(["signOut"]);
+    expect(suspendMock).toHaveBeenCalled();
+    expect(invoked("visit_unpark")).toHaveLength(1);
+    expect(readPersistedRecord().sessions).toEqual([session(90, 9)]);
+    expect(localStorage.getItem("playcounter:visit")).toBeNull();
+    expect(relaunchMock).toHaveBeenCalledOnce();
+  });
+
+  it("ends when another device removed it: nothing of the guest's waits for a new sign-in", async () => {
+    const server = await guestsAccount();
+    const { calls } = ownersPc(server);
+    await signInWithCode("phil@example.com", "481526", async () => true, {
+      visit: true,
+    });
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "account_token_load") return "token-of-OWNER";
+      if (command === "visit_parked_state") return parked;
+      if (command === "visit_unpark") {
+        parked = null;
+        return null;
+      }
+      return null;
+    });
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount();
+    calls.length = 0;
+
+    server.failing = "signed-out";
+    server.failAfter = 0;
+    useAppStore.setState({ recentSessions: [session(3, 3)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    // The server ended it already: it is not asked again.
+    expect(calls).toEqual([]);
+    expect(invoked("visit_unpark")).toHaveLength(1);
+    expect(readPersistedRecord().sessions).toEqual([session(90, 9)]);
+    expect(endedSignIn()).toBeNull();
+    expect(relaunchMock).toHaveBeenCalledOnce();
   });
 });
 

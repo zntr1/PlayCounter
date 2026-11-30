@@ -101,6 +101,7 @@ import {
 } from "./ControllerButtonGlyph";
 import { useControllerKind } from "../controllerKind";
 import { AccountButton } from "./account/AccountButton";
+import { NotDuringVisit, useVisiting, VisitNotice } from "./account/VisitParts";
 import { useProfileStageArt } from "./account/stageArt";
 import { Button, IconButton } from "./primitives";
 import { useNeedsReviewCount } from "./views/DiscoveredView";
@@ -474,6 +475,8 @@ export function App() {
     activeView === "import",
   );
   const renderImporter = importerMounted || activeView === "import";
+  // Launcher imports are off during a visit (docs/visit-mode-plan.md).
+  const visiting = useVisiting();
   useEffect(() => {
     if (activeView === "import") setImporterMounted(true);
   }, [activeView]);
@@ -1363,6 +1366,7 @@ export function App() {
               titleBarArt ? "pb-3 pt-1" : "pt-3",
             )}
           >
+            <VisitNotice />
             <RequestWarning
               apiEndpoint={apiEndpoint}
               runtimeError={runtimeError}
@@ -1471,7 +1475,9 @@ export function App() {
                 !parkedInTray &&
                 activeView !== "import" &&
                 activeView !== "games"
-                  ? views()[activeView].component
+                  ? visiting && activeView === "accounts"
+                    ? <NotDuringVisit />
+                    : views()[activeView].component
                   : null}
                 {activeView === "games" && !renderGames && !practiceStep ? (
                   <PlayCounterLoader
@@ -1507,7 +1513,7 @@ export function App() {
                 <div
                   hidden={activeView !== "import" || Boolean(tour?.simulation)}
                 >
-                  {views().import.component}
+                  {visiting ? <NotDuringVisit /> : views().import.component}
                 </div>
               ) : null}
             </Fragment>

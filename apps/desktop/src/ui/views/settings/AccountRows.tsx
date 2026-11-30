@@ -7,6 +7,7 @@ import {
   Laptop,
   LogOut,
   Mail,
+  MapPin,
   Monitor,
   RefreshCw,
   Smartphone,
@@ -337,7 +338,14 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
               {devices.map((device) => {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
-                const Icon = browser ? Smartphone : here ? Monitor : Laptop;
+                const visit = device.kind === "visit";
+                const Icon = browser
+                  ? Smartphone
+                  : visit
+                    ? MapPin
+                    : here
+                      ? Monitor
+                      : Laptop;
                 return (
                   <li key={device.id} className={cn(listRow, "min-h-11")}>
                     <Icon size={17} className="shrink-0 text-text-muted" />
@@ -352,13 +360,21 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                         {browser ? (
                           <span className={pill}>{t("Browser")}</span>
                         ) : null}
+                        {visit ? (
+                          <span className={pill}>{t("Visit")}</span>
+                        ) : null}
                       </div>
                       <div className="text-[12.5px] text-text-faint">
                         {browser
                           ? t("Only looks. Last seen {{date}}", {
                               date: formatNumericDate(device.lastSeenAt),
                             })
-                          : t("Last seen {{date}}", {
+                          : visit
+                            ? t("Visiting since {{date}}. Last seen {{seen}}", {
+                                date: formatNumericDate(device.createdAt),
+                                seen: formatNumericDate(device.lastSeenAt),
+                              })
+                            : t("Last seen {{date}}", {
                               date: formatNumericDate(device.lastSeenAt),
                             })}
                       </div>

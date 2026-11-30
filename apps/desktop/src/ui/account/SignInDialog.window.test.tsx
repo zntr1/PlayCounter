@@ -81,11 +81,25 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function sendCodeTo(address: string) {
+async function sendCodeTo(address: string, whose = "My PC") {
   await open();
   await type(address);
+  await choose(whose);
   await click("Send code");
 }
+
+/** Picks an answer to "Whose PC is this?". */
+async function choose(label: string) {
+  const found = [...document.querySelectorAll("[role=radio]")].find((item) =>
+    item.textContent?.startsWith(label),
+  );
+  expect(found, label).toBeDefined();
+  await act(async () => (found as HTMLElement).click());
+}
+const sendButton = () =>
+  [...document.querySelectorAll("button")].find(
+    (item) => item.textContent?.trim() === "Send code",
+  )!;
 
 // The address a player types here goes to our server. So the window says
 // where to read what happens with it, before the address is sent.
@@ -136,6 +150,7 @@ describe("the sign-in window comes back to the code", () => {
       "phil@example.com",
       "482910",
       expect.any(Function),
+      { visit: false },
     );
   });
 
@@ -192,6 +207,60 @@ describe("the sign-in window comes back to the code", () => {
     expect(text()).toContain("phil@example.com");
     expect(text()).toContain(
       "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.",
+    );
+  });
+});
+
+// docs/visit-mode-plan.md (Phil, 2026-11-30): "erst Mail und darunter PC-Auswahl".
+// The question is big, under the address, and has no answer until the player
+// gives one: a preset answer was too easy to miss.
+describe("the sign-in window asks whose PC this is", () => {
+  it("asks under the address, with no answer set, and sends no code before one is given", async () => {
+    await open();
+    expect(text()).toContain("Whose PC is this?");
+    const fields = [...document.querySelectorAll("input, [role=radio]")];
+    expect(fields[0]).toBe(input());
+    const answers = [...document.querySelectorAll("[role=radio]")];
+    expect(answers.map((item) => item.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "false",
+    ]);
+    expect(text()).toContain("Choose whose PC this is.");
+    await type("phil@example.com");
+    expect(sendButton().disabled).toBe(true);
+    await act(async () =>
+      document
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+    );
+    expect(runtime.requestSignInCode).not.toHaveBeenCalled();
+  });
+
+  it("signs in as a visit on someone else's PC", async () => {
+    runtime.signInWithCode.mockResolvedValue({ kind: "reloading", backupPath: null });
+    await sendCodeTo("phil@example.com", "Someone else's PC");
+    await type("482910");
+    await click("Sign in");
+    expect(runtime.signInWithCode).toHaveBeenCalledWith(
+      "phil@example.com",
+      "482910",
+      expect.any(Function),
+      { visit: true },
+    );
+  });
+
+  it("keeps the answer when the window comes back to the code", async () => {
+    runtime.signInWithCode.mockResolvedValue({ kind: "reloading", backupPath: null });
+    await sendCodeTo("phil@example.com", "Someone else's PC");
+    await close();
+    await open();
+    await type("482910");
+    await click("Sign in");
+    expect(runtime.signInWithCode).toHaveBeenCalledWith(
+      "phil@example.com",
+      "482910",
+      expect.any(Function),
+      { visit: true },
     );
   });
 });

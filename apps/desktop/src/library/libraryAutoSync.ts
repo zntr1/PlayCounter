@@ -1,5 +1,6 @@
 import type { LibraryProviderId } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
+import { isVisiting } from "../account/visitFlag";
 import { currentPlatform } from "../platform";
 import { useAppStore } from "../store";
 import { commitLibraryImports } from "./commit";
@@ -43,6 +44,9 @@ let lastSyncAt = 0;
  * imported from it once. Returns how many games were added.
  */
 export function syncLibraryInstalls(reason: string): Promise<number> {
+  // The games installed on someone else's PC are not the guest's
+  // (docs/visit-mode-plan.md).
+  if (isVisiting()) return Promise.resolve(0);
   if (syncInFlight) return syncInFlight;
   syncInFlight = runSync(reason).finally(() => {
     syncInFlight = undefined;

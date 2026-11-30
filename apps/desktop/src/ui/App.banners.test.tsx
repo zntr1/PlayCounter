@@ -9,6 +9,7 @@ import { App } from "./App";
 import { useLibrarySources } from "./librarySources";
 import { useLibraryLaunchLock } from "./libraryLaunchLock";
 import { useProfileStageArt } from "./account/stageArt";
+import { setAccountSession } from "../account/session";
 
 vi.mock("../tracker");
 vi.mock("../platform", () => ({ currentPlatform: () => "windows" }));
@@ -185,6 +186,33 @@ it("keeps the account in the title bar, next to the website and Discord", async 
   expect(account.closest("aside")).toBeNull();
   for (const label of ["Open notifications", "PlayCounter website", "Discord community"])
     expect(container.querySelector(`header [aria-label="${label}"]`)).not.toBeNull();
+});
+
+// docs/visit-mode-plan.md (Phil, 2026-11-30): during a visit a card above
+// every page says so, and launcher imports are off: they would bring this
+// PC's games into the guest's account.
+it("says on every page that this PC is visited, and keeps launcher imports off", async () => {
+  setAccountSession({
+    accountId: "account-1",
+    email: "phil@example.com",
+    displayName: "Phil",
+    since: "2026-11-22T10:00:00.000Z",
+    deviceId: "device-visit",
+    deviceName: "PCBANG-23",
+    visit: true,
+  });
+  try {
+    await act(() => root.render(<App />));
+    expect(container.textContent).toContain("You're visiting this PC");
+    for (const view of ["import", "accounts"] as const) {
+      await act(() => useAppStore.getState().setActiveView(view));
+      expect(container.textContent).toContain("Not during a visit");
+    }
+    await act(() => useAppStore.getState().setActiveView("history"));
+    expect(container.textContent).toContain("You're visiting this PC");
+  } finally {
+    setAccountSession(null);
+  }
 });
 
 it("keeps Now Playing on the first running game despite a saved library banner preference", async () => {

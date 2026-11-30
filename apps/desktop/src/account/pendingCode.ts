@@ -12,10 +12,16 @@
 /** As the server: a code works for 10 minutes (the window's text says so). */
 export const CODE_VALID_MS = 10 * 60 * 1000;
 
-let sent: { email: string; at: number } | null = null;
+let sent: { email: string; at: number; visit: boolean } | null = null;
 
-export function rememberCodeSent(email: string, now = Date.now()) {
-  sent = { email, at: now };
+/** `visit`: the answer to "Whose PC is this?" (docs/visit-mode-plan.md),
+ *  kept with the code so the window comes back to both. */
+export function rememberCodeSent(
+  email: string,
+  now = Date.now(),
+  visit = false,
+) {
+  sent = { email, at: now, visit };
 }
 
 /** The code was used, or the player went back to give another address. */
@@ -31,4 +37,9 @@ export function codeSentTo(now = Date.now()): string | null {
     return null;
   }
   return sent.email;
+}
+
+/** Whether the code still waiting was asked for a visit. */
+export function codeSentForVisit(now = Date.now()): boolean {
+  return codeSentTo(now) !== null && sent!.visit;
 }

@@ -8,6 +8,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     requestSignInCode: vi.fn(),
     signInWithCode: vi.fn(),
     signOutOfAccount: vi.fn(),
+    endVisitHere: vi.fn(),
     deleteAccount: vi.fn(),
     renameAccount: vi.fn(),
     removeAccountPc: vi.fn(),
@@ -242,6 +243,8 @@ describe("without an account", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "  phil@example.com ",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     expect(runtime.requestSignInCode).toHaveBeenCalledWith("phil@example.com");
     expect(text()).toContain(
@@ -257,6 +260,7 @@ describe("without an account", () => {
       "phil@example.com",
       "481526",
       expect.any(Function),
+      { visit: false },
     );
     expect(text()).toContain("Your library moves into your account");
     // Games and playtime as My Games shows them, not the tracked 2 hours.
@@ -304,6 +308,8 @@ describe("without an account", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "phil@example.com",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     await type(
       document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
@@ -345,6 +351,8 @@ describe("without an account", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "phil@example.com",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     await type(
       document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
@@ -365,6 +373,8 @@ describe("without an account", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "phil@example.com",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     await type(
       document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
@@ -382,6 +392,8 @@ describe("without an account", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "phil",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     expect(runtime.requestSignInCode).not.toHaveBeenCalled();
     expect(text()).toContain("Enter a valid email address.");
@@ -593,6 +605,56 @@ describe("with an account", () => {
     expect(resetMock).not.toHaveBeenCalled();
   });
 
+  // docs/visit-mode-plan.md (Phil, 2026-11-30): on someone else's PC, signing
+  // out ends the visit. It says what goes and what stays, and asks nothing
+  // about keeping a library here: nothing of the guest's stays.
+  it("ends a visit at sign-out, after saying what is removed and what the account keeps", async () => {
+    setAccountSession({ ...phil, visit: true });
+    runtime.endVisitHere.mockResolvedValue(undefined);
+    await render(createElement(AccountView));
+    await click("Sign out");
+    expect(text()).toContain("End your visit");
+    expect(text()).toContain(
+      "Your data is removed from this PC, and its owner's PlayCounter comes back. PlayCounter then starts again.",
+    );
+    expect(text()).toContain("Your account keeps everything, with what you played here.");
+    expect(text()).not.toContain("Keep tracking locally");
+
+    await click("Sign out and remove my data");
+    expect(runtime.endVisitHere).toHaveBeenCalledOnce();
+    expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
+    expect(resetMock).not.toHaveBeenCalled();
+  });
+
+  // docs/visit-mode-plan.md: during a visit no backup, export or import,
+  // and no Start over: it would erase the owner's PlayCounter waiting aside.
+  it("turns off backups, export, import and Start over during a visit, and says why", async () => {
+    setAccountSession({ ...phil, visit: true });
+    useAppStore.getState().setSettingsGroup("backup");
+    await render(createElement(SettingsView));
+    await act(async () => {});
+    for (const label of ["Export", "Import", "Reset PlayCounter"]) {
+      expect(button(label).disabled, label).toBe(true);
+    }
+    expect(
+      document.querySelector<HTMLInputElement>(
+        '[data-tour="settings-backup-enabled"]',
+      )?.disabled,
+    ).toBe(true);
+    expect(text()).toContain(
+      "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.",
+    );
+  });
+
+  it("shows a visit on the picture in the title bar", async () => {
+    setAccountSession({ ...phil, visit: true });
+    await render(createElement(AccountButton));
+    expect(text()).toContain("VISIT");
+    setAccountSession(phil);
+    await render(createElement(AccountButton));
+    expect(text()).not.toContain("VISIT");
+  });
+
   it("opens Settings, under Account, from the player's page", async () => {
     await render(createElement(AccountView));
     await click("Account");
@@ -697,6 +759,35 @@ describe("with an account", () => {
     expect(phone.textContent).toContain("Browser");
     expect(phone.textContent).toContain("Only looks.");
     expect(phone.querySelector("button")?.textContent).toBe("Remove");
+  });
+
+  // docs/visit-mode-plan.md: the player's own PC lists a visit, since when,
+  // and lets one that was forgotten be removed.
+  it("lists a visit with the PCs, since when, and lets it be removed", async () => {
+    useAccount.setState({
+      devices: [
+        ...useAccount.getState().devices,
+        {
+          id: "device-pcbang",
+          name: "PCBANG-23",
+          installUuid: "44444444-4444-4444-8444-444444444444",
+          kind: "visit",
+          createdAt: "2026-11-30T17:40:00.000Z",
+          lastSeenAt: "2026-11-30T18:00:00.000Z",
+        },
+      ],
+    });
+    await renderAccountSettings();
+    const visit = [...document.querySelectorAll("li")].find((row) =>
+      row.textContent?.includes("PCBANG-23"),
+    )!;
+    expect(visit.textContent).toContain("Visit");
+    expect(visit.textContent).toContain("Visiting since");
+    expect(visit.querySelector("button")?.textContent).toBe("Remove");
+    await act(async () => visit.querySelector("button")!.click());
+    expect(text()).toContain(
+      "That PC removes your data the next time it is online. Your account keeps everything.",
+    );
   });
 
   it("points to the library on the phone, and opens it in the browser", async () => {
@@ -987,6 +1078,8 @@ describe("the player chooses what the account holds", () => {
       document.querySelector<HTMLInputElement>('input[type="email"]')!,
       "phil@example.com",
     );
+    // Whose PC: the player's own (docs/visit-mode-plan.md).
+    await act(async () => answerOption("My PC").click());
     await click("Send code");
     await type(
       document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,

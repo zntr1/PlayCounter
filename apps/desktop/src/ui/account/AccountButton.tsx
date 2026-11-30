@@ -49,7 +49,9 @@ export function AccountButton() {
 
   const name = session.displayName ?? t("Player");
   const line = syncLine(status, syncing);
-  const label = `${name}: ${line.label}`;
+  const label = session.visit
+    ? t("{{name}}, visiting this PC: {{state}}", { name, state: line.label })
+    : `${name}: ${line.label}`;
   return (
     <div style={pictureColorStyle(color)} className="profile-color relative">
       <button
@@ -81,6 +83,15 @@ export function AccountButton() {
             syncDot[line.tone],
           )}
         />
+        {/* On someone else's PC (docs/visit-mode-plan.md). */}
+        {session.visit ? (
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 rounded-full bg-accent px-[5px] text-[9.5px] font-extrabold leading-[15px] text-accent-fg ring-2 ring-bg"
+          >
+            {t("VISIT")}
+          </span>
+        ) : null}
       </button>
     </div>
   );

@@ -38,6 +38,7 @@ mod playstation_pad;
 mod process;
 mod quick_note;
 mod reset;
+mod visit;
 pub mod screenshot;
 mod session;
 mod shell_open;
@@ -573,6 +574,7 @@ pub fn run() {
         .manage(mouse_hotkeys::MouseHotkeys::default())
         .manage(quick_note::QuickNoteState::default())
         .manage(screenshot::commands::ScreenshotState::default())
+        .manage(visit::VisitMark::default())
         .manage(live_timer::LiveTimerState::default())
         .manage(library::battlenet_account::AccountState::default())
         .manage(library::epic_account::EpicAccountState::default())
@@ -660,6 +662,13 @@ pub fn run() {
             read_text_file,
             write_text_file,
             write_binary_file,
+            visit::visit_status,
+            visit::visit_park,
+            visit::visit_parked_state,
+            visit::visit_unpark,
+            visit::visit_keep_sign_out,
+            visit::visit_kept_sign_out,
+            visit::visit_forget_sign_out,
             backup_local_data,
             reset::reset_local_data,
             automatic_backups::default_backup_directory,
