@@ -363,7 +363,7 @@
   "A visit: you play on your account. When it ends, nothing of yours stays here, and the owner's PlayCounter comes back.": "Une visite : vous jouez sur votre compte. À la fin, rien de vous ne reste ici et le PlayCounter du propriétaire revient.",
   "Choose whose PC this is.": "Choisissez à qui est ce PC.",
   "You're visiting this PC": "Vous êtes en visite sur ce PC",
-  "Your play counts for your account. Sign out when you leave: then nothing of yours stays here. Closing PlayCounter ends the visit too.": "Ce que vous jouez compte pour votre compte. Déconnectez-vous en partant : rien de vous ne reste alors ici. Fermer PlayCounter met aussi fin à la visite.",
+  "Your play counts for your account. Sign out when you leave: then nothing of yours stays here. Quitting PlayCounter ends the visit too.": "Ce que vous jouez compte pour votre compte. Déconnectez-vous en partant : rien de vous ne reste alors ici. Quitter PlayCounter met aussi fin à la visite.",
   "End your visit": "Terminer votre visite",
   "Sign out and remove my data": "Se déconnecter et retirer mes données",
   "Your data is removed from this PC, and its owner's PlayCounter comes back. PlayCounter then starts again.": "Vos données sont retirées de ce PC et le PlayCounter de son propriétaire revient. PlayCounter redémarre ensuite.",

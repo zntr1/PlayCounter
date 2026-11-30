@@ -35,7 +35,7 @@ export function VisitNotice() {
         icon={<MapPin size={18} />}
         title={t("You're visiting this PC")}
         text={t(
-          "Your play counts for your account. Sign out when you leave: then nothing of yours stays here. Closing PlayCounter ends the visit too.",
+          "Your play counts for your account. Sign out when you leave: then nothing of yours stays here. Quitting PlayCounter ends the visit too.",
         )}
         actions={
           <Button
