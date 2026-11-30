@@ -23,6 +23,17 @@ const { runtime, resetMock } = vi.hoisted(() => ({
 }));
 vi.mock("../../account/runtime", () => runtime);
 vi.mock("../../resetLocalData", () => ({ resetLocalData: resetMock }));
+const { toBlob, saveDialog, buildCoverWall } = vi.hoisted(() => ({
+  toBlob: vi.fn(),
+  saveDialog: vi.fn(),
+  buildCoverWall: vi.fn(),
+}));
+vi.mock("html-to-image", () => ({ toBlob }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: saveDialog, open: vi.fn() }));
+vi.mock("../../account/coverWall", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../account/coverWall")>()),
+  buildCoverWall,
+}));
 vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn(async () => "1.8.0"),
 }));
@@ -47,8 +58,11 @@ import {
   useAccount,
 } from "../../account/session";
 import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
-import { useAppStore } from "../../store";
-import { AccountSidebarRow } from "../account/AccountSidebarRow";
+import { invoke } from "@tauri-apps/api/core";
+import { customHeroArtKey, useAppStore } from "../../store";
+import { AccountButton } from "../account/AccountButton";
+import { forgetCoverWall } from "../account/profileArt";
+import { useProfileStageArt } from "../account/stageArt";
 import AccountView from "./AccountView";
 import { SettingsView } from "./SettingsView";
 
@@ -124,6 +138,13 @@ beforeEach(() => {
   localStorage.clear();
   for (const mock of Object.values(runtime)) mock.mockReset();
   resetMock.mockReset();
+  toBlob.mockReset();
+  saveDialog.mockReset();
+  buildCoverWall.mockReset();
+  buildCoverWall.mockResolvedValue(null);
+  forgetCoverWall();
+  vi.mocked(invoke).mockClear();
+  useProfileStageArt.setState(useProfileStageArt.getInitialState(), true);
   useAppStore.setState(useAppStore.getInitialState(), true);
   setAccountSession(null);
   setEndedSignIn(null);
@@ -430,23 +451,97 @@ describe("with an account", () => {
     expect(text()).not.toContain("Your PCs");
     expect(text()).not.toContain("What your account holds");
     expect(text()).not.toContain("phil@example.com");
-    expect(buttons("Sign out")).toEqual([]);
+    // Sign out is on the page too (Phil, 2026-11-30); the rest is not.
     expect(buttons("Download my data")).toEqual([]);
     expect(buttons("Delete account")).toEqual([]);
   });
 
-  // Phil, 2026-11-29: the button showed on hovering the banner and was gone
-  // on the way to it (the name row covers the banner's lower part). It now
-  // stands with the card's other buttons, always shown.
-  it("keeps 'Change banner' with the card's other buttons, always shown", async () => {
+  // docs/profile-redesign-mockups.html, A (Phil, 2026-11-30): the banner is
+  // the page's stage. Its buttons are a quiet row at the top right: Share,
+  // then Banner, Showcase and Account, always shown.
+  it("has Share, then Banner, Showcase and Account at the top of the stage", async () => {
     await render(createElement(AccountView));
-    const change = button("Change banner");
-    expect(change.parentElement).toBe(button("Edit showcase").parentElement);
-    expect(change.parentElement).toBe(button("Account settings").parentElement);
-    expect(change.className).not.toContain("opacity-0");
+    expect(button("Banner").title).toBe("Change banner");
+    expect(button("Showcase").title).toBe("Edit showcase");
+    expect(button("Account").title).toBe("Account settings");
+    expect(button("Banner").parentElement).toBe(button("Account").parentElement);
+    expect(button("Share")).toBeTruthy();
 
-    await click("Change banner");
+    await click("Banner");
     expect(text()).toContain("Picture and banner");
+  });
+
+  // The mockup's figures: "finished" instead of "sessions".
+  it("shows the hours, the games, the finished games and the milestones, not the sessions", async () => {
+    await render(createElement(AccountView));
+    expect(
+      document.querySelector("[data-profile-figures]")?.textContent,
+    ).toBe("212h 0mplayed1games0finished0milestones");
+  });
+
+  // The stage's picture runs on behind the title bar (App.tsx reads it).
+  it("puts the wall of the player's covers on the stage while the banner is automatic", async () => {
+    buildCoverWall.mockResolvedValue("blob:cover-wall");
+    await render(createElement(AccountView));
+    await act(async () => {});
+    expect(buildCoverWall).toHaveBeenCalledWith([
+      "https://images.example/hades.jpg",
+    ]);
+    expect(useProfileStageArt.getState().art?.url).toBe("blob:cover-wall");
+  });
+
+  it("puts the picked banner game's wide art on the stage, at its height", async () => {
+    useAppStore.setState({
+      customHeroArt: {
+        [customHeroArtKey({ gameId: 1, source: "igdb" })]: "/hades-banner.jpg",
+      },
+    });
+    useAppStore.getState().updatePlayerProfile({
+      banner: {
+        game: {
+          gameId: 1,
+          source: "igdb",
+          igdbId: 1,
+          name: "Hades",
+          coverUrl: "https://images.example/hades.jpg",
+        },
+        y: 30,
+      },
+    });
+    await render(createElement(AccountView));
+    expect(useProfileStageArt.getState().art).toEqual({
+      url: "/hades-banner.jpg",
+      y: 30,
+    });
+  });
+
+  // Phil, 2026-11-30: banners took long to come. Until the game's wide art
+  // has been looked up, the stage stays empty instead of stretching its cover.
+  it("leaves the stage empty while the banner game's wide art is still looked up", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    useAppStore.getState().updatePlayerProfile({
+      banner: {
+        game: {
+          gameId: 1,
+          source: "igdb",
+          igdbId: 1,
+          name: "Hades",
+          coverUrl: "https://images.example/hades.jpg",
+        },
+        y: 30,
+      },
+    });
+    await render(createElement(AccountView));
+    await act(async () => {});
+    expect(useProfileStageArt.getState().art).toBeNull();
+  });
+
+  it("takes its picture off the title bar when the page closes", async () => {
+    buildCoverWall.mockResolvedValue("blob:cover-wall");
+    await render(createElement(AccountView));
+    await act(async () => {});
+    await act(() => root.render(null));
+    expect(useProfileStageArt.getState().art).toBeNull();
   });
 
   // docs/account-facts-plan.md: the title lives in the account, which checks
@@ -482,9 +577,25 @@ describe("with an account", () => {
     expect(buttons("Here before Steam")).toHaveLength(1);
   });
 
+  // Phil, 2026-11-30: signing out belongs on the player's page too. It asks
+  // what Settings asks: keep tracking locally, or reset this PC.
+  it("signs out from the player's page, after the same question as in Settings", async () => {
+    runtime.signOutOfAccount.mockResolvedValue(undefined);
+    await render(createElement(AccountView));
+    expect(button("Sign out").parentElement).toBe(button("Account").parentElement);
+    await click("Sign out");
+    expect(text()).toContain("Keep tracking locally");
+    expect(text()).toContain("Reset this PC");
+    expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
+
+    await click("Sign out");
+    expect(runtime.signOutOfAccount).toHaveBeenCalledOnce();
+    expect(resetMock).not.toHaveBeenCalled();
+  });
+
   it("opens Settings, under Account, from the player's page", async () => {
     await render(createElement(AccountView));
-    await click("Account settings");
+    await click("Account");
     expect(useAppStore.getState().activeView).toBe("settings");
     expect(useAppStore.getState().settingsGroup).toBe("account");
   });
@@ -598,13 +709,18 @@ describe("with an account", () => {
     });
   });
 
-  it("asks at sign-out whether to keep tracking on this PC or start fresh", async () => {
+  // Phil, 2026-11-30: "Keep tracking locally"; the other choice says it is a
+  // reset, and asks once more before it erases anything.
+  it("asks at sign-out whether to keep tracking locally or reset this PC", async () => {
     runtime.signOutOfAccount.mockResolvedValue(undefined);
     resetMock.mockResolvedValue(undefined);
     await renderAccountSettings();
     await click("Sign out");
-    expect(text()).toContain("Keep tracking on this PC");
-    expect(text()).toContain("Start fresh");
+    expect(text()).toContain("Keep tracking locally");
+    expect(text()).toContain("Reset this PC");
+    expect(text()).toContain(
+      "Erases PlayCounter's data on this PC, as after a new install. Your account keeps its copy.",
+    );
 
     // Keeping is the choice that is set; signing out then empties nothing.
     await click("Sign out");
@@ -612,23 +728,62 @@ describe("with an account", () => {
     expect(resetMock).not.toHaveBeenCalled();
   });
 
-  it("empties this PC only after 'Start fresh' was picked, and after the sign-out", async () => {
-    const order: string[] = [];
-    runtime.signOutOfAccount.mockImplementation(async () => {
-      order.push("sign out");
+  describe("resetting this PC at sign-out", () => {
+    async function upToTheConfirmation() {
+      await renderAccountSettings();
+      await click("Sign out");
+      await act(async () => answerOption("Reset this PC").click());
+      await click("Sign out");
+    }
+
+    it("asks once more, and erases this PC only after that, and after the sign-out", async () => {
+      const order: string[] = [];
+      runtime.signOutOfAccount.mockImplementation(async () => {
+        order.push("sign out");
+      });
+      resetMock.mockImplementation(async () => {
+        order.push("empty this PC");
+      });
+      await upToTheConfirmation();
+      expect(text()).toContain("Reset this PC?");
+      expect(order).toEqual([]);
+
+      await click("Erase and sign out");
+      expect(order).toEqual(["sign out", "empty this PC"]);
     });
-    resetMock.mockImplementation(async () => {
-      order.push("empty this PC");
+
+    it("says what is erased and what the account keeps", async () => {
+      await upToTheConfirmation();
+      expect(text()).toContain(
+        "PlayCounter signs out and erases its data on this PC: your library, play history, settings, launcher sign-ins, folders and launch files. Then it starts again as after a new install.",
+      );
+      expect(text()).toContain(
+        "Your account keeps your games and hours, tiers, shelves and milestones. Sign in again and they come back.",
+      );
+      expect(text()).toContain("Backup files are kept.");
+      // The account holds everything while nobody chose.
+      expect(text()).not.toContain("only on this PC");
     });
-    await renderAccountSettings();
-    await click("Sign out");
-    await act(async () =>
-      [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')]
-        .find((choice) => choice.textContent?.includes("Start fresh"))!
-        .click(),
-    );
-    await click("Sign out");
-    expect(order).toEqual(["sign out", "empty this PC"]);
+
+    it("says that notes and software time kept only on this PC are erased too", async () => {
+      setAccountSession({ ...phil, holds: { notes: false, softwareTime: false } });
+      await upToTheConfirmation();
+      expect(text()).toContain(
+        "Your notes are only on this PC and are erased with it.",
+      );
+      expect(text()).toContain(
+        "Your software time is only on this PC and is erased with it.",
+      );
+    });
+
+    it("goes back to the choice without signing out", async () => {
+      await upToTheConfirmation();
+      await click("Back");
+      expect(text()).toContain("Keep tracking locally");
+      expect(text()).not.toContain("Reset this PC?");
+      expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
+      expect(resetMock).not.toHaveBeenCalled();
+    });
   });
 
   it("deletes the account only once the email address is typed", async () => {
@@ -677,37 +832,133 @@ describe("with an account", () => {
   });
 });
 
-describe("the account in the sidebar", () => {
-  const row = (collapsed = false) =>
-    createElement(AccountSidebarRow, {
-      collapsed,
-      active: false,
-      onClick: () => {},
-    });
+// Phil, 2026-11-30: at the foot of the sidebar the account hid the list on a
+// small screen with My Games opened. It moved to the title bar, next to the
+// icons there, which all stay.
+describe("the account in the title bar", () => {
+  const account = () =>
+    document.querySelector<HTMLButtonElement>('[data-tour="nav-profile"]')!;
+  const menuItems = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].map((item) =>
+      item.textContent?.trim(),
+    );
 
-  it("says 'Account, Not signed in' without one", async () => {
-    await render(row());
-    expect(text()).toContain("Account");
-    expect(text()).toContain("Not signed in");
+  it("shows a person without an account, and opens the profile page", async () => {
+    await render(createElement(AccountButton));
+    expect(account().title).toBe("Account: Not signed in");
+    await act(async () => account().click());
+    expect(useAppStore.getState().activeView).toBe("profile");
+    expect(menuItems()).toEqual([]);
   });
 
-  it("shows the name and the sync state with one", async () => {
+  // Phil, 2026-11-30: a click on the picture goes straight to the player's
+  // page; Share, the account's settings and signing out are all there.
+  it("shows the name and the sync state, and opens the player's page with one click", async () => {
     setAccountSession(phil);
     useAccount.setState({ status: { state: "offline" } });
-    await render(row());
-    expect(text()).toContain("Phil");
-    expect(text()).toContain("Waiting for a connection");
+    await render(createElement(AccountButton));
+    expect(account().title).toBe("Phil: Waiting for a connection");
+    await act(async () => account().click());
+    expect(useAppStore.getState().activeView).toBe("profile");
+    expect(menuItems()).toEqual([]);
+  });
+});
+
+// Phil, 2026-11-30: "einfach nur das Bild, wer will kann sichs dann
+// downloaden oder ins Clipboard packen". The card from layout B of
+// docs/profile-redesign-mockups.html; no link, nothing on a server.
+describe("sharing the player card", () => {
+  const png = new Uint8Array([137, 80, 78, 71]);
+  beforeEach(() => {
+    setAccountSession(phil);
+    toBlob.mockResolvedValue(new Blob([png], { type: "image/png" }));
+  });
+  const lastToast = () => useAppStore.getState().toasts.at(-1);
+
+  it("shows the card as the picture will be, with nothing on it to click", async () => {
+    await render(createElement(AccountView));
+    await click("Share");
+    const card = document.querySelector("[data-player-card-picture]")!;
+    expect(card.textContent).toContain("Phil");
+    expect(card.textContent).toContain("With PlayCounter since November 2026");
+    expect(card.textContent).toContain("212h 0mplayed");
+    expect(card.textContent).toContain("1games");
+    expect(card.textContent).toContain("0finished");
+    expect(card.textContent).toContain("0milestones");
+    expect(card.textContent).toContain("playcounter.app");
+    // No pencils, no "Pick a title", no "Playing now".
+    expect(card.querySelectorAll("button")).toHaveLength(0);
+    expect(card.textContent).not.toContain("Pick a title");
   });
 
-  it("keeps both in reach when the sidebar is folded", async () => {
-    setAccountSession(phil);
-    useAccount.setState({
-      status: { state: "update-required", minAppVersion: "1.9.0" },
+  it("saves the picture as a PNG where the player says", async () => {
+    saveDialog.mockResolvedValue("C:\\Pictures\\Phil - PlayCounter.png");
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+    expect(saveDialog).toHaveBeenCalledWith({
+      defaultPath: "Phil - PlayCounter.png",
+      filters: [{ name: "PNG", extensions: ["png"] }],
     });
-    await render(row(true));
-    expect(document.body.querySelector("button")?.getAttribute("title")).toBe(
-      "Phil: Update needed",
+    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
+      path: "C:\\Pictures\\Phil - PlayCounter.png",
+      bytes: [137, 80, 78, 71],
+    });
+    expect(lastToast()).toMatchObject({ tone: "success", title: "Picture saved" });
+  });
+
+  it("names the file without the characters Windows does not allow in one", async () => {
+    setAccountSession({ ...phil, displayName: 'Phil: "The Best"?' });
+    saveDialog.mockResolvedValue(null);
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+    expect(saveDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: "Phil The Best - PlayCounter.png" }),
     );
+  });
+
+  it("writes nothing when the player closes the save window", async () => {
+    saveDialog.mockResolvedValue(null);
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+    expect(invoke).not.toHaveBeenCalledWith("write_binary_file", expect.anything());
+    expect(lastToast()).toBeUndefined();
+  });
+
+  it("puts the picture on the clipboard", async () => {
+    const write = vi.fn(async () => {});
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(readonly items: Record<string, Blob>) {}
+      },
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      value: { write },
+      configurable: true,
+    });
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Copy picture");
+    Reflect.deleteProperty(navigator, "clipboard");
+    expect(write).toHaveBeenCalledOnce();
+    const [[item]] = write.mock.calls[0] as unknown as [[{ items: Record<string, Blob> }]];
+    expect(item.items["image/png"].type).toBe("image/png");
+    expect(lastToast()).toMatchObject({ tone: "success", title: "Picture copied" });
+  });
+
+  it("says so when the picture could not be made", async () => {
+    toBlob.mockRejectedValue(new Error("tainted canvas"));
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+    expect(saveDialog).not.toHaveBeenCalled();
+    expect(lastToast()).toMatchObject({
+      tone: "error",
+      title: "The picture could not be made",
+    });
   });
 });
 

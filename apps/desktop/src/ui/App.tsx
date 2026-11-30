@@ -100,7 +100,8 @@ import {
   type ControllerControl,
 } from "./ControllerButtonGlyph";
 import { useControllerKind } from "../controllerKind";
-import { AccountSidebarRow } from "./account/AccountSidebarRow";
+import { AccountButton } from "./account/AccountButton";
+import { useProfileStageArt } from "./account/stageArt";
 import { Button, IconButton } from "./primitives";
 import { useNeedsReviewCount } from "./views/DiscoveredView";
 import { DevToolsView } from "./views/DevToolsView";
@@ -457,12 +458,14 @@ export function App() {
   const parkedInTray = useParkedInTray();
   const dragRegion = useWindowDragRegion();
   // My Games and Now Playing carry their own hero; My History too, built
-  // from the play history itself, so the pinned-game banner stays off there.
+  // from the play history itself, and the Profile its own banner, so the
+  // pinned-game banner stays off there.
   const viewBannerEnabled = useAppStore(
     (state) =>
       activeView !== "games" &&
       activeView !== "now" &&
       activeView !== "history" &&
+      activeView !== "profile" &&
       state.settings.viewShowHero?.[activeView] === true,
   );
   const setViewShowHero = useAppStore((state) => state.setViewShowHero);
@@ -652,6 +655,8 @@ export function App() {
     state.heroVisible ? state.heroArt : null,
   );
   const nowArt = useLibrarySources((state) => state.nowArt);
+  // The Profile's banner is its page's stage (docs/profile-redesign-mockups.html, A).
+  const profileArt = useProfileStageArt((state) => state.art);
   const hasFeaturedGame = useLibrarySources((state) => state.featured !== null);
   const compactBannerVisible = showViewBanner && hasFeaturedGame;
   const viewBannerDetails = useAppStore(
@@ -663,12 +668,20 @@ export function App() {
     ? null
     : activeView === "now"
       ? nowArt
-      : activeView === "games" && !practiceStep
-        ? heroArt
-        : compactBannerVisible
-          ? viewBannerArt
-          : null;
-  const artFrame: "card" | "full" = activeView === "now" ? "full" : "card";
+      : activeView === "profile"
+        ? (profileArt?.url ?? null)
+        : activeView === "games" && !practiceStep
+          ? heroArt
+          : compactBannerVisible
+            ? viewBannerArt
+            : null;
+  const artFrame: "card" | "full" =
+    activeView === "now" || activeView === "profile" ? "full" : "card";
+  // The Profile's banner keeps the height its player picked.
+  const artPosition =
+    activeView === "profile" && profileArt
+      ? `60% ${profileArt.y}%`
+      : undefined;
   const libraryCount = useLibrarySources((state) =>
     state.ready ? state.gameCount : undefined,
   );
@@ -1254,11 +1267,6 @@ export function App() {
             );
           })}
         </nav>
-        <AccountSidebarRow
-          collapsed={sidebarCollapsed}
-          active={activeView === "profile"}
-          onClick={() => setActiveView("profile")}
-        />
         <div
           className={clsx(
             "border-t border-border/50 py-3",
@@ -1296,6 +1304,7 @@ export function App() {
                 data-no-shimmer
                 onError={() => markCoverUnavailable(titleBarArt)}
                 style={{
+                  objectPosition: artPosition,
                   // Replaced elements do not stretch between left and right;
                   // the width has to be explicit.
                   left: 0,
@@ -1335,6 +1344,7 @@ export function App() {
               <HelpButton />
               <NotificationBell />
               <HeaderLinks />
+              <AccountButton />
             </div>
             <WindowControls />
           </header>
@@ -1404,6 +1414,7 @@ export function App() {
                   sizes="100vw"
                   onError={() => markCoverUnavailable(titleBarArt)}
                   style={{
+                    objectPosition: artPosition,
                     top: "calc(var(--hero-lead, 0px) * -1)",
                     height: "calc(100% + var(--hero-lead, 0px))",
                   }}
@@ -1421,7 +1432,8 @@ export function App() {
                     onArtworkChange={setViewBannerArt}
                   />
                 ) : null}
-                {activeView !== "games" ? (
+                {/* The Profile's stage carries the player's name instead. */}
+                {activeView !== "games" && activeView !== "profile" ? (
                   <ViewHeading
                     label={activeViewLabel}
                     subtitle={activeViewSubtitle}

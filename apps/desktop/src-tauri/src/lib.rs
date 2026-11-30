@@ -343,6 +343,13 @@ fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(PathBuf::from(path), contents).map_err(|error| error.to_string())
 }
 
+/// A file the player picked in the save dialog, such as the player card as a
+/// picture.
+#[tauri::command]
+fn write_binary_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    fs::write(PathBuf::from(path), bytes).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, String> {
     let backup_dir = app
@@ -652,6 +659,7 @@ pub fn run() {
             save_picked_banner,
             read_text_file,
             write_text_file,
+            write_binary_file,
             backup_local_data,
             reset::reset_local_data,
             automatic_backups::default_backup_directory,

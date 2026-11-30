@@ -24,6 +24,8 @@ import {
   AUTOMATIC_CROP,
   cropStyle,
   ProfileBannerArt,
+  useCoverWall,
+  useLibraryCovers,
   useProfileArt,
   useWideArt,
 } from "./profileArt";
@@ -311,11 +313,14 @@ function BannerGrid({
   library,
   selectedKey,
   picture,
+  wall,
   onPick,
 }: {
   library: readonly CardGame[];
   selectedKey: string | null;
   picture: string;
+  /** "Automatic": the wall of the player's covers, once drawn. */
+  wall: string | null;
   onPick: (game: CardGame | null) => void;
 }) {
   const search = useGameSearch(library, BANNER_PAGE, 1);
@@ -330,7 +335,13 @@ function BannerGrid({
             onClick={() => onPick(null)}
             className={cn(tile, "grid aspect-[16/7] place-content-center", selectedKey === null && tileOn)}
           >
-            {picture ? (
+            {wall ? (
+              <img
+                src={wall}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-30"
+              />
+            ) : picture ? (
               <GameCover
                 src={picture}
                 alt=""
@@ -340,7 +351,7 @@ function BannerGrid({
             <span className="relative grid justify-items-center gap-0.5 text-[11.5px] text-text-muted">
               <Sparkles size={20} className="text-accent" />
               <b className="text-[12.5px] text-text">{t("Automatic")}</b>
-              {t("From your picture's game")}
+              {t("A wall of your covers")}
             </span>
             {selectedKey === null ? <Picked /> : null}
           </button>
@@ -413,6 +424,8 @@ export function ProfileArtDialog({
   }));
   const art = useProfileArt(draft);
   const color = usePictureColor(art.picture);
+  // The automatic banner (docs/profile-redesign-mockups.html).
+  const wall = useCoverWall(useLibraryCovers());
   const pictureKey = draft.picture && art.pictureGame ? art.pictureGame.key : null;
   const crop = draft.picture ?? AUTOMATIC_CROP;
 
@@ -452,6 +465,7 @@ export function ProfileArtDialog({
             bannerGame={art.bannerGame}
             bannerY={art.bannerY}
             picture={art.picture}
+            wall={wall}
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-surface/40 to-surface/95" />
           <div className="absolute bottom-3.5 left-4 flex items-center gap-3.5">
@@ -560,6 +574,7 @@ export function ProfileArtDialog({
               library={library}
               selectedKey={draft.banner && art.bannerGame ? art.bannerGame.key : null}
               picture={art.picture}
+              wall={wall}
               onPick={(game) =>
                 setDraft({
                   ...draft,

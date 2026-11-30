@@ -6,6 +6,7 @@ import { getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { NameDialog } from "../account/AccountDialogs";
 import { PlayerCard } from "../account/PlayerCard";
+import { ProfileStage } from "../account/ProfileStage";
 import { Showcase } from "../account/Showcase";
 import { SignInDialog } from "../account/SignInDialog";
 import { Panel } from "../components";
@@ -102,9 +103,11 @@ function SignedIn() {
 
   if (!session) return null;
 
+  // docs/profile-redesign-mockups.html, A: the banner is the page's stage,
+  // the showcase under it as wide as the page.
   return (
-    <div className="grid max-w-[980px] gap-4">
-      <PlayerCard
+    <div className="grid gap-4">
+      <ProfileStage
         onEditName={() => setNaming(true)}
         onEditShowcase={() => setEditingShowcase(true)}
         onOpenSettings={() => {
@@ -113,10 +116,12 @@ function SignedIn() {
           store.setActiveView("settings");
         }}
       />
-      <Showcase
-        editing={editingShowcase}
-        onDone={() => setEditingShowcase(false)}
-      />
+      <div className="mx-auto grid w-full max-w-[1680px] gap-4">
+        <Showcase
+          editing={editingShowcase}
+          onDone={() => setEditingShowcase(false)}
+        />
+      </div>
       {naming ? <NameDialog onClose={() => setNaming(false)} /> : null}
     </div>
   );

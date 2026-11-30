@@ -40,6 +40,7 @@ import { pictureColorStyle, usePictureColor } from "./pictureColor";
 import { ProfileArtDialog } from "./ProfileArtDialog";
 import {
   cropStyle,
+  PICTURE_FILL,
   ProfileBannerArt,
   usePlayerProfileArt,
 } from "./profileArt";
@@ -144,7 +145,7 @@ export function titleText(badge: ProfileBadge) {
     : badgeText(badge).label;
 }
 
-function BadgeChip({ badge }: { badge: ProfileBadge }) {
+export function BadgeChip({ badge }: { badge: ProfileBadge }) {
   const { label, icon: Icon, tip } = badgeText(badge);
   const gold = badge.id === "early" || badge.id === "helper";
   return (
@@ -165,7 +166,7 @@ function BadgeChip({ badge }: { badge: ProfileBadge }) {
   );
 }
 
-function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
+export function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
   const menu = useAnchoredMenu();
   if (badges.length === 0) return null;
   return (
@@ -197,7 +198,7 @@ function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
 }
 
 /** The title under the name, and the menu that picks it. */
-function TitlePicker({
+export function TitlePicker({
   badges,
   title,
   readOnly = false,
@@ -275,7 +276,7 @@ function TitlePicker({
 }
 
 /** "Playing now": the game this PC tracks, the one started last. */
-function PlayingNow() {
+export function PlayingNow() {
   const sessions = useAppStore((state) => state.activeSessions);
   const coverOf = useCoverLookup();
   const [now, setNow] = useState(() => Date.now());
@@ -381,7 +382,7 @@ function Picture({ art }: { art: ReturnType<typeof usePlayerProfileArt> }) {
       src={art.picture}
       alt=""
       large
-      className="h-full w-full object-cover"
+      className={PICTURE_FILL}
       style={cropStyle(art.crop)}
     />
   ) : (

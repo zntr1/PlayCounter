@@ -654,7 +654,7 @@ export async function signInWithCode(
 
 /**
  * Signs this PC out. Its saved data stays: PlayCounter works on without an
- * account. ("Start fresh" is the caller's: Reset local data, after this.)
+ * account. ("Reset this PC" is the caller's: Reset local data, after this.)
  */
 export async function signOutOfAccount() {
   if (token) await server.signOut().catch(() => {});
