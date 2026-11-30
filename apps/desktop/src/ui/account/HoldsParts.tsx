@@ -5,7 +5,7 @@ import { cn } from "../cn";
 const t = getT("accounts");
 
 /* What a player decides for the account (AccountHolds): the words for it,
-   shared by the question at sign-in, the Account page and its dialog.
+   shared by the question at sign-in, Settings and its dialog.
    Everything is read while rendering, so a language switch updates it. */
 
 /** The things a player decides, in the order they are shown. */
@@ -80,6 +80,7 @@ export function alwaysHeld(): string[] {
     t("Games with their hours"),
     t("Tiers, status, favorites and shelves"),
     t("Milestones, your language and formats"),
+    t("Your profile: picture, banner and showcase"),
   ];
 }
 

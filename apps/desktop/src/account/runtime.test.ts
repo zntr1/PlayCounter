@@ -13,15 +13,17 @@ vi.mock("@tauri-apps/api/app", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
-import { usePlayerCard } from "./playerCard";
+import { buildPlayerCard, usePlayerCard } from "./playerCard";
 import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
 import {
   accountHolds,
   configureAccountRuntime,
+  fetchAccountContributions,
   refreshAccount,
   requestSignInCode,
   setAccountHolds,
+  setAccountTitle,
   signInWithCode,
   signOutOtherPcs,
   signOutOfAccount,
@@ -92,11 +94,13 @@ function accountServerFor(
           since: "2026-08-25T09:36:36.527Z",
           card: server.card,
           holds: server.holds,
+          title: null,
         },
         device: {
           id: `device-${pc}`,
           name: payload.deviceName,
           installUuid: payload.installUuid,
+          kind: "pc",
           createdAt: "2026-11-22T10:00:00.000Z",
           lastSeenAt: "2026-11-22T10:00:00.000Z",
         },
@@ -121,6 +125,7 @@ function accountServerFor(
         since: "2026-08-25T09:36:36.527Z",
         card,
         holds: server.holds,
+        title: null,
       };
     },
     updateHolds: async (holds) => {
@@ -134,10 +139,18 @@ function accountServerFor(
         since: "2026-08-25T09:36:36.527Z",
         card: server.card,
         holds,
+        title: null,
       };
     },
     removeDevice: async () => null,
     signOutOthers: async () => null,
+    setTitle: async () => {
+      throw new Error("not in this test");
+    },
+    contributions: async () => ({
+      items: [],
+      counts: { suggested: 0, verified: 0, pending: 0, rejected: 0 },
+    }),
   };
   return { signedIn, calls };
 }
@@ -430,10 +443,9 @@ describe("the numbers of the player's card", () => {
   // As My Games shows them: 251 games and 1,284 hours, most of them from
   // launcher imports, with only 2 sessions tracked here.
   const library = {
+    ...buildPlayerCard([], () => ({})),
     playtimeSeconds: 1_284 * 3600,
     games: 251,
-    top: [],
-    sTier: [],
   };
 
   it("are what the question before the move shows, not only the tracked sessions", async () => {
@@ -514,7 +526,7 @@ describe("the numbers of the player's card", () => {
     });
     thisPc(LAPTOP, [session(90, 9)]);
     usePlayerCard.setState({
-      card: { playtimeSeconds: 1800, games: 1, top: [], sTier: [] },
+      card: { ...library, playtimeSeconds: 1800, games: 1 },
     });
     const asked: { cards?: unknown }[] = [];
     await signInWithCode("phil@example.com", "481526", async (step) => {
@@ -705,6 +717,159 @@ describe("since when the player is with PlayCounter", () => {
     expect(localStorage.getItem("playcounter:account")).toContain(
       "2026-05-29T16:37:39.439Z",
     );
+  });
+});
+
+// docs/account-facts-plan.md: the title and the contributions come from the
+// account.
+describe("the title lives in the account", () => {
+  const profile = (title: "early" | "helper" | null) => ({
+    id: "account-1",
+    email: "phil@example.com",
+    displayName: null,
+    createdAt: "2026-11-22T10:00:00.000Z",
+    since: "2026-08-25T09:36:36.527Z",
+    card: null,
+    holds: null,
+    title,
+  });
+
+  async function signedInWith(server: Partial<AccountServer>) {
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    configureAccountRuntime({
+      server: { ...signedIn, ...server },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+
+  it("saves the picked title in the account and shows what the account took", async () => {
+    const asked: unknown[] = [];
+    await signedInWith({
+      setTitle: async (title) => {
+        asked.push(title);
+        return profile("early");
+      },
+    });
+
+    await setAccountTitle("early");
+
+    expect(asked).toEqual(["early"]);
+    expect(useAccount.getState().session?.title).toBe("early");
+  });
+
+  it("keeps the old title when the account cannot be reached", async () => {
+    await signedInWith({
+      setTitle: async () => {
+        throw new AccountApiError(0, "offline");
+      },
+    });
+
+    await expect(setAccountTitle("helper")).rejects.toThrow();
+
+    expect(useAccount.getState().session?.title ?? null).toBeNull();
+  });
+
+  it("takes the title the account gives when it reads the account again", async () => {
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    await signedInWith({
+      account: async () => {
+        const answer = await signedIn.account();
+        return { ...answer, account: { ...answer.account, title: "helper" } };
+      },
+    });
+
+    await refreshAccount();
+
+    expect(useAccount.getState().session?.title).toBe("helper");
+  });
+
+  it("asks the account for the contributions of all its PCs, and nothing without a sign-in", async () => {
+    const answer = {
+      items: [],
+      counts: { suggested: 3, verified: 2, pending: 1, rejected: 0 },
+    };
+    await signedInWith({ contributions: async () => answer });
+
+    expect(await fetchAccountContributions()).toEqual(answer);
+
+    setAccountSession(null);
+    expect(await fetchAccountContributions()).toBeNull();
+  });
+});
+
+describe("the contributions at start", () => {
+  const answer = {
+    items: [],
+    counts: { suggested: 1, verified: 1, pending: 0, rejected: 0 },
+  };
+  const phil = {
+    accountId: "account-1",
+    email: "phil@example.com",
+    displayName: null,
+    since: "2026-08-25T09:36:36.527Z",
+    deviceId: "device-DESKTOP",
+    deviceName: "DESKTOP",
+  };
+
+  // The app asks for its contributions soon after a start, maybe before the
+  // sign-in is read from Windows' protected store.
+  it("waits until this PC's sign-in is read before it asks the account", async () => {
+    let release: (token: string | null) => void = () => {};
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load"
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : null,
+    );
+    const contributions = vi.fn(async () => answer);
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    configureAccountRuntime({
+      server: { ...signedIn, contributions },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    setAccountSession(phil);
+
+    const starting = startAccount();
+    const asked = fetchAccountContributions();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(contributions).not.toHaveBeenCalled();
+
+    release("token-of-DESKTOP");
+    expect(await asked).toEqual(answer);
+    await starting;
+  });
+
+  it("asks this install's, not the account's, when the sign-in turns out to be gone", async () => {
+    let release: (token: string | null) => void = () => {};
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load"
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : null,
+    );
+    const contributions = vi.fn(async () => answer);
+    const { signedIn } = accountServerFor(fakeAccountServer(), "DESKTOP");
+    configureAccountRuntime({
+      server: { ...signedIn, contributions },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    setAccountSession(phil);
+
+    const starting = startAccount();
+    const asked = fetchAccountContributions();
+    await vi.advanceTimersByTimeAsync(0);
+    release(null);
+
+    expect(await asked).toBeNull();
+    expect(contributions).not.toHaveBeenCalled();
+    await starting;
   });
 });
 

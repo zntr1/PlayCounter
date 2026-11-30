@@ -51,6 +51,9 @@ export type GameJournal = {
   note: string;
   favorite: boolean;
   status: GameStatus | null;
+  /** When the status was set. Set and cleared together with the status;
+   *  absent on statuses set before it existed (docs/profile-plan.md). */
+  statusAt?: string;
   /** Absent until rated. Set and cleared together with tierAt. */
   tier?: GameTier;
   tierAt?: string;
@@ -206,12 +209,16 @@ export function mergeJournals(
   incoming: GameJournal,
 ): GameJournal {
   const notes = [...new Set([target.note, incoming.note].filter(Boolean))];
+  const { statusAt: _statusAt, ...rest } = target;
+  // The status and its date come from the same journal.
+  const status = target.status === null ? incoming : target;
   return {
-    ...target,
+    ...rest,
     // Preserve both notes when separately organized identities are unified.
     note: notes.join("\n\n"),
     favorite: target.favorite || incoming.favorite,
-    status: target.status ?? incoming.status,
+    status: status.status,
+    ...(status.statusAt ? { statusAt: status.statusAt } : {}),
     ...(target.tier
       ? { tier: target.tier, tierAt: target.tierAt }
       : incoming.tier
@@ -303,7 +310,25 @@ export type GameStatusChange = {
   game: GameIdentityRef;
   before: GameStatus | null;
   after: GameStatus | null;
+  /** When `before` was set, so an undo brings its date back too. */
+  beforeAt?: string;
 };
+
+/**
+ * `journal` with `status`. A new status is dated `at` (now when absent); the
+ * same status keeps its date; no status has none.
+ */
+export function withStatus(
+  journal: GameJournal,
+  status: GameStatus | null,
+  at?: string,
+): GameJournal {
+  if (status === journal.status) return journal;
+  const { statusAt: _statusAt, ...rest } = journal;
+  return status === null
+    ? { ...rest, status }
+    : { ...rest, status, statusAt: at ?? new Date().toISOString() };
+}
 
 function groupJournals(
   journals: Record<string, GameJournal>,
@@ -388,6 +413,8 @@ export function updateJournalStatuses(
     game: GameIdentityRef;
     status: GameStatus | null;
     expectedStatus?: GameStatus | null;
+    /** The status's date: an undo brings the old one back. Absent: now. */
+    statusAt?: string;
   }[],
   identity: (game: GameIdentityRef) => string,
 ) {
@@ -395,7 +422,7 @@ export function updateJournalStatuses(
   let next: Record<string, GameJournal> | undefined;
   const changes: GameStatusChange[] = [];
   const seen = new Set<string>();
-  for (const { game, status, expectedStatus } of updates) {
+  for (const { game, status, expectedStatus, statusAt } of updates) {
     const canonical = identity(game);
     if (seen.has(canonical)) continue;
     seen.add(canonical);
@@ -411,12 +438,13 @@ export function updateJournalStatuses(
     if (journal.status === status && previousKeys.length <= 1) continue;
     next ??= { ...journals };
     for (const key of previousKeys) delete next[key];
-    next[journalKey(game)] = { ...journal, status };
+    next[journalKey(game)] = withStatus(journal, status, statusAt);
     if (journal.status !== status)
       changes.push({
         game: journal.game,
         before: journal.status,
         after: status,
+        ...(journal.statusAt ? { beforeAt: journal.statusAt } : {}),
       });
   }
   return { journals: next ?? journals, changes };

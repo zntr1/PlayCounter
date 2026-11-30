@@ -229,6 +229,19 @@
       "headers": {
         "Cache-Control": "public, max-age=3600, must-revalidate"
       }
+    },
+    {
+      "route": "/me/assets/*",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "route": "/me/*",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "X-Robots-Tag": "noindex"
+      }
     }
   ],
   "responseOverrides": {

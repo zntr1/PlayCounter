@@ -20,6 +20,7 @@ import enShell from "./locales/en/shell.json";
 import enSoftware from "./locales/en/software.json";
 import enTour from "./locales/en/tour.json";
 import enTracker from "./locales/en/tracker.json";
+import enWeb from "./locales/en/web.json";
 import deAccounts from "./locales/de/accounts.json";
 import deAchievements from "./locales/de/achievements.json";
 import deCommon from "./locales/de/common.json";
@@ -39,6 +40,7 @@ import deShell from "./locales/de/shell.json";
 import deSoftware from "./locales/de/software.json";
 import deTour from "./locales/de/tour.json";
 import deTracker from "./locales/de/tracker.json";
+import deWeb from "./locales/de/web.json";
 import ptBRAccounts from "./locales/pt-BR/accounts.json";
 import ptBRAchievements from "./locales/pt-BR/achievements.json";
 import ptBRCommon from "./locales/pt-BR/common.json";
@@ -58,6 +60,7 @@ import ptBRShell from "./locales/pt-BR/shell.json";
 import ptBRSoftware from "./locales/pt-BR/software.json";
 import ptBRTour from "./locales/pt-BR/tour.json";
 import ptBRTracker from "./locales/pt-BR/tracker.json";
+import ptBRWeb from "./locales/pt-BR/web.json";
 import zhCNAccounts from "./locales/zh-CN/accounts.json";
 import zhCNAchievements from "./locales/zh-CN/achievements.json";
 import zhCNCommon from "./locales/zh-CN/common.json";
@@ -77,6 +80,7 @@ import zhCNShell from "./locales/zh-CN/shell.json";
 import zhCNSoftware from "./locales/zh-CN/software.json";
 import zhCNTour from "./locales/zh-CN/tour.json";
 import zhCNTracker from "./locales/zh-CN/tracker.json";
+import zhCNWeb from "./locales/zh-CN/web.json";
 import esAccounts from "./locales/es/accounts.json";
 import esAchievements from "./locales/es/achievements.json";
 import esCommon from "./locales/es/common.json";
@@ -96,6 +100,7 @@ import esShell from "./locales/es/shell.json";
 import esSoftware from "./locales/es/software.json";
 import esTour from "./locales/es/tour.json";
 import esTracker from "./locales/es/tracker.json";
+import esWeb from "./locales/es/web.json";
 import ruAccounts from "./locales/ru/accounts.json";
 import ruAchievements from "./locales/ru/achievements.json";
 import ruCommon from "./locales/ru/common.json";
@@ -115,6 +120,7 @@ import ruShell from "./locales/ru/shell.json";
 import ruSoftware from "./locales/ru/software.json";
 import ruTour from "./locales/ru/tour.json";
 import ruTracker from "./locales/ru/tracker.json";
+import ruWeb from "./locales/ru/web.json";
 import plAccounts from "./locales/pl/accounts.json";
 import plAchievements from "./locales/pl/achievements.json";
 import plCommon from "./locales/pl/common.json";
@@ -134,6 +140,7 @@ import plShell from "./locales/pl/shell.json";
 import plSoftware from "./locales/pl/software.json";
 import plTour from "./locales/pl/tour.json";
 import plTracker from "./locales/pl/tracker.json";
+import plWeb from "./locales/pl/web.json";
 import frAccounts from "./locales/fr/accounts.json";
 import frAchievements from "./locales/fr/achievements.json";
 import frCommon from "./locales/fr/common.json";
@@ -153,6 +160,7 @@ import frShell from "./locales/fr/shell.json";
 import frSoftware from "./locales/fr/software.json";
 import frTour from "./locales/fr/tour.json";
 import frTracker from "./locales/fr/tracker.json";
+import frWeb from "./locales/fr/web.json";
 import {
   isAppLanguage,
   resolveLanguage,
@@ -211,6 +219,7 @@ const resources = {
     software: enSoftware,
     tour: enTour,
     tracker: enTracker,
+    web: enWeb,
   },
   de: {
     accounts: deAccounts,
@@ -232,6 +241,7 @@ const resources = {
     software: deSoftware,
     tour: deTour,
     tracker: deTracker,
+    web: deWeb,
   },
   "pt-BR": {
     accounts: ptBRAccounts,
@@ -253,6 +263,7 @@ const resources = {
     software: ptBRSoftware,
     tour: ptBRTour,
     tracker: ptBRTracker,
+    web: ptBRWeb,
   },
   "zh-CN": {
     accounts: zhCNAccounts,
@@ -274,6 +285,7 @@ const resources = {
     software: zhCNSoftware,
     tour: zhCNTour,
     tracker: zhCNTracker,
+    web: zhCNWeb,
   },
   es: {
     accounts: esAccounts,
@@ -295,6 +307,7 @@ const resources = {
     software: esSoftware,
     tour: esTour,
     tracker: esTracker,
+    web: esWeb,
   },
   ru: {
     accounts: ruAccounts,
@@ -316,6 +329,7 @@ const resources = {
     software: ruSoftware,
     tour: ruTour,
     tracker: ruTracker,
+    web: ruWeb,
   },
   pl: {
     accounts: plAccounts,
@@ -337,6 +351,7 @@ const resources = {
     software: plSoftware,
     tour: plTour,
     tracker: plTracker,
+    web: plWeb,
   },
   fr: {
     accounts: frAccounts,
@@ -358,6 +373,7 @@ const resources = {
     software: frSoftware,
     tour: frTour,
     tracker: frTracker,
+    web: frWeb,
   },
 };
 

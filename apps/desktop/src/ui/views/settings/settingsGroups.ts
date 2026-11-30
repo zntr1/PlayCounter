@@ -12,6 +12,7 @@ export const SETTINGS_GROUP_IDS = [
   "library",
   "emulators",
   "discovery",
+  "account",
   "backup",
   "about",
 ] as const;

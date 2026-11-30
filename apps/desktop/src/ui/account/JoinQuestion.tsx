@@ -227,7 +227,7 @@ export function JoinQuestion({
               </ul>
             </div>
             <p className="text-[13px] leading-5 text-text-faint">
-              {t("You can change this later on the Account page.")}
+              {t("You can change this later in Settings, under Account.")}
             </p>
           </>
         ) : null}

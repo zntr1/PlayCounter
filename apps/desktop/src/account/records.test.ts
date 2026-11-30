@@ -426,6 +426,13 @@ describe("what lives in the account", () => {
     expect(records["value tours"]).toEqual({ completed: ["welcome"] });
   });
 
+  // docs/profile-plan.md, "Where it is stored": the same on every PC.
+  it("holds the profile the player picked", () => {
+    const profile = { title: "hours", showcase: ["places", "favorite"] };
+    const records = byId(recordsFromSaved({ ...desktopSave(), profile }));
+    expect(records["value profile"]).toEqual(profile);
+  });
+
   it("uses exactly these kinds", () => {
     expect(kinds(recordsFromSaved(desktopSave()))).toEqual([
       "adjustment",
@@ -1114,6 +1121,23 @@ describe("another PC's changes are put into this PC's saved data", () => {
         { kind: "setting", key: "theme", deleted: true },
       ]),
     ).toBe(saved);
+  });
+
+  // docs/profile-plan.md, "Where it is stored".
+  it("takes the profile another PC picked: picture, banner, showcase", () => {
+    const profile = {
+      picture: {
+        game: { gameId: 119133, source: "igdb", name: "Elden Ring", coverUrl: "" },
+        x: 50,
+        y: 30,
+        zoom: 1.4,
+      },
+      showcase: ["shelf", "favorite"],
+    };
+    const next = applyRecordsToSaved(laptopSave(), [
+      { kind: "value", key: "profile", content: profile },
+    ]);
+    expect(next.profile).toEqual(profile);
   });
 
   it("takes the small things: finished tours, and not which sections are folded", () => {

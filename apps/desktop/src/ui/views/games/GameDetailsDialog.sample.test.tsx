@@ -310,7 +310,8 @@ describe("the sample game's Details", () => {
 describe("other games' Details are unchanged", () => {
   it("a real game still asks the PlayCounter database for its details", async () => {
     await open(summary({ gameId: 119133, igdbId: 119133, name: "Elden Ring" }));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Details wait a moment for other games to share the request.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
       "/api/games/details?igdbIds=119133",
     );

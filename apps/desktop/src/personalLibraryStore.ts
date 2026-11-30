@@ -29,6 +29,7 @@ import {
   normalizeLibraryFilters,
   updateJournalStatuses,
   updateJournalTiers,
+  withStatus,
   writeJournal,
 } from "./personalLibrary";
 
@@ -95,7 +96,9 @@ export function createPersonalLibraryActions(
         gameJournals: writeJournal(
           state.gameJournals,
           {
-            ...journal,
+            ...(patch.status === undefined
+              ? journal
+              : withStatus(journal, patch.status)),
             ...patch,
             note:
               patch.note === undefined
@@ -188,10 +191,11 @@ export function createPersonalLibraryActions(
       const state = get();
       const result = updateJournalStatuses(
         state.gameJournals,
-        changes.map(({ game, before, after }) => ({
+        changes.map(({ game, before, after, beforeAt }) => ({
           game,
           status: before,
           expectedStatus: after,
+          statusAt: beforeAt,
         })),
         personalGameIdentity(state),
       );

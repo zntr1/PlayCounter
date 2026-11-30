@@ -334,6 +334,22 @@ const featuredGame = object(
   { gameId: integer, source: nullable(source) },
   { igdbId: integer },
 );
+/** A game the player picked for their profile (account/profile.ts). */
+const profileGame = object(
+  { gameId: integer, name: string, coverUrl: string },
+  { source: nullable(source), igdbId: positiveId },
+);
+const profile = object(
+  {},
+  {
+    picture: object({ game: profileGame, x: number, y: number, zoom: number }),
+    banner: object({ game: profileGame, y: number }),
+    title: string,
+    showcase: array(string),
+    favorite: profileGame,
+    shelfId: string,
+  },
+);
 
 const settings = object({}, {
   showWindowHotkey: nullable(string),
@@ -507,6 +523,7 @@ const validateBackupShape: Validator = object(
           ),
         },
         {
+          statusAt: date,
           tier: oneOf(...GAME_TIERS),
           tierAt: date,
           counters: array(
@@ -622,6 +639,7 @@ const validateBackupShape: Validator = object(
       welcomeVersion: integer,
       completed: dictionary(integer),
     }),
+    profile,
   },
 );
 

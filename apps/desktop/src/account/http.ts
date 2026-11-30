@@ -10,6 +10,8 @@ import {
   type AccountSignInFinishPayload,
   type AccountSignInFinishResponse,
   type AccountSignInStartPayload,
+  type ContributionsResponse,
+  type ProfileBadgeId,
 } from "@playcounter/shared";
 import { requestWithTimeout } from "../requestJson";
 import { AccountApiError, type AccountApi } from "./api";
@@ -122,6 +124,18 @@ export function accountServer(connection: AccountConnection) {
     updateHolds: (holds: AccountHolds) =>
       call<AccountProfile>("PATCH", "/api/account", {
         body: { holds },
+        signedIn: true,
+      }),
+    /** The badge shown as the title; null: none. The server refuses a badge
+     *  it stands behind that the account does not have (409). */
+    setTitle: (title: ProfileBadgeId | null) =>
+      call<AccountProfile>("PATCH", "/api/account", {
+        body: { title },
+        signedIn: true,
+      }),
+    /** The contributions of all the account's PCs. */
+    contributions: () =>
+      call<ContributionsResponse>("GET", "/api/account/contributions", {
         signedIn: true,
       }),
     /** Ends another PC's sign-in and takes it off the account's list. */

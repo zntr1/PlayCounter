@@ -1,6 +1,7 @@
 import type { Settings } from "@playcounter/shared";
 import {
   Bell,
+  CircleUserRound,
   Cpu,
   DatabaseBackup,
   Info,
@@ -21,6 +22,18 @@ import { currentPlatform } from "../../../platform";
 import { AutomaticBackupSettings } from "../../AutomaticBackupSettings";
 import { WatchFoldersSettings } from "../../WatchFoldersSettings";
 import { AppUpdatesRow, HelpRow, UserUuidRow } from "./AboutRows";
+import {
+  DeleteAccountRow,
+  DownloadDataRow,
+  HoldsRow,
+  PcsRow,
+  WebLibraryRow,
+  signedIn,
+  SignInRow,
+  SignOutRow,
+  SyncRow,
+} from "./AccountRows";
+import { alwaysHeld, HOLD_IDS, holdText } from "../../account/HoldsParts";
 import {
   ExportDataRow,
   ImportDataRow,
@@ -89,6 +102,7 @@ import type { SettingsRowProps } from "./SettingsKit";
 import type { SettingsGroupId } from "./settingsGroups";
 
 const t = getT("settings");
+const accountsT = getT("accounts");
 
 /** One setting: its row, and the words search looks at. Texts are
  *  functions, so they follow the current language. */
@@ -913,6 +927,134 @@ const GROUPS: SettingsGroupDef[] = [
                 "Apps in this list are never treated as games. It contains PlayCounter's built-in list of system apps plus the apps you ignored yourself.",
               ),
             Row: IgnoredAppsRow,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "account",
+    icon: CircleUserRound,
+    title: () => accountsT("Account"),
+    description: () =>
+      accountsT(
+        "Sync your library to every PC, choose what your account holds and manage your PCs.",
+      ),
+    sections: [
+      {
+        id: "account-sign-in",
+        nodes: [
+          {
+            id: "accountSignIn",
+            title: () => accountsT("Not signed in"),
+            description: () =>
+              accountsT(
+                "Sign in to keep your library on every PC. No password: we send you a code.",
+              ),
+            keywords: () => [accountsT("Sign in with email")],
+            available: () => !signedIn(),
+            Row: SignInRow,
+          },
+        ],
+      },
+      {
+        id: "account-sync",
+        nodes: [
+          {
+            id: "accountSync",
+            title: () => accountsT("Sync"),
+            keywords: () => [
+              accountsT("Sync now"),
+              accountsT("Use the account's library"),
+            ],
+            available: signedIn,
+            Row: SyncRow,
+          },
+        ],
+      },
+      {
+        id: "account-holds",
+        nodes: [
+          {
+            id: "accountHolds",
+            title: () => accountsT("What your account holds"),
+            description: () =>
+              accountsT("The same on every PC of your account."),
+            keywords: () => [
+              ...alwaysHeld(),
+              ...HOLD_IDS.map((id) => holdText(id).name),
+            ],
+            available: signedIn,
+            Row: HoldsRow,
+          },
+        ],
+      },
+      {
+        id: "account-pcs",
+        nodes: [
+          {
+            id: "accountWeb",
+            title: () => accountsT("Your library on your phone"),
+            description: () =>
+              accountsT(
+                "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+              ),
+            keywords: () => [accountsT("Open in browser")],
+            available: signedIn,
+            Row: WebLibraryRow,
+          },
+          {
+            id: "accountPcs",
+            title: () => accountsT("Your PCs and browsers"),
+            description: () =>
+              accountsT(
+                "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
+              ),
+            keywords: () => [
+              accountsT("Sign out all other PCs"),
+              accountsT("Remove"),
+            ],
+            available: signedIn,
+            Row: PcsRow,
+          },
+        ],
+      },
+      {
+        id: "account-data",
+        nodes: [
+          {
+            id: "accountSignOut",
+            title: () => accountsT("Sign out"),
+            description: () =>
+              accountsT(
+                "Settings, launcher sign-ins, paths and launch files stay on each PC.",
+              ),
+            available: signedIn,
+            Row: SignOutRow,
+          },
+          {
+            id: "accountDownload",
+            title: () => accountsT("Download my data"),
+            description: () =>
+              accountsT("Everything your account holds, saved as one file."),
+            available: signedIn,
+            Row: DownloadDataRow,
+          },
+        ],
+      },
+      {
+        id: "account-delete",
+        danger: true,
+        nodes: [
+          {
+            id: "accountDelete",
+            title: () => accountsT("Delete account"),
+            description: () =>
+              accountsT(
+                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+              ),
+            available: signedIn,
+            Row: DeleteAccountRow,
           },
         ],
       },

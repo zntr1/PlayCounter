@@ -1,4 +1,4 @@
-import type { Session } from "@playcounter/shared";
+import { VERIFIED_COUNTS, type Session } from "@playcounter/shared";
 import { dailyTotals, getSessionGameKey, summaryStats } from "./historyStats";
 import {
   gameSecondsKey,
@@ -21,7 +21,8 @@ export const TOTAL_HOURS = [10, 50, 100, 250, 500, 1_000, 2_500, 5_000];
 export const MONTH_HOURS = [10, 25, 50, 100, 200];
 export const GAME_HOURS = [10, 25, 50, 100, 250, 500, 1_000];
 export const STREAK_DAYS = [3, 7, 14, 30, 100];
-export const VERIFIED_COUNTS = [1, 5, 10, 25, 50, 100, 150, 200];
+// The server counts the same steps for the helper level (packages/shared).
+export { VERIFIED_COUNTS };
 export const EMULATOR_VERIFIED_COUNTS = [1, 3, 5, 10, 25, 50, 100, 150];
 
 // Keep streak records readable for backwards compatibility, but hide the

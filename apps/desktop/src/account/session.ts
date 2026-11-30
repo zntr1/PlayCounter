@@ -1,4 +1,9 @@
-import type { AccountDevice, AccountHolds } from "@playcounter/shared";
+import {
+  PROFILE_BADGE_IDS,
+  type AccountDevice,
+  type AccountHolds,
+  type ProfileBadgeId,
+} from "@playcounter/shared";
 import { create } from "zustand";
 import type { SyncStatus } from "./sync";
 
@@ -23,6 +28,9 @@ export type AccountSession = {
   /** What the account holds, as the server last said. Null or absent: the
    *  player has not chosen, and the account holds everything. */
   holds?: AccountHolds | null;
+  /** The badge the player shows as their title, as the account last said
+   *  (docs/account-facts-plan.md). Null or absent: none. */
+  title?: ProfileBadgeId | null;
   /** Notes went out of the account, and this PC has not yet taken them out
    *  of the records it does not hold itself (sync.ts, takeOutNotes). */
   notesToTakeOut?: true;
@@ -61,6 +69,9 @@ function readSession(): AccountSession | null {
       deviceName: session.deviceName as string,
       picture: typeof session.picture === "string" ? session.picture : null,
       holds: readHolds(session.holds),
+      title: PROFILE_BADGE_IDS.includes(session.title as ProfileBadgeId)
+        ? (session.title as ProfileBadgeId)
+        : null,
       ...(session.notesToTakeOut === true
         ? { notesToTakeOut: true as const }
         : {}),
