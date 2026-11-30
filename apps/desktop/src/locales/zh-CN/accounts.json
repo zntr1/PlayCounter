@@ -221,7 +221,7 @@
   "Each PC sends the time it counted. The Software page then shows the time from all your PCs together.": "每台电脑会发送它统计的时长。“软件”页面随后会显示你所有电脑的合计时长。",
   "Put it in": "存入",
   "Nothing to change": "没有需要更改的内容",
-  "Here before Steam": "早在 Steam 之前就在",
+  "Pioneer": "先驱者",
   "With PlayCounter before its Steam release on {{date}}": "在 Steam 发行（{{date}}）之前就已使用 PlayCounter",
   "Helper · Level {{level}}": "贡献者 · {{level}} 级",
   "Games added for everyone: {{number}}": "为所有人添加的游戏：{{number}}",
