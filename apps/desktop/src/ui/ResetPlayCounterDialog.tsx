@@ -1,6 +1,14 @@
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { backUpThisPc, signOutOfAccount } from "../account/runtime";
 import { resetLocalData } from "../resetLocalData";
+import { useAppStore } from "../store";
+import {
+  AccountKeepsNote,
+  backupFailedToast,
+  SyncBeforeResetNote,
+  useSyncBeforeReset,
+} from "./account/SyncBeforeReset";
 import { Button, Modal } from "./primitives";
 import { getT } from "../i18n";
 
@@ -10,6 +18,10 @@ export function ResetPlayCounterDialog({ onCancel }: { onCancel: () => void }) {
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const addToast = useAppStore((state) => state.addToast);
+  // On a signed-in PC: what waits is sent before anything is erased
+  // (docs/account-merge-plan.md, B3). Null without an account.
+  const account = useSyncBeforeReset(true);
 
   function close() {
     if (busy.current) return;
@@ -23,6 +35,19 @@ export function ResetPlayCounterDialog({ onCancel }: { onCancel: () => void }) {
     busy.current = true;
     setResetting(true);
     setError(null);
+    if (account !== null) {
+      // This PC's data goes into a backup file first; without the file
+      // nothing is erased. Then the PC is signed out of its account.
+      try {
+        await backUpThisPc();
+      } catch (cause) {
+        addToast(backupFailedToast(cause));
+        setResetting(false);
+        busy.current = false;
+        return;
+      }
+      await signOutOfAccount();
+    }
     try {
       await resetLocalData();
     } catch (cause) {
@@ -48,6 +73,7 @@ export function ResetPlayCounterDialog({ onCancel }: { onCancel: () => void }) {
           <Button
             variant="danger"
             loading={resetting}
+            disabled={account === "checking"}
             onClick={() => void confirm()}
           >
             {resetting
@@ -80,6 +106,12 @@ export function ResetPlayCounterDialog({ onCancel }: { onCancel: () => void }) {
             "PlayCounter will restart with default app settings. Your installed games and shared community contributions are kept.",
           )}
         </p>
+        {account !== null ? (
+          <>
+            <AccountKeepsNote />
+            <SyncBeforeResetNote state={account} />
+          </>
+        ) : null}
         <p className="font-medium text-danger">
           {t("Any data not in a backup will be lost.")}
         </p>

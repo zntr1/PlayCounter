@@ -17,6 +17,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     downloadAccountData: vi.fn(),
     refreshAccount: vi.fn(),
     syncNow: vi.fn(),
+    backUpThisPc: vi.fn(),
     setAccountHolds: vi.fn(),
     setAccountTitle: vi.fn(),
   },
@@ -864,8 +865,19 @@ describe("with an account", () => {
       await click("Sign out");
     }
 
-    it("asks once more, and erases this PC only after that, and after the sign-out", async () => {
+    beforeEach(() => {
+      runtime.syncNow.mockResolvedValue({ state: "synced", at: 1 });
+      runtime.backUpThisPc.mockResolvedValue("C:\\backups\\before-reset.json");
+    });
+
+    // docs/account-merge-plan.md, B3: a backup file is written before the
+    // reset, also when everything is in the account.
+    it("asks once more, and erases this PC only after that: backup file, sign-out, then the reset", async () => {
       const order: string[] = [];
+      runtime.backUpThisPc.mockImplementation(async () => {
+        order.push("backup file");
+        return "C:\\backups\\before-reset.json";
+      });
       runtime.signOutOfAccount.mockImplementation(async () => {
         order.push("sign out");
       });
@@ -874,10 +886,77 @@ describe("with an account", () => {
       });
       await upToTheConfirmation();
       expect(text()).toContain("Reset this PC?");
+      expect(text()).toContain(
+        "This PC's data is saved to a backup file first.",
+      );
       expect(order).toEqual([]);
 
       await click("Erase and sign out");
-      expect(order).toEqual(["sign out", "empty this PC"]);
+      expect(order).toEqual(["backup file", "sign out", "empty this PC"]);
+    });
+
+    // B3: "the app syncs first".
+    it("sends what waits before the player can erase anything", async () => {
+      let answer: (status: unknown) => void = () => {};
+      runtime.syncNow.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await upToTheConfirmation();
+      expect(runtime.syncNow).toHaveBeenCalledOnce();
+      expect(text()).toContain("Checking that everything is in your account…");
+      expect(button("Erase and sign out").disabled).toBe(true);
+
+      await act(async () => answer({ state: "synced", at: 1 }));
+      expect(text()).not.toContain(
+        "Checking that everything is in your account…",
+      );
+      expect(text()).not.toContain("is not in your account");
+      expect(button("Erase and sign out").disabled).toBe(false);
+    });
+
+    // B3: "When that does not end in step, the window says what is not in
+    // the account yet."
+    it.each([
+      ["no connection", { state: "offline" }],
+      [
+        "an update is needed",
+        { state: "update-required", minAppVersion: "1.9.0" },
+      ],
+      ["the sync stopped", { state: "stopped", reason: "data-missing" }],
+      ["the sync could not run", null],
+    ])(
+      "says that not everything is in the account when %s",
+      async (_why, status) => {
+        runtime.syncNow.mockResolvedValue(status);
+        await upToTheConfirmation();
+        expect(text()).toContain(
+          "PlayCounter could not sync just now. What changed on this PC since the last sync is not in your account.",
+        );
+        // The player can still go on: the backup file holds it.
+        expect(button("Erase and sign out").disabled).toBe(false);
+      },
+    );
+
+    it("erases nothing and stays signed in when the backup file cannot be written", async () => {
+      runtime.backUpThisPc.mockRejectedValue(new Error("The disk is full"));
+      await upToTheConfirmation();
+      await click("Erase and sign out");
+
+      expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
+      expect(resetMock).not.toHaveBeenCalled();
+      expect(
+        useAppStore
+          .getState()
+          .toasts.some(
+            (toast) =>
+              toast.title === "This PC could not be emptied" &&
+              toast.detail === "The disk is full",
+          ),
+      ).toBe(true);
+      // The window is still there to try again.
+      expect(button("Erase and sign out").disabled).toBe(false);
     });
 
     it("says what is erased and what the account keeps", async () => {

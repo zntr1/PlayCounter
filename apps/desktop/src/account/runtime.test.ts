@@ -1260,17 +1260,75 @@ describe("a PC whose sign-in the server ended signs in again", () => {
 
 // docs/accounts-plan.md, "Step 2": something changed on the desktop is on
 // the laptop the next time the laptop asks. No reload, no button.
+// docs/account-merge-plan.md, B1: "A full storage is not a delete."
+describe("storage runs full on a signed-in PC", () => {
+  it("keeps the sessions the save moved into the totals as sessions in the account", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    const played = Array.from({ length: 20 }, (_unused, index) =>
+      session(index + 1, index + 1),
+    );
+    thisPc(DESKTOP, played);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.requests.length = 0;
+
+    // A session ends, and the save does not fit: the first write fails.
+    const real = globalThis.localStorage;
+    let full = true;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => real.getItem(key),
+        removeItem: (key: string) => real.removeItem(key),
+        setItem: (key: string, value: string) => {
+          if (full && key === STORAGE_KEY) {
+            full = false;
+            throw new DOMException("full", "QuotaExceededError");
+          }
+          real.setItem(key, value);
+        },
+      },
+    });
+    let result;
+    try {
+      useAppStore.setState({ recentSessions: [session(21, 21), ...played] });
+      result = persistAppState(useAppStore.getState());
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: real,
+      });
+    }
+    // The oldest tenth of 21 sessions went into the totals.
+    expect(result).toMatchObject({ status: "trimmed" });
+    expect(result.sessions).toHaveLength(18);
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    // Only the new session went out; nothing was deleted.
+    expect(pushed(server)).toEqual(["21"]);
+    for (const id of ["1", "2", "3"]) {
+      expect(server.content("session", id)).toMatchObject({ id: Number(id) });
+    }
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+});
+
 describe("another PC's changes arrive while the app runs", () => {
   /** The laptop, signed in to an account the desktop filled, app running. */
   async function laptopInStep(
     load: (saved: Record<string, unknown>) => void = loadSavedDataWhileRunning,
+    desktopSessions: Session[] = [session(2, 2), session(1, 1)],
   ) {
     const server = fakeAccountServer();
     configureAccountRuntime({
       server: accountServerFor(server, "DESKTOP").signedIn,
       stateStore: memorySyncState,
     });
-    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    thisPc(DESKTOP, desktopSessions);
     await signInWithCode("phil@example.com", "481526", async () => true);
     await signOutOfAccount();
 
@@ -1369,6 +1427,51 @@ describe("another PC's changes arrive while the app runs", () => {
       records: 1,
     });
     expect(useAppStore.getState().recentSessions).toHaveLength(2);
+  });
+
+  // docs/account-merge-plan.md, B2: "A PC writes a backup file before it
+  // takes 20 or more deleted sessions from the account."
+  it("writes a backup file of this PC before it takes 20 sessions that were deleted on another PC", async () => {
+    const order: string[] = [];
+    const played = Array.from({ length: 25 }, (_unused, index) =>
+      session(index + 1, index + 1),
+    );
+    const server = await laptopInStep((saved) => {
+      order.push("load");
+      loadSavedDataWhileRunning(saved);
+    }, played);
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "backup_local_data") {
+        order.push("backup");
+        return "C:\\backups\\before-deletes.json";
+      }
+      return command === "account_token_load" ? "token-of-LAPTOP" : null;
+    });
+    // On the desktop a game is removed with its history.
+    await server.api("DESKTOP").push(
+      played.slice(0, 20).map((removed) => ({
+        kind: "session",
+        key: String(removed.id),
+        baseVersion: server.records.get(`session ${removed.id}`)!.version,
+        deleted: true as const,
+      })),
+    );
+
+    // The backup file of the laptop's sign-in is not this one.
+    invokeMock.mockClear();
+
+    await syncNow();
+
+    expect(order).toEqual(["backup", "load"]);
+    expect(invoked("backup_local_data")).toHaveLength(1);
+    // The file holds the sessions as they were before.
+    const [, written] = invoked("backup_local_data")[0] as [
+      string,
+      { contents: string },
+    ];
+    expect(JSON.parse(written.contents).data.sessions).toHaveLength(25);
+    expect(useAppStore.getState().recentSessions).toHaveLength(5);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
   });
 });
 

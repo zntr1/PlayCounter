@@ -7,6 +7,7 @@ import type {
   AccountRecord,
   ContributionsResponse,
   ProfileBadgeId,
+  Session,
 } from "@playcounter/shared";
 import { createBackupContents } from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
@@ -129,8 +130,15 @@ function onFocus() {
   void syncNow();
 }
 
-function onSaved(payload: PersistedPayload) {
+function onSaved(payload: PersistedPayload, moved: Session[]) {
   latest = payload as unknown as Saved;
+  if (moved.length > 0) {
+    // Storage was full and the save put these sessions into the totals.
+    // Told at once, ahead of the run below: they are no deletes.
+    void sync
+      ?.movedToTotals(moved.map((session) => session.id))
+      .catch(() => {});
+  }
   saveTimer ??= setTimeout(() => {
     saveTimer = undefined;
     void runSync({});
@@ -345,7 +353,14 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
         takeOutNotes: notesToTakeOut,
         // What other PCs changed goes into the app as it runs.
         ...(appHooks
-          ? { app: { ...appHooks, saved: currentSaved, foundHere } }
+          ? {
+              app: {
+                ...appHooks,
+                saved: currentSaved,
+                foundHere,
+                backUp: backUpThisPc,
+              },
+            }
           : {}),
       },
     ));
@@ -449,8 +464,10 @@ export async function startAccount(app: AccountAppHooks | null = null) {
 }
 
 /** As a backup import does: what this PC has goes into a backup file
- *  before the account's library replaces it. Null when it has nothing. */
-async function backUpThisPc() {
+ *  before the account's library replaces it, before many sessions deleted
+ *  on another PC go here too, and before a signed-in PC is reset. Null when
+ *  it has nothing. */
+export async function backUpThisPc() {
   if (localStorage.getItem(STORAGE_KEY) === null) return null;
   return invoke<string>("backup_local_data", {
     contents: createBackupContents(),

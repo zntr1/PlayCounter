@@ -94,6 +94,10 @@ export type RunningApp = {
   load: (saved: Record<string, unknown>) => void;
   /** Whether a file was already found on this PC (records.ts). */
   foundHere?: (exeName: string) => boolean;
+  /** Writes this PC's saved data into a backup file. Called before many
+   *  sessions that were deleted elsewhere go here too; when it throws,
+   *  nothing is taken. */
+  backUp?: () => Promise<unknown>;
 };
 
 /** What the player is asked before a sign-in changes anything. */
@@ -145,6 +149,9 @@ const kindsNotHeld = (holds: AccountHolds) =>
 const sameChoice = (left: AccountHolds, right: AccountHolds) =>
   left.notes === right.notes && left.softwareTime === right.softwareTime;
 const TICKING_PAUSE_MS = 5 * 60_000;
+/** This many sessions deleted elsewhere, or more, and the PC writes a
+ *  backup file before it takes them (docs/account-merge-plan.md, B2). */
+const MANY_SESSIONS = 20;
 /** Send, take what changed elsewhere, send what this PC kept of its own in
  *  a record both changed. More than that waits for the next run. */
 const ROUNDS = 3;
@@ -208,6 +215,13 @@ export function createAccountSync(deps: {
   let lastTickingAt = -Infinity;
   /** One run at a time. */
   let turn: Promise<unknown> = Promise.resolve();
+  /** The next plan is the first since PlayCounter loaded its data: what is
+   *  missing then was lost, not removed by the player (changes.ts). */
+  let afterStart = true;
+  /** That plan found a kind of data gone. Nothing is sent, on this run or a
+   *  later one, until this PC takes the account's library or starts again:
+   *  a later plan could not tell the loss from the player's doing. */
+  let dataMissing = false;
 
   const note = (id: string, value: Confirmed) => {
     confirmed.set(id, value);
@@ -289,6 +303,22 @@ export function createAccountSync(deps: {
     incoming: Map<string, AccountRecord>,
     kinds: Set<string>,
   ) {
+    // Many sessions go at once: this PC's data goes into a backup file
+    // first. Before anything else, so nothing is taken without the file.
+    let leaving = 0;
+    for (const [id, record] of incoming) {
+      const known = confirmed.get(id);
+      if (record.kind === "session" && record.deleted && known?.here) {
+        leaving += 1;
+      }
+    }
+    if (leaving >= MANY_SESSIONS && app.backUp) {
+      try {
+        await app.backUp();
+      } catch {
+        return false;
+      }
+    }
     // Records this PC marked and the account did not send again: an app
     // this PC stopped ignoring, say. The account's content is remembered.
     const marked: string[] = [];
@@ -428,6 +458,13 @@ export function createAccountSync(deps: {
     },
   ): Promise<RunResult> {
     if (!loaded) await load();
+    if (dataMissing) {
+      return {
+        sent: 0,
+        status: { state: "stopped", reason: "data-missing" },
+        taken: [],
+      };
+    }
     const app = options.app;
     let sent = 0;
     const kinds = new Set<string>();
@@ -452,15 +489,19 @@ export function createAccountSync(deps: {
         folded: confirmed.size === 0,
         holds,
       });
+      const firstSinceStart = afterStart;
+      afterStart = false;
       const plan = planChanges({
         local: records,
         heldBack,
         confirmed,
         sessionLimit,
         notHeld: kindsNotHeld(holds),
+        afterStart: firstSinceStart,
       });
       settleAll(plan.settle);
       if (plan.suspicious) {
+        if (firstSinceStart) dataMissing = true;
         await persist();
         return {
           sent,
@@ -663,6 +704,9 @@ export function createAccountSync(deps: {
     // Only now: a no above leaves what this PC knew as it was.
     await deps.store.clear();
     await load();
+    // The library this PC loads next is the account's: compared afresh.
+    afterStart = true;
+    dataMissing = false;
     for (const [id, record] of newest) {
       if (!record.deleted && isKnownRecord(record.kind, record.key)) {
         unsavedContents.set(id, record.content);
@@ -699,6 +743,23 @@ export function createAccountSync(deps: {
         takeOutNotes?: boolean;
       } = {},
     ) => inTurn(() => runOnce(saved, options)),
+
+    /**
+     * The save took these sessions out of this PC's list and put them into
+     * its totals, because storage was full (persistence.ts). They are still
+     * sessions in the account, like the ones that left the list of 2,500:
+     * this PC no longer holds them, and never deletes them.
+     */
+    movedToTotals: (sessionIds: readonly number[]) =>
+      inTurn(async () => {
+        if (!loaded) await load();
+        for (const sessionId of sessionIds) {
+          const id = recordId("session", String(sessionId));
+          const known = confirmed.get(id);
+          if (known?.here && !known.gone) note(id, { ...known, here: false });
+        }
+        await persist();
+      }),
 
     /** Runs `task` while no sync runs, and no sync starts meanwhile: for a
      *  change to the account a sync's answer must not cross. */
@@ -766,6 +827,8 @@ export function createAccountSync(deps: {
       inTurn(async () => {
         await deps.store.clear();
         await load();
+        afterStart = true;
+        dataMissing = false;
       }),
   };
 }

@@ -114,6 +114,38 @@ describe("telling the account sync what was saved", () => {
     expect(setItem).toHaveBeenCalledTimes(1);
   });
 
+  // docs/account-merge-plan.md, B1: "the save says which sessions it moved".
+  it("names the sessions it moved into the totals because storage was full", () => {
+    let writes = 0;
+    storage(() => {
+      writes += 1;
+      if (writes === 1) throw new DOMException("full", "QuotaExceededError");
+    });
+    const heard: { sessions: Session[]; moved: Session[] }[] = [];
+    listenToSaves((payload, moved) => {
+      heard.push({ sessions: payload.sessions, moved });
+    });
+    const played = Array.from({ length: 20 }, (_unused, index) =>
+      session(index),
+    );
+
+    expect(persistAppState(state(played)).status).toBe("trimmed");
+    expect(heard).toHaveLength(1);
+    // The oldest tenth: sessions 0 and 1.
+    expect(heard[0].moved.map((moved) => moved.id).sort()).toEqual([0, 1]);
+    expect(heard[0].sessions).toHaveLength(18);
+  });
+
+  it("names none for a save that moved nothing", () => {
+    storage();
+    const moved: Session[][] = [];
+    listenToSaves((_payload, sessions) => {
+      moved.push(sessions);
+    });
+    persistAppState(state([session(1)]));
+    expect(moved).toEqual([[]]);
+  });
+
   it("stops telling once the listener is taken away, as after a sign-out", () => {
     storage();
     const listener = vi.fn();

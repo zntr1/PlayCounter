@@ -450,6 +450,172 @@ describe("when this PC's data is gone", () => {
     });
     expect(pushes(server)).toEqual([]);
   });
+
+  // docs/account-merge-plan.md, B2: one PC's loss does not empty the
+  // account, also when only one kind of its data is gone.
+  describe("after a start, with only its sessions gone", () => {
+    const library = () => {
+      const sessions = Array.from({ length: 40 }, (_unused, index) =>
+        session(index + 1, new Date(Date.UTC(2026, 9, 1, index)).toISOString()),
+      );
+      const libraryImports = Array.from({ length: 60 }, (_unused, index) => ({
+        provider: "steam",
+        externalId: String(1000 + index),
+        name: `Game ${index}`,
+      }));
+      return desktopSave({ sessions, libraryImports });
+    };
+
+    it("deletes nothing in the account, on this run or a later one", async () => {
+      const server = fakeAccountServer();
+      const desktop = pc(server, "DESKTOP");
+      const save = library();
+      await desktop.sync.join(save);
+      server.requests.length = 0;
+
+      await desktop.restart();
+      const lost = { ...save, sessions: [] };
+      expect(await desktop.sync.run(lost, { pull: true })).toEqual({
+        sent: 0,
+        status: { state: "stopped", reason: "data-missing" },
+        taken: [],
+      });
+      // The app saves again a moment later: still nothing goes out.
+      expect(
+        await desktop.sync.run({
+          ...lost,
+          personalShelves: [{ id: "s2", name: "Backlog" }],
+        }),
+      ).toMatchObject({
+        sent: 0,
+        status: { state: "stopped", reason: "data-missing" },
+      });
+      expect(pushes(server)).toEqual([]);
+      expect(server.content("session", "1")).toBeDefined();
+    });
+
+    it("leaves the other PC's sessions where they are", async () => {
+      const server = fakeAccountServer();
+      const desktop = pc(server, "DESKTOP");
+      const save = library();
+      await desktop.sync.join(save);
+      const laptop = pc(server, "LAPTOP");
+      const joined = await laptop.sync.join({ installUuid: LAPTOP });
+      if (joined.kind !== "take") throw new Error("expected to take");
+      await laptop.sync.run(joined.saved);
+
+      await laptop.restart();
+      await laptop.sync.run({ ...joined.saved, sessions: [] }, { pull: true });
+
+      expect(
+        [...server.records.values()].filter(
+          (record) => record.kind === "session" && !record.deleted,
+        ),
+      ).toHaveLength(40);
+    });
+
+    it("can still take the account's library, which brings the sessions back", async () => {
+      const server = fakeAccountServer();
+      const desktop = pc(server, "DESKTOP");
+      const save = library();
+      await desktop.sync.join(save);
+      await desktop.restart();
+      const lost = { ...save, sessions: [] };
+      await desktop.sync.run(lost, { pull: true });
+
+      const taken = await desktop.sync.join(lost);
+      if (taken.kind !== "take") throw new Error("expected to take");
+      expect(taken.saved.sessions).toHaveLength(40);
+    });
+  });
+
+  it("sends a whole kind the player removes while PlayCounter runs: forgetting the one launcher", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const libraryImports = Array.from({ length: 60 }, (_unused, index) => ({
+      provider: "steam",
+      externalId: String(1000 + index),
+      name: `Game ${index}`,
+    }));
+    const save = desktopSave({ libraryImports });
+    await desktop.sync.join(save);
+    // A start with everything in place, then the player forgets Steam.
+    await desktop.restart();
+    expect((await desktop.sync.run(save, { pull: true })).sent).toBe(0);
+    server.requests.length = 0;
+
+    const result = await desktop.sync.run({ ...save, libraryImports: [] });
+    expect(result).toMatchObject({ sent: 60, status: { state: "synced" } });
+    expect(server.content("import", "steam:1000")).toBeUndefined();
+  });
+});
+
+// docs/account-merge-plan.md, B1: "A full storage is not a delete." The save
+// says which sessions it moved into the totals (persistence.ts), and the
+// sync treats them like sessions that left the list of 2,500.
+describe("storage ran full and the oldest sessions went into this PC's totals", () => {
+  const sessions = Array.from({ length: 100 }, (_unused, index) =>
+    session(index + 1, new Date(Date.UTC(2026, 9, 1, index)).toISOString()),
+  );
+  /** The save after the app moved the oldest tenth. */
+  const trimmed = () =>
+    desktopSave({
+      sessions: sessions.slice(10),
+      archivedSeconds: 10 * 1800,
+      archivedGameSeconds: { "igdb:119171": 10 * 1800 },
+    });
+  const live = (server: ReturnType<typeof fakeAccountServer>) =>
+    [...server.records.values()].filter(
+      (record) => record.kind === "session" && !record.deleted,
+    ).length;
+
+  async function desktopWithFullStorage() {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave({ sessions }));
+    await desktop.sync.movedToTotals(
+      sessions.slice(0, 10).map((moved) => moved.id),
+    );
+    server.requests.length = 0;
+    return { server, desktop };
+  }
+
+  it("keeps them as sessions in the account", async () => {
+    const { server, desktop } = await desktopWithFullStorage();
+
+    expect(await desktop.sync.run(trimmed())).toMatchObject({
+      sent: 0,
+      status: { state: "synced" },
+    });
+    expect(pushes(server)).toEqual([]);
+    expect(live(server)).toBe(100);
+  });
+
+  it("still knows it after PlayCounter was closed and opened again", async () => {
+    const { server, desktop } = await desktopWithFullStorage();
+    await desktop.restart();
+
+    expect(await desktop.sync.run(trimmed(), { pull: true })).toMatchObject({
+      sent: 0,
+      status: { state: "synced" },
+    });
+    expect(live(server)).toBe(100);
+  });
+
+  it("still deletes a session the player removes", async () => {
+    const { server, desktop } = await desktopWithFullStorage();
+    const save = trimmed();
+    await desktop.sync.run(save);
+
+    await desktop.sync.run({
+      ...save,
+      sessions: (save.sessions as { id: number }[]).filter(
+        (kept) => kept.id !== 50,
+      ),
+    });
+    expect(sentKeys(server)).toEqual(["session 50"]);
+    expect(live(server)).toBe(99);
+  });
 });
 
 describe("a new PC signs in and everything is there", () => {
@@ -777,6 +943,10 @@ describe("another PC's changes arrive while the app runs", () => {
       failing: false,
       /** Something the player does while the sync is asking the server. */
       meanwhile: null as null | (() => void),
+      /** Backup files written and loads, in the order they happened. */
+      events: [] as string[],
+      /** The backup file cannot be written. */
+      backUpFailing: false,
     };
     const runningApp = {
       ready: async () => {
@@ -787,7 +957,12 @@ describe("another PC's changes arrive while the app runs", () => {
       load: (next: Save) => {
         if (app.failing) throw new Error("could not load");
         app.loads += 1;
+        app.events.push("load");
         app.saved = next;
+      },
+      backUp: async () => {
+        if (app.backUpFailing) throw new Error("disk full");
+        app.events.push("backup");
       },
     };
     return Object.assign(machine, {
@@ -886,6 +1061,57 @@ describe("another PC's changes arrive while the app runs", () => {
       expect(laptop.app.saved.gameJournals).toEqual({
         "igdb:113112": { note: "Elysium is hard", tier: "S" },
       });
+    });
+  });
+
+  // docs/account-merge-plan.md, B2: "A PC writes a backup file before it
+  // takes 20 or more deleted sessions from the account."
+  describe("many sessions were deleted on another PC", () => {
+    const thirty = Array.from({ length: 30 }, (_unused, index) =>
+      session(index + 1, new Date(Date.UTC(2026, 9, 1, index)).toISOString()),
+    );
+    const sessionsOf = (save: Save) => save.sessions as unknown[];
+
+    /** The desktop's player removes `count` sessions while PlayCounter runs
+     *  there; the laptop has not heard of it yet. */
+    async function removedOnTheDesktop(count: number) {
+      const pcs = await desktopAndLaptop({ sessions: thirty });
+      pcs.desktop.change({ sessions: thirty.slice(count) });
+      expect(await pcs.desktop.syncNow()).toMatchObject({ sent: count });
+      pcs.laptop.app.events.length = 0;
+      return pcs;
+    }
+
+    it("writes a backup file before it takes 20 deleted sessions", async () => {
+      const { laptop } = await removedOnTheDesktop(20);
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.events).toEqual(["backup", "load"]);
+      expect(sessionsOf(laptop.app.saved)).toHaveLength(10);
+    });
+
+    it("writes none for 19", async () => {
+      const { laptop } = await removedOnTheDesktop(19);
+
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.events).toEqual(["load"]);
+      expect(sessionsOf(laptop.app.saved)).toHaveLength(11);
+    });
+
+    it("takes nothing while the backup file cannot be written, and takes it once it can", async () => {
+      const { laptop } = await removedOnTheDesktop(20);
+      laptop.app.backUpFailing = true;
+
+      expect(await laptop.syncNow()).toMatchObject({
+        status: { state: "behind", records: 20 },
+      });
+      expect(laptop.app.events).toEqual([]);
+      expect(sessionsOf(laptop.app.saved)).toHaveLength(30);
+
+      laptop.app.backUpFailing = false;
+      expect(await laptop.syncNow()).toMatchObject(synced);
+      expect(laptop.app.events).toEqual(["backup", "load"]);
+      expect(sessionsOf(laptop.app.saved)).toHaveLength(10);
     });
   });
 

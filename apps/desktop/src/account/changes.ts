@@ -54,8 +54,8 @@ export type Plan = {
   settle: Map<string, Confirmed>;
   /** Records that wait for the account's newer version. */
   behind: number;
-  /** Nearly everything would be deleted: this PC's data looks lost, and
-   *  nothing is sent. */
+  /** Nearly everything would be deleted, or after a start a kind of data is
+   *  gone: this PC's data looks lost, and nothing is sent. */
   suspicious: boolean;
 };
 
@@ -64,6 +64,9 @@ const WRITE_ONCE = new Set(["folded"]);
 /** More deletes than this in one go, making up nearly all of the account. */
 const MANY_DELETES = 20;
 const NEARLY_ALL = 0.9;
+/** After a start: more deletes than MANY_DELETES in one kind, making up at
+ *  least this share of the kind (docs/account-merge-plan.md, B2). */
+const HALF_OF_A_KIND = 0.5;
 
 export function planChanges(input: {
   local: ReadonlyMap<string, LocalRecord>;
@@ -76,6 +79,12 @@ export function planChanges(input: {
    *  deleted their records when the choice was made and takes none: this PC
    *  forgets what it knew of them and sends nothing. */
   notHeld?: ReadonlySet<string>;
+  /** The first plan after PlayCounter loaded its data. What is missing then
+   *  went while it loaded (a damaged list, a faulty release), not by the
+   *  player's hand: one kind of data that is gone stops the sync. While
+   *  PlayCounter runs the player may remove a whole kind, like forgetting
+   *  the one launcher, and that is sent. */
+  afterStart?: boolean;
 }): Plan {
   const { local, confirmed } = input;
   const changes: PlannedChange[] = [];
@@ -128,6 +137,8 @@ export function planChanges(input: {
 
   const deletes: PlannedChange[] = [];
   let held = 0;
+  const heldOfKind = new Map<string, number>();
+  const deletedOfKind = new Map<string, number>();
   for (const [id, known] of confirmed) {
     const space = id.indexOf(" ");
     const kind = id.slice(0, space);
@@ -147,6 +158,7 @@ export function planChanges(input: {
     }
     if (known.gone || !known.here) continue;
     if (kind !== "setting" && kind !== "value") held += 1;
+    heldOfKind.set(kind, (heldOfKind.get(kind) ?? 0) + 1);
     if (local.has(id)) continue;
     if (known.behind) {
       behind += 1;
@@ -178,9 +190,20 @@ export function planChanges(input: {
       hash: "",
       change: { kind, key, baseVersion: known.version, deleted: true },
     });
+    deletedOfKind.set(kind, (deletedOfKind.get(kind) ?? 0) + 1);
   }
 
-  if (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held) {
+  const lostAKind =
+    input.afterStart === true &&
+    [...deletedOfKind].some(
+      ([kind, count]) =>
+        count > MANY_DELETES &&
+        count >= HALF_OF_A_KIND * (heldOfKind.get(kind) ?? 0),
+    );
+  if (
+    lostAKind ||
+    (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held)
+  ) {
     return { changes: [], settle, behind, suspicious: true };
   }
   return {
