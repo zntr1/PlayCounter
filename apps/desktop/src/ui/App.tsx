@@ -33,6 +33,7 @@ import {
 import clsx from "clsx";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import {
   Component,
@@ -793,9 +794,11 @@ export function App() {
 
     async function runUpdateCheck() {
       let outcome: UpdateCheckOutcome = "failed";
+      let loud = false;
       try {
         const result = await checkForUpdate();
         outcome = result.status;
+        loud = result.status === "available" && result.loud;
         if (!cancelled && result.status === "available") {
           setStartupUpdate(result);
           useAppStore.getState().setAvailableUpdate(result);
@@ -809,6 +812,7 @@ export function App() {
         outcome,
         hadSuccessfulCheck,
         gameRunning: useAppStore.getState().activeSessions.length > 0,
+        loud,
       });
       if (outcome !== "failed") hadSuccessfulCheck = true;
       if (plan.reveal) {
@@ -834,6 +838,28 @@ export function App() {
     return () => {
       cancelled = true;
       window.clearTimeout(updateCheckTimer);
+    };
+  }, []);
+
+  // The tray entry of a quiet update leads to Settings → About, where the
+  // update waits; a loud one's card is on every page already.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen("playcounter:tray-update", () => {
+      const store = useAppStore.getState();
+      if (!store.availableUpdate || store.availableUpdate.loud) return;
+      store.setSettingsGroup("about");
+      store.setActiveView("settings");
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
     };
   }, []);
 
@@ -1372,7 +1398,7 @@ export function App() {
               runtimeError={runtimeError}
               runtimeErrorClosable={runtimeErrorClosable}
             />
-            {startupUpdate?.status === "available" ? (
+            {startupUpdate?.status === "available" && startupUpdate.loud ? (
               <UpdateNotice
                 version={startupUpdate.version}
                 installing={installingUpdate}

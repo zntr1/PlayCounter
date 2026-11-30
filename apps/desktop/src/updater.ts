@@ -2,6 +2,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { getT } from "./i18n";
 import { sanitizeTranslatedNotes, type TranslatedNotes } from "./releaseNotes";
+import { updateIsLoud } from "./updateNotice";
 
 const t = getT("shell");
 
@@ -10,6 +11,8 @@ export type UpdateCheckResult =
   | {
       status: "available";
       version: string;
+      /** A card on every page (docs/release-notes.md, "Loud or quiet"). */
+      loud: boolean;
       notes?: string;
       translatedNotes?: TranslatedNotes;
     };
@@ -33,6 +36,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
   return {
     status: "available",
     version: update.version,
+    loud: updateIsLoud(update.currentVersion, update.rawJson.announced_version),
     notes: update.body,
     // English stays in "notes", which older versions read; the other
     // languages ride along in a field the updater itself ignores.

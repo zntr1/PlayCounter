@@ -1,6 +1,7 @@
 [
   {
     "version": "1.7.3",
+    "announce": true,
     "headline": "A Covers view for My Games, screenshots in game details, and much more for your controller.",
     "highlights": [
       {

@@ -799,7 +799,7 @@ describe("About, Reset and the menu dots", () => {
 
   it("puts a dot on About and offers the install when an update is ready", async () => {
     useAppStore.setState({
-      availableUpdate: { status: "available", version: "1.6.1" },
+      availableUpdate: { status: "available", version: "1.6.1", loud: true },
     });
     await renderSettings();
     expect(

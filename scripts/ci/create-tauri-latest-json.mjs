@@ -54,9 +54,9 @@ if (macOsArm64Artifact) {
 }
 
 // A test build (1.7.4-test.5) carries the notes of the release it leads to.
-const releaseNotes = await readReleaseNotes(
-  version.replace(/-test\.\d+$/, ""),
-);
+const releaseVersion = version.replace(/-test\.\d+$/, "");
+const releaseNotes = await readReleaseNotes(releaseVersion);
+const announcedVersion = await readAnnouncedVersion(releaseVersion);
 const manifest = {
   version,
   // Every app version reads the English "notes"; versions with languages
@@ -64,6 +64,16 @@ const manifest = {
   notes: releaseNotes.notes,
   ...(releaseNotes.translations
     ? { notes_translations: releaseNotes.translations }
+    : {}),
+  // docs/release-notes.md, "Loud or quiet": the newest loud release up to
+  // this one. The app shows its card while the installed version is older,
+  // so a quiet release doesn't hide a loud one the player skipped. A test
+  // build of a loud release names itself, the number test apps compare.
+  ...(announcedVersion
+    ? {
+        announced_version:
+          announcedVersion === releaseVersion ? version : announcedVersion,
+      }
     : {}),
   pub_date: new Date().toISOString(),
   platforms,
@@ -106,6 +116,43 @@ async function readReleaseNotes(releaseVersion) {
   } catch {
     return { notes: "" };
   }
+}
+
+async function readAnnouncedVersion(releaseVersion) {
+  let catalog;
+  try {
+    catalog = JSON.parse(await readFile(releaseNotesPath, "utf8"));
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(catalog)) return undefined;
+  const release = versionNumbers(releaseVersion);
+  if (!release) return undefined;
+  let newest;
+  for (const entry of catalog) {
+    if (!entry || typeof entry !== "object" || entry.announce !== true) {
+      continue;
+    }
+    const numbers = versionNumbers(entry.version);
+    if (!numbers || compareNumbers(numbers, release) > 0) continue;
+    if (!newest || compareNumbers(numbers, newest.numbers) > 0) {
+      newest = { version: entry.version, numbers };
+    }
+  }
+  return newest?.version;
+}
+
+function versionNumbers(version) {
+  const match =
+    typeof version === "string" ? /^(\d+)\.(\d+)\.(\d+)$/.exec(version) : null;
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function compareNumbers(left, right) {
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index];
+  }
+  return 0;
 }
 
 function formatReleaseNotes(text) {
