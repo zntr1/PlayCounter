@@ -387,6 +387,26 @@ let persistenceSuspended = false;
 // for this run, while a backup can still be restored over it.
 let loadFailed = false;
 
+/* The account sync (account/sync.ts) is told what was saved, after it was
+   saved. Without an account there is no listener, and a save does what it
+   always did. */
+let savedListener: ((payload: PersistedPayload) => void) | null = null;
+
+export function listenToSaves(
+  listener: ((payload: PersistedPayload) => void) | null,
+) {
+  savedListener = listener;
+}
+
+function tellSaved(payload: PersistedPayload) {
+  if (!savedListener) return;
+  try {
+    savedListener(payload);
+  } catch {
+    // Whatever the listener does, the save itself has succeeded.
+  }
+}
+
 export function suspendPersistenceForReset() {
   persistenceSuspended = true;
 }
@@ -592,6 +612,7 @@ export function persistAppState(state: PersistableAppState): PersistResult {
   const payload = buildPersistedPayload(state, cache.sessions);
   try {
     writePayload(storage, cache, payload);
+    tellSaved(payload);
     return { status: "saved", ...projection(payload) };
   } catch (error) {
     if (!isQuotaExceeded(error)) {
@@ -602,6 +623,7 @@ export function persistAppState(state: PersistableAppState): PersistResult {
     if (payload.notifications.length > 0) {
       try {
         writePayload(storage, cache, withoutNotifications);
+        tellSaved(withoutNotifications);
         return {
           status: "trimmed",
           removed: [],
@@ -634,6 +656,7 @@ export function persistAppState(state: PersistableAppState): PersistResult {
     };
     try {
       writePayload(storage, cache, trimmedPayload);
+      tellSaved(trimmedPayload);
       return {
         status: "trimmed",
         removed,

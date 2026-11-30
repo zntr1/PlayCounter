@@ -1,0 +1,294 @@
+import type {
+  AccountRecordChange,
+  AccountRecordPushResult,
+} from "@playcounter/shared";
+import { isKnownRecord } from "./records";
+
+/* Which records a PC has to send (docs/accounts-plan.md, "How the data
+   travels"): the ones that differ from what the account has, and nothing
+   else. Pure: no storage, no network.
+
+   When in doubt, a PC does not delete in the account. */
+
+/** A record as this PC holds it now. */
+export type LocalRecord = {
+  kind: string;
+  key: string;
+  /** Mark of the content (hash.ts). */
+  hash: string;
+  /** What would be sent. */
+  content: () => unknown;
+  /** A session's start, in milliseconds. */
+  at?: number;
+};
+
+/** What the account has of a record, as far as this PC knows. */
+export type Confirmed = {
+  version: number;
+  /** Mark of the content this PC had when the account took or gave it. */
+  hash: string;
+  /** False: the account has it and this PC does not hold it, on purpose (a
+   *  session folded into totals, an app ignored here). Never a delete. */
+  here: boolean;
+  /** Arrived when this PC took the account's data; its content is compared
+   *  with what the app made of it at the next plan. */
+  adopt?: true;
+  /** Deleted in the account. */
+  gone?: true;
+  /** The account has a newer version this PC has not taken yet. */
+  behind?: true;
+  /** A session's start, for the list of sessions a PC keeps. */
+  at?: number;
+};
+
+export type PlannedChange = {
+  id: string;
+  change: AccountRecordChange;
+  hash: string;
+  at?: number;
+};
+
+export type Plan = {
+  changes: PlannedChange[];
+  /** What this PC learned about the account's records without asking. */
+  settle: Map<string, Confirmed>;
+  /** Records that wait for the account's newer version. */
+  behind: number;
+  /** Nearly everything would be deleted: this PC's data looks lost, and
+   *  nothing is sent. */
+  suspicious: boolean;
+};
+
+/** Totals a PC folded before it joined: sent once (records.ts, "folded"). */
+const WRITE_ONCE = new Set(["folded"]);
+/** More deletes than this in one go, making up nearly all of the account. */
+const MANY_DELETES = 20;
+const NEARLY_ALL = 0.9;
+
+export function planChanges(input: {
+  local: ReadonlyMap<string, LocalRecord>;
+  /** Ids of records this PC has but keeps to itself. */
+  heldBack: ReadonlySet<string>;
+  confirmed: ReadonlyMap<string, Confirmed>;
+  /** How many sessions a PC keeps before it folds the oldest into totals. */
+  sessionLimit: number;
+  /** Kinds the account does not hold, by the player's choice. The server
+   *  deleted their records when the choice was made and takes none: this PC
+   *  forgets what it knew of them and sends nothing. */
+  notHeld?: ReadonlySet<string>;
+}): Plan {
+  const { local, confirmed } = input;
+  const changes: PlannedChange[] = [];
+  const settle = new Map<string, Confirmed>();
+  let behind = 0;
+
+  let sessions = 0;
+  let oldestSession = Infinity;
+  for (const record of local.values()) {
+    if (record.kind !== "session") continue;
+    sessions += 1;
+    if (record.at !== undefined)
+      oldestSession = Math.min(oldestSession, record.at);
+  }
+
+  for (const [id, record] of local) {
+    const known = confirmed.get(id);
+    if (known?.behind) {
+      behind += 1;
+      continue;
+    }
+    if (known?.adopt) {
+      // What the app made of the account's record is the account's record.
+      settle.set(id, without(known, "adopt", record));
+      continue;
+    }
+    if (known && !known.gone && known.hash === record.hash) {
+      if (!known.here) settle.set(id, { ...known, here: true });
+      continue;
+    }
+    if (known && !known.gone && !known.here) {
+      // This PC did not hold the record; the account's stays.
+      behind += 1;
+      settle.set(id, { ...known, behind: true });
+      continue;
+    }
+    if (known && WRITE_ONCE.has(record.kind)) continue;
+    changes.push({
+      id,
+      hash: record.hash,
+      ...(record.at === undefined ? {} : { at: record.at }),
+      change: {
+        kind: record.kind,
+        key: record.key,
+        baseVersion: known?.version ?? 0,
+        content: record.content(),
+      },
+    });
+  }
+
+  const deletes: PlannedChange[] = [];
+  let held = 0;
+  for (const [id, known] of confirmed) {
+    const space = id.indexOf(" ");
+    const kind = id.slice(0, space);
+    const key = id.slice(space + 1);
+    if (input.notHeld?.has(kind)) {
+      // The player's will, not a sign of lost data: not counted as "nearly
+      // everything is gone".
+      if (!known.gone || known.behind) {
+        settle.set(id, {
+          version: known.version,
+          hash: "",
+          here: false,
+          gone: true,
+        });
+      }
+      continue;
+    }
+    if (known.gone || !known.here) continue;
+    if (kind !== "setting" && kind !== "value") held += 1;
+    if (local.has(id)) continue;
+    if (known.behind) {
+      behind += 1;
+      continue;
+    }
+    if (known.adopt) {
+      // The app did not keep it. That is this PC's matter.
+      settle.set(id, { ...without(known, "adopt"), here: false });
+      continue;
+    }
+    if (input.heldBack.has(id)) {
+      settle.set(id, { ...known, here: false });
+      continue;
+    }
+    if (!isKnownRecord(kind, key) || WRITE_ONCE.has(kind)) continue;
+    if (
+      kind === "session" &&
+      sessions >= input.sessionLimit &&
+      known.at !== undefined &&
+      known.at <= oldestSession
+    ) {
+      // It left the list of sessions this PC keeps: folded into totals here,
+      // still a session in the account.
+      settle.set(id, { ...known, here: false });
+      continue;
+    }
+    deletes.push({
+      id,
+      hash: "",
+      change: { kind, key, baseVersion: known.version, deleted: true },
+    });
+  }
+
+  if (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held) {
+    return { changes: [], settle, behind, suspicious: true };
+  }
+  return {
+    changes: [...changes, ...deletes],
+    settle,
+    behind,
+    suspicious: false,
+  };
+}
+
+function without(
+  known: Confirmed,
+  flag: "adopt",
+  record?: LocalRecord,
+): Confirmed {
+  const { [flag]: _dropped, ...rest } = known;
+  return record
+    ? {
+        ...rest,
+        hash: record.hash,
+        here: true,
+        ...(record.at === undefined ? {} : { at: record.at }),
+      }
+    : rest;
+}
+
+/** Notes the server's answer to the changes that were sent. */
+export function applyResults(
+  confirmed: Map<string, Confirmed>,
+  sent: readonly PlannedChange[],
+  results: readonly AccountRecordPushResult[],
+) {
+  let accepted = 0;
+  let refused = 0;
+  sent.forEach((planned, index) => {
+    const result = results[index];
+    if (!result) return;
+    if ("conflict" in result) {
+      refused += 1;
+      const known = confirmed.get(planned.id);
+      // Kept as it was, marked: the account's newer record has to be taken
+      // before this PC sends this record again.
+      confirmed.set(planned.id, {
+        version: known?.version ?? 0,
+        hash: known?.hash ?? "",
+        here: known?.here ?? true,
+        ...(known?.at === undefined ? {} : { at: known.at }),
+        ...(known?.gone ? { gone: true as const } : {}),
+        behind: true,
+      });
+      return;
+    }
+    accepted += 1;
+    confirmed.set(
+      planned.id,
+      "deleted" in planned.change
+        ? { version: result.version, hash: "", here: false, gone: true }
+        : {
+            version: result.version,
+            hash: planned.hash,
+            here: true,
+            ...(planned.at === undefined ? {} : { at: planned.at }),
+          },
+    );
+  });
+  return { accepted, refused };
+}
+
+/**
+ * Where this PC is in the account's changes after a push. It moves on only
+ * when the accepted changes continue right where it was: then nobody else
+ * wrote in between, and there is nothing to ask for.
+ */
+export function nextCursor(
+  cursor: number,
+  results: readonly AccountRecordPushResult[],
+) {
+  let next = cursor;
+  for (const result of results) {
+    if ("conflict" in result) continue;
+    if (result.version !== next + 1) return cursor;
+    next = result.version;
+  }
+  return next;
+}
+
+/** Cuts changes into requests the server takes. A change larger than
+ *  `maxBytes` travels alone. */
+export function batches(
+  changes: readonly PlannedChange[],
+  limits: { maxChanges: number; maxBytes: number },
+) {
+  const parts: PlannedChange[][] = [];
+  let part: PlannedChange[] = [];
+  let size = 0;
+  for (const planned of changes) {
+    const bytes = JSON.stringify(planned.change).length;
+    if (
+      part.length > 0 &&
+      (part.length >= limits.maxChanges || size + bytes > limits.maxBytes)
+    ) {
+      parts.push(part);
+      part = [];
+      size = 0;
+    }
+    part.push(planned);
+    size += bytes;
+  }
+  if (part.length > 0) parts.push(part);
+  return parts;
+}

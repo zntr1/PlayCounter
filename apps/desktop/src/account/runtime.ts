@@ -1,0 +1,736 @@
+import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import type {
+  AccountCard,
+  AccountHolds,
+  AccountRecord,
+} from "@playcounter/shared";
+import { createBackupContents } from "../backup";
+import { readWatchFolders } from "../library/watchFolderState";
+import {
+  createPersistedPayload,
+  isPersistenceSuspended,
+  listenToSaves,
+  STORAGE_KEY,
+  writePersistedRecord,
+  type PersistedPayload,
+} from "../persistence";
+import { useAppStore } from "../store";
+import { appLanguage, getT } from "../i18n";
+import { AccountApiError } from "./api";
+import { accountServer, type AccountServer } from "./http";
+import { usePlayerCard } from "./playerCard";
+import { HOLDS_EVERYTHING, NEW_ACCOUNT_HOLDS, TOOL_TIME_KIND } from "./records";
+import {
+  endedSignIn,
+  setAccountSession,
+  setEndedSignIn,
+  useAccount,
+  type AccountSession,
+} from "./session";
+import {
+  softwareTimeElsewhere,
+  useSoftwareTimeElsewhere,
+} from "./softwareTime";
+import {
+  createAccountSync,
+  type AccountSync,
+  type JoinStep,
+  type RunningApp,
+  type SyncStatus,
+} from "./sync";
+import { indexedDbSyncState, type SyncStateStore } from "./syncState";
+
+/* The account in the running app: starts the sync when this PC is signed
+   in, runs it after a save, on focus and every few minutes, and holds the
+   steps of signing in and out. Without a sign-in nothing here runs.
+
+   Does not import the tracker: the tracker starts this, and tells it how
+   the app loads saved data while it runs (AccountAppHooks). */
+
+const t = getT("accounts");
+
+/** After a save, the sync waits this long for more saves. */
+const SAVE_PAUSE_MS = 2_000;
+/** Also without a save, to hear of other PCs' changes. */
+const TICK_MS = 5 * 60_000;
+/** Coming back to the window asks at most this often. */
+const FOCUS_PAUSE_MS = 60_000;
+/** The card's numbers follow a change this long after it. */
+const CARD_PAUSE_MS = 5_000;
+/** After a reload: open the Account page (the account just replaced this
+ *  PC's data). */
+const SHOW_AFTER_RELOAD = "playcounter:account:show";
+
+type Saved = Record<string, unknown>;
+
+/** The tracker's part in taking another PC's changes: when the app can be
+ *  given saved data, and how it loads it. */
+export type AccountAppHooks = Pick<RunningApp, "ready" | "load">;
+
+let appHooks: AccountAppHooks | null = null;
+let token: string | null = null;
+let appVersion = "0.0.0";
+let sync: AccountSync | null = null;
+let latest: Saved | null = null;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let tick: ReturnType<typeof setInterval> | undefined;
+let lastFocusRun = 0;
+/** What the account holds, as the server last said. Null: the player has
+ *  not chosen. Kept with the session. */
+let heldByAccount: AccountHolds | null = null;
+/** Notes went out of the account, and this PC has not yet taken them out of
+ *  the records it does not hold itself. Kept with the session, so a closed
+ *  app goes on with it. */
+let notesToTakeOut = false;
+
+let server: AccountServer = accountServer({
+  endpoint: () => useAppStore.getState().settings.apiEndpoint,
+  token: () => token,
+  appVersion: () => appVersion,
+});
+let stateStore: () => SyncStateStore = indexedDbSyncState;
+
+/** For tests: another server, another place for what this PC knows, and
+ *  no running app from a test before. */
+export function configureAccountRuntime(options: {
+  server?: AccountServer;
+  stateStore?: () => SyncStateStore;
+  app?: AccountAppHooks | null;
+}) {
+  if (options.server) server = options.server;
+  if (options.stateStore) stateStore = options.stateStore;
+  if (options.app !== undefined) appHooks = options.app;
+}
+
+const currentSaved = () =>
+  createPersistedPayload(useAppStore.getState()) as unknown as Saved;
+/** Whether a watched folder already found this file on this PC. */
+const foundHere = (exeName: string) =>
+  Boolean(readWatchFolders().pending[exeName]);
+
+function onFocus() {
+  if (Date.now() - lastFocusRun < FOCUS_PAUSE_MS) return;
+  lastFocusRun = Date.now();
+  void syncNow();
+}
+
+function onSaved(payload: PersistedPayload) {
+  latest = payload as unknown as Saved;
+  saveTimer ??= setTimeout(() => {
+    saveTimer = undefined;
+    void runSync({});
+  }, SAVE_PAUSE_MS);
+}
+
+/**
+ * The numbers of the player's card as this PC's library shows them: every
+ * game, with tracked and imported playtime, the way My Games counts. Null
+ * until the library's list is built (playerCard.ts).
+ */
+function cardHere(): AccountCard | null {
+  const card = usePlayerCard.getState().card;
+  if (!card) return null;
+  return {
+    games: card.games,
+    playtimeSeconds: Math.round(card.playtimeSeconds),
+    sessions: useAppStore.getState().recentSessions.length,
+  };
+}
+
+/** The question before a sign-in changes anything, with the numbers of the
+ *  player's card for both sides where they are known. */
+export type JoinQuestionData = JoinStep & {
+  cards: { account: AccountCard | null; here: AccountCard | null };
+  /** What the account holds. "move": a new account, this is what it is set
+   *  to until the player says otherwise. "replace": what its player chose. */
+  holds: AccountHolds;
+};
+
+/** Yes or no. For a new account a yes can say what it holds; a plain yes
+ *  takes what the question showed. */
+export type JoinAnswer = boolean | { holds: AccountHolds };
+
+/**
+ * What the account holds beyond its core. Everything while the player has
+ * not chosen: an account from before there was a choice.
+ */
+export function accountHolds(): AccountHolds {
+  return heldByAccount ?? HOLDS_EVERYTHING;
+}
+
+const sameHolds = (left: AccountHolds | null, right: AccountHolds | null) =>
+  left === right ||
+  (left !== null &&
+    right !== null &&
+    left.notes === right.notes &&
+    left.softwareTime === right.softwareTime);
+
+/** `session` with what this PC knows of the account's choice. */
+function withHolds(session: AccountSession): AccountSession {
+  const { notesToTakeOut: _before, ...rest } = session;
+  return {
+    ...rest,
+    holds: heldByAccount,
+    ...(notesToTakeOut ? { notesToTakeOut: true as const } : {}),
+  };
+}
+
+/** Keeps the choice with the session, for the next start and the UI. */
+function rememberHolds() {
+  const session = useAccount.getState().session;
+  if (
+    !session ||
+    (sameHolds(session.holds ?? null, heldByAccount) &&
+      (session.notesToTakeOut === true) === notesToTakeOut)
+  ) {
+    return;
+  }
+  setAccountSession(withHolds(session));
+}
+
+/** The server said what the account holds: with a sign-in, a change made
+ *  here, or an answer of a sync (another PC changed it). */
+function hearHolds(next: AccountHolds | null) {
+  const before = accountHolds();
+  heldByAccount = next;
+  const held = accountHolds();
+  if (!held.notes && before.notes) notesToTakeOut = true;
+  if (held.notes) notesToTakeOut = false;
+  rememberHolds();
+  if (before.softwareTime && !held.softwareTime) {
+    // As without an account: this PC's count alone.
+    useSoftwareTimeElsewhere.setState({ byExe: new Map() });
+  }
+}
+
+function forgetHolds() {
+  heldByAccount = null;
+  notesToTakeOut = false;
+}
+
+const newSync = () =>
+  createAccountSync({
+    api: server,
+    store: stateStore(),
+    holds: accountHolds,
+    onHolds: hearHolds,
+  });
+
+let sentCard: string | null = null;
+let cardTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Tells the account the card's numbers when they changed. A PC that signs
+ *  in later sees them before it takes the library. */
+function sendCardSoon() {
+  if (!sync || cardTimer) return;
+  cardTimer = setTimeout(async () => {
+    cardTimer = undefined;
+    const card = cardHere();
+    const text = JSON.stringify(card);
+    if (!card || !sync || !token || text === sentCard) return;
+    try {
+      await server.updateCard(card);
+      sentCard = text;
+    } catch {
+      // Sent with the next change.
+    }
+  }, CARD_PAUSE_MS);
+}
+// Without a sign-in this does nothing.
+usePlayerCard.subscribe(sendCardSoon);
+
+function listen() {
+  sendCardSoon();
+  listenToSaves(onSaved);
+  window.addEventListener("focus", onFocus);
+  tick ??= setInterval(() => void runSync({}), TICK_MS);
+}
+
+function stopListening() {
+  listenToSaves(null);
+  window.removeEventListener("focus", onFocus);
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  clearInterval(tick);
+  tick = undefined;
+  latest = null;
+  clearTimeout(cardTimer);
+  cardTimer = undefined;
+  sentCard = null;
+}
+
+/** Reads what the other PCs counted of software time from what this PC
+ *  knows of the account, for the Software page. */
+async function showSoftwareTimeElsewhere() {
+  const running = sync;
+  if (!running) return;
+  if (!accountHolds().softwareTime) {
+    useSoftwareTimeElsewhere.setState({ byExe: new Map() });
+    return;
+  }
+  try {
+    const contents = await running.accountContents(TOOL_TIME_KIND);
+    if (sync !== running) return;
+    useSoftwareTimeElsewhere.setState({
+      byExe: softwareTimeElsewhere(
+        contents,
+        useAppStore.getState().installUuid,
+      ),
+    });
+  } catch {
+    // The page shows what it knew.
+  }
+}
+
+/**
+ * Ends the sign-in on this PC. The saved data stays as it is.
+ *
+ * `keepAccount`: the server ended it, not the player (it ran out, or
+ * another PC removed this one). What the PC knows of the account stays, so
+ * that signing in to it again goes on where the PC stopped: what it tracks
+ * until then is sent, nothing is replaced.
+ */
+async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
+  const session = useAccount.getState().session;
+  stopListening();
+  useSoftwareTimeElsewhere.setState({ byExe: new Map() });
+  const ending = sync;
+  sync = null;
+  token = null;
+  forgetHolds();
+  setAccountSession(null);
+  if (options.keepAccount && session) {
+    setEndedSignIn({ accountId: session.accountId, email: session.email });
+  } else {
+    setEndedSignIn(null);
+    await ending?.forget().catch(() => {});
+  }
+  await invoke("account_token_clear").catch(() => {});
+}
+
+async function runSync(options: { pull?: boolean }, saved?: Saved) {
+  const running = sync;
+  // A reset or a failed load: what the app holds is not what was saved.
+  if (!running || isPersistenceSuspended()) return null;
+  useAccount.setState({ syncing: true });
+  let status: SyncStatus;
+  let taken: string[] = [];
+  let notesTakenOut: true | undefined;
+  try {
+    ({ status, taken, notesTakenOut } = await running.run(
+      saved ?? latest ?? currentSaved(),
+      {
+        ...options,
+        takeOutNotes: notesToTakeOut,
+        // What other PCs changed goes into the app as it runs.
+        ...(appHooks
+          ? { app: { ...appHooks, saved: currentSaved, foundHere } }
+          : {}),
+      },
+    ));
+  } catch {
+    // What this PC knows of the account could not be read or written.
+    status = { state: "offline" };
+  }
+  if (sync !== running) return null;
+  if (notesTakenOut) {
+    notesToTakeOut = false;
+    rememberHolds();
+  }
+  useAccount.setState({ status, syncing: false });
+  if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
+  if (status.state === "signed-out") {
+    await endLocalSignIn({ keepAccount: true });
+    useAppStore.getState().addToast({
+      tone: "info",
+      title: t("This PC was signed out of your account"),
+      detail: t("Your library stays on this PC. Sign in again to sync it."),
+    });
+  }
+  return status;
+}
+
+/** "Sync now", and coming back to the window: send, and ask for changes. */
+export function syncNow() {
+  return runSync({ pull: true });
+}
+
+/** Reads the account from the server: its name and its PCs. */
+export async function refreshAccount() {
+  const session = useAccount.getState().session;
+  if (!session || !token) return;
+  try {
+    const account = await server.account();
+    if (useAccount.getState().session?.accountId !== account.account.id) return;
+    setAccountSession({
+      ...session,
+      email: account.account.email,
+      displayName: account.account.displayName,
+      since: account.account.since,
+      deviceName: account.device.name,
+    });
+    useAccount.setState({ devices: account.devices });
+    if (account.account.card) sentCard ??= JSON.stringify(account.account.card);
+    sendCardSoon();
+  } catch {
+    // The page shows what it knew; the sync reports a lost sign-in itself.
+  }
+}
+
+/**
+ * Called once the saved data is loaded. Does nothing, and costs nothing,
+ * on a PC without an account. `app`: how the app takes what other PCs
+ * changed; without it such records are only marked as behind.
+ */
+export async function startAccount(app: AccountAppHooks | null = null) {
+  appHooks = app;
+  const session = useAccount.getState().session;
+  if (!session || sync) return;
+  // What the app made of the saved data, before anything changes it: a PC
+  // that just took the account's data compares exactly this with it.
+  const loaded = currentSaved();
+  try {
+    if (sessionStorage.getItem(SHOW_AFTER_RELOAD)) {
+      sessionStorage.removeItem(SHOW_AFTER_RELOAD);
+      useAppStore.getState().setActiveView("profile");
+    }
+  } catch {
+    // Without session storage the app opens on its usual page.
+  }
+  appVersion = await getVersion().catch(() => appVersion);
+  token = await invoke<string | null>("account_token_load").catch(() => null);
+  if (!token) {
+    // Signed in, but the sign-in is not on this PC (any more). What the PC
+    // knows of the account stays for the next sign-in.
+    setEndedSignIn({ accountId: session.accountId, email: session.email });
+    setAccountSession(null);
+    return;
+  }
+  heldByAccount = session.holds ?? null;
+  notesToTakeOut = session.notesToTakeOut === true;
+  sync = newSync();
+  listen();
+  await runSync({ pull: true }, loaded);
+  // Also without news: what it knew before this start.
+  await showSoftwareTimeElsewhere();
+  void refreshAccount();
+}
+
+/** As a backup import does: what this PC has goes into a backup file
+ *  before the account's library replaces it. Null when it has nothing. */
+async function backUpThisPc() {
+  if (localStorage.getItem(STORAGE_KEY) === null) return null;
+  return invoke<string>("backup_local_data", {
+    contents: createBackupContents(),
+  });
+}
+
+/** Saves what this PC took from the account and starts the app from it. */
+function loadTaken(saved: Saved) {
+  try {
+    sessionStorage.setItem(SHOW_AFTER_RELOAD, "1");
+  } catch {
+    // The app then opens on its usual page.
+  }
+  // Written and loaded in one go, so no save of the old data gets between.
+  writePersistedRecord(saved);
+  window.location.reload();
+}
+
+/**
+ * For a signed-in PC that fell behind, or whose data is gone: the
+ * account's library replaces what is on this PC, after `confirm` and a
+ * backup file. A no changes nothing.
+ */
+export async function takeAccountLibrary(
+  confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+): Promise<"reloading" | "cancelled" | "failed"> {
+  const running = sync;
+  if (!running || !token) return "failed";
+  let joined;
+  try {
+    const account = (await server.account()).account;
+    joined = await running.join(currentSaved(), {
+      foundHere,
+      // An account that turned out empty has nothing to take.
+      confirm: async (step) =>
+        step.kind === "replace"
+          ? Boolean(
+              await confirm({
+                ...step,
+                cards: { account: account.card, here: cardHere() },
+                holds: account.holds ?? HOLDS_EVERYTHING,
+              }),
+            )
+          : false,
+    });
+  } catch {
+    return "failed";
+  }
+  if (joined.kind === "cancelled") return "cancelled";
+  if (joined.kind !== "take") return "failed";
+  stopListening();
+  try {
+    await backUpThisPc();
+  } catch {
+    // Without the backup nothing is replaced. What this PC knew of the
+    // account is gone with the take, so it starts over at the next start.
+    await running.forget().catch(() => {});
+    return "failed";
+  }
+  loadTaken(joined.saved);
+  return "reloading";
+}
+
+/** Has a 6-digit code sent to the address, in a mail in the language
+ *  PlayCounter runs in. Throws AccountApiError. */
+export function requestSignInCode(email: string) {
+  return server.startSignIn(email, appLanguage());
+}
+
+export type SignInOutcome =
+  /** Signed in; this PC's library is in the account (or on its way). */
+  | { kind: "signed-in"; status: SyncStatus }
+  /** Signed in; the account's library replaces this PC's and the app
+   *  reloads. `backupPath`: where this PC's data was saved first. */
+  | { kind: "reloading"; backupPath: string | null }
+  /** The player said no when asked; this PC is signed out again. */
+  | { kind: "cancelled" }
+  | { kind: "wrong-code" }
+  | { kind: "failed"; status: SyncStatus };
+
+/**
+ * Signs this PC in with the code. `confirm` asks the player before the
+ * library moves into an empty account, or before an account's library
+ * replaces this PC's; a no signs the PC out again and changes nothing.
+ *
+ * With a new account the yes says what the account holds (JoinAnswer). The
+ * account is told before the library moves: nothing the player kept on the
+ * PC is sent, also not with the first upload.
+ */
+export async function signInWithCode(
+  email: string,
+  code: string,
+  confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+): Promise<SignInOutcome> {
+  appVersion = await getVersion().catch(() => appVersion);
+  const state = useAppStore.getState();
+  let signIn;
+  try {
+    signIn = await server.finishSignIn({
+      email,
+      code,
+      installUuid:
+        state.installUuid ??
+        (await invoke<string>("install_uuid", { existing: null })),
+      deviceName: await invoke<string>("account_device_name").catch(
+        () => "PC", // i18n-exempt: stands in for a computer name
+      ),
+    });
+  } catch (error) {
+    if (error instanceof AccountApiError && error.code === "wrong-code") {
+      return { kind: "wrong-code" };
+    }
+    return { kind: "failed", status: { state: "offline" } };
+  }
+  token = signIn.token;
+  forgetHolds();
+  hearHolds(signIn.account.holds);
+  const joining = newSync();
+  const session: AccountSession = {
+    accountId: signIn.account.id,
+    email: signIn.account.email,
+    displayName: signIn.account.displayName,
+    since: signIn.account.since,
+    deviceId: signIn.device.id,
+    deviceName: signIn.device.name,
+  };
+
+  const ended = endedSignIn();
+  if (ended) {
+    if (
+      ended.accountId === signIn.account.id &&
+      (await joining.knowsAccount().catch(() => false))
+    ) {
+      // The account the server signed this PC out of, and the PC still
+      // knows it: on where it stopped. What it tracked in between is sent,
+      // what the other PCs changed is taken. Nothing is asked or replaced.
+      await invoke("account_token_save", { token }).catch(() => {});
+      sync = joining;
+      setEndedSignIn(null);
+      setAccountSession(withHolds(session));
+      listen();
+      const status = (await runSync({ pull: true })) ?? {
+        state: "offline" as const,
+      };
+      await showSoftwareTimeElsewhere();
+      void refreshAccount();
+      return { kind: "signed-in", status };
+    }
+    // Another account, or nothing left of the old one: as any PC with data.
+    setEndedSignIn(null);
+    await joining.forget().catch(() => {});
+  }
+
+  const giveUp = async () => {
+    await server.signOut().catch(() => {});
+    token = null;
+    forgetHolds();
+    await joining.forget().catch(() => {});
+  };
+
+  let joined;
+  try {
+    joined = await joining.join(currentSaved(), {
+      foundHere,
+      confirm: async (step) => {
+        const cards = { account: signIn.account.card, here: cardHere() };
+        if (step.kind === "replace") {
+          return Boolean(
+            await confirm({ ...step, cards, holds: accountHolds() }),
+          );
+        }
+        const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
+        const answer = await confirm({ ...step, cards, holds: shown });
+        if (!answer) return false;
+        const chosen = answer === true ? shown : answer.holds;
+        if (!sameHolds(signIn.account.holds, chosen)) {
+          // Before the first upload. When the account cannot be told,
+          // nothing is sent: this throws and the sign-in is given up.
+          hearHolds((await server.updateHolds(chosen)).holds);
+        }
+        return true;
+      },
+      onProgress: (done, total) =>
+        useAccount.setState({ upload: { done, total } }),
+    });
+  } catch {
+    joined = { kind: "failed" as const, status: { state: "offline" as const } };
+  }
+  useAccount.setState({ upload: null });
+  if (joined.kind === "cancelled" || joined.kind === "failed") {
+    await giveUp();
+    return joined;
+  }
+
+  // The sign-in is kept only now: a no above leaves no trace on this PC.
+  await invoke("account_token_save", { token }).catch(() => {
+    // Not kept (other systems than Windows): signed in until the app closes.
+  });
+
+  if (joined.kind === "take") {
+    let backupPath: string | null;
+    try {
+      backupPath = await backUpThisPc();
+    } catch {
+      await giveUp();
+      await invoke("account_token_clear").catch(() => {});
+      return { kind: "failed", status: { state: "offline" } };
+    }
+    setAccountSession(withHolds(session));
+    loadTaken(joined.saved);
+    return { kind: "reloading", backupPath };
+  }
+
+  sync = joining;
+  setAccountSession(withHolds(session));
+  useAccount.setState({ status: joined.status });
+  listen();
+  void refreshAccount();
+  return { kind: "signed-in", status: joined.status };
+}
+
+/**
+ * Signs this PC out. Its saved data stays: PlayCounter works on without an
+ * account. ("Start fresh" is the caller's: Reset local data, after this.)
+ */
+export async function signOutOfAccount() {
+  if (token) await server.signOut().catch(() => {});
+  await endLocalSignIn();
+}
+
+/** Deletes the account with everything in it. This PC keeps its data. */
+export async function deleteAccount() {
+  await server.deleteAccount();
+  await endLocalSignIn();
+}
+
+/** Sets the name on the player's card; null takes it away. */
+export async function renameAccount(displayName: string | null) {
+  const profile = await server.rename(displayName);
+  const session = useAccount.getState().session;
+  if (session?.accountId === profile.id) {
+    setAccountSession({ ...session, displayName: profile.displayName });
+  }
+}
+
+/**
+ * Sets what the account holds, for every PC of it. This PC follows at once:
+ * what went out is taken out of the account, what came in is sent. The other
+ * PCs hear of it with their next sync. Throws AccountApiError; nothing
+ * changed then.
+ */
+export async function setAccountHolds(holds: AccountHolds) {
+  const running = sync;
+  if (!running || !token) return;
+  // Not while a sync runs: its answer would still say the old choice.
+  const profile = await running.whileIdle(() => server.updateHolds(holds));
+  if (sync !== running) return;
+  hearHolds(profile.holds);
+  await syncNow();
+  if (accountHolds().softwareTime) await showSoftwareTimeElsewhere();
+}
+
+/** Ends another PC's sign-in and takes it off the account's list. */
+export async function removeAccountPc(deviceId: string) {
+  await server.removeDevice(deviceId);
+  await refreshAccount();
+}
+
+/** Ends the sign-in of every other PC of the account. This PC stays signed
+ *  in; the others keep their library and sign in again with a new code. */
+export async function signOutOtherPcs() {
+  await server.signOutOthers();
+  await refreshAccount();
+}
+
+/**
+ * Saves everything the account holds as one file the player picks.
+ * False when the player closed the file dialog.
+ */
+export async function downloadAccountData() {
+  const records: AccountRecord[] = [];
+  let after = 0;
+  for (;;) {
+    const page = await server.pull(after);
+    records.push(...page.records.filter((record) => !record.deleted));
+    const last = page.records.at(-1);
+    if (last) after = last.version;
+    if (!page.hasMore || !last) break;
+  }
+  const path = await save({
+    defaultPath: `playcounter-account-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [{ name: "JSON", extensions: ["json"] }],
+  });
+  if (!path) return false;
+  await invoke("write_text_file", {
+    path,
+    contents: JSON.stringify(
+      {
+        format: "playcounter-account",
+        exportedAt: new Date().toISOString(),
+        email: useAccount.getState().session?.email ?? null,
+        records: records.map(({ kind, key, content }) => ({
+          kind,
+          key,
+          content,
+        })),
+      },
+      null,
+      2,
+    ),
+  });
+  return true;
+}

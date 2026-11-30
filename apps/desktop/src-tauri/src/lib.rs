@@ -16,6 +16,7 @@ use tauri::{
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
+mod account_token;
 mod automatic_backups;
 mod close_game;
 mod controller;
@@ -53,6 +54,10 @@ const DISCORD_URL: &str = "https://discord.gg/t2nG3jaEEY";
 const DISCORD_INVITE_URL: &str = "https://discord.gg/FeW3jUhR4h";
 const PLAYSTATION_SIGN_IN_URL: &str = "https://www.playstation.com/";
 const PLAYSTATION_CODE_URL: &str = "https://ca.account.sony.com/api/v1/ssocookie";
+// The account section of the privacy policy, German and English: linked from
+// the window where a player types the address for a PlayCounter account.
+const PRIVACY_ACCOUNT_URL_DE: &str = "https://playcounter.app/datenschutz#account-de";
+const PRIVACY_ACCOUNT_URL_EN: &str = "https://playcounter.app/datenschutz#account-en";
 
 struct TrayState {
     icon: Mutex<Option<TrayIcon<Wry>>>,
@@ -371,6 +376,8 @@ fn open_external_url(url: String) -> Result<(), String> {
         // page with the session code (copied by the player, never read here).
         PLAYSTATION_SIGN_IN_URL => PLAYSTATION_SIGN_IN_URL,
         PLAYSTATION_CODE_URL => PLAYSTATION_CODE_URL,
+        PRIVACY_ACCOUNT_URL_DE => PRIVACY_ACCOUNT_URL_DE,
+        PRIVACY_ACCOUNT_URL_EN => PRIVACY_ACCOUNT_URL_EN,
         // The game details view links out to IGDB and HowLongToBeat. Unlike
         // the fixed URLs above these are built at runtime, so they are
         // validated rather than compared.
@@ -695,6 +702,10 @@ pub fn run() {
             library::nintendo_account::library_nintendo_saved_games,
             library::nintendo_account::library_cancel_nintendo_account,
             library::playstation_trophies::playstation_read_trophies,
+            account_token::account_token_save,
+            account_token::account_token_load,
+            account_token::account_token_clear,
+            account_token::account_device_name,
             library::kept_logins::logins_list,
             library::kept_logins::logins_check,
             library::kept_logins::logins_sign_out,

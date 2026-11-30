@@ -60,15 +60,17 @@
 <body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="/" aria-label="PlayCounter home"><img class="brand-mark" src="/brands/playcounter-mark.svg" width="34" height="34" alt="" /><img class="brand-wordmark" src="/brands/playcounter-wordmark-on-dark.svg" width="1087" height="208" alt="PlayCounter" /></a><nav class="desktop-nav" aria-label="Main"><a href="/#features">Features</a><a href="/#imports">Imports</a><a href="/#emulators">Emulators</a><a href="/guides/">Guides</a></nav><a class="nav-download" href="https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter-Setup.exe">Download <span aria-hidden="true">↓</span></a><details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile"><a href="/#features">Features</a><a href="/#imports">Imports</a><a href="/#emulators">Emulators</a><a href="/guides/">Guides</a><a href="https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter-Setup.exe">Download for Windows</a></nav></details></div></header><main id="main" class="article-wrap legal article-body"><p class="lede">Datenschutz</p>
 <h1>Datenschutzerklärung</h1>
 <p class="lang-jump"><a href="#en">English version below ↓</a></p>
-<p class="updated">Stand: 14. November 2026</p>
+<p class="updated">Stand: 28. November 2026</p>
 
 <p>
   Diese Datenschutzerklärung gilt für die Website
   <strong>playcounter.app</strong> sowie für die
   <strong>PlayCounter-Desktop-App</strong>. Wir gehen sorgsam mit deinen Daten
-  um: PlayCounter benötigt kein Benutzerkonto, und der Großteil deiner Daten
-  (Spielzeiten, Verlauf, Einstellungen) bleibt ausschließlich lokal auf deinem
-  Gerät.
+  um: PlayCounter benötigt kein Benutzerkonto. Ohne Konto bleibt der Großteil
+  deiner Daten (Spielzeiten, Verlauf, Einstellungen) ausschließlich lokal auf
+  deinem Gerät. Ein PlayCounter-Konto ist freiwillig; legst du eines an,
+  speichert unser Server deine Bibliothek zusammen mit deiner E-Mail-Adresse
+  (siehe <a href="#account-de">„Optionales PlayCounter-Konto“</a>).
 </p>
 
 <h2>1. Verantwortlicher</h2>
@@ -136,11 +138,16 @@
   <strong>lokal auf deinem Gerät</strong> die Namen der laufenden Prozesse aus.
   Deine Spielzeiten, dein Verlauf, deine Einstellungen sowie eine zufällig
   erzeugte Installations-Kennung werden <strong>lokal</strong> auf deinem Gerät
-  gespeichert. Die aktuelle Desktop-App übermittelt keine Spielzeiten oder
-  Sitzungsverläufe an den Server. Es gibt kein Benutzerkonto. Aus
+  gespeichert. Ohne PlayCounter-Konto übermittelt die Desktop-App keine
+  Spielzeiten oder Sitzungsverläufe an den Server. Aus
   Kompatibilitätsgründen noch vorhandene Endpunkte für ältere
   Live-Statistik-Versionen verwerfen eingehende Anfragen, ohne neue
   Aktivitätsdaten zu speichern.
+</p>
+<p>
+  Die folgenden Abschnitte beschreiben die App ohne PlayCounter-Konto. Was
+  sich mit einem Konto ändert, steht unter
+  <a href="#account-de">„Optionales PlayCounter-Konto“</a>.
 </p>
 
 <h3 id="usage-statistics-de">Installationspräsenz (Online-Zählung)</h3>
@@ -153,15 +160,21 @@
   bei Feedback und Community-Einreichungen verwendet werden.
 </p>
 <p>
-  Pro Kennung speichert der Server den ersten und letzten Empfangszeitpunkt,
-  keine Liste einzelner Meldungen. Präsenzmeldungen enthalten keine Spielnamen,
+  Pro Kennung speichert der Server den ersten und letzten Empfangszeitpunkt
+  sowie die Kalendermonate, in denen eine Meldung einging, keine Liste
+  einzelner Meldungen. Präsenzmeldungen enthalten keine Spielnamen,
   Spielzeiten, Sitzungsverläufe, Dateipfade oder Kontodaten. Die IP-Adresse wird
   für die Verbindung technisch verarbeitet und kann in Hosting- und
   Sicherheitsprotokollen erscheinen; sie ist kein Feld der Präsenztabelle.
 </p>
 <p>
   Verantwortlich ist der in Abschnitt 1 genannte Betreiber. Zweck ist, die Zahl
-  aktuell und kürzlich aktiver Installationen zu ermitteln. Die interne
+  aktuell und kürzlich aktiver Installationen zu ermitteln. Meldest du dich
+  später bei einem PlayCounter-Konto an, verwendet der Server den ersten
+  Empfangszeitpunkt außerdem für die Angabe „Bei PlayCounter seit“ (siehe
+  „Optionales PlayCounter-Konto“). Die Kalendermonate werden bisher nirgends
+  angezeigt; sie sind dafür gedacht, in einem späteren Profil zu zeigen, in
+  welchen Monaten PlayCounter genutzt wurde. Die interne
   Administrationsansicht zeigt zusammengefasste Zähler. Als online gilt eine
   Installation mit einer Meldung innerhalb der letzten zwei Stunden; dieser
   Zeitraum ist keine Löschfrist. Empfänger sind unser API- und
@@ -416,8 +429,179 @@
   Kennung ist ein Hashwert (SHA-256) der Konto-ID des Launchers, nicht die
   Konto-ID selbst. Die App bildet ihn auf deinem PC; für Xbox bildet ihn unsere
   API während des Imports aus der Xbox-Benutzerkennung und verwendet ihn nur
-  für diesen Import. Kontonamen und Kennungen werden nicht an unsere API
-  übermittelt; sie sind in Sicherungen deiner PlayCounter-Daten enthalten.
+  für diesen Import. Ohne PlayCounter-Konto werden Kontonamen und Kennungen
+  nicht an unsere API übermittelt; sie sind in Sicherungen deiner
+  PlayCounter-Daten enthalten. Mit einem PlayCounter-Konto gehören sie zu den
+  synchronisierten Importen (siehe
+  <a href="#account-de">„Optionales PlayCounter-Konto“</a>).
+</p>
+<h3 id="account-de">Optionales PlayCounter-Konto</h3>
+<p>
+  Ein PlayCounter-Konto ist freiwillig. Es hält deine Bibliothek auf mehreren
+  PCs auf demselben Stand und bringt sie nach einer Neuinstallation zurück.
+  Dafür speichert unser Server die unten genannten Daten zusammen mit deiner
+  E-Mail-Adresse. Ohne Konto findet nichts davon statt.
+</p>
+<p>
+  <strong>Anmeldung.</strong> Du gibst deine E-Mail-Adresse ein. Unser Server
+  erzeugt einen sechsstelligen Code und sendet ihn an diese Adresse; ein
+  Passwort gibt es nicht. Die E-Mail wird über den Dienst
+  <strong>ZeptoMail</strong> von Zoho in dessen EU-Region versendet. Sie
+  enthält den Code und einen kurzen Text in der Sprache deiner App; Öffnungen
+  und Klicks werden nicht gemessen. Der Server speichert den Code nur als
+  Hashwert zusammen mit der Adresse. Der Code gilt 10 Minuten und für
+  höchstens fünf Versuche. Nach der Anmeldung wird er gelöscht; abgelaufene
+  Codes werden gelöscht, sobald der Server das nächste Mal einen Code
+  erzeugt. Mit der ersten Anmeldung entsteht dein Konto.
+</p>
+<p>
+  Um Missbrauch zu begrenzen, zählt der Server, wie oft für eine
+  E-Mail-Adresse und von einer IP-Adresse zuletzt ein Code angefordert wurde.
+  Diese Zähler liegen nur im Arbeitsspeicher des Servers, reichen höchstens
+  einen Tag zurück und werden nicht in der Datenbank gespeichert.
+</p>
+<p><strong>Was der Server zu deinem Konto speichert:</strong></p>
+<ul>
+  <li>
+    deine E-Mail-Adresse, das Datum, an dem das Konto angelegt wurde, und,
+    wenn du einen einträgst, den Namen auf deiner Spielerkarte;
+  </li>
+  <li>
+    das Datum „Bei PlayCounter seit“: Meldet sich ein PC an, sieht der Server
+    nach, wann er dessen Installations-Kennung zum ersten Mal selbst erfasst
+    hat (erste Präsenzmeldung, erster Community-Vorschlag, erste Meldung zu
+    einer Datei oder erstes Feedback), und speichert den frühesten dieser
+    Zeitpunkte an deinem Konto. Angaben deines PCs zu Sitzungen oder
+    Spielzeiten fließen in dieses Datum nicht ein;
+  </li>
+  <li>
+    die Zahlen deiner Spielerkarte (Anzahl der Spiele, Spielzeit, Anzahl der
+    Sitzungen), die dein PC berechnet und sendet;
+  </li>
+  <li>
+    deine Auswahl unter „Was dein Konto enthält“ und die neueste
+    PlayCounter-Version, die mit dem Konto synchronisiert hat;
+  </li>
+  <li>
+    zu jedem angemeldeten PC: den Computernamen, die Installations-Kennung
+    der App, den Zeitpunkt der Anmeldung, wann der PC zuletzt synchronisiert
+    hat, und einen Hashwert des Anmeldeschlüssels (nicht den Schlüssel
+    selbst);
+  </li>
+  <li>
+    die Einträge deiner Bibliothek (siehe unten), jeweils mit Art, Kennung,
+    Inhalt, Größe, Versionsnummer und Zeitpunkt der letzten Änderung.
+  </li>
+</ul>
+<p>
+  Durch die Anmeldung ist die Installations-Kennung deinem Konto zugeordnet.
+  Präsenzmeldungen, Feedback und Community-Vorschläge mit derselben Kennung
+  lassen sich dadurch mit deiner E-Mail-Adresse in Verbindung bringen. Diese
+  Zuordnung bleibt bestehen, auch nachdem du den PC abmeldest oder entfernst,
+  bis du das Konto löschst. Eine Installation zählt nur für ein Konto, das
+  erste, das sich mit ihr anmeldet: So kann eine weitergegebene
+  Sicherungsdatei, die die Installations-Kennung enthält, kein zweites Konto
+  zurückdatieren.
+</p>
+<p>
+  <strong>Was synchronisiert wird.</strong> Die App sendet, was auch eine
+  Sicherung deiner PlayCounter-Daten enthält, als einzelne Einträge:
+</p>
+<ul>
+  <li>
+    Sitzungen: Spiel, Beginn, Ende, Dauer, Dateiname des Programms, bei
+    Emulator- und PlayStation-Sitzungen der Emulator bzw. die Konsole, sowie
+    Zählerstände;
+  </li>
+  <li>
+    zu jedem Spiel: Status, Tier, Favorit, Durchgänge, Zähler und Regale;
+    außerdem die Regale selbst und ihre Reihenfolge;
+  </li>
+  <li>
+    hinzugefügte Spiele und aus Launchern importierte Spiele mit ihren
+    Spielzeiten, einschließlich der Spielzeit je Launcher-Konto, des
+    Kontonamens (z.&nbsp;B. Steam-Profilname oder Gamertag) und der
+    Hash-Kennung des Launcher-Kontos;
+  </li>
+  <li>
+    Spielnamen und Links zu Cover-Bildern sowie die Dateinamen der Programme,
+    die PlayCounter auf deinem PC als Spiel oder Software kennt oder noch
+    nicht zugeordnet hat („Entdeckt“), mit dem Ergebnis der Zuordnung und
+    ohne Dateipfad; Apps, die du ignorierst, werden nicht gesendet;
+  </li>
+  <li>
+    Emulator-Spiele: erkannte Emulatoren sowie Kennung, Dateiname oder Titel
+    der darin gestarteten Spiele;
+  </li>
+  <li>
+    PlayCounter-Meilensteine, Korrekturen der Spielzeit, gewählte Cover und
+    Banner als Links, der Stand der Anleitungen in der App und die Summen
+    älterer, zusammengefasster Sitzungen;
+  </li>
+  <li>
+    vier Einstellungen: Sprache, Region für Formate, Uhrzeitformat und die
+    Anzeige von Tagen in Spielzeiten;
+  </li>
+  <li>
+    <strong>Notizen</strong> zu Spielen, Sitzungen und Durchgängen, solange
+    du „Notizen“ im Konto hältst (Voreinstellung bei einem neuen Konto: im
+    Konto);
+  </li>
+  <li>
+    <strong>Software-Zeit</strong>, also wie lange welches Programm an
+    welchem Tag auf welchem PC lief, solange du „Software-Zeit“ im Konto
+    hältst (Voreinstellung bei einem neuen Konto: nicht im Konto).
+  </li>
+</ul>
+<p>
+  <strong>Was nicht ins Konto geht.</strong> Launcher-Anmeldungen (Token und
+  Cookies), Dateipfade, Startdateien, Installationen, ignorierte Apps und
+  Ordner, alle übrigen Einstellungen, Screenshots, hochgeladene Cover- und
+  Bannerdateien sowie die Erfolgs- und Trophäenlisten der Launcher bleiben
+  auf dem jeweiligen PC. Eine laufende Sitzung wird erst gesendet, wenn sie
+  beendet ist.
+</p>
+<p>
+  <strong>Launcher-Importe mit Konto.</strong> Wo die Abschnitte zu den
+  Importen sagen, dass Spielzeiten oder Sitzungen auf deinem Gerät bleiben,
+  gilt das ohne PlayCounter-Konto. Mit einem Konto gehen die importierten
+  Spiele mit ihren Spielzeiten, die Kontonamen und Hash-Kennungen der
+  Launcher-Konten sowie deine Sitzungen, auch die live von der PlayStation
+  erfassten, zusätzlich in dein PlayCounter-Konto.
+</p>
+<p>
+  <strong>Wo die Daten liegen und wer sie lesen kann.</strong> Die Kontodaten
+  liegen in unserer Datenbank bei Microsoft Azure in der EU. Die Übertragung
+  ist per TLS verschlüsselt, und Azure verschlüsselt die Datenträger der
+  Datenbank. Die Inhalte sind nicht Ende-zu-Ende-verschlüsselt: Wir als
+  Betreiber können deine E-Mail-Adresse und deine Einträge technisch lesen.
+  Der Server speichert die Einträge so, wie die App sie sendet, und wertet
+  ihren Inhalt nicht aus.
+</p>
+<p>
+  <strong>Auf deinem PC.</strong> Die App speichert den Anmeldeschlüssel
+  verschlüsselt mit dem Windows-Datenschutz (DPAPI), sodass nur dein
+  Windows-Konto ihn lesen kann, außerdem deine E-Mail-Adresse, den Namen des
+  PCs und eine Kopie des Kontostands für den Abgleich. Übernimmt ein PC die
+  Bibliothek eines Kontos, das schon Daten enthält, speichert die App die
+  bisherigen Daten dieses PCs vorher in einer Sicherung auf dem PC. Beim
+  Abmelden wählst du, ob die Bibliothek als Kopie auf dem PC bleibt.
+</p>
+<p>
+  <strong>Deine Kontrolle.</strong> Auf der Seite „Konto“ in der App kannst
+  du mit „Meine Daten herunterladen“ alle Einträge deines Kontos als Datei
+  speichern, unter „Was dein Konto enthält“ Notizen und Software-Zeit aus dem
+  Konto nehmen oder hineingeben, einzelne PCs entfernen, „Alle anderen PCs
+  abmelden“ und mit „Konto löschen“ das Konto mit allen Daten löschen. Nimmst
+  du die Software-Zeit aus dem Konto, löscht der Server ihre Inhalte sofort;
+  Notizen entfernt deine App beim nächsten Abgleich aus den Einträgen im
+  Konto. Wie lange Kontodaten gespeichert bleiben, steht in Abschnitt 6.
+</p>
+<p>
+  Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Vertrag über die Nutzung
+  des Kontos, das du anlegst); für die Begrenzung der Code-Anforderungen
+  Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse am Schutz vor
+  Missbrauch).
 </p>
 <h3>Community-Spiele-Vorschläge</h3>
 <p>
@@ -486,11 +670,15 @@
   und Spielzeiten, nur wenn du die Anmeldung beim GOG-Import wählst), der für
   die API konfigurierte
   <strong>Microsoft Azure Database for PostgreSQL</strong> (serverseitige
-  Matching-, Vorschlags-, Feedback- und Präsenzdaten),
+  Matching-, Vorschlags-, Feedback- und Präsenzdaten sowie die Daten eines
+  PlayCounter-Kontos),
+  <strong>Zoho</strong> (Dienst ZeptoMail; Versand der E-Mail mit dem
+  Anmeldecode, nur wenn du dich bei einem PlayCounter-Konto anmeldest),
   <strong>GitHub</strong> (Updates, Downloads und Quellcode-Repository),
   <strong>IGDB / Twitch / Amazon</strong> (Cover-Bilder) und
   <strong>Google</strong> (E-Mail-Kommunikation). Diese Unternehmen haben ihren
-  Sitz in den USA oder können Daten von dort aus verarbeiten. Übermittlungen an
+  Sitz überwiegend in den USA oder können Daten von dort aus verarbeiten; Zoho
+  gehört zu einer Unternehmensgruppe mit Sitz in Indien. Übermittlungen an
   zertifizierte US-Empfänger können auf dem Angemessenheitsbeschluss zum EU-US
   Data Privacy Framework beruhen; soweit dieser für einen Empfänger oder
   Verarbeitungsvorgang nicht greift, werden die von den Anbietern vorgesehenen
@@ -523,7 +711,25 @@
     jedoch nach fünf Minuten. Ein Aktualisierungstoken, das die App behalten
     soll, hält die API bis zur Abholung durch die App bereit, höchstens zwei
     Minuten nach Abschluss des Imports. Importierte Spielzeiten werden nur
-    lokal auf deinem Gerät gespeichert.
+    lokal auf deinem Gerät gespeichert, mit einem PlayCounter-Konto zusätzlich
+    dort.
+  </li>
+  <li>
+    Die Daten eines PlayCounter-Kontos bleiben gespeichert, bis du einzelne
+    Einträge oder das Konto löschst; unbenutzte Konten werden derzeit nicht
+    automatisch gelöscht. „Konto löschen“ entfernt das Konto, seine
+    angemeldeten PCs, die Zuordnung seiner Installations-Kennungen, alle
+    Einträge und offene Anmeldecodes sofort aus der Datenbank; in deren
+    Sicherungen bleiben sie noch bis zu 7 Tage. Das Datum „Bei PlayCounter
+    seit“ und die Zuordnung einer Installations-Kennung zu deinem Konto
+    bleiben bis dahin gespeichert, auch wenn du den PC abmeldest. Wird ein
+    einzelner Eintrag gelöscht, löscht der Server seinen Inhalt und behält Art
+    und Kennung als leeren Vermerk, damit deine anderen PCs von der Löschung
+    erfahren. Die Kennung kann selbst Angaben enthalten, bei Software-Zeit die
+    Installations-Kennung, den Monat und den Dateinamen des Programms. Die
+    Anmeldung eines PCs endet, wenn du ihn abmeldest oder entfernst, und von
+    selbst nach 90 Tagen ohne Abgleich; sein Eintrag wird dann beim nächsten
+    Zugriff auf das Konto gelöscht.
   </li>
   <li>
     Gespeicherte Anmeldungen bei Xbox, Epic Games, GOG und Battle.net bleiben nur
@@ -574,15 +780,19 @@
 </ul>
 <p>
   Zur Ausübung deiner Rechte genügt eine formlose Nachricht an
-  <a href="mailto:zesarex@gmail.com">zesarex@gmail.com</a>. Da wir keine Konten
-  führen und an die API gesendete Daten nicht mit deiner Person verknüpfen,
-  können wir einzelne Datensätze nur eingeschränkt einem Nutzer zuordnen.
+  <a href="mailto:zesarex@gmail.com">zesarex@gmail.com</a>. Mit einem
+  PlayCounter-Konto kannst du die Daten deines Kontos auf der Seite „Konto“
+  in der App selbst herunterladen und das Konto löschen. Ohne Konto
+  verknüpfen wir an die API gesendete Daten nicht mit deiner Person und
+  können einzelne Datensätze nur eingeschränkt einem Nutzer zuordnen.
 </p>
 
 <h2>8. Freiwilligkeit und automatisierte Entscheidungen</h2>
 <p>
   Feedback, Community-Vorschläge und eine Kontaktaufnahme per E-Mail sind
-  freiwillig. Ohne eine Online-Verbindung kann PlayCounter lokal weiter
+  freiwillig. Auch ein PlayCounter-Konto ist freiwillig: Ohne
+  E-Mail-Adresse kann kein Konto angelegt werden, PlayCounter bleibt aber
+  ohne Konto nutzbar. Ohne eine Online-Verbindung kann PlayCounter lokal weiter
   verwendet werden; automatischer Spiele-Abgleich, Cover-Bilder und Updates
   stehen dann nicht zur Verfügung. Es findet keine automatisierte
   Entscheidungsfindung im Sinne von Art. 22 DSGVO und kein Profiling statt.
@@ -600,14 +810,17 @@
 <section lang="en" aria-labelledby="privacy-policy-title">
   <p class="lede" id="en">Privacy</p>
   <h2 id="privacy-policy-title">Privacy Policy</h2>
-  <p class="updated">Last updated: 14 November 2026</p>
+  <p class="updated">Last updated: 28 November 2026</p>
 
   <p>
     This privacy policy covers the
     <strong>playcounter.app</strong> website and the
     <strong>PlayCounter desktop app</strong>. PlayCounter does not require an
-    account, and most of your data (playtime, history, settings) stays
-    exclusively on your local device.
+    account. Without one, most of your data (playtime, history, settings)
+    stays exclusively on your local device. A PlayCounter account is
+    optional; if you create one, our server stores your library together
+    with your email address (see
+    <a href="#account-en">“Optional PlayCounter account”</a>).
   </p>
 
   <h2>1. Controller</h2>
@@ -661,10 +874,15 @@
     To detect the games you play, PlayCounter reads the names of running
     processes <strong>locally on your device</strong>. Your playtime, history,
     settings and a randomly generated install identifier are stored
-    <strong>locally on your device</strong>. The current desktop app does not
-    transmit playtime or session history to the server. There is no user
-    account. Compatibility endpoints retained for older live-statistics versions
+    <strong>locally on your device</strong>. Without a PlayCounter account,
+    the desktop app does not transmit playtime or session history to the
+    server. Compatibility endpoints retained for older live-statistics versions
     discard incoming requests without storing new activity data.
+  </p>
+  <p>
+    The following sections describe the app without a PlayCounter account.
+    What changes with an account is described under
+    <a href="#account-en">“Optional PlayCounter account”</a>.
   </p>
   <h3 id="usage-statistics-en">Install presence (online count)</h3>
   <p>
@@ -677,15 +895,20 @@
     for feedback and community submissions.
   </p>
   <p>
-    For each ID the server stores the first and latest report receipt times, not
-    a list of individual heartbeats. Presence reports contain no game names,
+    For each ID the server stores the first and latest report receipt times and
+    the calendar months in which a report arrived, not a list of individual
+    heartbeats. Presence reports contain no game names,
     playtime, session history, file paths or account details. IP addresses are
     necessarily processed for the connection and may appear in hosting and
     security logs; they are not a field in the presence table.
   </p>
   <p>
     The controller is identified in section 1. The purpose is to count online
-    and recently active installations. The private admin dashboard displays
+    and recently active installations. If you later sign in to a PlayCounter
+    account, the server also uses the first receipt time for “With PlayCounter
+    since” (see “Optional PlayCounter account”). The calendar months are not
+    shown anywhere yet; they are meant for a later profile to show in which
+    months PlayCounter was used. The private admin dashboard displays
     aggregate counts. An installation is online if it reported within the last
     two hours; this is not a deletion deadline. Recipients are our API and
     PostgreSQL hosting providers (section 5). You can send access, deletion and
@@ -914,9 +1137,174 @@
     account's playtime and an identifier of the account. The identifier is a
     hash (SHA-256) of the launcher's account ID, not the account ID itself. The
     app makes it on your PC; for Xbox, our API makes it from the Xbox user ID
-    during the import and uses it only for that import. Account names and
-    identifiers are not sent to our API; they are part of backups of your
-    PlayCounter data.
+    during the import and uses it only for that import. Without a PlayCounter
+    account, account names and identifiers are not sent to our API; they are
+    part of backups of your PlayCounter data. With a PlayCounter account,
+    they are part of the synced imports (see
+    <a href="#account-en">“Optional PlayCounter account”</a>).
+  </p>
+  <h3 id="account-en">Optional PlayCounter account</h3>
+  <p>
+    A PlayCounter account is optional. It keeps your library the same on
+    several PCs and brings it back after a reinstall. For this, our server
+    stores the data listed below together with your email address. Without
+    an account, none of this takes place.
+  </p>
+  <p>
+    <strong>Signing in.</strong> You enter your email address. Our server
+    creates a six-digit code and sends it to that address; there is no
+    password. The email is sent through Zoho’s
+    <strong>ZeptoMail</strong> service in its EU region. It contains the code
+    and a short text in your app’s language; opens and clicks are not
+    measured. The server stores the code only as a hash, together with the
+    address. The code works for 10 minutes and for at most five tries. It is
+    deleted once you have signed in; codes that ran out are deleted the next
+    time the server creates a code. Your first sign-in creates your account.
+  </p>
+  <p>
+    To limit abuse, the server counts how often a code was recently requested
+    for an email address and from an IP address. These counts exist only in
+    the server’s memory, reach back one day at most and are not stored in the
+    database.
+  </p>
+  <p><strong>What the server stores for your account:</strong></p>
+  <ul>
+    <li>
+      your email address, the date the account was created and, if you set
+      one, the name on your player card;
+    </li>
+    <li>
+      the date “With PlayCounter since”: when a PC signs in, the server looks
+      up when it first recorded that PC’s installation ID itself (first
+      presence report, first community suggestion, first report about a file
+      or first feedback) and stores the earliest of these times with your
+      account. What your PC says about sessions or playtime is not part of
+      this date;
+    </li>
+    <li>
+      the numbers on your player card (number of games, playtime, number of
+      sessions), which your PC works out and sends;
+    </li>
+    <li>
+      your choice under “What your account holds” and the newest PlayCounter
+      version that has synced with the account;
+    </li>
+    <li>
+      for each signed-in PC: the computer’s name, the app’s installation ID,
+      when the PC signed in, when it last synced, and a hash of the sign-in
+      key (not the key itself);
+    </li>
+    <li>
+      the entries of your library (see below), each with its kind,
+      identifier, content, size, version number and time of the last change.
+    </li>
+  </ul>
+  <p>
+    Signing in links the installation ID to your account. Presence reports,
+    feedback and community suggestions carrying the same ID can therefore be
+    connected with your email address. This link stays, also after you sign
+    the PC out or remove it, until you delete the account. An installation
+    counts for one account only, the first that signs in with it: a backup
+    file that was passed on, which carries the installation ID, can then not
+    date a second account back.
+  </p>
+  <p>
+    <strong>What is synced.</strong> The app sends what a backup of your
+    PlayCounter data contains, as single entries:
+  </p>
+  <ul>
+    <li>
+      sessions: game, start, end, length, the program’s file name, for
+      emulator and PlayStation sessions the emulator or console, and counter
+      values;
+    </li>
+    <li>
+      for each game: status, tier, favorite, playthroughs, counters and
+      shelves; also the shelves themselves and their order;
+    </li>
+    <li>
+      added games and games imported from launchers with their playtime,
+      including the playtime per launcher account, the account name (for
+      example Steam profile name or gamertag) and the hashed identifier of
+      the launcher account;
+    </li>
+    <li>
+      game names and links to cover images, and the file names of the
+      programs PlayCounter knows on your PC as a game or as software or has
+      not matched yet (“Discovered”), with the result of the match and
+      without the file path; apps you ignore are not sent;
+    </li>
+    <li>
+      emulator games: detected emulators and the identifier, file name or
+      title of the games started in them;
+    </li>
+    <li>
+      PlayCounter milestones, playtime corrections, picked covers and
+      banners as links, the state of the in-app guides and the totals of
+      older sessions that were folded together;
+    </li>
+    <li>
+      four settings: language, region for formats, clock format and whether
+      playtime shows days;
+    </li>
+    <li>
+      <strong>notes</strong> on games, sessions and playthroughs, as long as
+      you keep “Notes” in the account (a new account starts with: in the
+      account);
+    </li>
+    <li>
+      <strong>software time</strong>, meaning how long which program ran on
+      which day on which PC, as long as you keep “Software time” in the
+      account (a new account starts with: not in the account).
+    </li>
+  </ul>
+  <p>
+    <strong>What does not go to the account.</strong> Launcher sign-ins
+    (tokens and cookies), file paths, launch files, installs, ignored apps
+    and folders, all other settings, screenshots, uploaded cover and banner
+    files, and the launchers’ achievement and trophy lists stay on each PC.
+    A running session is sent only once it has ended.
+  </p>
+  <p>
+    <strong>Launcher imports with an account.</strong> Where the import
+    sections say that playtime or sessions stay on your device, that holds
+    without a PlayCounter account. With an account, the imported games with
+    their playtime, the names and hashed identifiers of the launcher
+    accounts, and your sessions, including those seen live from PlayStation,
+    additionally go to your PlayCounter account.
+  </p>
+  <p>
+    <strong>Where the data is and who can read it.</strong> Account data is
+    stored in our database on Microsoft Azure in the EU. It is transmitted
+    with TLS encryption, and Azure encrypts the database’s disks. The content
+    is not end-to-end encrypted: we as the operator can technically read your
+    email address and your entries. The server stores the entries as the app
+    sends them and does not evaluate their content.
+  </p>
+  <p>
+    <strong>On your PC.</strong> The app stores the sign-in key encrypted
+    with Windows data protection (DPAPI) so that only your Windows account
+    can read it, as well as your email address, the PC’s name and a copy of
+    the account’s state for syncing. When a PC takes the library of an
+    account that already holds data, the app first saves that PC’s previous
+    data to a backup on the PC. When you sign out, you choose whether the
+    library stays on the PC as a copy.
+  </p>
+  <p>
+    <strong>Your control.</strong> On the “Account” page in the app you can
+    save all entries of your account as a file with “Download my data”, take
+    notes and software time out of the account or put them in under “What
+    your account holds”, remove single PCs, “Sign out all other PCs”, and
+    delete the account with all its data with “Delete account”. When you
+    take software time out of the account, the server deletes its content at
+    once; notes are removed from the entries in the account by your app the
+    next time it syncs. How long account data is kept is described in
+    section 6.
+  </p>
+  <p>
+    The legal basis is Art. 6(1)(b) GDPR (the contract for using the account
+    you create); for limiting code requests, Art. 6(1)(f) GDPR (legitimate
+    interest in protection against abuse).
   </p>
   <h3>Community game suggestions</h3>
   <p>
@@ -976,11 +1364,15 @@
     sign-in, game library and playtime, only if you choose to sign in during a
     GOG import), the
     <strong>Microsoft Azure Database for PostgreSQL</strong> (server-side
-    matching, suggestion, feedback and presence data), <strong>GitHub</strong>
+    matching, suggestion, feedback and presence data, and the data of a
+    PlayCounter account), <strong>Zoho</strong> (ZeptoMail service; sends
+    the email with the sign-in code, only when you sign in to a PlayCounter
+    account), <strong>GitHub</strong>
     (updates, downloads and source repository),
     <strong>IGDB / Twitch / Amazon</strong> (cover images), and
-    <strong>Google</strong> (email communication). These companies are based in
-    the United States or may process data from there. Transfers to certified US
+    <strong>Google</strong> (email communication). Most of these companies
+    are based in the United States or may process data from there; Zoho
+    belongs to a group of companies based in India. Transfers to certified US
     recipients may rely on the EU-US Data Privacy Framework adequacy decision.
     Where that decision does not cover a recipient or processing operation, the
     provider's EU Standard Contractual Clauses or another safeguard under
@@ -1010,7 +1402,25 @@
       is removed after completion or cancellation and no later than five
       minutes. A refresh token the app is to keep waits for the app to collect
       it, at most two minutes after the import finishes. Imported playtime is
-      stored only on your device.
+      stored only on your device and, with a PlayCounter account, also in
+      that account.
+    </li>
+    <li>
+      The data of a PlayCounter account is kept until you delete single
+      entries or the account; unused accounts are currently not deleted
+      automatically. “Delete account” removes the account, its signed-in PCs,
+      the link to its installation IDs, all entries and open sign-in codes
+      from the database at once; they remain in its backups for up to 7 days.
+      The date “With PlayCounter since” and the link between an installation
+      ID and your account are kept until then, also when you sign the PC out.
+      When a single entry is deleted,
+      the server deletes its content and keeps its kind and identifier as an
+      empty marker, so that your other PCs learn of the deletion. The
+      identifier itself can carry information: for software time, the
+      installation ID, the month and the program’s file name. A PC’s sign-in
+      ends when you sign it out or remove it, and by itself after 90 days
+      without syncing; its entry is then deleted the next time the account is
+      accessed.
     </li>
     <li>
       Kept sign-ins for Xbox, Epic Games, GOG and Battle.net stay only on your PC,
@@ -1059,14 +1469,18 @@
   </ul>
   <p>
     To exercise your rights, an informal message to
-    <a href="mailto:zesarex@gmail.com">zesarex@gmail.com</a> is sufficient. As
-    we keep no accounts and do not link data sent to the API to your identity,
-    we can only attribute individual records to a user to a limited extent.
+    <a href="mailto:zesarex@gmail.com">zesarex@gmail.com</a> is sufficient.
+    With a PlayCounter account, you can download your account’s data and
+    delete the account yourself on the “Account” page in the app. Without an
+    account, we do not link data sent to the API to your identity and can
+    only attribute individual records to a user to a limited extent.
   </p>
 
   <h2>8. Voluntary provision and automated decisions</h2>
   <p>
     Feedback, community suggestions and contacting us by email are voluntary.
+    A PlayCounter account is voluntary too: no account can be created without
+    an email address, but PlayCounter stays usable without an account.
     PlayCounter can continue to be used locally without an online connection;
     automatic game matching, cover images and updates are then unavailable.
     There is no automated decision-making within the meaning of Article 22 GDPR

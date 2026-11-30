@@ -1,0 +1,197 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const runtime = vi.hoisted(() => ({
+  requestSignInCode: vi.fn(),
+  signInWithCode: vi.fn(),
+}));
+vi.mock("../../account/runtime", () => runtime);
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn().mockResolvedValue(undefined),
+  convertFileSrc: (value: string) => value,
+}));
+
+import { invoke } from "@tauri-apps/api/core";
+import { AccountApiError } from "../../account/api";
+import { CODE_VALID_MS, forgetCodeSent } from "../../account/pendingCode";
+import { SignInDialog } from "./SignInDialog";
+
+// docs/accounts-plan.md, "The sign-in window comes back to the code": a click
+// next to the window closes it, and the server sends the same address no new
+// code within a minute. Without this the player is locked out with a working
+// code in the mailbox.
+
+const START = Date.parse("2026-11-28T15:00:00.000Z");
+let container: HTMLDivElement;
+let root: Root | null = null;
+const onClose = vi.fn();
+
+/** The Account page shows the window... */
+async function open() {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(() => root!.render(createElement(SignInDialog, { onClose })));
+}
+/** ...and takes it away again, as a click next to it does. */
+async function close() {
+  await act(() => root?.unmount());
+  root = null;
+  container.remove();
+}
+
+const text = () => document.body.textContent ?? "";
+const input = () => document.querySelector<HTMLInputElement>("input")!;
+async function type(value: string) {
+  const field = input();
+  await act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function click(label: string) {
+  const found = [...document.querySelectorAll("button")].find(
+    (item) => item.textContent?.trim() === label,
+  );
+  expect(found, label).toBeDefined();
+  await act(async () => found!.click());
+}
+const onCodeStep = () => text().includes("Enter the code");
+const onAddressStep = () => text().includes("Sign in to PlayCounter");
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(START);
+  runtime.requestSignInCode.mockReset().mockResolvedValue(null);
+  runtime.signInWithCode.mockReset();
+  onClose.mockReset();
+  forgetCodeSent();
+});
+
+afterEach(async () => {
+  if (root) await close();
+  forgetCodeSent();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function sendCodeTo(address: string) {
+  await open();
+  await type(address);
+  await click("Send code");
+}
+
+// The address a player types here goes to our server. So the window says
+// where to read what happens with it, before the address is sent.
+describe("the sign-in window links to the privacy policy", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
+  });
+
+  it("opens the privacy policy's account section from the address step, and sends no code", async () => {
+    await open();
+    await click("Privacy policy");
+    expect(invoke).toHaveBeenCalledWith("open_external_url", {
+      url: "https://playcounter.app/datenschutz#account-en",
+    });
+    expect(runtime.requestSignInCode).not.toHaveBeenCalled();
+    expect(onAddressStep()).toBe(true);
+  });
+
+  it("says so when the page could not be opened", async () => {
+    vi.mocked(invoke).mockRejectedValue(new Error("no browser"));
+    await open();
+    await click("Privacy policy");
+    expect(text()).toContain("Could not open Privacy policy");
+  });
+});
+
+describe("the sign-in window comes back to the code", () => {
+  it("opens at the code again, with the address, after it was closed with a code on its way", async () => {
+    await sendCodeTo("phil@example.com");
+    expect(onCodeStep()).toBe(true);
+
+    await close();
+    vi.setSystemTime(START + 3 * 60_000);
+    await open();
+    expect(onCodeStep()).toBe(true);
+    expect(text()).toContain("phil@example.com");
+    // No second request: the server would refuse it within a minute.
+    expect(runtime.requestSignInCode).toHaveBeenCalledTimes(1);
+
+    // The code from the mail signs in for that address.
+    runtime.signInWithCode.mockResolvedValue({
+      kind: "signed-in",
+      status: { state: "synced", at: START },
+    });
+    await type("482910");
+    await click("Sign in");
+    expect(runtime.signInWithCode).toHaveBeenCalledWith(
+      "phil@example.com",
+      "482910",
+      expect.any(Function),
+    );
+  });
+
+  it("starts at the address again once the code no longer works", async () => {
+    await sendCodeTo("phil@example.com");
+    await close();
+    vi.setSystemTime(START + CODE_VALID_MS + 1);
+    await open();
+    expect(onAddressStep()).toBe(true);
+    expect(input().value).toBe("");
+  });
+
+  it("starts at the address after Back: the player wanted another address", async () => {
+    await sendCodeTo("typo@example.com");
+    await click("Back");
+    await close();
+    await open();
+    expect(onAddressStep()).toBe(true);
+  });
+
+  it("starts at the address after a sign-in: the code is used up", async () => {
+    runtime.signInWithCode.mockResolvedValue({
+      kind: "signed-in",
+      status: { state: "synced", at: START },
+    });
+    await sendCodeTo("phil@example.com");
+    await type("482910");
+    await click("Sign in");
+    expect(onClose).toHaveBeenCalled();
+    await close();
+    await open();
+    expect(onAddressStep()).toBe(true);
+  });
+
+  it("keeps the code after a wrong one was typed", async () => {
+    runtime.signInWithCode.mockResolvedValue({ kind: "wrong-code" });
+    await sendCodeTo("phil@example.com");
+    await type("000000");
+    await click("Sign in");
+    expect(text()).toContain("This code is wrong or no longer valid.");
+    await close();
+    await open();
+    expect(onCodeStep()).toBe(true);
+  });
+
+  it("goes on to the code when the server says one was sent a moment ago, instead of staying at the address", async () => {
+    runtime.requestSignInCode.mockRejectedValue(
+      new AccountApiError(429, "A code was sent a moment ago.", {
+        code: "code-sent-recently",
+      }),
+    );
+    await sendCodeTo("phil@example.com");
+    expect(onCodeStep()).toBe(true);
+    expect(text()).toContain("phil@example.com");
+    expect(text()).toContain(
+      "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.",
+    );
+  });
+});
