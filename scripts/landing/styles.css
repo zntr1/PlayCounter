@@ -228,6 +228,35 @@ main[id] {
 .mobile-menu a:hover {
   color: var(--ivory);
 }
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav-signin {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--ivory);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.nav-signin:hover {
+  border-color: var(--soft);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ivory);
+}
+.nav-signin .icon {
+  width: 16px;
+  height: 16px;
+}
 .nav-download {
   display: inline-flex;
   gap: 8px;
@@ -279,7 +308,7 @@ main[id] {
   border-radius: 8px;
 }
 .mobile-menu nav a:last-child {
-  margin-top: 4px;
+  margin-top: 6px;
   background: var(--amber);
   color: var(--amber-ink);
   font-weight: 700;
@@ -838,6 +867,90 @@ main[id] {
 #emulators .screenshot,
 #imports .screenshot {
   margin-top: 40px;
+}
+
+/* Account: the optional account and the library in a browser */
+.account-section {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 72px;
+}
+.account-copy h2 {
+  margin-top: 14px;
+}
+.account-lede {
+  max-width: 600px;
+  margin-top: 18px;
+  font-size: 1.1rem;
+}
+.account-points {
+  display: grid;
+  gap: 16px;
+  max-width: 600px;
+  margin: 30px 0 32px;
+  padding: 0;
+  list-style: none;
+}
+.account-points li {
+  display: grid;
+  gap: 3px;
+  padding-left: 16px;
+  border-left: 2px solid var(--amber);
+}
+.account-points strong {
+  color: var(--ivory);
+}
+.account-points span {
+  color: var(--soft);
+  font-size: 0.96rem;
+}
+.account-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 520px;
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--soft);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.account-note .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--amber);
+}
+.phone-shot {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.phone {
+  position: relative;
+  width: min(300px, 100%);
+  padding: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 38px;
+  background: #0a0a0b;
+  box-shadow:
+    0 34px 90px -34px rgba(0, 0, 0, 0.95),
+    0 0 120px -30px rgba(239, 193, 96, 0.22);
+}
+.phone img {
+  width: 100%;
+  border-radius: 29px;
+}
+.phone-shot figcaption {
+  color: var(--faint);
+  font-size: 0.78rem;
 }
 
 /* Imports and emulators */
@@ -1798,7 +1911,7 @@ td {
 }
 @media (max-width: 900px) {
   .desktop-nav,
-  .nav-download {
+  .nav-actions {
     display: none;
   }
   .mobile-menu {
@@ -1820,6 +1933,10 @@ td {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 28px;
+  }
+  .account-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
   }
   .download-block {
     justify-items: start;
