@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import type { GameDetails } from "@playcounter/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearGameDetailsCache, loadGameDetails } from "./gameDetails";
+import {
+  clearGameDetailsCache,
+  loadGameDetails,
+  watchGameDetails,
+} from "./gameDetails";
 
 // Phil, 2026-11-29: the banner picker asked once per game; the server
 // answered 429 and the app paused every request for a minute. Now the app
@@ -19,7 +23,11 @@ let asked: number[][];
 let inFlight: number;
 let mostAtOnce: number;
 /** What the server answers, by the request's ids. */
-let answer: (ids: number[]) => { details: GameDetails[]; later?: number[] };
+let answer: (ids: number[]) => {
+  details: GameDetails[];
+  later?: number[];
+  timesLater?: number[];
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -133,5 +141,51 @@ describe("game details for many games", () => {
     const second = loadGameDetails(7, endpoint);
     await vi.runAllTimersAsync();
     expect(await second).toEqual(details(7));
+  });
+});
+
+// Phil, 2026-11-30: the server answers without waiting for a slow time to
+// beat and names those games in `timesLater`. The app asks for them again a
+// few times, and whoever looks at the game gets the details with the times.
+describe("time to beat that comes later", () => {
+  const withTimes = (igdbId: number) =>
+    ({
+      ...details(igdbId),
+      timeToBeat: { normallySeconds: 7200, count: 4 },
+    }) as GameDetails;
+
+  it("asks again for a game whose times still come, and passes on the details with them", async () => {
+    // The first answer comes without the times, the next one with them.
+    answer = (asking) =>
+      asked.length > 1
+        ? { details: asking.map(withTimes) }
+        : { details: asking.map(details), timesLater: asking };
+    const seen: GameDetails[] = [];
+    const stop = watchGameDetails(5, (next) => seen.push(next));
+
+    const load = loadGameDetails(5, endpoint);
+    await vi.runAllTimersAsync();
+    expect(await load).toEqual(details(5));
+    expect(asked).toEqual([[5], [5]]);
+    expect(seen).toEqual([withTimes(5)]);
+    // Who opens the game later gets them as well.
+    expect(await loadGameDetails(5, endpoint)).toEqual(withTimes(5));
+    stop();
+  });
+
+  it("asks again three times at most when the times never come", async () => {
+    answer = (asking) => ({ details: asking.map(details), timesLater: asking });
+    const load = loadGameDetails(5, endpoint);
+    await vi.runAllTimersAsync();
+    expect(await load).toEqual(details(5));
+    expect(asked).toEqual([[5], [5], [5], [5]]);
+  });
+
+  it("asks nothing again for games whose times came with the answer", async () => {
+    answer = (asking) => ({ details: asking.map(withTimes) });
+    const load = loadGameDetails(5, endpoint);
+    await vi.runAllTimersAsync();
+    await load;
+    expect(asked).toEqual([[5]]);
   });
 });

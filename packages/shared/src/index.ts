@@ -585,6 +585,10 @@ export interface GameDetailsResponse {
    *  few unknown games per request). Ask for these again; the others not in
    *  `details` have none. Absent: none, and on servers from before. */
   later?: number[];
+  /** Games whose time to beat the server was still looking up when it
+   *  answered (it waits for it a moment only). Ask for these again a little
+   *  later. Absent: none, and on servers from before. */
+  timesLater?: number[];
 }
 
 /**
