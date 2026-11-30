@@ -27,6 +27,8 @@ export const PARKED_KEYS = [
 /** The PC's own: they stay through a visit and after it. */
 const PC_KEYS = [
   "playcounter:automatic-backups:v1",
+  // "I want this" votes are the install's (account/wishes.ts).
+  "playcounter:wishes",
   "playcounter:window-placement-before-fullscreen",
 ];
 

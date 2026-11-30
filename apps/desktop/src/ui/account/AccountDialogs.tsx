@@ -363,13 +363,16 @@ export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
 export function HoldsDialog({
   id,
   holds,
+  start,
   onClose,
 }: {
   id: HoldId;
   holds: AccountHolds;
+  /** The answer the player clicked in the list, picked already. */
+  start?: boolean;
   onClose: () => void;
 }) {
-  const [inAccount, setInAccount] = useState(holds[id]);
+  const [inAccount, setInAccount] = useState(start ?? holds[id]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const words = holdText(id);
