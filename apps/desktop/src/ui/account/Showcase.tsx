@@ -371,11 +371,13 @@ function TiersBlock({ card }: { card: PlayerCardData }) {
   );
 }
 
-/** Six series colors of the charts (styles.css), then grey. */
-const PLACE_COLORS = [1, 2, 3, 4, 5, 6].map((step) => `var(--color-series-${step})`);
-
-function placeColor(index: number) {
-  return `rgb(${PLACE_COLORS[index] ?? "var(--color-series-other)"})`;
+/** A fixed color per place (styles.css), whatever its rank: the launcher's
+ *  own, PlayCounter's brand amber (not the accent, which the player picks),
+ *  grey for emulators. */
+function placeColor(place: CardPlace) {
+  if (place === "none") return "rgb(var(--color-place-playcounter))";
+  if (place === "emulators") return "rgb(var(--color-series-other))";
+  return `rgb(var(--color-place-${place}))`;
 }
 
 function PlaceMark({ place }: { place: CardPlace }) {
@@ -408,24 +410,24 @@ function PlacesBlock({ card }: { card: PlayerCardData }) {
         })}
       />
       <div className="mb-3 flex h-3.5 gap-0.5 overflow-hidden rounded-full">
-        {card.places.map((row, index) => (
+        {card.places.map((row) => (
           <i
             key={row.place}
             title={placeName(row.place)}
             className="block h-full"
             style={{
               width: `${(row.seconds / total) * 100}%`,
-              background: placeColor(index),
+              background: placeColor(row.place),
             }}
           />
         ))}
       </div>
       <div className="grid gap-1">
-        {card.places.map((row, index) => (
+        {card.places.map((row) => (
           <div key={row.place} className="flex items-center gap-2.5 text-[13.5px]">
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
-              style={{ background: placeColor(index) }}
+              style={{ background: placeColor(row.place) }}
             />
             <PlaceMark place={row.place} />
             <span className="min-w-0 flex-1 truncate text-text">
