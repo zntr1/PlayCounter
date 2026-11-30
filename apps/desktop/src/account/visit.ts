@@ -37,7 +37,7 @@ const VISIT_DATABASES = ["playcounter-account", "playcounter-achievements"];
 
 /** Puts the owner's storage aside (Rust moves their folders next to it) and
  *  starts the visit's own. Throws when that could not be done; then nothing
- *  was changed here. */
+ *  was changed here, and Rust has put back what it moved. */
 export async function parkForVisit(): Promise<void> {
   const aside: Record<string, string> = {};
   for (const key of PARKED_KEYS) {
@@ -45,29 +45,47 @@ export async function parkForVisit(): Promise<void> {
     if (value !== null) aside[key] = value;
   }
   await invoke("visit_park", { state: JSON.stringify(aside) });
-  for (const key of PARKED_KEYS) localStorage.removeItem(key);
+  // The mark first: from it an end knows that this storage is the visit's
+  // and puts the owner's back. Without it nothing here is ever replaced.
   localStorage.setItem(
     VISIT_STORAGE_KEY,
     JSON.stringify({ since: new Date().toISOString() }),
   );
+  for (const key of PARKED_KEYS) localStorage.removeItem(key);
 }
 
-/** The owner's storage back, the guest's gone, the PC's own kept. Safe to
- *  run again: the owner's stays aside until Rust's part is done. */
+/**
+ * The owner's storage back, the guest's gone, the PC's own kept.
+ *
+ * The storage is put back once (docs/account-merge-plan.md, B4): only while
+ * it is the visit's (it carries the visit's mark) and a copy of the owner's
+ * waits aside. An end that runs again after the storage came back, because
+ * the folders could not be moved the first time, leaves it alone: what the
+ * owner tracked since is not undone. Without a copy nothing is cleared.
+ */
 async function bringOwnerBack() {
   const state = await invoke<string | null>("visit_parked_state");
-  const owners = state ? (JSON.parse(state) as Record<string, string>) : {};
-  const pcs: Record<string, string> = {};
-  for (const key of PC_KEYS) {
-    const value = localStorage.getItem(key);
-    if (value !== null) pcs[key] = value;
+  if (state !== null && isVisiting()) {
+    const back = JSON.parse(state) as Record<string, string>;
+    for (const key of PC_KEYS) {
+      const value = localStorage.getItem(key);
+      if (value !== null) back[key] = value;
+    }
+    // The guest's goes, the owner's comes, the mark goes last: an end that
+    // stops in between runs again and finds the same copy.
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key !== null && key !== VISIT_STORAGE_KEY && !(key in back)) {
+        localStorage.removeItem(key);
+      }
+    }
+    for (const [key, value] of Object.entries(back)) {
+      localStorage.setItem(key, value);
+    }
+    sessionStorage.clear();
+    localStorage.removeItem(VISIT_STORAGE_KEY);
+    deleteVisitDatabases();
   }
-  localStorage.clear();
-  sessionStorage.clear();
-  for (const [key, value] of Object.entries({ ...owners, ...pcs })) {
-    localStorage.setItem(key, value);
-  }
-  deleteVisitDatabases();
   // The guest's folders and sign-in go, the owner's folders come back.
   await invoke("visit_unpark");
 }
@@ -123,10 +141,11 @@ async function signOutAtServer(token: string, endpoint: string) {
  * tells the server, or keeps the sign-in sealed only to tell it later;
  * erases the guest's; brings the owner's PlayCounter back; starts it again.
  * `serverTold`: the server knows already (it removed the visit, or the app's
- * sign-out reached it).
+ * sign-out reached it). `atStart`: called before the app loads; when the end
+ * cannot finish, the app then loads as it is instead of starting once more.
  */
 export async function endVisit(
-  options: { serverTold?: boolean } = {},
+  options: { serverTold?: boolean; atStart?: boolean } = {},
 ): Promise<void> {
   if (!options.serverTold) {
     const token = await invoke<string | null>("account_token_load").catch(
@@ -139,7 +158,15 @@ export async function endVisit(
       }).catch(() => {});
     }
   }
-  await bringOwnerBack();
+  try {
+    await bringOwnerBack();
+  } catch (error) {
+    // The folders could not be moved. The next start tries again; it never
+    // touches a storage that is the owner's again. At a start PlayCounter
+    // loads as it is: starting again from here would never end.
+    if (!options.atStart) await relaunch();
+    throw error;
+  }
   await relaunch();
 }
 
@@ -181,7 +208,7 @@ export async function checkVisitAtStart(): Promise<
   ).catch(() => null);
   if (!status) return "none";
   if (status.parked && !status.marked) {
-    await endVisit();
+    await endVisit({ atStart: true });
     return "ended";
   }
   if (status.parked) return "visiting";

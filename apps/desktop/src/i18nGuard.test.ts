@@ -651,6 +651,8 @@ const RUST_ENGLISH_ON_PURPOSE = new Set([
   // PC out again; an unreadable kept sign-out is forgotten.
   "A visit is already on this PC.",
   "Could not open the visit's sign-in.",
+  // An end of a visit that cannot finish: the next start tries again.
+  "The folder {name} waits aside and is in place too.",
   // Auto pause: the check logs it and tries again in a few seconds.
   "GetLastInputInfo failed",
   // Mouse hotkeys: the recorder only writes Control/Alt/Shift/Super.

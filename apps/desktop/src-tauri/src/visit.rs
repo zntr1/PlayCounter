@@ -21,7 +21,14 @@ use crate::library::kept_logins::{seal, unseal};
 pub struct VisitMark(AtomicBool);
 
 const STATE_FILE: &str = "state.json";
-/// The names of the folders that were moved aside, one per line.
+/// The names of the owner's folders, one per line. Written before any of
+/// them is moved: an end knows from it alone which folders were the owner's.
+const OWNED_FILE: &str = "owned.txt";
+/// Written last: everything is aside and the visit begins. Without it the
+/// folders in place are still the owner's, and an end deletes nothing.
+const STARTED_FILE: &str = "started";
+/// What a version before OWNED_FILE wrote, after each move. A visit it
+/// started has all of its folders moved.
 const MOVED_FILE: &str = "moved.txt";
 
 /// Where the owner's things wait during a visit, and the owner's folders a
@@ -61,27 +68,59 @@ fn text(error: std::io::Error) -> String {
 
 /// Puts the owner's things aside: `state` (their local storage) first, then
 /// their folders. Refused while a visit's things are already aside.
+///
+/// A visit that cannot start leaves nothing aside: what was moved goes
+/// back (docs/account-merge-plan.md, B4).
 pub(crate) fn park_at(places: &Places, state: &str) -> Result<(), String> {
     if places.parked.exists() {
         return Err("A visit is already on this PC.".to_string());
     }
-    fs::create_dir_all(&places.parked).map_err(text)?;
-    fs::write(places.parked.join(STATE_FILE), state).map_err(text)?;
     let mut moved = Vec::new();
-    for (name, folder) in &places.folders {
-        if folder.exists() {
-            fs::rename(folder, places.parked.join(name)).map_err(text)?;
-            moved.push(*name);
-            // Written after each move: an end that runs after a stop
-            // halfway knows which folders were the owner's.
-            fs::write(places.parked.join(MOVED_FILE), moved.join("\n")).map_err(text)?;
+    let aside = (|| {
+        fs::create_dir_all(&places.parked).map_err(text)?;
+        fs::write(places.parked.join(STATE_FILE), state).map_err(text)?;
+        let owned: Vec<&str> = places
+            .folders
+            .iter()
+            .filter(|(_, folder)| folder.exists())
+            .map(|(name, _)| *name)
+            .collect();
+        fs::write(places.parked.join(OWNED_FILE), owned.join("\n")).map_err(text)?;
+        for (name, folder) in &places.folders {
+            if owned.contains(name) {
+                fs::rename(folder, places.parked.join(name)).map_err(text)?;
+                moved.push((*name, folder));
+            }
         }
+        fs::write(places.parked.join(STARTED_FILE), "").map_err(text)
+    })();
+    let Err(error) = aside else {
+        return Ok(());
+    };
+    let mut all_back = true;
+    for (name, folder) in moved.into_iter().rev() {
+        all_back &= fs::rename(places.parked.join(name), folder).is_ok();
     }
-    Ok(())
+    // A folder that could not go back waits where it is: removing the place
+    // would remove it. The next end brings it back and deletes nothing.
+    if all_back {
+        let _ = fs::remove_dir_all(&places.parked);
+    }
+    Err(error)
 }
 
-/// The owner's local storage, while a visit has it aside.
+/// Whether the visit began: everything of the owner's was aside.
+fn started_at(places: &Places) -> bool {
+    places.parked.join(STARTED_FILE).exists() || places.parked.join(MOVED_FILE).exists()
+}
+
+/// The owner's local storage, while a visit has it aside. None when the
+/// visit never began: the storage in place is the owner's then, and newer
+/// than the copy.
 pub(crate) fn parked_state_at(places: &Places) -> Result<Option<String>, String> {
+    if !started_at(places) {
+        return Ok(None);
+    }
     match fs::read_to_string(places.parked.join(STATE_FILE)) {
         Ok(state) => Ok(Some(state)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -91,21 +130,38 @@ pub(crate) fn parked_state_at(places: &Places) -> Result<Option<String>, String>
 
 /// Ends a visit's folders: the guest's go, the owner's come back, and the
 /// place they waited in goes last. Can run again after it stopped halfway.
+///
+/// A folder is deleted only as the guest's: when the visit began, and the
+/// owner's copy of it waits aside or the owner had none. A folder the
+/// owner's list names and that does not wait is the owner's, back or never
+/// moved, and is left alone.
 pub(crate) fn unpark_at(places: &Places) -> Result<(), String> {
-    let moved = fs::read_to_string(places.parked.join(MOVED_FILE)).unwrap_or_default();
-    let owners: Vec<&str> = moved.lines().collect();
+    let started = started_at(places);
+    let owned = fs::read_to_string(places.parked.join(OWNED_FILE))
+        .or_else(|_| fs::read_to_string(places.parked.join(MOVED_FILE)))
+        .ok();
     for (name, folder) in &places.folders {
         let waiting = places.parked.join(name);
-        if owners.contains(name) && !waiting.exists() {
-            // Already back: an earlier end got this far.
-            continue;
-        }
-        // What is there now is the guest's.
-        if folder.exists() {
-            fs::remove_dir_all(folder).map_err(text)?;
-        }
         if waiting.exists() {
+            if folder.exists() {
+                if !started {
+                    // Both are the owner's: the visit never began, and
+                    // PlayCounter made the folder anew meanwhile.
+                    return Err(format!(
+                        "The folder {name} waits aside and is in place too."
+                    ));
+                }
+                fs::remove_dir_all(folder).map_err(text)?;
+            }
             fs::rename(&waiting, folder).map_err(text)?;
+        } else if started
+            && owned
+                .as_deref()
+                .is_some_and(|list| !list.lines().any(|owner| owner == *name))
+            && folder.exists()
+        {
+            // The owner had none: what is there now is the guest's.
+            fs::remove_dir_all(folder).map_err(text)?;
         }
     }
     if places.parked.exists() {
@@ -283,6 +339,119 @@ mod tests {
 
         assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
         assert_eq!(read(logins, "epic.bin").as_deref(), Some("owner's Epic"));
+        assert!(!places.parked.exists());
+    }
+
+    // docs/account-merge-plan.md, B4: "a failed step never costs the owner
+    // anything".
+
+    /// The places of `setup`, with a last folder that cannot be moved: the
+    /// place it would wait in does not exist.
+    fn with_a_folder_that_cannot_move(places: &Places) -> Places {
+        let mut folders = places.folders.clone();
+        let stuck = places.folders[2].1.with_file_name("stuck");
+        put(&stuck, "kept.bin", "owner's");
+        folders.push(("nowhere/stuck", stuck));
+        Places {
+            parked: places.parked.clone(),
+            folders,
+        }
+    }
+
+    #[test]
+    fn a_visit_that_cannot_start_puts_back_what_it_moved_and_leaves_nothing_aside() {
+        let (_temp, places) = setup();
+        let places = with_a_folder_that_cannot_move(&places);
+        let covers = &places.folders[0].1;
+        let logins = &places.folders[2].1;
+        put(covers, "igdb-1.jpg", "owner's cover");
+        put(logins, "epic.bin", "owner's Epic");
+
+        assert!(park_at(&places, "{\"playcounter:v1\":\"owner\"}").is_err());
+
+        assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
+        assert_eq!(read(logins, "epic.bin").as_deref(), Some("owner's Epic"));
+        assert!(!places.parked.exists());
+        // And a visit can start afterwards.
+        assert_eq!(parked_state_at(&places).unwrap(), None);
+    }
+
+    #[test]
+    fn an_end_after_a_start_that_stopped_halfway_deletes_nothing_of_the_owners() {
+        let (_temp, places) = setup();
+        let covers = &places.folders[0].1;
+        let previews = &places.folders[1].1;
+        let logins = &places.folders[2].1;
+        // As an older start left it, or one whose folders could not go back:
+        // the covers aside, the sign-ins never moved, no visit begun.
+        put(&places.parked.join("covers"), "igdb-1.jpg", "owner's cover");
+        fs::write(places.parked.join(STATE_FILE), "{\"playcounter:v1\":\"old\"}").unwrap();
+        fs::write(places.parked.join(OWNED_FILE), "covers\nlogins").unwrap();
+        put(logins, "epic.bin", "owner's Epic");
+        // The owner went on using PlayCounter and took a screenshot.
+        put(previews, "shot.jpg", "owner's preview");
+
+        // The storage in place is the owner's and newer: no copy is handed out.
+        assert_eq!(parked_state_at(&places).unwrap(), None);
+        unpark_at(&places).unwrap();
+
+        assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
+        assert_eq!(read(logins, "epic.bin").as_deref(), Some("owner's Epic"));
+        assert_eq!(read(previews, "shot.jpg").as_deref(), Some("owner's preview"));
+        assert!(!places.parked.exists());
+    }
+
+    #[test]
+    fn an_end_keeps_both_when_a_folder_waits_aside_and_the_owner_made_it_anew() {
+        let (_temp, places) = setup();
+        let covers = &places.folders[0].1;
+        put(&places.parked.join("covers"), "igdb-1.jpg", "owner's cover");
+        fs::write(places.parked.join(OWNED_FILE), "covers").unwrap();
+        put(covers, "igdb-2.jpg", "owner's newer cover");
+
+        assert!(unpark_at(&places).is_err());
+
+        assert_eq!(read(covers, "igdb-2.jpg").as_deref(), Some("owner's newer cover"));
+        assert_eq!(
+            read(&places.parked.join("covers"), "igdb-1.jpg").as_deref(),
+            Some("owner's cover")
+        );
+    }
+
+    #[test]
+    fn the_owners_list_is_written_before_a_folder_moves() {
+        let (_temp, places) = setup();
+        put(&places.folders[0].1, "igdb-1.jpg", "owner's cover");
+        put(&places.folders[2].1, "epic.bin", "owner's Epic");
+
+        park_at(&places, "{}").unwrap();
+
+        assert_eq!(
+            fs::read_to_string(places.parked.join(OWNED_FILE)).unwrap(),
+            "covers\nlogins"
+        );
+        assert!(places.parked.join(STARTED_FILE).exists());
+    }
+
+    #[test]
+    fn a_visit_an_older_version_started_still_ends() {
+        let (_temp, places) = setup();
+        let covers = &places.folders[0].1;
+        let previews = &places.folders[1].1;
+        put(&places.parked.join("covers"), "igdb-1.jpg", "owner's cover");
+        fs::write(places.parked.join(STATE_FILE), "{\"playcounter:v1\":\"owner\"}").unwrap();
+        fs::write(places.parked.join(MOVED_FILE), "covers").unwrap();
+        put(covers, "igdb-1.jpg", "guest's cover");
+        put(previews, "shot.jpg", "guest's preview");
+
+        assert_eq!(
+            parked_state_at(&places).unwrap().as_deref(),
+            Some("{\"playcounter:v1\":\"owner\"}")
+        );
+        unpark_at(&places).unwrap();
+
+        assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
+        assert!(!previews.exists());
         assert!(!places.parked.exists());
     }
 }
