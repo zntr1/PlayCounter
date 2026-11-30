@@ -220,6 +220,77 @@ describe("latest.json", () => {
     });
   });
 
+  // docs/release-notes.md, "Loud or quiet": the app shows the card while the
+  // installed version is older than the newest loud release up to this one.
+  describe("the newest loud release", () => {
+    const writeNotes = (entries) =>
+      writeFile(
+        join(root, "releaseNotes.json"),
+        JSON.stringify(
+          entries.map(([version, announce]) => ({
+            version,
+            headline: "Headline",
+            highlights: ["One"],
+            ...(announce === undefined ? {} : { announce }),
+          })),
+        ),
+      );
+    const announcedVersion = async () => {
+      await createManifest();
+      return JSON.parse(await readFile(manifestPath(), "utf8"))
+        .announced_version;
+    };
+
+    it("is this release when it is loud", async () => {
+      await writeNotes([
+        ["9.9.9", true],
+        ["9.9.8", false],
+      ]);
+      assert.equal(await announcedVersion(), "9.9.9");
+    });
+
+    it("is the last loud one before a quiet release", async () => {
+      await writeNotes([
+        ["10.0.0", true],
+        ["9.9.9", false],
+        ["9.9.8", false],
+        ["9.10.0", true],
+        ["9.9.7", true],
+        ["9.9.6", true],
+      ]);
+      assert.equal(await announcedVersion(), "9.9.7");
+    });
+
+    it("carries a test build's own number when its release is loud", async () => {
+      await rm(join(root, "bundle", "nsis"), { recursive: true });
+      await mkdir(join(root, "bundle", "nsis"));
+      const name = "PlayCounter (Test)_9.9.9-test.5_x64-setup.exe";
+      await writeFile(join(root, "bundle", "nsis", name), installer);
+      await writeFile(join(root, "bundle", "nsis", `${name}.sig`), signature);
+      await writeFile(
+        join(root, "tauri.conf.json"),
+        JSON.stringify({
+          version: "9.9.9-test.5",
+          plugins: { updater: { pubkey: testPubkey } },
+        }),
+      );
+      await writeNotes([
+        ["9.9.9", true],
+        ["9.9.8", true],
+      ]);
+      assert.equal(await announcedVersion(), "9.9.9-test.5");
+    });
+
+    it("is left out when no release up to this one is loud", async () => {
+      await writeNotes([
+        ["10.0.0", true],
+        ["9.9.9", false],
+        ["9.9.8", undefined],
+      ]);
+      assert.equal(await announcedVersion(), undefined);
+    });
+  });
+
   it("refuses an installer that changed after signing", async () => {
     await writeInstaller(Buffer.concat([installer, Buffer.from("x")]));
     await assert.rejects(createManifest(), /does not match the file/);

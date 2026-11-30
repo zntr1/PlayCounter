@@ -185,5 +185,6 @@
   "Yes. Right-click the game, choose {{journal}} and click {{addPlaythrough}}. Name it Speedrun: every playthrough has its own note and its own list of sessions.": "Tak. Kliknij grę prawym przyciskiem, wybierz {{journal}} i kliknij {{addPlaythrough}}. Nazwij je Speedrun: każde przejście ma własną notatkę i własną listę sesji.",
   "Details": "Szczegóły",
   "Switch tab": "Zmień kartę",
-  "Switch page": "Zmień stronę"
+  "Switch page": "Zmień stronę",
+  "Installing it ends your visit: PlayCounter starts again.": "Instalacja kończy twoją wizytę: PlayCounter uruchomi się ponownie."
 }

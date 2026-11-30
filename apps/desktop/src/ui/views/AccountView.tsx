@@ -5,7 +5,9 @@ import { useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { NameDialog } from "../account/AccountDialogs";
+import { HoldsList } from "../account/HoldsList";
 import { PlayerCard } from "../account/PlayerCard";
+import { ProfileStage } from "../account/ProfileStage";
 import { Showcase } from "../account/Showcase";
 import { SignInDialog } from "../account/SignInDialog";
 import { Panel } from "../components";
@@ -86,6 +88,17 @@ function SignedOut() {
           {t("Without one, everything stays on this PC.")}
         </span>
       </Panel>
+      {/* What an account holds, and what is coming to it
+          (docs/account-coming-plan.md). */}
+      <Panel className="p-5">
+        <h3 className="text-[15.5px] font-semibold tracking-tight text-text">
+          {t("What an account holds")}
+        </h3>
+        <p className="mb-4 text-[13.5px] text-text-muted">
+          {t("The same on every PC.")}
+        </p>
+        <HoldsList />
+      </Panel>
       {signingIn ? <SignInDialog onClose={() => setSigningIn(false)} /> : null}
     </div>
   );
@@ -102,9 +115,11 @@ function SignedIn() {
 
   if (!session) return null;
 
+  // docs/profile-redesign-mockups.html, A: the banner is the page's stage,
+  // the showcase under it as wide as the page.
   return (
-    <div className="grid max-w-[980px] gap-4">
-      <PlayerCard
+    <div className="grid gap-4">
+      <ProfileStage
         onEditName={() => setNaming(true)}
         onEditShowcase={() => setEditingShowcase(true)}
         onOpenSettings={() => {
@@ -113,10 +128,12 @@ function SignedIn() {
           store.setActiveView("settings");
         }}
       />
-      <Showcase
-        editing={editingShowcase}
-        onDone={() => setEditingShowcase(false)}
-      />
+      <div className="mx-auto grid w-full max-w-[1680px] gap-4">
+        <Showcase
+          editing={editingShowcase}
+          onDone={() => setEditingShowcase(false)}
+        />
+      </div>
       {naming ? <NameDialog onClose={() => setNaming(false)} /> : null}
     </div>
   );

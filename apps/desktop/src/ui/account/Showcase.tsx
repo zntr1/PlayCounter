@@ -6,7 +6,6 @@ import {
   CircleCheckBig,
   Clock3,
   EyeOff,
-  FolderOpen,
   Gamepad2,
   Joystick,
   Layers,
@@ -18,7 +17,13 @@ import {
   Trophy,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { achievementSummary } from "../../achievements/model";
 import { loadAchievementList } from "../../achievements/achievementLists";
 import { readSteamAchievements } from "../../achievements/steam";
@@ -40,7 +45,12 @@ import { gameStatusLabel } from "../../personalLibrary";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
-import { formatDuration, Panel, ProviderBadge } from "../components";
+import {
+  formatDuration,
+  Panel,
+  PlayCounterBadge,
+  ProviderBadge,
+} from "../components";
 import { GameCover } from "../GameCover";
 import {
   Button,
@@ -51,13 +61,13 @@ import {
 } from "../primitives";
 import { CoverGrid } from "./ProfileArtDialog";
 import { useWideArt } from "./profileArt";
+import { showcasePlaces, showcaseRows } from "./showcaseRows";
 
 const t = getT("accounts");
 
 /* The showcase under the player's card (docs/profile-plan.md, "Showcase"):
-   blocks the player picks and orders. The same on every PC. */
-
-const FULL: ReadonlySet<ShowcaseBlock> = new Set(["favorite"]);
+   blocks the player picks and orders. The same on every PC. Its rows are
+   always full (docs/profile-redesign-mockups.html, showcaseRows.ts). */
 
 function blockName(block: ShowcaseBlock): { name: string; icon: LucideIcon } {
   switch (block) {
@@ -118,7 +128,7 @@ function CoverRow({
   return (
     <div className="flex gap-2.5">
       {games.map((game) => (
-        <div key={game.key} className="min-w-0 max-w-[72px] flex-1" title={game.name}>
+        <div key={game.key} className="min-w-0 max-w-[148px] flex-1" title={game.name}>
           <Cover
             game={game}
             className="aspect-[3/4] w-full rounded-lg shadow-raised"
@@ -192,7 +202,7 @@ function FavoriteBlock({ game }: { game: CardGame }) {
   const { art, cover } = useWideArt(game);
   const achievements = useAchievementCount(game);
   return (
-    <div className="relative flex min-h-[220px] items-end gap-5 overflow-hidden rounded-lg p-5">
+    <div className="relative flex h-full min-h-[220px] items-end gap-5 overflow-hidden rounded-lg p-5">
       {art ?? cover ? (
         <img
           src={art ?? cover}
@@ -312,34 +322,45 @@ function TiersBlock({ card }: { card: PlayerCardData }) {
   const rest = card.tiers
     .filter((row) => !SHOWN_TIERS.includes(row.tier))
     .reduce((sum, row) => sum + row.count, 0);
+  const shown = card.tiers.filter((row) => SHOWN_TIERS.includes(row.tier));
+  // One or two tiers get large covers, so the block isn't mostly empty.
+  const roomy = shown.length <= 2;
   return (
     <>
       <BlockHeading
         block="tiers"
         right={t("{{count, number}} games rated", { count: card.rated })}
       />
-      <div className="grid gap-2">
-        {card.tiers
-          .filter((row) => SHOWN_TIERS.includes(row.tier))
-          .map((row) => (
-            <div key={row.tier} className="flex items-center gap-2.5">
-              <span
-                style={tierTone(row.tier)}
-                className="grid h-[47px] w-[34px] shrink-0 place-items-center rounded-lg bg-[rgb(var(--t)/0.16)] text-lg font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]"
-              >
-                {row.tier}
-              </span>
-              <div className="flex min-w-0 gap-1.5">
-                {row.games.map((game) => (
-                  <Cover
-                    key={game.key}
-                    game={game}
-                    className="h-[47px] w-[35px] shrink-0 rounded-[5px] shadow-raised"
-                  />
-                ))}
-              </div>
+      <div className={cn("grid", roomy ? "gap-2.5" : "gap-2")}>
+        {shown.map((row) => (
+          <div key={row.tier} className="flex items-center gap-2.5">
+            <span
+              style={tierTone(row.tier)}
+              className={cn(
+                "grid shrink-0 place-items-center bg-[rgb(var(--t)/0.16)] font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]",
+                roomy
+                  ? "h-[84px] w-[46px] rounded-[10px] text-2xl"
+                  : "h-[47px] w-[34px] rounded-lg text-lg",
+              )}
+            >
+              {row.tier}
+            </span>
+            <div className={cn("flex min-w-0", roomy ? "gap-2" : "gap-1.5")}>
+              {row.games.map((game) => (
+                <Cover
+                  key={game.key}
+                  game={game}
+                  className={cn(
+                    "shrink-0 shadow-raised",
+                    roomy
+                      ? "h-[84px] w-[63px] rounded-[7px]"
+                      : "h-[47px] w-[35px] rounded-[5px]",
+                  )}
+                />
+              ))}
             </div>
-          ))}
+          </div>
+        ))}
       </div>
       {rest > 0 ? (
         <p className="mt-2 text-[12.5px] text-text-faint">
@@ -360,14 +381,14 @@ function placeColor(index: number) {
 function PlaceMark({ place }: { place: CardPlace }) {
   if (place === "emulators")
     return <Joystick size={18} className="shrink-0 text-text-muted" />;
-  if (place === "none")
-    return <FolderOpen size={18} className="shrink-0 text-text-muted" />;
+  // Hours no launcher reports: PlayCounter counted them (Phil, 2026-11-30).
+  if (place === "none") return <PlayCounterBadge />;
   return <ProviderBadge provider={place} variant="mark" />;
 }
 
 function placeName(place: CardPlace) {
   if (place === "emulators") return t("Emulators");
-  if (place === "none") return t("No launcher");
+  if (place === "none") return "PlayCounter";
   return LIBRARY_PROVIDER_LABELS[place];
 }
 
@@ -645,6 +666,18 @@ export function Showcase({
   const profile = useAppStore((state) => state.playerProfile);
   const update = useAppStore((state) => state.updatePlayerProfile);
   const [pickingFavorite, setPickingFavorite] = useState(false);
+  // How many blocks fit in a row: the showcase's own width decides.
+  const [rowsNode, setRowsNode] = useState<HTMLDivElement | null>(null);
+  const [places, setPlaces] = useState(2);
+  useLayoutEffect(() => {
+    if (!rowsNode) return;
+    const measure = () => setPlaces(showcasePlaces(rowsNode.clientWidth));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(rowsNode);
+    return () => observer.disconnect();
+  }, [rowsNode]);
   if (!card) return null;
 
   const blocks = showcaseOf(profile);
@@ -684,58 +717,63 @@ export function Showcase({
       ) : null}
       {shown.length ? (
         <div
-          className={cn(
-            "grid grid-flow-row-dense gap-4 lg:grid-cols-2",
-            editing && "gap-y-[30px] pt-3.5",
-          )}
+          ref={setRowsNode}
+          className={cn("grid gap-4", editing && "gap-y-[30px] pt-3.5")}
         >
-          {shown.map((block, index) => {
-            const content = hasContent(block, card, favorite, shelfGames);
-            return (
-              <Panel
-                key={block}
-                className={cn(
-                  "relative min-w-0",
-                  FULL.has(block) ? "lg:col-span-2" : "p-5",
-                  block === "favorite" && content ? "p-0" : "",
-                  block === "favorite" && !content ? "p-5" : "",
-                  editing && "outline-dashed outline-[1.5px] outline-offset-[3px] outline-accent/55",
-                )}
-              >
-                {editing ? (
-                  <Tools
-                    block={block}
-                    first={index === 0}
-                    last={index === shown.length - 1}
-                    shelfId={profile.shelfId}
-                    onMove={(step) => move(block, step)}
-                    onHide={() =>
-                      update({ showcase: blocks.filter((entry) => entry !== block) })
-                    }
-                    onPickFavorite={() => setPickingFavorite(true)}
-                  />
-                ) : null}
-                {!content ? (
-                  <>
-                    <BlockHeading block={block} />
-                    <p className="text-sm text-text-faint">{emptyHint(block)}</p>
-                  </>
-                ) : block === "favorite" && favorite ? (
-                  <FavoriteBlock game={favorite} />
-                ) : block === "tiers" ? (
-                  <TiersBlock card={card} />
-                ) : block === "places" ? (
-                  <PlacesBlock card={card} />
-                ) : block === "top" ? (
-                  <TopBlock card={card} />
-                ) : block === "finished" ? (
-                  <FinishedBlock card={card} />
-                ) : (
-                  <ShelfBlock card={card} shelfId={profile.shelfId} />
-                )}
-              </Panel>
-            );
-          })}
+          {showcaseRows(shown, places).map((row) => (
+            <div key={row.join()} className="flex items-stretch gap-4">
+              {row.map((block) => {
+                const index = shown.indexOf(block);
+                const content = hasContent(block, card, favorite, shelfGames);
+                return (
+                  <Panel
+                    key={block}
+                    className={cn(
+                      "relative min-w-0",
+                      // The favorite game takes two places next to others.
+                      block === "favorite" && row.length > 1
+                        ? "flex-[2_1_0%]"
+                        : "flex-[1_1_0%]",
+                      block === "favorite" && content ? "p-0" : "p-5",
+                      editing && "outline-dashed outline-[1.5px] outline-offset-[3px] outline-accent/55",
+                    )}
+                  >
+                    {editing ? (
+                      <Tools
+                        block={block}
+                        first={index === 0}
+                        last={index === shown.length - 1}
+                        shelfId={profile.shelfId}
+                        onMove={(step) => move(block, step)}
+                        onHide={() =>
+                          update({ showcase: blocks.filter((entry) => entry !== block) })
+                        }
+                        onPickFavorite={() => setPickingFavorite(true)}
+                      />
+                    ) : null}
+                    {!content ? (
+                      <>
+                        <BlockHeading block={block} />
+                        <p className="text-sm text-text-faint">{emptyHint(block)}</p>
+                      </>
+                    ) : block === "favorite" && favorite ? (
+                      <FavoriteBlock game={favorite} />
+                    ) : block === "tiers" ? (
+                      <TiersBlock card={card} />
+                    ) : block === "places" ? (
+                      <PlacesBlock card={card} />
+                    ) : block === "top" ? (
+                      <TopBlock card={card} />
+                    ) : block === "finished" ? (
+                      <FinishedBlock card={card} />
+                    ) : (
+                      <ShelfBlock card={card} shelfId={profile.shelfId} />
+                    )}
+                  </Panel>
+                );
+              })}
+            </div>
+          ))}
         </div>
       ) : null}
       {editing ? (

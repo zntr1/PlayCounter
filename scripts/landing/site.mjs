@@ -94,6 +94,15 @@ export const site = {
       height: 1250,
       alt: "Rocket League’s achievements in PlayCounter: 30 of 88 unlocked from Epic Games, sorted by newest unlock, each with its unlock date, XP and share of players",
     },
+    // The library in a browser at phone width (390x844, captured at 2x), from
+    // the real page with an example library. Named by month, not by version.
+    webLibrary: {
+      kind: "crop",
+      file: "playcounter-web-library-2026-11.webp",
+      width: 390,
+      height: 844,
+      alt: "PlayCounter’s library in a phone browser: My Games with 14 games and 826 hours played, a search field, shelves, and game covers with their playtime",
+    },
     howlongtobeat: {
       kind: "window",
       file: "playcounter-howlongtobeat-v1-6-0.webp",
@@ -477,7 +486,7 @@ export const retiredPages = [
 export const faq = [
   [
     "Is PlayCounter free?",
-    "Yes. The Windows app is free, and the desktop source is available under the MIT license. There is no subscription or PlayCounter account to create.",
+    "Yes. The Windows app is free, and the desktop source is available under the MIT license. There is no subscription, and you don’t need a PlayCounter account.",
   ],
   [
     "Do I need to launch my games through PlayCounter?",
@@ -505,7 +514,7 @@ export const faq = [
   ],
   [
     "What stays on my PC, and what goes online?",
-    'Your recorded sessions and history stay on your PC. Game matching uses online identifier lookups, and the app sends a pseudonymous installation heartbeat. Imports look up game IDs; the optional Xbox, Epic, GOG, PlayStation, Nintendo and Battle.net sign-ins have their own data flows. Emulator matching can send game identifiers or titles. <a href="/datenschutz#en">Read the privacy policy</a>.',
+    'Your recorded sessions and history stay on your PC. If you make an optional PlayCounter account, your library is also kept on our server, so your other PCs and your browser can show it. Game matching uses online identifier lookups, and the app sends a pseudonymous installation heartbeat. Imports look up game IDs; the optional Xbox, Epic, GOG, PlayStation, Nintendo and Battle.net sign-ins have their own data flows. Emulator matching can send game identifiers or titles. <a href="/datenschutz#en">Read the privacy policy</a>.',
   ],
   [
     "Is PlayCounter coming to Steam?",

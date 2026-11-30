@@ -30,11 +30,21 @@ const REQUEST_GAP_MS = 1_000;
  *  by a working server. */
 const MAX_ASKS = 100;
 
+/** The server answers without waiting long for a game's time to beat and
+ *  names it in `timesLater`; such a game is asked for again this much later,
+ *  up to TIMES_ASKS times (IGDB's own lookup gives up after 10 s). */
+const TIMES_GAP_MS = 4_000;
+const TIMES_ASKS = 3;
+
 const cache = new Map<number, Promise<GameDetails | null>>();
+/** Who shows a game's details, to get them again when its times came. */
+const watchers = new Map<number, Set<(details: GameDetails) => void>>();
 
 type Waiting = {
   endpoint: string;
   asks: number;
+  /** How often this game was asked for again for its time to beat. */
+  timesAsks: number;
   resolve: (details: GameDetails | null) => void;
   reject: (error: unknown) => void;
 };
@@ -102,10 +112,14 @@ async function drain() {
           (body.details ?? []).map((entry) => [entry.igdbId, entry]),
         );
         const later = new Set(body.later ?? []);
+        const timesLater = new Set(body.timesLater ?? []);
         for (const [igdbId, entry] of batch) {
           const details = found.get(igdbId);
-          if (details) entry.resolve(details);
-          else if (later.has(igdbId) && entry.asks + 1 < MAX_ASKS)
+          if (details) {
+            entry.resolve(details);
+            if (timesLater.has(igdbId) && entry.timesAsks < TIMES_ASKS)
+              askForTimes(igdbId, entry.endpoint, entry.timesAsks + 1);
+          } else if (later.has(igdbId) && entry.asks + 1 < MAX_ASKS)
             waiting.set(igdbId, { ...entry, asks: entry.asks + 1 });
           else entry.resolve(null);
         }
@@ -118,11 +132,49 @@ async function drain() {
   }
 }
 
+/** Asks for a game again a little later, for the time to beat the server
+ *  was still looking up. Its new details replace the cached ones and go to
+ *  whoever shows the game. */
+function askForTimes(igdbId: number, endpoint: string, timesAsks: number) {
+  window.setTimeout(() => {
+    // Forgotten meanwhile (another API), or asked for already.
+    if (!cache.has(igdbId) || waiting.has(igdbId)) return;
+    waiting.set(igdbId, {
+      endpoint,
+      asks: 0,
+      timesAsks,
+      resolve: (details) => {
+        if (!details || !cache.has(igdbId)) return;
+        cache.set(igdbId, Promise.resolve(details));
+        for (const watcher of watchers.get(igdbId) ?? []) watcher(details);
+      },
+      // The details already shown stay; nothing to tell.
+      reject: () => {},
+    });
+    void drain();
+  }, TIMES_GAP_MS);
+}
+
+/** Calls `watcher` with a game's details whenever newer ones arrive (its
+ *  time to beat came later). Returns the function that stops it. */
+export function watchGameDetails(
+  igdbId: number,
+  watcher: (details: GameDetails) => void,
+) {
+  const set = watchers.get(igdbId) ?? new Set();
+  set.add(watcher);
+  watchers.set(igdbId, set);
+  return () => {
+    set.delete(watcher);
+    if (set.size === 0) watchers.delete(igdbId);
+  };
+}
+
 export function loadGameDetails(igdbId: number, endpoint: string) {
   let pending = cache.get(igdbId);
   if (!pending) {
     pending = new Promise<GameDetails | null>((resolve, reject) => {
-      waiting.set(igdbId, { endpoint, asks: 0, resolve, reject });
+      waiting.set(igdbId, { endpoint, asks: 0, timesAsks: 0, resolve, reject });
       void drain();
     }).catch((error) => {
       // A failure must not be cached as "this game has no details" - drop the
@@ -173,8 +225,13 @@ export function useGameDetails(igdbId: number | undefined): GameDetailsState {
       .catch(() => {
         if (!cancelled) setState({ status: "error" });
       });
+    // The time to beat may come a little later (askForTimes).
+    const stop = watchGameDetails(igdbId, (details) => {
+      if (!cancelled) setState({ status: "ready", details });
+    });
     return () => {
       cancelled = true;
+      stop();
     };
   }, [endpoint, igdbId, offline]);
 

@@ -20,6 +20,7 @@ import {
   savedFromRecords,
   type AccountRecordValue,
 } from "./records";
+import { VISIT_STORAGE_KEY } from "./visitFlag";
 
 // Written from docs/accounts-plan.md, "What lives in the account": the
 // account holds what a backup file holds; paths, launch files, ignored apps,
@@ -552,6 +553,39 @@ describe("what stays on the PC", () => {
     const sent = JSON.stringify([...recordsFromSaved(desktopSave()).values()]);
     expect(sent).not.toContain("lastCheckedAt");
     expect(sent).not.toContain("lastSeenAt");
+  });
+
+  // docs/visit-mode-plan.md (Phil, 2026-11-30): on someone else's PC the
+  // owner's programs are not the guest's business. Only the files of games
+  // go into the guest's account; the account's others are left alone.
+  it("on a visit holds back every file that is not a game's", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => (key === VISIT_STORAGE_KEY ? "{}" : null),
+    });
+    try {
+      const save = desktopSave();
+      (save.exeCache as unknown[]).push({
+        exeName: "Code.exe",
+        state: "tool",
+        lastCheckedAt: "2026-11-21T08:00:00.000Z",
+      });
+      const sent: string[] = [];
+      const heldBack: string[] = [];
+      eachSavedRecord(save, {
+        record: (kind, key) => sent.push(`${kind} ${key}`),
+        heldBack: (kind, key) => heldBack.push(`${kind} ${key}`),
+      });
+      expect(sent.filter((id) => id.startsWith("file "))).toEqual([
+        "file hades.exe",
+      ]);
+      expect(heldBack.filter((id) => id.startsWith("file ")).sort()).toEqual([
+        "file code.exe",
+        "file mystery.exe",
+        "file stays-ignored.exe",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

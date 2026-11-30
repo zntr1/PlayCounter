@@ -10,6 +10,7 @@ import { useState } from "react";
 import { exportLocalData, importLocalData } from "../../../backup";
 import { getT } from "../../../i18n";
 import { useAppStore } from "../../../store";
+import { offDuringVisitText, useVisiting } from "../../account/VisitParts";
 import { Button, Modal } from "../../primitives";
 import { ResetPlayCounterDialog } from "../../ResetPlayCounterDialog";
 import { ResetSettingsDialog } from "../../ResetSettingsDialog";
@@ -18,7 +19,9 @@ import { formatError, setSettingsOp, useSettingsOps } from "./settingsOps";
 
 const t = getT("settings");
 
-export function ExportDataRow({ level, disabled }: SettingsRowProps) {
+export function ExportDataRow({ level, disabled: off }: SettingsRowProps) {
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const exporting = useSettingsOps((state) => state.exporting);
   const addToast = useAppStore((state) => state.addToast);
 
@@ -50,9 +53,13 @@ export function ExportDataRow({ level, disabled }: SettingsRowProps) {
       level={level}
       disabled={disabled}
       title={t("Export data")}
-      description={t(
-        "Save your history, notes, playthroughs, shelves, game cache, and settings to a JSON file you can copy to another PC.",
-      )}
+      description={
+        visiting
+          ? offDuringVisitText()
+          : t(
+              "Save your history, notes, playthroughs, shelves, game cache, and settings to a JSON file you can copy to another PC.",
+            )
+      }
       control={
         <Button
           icon={Download}
@@ -68,7 +75,9 @@ export function ExportDataRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
-export function ImportDataRow({ level, disabled }: SettingsRowProps) {
+export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const importing = useSettingsOps((state) => state.importing);
   const addToast = useAppStore((state) => state.addToast);
   const [confirming, setConfirming] = useState(false);
@@ -105,9 +114,13 @@ export function ImportDataRow({ level, disabled }: SettingsRowProps) {
         level={level}
         disabled={disabled}
         title={t("Import data")}
-        description={t(
-          "Replace all local data with a backup file. Your current data is backed up automatically first.",
-        )}
+        description={
+          visiting
+            ? offDuringVisitText()
+            : t(
+                "Replace all local data with a backup file. Your current data is backed up automatically first.",
+              )
+        }
         control={
           <Button
             icon={Upload}
@@ -205,7 +218,10 @@ export function ResetSettingsRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
-export function ResetAllRow({ level, disabled }: SettingsRowProps) {
+export function ResetAllRow({ level, disabled: off }: SettingsRowProps) {
+  // A reset would erase the owner's PlayCounter waiting aside.
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const blocked = useSettingsOps(
     (state) => state.importing || state.exporting || state.installingUpdate,
   );
@@ -217,9 +233,13 @@ export function ResetAllRow({ level, disabled }: SettingsRowProps) {
         level={level}
         disabled={disabled}
         title={t("Start over")}
-        description={t(
-          "Clear your library, history, and app settings, then restart PlayCounter. Your backup files are preserved.",
-        )}
+        description={
+          visiting
+            ? offDuringVisitText()
+            : t(
+                "Clear your library, history, and app settings, then restart PlayCounter. Your backup files are preserved.",
+              )
+        }
         control={
           <Button
             variant="danger"

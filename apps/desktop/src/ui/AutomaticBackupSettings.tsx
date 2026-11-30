@@ -9,6 +9,7 @@ import {
   useAutomaticBackupStore,
 } from "../automaticBackups";
 import { useAppStore } from "../store";
+import { offDuringVisitText, useVisiting } from "./account/VisitParts";
 import { Button, Select, Switch } from "./primitives";
 import { formatNumericDateTime, getT } from "../i18n";
 import {
@@ -22,8 +23,12 @@ const t = getT("settings");
 /** The automatic-backup rows of Backup & transfer. */
 export function AutomaticBackupSettings({
   level = 0,
-  disabled = false,
+  disabled: off = false,
 }: Partial<SettingsRowProps>) {
+  // No backup of a guest's library on someone else's PC
+  // (docs/visit-mode-plan.md).
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const {
     preferences,
     defaultDirectory,
@@ -84,9 +89,11 @@ export function AutomaticBackupSettings({
         title={t("Automatic backups")}
         description={
           <span id="automatic-backups-description">
-            {t(
-              "Save a backup on a schedule while PlayCounter is running, even when it is only in the tray. A missed backup is saved the next time you open the app.",
-            )}
+            {visiting
+              ? offDuringVisitText()
+              : t(
+                  "Save a backup on a schedule while PlayCounter is running, even when it is only in the tray. A missed backup is saved the next time you open the app.",
+                )}
           </span>
         }
         control={

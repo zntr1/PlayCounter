@@ -31,10 +31,23 @@ showBootTexts();
 // Wire the splash controls independently of React, including failed startups.
 const windowControlsReady = setupBootWindowControls();
 
+// A new start during a visit ends it first (docs/visit-mode-plan.md): the
+// app then starts again with its owner's data and never loads the guest's.
+// A failed check loads the app as it is.
+async function startApp() {
+  try {
+    const { checkVisitAtStart } = await import("../account/visit");
+    if ((await checkVisitAtStart()) === "ended") return;
+  } catch (error) {
+    console.error("visit check failed", error);
+  }
+  await import("../main");
+}
+
 // Start the existing application immediately. No minimum splash duration.
 // The early reveal uses PlayCounter's existing idempotent native
 // command, which preserves its autostart-to-tray behaviour.
-void import("../main").catch((error: unknown) => {
+void startApp().catch((error: unknown) => {
   console.error("PlayCounter startup failed", error);
   document.documentElement.setAttribute("data-pc-boot-failed", "true");
   const label = document.querySelector<HTMLElement>(".pc-boot-status");

@@ -645,7 +645,6 @@
   "Play ({{exeName}})": "Jugar ({{exeName}})",
   "Stop {{name}}": "Detener {{name}}",
   "Stop game": "Detener juego",
-  "Stop": "Detener",
   "{{game}}, running, press {{button}} to stop": "{{game}}, en ejecución, pulsa {{button}} para detenerlo",
   "{{gameName}} is running": "{{gameName}} está en ejecución",
   "{{count}} games are running_one": "{{count}} juego está en ejecución",

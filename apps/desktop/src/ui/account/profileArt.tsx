@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { buildCoverWall } from "../../account/coverWall";
 import { usePlayerCard, type CardGame } from "../../account/playerCard";
 import { profileGame, type PlayerProfile } from "../../account/profile";
 import { useAccount } from "../../account/session";
@@ -16,6 +17,13 @@ export type PictureCrop = { x: number; y: number; zoom: number };
 
 /** Today's automatic picture: the cover's upper middle. */
 export const AUTOMATIC_CROP: PictureCrop = { x: 50, y: 22, zoom: 1 };
+
+/**
+ * The picture's cover filling its round frame (which is `relative`), so
+ * cropStyle shows the part the crop circle showed. In a grid frame a cover
+ * with `h-full` kept its own height, and the part moved (Phil, 2026-11-30).
+ */
+export const PICTURE_FILL = "absolute inset-0 h-full w-full object-cover";
 
 export function cropStyle(crop: PictureCrop): CSSProperties {
   return {
@@ -66,23 +74,95 @@ export function useWideArt(game: CardGame | null, load = true) {
   const details = useGameDetails(load ? game?.igdbId : undefined);
   const coverOf = useCoverLookup();
   const ready = details.status === "ready" ? details.details : null;
+  const art = game ? heroArtwork(picked, ready) : undefined;
   return {
-    art: game ? heroArtwork(picked, ready) : undefined,
+    art,
     cover: game ? coverOf({ ...game, gameName: game.name }, game.coverUrl) : "",
+    /** The wide art is still being looked up. */
+    pending:
+      Boolean(game && load && !art) &&
+      (details.status === "idle" || details.status === "loading"),
   };
 }
 
-/** The banner: the picked game's wide art at its height, or "Automatic",
- *  the picture's cover blurred. */
+/** Every cover of the player's library, as the library shows them. */
+export function useLibraryCovers(): string[] {
+  const library = usePlayerCard((state) => state.card?.library);
+  const coverOf = useCoverLookup();
+  return useMemo(
+    () =>
+      (library ?? [])
+        .map((game) => coverOf({ ...game, gameName: game.name }, game.coverUrl))
+        .filter(Boolean),
+    [library, coverOf],
+  );
+}
+
+/* One wall at a time, kept while the app runs: drawing it loads about a
+   hundred covers. A new library draws a new one and lets the old go. */
+let wall: { key: string; url: Promise<string | null> } | null = null;
+
+/** Tests draw each wall anew. */
+export function forgetCoverWall() {
+  wall = null;
+}
+
+/**
+ * The wall of the player's covers as a picture (account/coverWall.ts); null
+ * while it is drawn, or when none could be. `covers` null: not wanted.
+ */
+export function useCoverWall(covers: readonly string[] | null) {
+  const key = covers ? [...new Set(covers)].sort().join("\n") : "";
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!covers || !key) {
+      setUrl(null);
+      return;
+    }
+    if (wall?.key !== key) {
+      const old = wall;
+      wall = { key, url: buildCoverWall(covers) };
+      void old?.url.then((previous) => previous && URL.revokeObjectURL(previous));
+    }
+    let current = true;
+    void wall.url.then((next) => current && setUrl(next));
+    return () => {
+      current = false;
+    };
+    // The key stands for the covers.
+  }, [key]);
+  return url;
+}
+
+/** The profile's banner picture: the picked game's wide art, else the wall
+ *  of covers. Null while the wall is drawn, or when there is none. */
+export function useBannerPicture(art: ReturnType<typeof useProfileArt>) {
+  const covers = useLibraryCovers();
+  const picked = useWideArt(art.bannerGame);
+  const wallUrl = useCoverWall(art.bannerGame ? null : covers);
+  // While the game's wide art is looked up, nothing rather than its cover
+  // stretched wide.
+  return art.bannerGame
+    ? {
+        url: picked.art || (picked.pending ? null : picked.cover) || null,
+        y: art.bannerY,
+      }
+    : { url: wallUrl, y: 0 };
+}
+
+/** The banner: the picked game's wide art at its height, or "Automatic":
+ *  the wall of covers when given one, else the picture's cover blurred. */
 export function ProfileBannerArt({
   bannerGame,
   bannerY,
   picture,
+  wall: wallUrl,
   className,
 }: {
   bannerGame: CardGame | null;
   bannerY: number;
   picture: string;
+  wall?: string | null;
   className?: string;
 }) {
   const { art, cover } = useWideArt(bannerGame);
@@ -96,6 +176,8 @@ export function ProfileBannerArt({
           className="h-full w-full object-cover"
           style={{ objectPosition: `50% ${bannerY}%` }}
         />
+      ) : !bannerGame && wallUrl ? (
+        <img src={wallUrl} alt="" className="h-full w-full object-cover" />
       ) : picture ? (
         <GameCover
           src={picture}

@@ -439,4 +439,19 @@ describe("adding newly installed games automatically", () => {
     await expect(syncLibraryInstalls("test")).resolves.toBe(0);
     expect(invoke).not.toHaveBeenCalled();
   });
+
+  // docs/visit-mode-plan.md (Phil, 2026-11-30): the games installed on
+  // someone else's PC are not the guest's.
+  it("does nothing during a visit, also after an import from the launcher", async () => {
+    rememberSteamImportAccount(7);
+    localStorage.setItem("playcounter:visit", "{}");
+    mockLaunchers(
+      { steam: [{ externalId: "698780", installPath: gamePath("DDLC") }] },
+      { steam: [scanned("698780", "DDLC")] },
+    );
+
+    await expect(syncLibraryInstalls("test")).resolves.toBe(0);
+    expect(invoke).not.toHaveBeenCalled();
+    expect(importedIds()).toEqual(["steam:440"]);
+  });
 });

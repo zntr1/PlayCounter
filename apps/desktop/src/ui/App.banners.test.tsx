@@ -8,6 +8,8 @@ import { launchGame } from "../tracker";
 import { App } from "./App";
 import { useLibrarySources } from "./librarySources";
 import { useLibraryLaunchLock } from "./libraryLaunchLock";
+import { useProfileStageArt } from "./account/stageArt";
+import { setAccountSession } from "../account/session";
 
 vi.mock("../tracker");
 vi.mock("../platform", () => ({ currentPlatform: () => "windows" }));
@@ -51,6 +53,7 @@ beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState(), true);
   useLibrarySources.setState(useLibrarySources.getInitialState(), true);
   useLibraryLaunchLock.setState(useLibraryLaunchLock.getInitialState(), true);
+  useProfileStageArt.setState(useProfileStageArt.getInitialState(), true);
   useAppStore.setState({
     activeView: "achievements",
     lastSeenReleaseNotesVersion: "1.1.18",
@@ -150,6 +153,66 @@ it("shows no pinned-game banner or toggle on My History", async () => {
       /^(Show|Hide) banner$/.test(button.textContent?.trim() ?? ""),
     ),
   ).toBe(false);
+});
+
+// docs/profile-redesign-mockups.html, A (Phil, 2026-11-30): the profile's own
+// banner is the page's stage and runs on behind the title bar, as on Now
+// Playing. The pinned game's banner, its toggle and the heading stay off.
+it("runs the profile's own picture behind the title bar, with no pinned-game banner, toggle or heading", async () => {
+  useAppStore.getState().setViewShowHero("profile", true);
+  useAppStore.getState().setActiveView("profile");
+  useProfileStageArt.setState({ art: { url: "/profile-wall.jpg", y: 40 } });
+  await act(() => root.render(<App />));
+  expect(banner()).toBeNull();
+  expect(
+    [...container.querySelectorAll("button")].some((button) =>
+      /^(Show|Hide) banner$/.test(button.textContent?.trim() ?? ""),
+    ),
+  ).toBe(false);
+  expect(container.textContent).not.toContain("Your player card and showcase");
+  for (const selector of [".titlebar-art img", ".view-backdrop img"]) {
+    const art = container.querySelector<HTMLImageElement>(selector)!;
+    expect(art.getAttribute("src")).toBe("/profile-wall.jpg");
+    expect(art.style.objectPosition).toBe("60% 40%");
+  }
+});
+
+// Phil, 2026-11-30: at the foot of the sidebar the account hid the list on a
+// small screen; it moved to the title bar, and nothing there goes away.
+it("keeps the account in the title bar, next to the website and Discord", async () => {
+  await act(() => root.render(<App />));
+  const account = container.querySelector('[data-tour="nav-profile"]')!;
+  expect(account.closest("header")).not.toBeNull();
+  expect(account.closest("aside")).toBeNull();
+  for (const label of ["Open notifications", "PlayCounter website", "Discord community"])
+    expect(container.querySelector(`header [aria-label="${label}"]`)).not.toBeNull();
+});
+
+// docs/visit-mode-plan.md (Phil, 2026-11-30): during a visit a card above
+// every page says so, and launcher imports are off: they would bring this
+// PC's games into the guest's account.
+it("says on every page that this PC is visited, and keeps launcher imports off", async () => {
+  setAccountSession({
+    accountId: "account-1",
+    email: "phil@example.com",
+    displayName: "Phil",
+    since: "2026-11-22T10:00:00.000Z",
+    deviceId: "device-visit",
+    deviceName: "PCBANG-23",
+    visit: true,
+  });
+  try {
+    await act(() => root.render(<App />));
+    expect(container.textContent).toContain("You're visiting this PC");
+    for (const view of ["import", "accounts"] as const) {
+      await act(() => useAppStore.getState().setActiveView(view));
+      expect(container.textContent).toContain("Not during a visit");
+    }
+    await act(() => useAppStore.getState().setActiveView("history"));
+    expect(container.textContent).toContain("You're visiting this PC");
+  } finally {
+    setAccountSession(null);
+  }
 });
 
 it("keeps Now Playing on the first running game despite a saved library banner preference", async () => {

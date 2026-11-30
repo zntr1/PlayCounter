@@ -7,6 +7,7 @@ import {
   Laptop,
   LogOut,
   Mail,
+  MapPin,
   Monitor,
   RefreshCw,
   Smartphone,
@@ -32,13 +33,8 @@ import {
   SignOutOthersDialog,
   UseAccountLibraryDialog,
 } from "../../account/AccountDialogs";
-import {
-  alwaysHeld,
-  HOLD_IDS,
-  HoldPill,
-  holdText,
-  type HoldId,
-} from "../../account/HoldsParts";
+import type { HoldId } from "../../account/HoldsParts";
+import { HoldsList } from "../../account/HoldsList";
 import { SignInDialog } from "../../account/SignInDialog";
 import { syncDot, syncLine } from "../../account/syncText";
 import { cn } from "../../cn";
@@ -238,12 +234,16 @@ const listRow =
 const pill =
   "shrink-0 rounded-full bg-surface-hover px-2 py-px text-[11.5px] font-semibold text-text-muted";
 
-/** What the account holds: what is always in it, and the player's choices
- *  with a way to change each. */
+/** What the account holds: what is always in it, the player's choices,
+ *  and what is coming (HoldsList). */
 export function HoldsRow({ level, disabled }: SettingsRowProps) {
   // Everything while nobody chose: an account from before there was a choice.
   const holds = useAccount((state) => state.session?.holds) ?? HOLDS_EVERYTHING;
-  const [changing, setChanging] = useState<HoldId | null>(null);
+  // The answer the player clicked; the dialog says what it does first.
+  const [changing, setChanging] = useState<{
+    id: HoldId;
+    inAccount: boolean;
+  } | null>(null);
   return (
     <>
       <SettingsRow
@@ -253,46 +253,18 @@ export function HoldsRow({ level, disabled }: SettingsRowProps) {
         title={t("What your account holds")}
         description={t("The same on every PC of your account.")}
         below={
-          <ul className="overflow-hidden rounded-[10px] border border-border">
-            {alwaysHeld().map((label) => (
-              <li key={label} className={cn(listRow, "min-h-11")}>
-                <b className="min-w-0 flex-1 text-sm font-medium text-text">
-                  {label}
-                </b>
-                <span className={pill}>{t("Always")}</span>
-              </li>
-            ))}
-            {HOLD_IDS.map((id) => {
-              const words = holdText(id);
-              return (
-                <li key={id} className={listRow}>
-                  <div className="min-w-0 flex-1">
-                    <b className="block text-sm font-medium text-text">
-                      {words.name}
-                    </b>
-                    <div className="text-[12.5px] text-text-faint">
-                      {words.about}
-                    </div>
-                  </div>
-                  <HoldPill inAccount={holds[id]} />
-                  <Button
-                    variant="ghost"
-                    disabled={disabled}
-                    className="h-[30px] px-2.5 text-[13px]"
-                    onClick={() => setChanging(id)}
-                  >
-                    {t("Change")}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+          <HoldsList
+            holds={holds}
+            disabled={disabled}
+            onChoose={(id, inAccount) => setChanging({ id, inAccount })}
+          />
         }
       />
       {changing ? (
         <HoldsDialog
-          id={changing}
+          id={changing.id}
           holds={holds}
+          start={changing.inAccount}
           onClose={() => setChanging(null)}
         />
       ) : null}
@@ -337,7 +309,14 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
               {devices.map((device) => {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
-                const Icon = browser ? Smartphone : here ? Monitor : Laptop;
+                const visit = device.kind === "visit";
+                const Icon = browser
+                  ? Smartphone
+                  : visit
+                    ? MapPin
+                    : here
+                      ? Monitor
+                      : Laptop;
                 return (
                   <li key={device.id} className={cn(listRow, "min-h-11")}>
                     <Icon size={17} className="shrink-0 text-text-muted" />
@@ -352,13 +331,21 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                         {browser ? (
                           <span className={pill}>{t("Browser")}</span>
                         ) : null}
+                        {visit ? (
+                          <span className={pill}>{t("Visit")}</span>
+                        ) : null}
                       </div>
                       <div className="text-[12.5px] text-text-faint">
                         {browser
                           ? t("Only looks. Last seen {{date}}", {
                               date: formatNumericDate(device.lastSeenAt),
                             })
-                          : t("Last seen {{date}}", {
+                          : visit
+                            ? t("Visiting since {{date}}. Last seen {{seen}}", {
+                                date: formatNumericDate(device.createdAt),
+                                seen: formatNumericDate(device.lastSeenAt),
+                              })
+                            : t("Last seen {{date}}", {
                               date: formatNumericDate(device.lastSeenAt),
                             })}
                       </div>

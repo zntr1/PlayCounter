@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { visitDatabase } from "../account/visitFlag";
 import type { AchievementList } from "@playcounter/shared";
 import { parseAchievementList } from "./model";
 
@@ -37,7 +38,7 @@ let opening: Promise<IDBDatabase> | undefined;
 
 function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, VERSION);
+    const request = indexedDB.open(visitDatabase(DATABASE), VERSION);
     // An older database keeps its stores and their lists; only new ones are
     // added.
     request.onupgradeneeded = () => {

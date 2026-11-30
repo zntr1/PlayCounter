@@ -242,6 +242,18 @@ describe("automatic backup scheduling", () => {
     );
   });
 
+  // docs/visit-mode-plan.md (Phil, 2026-11-30): a guest's library never
+  // lands in a file on someone else's PC, also not by Back up now.
+  it("makes no backup during a visit, and leaves the PC's schedule as it is", async () => {
+    localStorage.setItem("playcounter:visit", "{}");
+    await start();
+    await runAutomaticBackup(true);
+    expect(writes()).toEqual([]);
+    expect(
+      JSON.parse(localStorage.getItem(AUTOMATIC_BACKUP_STORAGE_KEY)!),
+    ).toEqual(defaults);
+  });
+
   it("allows Back up now while disabled and during retry backoff", async () => {
     await start({ enabled: false });
     invokeMock.mockRejectedValueOnce("Disk full");

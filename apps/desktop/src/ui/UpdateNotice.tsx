@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { appLocale, getT } from "../i18n";
+import { useVisiting } from "./account/VisitParts";
 import type { InstallProgress } from "../updater";
 import { NoticeCard } from "./NoticeCard";
 import { Button } from "./primitives";
@@ -25,6 +26,9 @@ export function UpdateNotice({
   onInstall: () => void;
 }) {
   const [closedVersion, setClosedVersion] = useState<string | null>(null);
+  // Installing starts PlayCounter again, and a new start ends a visit
+  // (docs/visit-mode-plan.md).
+  const visiting = useVisiting();
   if (closedVersion === version) return null;
   const share =
     progress?.totalBytes && progress.totalBytes > 0
@@ -41,6 +45,11 @@ export function UpdateNotice({
         />
       }
       title={t("Version {{version}} is available", { version })}
+      text={
+        visiting
+          ? t("Installing it ends your visit: PlayCounter starts again.")
+          : undefined
+      }
       actions={
         <>
           {hasNotes ? (

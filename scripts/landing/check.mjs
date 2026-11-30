@@ -183,6 +183,9 @@ for (const path of expectedHtml) {
       !value.includes(".html"),
       `Internal link uses HTML alias: ${value} in ${path}`,
     );
+    // The library in a browser: pnpm web:build writes landing/me, after this
+    // check has run. Its routes are in staticwebapp.config.json.
+    if (target.pathname === "/me/") continue;
     const targetPage = files.get(target.pathname);
     const targetFile = targetPage ?? target.pathname.slice(1);
     const absolute = resolve(directory, targetFile);

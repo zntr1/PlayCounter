@@ -38,6 +38,7 @@ mod playstation_pad;
 mod process;
 mod quick_note;
 mod reset;
+mod visit;
 pub mod screenshot;
 mod session;
 mod shell_open;
@@ -343,6 +344,13 @@ fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(PathBuf::from(path), contents).map_err(|error| error.to_string())
 }
 
+/// A file the player picked in the save dialog, such as the player card as a
+/// picture.
+#[tauri::command]
+fn write_binary_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    fs::write(PathBuf::from(path), bytes).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, String> {
     let backup_dir = app
@@ -566,6 +574,7 @@ pub fn run() {
         .manage(mouse_hotkeys::MouseHotkeys::default())
         .manage(quick_note::QuickNoteState::default())
         .manage(screenshot::commands::ScreenshotState::default())
+        .manage(visit::VisitMark::default())
         .manage(live_timer::LiveTimerState::default())
         .manage(library::battlenet_account::AccountState::default())
         .manage(library::epic_account::EpicAccountState::default())
@@ -652,6 +661,14 @@ pub fn run() {
             save_picked_banner,
             read_text_file,
             write_text_file,
+            write_binary_file,
+            visit::visit_status,
+            visit::visit_park,
+            visit::visit_parked_state,
+            visit::visit_unpark,
+            visit::visit_keep_sign_out,
+            visit::visit_kept_sign_out,
+            visit::visit_forget_sign_out,
             backup_local_data,
             reset::reset_local_data,
             automatic_backups::default_backup_directory,
@@ -820,7 +837,14 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "tray_open" | "tray_update" => show_main_window(app),
+            "tray_open" => show_main_window(app),
+            "tray_update" => {
+                use tauri::Emitter;
+
+                show_main_window(app);
+                // A quiet update has no card; the page opens Settings → About.
+                let _ = app.emit("playcounter:tray-update", ());
+            }
             "tray_quit" => app.exit(0),
             _ => {}
         })

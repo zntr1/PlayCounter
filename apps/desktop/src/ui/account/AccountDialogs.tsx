@@ -25,6 +25,7 @@ import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { holdText, type HoldId } from "./HoldsParts";
+import { EndVisitDialog, useVisiting } from "./VisitParts";
 import {
   JoinQuestion,
   joinQuestionLead,
@@ -76,11 +77,20 @@ function Choice({
   );
 }
 
-/** "Keep tracking on this PC" or "Start fresh". */
+/**
+ * Signing out: keep tracking locally, or reset this PC. A reset erases this
+ * PC's PlayCounter data, so it asks once more and says what goes (Phil,
+ * 2026-11-30: "Start fresh sollte klar machen, dass das nen Reset ist").
+ */
 export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const [fresh, setFresh] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const addToast = useAppStore((state) => state.addToast);
+  // Absent: nobody chose, and the account holds everything.
+  const holds = useAccount((state) => state.session?.holds ?? null);
+  // Signing out of a visit ends it: nothing of the guest's stays here.
+  const visiting = useVisiting();
 
   async function signOut() {
     setBusy(true);
@@ -104,6 +114,62 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
     onClose();
   }
 
+  if (visiting) return <EndVisitDialog onClose={onClose} />;
+
+  if (confirming) {
+    return (
+      <Modal
+        size="sm"
+        labelId="account-sign-out-title"
+        title={t("Reset this PC?")}
+        icon={Trash2}
+        onClose={busy ? () => {} : onClose}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
+              {t("Back")}
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => void signOut()}
+            >
+              {t("Erase and sign out")}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-sm leading-6 text-text-muted">
+          <p>
+            {t(
+              "PlayCounter signs out and erases its data on this PC: your library, play history, settings, launcher sign-ins, folders and launch files. Then it starts again as after a new install.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Your account keeps your games and hours, tiers, shelves and milestones. Sign in again and they come back.",
+            )}
+          </p>
+          {holds && !holds.notes ? (
+            <p className="font-medium text-danger">
+              {t("Your notes are only on this PC and are erased with it.")}
+            </p>
+          ) : null}
+          {holds && !holds.softwareTime ? (
+            <p className="font-medium text-danger">
+              {t("Your software time is only on this PC and is erased with it.")}
+            </p>
+          ) : null}
+          <p>{t("Backup files are kept.")}</p>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       size="sm"
@@ -117,9 +183,9 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
             {t("Cancel")}
           </Button>
           <Button
-            variant="primary"
+            variant={fresh ? "danger" : "primary"}
             loading={busy}
-            onClick={() => void signOut()}
+            onClick={() => (fresh ? setConfirming(true) : void signOut())}
           >
             {t("Sign out")}
           </Button>
@@ -132,7 +198,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
       <div role="radiogroup" className="grid gap-2.5">
         <Choice
           selected={!fresh}
-          title={t("Keep tracking on this PC")}
+          title={t("Keep tracking locally")}
           text={t(
             "The library stays here as a copy. PlayCounter works on without an account.",
           )}
@@ -140,8 +206,10 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
         />
         <Choice
           selected={fresh}
-          title={t("Start fresh")}
-          text={t("This PC is emptied, as after a new install.")}
+          title={t("Reset this PC")}
+          text={t(
+            "Erases PlayCounter's data on this PC, as after a new install. Your account keeps its copy.",
+          )}
           onSelect={() => setFresh(true)}
         />
       </div>
@@ -295,13 +363,16 @@ export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
 export function HoldsDialog({
   id,
   holds,
+  start,
   onClose,
 }: {
   id: HoldId;
   holds: AccountHolds;
+  /** The answer the player clicked in the list, picked already. */
+  start?: boolean;
   onClose: () => void;
 }) {
-  const [inAccount, setInAccount] = useState(holds[id]);
+  const [inAccount, setInAccount] = useState(start ?? holds[id]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const words = holdText(id);
@@ -422,9 +493,13 @@ export function RemovePcDialog({
       }
     >
       <p className="leading-6 text-text-muted">
-        {t(
-          "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
-        )}
+        {device.kind === "visit"
+          ? t(
+              "That PC removes your data the next time it is online. Your account keeps everything.",
+            )
+          : t(
+              "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
+            )}
       </p>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">

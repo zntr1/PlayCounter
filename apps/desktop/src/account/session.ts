@@ -28,6 +28,9 @@ export type AccountSession = {
   /** What the account holds, as the server last said. Null or absent: the
    *  player has not chosen, and the account holds everything. */
   holds?: AccountHolds | null;
+  /** Signed in on someone else's PC (docs/visit-mode-plan.md): ends at
+   *  sign-out or the next start of PlayCounter, and leaves nothing here. */
+  visit?: boolean;
   /** The badge the player shows as their title, as the account last said
    *  (docs/account-facts-plan.md). Null or absent: none. */
   title?: ProfileBadgeId | null;

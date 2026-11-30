@@ -110,6 +110,9 @@ export type JoinOptions = {
   confirm?: (step: JoinStep) => Promise<boolean>;
   /** Changes the server has answered, of all there are to send. */
   onProgress?: (done: number, total: number) => void;
+  /** A visit (docs/visit-mode-plan.md): the PC takes the account's library,
+   *  also an empty one. What the PC has never goes into the account. */
+  visit?: boolean;
 };
 
 function summarize(
@@ -709,6 +712,9 @@ export function createAccountSync(deps: {
     join: (saved: Record<string, unknown>, options: JoinOptions = {}) =>
       inTurn(async (): Promise<JoinResult> => {
         try {
+          if (options.visit) {
+            return await takeAccount(saved, { ...options, confirm: undefined });
+          }
           const account = await deps.api.account();
           if (account.records.version > 0) {
             return await takeAccount(saved, options);

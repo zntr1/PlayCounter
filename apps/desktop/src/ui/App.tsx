@@ -33,6 +33,7 @@ import {
 import clsx from "clsx";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import {
   Component,
@@ -100,7 +101,9 @@ import {
   type ControllerControl,
 } from "./ControllerButtonGlyph";
 import { useControllerKind } from "../controllerKind";
-import { AccountSidebarRow } from "./account/AccountSidebarRow";
+import { AccountButton } from "./account/AccountButton";
+import { NotDuringVisit, useVisiting, VisitNotice } from "./account/VisitParts";
+import { useProfileStageArt } from "./account/stageArt";
 import { Button, IconButton } from "./primitives";
 import { useNeedsReviewCount } from "./views/DiscoveredView";
 import { DevToolsView } from "./views/DevToolsView";
@@ -457,12 +460,14 @@ export function App() {
   const parkedInTray = useParkedInTray();
   const dragRegion = useWindowDragRegion();
   // My Games and Now Playing carry their own hero; My History too, built
-  // from the play history itself, so the pinned-game banner stays off there.
+  // from the play history itself, and the Profile its own banner, so the
+  // pinned-game banner stays off there.
   const viewBannerEnabled = useAppStore(
     (state) =>
       activeView !== "games" &&
       activeView !== "now" &&
       activeView !== "history" &&
+      activeView !== "profile" &&
       state.settings.viewShowHero?.[activeView] === true,
   );
   const setViewShowHero = useAppStore((state) => state.setViewShowHero);
@@ -471,6 +476,8 @@ export function App() {
     activeView === "import",
   );
   const renderImporter = importerMounted || activeView === "import";
+  // Launcher imports are off during a visit (docs/visit-mode-plan.md).
+  const visiting = useVisiting();
   useEffect(() => {
     if (activeView === "import") setImporterMounted(true);
   }, [activeView]);
@@ -652,6 +659,8 @@ export function App() {
     state.heroVisible ? state.heroArt : null,
   );
   const nowArt = useLibrarySources((state) => state.nowArt);
+  // The Profile's banner is its page's stage (docs/profile-redesign-mockups.html, A).
+  const profileArt = useProfileStageArt((state) => state.art);
   const hasFeaturedGame = useLibrarySources((state) => state.featured !== null);
   const compactBannerVisible = showViewBanner && hasFeaturedGame;
   const viewBannerDetails = useAppStore(
@@ -663,12 +672,20 @@ export function App() {
     ? null
     : activeView === "now"
       ? nowArt
-      : activeView === "games" && !practiceStep
-        ? heroArt
-        : compactBannerVisible
-          ? viewBannerArt
-          : null;
-  const artFrame: "card" | "full" = activeView === "now" ? "full" : "card";
+      : activeView === "profile"
+        ? (profileArt?.url ?? null)
+        : activeView === "games" && !practiceStep
+          ? heroArt
+          : compactBannerVisible
+            ? viewBannerArt
+            : null;
+  const artFrame: "card" | "full" =
+    activeView === "now" || activeView === "profile" ? "full" : "card";
+  // The Profile's banner keeps the height its player picked.
+  const artPosition =
+    activeView === "profile" && profileArt
+      ? `60% ${profileArt.y}%`
+      : undefined;
   const libraryCount = useLibrarySources((state) =>
     state.ready ? state.gameCount : undefined,
   );
@@ -777,9 +794,11 @@ export function App() {
 
     async function runUpdateCheck() {
       let outcome: UpdateCheckOutcome = "failed";
+      let loud = false;
       try {
         const result = await checkForUpdate();
         outcome = result.status;
+        loud = result.status === "available" && result.loud;
         if (!cancelled && result.status === "available") {
           setStartupUpdate(result);
           useAppStore.getState().setAvailableUpdate(result);
@@ -793,6 +812,7 @@ export function App() {
         outcome,
         hadSuccessfulCheck,
         gameRunning: useAppStore.getState().activeSessions.length > 0,
+        loud,
       });
       if (outcome !== "failed") hadSuccessfulCheck = true;
       if (plan.reveal) {
@@ -818,6 +838,28 @@ export function App() {
     return () => {
       cancelled = true;
       window.clearTimeout(updateCheckTimer);
+    };
+  }, []);
+
+  // The tray entry of a quiet update leads to Settings → About, where the
+  // update waits; a loud one's card is on every page already.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen("playcounter:tray-update", () => {
+      const store = useAppStore.getState();
+      if (!store.availableUpdate || store.availableUpdate.loud) return;
+      store.setSettingsGroup("about");
+      store.setActiveView("settings");
+    })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
     };
   }, []);
 
@@ -1254,11 +1296,6 @@ export function App() {
             );
           })}
         </nav>
-        <AccountSidebarRow
-          collapsed={sidebarCollapsed}
-          active={activeView === "profile"}
-          onClick={() => setActiveView("profile")}
-        />
         <div
           className={clsx(
             "border-t border-border/50 py-3",
@@ -1296,6 +1333,7 @@ export function App() {
                 data-no-shimmer
                 onError={() => markCoverUnavailable(titleBarArt)}
                 style={{
+                  objectPosition: artPosition,
                   // Replaced elements do not stretch between left and right;
                   // the width has to be explicit.
                   left: 0,
@@ -1335,6 +1373,7 @@ export function App() {
               <HelpButton />
               <NotificationBell />
               <HeaderLinks />
+              <AccountButton />
             </div>
             <WindowControls />
           </header>
@@ -1353,12 +1392,13 @@ export function App() {
               titleBarArt ? "pb-3 pt-1" : "pt-3",
             )}
           >
+            <VisitNotice />
             <RequestWarning
               apiEndpoint={apiEndpoint}
               runtimeError={runtimeError}
               runtimeErrorClosable={runtimeErrorClosable}
             />
-            {startupUpdate?.status === "available" ? (
+            {startupUpdate?.status === "available" && startupUpdate.loud ? (
               <UpdateNotice
                 version={startupUpdate.version}
                 installing={installingUpdate}
@@ -1404,6 +1444,7 @@ export function App() {
                   sizes="100vw"
                   onError={() => markCoverUnavailable(titleBarArt)}
                   style={{
+                    objectPosition: artPosition,
                     top: "calc(var(--hero-lead, 0px) * -1)",
                     height: "calc(100% + var(--hero-lead, 0px))",
                   }}
@@ -1421,7 +1462,8 @@ export function App() {
                     onArtworkChange={setViewBannerArt}
                   />
                 ) : null}
-                {activeView !== "games" ? (
+                {/* The Profile's stage carries the player's name instead. */}
+                {activeView !== "games" && activeView !== "profile" ? (
                   <ViewHeading
                     label={activeViewLabel}
                     subtitle={activeViewSubtitle}
@@ -1459,7 +1501,9 @@ export function App() {
                 !parkedInTray &&
                 activeView !== "import" &&
                 activeView !== "games"
-                  ? views()[activeView].component
+                  ? visiting && activeView === "accounts"
+                    ? <NotDuringVisit />
+                    : views()[activeView].component
                   : null}
                 {activeView === "games" && !renderGames && !practiceStep ? (
                   <PlayCounterLoader
@@ -1495,7 +1539,7 @@ export function App() {
                 <div
                   hidden={activeView !== "import" || Boolean(tour?.simulation)}
                 >
-                  {views().import.component}
+                  {visiting ? <NotDuringVisit /> : views().import.component}
                 </div>
               ) : null}
             </Fragment>

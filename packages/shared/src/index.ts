@@ -585,6 +585,10 @@ export interface GameDetailsResponse {
    *  few unknown games per request). Ask for these again; the others not in
    *  `details` have none. Absent: none, and on servers from before. */
   later?: number[];
+  /** Games whose time to beat the server was still looking up when it
+   *  answered (it waits for it a moment only). Ask for these again a little
+   *  later. Absent: none, and on servers from before. */
+  timesLater?: number[];
 }
 
 /**
@@ -702,6 +706,33 @@ export interface FeedbackReply {
 export interface FeedbackRepliesResponse {
   items: FeedbackReply[];
   hasMore: boolean;
+}
+
+/** What is coming to the account, for "I want this" (docs/account-coming-plan.md
+ *  in the desktop repo). The ids never show; the app has the texts. */
+export const ACCOUNT_WISHES = [
+  "screenshots",
+  "covers",
+  "pc-backups",
+  "launcher-achievements",
+  "pc-settings",
+  "playscore",
+  "web-edit",
+  "phone-apps",
+  "public-profile",
+  "friends",
+  "launch-files",
+  "now-playing",
+  "year-review",
+  "shelf-links",
+] as const;
+export type AccountWish = (typeof ACCOUNT_WISHES)[number];
+
+/** One install wants a wish, or takes it back. */
+export interface WishPayload {
+  wish: AccountWish;
+  installUuid: string;
+  wanted: boolean;
 }
 
 export interface InstallPresencePayload {
@@ -988,12 +1019,15 @@ export interface AccountSignInFinishPayload {
   /** What the account's list of PCs calls this one. */
   deviceName: string;
   /** "web": a browser that only looks (playcounter.app/me). It makes no
-   *  account, is no install and cannot change the account. Default "pc". */
+   *  account, is no install and cannot change the account. "visit": a PC
+   *  that is not the player's (docs/visit-mode-plan.md in the desktop repo):
+   *  it writes like one, but its install is not the player's. Default "pc". */
   kind?: AccountDeviceKind;
 }
 
-/** A PC with PlayCounter, or a browser that only looks at the account. */
-export type AccountDeviceKind = "pc" | "web";
+/** A PC with PlayCounter, someone else's PC on a visit, or a browser that
+ *  only looks at the account. */
+export type AccountDeviceKind = "pc" | "visit" | "web";
 
 /** The numbers on the player's card, as the player's library shows them. */
 export interface AccountCard {

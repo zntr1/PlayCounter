@@ -79,6 +79,18 @@ achievements and guides) show the 1.7.0 interface, from the same fixture. The
 pictures inside them are Steam store screenshots of Elden Ring and Cyberpunk
 2077 standing in for a player's own.
 
+The header's Sign in button and the homepage's account section link to `/me/`,
+the library in a browser. That page is built from `apps/desktop` into
+`landing/me` by `pnpm web:build` (the deploy workflow runs it after the checks),
+so it is not one of this site's pages and `landing:check` does not look for its
+file. The website makes no account: the section's note says so, as the sign-in
+page does. Remove the note when the website can create one.
+`playcounter-web-library-2026-11` is the real page at phone width (390x844 at
+2x) with the example library, captured with
+`docs/landing-screenshots/capture-web.cjs` (local only): a fake account API,
+no real account. It is named by month because the page is not tied to an
+installer version.
+
 The homepage hero is a video frame (`site.trailer` in `site.mjs`, files in
 `landing/videos/`): `site.js` plays a silent preview loop while it is on screen
 and the 53-second trailer with sound on request; without JavaScript it is a

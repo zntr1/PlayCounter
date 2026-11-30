@@ -647,6 +647,10 @@ describe("UI code", () => {
 // Messages that stay English: invariants, parse errors of launcher files,
 // paths, and the tray's defaults until the main window sends its texts.
 const RUST_ENGLISH_ON_PURPOSE = new Set([
+  // Visit mode (visit.ts): never shown. A failed start of a visit signs the
+  // PC out again; an unreadable kept sign-out is forgotten.
+  "A visit is already on this PC.",
+  "Could not open the visit's sign-in.",
   // Auto pause: the check logs it and tries again in a few seconds.
   "GetLastInputInfo failed",
   // Mouse hotkeys: the recorder only writes Control/Alt/Shift/Super.
