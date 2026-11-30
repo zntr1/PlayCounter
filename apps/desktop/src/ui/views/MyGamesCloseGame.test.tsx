@@ -95,19 +95,22 @@ function button(text: string) {
   );
 }
 
-it("offers a red Stop on a running game's card, behind a confirmation", async () => {
+it("offers a square Stop beside Running on a running game's card, behind a confirmation", async () => {
   vi.mocked(closeRunningGame).mockResolvedValue("closed");
   useAppStore.setState({ activeSessions: [running()] });
   await act(() => root.render(<LibraryTestShell />));
 
   expect(card("Hades").textContent).toContain("Running");
   const stop = stopButton("Hades")!;
-  expect(stop.textContent).toContain("Stop");
   expect(stop.title).toBe("Stop game");
   expect(stop.hasAttribute("data-controller-stop")).toBe(true);
-  // Red as it is on hover, also before any hover.
-  expect(stop.classList.contains("bg-danger-solid")).toBe(true);
-  expect(stop.classList.contains("text-white")).toBe(true);
+  // A red ■ at rest, solid red only on hover.
+  expect(stop.classList.contains("text-danger")).toBe(true);
+  expect(stop.classList.contains("bg-danger-solid")).toBe(false);
+  expect(stop.classList.contains("hover:bg-danger-solid")).toBe(true);
+  // Flush with the card's edge: no padding on the row around it.
+  expect(stop.parentElement!.classList.contains("px-2")).toBe(false);
+  expect(stop.parentElement!.lastElementChild).toBe(stop);
   expect(stopButton("Celeste")).toBeNull();
 
   await act(async () => stop.click());
@@ -115,6 +118,23 @@ it("offers a red Stop on a running game's card, behind a confirmation", async ()
   expect(closeRunningGame).not.toHaveBeenCalled();
   await act(async () => button("Stop game")!.click());
   expect(closeRunningGame).toHaveBeenCalledWith(7, false);
+});
+
+it("shows the session's played time beside Running, without the pause", async () => {
+  // Started at 12:00, paused at 12:52:13 after a 10-minute pause: 42:13.
+  useAppStore.setState({
+    activeSessions: [
+      running({
+        pausedMs: 10 * 60 * 1000,
+        pausedAt: "2026-10-24T12:52:13.000Z",
+      }),
+    ],
+  });
+  await act(() => root.render(<LibraryTestShell />));
+
+  const footer = stopButton("Hades")!.parentElement!;
+  expect(footer.textContent).toContain("Running");
+  expect(footer.textContent).toContain("42:13");
 });
 
 it("says Stop in the list view too", async () => {

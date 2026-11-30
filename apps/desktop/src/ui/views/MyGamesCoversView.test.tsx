@@ -283,7 +283,7 @@ it("shows a running game without hover, with Stop on the cover", async () => {
   expect(hades.querySelector("[data-cover-running]")?.textContent).toBe(
     "Running",
   );
-  expect(labelled(hades, "Stop Hades")?.textContent).toContain("Stop");
+  expect(labelled(hades, "Stop Hades")?.title).toBe("Stop game");
   expect(card("Celeste").querySelector("[data-cover-running]")).toBeNull();
 });
 

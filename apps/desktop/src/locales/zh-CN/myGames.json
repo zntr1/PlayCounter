@@ -607,7 +607,6 @@
   "Play ({{exeName}})": "开始游戏（{{exeName}}）",
   "Stop {{name}}": "停止 {{name}}",
   "Stop game": "停止游戏",
-  "Stop": "停止",
   "{{game}}, running, press {{button}} to stop": "{{game}}，运行中，按 {{button}} 停止",
   "{{gameName}} is running": "{{gameName}} 正在运行",
   "{{count}} games are running_other": "{{count}} 个游戏正在运行",
