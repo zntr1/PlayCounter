@@ -708,6 +708,33 @@ export interface FeedbackRepliesResponse {
   hasMore: boolean;
 }
 
+/** What is coming to the account, for "I want this" (docs/account-coming-plan.md
+ *  in the desktop repo). The ids never show; the app has the texts. */
+export const ACCOUNT_WISHES = [
+  "screenshots",
+  "covers",
+  "pc-backups",
+  "launcher-achievements",
+  "pc-settings",
+  "playscore",
+  "web-edit",
+  "phone-apps",
+  "public-profile",
+  "friends",
+  "launch-files",
+  "now-playing",
+  "year-review",
+  "shelf-links",
+] as const;
+export type AccountWish = (typeof ACCOUNT_WISHES)[number];
+
+/** One install wants a wish, or takes it back. */
+export interface WishPayload {
+  wish: AccountWish;
+  installUuid: string;
+  wanted: boolean;
+}
+
 export interface InstallPresencePayload {
   installUuid: string;
   /** Desktop app version, e.g. "1.2.0". Absent from clients before 1.2.0. */

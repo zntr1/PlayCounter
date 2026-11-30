@@ -34,6 +34,7 @@ import {
   SyncRow,
 } from "./AccountRows";
 import { alwaysHeld, HOLD_IDS, holdText } from "../../account/HoldsParts";
+import { comingItems } from "../../account/HoldsList";
 import {
   ExportDataRow,
   ImportDataRow,
@@ -982,6 +983,7 @@ const GROUPS: SettingsGroupDef[] = [
               accountsT("The same on every PC of your account."),
             keywords: () => [
               ...alwaysHeld(),
+              ...comingItems().map((item) => item.name),
               ...HOLD_IDS.map((id) => holdText(id).name),
             ],
             available: signedIn,

@@ -49,6 +49,7 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
 }));
 
 import { forgetCodeSent } from "../../account/pendingCode";
+import { resetWishesForTests } from "../../account/wishes";
 import {
   buildPlayerCard,
   publishPlayerCard,
@@ -98,6 +99,27 @@ const answerOption = (title: string) => {
   if (!found) throw new Error(`no answer "${title}"`);
   return found;
 };
+/** An answer of "What your account holds", by the choice's name. */
+const listAnswer = (name: string, answer: string) => {
+  const group = document.body.querySelector<HTMLElement>(
+    `[role="radiogroup"][aria-label="${name}"]`,
+  );
+  if (!group) throw new Error(`no choice "${name}"`);
+  const found = [...group.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (candidate) => candidate.textContent?.trim() === answer,
+  );
+  if (!found) throw new Error(`no answer "${answer}" for "${name}"`);
+  return found;
+};
+/** The answer that is chosen for a choice of the list. */
+const chosen = (name: string) =>
+  [
+    ...document.body.querySelectorAll<HTMLElement>(
+      `[role="radiogroup"][aria-label="${name}"] [role="radio"]`,
+    ),
+  ]
+    .find((candidate) => candidate.getAttribute("aria-checked") === "true")
+    ?.textContent?.trim();
 /** The text of the list under a heading of the sign-in question. */
 const listUnder = (heading: string) => {
   const title = [...document.body.querySelectorAll("h3")].find(
@@ -1175,27 +1197,29 @@ describe("the player chooses what the account holds", () => {
 
       expect(text()).toContain("What your account holds");
       expect(text()).toContain("The same on every PC of your account.");
-      expect(text()).toContain("Games with their hoursAlways");
-      expect(text()).toContain("Tiers, status, favorites and shelvesAlways");
-      expect(text()).toContain("Milestones, your language and formatsAlways");
-      expect(text()).toContain(
-        "NotesOn games, sessions and playthroughsIn your account",
-      );
-      expect(text()).toContain(
-        "Software timeHow long apps like Discord and Spotify runOnly on each PC",
-      );
-      expect(buttons("Change")).toHaveLength(2);
+      expect(text()).toContain("Always in your account");
+      for (const always of [
+        "Games with their hours",
+        "Tiers, status, favorites and shelves",
+        "Milestones, your language and formats",
+        "Your profile: picture, banner and showcase",
+      ]) {
+        expect(text()).toContain(always);
+      }
+      // Phil, 2026-11-30: both answers in sight, no "Change".
+      expect(chosen("Notes")).toBe("In your account");
+      expect(chosen("Software time")).toBe("Only on each PC");
+      expect(buttons("Change")).toEqual([]);
+      // The answer that is chosen already opens nothing.
+      await act(async () => listAnswer("Notes", "In your account").click());
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
 
     it("shows everything in the account while nobody chose: an account from before there was a choice", async () => {
       signedIn();
       await renderAccountSettings();
-      expect(text()).toContain(
-        "NotesOn games, sessions and playthroughsIn your account",
-      );
-      expect(text()).toContain(
-        "Software timeHow long apps like Discord and Spotify runIn your account",
-      );
+      expect(chosen("Notes")).toBe("In your account");
+      expect(chosen("Software time")).toBe("In your account");
     });
 
     it("puts software time into the account, after saying what that does", async () => {
@@ -1203,18 +1227,13 @@ describe("the player chooses what the account holds", () => {
       signedIn({ notes: true, softwareTime: false });
       await renderAccountSettings();
 
-      await act(async () => buttons("Change")[1].click());
+      await act(async () =>
+        listAnswer("Software time", "In your account").click(),
+      );
       expect(text()).toContain(
         "How long apps like Discord and Spotify run. Applies to every PC of your account.",
       );
-      expect(answerOption("Only on each PC").getAttribute("aria-checked")).toBe(
-        "true",
-      );
-      // Nothing picked yet: nothing to do.
-      expect(button("Nothing to change").disabled).toBe(true);
-      expect(text()).not.toContain("Put software time into your account?");
-
-      await act(async () => answerOption("In my account").click());
+      // The answer clicked in the list is picked already.
       expect(text()).toContain("Put software time into your account?");
       expect(text()).toContain(
         "Each PC sends the time it counted. The Software page then shows the time from all your PCs together.",
@@ -1233,8 +1252,7 @@ describe("the player chooses what the account holds", () => {
       signedIn({ notes: true, softwareTime: false });
       await renderAccountSettings();
 
-      await act(async () => buttons("Change")[0].click());
-      await act(async () => answerOption("Only on each PC").click());
+      await act(async () => listAnswer("Notes", "Only on each PC").click());
       expect(text()).toContain("Take your notes out of your account?");
       expect(text()).toContain(
         "Your notes are deleted from your account. Each PC keeps the notes it has now. From then on a note you write stays on the PC you write it on.",
@@ -1251,8 +1269,7 @@ describe("the player chooses what the account holds", () => {
       signedIn({ notes: false, softwareTime: true });
       await renderAccountSettings();
 
-      await act(async () => buttons("Change")[0].click());
-      await act(async () => answerOption("In my account").click());
+      await act(async () => listAnswer("Notes", "In your account").click());
       expect(text()).toContain("Put your notes into your account?");
       expect(text()).toContain(
         "Where another PC has a different note for the same game, both are kept, one below the other.",
@@ -1260,8 +1277,9 @@ describe("the player chooses what the account holds", () => {
       expect(button("Put them in").disabled).toBe(false);
       await click("Cancel");
 
-      await act(async () => buttons("Change")[1].click());
-      await act(async () => answerOption("Only on each PC").click());
+      await act(async () =>
+        listAnswer("Software time", "Only on each PC").click(),
+      );
       expect(text()).toContain("Take software time out of your account?");
       expect(text()).toContain(
         "The time your PCs counted is deleted from your account. Each PC goes on counting for itself, and the Software page shows this PC's time alone.",
@@ -1275,14 +1293,145 @@ describe("the player chooses what the account holds", () => {
       signedIn({ notes: true, softwareTime: false });
       await renderAccountSettings();
 
-      await act(async () => buttons("Change")[1].click());
-      await act(async () => answerOption("In my account").click());
+      await act(async () =>
+        listAnswer("Software time", "In your account").click(),
+      );
       await click("Put it in");
 
       expect(text()).toContain(
         "Could not reach PlayCounter. Check your connection and try again.",
       );
       expect(text()).toContain("Put software time into your account?");
+    });
+  });
+});
+
+// docs/account-coming-plan.md (Phil, 2026-11-30): "What your account holds"
+// also lists what is coming, as Planned and Ideas, each with "I want this".
+// One vote per install; the PC remembers what it wanted.
+describe("what is coming to the account", () => {
+  const INSTALL = "55555555-5555-4555-8555-555555555555";
+  const PLANNED = [
+    "Screenshots",
+    "Your own covers and banners",
+    "Backups of each PC",
+    "Launcher achievements",
+    "Your settings for a new PC",
+    "Your PlayScore",
+    "Changes from the phone",
+    "Apps for Android and iPhone",
+    "Your name and a public profile",
+    "Friends",
+  ];
+  const IDEAS = [
+    "Where each game is installed",
+    "Now Playing, live",
+    "Your year in games",
+    "Shared shelves",
+  ];
+  let sent: { url: string; body: unknown }[];
+  let online: boolean;
+
+  beforeEach(() => {
+    runtime.refreshAccount.mockResolvedValue(undefined);
+    useAccount.setState({ devices: [] });
+    useAppStore.setState({
+      installUuid: INSTALL,
+      settings: {
+        ...useAppStore.getState().settings,
+        apiEndpoint: "https://api.example/",
+      },
+    });
+    resetWishesForTests();
+    sent = [];
+    online = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (!online) throw new TypeError("Failed to fetch");
+        sent.push({ url, body: JSON.parse(String(init?.body)) });
+        return new Response(null, { status: 204 });
+      }),
+    );
+  });
+
+  /** The words of a section of the list, by its heading. */
+  const section = (heading: string) => {
+    const head = [...document.body.querySelectorAll("h4")].find((candidate) =>
+      candidate.textContent?.startsWith(heading),
+    );
+    if (!head) throw new Error(`no section "${heading}"`);
+    return head.parentElement!.textContent ?? "";
+  };
+  const wantButton = (name: string) => {
+    const row = [...document.body.querySelectorAll("li")].find((candidate) =>
+      candidate.textContent?.startsWith(name),
+    );
+    if (!row) throw new Error(`no row "${name}"`);
+    return row.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+  };
+
+  it("lists what is planned and what is an idea in Settings, under what the account holds", async () => {
+    setAccountSession(phil);
+    await renderAccountSettings();
+    for (const name of PLANNED) expect(section("Planned")).toContain(name);
+    for (const name of IDEAS) expect(section("Ideas")).toContain(name);
+    expect(section("Planned")).not.toContain("Shared shelves");
+    expect(wantButton("Friends").textContent).toBe("I want this");
+  });
+
+  it("lists them on the page of a PC without an account, without the choices", async () => {
+    await render(createElement(AccountView));
+    expect(text()).toContain("What an account holds");
+    expect(text()).toContain("Always in an account");
+    for (const name of [...PLANNED, ...IDEAS]) expect(text()).toContain(name);
+    expect(
+      document.body.querySelector('[role="radiogroup"][aria-label="Notes"]'),
+    ).toBeNull();
+  });
+
+  it("sends a wish with this PC's install id, and takes it back", async () => {
+    await render(createElement(AccountView));
+    await act(async () => wantButton("Your PlayScore").click());
+    expect(sent).toEqual([
+      {
+        url: "https://api.example/api/wishes",
+        body: { wish: "playscore", installUuid: INSTALL, wanted: true },
+      },
+    ]);
+    expect(wantButton("Your PlayScore").textContent).toBe("You want this");
+    expect(wantButton("Your PlayScore").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+
+    await act(async () => wantButton("Your PlayScore").click());
+    expect(sent.at(-1)?.body).toEqual({
+      wish: "playscore",
+      installUuid: INSTALL,
+      wanted: false,
+    });
+    expect(wantButton("Your PlayScore").textContent).toBe("I want this");
+  });
+
+  it("remembers what this PC wanted after a restart", async () => {
+    await render(createElement(AccountView));
+    await act(async () => wantButton("Friends").click());
+    await act(() => root.unmount());
+    resetWishesForTests();
+    root = createRoot(container);
+    await render(createElement(AccountView));
+    expect(wantButton("Friends").textContent).toBe("You want this");
+    expect(wantButton("Screenshots").textContent).toBe("I want this");
+  });
+
+  it("stays as it was and says so when the wish could not be sent", async () => {
+    online = false;
+    await render(createElement(AccountView));
+    await act(async () => wantButton("Screenshots").click());
+    expect(wantButton("Screenshots").textContent).toBe("I want this");
+    expect(useAppStore.getState().toasts.at(-1)).toMatchObject({
+      tone: "error",
+      title: "Your wish could not be sent. Try again later.",
     });
   });
 });
