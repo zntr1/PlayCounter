@@ -599,7 +599,7 @@ describe("with an account", () => {
     runtime.setAccountTitle.mockResolvedValue(undefined);
     await render(createElement(AccountView));
     await click("Pick a title");
-    await click("Here before Steam");
+    await click("Pioneer");
     expect(runtime.setAccountTitle).toHaveBeenCalledWith("early");
   });
 
@@ -607,7 +607,7 @@ describe("with an account", () => {
     runtime.setAccountTitle.mockRejectedValue(new Error("offline"));
     await render(createElement(AccountView));
     await click("Pick a title");
-    await click("Here before Steam");
+    await click("Pioneer");
     expect(useAppStore.getState().toasts).toEqual([
       expect.objectContaining({
         tone: "error",
@@ -623,7 +623,7 @@ describe("with an account", () => {
     setAccountSession({ ...phil, title: "early" });
     await render(createElement(AccountView));
     expect(buttons("Pick a title")).toEqual([]);
-    expect(buttons("Here before Steam")).toHaveLength(1);
+    expect(buttons("Pioneer")).toHaveLength(1);
   });
 
   // Phil, 2026-11-30: signing out belongs on the player's page too. It asks

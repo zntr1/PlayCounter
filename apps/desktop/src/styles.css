@@ -47,6 +47,20 @@
   --color-series-5: 213 81 129;
   --color-series-6: 0 131 0;
   --color-series-other: 91 91 99;
+  /* Launchers in the profile's "Where you play" (ui/account/Showcase.tsx):
+     one fixed colour each, the launcher's own where it has one (Steam blue,
+     Xbox green, Epic white, GOG purple, Nintendo red). PlayStation and
+     Battle.net take free hues so no two blues meet. PlayCounter is the
+     brand amber, not the accent, which the player may recolour. Emulators
+     take the series grey. */
+  --color-place-playcounter: 239 193 96;
+  --color-place-steam: 30 110 200;
+  --color-place-xbox: 16 124 16;
+  --color-place-epic: 236 236 236;
+  --color-place-gog: 178 92 184;
+  --color-place-nintendo: 230 0 18;
+  --color-place-playstation: 99 102 241;
+  --color-place-battlenet: 20 184 166;
 
   --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.25);
   --shadow-sidebar: 4px 0 24px rgba(0, 0, 0, 0.2);
@@ -138,6 +152,15 @@
   --color-series-5: 232 123 164;
   --color-series-6: 0 131 0;
   --color-series-other: 176 168 156;
+  /* The same launcher colours, dark enough for the paper: Epic turns black. */
+  --color-place-playcounter: 214 150 28;
+  --color-place-steam: 22 96 170;
+  --color-place-xbox: 16 124 16;
+  --color-place-epic: 24 24 27;
+  --color-place-gog: 134 50 138;
+  --color-place-nintendo: 230 0 18;
+  --color-place-playstation: 79 70 229;
+  --color-place-battlenet: 15 118 110;
   /* Status colours dark enough to read on the paper surfaces; white would
      vanish there, so Want to play turns near-black. */
   --color-status-playing: 126 34 206;

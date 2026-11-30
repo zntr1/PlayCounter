@@ -2,6 +2,7 @@ import {
   ArrowUp,
   Gamepad2,
   History,
+  LogOut,
   RefreshCw,
   Search,
   UserRound,
@@ -12,11 +13,12 @@ import { usePlayerCard } from "../account/playerCard";
 import { useAccount } from "../account/session";
 import { getT } from "../i18n";
 import { cn } from "../ui/cn";
+import { ContextMenu, ContextMenuItem, useAnchoredMenu } from "../ui/ContextMenu";
 import { GameCover } from "../ui/GameCover";
 import { usePlayerProfileArt } from "../ui/account/profileArt";
 import { GamePage } from "./GamePage";
 import { HistoryPage } from "./HistoryPage";
-import { refreshLibrary, showCopy, useWebLibrary } from "./library";
+import { refreshLibrary, showCopy, signOut, useWebLibrary } from "./library";
 import { LibraryPage } from "./LibraryPage";
 import { Brand } from "./parts";
 import { ProfilePage } from "./ProfilePage";
@@ -188,14 +190,41 @@ function Me() {
   const name = useAccount((state) => state.session?.displayName);
   const art = usePlayerProfileArt();
   const card = usePlayerCard((state) => state.card);
+  const menu = useAnchoredMenu();
   return (
-    <span className="flex items-center gap-2.5 font-semibold">
-      <span className="h-8 w-8 overflow-hidden rounded-full bg-surface-hover shadow-[0_0_0_2px_rgb(var(--color-accent)/0.8)]">
-        {art.picture && card ? (
-          <GameCover src={art.picture} alt="" className="h-full w-full object-cover" />
-        ) : null}
-      </span>
-      {name ?? null}
-    </span>
+    <>
+      <button
+        ref={menu.anchorRef}
+        type="button"
+        onClick={menu.toggle}
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        className="flex items-center gap-2.5 rounded-full font-semibold hover:opacity-85"
+      >
+        <span className="h-8 w-8 overflow-hidden rounded-full bg-surface-hover shadow-[0_0_0_2px_rgb(var(--color-accent)/0.8)]">
+          {art.picture && card ? (
+            <GameCover src={art.picture} alt="" className="h-full w-full object-cover" />
+          ) : null}
+        </span>
+        {name ?? null}
+      </button>
+      <ContextMenu
+        open={menu.open}
+        position={menu.position}
+        onClose={menu.close}
+        anchorRef={menu.anchorRef}
+        ariaLabel={accounts("Profile")}
+      >
+        <ContextMenuItem
+          icon={LogOut}
+          onClick={() => {
+            menu.close();
+            void signOut();
+          }}
+        >
+          {accounts("Sign out")}
+        </ContextMenuItem>
+      </ContextMenu>
+    </>
   );
 }

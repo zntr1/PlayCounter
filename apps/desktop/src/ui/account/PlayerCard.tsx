@@ -99,7 +99,7 @@ export function badgeText(badge: ProfileBadge): {
   switch (badge.id) {
     case "early":
       return {
-        label: t("Here before Steam"),
+        label: t("Pioneer"),
         icon: Rocket,
         tip: t("With PlayCounter before its Steam release on {{date}}", {
           date: formatNumericDate(STEAM_RELEASE),
