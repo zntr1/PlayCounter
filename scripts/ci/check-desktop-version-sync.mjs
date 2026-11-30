@@ -74,6 +74,12 @@ if (
     `Release notes at ${releaseNotesPath} have no usable entry for version ${tauriConfig.version}. Add one (see docs/release-notes.md) before releasing.`,
   );
 }
+// docs/release-notes.md, "Loud or quiet".
+if (typeof releaseNote.announce !== "boolean") {
+  throw new Error(
+    `${releaseNotesPath}: the entry doesn't say whether version ${tauriConfig.version} is loud or quiet. Add "announce": true (every player sees the update) or false (only Settings shows it), see docs/release-notes.md.`,
+  );
+}
 
 process.stdout.write(`Desktop version ${tauriConfig.version} is in sync.\n`);
 

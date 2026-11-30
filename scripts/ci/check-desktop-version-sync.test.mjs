@@ -38,10 +38,12 @@ describe("desktop version check", () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  const check = async (highlights) => {
+  const check = async (highlights, extra = { announce: true }) => {
     await writeFile(
       join(root, "releaseNotes.json"),
-      JSON.stringify([{ version: "9.9.9", headline: "Headline", highlights }]),
+      JSON.stringify([
+        { version: "9.9.9", headline: "Headline", highlights, ...extra },
+      ]),
     );
     return run(process.execPath, [script], {
       cwd: root,
@@ -76,6 +78,20 @@ describe("desktop version check", () => {
       await assert.rejects(
         check([point]),
         /no usable entry for version 9\.9\.9/,
+      );
+    }
+  });
+
+  // docs/release-notes.md, "Loud or quiet": every release says it.
+  it("accepts a quiet release", async () => {
+    await check(["One line"], { announce: false });
+  });
+
+  it("refuses a release that doesn't say whether it is loud or quiet", async () => {
+    for (const extra of [{}, { announce: "yes" }, { announce: null }]) {
+      await assert.rejects(
+        check(["One line"], extra),
+        /doesn't say whether version 9\.9\.9 is loud or quiet/,
       );
     }
   });

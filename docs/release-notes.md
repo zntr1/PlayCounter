@@ -17,6 +17,28 @@ The desktop app bundles this catalog and shows the notes once after an update.
 The release scripts also copy the current entry into Tauri's `latest.json`, so an
 older installed app can show what is coming before you install it.
 
+## Loud or quiet
+
+Every entry says how loudly the app offers the update:
+
+```json
+{ "version": "1.8.0", "announce": true, "headline": "…" }
+```
+
+- `"announce": true` (loud): the card "Version X is available" sits on every
+  page, and the first check after a start brings the window out of the tray.
+  For big features and for fixes every player should get.
+- `"announce": false` (quiet): only Settings → About and the tray menu offer
+  it. For small fixes and polish; players pick them up with the next loud one.
+- The version-sync check refuses a release without it.
+- "What's new" opens after every update, loud or quiet.
+
+`latest.json` names the newest loud release up to this one in
+`announced_version`. The app treats the update as loud while the installed
+version is older than that, so a player who closed the card of a loud 1.8.0
+still sees a card when 1.8.1 is quiet. Apps up to 1.7.3 don't read the field
+and offer every update loudly.
+
 ## Points: title, text, hint, picture
 
 From 1.5.0 on, "What's new" shows one feature per page with a picture. Each

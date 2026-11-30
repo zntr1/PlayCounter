@@ -837,7 +837,14 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            "tray_open" | "tray_update" => show_main_window(app),
+            "tray_open" => show_main_window(app),
+            "tray_update" => {
+                use tauri::Emitter;
+
+                show_main_window(app);
+                // A quiet update has no card; the page opens Settings → About.
+                let _ = app.emit("playcounter:tray-update", ());
+            }
             "tray_quit" => app.exit(0),
             _ => {}
         })
