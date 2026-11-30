@@ -6,7 +6,6 @@ import {
   CircleCheckBig,
   Clock3,
   EyeOff,
-  FolderOpen,
   Gamepad2,
   Joystick,
   Layers,
@@ -46,7 +45,12 @@ import { gameStatusLabel } from "../../personalLibrary";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
-import { formatDuration, Panel, ProviderBadge } from "../components";
+import {
+  formatDuration,
+  Panel,
+  PlayCounterBadge,
+  ProviderBadge,
+} from "../components";
 import { GameCover } from "../GameCover";
 import {
   Button,
@@ -377,14 +381,14 @@ function placeColor(index: number) {
 function PlaceMark({ place }: { place: CardPlace }) {
   if (place === "emulators")
     return <Joystick size={18} className="shrink-0 text-text-muted" />;
-  if (place === "none")
-    return <FolderOpen size={18} className="shrink-0 text-text-muted" />;
+  // Hours no launcher reports: PlayCounter counted them (Phil, 2026-11-30).
+  if (place === "none") return <PlayCounterBadge />;
   return <ProviderBadge provider={place} variant="mark" />;
 }
 
 function placeName(place: CardPlace) {
   if (place === "emulators") return t("Emulators");
-  if (place === "none") return t("No launcher");
+  if (place === "none") return "PlayCounter";
   return LIBRARY_PROVIDER_LABELS[place];
 }
 

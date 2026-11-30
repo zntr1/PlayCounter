@@ -268,7 +268,6 @@
   "{{count, number}} games rated_other": "已评级 {{count, number}} 款游戏",
   "D and F: {{count, number}} games_other": "D 和 F：{{count, number}} 款游戏",
   "Emulators": "模拟器",
-  "No launcher": "无启动器",
   "{{count, number}} places, one count_other": "{{count, number}} 处，统一统计",
   "games finished this year_other": "款游戏今年已通关",
   "Backlog: {{count, number}} games_other": "待玩：{{count, number}} 款游戏",

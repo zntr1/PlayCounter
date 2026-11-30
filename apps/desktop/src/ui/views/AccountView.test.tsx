@@ -484,6 +484,21 @@ describe("with an account", () => {
   });
 
   // The mockup's figures: "finished" instead of "sessions".
+  // Phil, 2026-11-30: "Konto = no launcher = PlayCounter". The hours no
+  // launcher reports are the ones PlayCounter counted.
+  it("calls the hours without a launcher PlayCounter in Where you play", async () => {
+    await render(createElement(AccountView));
+    const heading = [...document.querySelectorAll("h3")].find((candidate) =>
+      candidate.textContent?.includes("Where you play"),
+    )!;
+    const block = heading.parentElement!;
+    expect(block.textContent).toContain("PlayCounter");
+    expect(block.textContent).not.toContain("No launcher");
+    expect(
+      block.querySelector('img[src="/brand/playcounter-mark-small.svg"]'),
+    ).not.toBeNull();
+  });
+
   it("shows the hours, the games, the finished games and the milestones, not the sessions", async () => {
     await render(createElement(AccountView));
     expect(

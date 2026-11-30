@@ -565,6 +565,15 @@ function OriginBadge({
   );
 }
 
+/** PlayCounter's badge, as a game no launcher knows shows it. */
+export function PlayCounterBadge({
+  variant = "mark",
+}: {
+  variant?: BadgeVariant;
+}) {
+  return <OriginBadge entry={playCounterOrigin()} variant={variant} />;
+}
+
 export function ProviderBadge({
   provider,
   variant = "label",
