@@ -107,6 +107,8 @@
   "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.": "Presque tout ce que ce PC avait synchronisé a disparu ici. Rien n'a été supprimé de votre compte.",
   "Your account is full. Tracking goes on; nothing more syncs.": "Votre compte est plein. Le suivi continue ; plus rien n'est synchronisé.",
   "One entry is too large for your account. Tracking goes on; nothing more syncs.": "Une entrée est trop volumineuse pour votre compte. Le suivi continue ; plus rien n'est synchronisé.",
+  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.": "Une entrée ne tient pas dans votre compte et reste sur ce PC : {{name}}. Tout le reste se synchronise.",
+  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.": "Certaines entrées ne tiennent pas dans votre compte et restent sur ce PC, dont {{name}}. Tout le reste se synchronise.",
   "Try now": "Réessayer",
   "Sync now": "Synchroniser",
   "Update PlayCounter to keep syncing": "Mettez PlayCounter à jour pour continuer la synchronisation",

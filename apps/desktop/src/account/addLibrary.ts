@@ -60,6 +60,11 @@ export type AddOptions = {
   /** Install ids whose folded totals the library that is there already
    *  holds: their totals are never added a second time. */
   totalsHeld?: ReadonlySet<string>;
+  /** The added library's PC had the install id of a PC of the library that
+   *  is there: it was set up from that PC's backup, and the account gave it
+   *  a new id (docs/account-merge-plan.md, B5). Nobody can tell which part
+   *  of its totals is that PC's, so they are not added. */
+  sharesInstall?: boolean;
 };
 
 /** What happened to the records of one kind. */
@@ -322,7 +327,12 @@ export function addLibrary(
     const held = [...(options.totalsHeld ?? [])].some(
       (install) => install.toLowerCase() === installUuid,
     );
-    if (installUuid === null || held || sharedSessions > 0) {
+    if (
+      installUuid === null ||
+      held ||
+      sharedSessions > 0 ||
+      options.sharesInstall
+    ) {
       // Nobody can tell which part of them is the same hours.
       report.foldedNotAddedSeconds = seconds(added.archivedSeconds);
     } else {

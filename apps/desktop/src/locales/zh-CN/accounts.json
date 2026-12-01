@@ -107,6 +107,8 @@
   "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.": "这台电脑已同步的内容几乎都不在了。你的账户中没有任何内容被删除。",
   "Your account is full. Tracking goes on; nothing more syncs.": "你的账户已满。记录继续进行；不再同步更多内容。",
   "One entry is too large for your account. Tracking goes on; nothing more syncs.": "有一个条目对你的账户来说太大。记录继续进行；不再同步更多内容。",
+  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.": "有一个条目无法存入你的账户，留在这台电脑上：{{name}}。其余内容继续同步。",
+  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.": "有些条目无法存入你的账户，留在这台电脑上，其中包括 {{name}}。其余内容继续同步。",
   "Try now": "立即重试",
   "Sync now": "立即同步",
   "Update PlayCounter to keep syncing": "更新 PlayCounter 以继续同步",

@@ -290,6 +290,54 @@ export function nextCursor(
   return next;
 }
 
+/** A record this PC keeps to itself because the server cannot store it. */
+export type LeftOut = {
+  kind: string;
+  key: string;
+  /** "too-large": over what a record may hold. "not-text": a NUL character
+   *  in it, which the database cannot store. */
+  reason: "too-large" | "not-text";
+};
+
+/** What a record holds at most, as the JSON text the server stores (backend,
+ *  accounts.ts, maxRecordBytes). */
+export const MAX_RECORD_BYTES = 100_000;
+/** A NUL character as JSON text writes it: \u0000 behind an even number of
+ *  backslashes. The same test as the server's (backend, accountRoutes.ts). */
+const ESCAPED_NUL = /(?<!\\)(?:\\\\)*\\u0000/;
+const bytesOf = new TextEncoder();
+
+/**
+ * Splits changes into the ones the server takes and the ones it would
+ * refuse (docs/account-merge-plan.md, B6). It refuses the whole request for
+ * one such record, every time, so a PC never sends one: the record stays on
+ * this PC, as it is in the account or not at all, and is looked at again
+ * with every run.
+ */
+export function sendable(changes: readonly PlannedChange[]) {
+  const fits: PlannedChange[] = [];
+  const leftOut: LeftOut[] = [];
+  for (const planned of changes) {
+    const { change } = planned;
+    const reason = "deleted" in change ? null : refused(change.content);
+    if (reason) leftOut.push({ kind: change.kind, key: change.key, reason });
+    else fits.push(planned);
+  }
+  return { fits, leftOut };
+}
+
+function refused(content: unknown): LeftOut["reason"] | null {
+  const json = JSON.stringify(content) ?? "";
+  if (ESCAPED_NUL.test(json)) return "not-text";
+  // A character is one to three bytes: only a text that could be over the
+  // limit is counted byte by byte.
+  if (json.length * 3 <= MAX_RECORD_BYTES) return null;
+  return json.length > MAX_RECORD_BYTES ||
+    bytesOf.encode(json).length > MAX_RECORD_BYTES
+    ? "too-large"
+    : null;
+}
+
 /** Cuts changes into requests the server takes. A change larger than
  *  `maxBytes` travels alone. */
 export function batches(

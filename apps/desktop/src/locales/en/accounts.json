@@ -107,6 +107,8 @@
   "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.": "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.",
   "Your account is full. Tracking goes on; nothing more syncs.": "Your account is full. Tracking goes on; nothing more syncs.",
   "One entry is too large for your account. Tracking goes on; nothing more syncs.": "One entry is too large for your account. Tracking goes on; nothing more syncs.",
+  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.": "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.",
+  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.": "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.",
   "Try now": "Try now",
   "Sync now": "Sync now",
   "Update PlayCounter to keep syncing": "Update PlayCounter to keep syncing",

@@ -107,6 +107,8 @@
   "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.": "Почти всё, что этот ПК синхронизировал, здесь пропало. В аккаунте ничего не удалено.",
   "Your account is full. Tracking goes on; nothing more syncs.": "Аккаунт заполнен. Учёт продолжается; синхронизация остановлена.",
   "One entry is too large for your account. Tracking goes on; nothing more syncs.": "Одна запись слишком велика для аккаунта. Учёт продолжается; синхронизация остановлена.",
+  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.": "Одна запись не помещается в аккаунт и остаётся на этом ПК: {{name}}. Всё остальное синхронизируется.",
+  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.": "Некоторые записи не помещаются в аккаунт и остаются на этом ПК, в том числе {{name}}. Всё остальное синхронизируется.",
   "Try now": "Попробовать сейчас",
   "Sync now": "Синхронизировать",
   "Update PlayCounter to keep syncing": "Обновите PlayCounter, чтобы продолжить синхронизацию",

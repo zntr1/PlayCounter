@@ -20,6 +20,7 @@ import {
   refreshAccount,
   syncNow,
 } from "../../../account/runtime";
+import type { LeftOut } from "../../../account/changes";
 import { HOLDS_EVERYTHING } from "../../../account/records";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "../../../account/sync";
@@ -80,6 +81,22 @@ export function SignInRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
+/**
+ * What a record the account cannot store is, for the player: the game it
+ * belongs to (a session's, or a game's notes, correction or art). Anything
+ * else has no name a player knows, so it is named as the account does.
+ */
+function leftOutName({ kind, key }: LeftOut) {
+  const state = useAppStore.getState();
+  const session =
+    kind === "session"
+      ? state.recentSessions.find((candidate) => String(candidate.id) === key)
+      : undefined;
+  return (
+    session?.gameName ?? state.gameMetadata.get(key)?.name ?? `${kind} ${key}`
+  );
+}
+
 /** What the sync row says for a state, and what the player can do. */
 function syncDetail(status: SyncStatus | null): {
   text: string;
@@ -92,7 +109,26 @@ function syncDetail(status: SyncStatus | null): {
     };
   }
   switch (status.state) {
-    case "synced":
+    case "synced": {
+      const leftOut = status.leftOut ?? [];
+      if (leftOut.length > 0) {
+        // Too large, or a character the account cannot store: it would
+        // refuse everything sent with it (docs/account-merge-plan.md, B6).
+        const name = leftOutName(leftOut[0]);
+        return {
+          text:
+            leftOut.length === 1
+              ? t(
+                  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.",
+                  { name },
+                )
+              : t(
+                  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.",
+                  { name },
+                ),
+          action: "sync",
+        };
+      }
       return {
         text: t(
           "Last synced {{time}}. Changes go to your account as you make them.",
@@ -100,6 +136,7 @@ function syncDetail(status: SyncStatus | null): {
         ),
         action: "sync",
       };
+    }
     case "offline":
       return {
         text: t(

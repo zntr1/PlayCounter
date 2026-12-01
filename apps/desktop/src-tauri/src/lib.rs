@@ -725,6 +725,7 @@ pub fn run() {
             account_token::account_token_save,
             account_token::account_token_load,
             account_token::account_token_clear,
+            account_token::account_pc_key,
             account_token::account_device_name,
             library::kept_logins::logins_list,
             library::kept_logins::logins_check,

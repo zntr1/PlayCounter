@@ -493,8 +493,10 @@ function loadTaken(saved: Saved) {
   } catch {
     // The app then opens on its usual page.
   }
-  // Written and loaded in one go, so no save of the old data gets between.
   writePersistedRecord(saved);
+  // Until the app has started again it still holds the old data, and a scan
+  // or a cover that arrives would save that over what was just written.
+  suspendPersistenceForReset();
   window.location.reload();
 }
 
@@ -618,6 +620,8 @@ export async function addBackupToLibrary(
   stopListening();
   sync = null;
   writePersistedRecord(saved);
+  // Nothing the app still does is saved over it (see loadTaken).
+  suspendPersistenceForReset();
   window.location.reload();
   return {
     imported: true,
@@ -654,6 +658,12 @@ export type SignInOutcome =
  * With a new account the yes says what the account holds (JoinAnswer). The
  * account is told before the library moves: nothing the player kept on the
  * PC is sent, also not with the first upload.
+ *
+ * The account knows this PC by the key the PC made for itself
+ * (account_token.rs), not by its install id: a PC that was set up from
+ * another PC's backup has that PC's. When a PC of the account already uses
+ * the install id, the server's answer names a new one, and this PC takes it
+ * (docs/account-merge-plan.md, B5); a no gives it its own back.
  */
 export async function signInWithCode(
   email: string,
@@ -665,13 +675,21 @@ export async function signInWithCode(
   appVersion = await getVersion().catch(() => appVersion);
   const state = useAppStore.getState();
   let signIn;
+  let ownInstall: string;
   try {
+    ownInstall =
+      state.installUuid ??
+      (await invoke<string>("install_uuid", { existing: null }));
+    // Null: this PC cannot keep a key (other systems than Windows). It
+    // sends none and is known by its install id.
+    const deviceKey = await invoke<string | null>("account_pc_key").catch(
+      () => null,
+    );
     signIn = await server.finishSignIn({
       email,
       code,
-      installUuid:
-        state.installUuid ??
-        (await invoke<string>("install_uuid", { existing: null })),
+      installUuid: ownInstall,
+      ...(deviceKey ? { deviceKey } : {}),
       deviceName: await invoke<string>("account_device_name").catch(
         () => "PC", // i18n-exempt: stands in for a computer name
       ),
@@ -709,10 +727,31 @@ export async function signInWithCode(
     ...(visit ? { visit: true } : {}),
   };
 
+  // A PC of the account already uses this PC's install id: this PC is the
+  // one the server names from here on. A visited PC keeps its owner's.
+  const givenInstall = signIn.device.installUuid.toLowerCase();
+  const formerInstall =
+    !visit && givenInstall !== ownInstall.toLowerCase() ? ownInstall : null;
+  if (formerInstall) {
+    try {
+      // Before anything of this PC is sent: when the app starts again, it
+      // is the PC the account knows, whatever happens in between.
+      await invoke("adopt_install_uuid", { value: givenInstall });
+    } catch {
+      await server.signOut().catch(() => {});
+      token = null;
+      forgetHolds();
+      return { kind: "failed", status: { state: "offline" } };
+    }
+  }
+
   // The owner's ended sign-in waits aside with the rest of their things.
   const ended = visit ? null : endedSignIn();
   if (ended) {
     if (
+      // With a new install id this PC's own records (its software time) are
+      // no longer the ones it knew: it joins like any PC with a library.
+      !formerInstall &&
       ended.accountId === signIn.account.id &&
       (await joining.knowsAccount().catch(() => false))
     ) {
@@ -742,17 +781,27 @@ export async function signInWithCode(
     forgetHolds();
     await joining.forget().catch(() => {});
     if (visit) await undoVisitStart().catch(() => {});
+    if (formerInstall) {
+      await invoke("adopt_install_uuid", { value: formerInstall }).catch(
+        () => {},
+      );
+    }
   };
 
   let joined;
   try {
-    const here = visit ? visitBase() : currentSaved();
+    const here = visit
+      ? visitBase()
+      : formerInstall
+        ? { ...currentSaved(), installUuid: givenInstall }
+        : currentSaved();
     joined = await joining.join(here, {
       foundHere,
       visit,
       // A PC with a library of its own adds it to an account that has one
       // (docs/account-merge-plan.md), after a backup file.
       add: true,
+      ...(formerInstall ? { formerInstall } : {}),
       backUp: backUpThisPc,
       confirm: async (step) => {
         const cards = { account: signIn.account.card, here: cardHere() };
@@ -833,6 +882,9 @@ export async function signInWithCode(
     return { kind: "reloading", backupPath: joined.backupPath };
   }
 
+  // The library moved in under the install id the account gave this PC:
+  // the running app is that PC from here on.
+  if (formerInstall) useAppStore.getState().adoptInstallIdentity(givenInstall);
   sync = joining;
   setAccountSession(withHolds(session));
   useAccount.setState({ status: joined.status });

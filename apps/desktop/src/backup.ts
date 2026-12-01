@@ -13,6 +13,7 @@ import {
   readPersistedRecord,
   restorePersistedText,
   STORAGE_KEY,
+  suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
 import {
@@ -329,6 +330,9 @@ export async function importLocalData(): Promise<ImportResult> {
   }
 
   const sessions = Array.isArray(data.sessions) ? data.sessions.length : 0;
+  // Until the app has started again it still holds the old data, and a scan
+  // or a cover that arrives would save that over the file's.
+  suspendPersistenceForReset();
   // Re-hydrate the whole app from the freshly written storage.
   window.location.reload();
   return { imported: true, backupPath, sessions };

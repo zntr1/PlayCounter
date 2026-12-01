@@ -1045,6 +1045,20 @@ describe("totals of sessions that left History", () => {
     expect(folded).toBeNull();
     expect(report.foldedNotAddedSeconds).toBe(50 * H);
   });
+
+  // docs/account-merge-plan.md, B5: the added library's PC had the install
+  // id of a PC of this library, so it was set up from that PC's backup. The
+  // account gave it a new id, and its sessions may all be gone since.
+  it("does not add the totals of a PC that had the install id of a PC of this library", () => {
+    const { saved, folded, report } = addLibrary(
+      { installUuid: DESKTOP, ...totals(100) },
+      { installUuid: LAPTOP, ...totals(100) },
+      { sharesInstall: true },
+    );
+    expect(saved.archivedSeconds).toBe(100 * H);
+    expect(folded).toBeNull();
+    expect(report.foldedNotAddedSeconds).toBe(100 * H);
+  });
 });
 
 describe("software time", () => {

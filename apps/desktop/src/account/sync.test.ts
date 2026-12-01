@@ -1859,3 +1859,167 @@ describe("the account holds what the player chose", () => {
     expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
   });
 });
+
+// docs/account-merge-plan.md, B6. The server refuses a whole request for one
+// record over 100,000 bytes or with a NUL character in it, every time: the
+// sync stopped for good. The PC leaves such a record out, sends the rest,
+// and the sync state names it.
+describe("one record the server refuses does not hold up the rest", () => {
+  const JOURNAL = { kind: "journal", key: "igdb:113112" };
+  const withNote = (note: string, extra: Save = {}) =>
+    desktopSave({
+      gameJournals: { "igdb:113112": { note, tier: "S" } },
+      ...extra,
+    });
+  /** A note that makes the journal's record exactly this many bytes. */
+  const noteFor = (bytes: number) =>
+    "x".repeat(bytes - JSON.stringify({ note: "", tier: "S" }).length);
+
+  it("leaves a record over 100,000 bytes out, sends the rest, and names it", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+
+    const joined = await desktop.sync.join(withNote(noteFor(100_001)));
+
+    expect(joined).toMatchObject({
+      kind: "uploaded",
+      sent: 7,
+      status: {
+        state: "synced",
+        leftOut: [{ ...JOURNAL, reason: "too-large" }],
+      },
+    });
+    expect(server.content("journal", "igdb:113112")).toBeUndefined();
+    expect(server.content("session", "1")).toBeDefined();
+    expect(server.content("session", "2")).toBeDefined();
+    expect(server.content("shelf", "s1")).toBeDefined();
+  });
+
+  it("sends a record of exactly 100,000 bytes", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+
+    const joined = await desktop.sync.join(withNote(noteFor(100_000)));
+
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
+    expect("status" in joined && "leftOut" in joined.status).toBe(false);
+    expect(server.content("journal", "igdb:113112")).toBeDefined();
+  });
+
+  it("counts bytes, not characters, and the account keeps what it had", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    // 40,000 times "ä" are 80,000 bytes; 60,000 times are 120,000.
+    await desktop.sync.join(withNote("ä".repeat(40_000)));
+    expect(server.content("journal", "igdb:113112")).toBeDefined();
+
+    const result = await desktop.sync.run(
+      withNote("ä".repeat(60_000), {
+        sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+      }),
+    );
+
+    expect(result).toMatchObject({
+      sent: 1,
+      status: {
+        state: "synced",
+        leftOut: [{ ...JOURNAL, reason: "too-large" }],
+      },
+    });
+    expect(server.content("session", "3")).toBeDefined();
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "ä".repeat(40_000),
+      tier: "S",
+    });
+  });
+
+  it("leaves a record with a NUL character out", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+
+    const joined = await desktop.sync.join(
+      desktopSave({
+        sessions: [
+          session(1, day(1)),
+          { ...session(2, day(2)), note: "boss\u0000down" },
+        ],
+      }),
+    );
+
+    expect(joined).toMatchObject({
+      kind: "uploaded",
+      status: {
+        state: "synced",
+        leftOut: [{ kind: "session", key: "2", reason: "not-text" }],
+      },
+    });
+    expect(server.content("session", "1")).toBeDefined();
+    expect(server.content("session", "2")).toBeUndefined();
+  });
+
+  it("sends text that only looks like a NUL character", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+
+    // A backslash, the letter u and four zeros, as a player can type them.
+    const joined = await desktop.sync.join(withNote("\\u0000"));
+
+    expect(joined).toMatchObject({ kind: "uploaded", sent: 8 });
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "\\u0000",
+      tier: "S",
+    });
+  });
+
+  it("names it on every run while it does not fit, and sends it once it does", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(withNote(noteFor(100_001)));
+
+    server.requests.length = 0;
+    const again = await desktop.sync.run(withNote(noteFor(100_001)));
+    expect(again).toMatchObject({
+      sent: 0,
+      status: {
+        state: "synced",
+        leftOut: [{ ...JOURNAL, reason: "too-large" }],
+      },
+    });
+    expect(pushes(server)).toEqual([]);
+
+    const shorter = await desktop.sync.run(withNote("Bow build"));
+    expect(shorter).toMatchObject({ sent: 1, status: { state: "synced" } });
+    expect("leftOut" in shorter.status).toBe(false);
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Bow build",
+      tier: "S",
+    });
+  });
+
+  it("does not hold up a library that is added to an account", async () => {
+    const server = fakeAccountServer();
+    await pc(server, "DESKTOP").sync.join(desktopSave());
+    const laptop = pc(server, "LAPTOP");
+
+    const joined = await laptop.sync.join(
+      {
+        installUuid: LAPTOP,
+        sessions: [session(11, day(5))],
+        gameJournals: { "igdb:1942": { note: "x".repeat(100_001) } },
+      },
+      { add: true },
+    );
+
+    expect(joined.kind).toBe("added");
+    expect(server.content("session", "11")).toBeDefined();
+    expect(server.content("journal", "igdb:1942")).toBeUndefined();
+    // The PC keeps it, and the next run names it.
+    const saved = joined.kind === "added" ? joined.saved : {};
+    expect(saved.gameJournals).toHaveProperty(["igdb:1942"]);
+    const next = await laptop.sync.run(saved);
+    expect(next.status).toMatchObject({
+      state: "synced",
+      leftOut: [{ kind: "journal", key: "igdb:1942", reason: "too-large" }],
+    });
+  });
+});

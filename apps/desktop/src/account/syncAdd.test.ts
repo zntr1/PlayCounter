@@ -783,3 +783,113 @@ describe("the connection breaks while the library is added", () => {
     ).toBe(602 - arrived);
   });
 });
+
+// docs/account-merge-plan.md, B5. The laptop was set up from the desktop's
+// backup of 20 November and had its install id. Both stay signed in: the
+// server gave the laptop a new id at its sign-in.
+describe("a PC that was given a new install id adds its library", () => {
+  const GIVEN = "33333333-3333-4333-8333-333333333333";
+  const discord = (days: Record<string, number>) => ({
+    "discord.exe": { days },
+  });
+  const totals = {
+    archivedSeconds: 7_200,
+    archivedGameSeconds: { "igdb:119171": 7_200 },
+  };
+  /** The laptop: the desktop's backup, used on since. */
+  const clone = (extra: Save = {}) =>
+    desktopSave({
+      installUuid: GIVEN,
+      sessions: [
+        session(90, day(21), 20),
+        session(2, day(2)),
+        session(1, day(1)),
+      ],
+      toolUsage: discord({
+        "2026-11-20": 600,
+        "2026-11-21": 900,
+        "2026-11-22": 450,
+      }),
+      ...extra,
+    });
+  const desktopsCount = { "2026-11-20": 600, "2026-11-21": 300 };
+  const softwareTime = (server: Server) =>
+    Object.fromEntries(
+      [...server.records.values()].flatMap((record) =>
+        record.kind === "tool-time" && !record.deleted
+          ? [[record.key, record.content]]
+          : [],
+      ),
+    );
+  const bothCounts = {
+    [`${DESKTOP}:2026-11:discord.exe`]: { days: desktopsCount },
+    // 20 Nov is the desktop's count, from the backup. 21 and 22 Nov the
+    // laptop counted itself.
+    [`${GIVEN}:2026-11:discord.exe`]: {
+      days: { "2026-11-21": 900, "2026-11-22": 450 },
+    },
+  };
+
+  it("sends only its own software time under the new id, and leaves the other PC's count as it is", async () => {
+    const { server } = await account({ toolUsage: discord(desktopsCount) });
+    const laptop = pc(server, "LAPTOP");
+
+    const joined = await laptop.sync.join(clone(), {
+      add: true,
+      formerInstall: DESKTOP,
+      confirm: async () => true,
+    });
+
+    if (joined.kind !== "added") throw new Error(joined.kind);
+    expect(softwareTime(server)).toEqual(bothCounts);
+    expect(joined.saved.installUuid).toBe(GIVEN);
+    expect(joined.saved.toolUsage).toEqual(
+      discord({ "2026-11-21": 900, "2026-11-22": 450 }),
+    );
+  });
+
+  it("does the same when the player takes only the account's library", async () => {
+    const { server } = await account({ toolUsage: discord(desktopsCount) });
+    const laptop = pc(server, "LAPTOP");
+
+    const joined = await laptop.sync.join(clone(), {
+      add: true,
+      formerInstall: DESKTOP,
+      confirm: async () => "replace",
+    });
+
+    if (joined.kind !== "take") throw new Error(joined.kind);
+    expect(joined.saved.toolUsage).toEqual(
+      discord({ "2026-11-21": 900, "2026-11-22": 450 }),
+    );
+    // The app starts from it, and its first sync sends this PC's own count.
+    await laptop.sync.run(joined.saved);
+    expect(softwareTime(server)).toEqual(bothCounts);
+  });
+
+  it("does not add its totals, also when none of the backup's sessions is left on it", async () => {
+    const { server } = await account(totals);
+    const laptop = pc(server, "LAPTOP");
+    const asked: JoinStep[] = [];
+
+    const joined = await laptop.sync.join(
+      clone({ ...totals, sessions: [session(90, day(21), 20)] }),
+      {
+        add: true,
+        formerInstall: DESKTOP,
+        confirm: async (step) => {
+          asked.push(step);
+          return true;
+        },
+      },
+    );
+
+    if (joined.kind !== "added") throw new Error(joined.kind);
+    expect(joined.saved.archivedSeconds).toBe(7_200);
+    expect(server.content("folded", GIVEN)).toBeUndefined();
+    const step = asked[0];
+    expect(step.kind === "add" && step.report.foldedNotAddedSeconds).toBe(
+      7_200,
+    );
+  });
+});

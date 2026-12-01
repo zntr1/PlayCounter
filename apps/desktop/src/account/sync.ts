@@ -12,7 +12,9 @@ import {
   batches,
   nextCursor,
   planChanges,
+  sendable,
   type Confirmed,
+  type LeftOut,
   type LocalRecord,
   type PlannedChange,
 } from "./changes";
@@ -29,6 +31,7 @@ import {
   recordWithoutNotes,
   savedFromRecords,
   TOOL_TIME_KIND,
+  withoutCopiedToolTime,
 } from "./records";
 import type { SyncStateStore } from "./syncState";
 
@@ -46,7 +49,9 @@ import type { SyncStateStore } from "./syncState";
    is marked "behind" and left alone. */
 
 export type SyncStatus =
-  | { state: "synced"; at: number }
+  /** `leftOut`: records the server cannot store (too large, a NUL
+   *  character). They stay on this PC; everything else is in the account. */
+  | { state: "synced"; at: number; leftOut?: readonly LeftOut[] }
   /** The server was not reached, or could not answer. Changes wait. */
   | { state: "offline" }
   /** A newer PlayCounter has synced with the account. */
@@ -54,7 +59,7 @@ export type SyncStatus =
   /** The server no longer knows this PC's sign-in. */
   | { state: "signed-out" }
   /** The account has newer versions of this many records. */
-  | { state: "behind"; records: number }
+  | { state: "behind"; records: number; leftOut?: readonly LeftOut[] }
   | {
       state: "stopped";
       reason: "data-missing" | "account-full" | "record-too-large";
@@ -150,6 +155,13 @@ export type JoinOptions = {
    *  Called after the yes and before this PC's library is added; when it
    *  throws, nothing is added. */
   backUp?: () => Promise<string | null>;
+  /** The install id this PC had until this sign-in: a PC of the account
+   *  uses it, so the server gave this PC another, which the saved data
+   *  already carries (docs/account-merge-plan.md, B5). This PC was set up
+   *  from that PC's backup: software time the account holds under the
+   *  former id is that PC's count and leaves this PC's, and this PC's
+   *  folded totals are not added. */
+  formerInstall?: string;
 };
 
 /** The kinds that make saved data a library of its own: what the player
@@ -605,6 +617,8 @@ export function createAccountSync(deps: {
     }
     const app = options.app;
     let sent = 0;
+    /** What the last plan held that the server cannot store. */
+    let leftOut: LeftOut[] = [];
     const kinds = new Set<string>();
     const tickingDue = now() - lastTickingAt >= TICKING_PAUSE_MS;
     if (tickingDue) lastTickingAt = now();
@@ -647,9 +661,13 @@ export function createAccountSync(deps: {
           taken: [...kinds],
         };
       }
+      // A record the server would refuse stays here: one of them refuses
+      // the whole request, every time.
+      const checked = sendable(plan.changes);
+      leftOut = checked.leftOut;
       // The folded totals first: if the upload breaks off after the first
       // request, they are in, and they are never sent later.
-      const ordered = plan.changes
+      const ordered = checked.fits
         .filter(
           ({ change }) =>
             tickingDue ||
@@ -745,12 +763,13 @@ export function createAccountSync(deps: {
         behind += 1;
       }
     }
+    const named = leftOut.length > 0 ? { leftOut } : {};
     return {
       sent,
       status:
         behind > 0
-          ? { state: "behind", records: behind }
-          : { state: "synced", at: now() },
+          ? { state: "behind", records: behind, ...named }
+          : { state: "synced", at: now(), ...named },
       taken: [...kinds],
       ...(notesTakenOut ? { notesTakenOut: true as const } : {}),
     };
@@ -763,7 +782,7 @@ export function createAccountSync(deps: {
   }
 
   async function takeAccount(
-    saved: Record<string, unknown>,
+    here: Record<string, unknown>,
     options: JoinOptions,
   ): Promise<JoinResult> {
     // The newest version of every record, whatever page it came on.
@@ -780,6 +799,17 @@ export function createAccountSync(deps: {
       if (!page.hasMore || !last) break;
     }
     const live = [...newest.values()].filter((record) => !record.deleted);
+    let saved = here;
+    if (options.formerInstall && !options.visit) {
+      // What the backup this PC was set up from held is the other PC's
+      // count. Whatever the player answers: it is never sent a second time.
+      const toolUsage = withoutCopiedToolTime(
+        here.toolUsage,
+        live,
+        options.formerInstall,
+      );
+      if (toolUsage !== here.toolUsage) saved = { ...here, toolUsage };
+    }
     if (options.add && !options.visit && hasLibrary(saved)) {
       const added = await addToAccount(saved, options, newest, live, after);
       if (added !== "replace") return added;
@@ -860,7 +890,11 @@ export function createAccountSync(deps: {
       if (record.deleted) deleted.add(id);
       else if (record.kind === "folded") totalsHeld.add(record.key);
     }
-    const added = addLibrary(there, saved, { deleted, totalsHeld });
+    const added = addLibrary(there, saved, {
+      deleted,
+      totalsHeld,
+      sharesInstall: options.formerInstall !== undefined,
+    });
 
     if (options.confirm) {
       const answer = await options.confirm({
@@ -933,7 +967,9 @@ export function createAccountSync(deps: {
 
     let sent = 0;
     try {
-      await send(changes, {
+      // A record the server would refuse stays on this PC, in the joined
+      // library; the next run names it.
+      await send(sendable(changes).fits, {
         accepted: (count) => {
           sent += count;
         },

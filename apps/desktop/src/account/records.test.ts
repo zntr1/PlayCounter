@@ -18,6 +18,7 @@ import {
   recordsFromSaved,
   savedFieldHome,
   savedFromRecords,
+  withoutCopiedToolTime,
   type AccountRecordValue,
 } from "./records";
 import { VISIT_STORAGE_KEY } from "./visitFlag";
@@ -1798,5 +1799,83 @@ describe("the player chose that software time stays on each PC", () => {
     ];
     const taken = savedFromRecords(account, save(), { holds: NO_SOFTWARE });
     expect(taken.toolUsage).toEqual(save().toolUsage);
+  });
+});
+
+// docs/account-merge-plan.md, B5. A PC that was given a new install id was
+// set up from the backup of the PC that keeps the former one. The software
+// time in that backup is that PC's count, and the account holds it under the
+// former id: sent again under the new id, every hour would count twice.
+describe("software time of a PC that was given a new install id", () => {
+  const record = (part: string, content: unknown, pc = DESKTOP) => ({
+    kind: "tool-time",
+    key: `${pc}:${part}:discord.exe`,
+    content,
+  });
+  const usage = (days: Record<string, number>, extra: object = {}) => ({
+    "discord.exe": { days, ...extra },
+  });
+
+  it("leaves out a day the account holds under the former id with the same time", () => {
+    const own = withoutCopiedToolTime(
+      usage({ "2026-11-20": 600, "2026-11-21": 900, "2026-11-22": 450 }),
+      [record("2026-11", { days: { "2026-11-20": 600, "2026-11-21": 300 } })],
+      DESKTOP,
+    );
+    // 20 Nov is the backup's. On 21 Nov both PCs used Discord, each for its
+    // own time. On 22 Nov only this PC did.
+    expect(own).toEqual(usage({ "2026-11-21": 900, "2026-11-22": 450 }));
+  });
+
+  it("leaves out the time from before a match when it is the same, and keeps it when it differs", () => {
+    const account = [record("carried", { carriedSeconds: 90 })];
+    expect(
+      withoutCopiedToolTime(
+        usage({ "2026-11-22": 450 }, { carriedSeconds: 90 }),
+        account,
+        DESKTOP,
+      ),
+    ).toEqual(usage({ "2026-11-22": 450 }));
+    expect(
+      withoutCopiedToolTime(
+        usage({ "2026-11-22": 450 }, { carriedSeconds: 120 }),
+        account,
+        DESKTOP,
+      ),
+    ).toEqual(usage({ "2026-11-22": 450 }, { carriedSeconds: 120 }));
+  });
+
+  it("keeps the program with its path and art when none of its time is this PC's", () => {
+    const here = { exePath: "C:\\Apps\\Discord.exe", artUrl: "https://a/b.png" };
+    expect(
+      withoutCopiedToolTime(
+        usage({ "2026-11-20": 600 }, here),
+        [record("2026-11", { days: { "2026-11-20": 600 } })],
+        DESKTOP,
+      ),
+    ).toEqual(usage({}, here));
+  });
+
+  it("looks only at the former id: the same day and time on a third PC is that PC's own", () => {
+    const mine = usage({ "2026-11-20": 600 });
+    expect(
+      withoutCopiedToolTime(
+        mine,
+        [record("2026-11", { days: { "2026-11-20": 600 } }, LAPTOP)],
+        DESKTOP,
+      ),
+    ).toBe(mine);
+  });
+
+  it("gives back what it got when nothing was the other PC's", () => {
+    const mine = usage({ "2026-11-22": 450 });
+    expect(
+      withoutCopiedToolTime(
+        mine,
+        [record("2026-11", { days: { "2026-11-20": 600 } })],
+        DESKTOP,
+      ),
+    ).toBe(mine);
+    expect(withoutCopiedToolTime(undefined, [], DESKTOP)).toBeUndefined();
   });
 });

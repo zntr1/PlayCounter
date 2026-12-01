@@ -13,10 +13,14 @@ import { AccountApiError, type AccountApi } from "../api";
    the desktop's sync: a change is taken only on top of the version the
    server has; "everything after N" in pages; the newest PlayCounter that
    synced is the least the account needs; software time an account does
-   not hold is deleted and not kept. The real ones are tested in the backend
-   (accounts.test.ts). */
+   not hold is deleted and not kept; one record over 100,000 bytes or with a
+   NUL character refuses the whole request. The real ones are tested in the
+   backend (accounts.test.ts). */
 
 const SOFTWARE_TIME = "tool-time";
+/** As the backend's routes: an escaped NUL in the JSON text of a record. */
+const ESCAPED_NUL = /(?<!\\)(?:\\\\)*\\u0000/;
+const MAX_RECORD_BYTES = 100_000;
 const id = (value: { kind: string; key: string }) =>
   `${value.kind} ${value.key}`;
 const numbers = (version: string) =>
@@ -132,6 +136,24 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
             throw new AccountApiError(413, "This account is full.", {
               code: "account-full",
             });
+          }
+          // One record the server cannot store refuses the whole request.
+          for (const change of changes) {
+            if ("deleted" in change) continue;
+            const json = JSON.stringify(change.content);
+            if (ESCAPED_NUL.test(json)) {
+              throw new AccountApiError(
+                400,
+                "Content must not hold a NUL character.",
+              );
+            }
+            if (new TextEncoder().encode(json).length > MAX_RECORD_BYTES) {
+              throw new AccountApiError(
+                413,
+                "A record holds at most 100000 bytes.",
+                { code: "record-too-large" },
+              );
+            }
           }
           server.requests.push({ pc, push: changes });
           const results = changes.map((change) => {

@@ -425,6 +425,35 @@ describe("signing in, the account has a library", () => {
     });
   });
 
+  // Found in the real app on 2026-12-01: a scan or a cover that arrives
+  // between the write of the joined library and the app's restart saved what
+  // the app still held, the PC's old library, over it.
+  it.each([
+    ["adds its library", true as const, [90, 2, 1]],
+    ["takes only the account's library", "replace" as const, [2, 1]],
+  ])(
+    "pauses saving once the new library is written when it %s: nothing the app still does is saved over it",
+    async (_what, answer, sessions) => {
+      const server = await accountWithDesktopLibrary();
+      const savedWhenPaused: number[][] = [];
+      suspendMock.mockReset();
+      suspendMock.mockImplementation(() => {
+        savedWhenPaused.push(
+          (readPersistedRecord().sessions as Session[]).map((item) => item.id),
+        );
+      });
+
+      await laptopSignsIn(server, answer);
+
+      // Paused with the new library saved, and before the app starts again.
+      expect(savedWhenPaused).toEqual([sessions]);
+      expect(suspendMock.mock.invocationCallOrder[0]).toBeLessThan(
+        reload.mock.invocationCallOrder[0],
+      );
+      suspendMock.mockReset();
+    },
+  );
+
   it("backs up this PC, adds its library to the account and starts the app from both", async () => {
     const server = await accountWithDesktopLibrary();
     const { outcome } = await laptopSignsIn(server, true);
@@ -1697,6 +1726,24 @@ describe("Import data on a signed-in PC adds the file", () => {
   const sessionIds = () =>
     (readPersistedRecord().sessions as Session[]).map((item) => item.id);
 
+  it("pauses saving once the joined library is written: nothing the app still does is saved over it", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+    const savedWhenPaused: number[][] = [];
+    suspendMock.mockReset();
+    suspendMock.mockImplementation(() => {
+      savedWhenPaused.push(sessionIds());
+    });
+
+    await addBackupToLibrary(yes);
+
+    expect(savedWhenPaused).toEqual([[90, 2, 1]]);
+    expect(suspendMock.mock.invocationCallOrder[0]).toBeLessThan(
+      reload.mock.invocationCallOrder[0],
+    );
+    suspendMock.mockReset();
+  });
+
   it("shows what would be added, backs up this PC, sends it to the account, saves both and starts again", async () => {
     const server = await desktopSignedIn();
     fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
@@ -1952,5 +1999,231 @@ describe("Import data on a signed-in PC adds the file", () => {
     thisPc(DESKTOP, [session(1, 1)]);
     expect(await addBackupToLibrary(yes)).toBeNull();
     expect(vi.mocked(open)).not.toHaveBeenCalled();
+  });
+});
+
+// docs/account-merge-plan.md, B5. A PC that was set up from another PC's
+// backup has that PC's install id. The server knows a PC by the key the PC
+// made, and gives the one that signs in second a new install id.
+describe("a PC with the install id of another PC of the account signs in", () => {
+  const KEY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const GIVEN = "33333333-3333-4333-8333-333333333333";
+  /** What Rust holds as this PC's install id. */
+  let installFile: string;
+  let payloads: Parameters<AccountServer["finishSignIn"]>[0][];
+
+  beforeEach(() => {
+    installFile = DESKTOP;
+    payloads = [];
+    const plain = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) => {
+      if (command === "account_pc_key") return KEY;
+      if (command === "adopt_install_uuid") {
+        installFile = (args as { value: string }).value;
+        return installFile;
+      }
+      return plain(command, args);
+    });
+  });
+  afterEach(() => setEndedSignIn(null));
+
+  /** The server as `pc` reaches it. `given`: the install id it answers. */
+  function serverFor(
+    server: ReturnType<typeof fakeAccountServer>,
+    pc: string,
+    given?: string,
+  ) {
+    const reached = accountServerFor(server, pc);
+    const finish = reached.signedIn.finishSignIn;
+    reached.signedIn.finishSignIn = async (payload) => {
+      payloads.push(payload);
+      const answer = await finish(payload);
+      return given
+        ? { ...answer, device: { ...answer.device, installUuid: given } }
+        : answer;
+    };
+    return reached;
+  }
+
+  /** The account, made on the desktop, which stays signed in elsewhere. */
+  async function desktopsAccount() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+    invokeMock.mockClear();
+    server.requests.length = 0;
+    payloads = [];
+    return server;
+  }
+
+  /** The laptop: the desktop's backup, with one more session. */
+  function laptopFromBackup(server: ReturnType<typeof fakeAccountServer>) {
+    const reached = serverFor(server, "LAPTOP", GIVEN);
+    configureAccountRuntime({
+      server: reached.signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(90, 9), session(2, 2), session(1, 1)]);
+    installFile = DESKTOP;
+    return reached;
+  }
+
+  it("sends the key this PC made for itself", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    expect(payloads).toMatchObject([{ installUuid: DESKTOP, deviceKey: KEY }]);
+    // Its own install id came back: nothing to take.
+    expect(invoked("adopt_install_uuid")).toEqual([]);
+    expect(useAppStore.getState().installUuid).toBe(DESKTOP);
+  });
+
+  it("sends no key when this PC cannot keep one, and is known by its install id", async () => {
+    const plain = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) =>
+      command === "account_pc_key" ? null : plain(command, args),
+    );
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => true,
+    );
+
+    expect(outcome.kind).toBe("signed-in");
+    expect(payloads).toHaveLength(1);
+    expect("deviceKey" in payloads[0]).toBe(false);
+  });
+
+  it("takes the install id it is given, adds its library and starts the app as that PC", async () => {
+    const server = await desktopsAccount();
+    laptopFromBackup(server);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => true,
+    );
+
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(installFile).toBe(GIVEN);
+    expect(readPersistedRecord().installUuid).toBe(GIVEN);
+    // The backup file holds the PC as it was.
+    const backup = invoked("backup_local_data")[0][1] as { contents: string };
+    expect(JSON.parse(backup.contents).data.installUuid).toBe(DESKTOP);
+    // Only what the account lacks went out, and nothing was deleted there.
+    expect(pushed(server)).toEqual(["90"]);
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+  });
+
+  it("keeps its install id after a no", async () => {
+    const server = await desktopsAccount();
+    const { calls } = laptopFromBackup(server);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => false,
+    );
+
+    expect(outcome).toEqual({ kind: "cancelled" });
+    expect(calls).toEqual(["signOut"]);
+    expect(installFile).toBe(DESKTOP);
+    expect(useAppStore.getState().installUuid).toBe(DESKTOP);
+    expect(readPersistedRecord().installUuid).toBe(DESKTOP);
+    expect(server.requests.filter((request) => "push" in request)).toEqual([]);
+  });
+
+  it("is that PC from the first record on when the account is still empty", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "LAPTOP", GIVEN).signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    useAppStore.setState({
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 450 } } },
+    });
+    persistAppState(useAppStore.getState());
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      // The new account holds software time too.
+      async () => ({ holds: { notes: true, softwareTime: true } }),
+    );
+
+    expect(outcome.kind).toBe("signed-in");
+    expect(installFile).toBe(GIVEN);
+    expect(useAppStore.getState().installUuid).toBe(GIVEN);
+    const software = pushed(server).filter((key) => key.endsWith("discord.exe"));
+    expect(software).toEqual([`${GIVEN}:2026-11:discord.exe`]);
+    // The next sync sends nothing again, and deletes nothing.
+    server.requests.length = 0;
+    await syncNow();
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("does not go on where it stopped after the server ended its sign-in: it joins like any PC with a library", async () => {
+    const server = fakeAccountServer();
+    const known = memorySyncState();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: () => known,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.failing = "signed-out";
+    server.failAfter = 0;
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(endedSignIn()).not.toBeNull();
+    server.failing = null;
+    server.failAfter = Infinity;
+    // Meanwhile another PC with this install id signed in: this one is
+    // given a new id when it comes back.
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP", GIVEN).signedIn,
+      stateStore: () => known,
+    });
+    const asked: string[] = [];
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (step) => {
+        asked.push(step.kind);
+        return true;
+      },
+    );
+
+    expect(asked).toEqual(["add"]);
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(installFile).toBe(GIVEN);
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+    expect(endedSignIn()).toBeNull();
   });
 });

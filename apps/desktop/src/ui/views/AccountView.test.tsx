@@ -1027,6 +1027,61 @@ describe("with an account", () => {
     expect(button("Use the account's library")).toBeTruthy();
   });
 
+  // docs/account-merge-plan.md, B6: a record the server cannot store stays
+  // on this PC, and the sync state names it.
+  it("names the game whose entry does not fit into the account", async () => {
+    useAppStore.setState({
+      gameMetadata: new Map([
+        [
+          "igdb:113112",
+          { id: 113112, source: "igdb", name: "Hades II", coverUrl: "" },
+        ],
+      ]),
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [{ kind: "journal", key: "igdb:113112", reason: "too-large" }],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "One entry does not fit into your account and stays on this PC: Hades II. Everything else syncs.",
+    );
+    expect(text()).not.toContain("Last synced");
+  });
+
+  it("names a session by its game, and says when several entries do not fit", async () => {
+    useAppStore.setState({
+      recentSessions: [
+        {
+          id: 7,
+          gameId: 26226,
+          gameName: "Celeste",
+          exeName: "Celeste.exe",
+          startedAt: "2026-10-05T18:00:00.000Z",
+          endedAt: "2026-10-05T19:30:00.000Z",
+          durationSeconds: 5400,
+        },
+      ],
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "session", key: "7", reason: "not-text" },
+          { kind: "journal", key: "igdb:113112", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC, among them Celeste. Everything else syncs.",
+    );
+  });
+
   it("is found by the Settings search", async () => {
     await renderAccountSettings();
     await type(
