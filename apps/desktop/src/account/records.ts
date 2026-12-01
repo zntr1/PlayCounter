@@ -841,8 +841,8 @@ export const NOTED_KINDS: readonly string[] = [
  * (as in savedFromRecords). The same saved data comes back when nothing in
  * it changes.
  *
- * Totals another PC folded are not taken this way: they arrive when a PC
- * takes the whole account (savedFromRecords).
+ * Totals another PC folded (kind "folded") are added to this PC's: the
+ * caller gives each such record once (incoming.ts).
  */
 export function applyRecordsToSaved(
   saved: Record<string, unknown>,
@@ -977,6 +977,16 @@ export function applyRecordsToSaved(
       } else {
         next[key] = content;
       }
+      changed = true;
+      continue;
+    }
+
+    if (kind === "folded" && isEntry(content)) {
+      // On top of this PC's totals, into new objects: the saved ones stay.
+      const totals: Entry = {};
+      addInto(totals, only(next, FOLDED_FIELDS));
+      addInto(totals, only(content, FOLDED_FIELDS));
+      Object.assign(next, totals);
       changed = true;
     }
   }

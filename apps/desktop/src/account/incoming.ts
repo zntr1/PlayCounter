@@ -32,8 +32,11 @@ export function takeIncoming(input: {
   confirmed: ReadonlyMap<string, Confirmed>;
   /** The account's content of these records as this PC last saw it. */
   contents: ReadonlyMap<string, unknown>;
+  /** This PC's install id: totals under it are its own, never added. */
+  installUuid?: string | null;
 }): Taken {
   const { local, heldBack, confirmed, contents } = input;
+  const ownTotals = input.installUuid?.toLowerCase() ?? null;
   const taken: Taken = {
     apply: [],
     confirmed: new Map(),
@@ -51,9 +54,22 @@ export function takeIncoming(input: {
     const deleted = record.deleted || record.content === undefined;
     const gone: Confirmed = { version, hash: "", here: false, gone: true };
 
-    // A newer PlayCounter's record, or totals another PC folded: those
-    // arrive only when a PC takes the whole account.
-    if (!isKnownRecord(kind, key) || kind === "folded") {
+    // A newer PlayCounter's record: left alone.
+    if (!isKnownRecord(kind, key)) {
+      taken.confirmed.set(
+        id,
+        deleted ? gone : { version, hash: "", here: false },
+      );
+      continue;
+    }
+    if (kind === "folded") {
+      // Totals a PC folded before its library was added to the account:
+      // numbers without sessions, which this PC adds to its own. Once: the
+      // record is written once and known from here on (skipped above), and
+      // a PC that took the whole account has them from there.
+      if (!deleted && key.toLowerCase() !== ownTotals) {
+        taken.apply.push({ kind, key, content: record.content });
+      }
       taken.confirmed.set(
         id,
         deleted ? gone : { version, hash: "", here: false },

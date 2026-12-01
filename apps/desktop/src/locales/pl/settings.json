@@ -446,5 +446,7 @@
   "Middle mouse button": "Środkowy przycisk myszy",
   "Mouse 4": "Mysz 4",
   "Mouse 5": "Mysz 5",
-  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Mysz 4, Mysz 5 i środkowy przycisk myszy też działają, gdy gra jest na pierwszym planie."
+  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Mysz 4, Mysz 5 i środkowy przycisk myszy też działają, gdy gra jest na pierwszym planie.",
+  "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "Dodaj kopię zapasową do biblioteki. Nic nie jest zastępowane, a bieżące dane są najpierw automatycznie zapisywane w kopii.",
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "Dodaje to, co jest w kopii zapasowej, a czego brakuje w bibliotece, tutaj i na koncie. Nic nie jest zastępowane ani usuwane. Zanim cokolwiek się zmieni, zobaczysz, co zostanie dodane."
 }

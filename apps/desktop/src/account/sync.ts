@@ -5,6 +5,7 @@ import {
   splitStoredSessions,
 } from "../sessionPersistence";
 import { foldSessionsIntoArchive } from "../store";
+import { addLibrary, type Added, type AddReport } from "./addLibrary";
 import { AccountApiError, type AccountApi } from "./api";
 import {
   applyResults,
@@ -19,6 +20,7 @@ import { takeIncoming } from "./incoming";
 import { createLocalRecordReader } from "./localRecords";
 import {
   applyRecordsToSaved,
+  eachSavedRecord,
   HOLDS_EVERYTHING,
   isKnownRecord,
   NOTED_KINDS,
@@ -73,6 +75,15 @@ export type JoinResult =
   | ({ kind: "uploaded" } & RunResult)
   /** The account has data: `saved` is what this PC is to save and load. */
   | { kind: "take"; saved: Record<string, unknown> }
+  /** The account has data and this PC's library was added to it: `saved`
+   *  is the joined library, for this PC to save and load. All of it is in
+   *  the account. `backupPath`: where this PC's data was saved first. */
+  | {
+      kind: "added";
+      saved: Record<string, unknown>;
+      sent: number;
+      backupPath: string | null;
+    }
   /** The player said no when asked. Nothing was sent and nothing changed. */
   | { kind: "cancelled" }
   | { kind: "failed"; status: SyncStatus };
@@ -105,19 +116,103 @@ export type JoinStep =
   /** The account is empty: this PC's library would move in. */
   | { kind: "move"; here: LibrarySummary }
   /** The account has a library: it would replace this PC's. */
-  | { kind: "replace"; account: LibrarySummary; here: LibrarySummary };
+  | { kind: "replace"; account: LibrarySummary; here: LibrarySummary }
+  /** The account has a library and this PC has one: this PC's would be
+   *  added (docs/account-merge-plan.md). `there` is the account's library
+   *  and `joined` what it would be afterwards, both as saved data, and
+   *  `report` says what was taken: the window counts from these, so it
+   *  cannot promise something else. */
+  | {
+      kind: "add";
+      account: LibrarySummary;
+      here: LibrarySummary;
+      there: Record<string, unknown>;
+      joined: Record<string, unknown>;
+      report: AddReport;
+    };
 
 export type JoinOptions = {
   /** Whether a file was already found on this PC (records.ts). */
   foundHere?: (exeName: string) => boolean;
-  /** Absent: nobody is asked. */
-  confirm?: (step: JoinStep) => Promise<boolean>;
+  /** Absent: nobody is asked. To "add" there is a second yes, "replace":
+   *  use only the account's library, and add nothing of this PC. */
+  confirm?: (step: JoinStep) => Promise<boolean | "replace">;
   /** Changes the server has answered, of all there are to send. */
   onProgress?: (done: number, total: number) => void;
   /** A visit (docs/visit-mode-plan.md): the PC takes the account's library,
    *  also an empty one. What the PC has never goes into the account. */
   visit?: boolean;
+  /** A PC that has a library of its own adds it to an account that has
+   *  one. Without this the account's library replaces the PC's: for a PC
+   *  that fell behind, or whose data is gone. */
+  add?: boolean;
+  /** Writes this PC's saved data into a backup file and gives its path.
+   *  Called after the yes and before this PC's library is added; when it
+   *  throws, nothing is added. */
+  backUp?: () => Promise<string | null>;
 };
+
+/** The kinds that make saved data a library of its own: what the player
+ *  played, added, imported or decided. Apps a scan found, covers and
+ *  software time alone do not. */
+const LIBRARY_KINDS: ReadonlySet<string> = new Set([
+  "session",
+  "library",
+  "import",
+  "journal",
+  "shelf",
+  "adjustment",
+  "emulator-game",
+  "folded",
+]);
+
+function hasLibrary(saved: Record<string, unknown>) {
+  let found = false;
+  eachSavedRecord(saved, {
+    record(kind) {
+      if (LIBRARY_KINDS.has(kind)) found = true;
+    },
+  });
+  return found;
+}
+
+/** The order changes of an added library go in. The totals first: if the
+ *  upload breaks off after the first request, they are in, and they are
+ *  never sent later. Then the launcher games: one that says "PlayCounter
+ *  had this much at the read" is harmless without the sessions it means,
+ *  and the sessions without it would count twice on the other PCs. */
+const addRank = (kind: string) =>
+  kind === "folded" ? 0 : kind === "import" ? 1 : 2;
+
+/**
+ * The account keeps every session, a PC the newest ones: the rest is folded
+ * into the PC's totals, as the app does with its own. Changes `saved`, and
+ * gives the sessions that left the list.
+ */
+export function keepNewestSessions(
+  saved: Record<string, unknown>,
+  limit = MAX_STORED_SESSIONS,
+) {
+  const { kept, removed } = splitStoredSessions(
+    (Array.isArray(saved.sessions) ? saved.sessions : []) as Session[],
+    limit,
+  );
+  saved.sessions = kept;
+  if (removed.length > 0) {
+    Object.assign(
+      saved,
+      foldSessionsIntoArchive(
+        asNumber(saved.archivedSeconds),
+        asRecord<number>(saved.archivedGameSeconds),
+        removed,
+        asRecord<number>(saved.archivedPlaythroughSeconds),
+        asRecord<number>(saved.archivedConsoleSeconds),
+        asRecord(saved.archivedCounts) as ArchivedCounts,
+      ),
+    );
+  }
+  return removed;
+}
 
 function summarize(
   records: Iterable<{ kind: string; content?: unknown }>,
@@ -363,6 +458,8 @@ export function createAccountSync(deps: {
       heldBack,
       confirmed,
       contents,
+      installUuid:
+        typeof fresh.installUuid === "string" ? fresh.installUuid : null,
     });
     const next = applyRecordsToSaved(fresh, taken.apply, {
       foundHere: app.foundHere,
@@ -403,6 +500,47 @@ export function createAccountSync(deps: {
       kinds.add(id.slice(0, id.indexOf(" ")));
     }
     return true;
+  }
+
+  /**
+   * Sends changes in requests the server takes, and notes each answer.
+   * After every request what this PC knows is written down: an upload that
+   * breaks off goes on from there. Throws when a request fails.
+   */
+  async function send(
+    changes: readonly PlannedChange[],
+    on: {
+      accepted: (count: number) => void;
+      progress?: (done: number, total: number) => void;
+      /** The account has a newer version of a record that was sent. */
+      conflict?: (record: AccountRecord) => void;
+    },
+  ) {
+    let answered = 0;
+    for (const part of batches(changes, BATCH)) {
+      const response = await deps.api.push(
+        part.map((planned) => planned.change),
+      );
+      heard(response.holds);
+      on.accepted(applyResults(confirmed, part, response.results).accepted);
+      answered += part.length;
+      on.progress?.(answered, changes.length);
+      part.forEach((planned, index) => {
+        unsaved.set(planned.id, confirmed.get(planned.id) ?? null);
+        const result = response.results[index];
+        if (!result) return;
+        if ("conflict" in result) {
+          on.conflict?.(result.conflict);
+        } else {
+          unsavedContents.set(
+            planned.id,
+            "deleted" in planned.change ? null : planned.change.content,
+          );
+        }
+      });
+      cursor = nextCursor(cursor, response.results);
+      await persist();
+    }
   }
 
   /**
@@ -533,33 +671,14 @@ export function createAccountSync(deps: {
         if (!seen || seen.version <= record.version) incoming.set(id, record);
       };
       let reached = cursor;
-      let answered = 0;
       try {
-        for (const part of batches(ordered, BATCH)) {
-          const response = await deps.api.push(
-            part.map((planned) => planned.change),
-          );
-          heard(response.holds);
-          sent += applyResults(confirmed, part, response.results).accepted;
-          answered += part.length;
-          options.onProgress?.(answered, ordered.length);
-          part.forEach((planned, index) => {
-            unsaved.set(planned.id, confirmed.get(planned.id) ?? null);
-            const result = response.results[index];
-            if (!result) return;
-            if ("conflict" in result) {
-              newer(result.conflict);
-            } else {
-              unsavedContents.set(
-                planned.id,
-                "deleted" in planned.change ? null : planned.change.content,
-              );
-            }
-          });
-          cursor = nextCursor(cursor, response.results);
-          // After every request: an upload that breaks off goes on from here.
-          await persist();
-        }
+        await send(ordered, {
+          accepted: (count) => {
+            sent += count;
+          },
+          progress: options.onProgress,
+          conflict: newer,
+        });
         reached = cursor;
         if (pull) {
           reached = await askForChanges(newer);
@@ -660,13 +779,16 @@ export function createAccountSync(deps: {
       if (last) after = last.version;
       if (!page.hasMore || !last) break;
     }
-    if (
+    const live = [...newest.values()].filter((record) => !record.deleted);
+    if (options.add && !options.visit && hasLibrary(saved)) {
+      const added = await addToAccount(saved, options, newest, live, after);
+      if (added !== "replace") return added;
+      // The second answer: only the account's library, as for any PC.
+    } else if (
       options.confirm &&
       !(await options.confirm({
         kind: "replace",
-        account: summarize(
-          [...newest.values()].filter((record) => !record.deleted),
-        ),
+        account: summarize(live),
         here: summarize(recordsFromSaved(saved).values()),
       }))
     ) {
@@ -674,37 +796,27 @@ export function createAccountSync(deps: {
     }
 
     const taken = savedFromRecords(
-      [...newest.values()]
-        .filter((record) => !record.deleted)
-        .map(({ kind, key, content }) => ({ kind, key, content })),
+      live.map(({ kind, key, content }) => ({ kind, key, content })),
       saved,
       { foundHere: options.foundHere, holds: holdsNow() },
     );
-    // The account keeps every session, a PC the newest ones: the rest is
-    // folded into this PC's totals, as the app does with its own.
-    const { kept, removed } = splitStoredSessions(
-      (Array.isArray(taken.sessions) ? taken.sessions : []) as Session[],
-      sessionLimit,
-    );
-    taken.sessions = kept;
-    if (removed.length > 0) {
-      Object.assign(
-        taken,
-        foldSessionsIntoArchive(
-          asNumber(taken.archivedSeconds),
-          asRecord<number>(taken.archivedGameSeconds),
-          removed,
-          asRecord<number>(taken.archivedPlaythroughSeconds),
-          asRecord<number>(taken.archivedConsoleSeconds),
-          asRecord(taken.archivedCounts) as ArchivedCounts,
-        ),
-      );
-    }
+    keepNewest(taken);
 
     // Only now: a no above leaves what this PC knew as it was.
+    await knowOnly(newest, after);
+    await persist();
+    return { kind: "take", saved: taken };
+  }
+
+  const keepNewest = (saved: Record<string, unknown>) =>
+    keepNewestSessions(saved, sessionLimit);
+
+  /** Forgets what this PC knew, and knows the account's records as they
+   *  were just read: the library it loads next is made from them. */
+  async function knowOnly(newest: Map<string, AccountRecord>, after: number) {
     await deps.store.clear();
     await load();
-    // The library this PC loads next is the account's: compared afresh.
+    // The library this PC loads next is compared afresh.
     afterStart = true;
     dataMissing = false;
     for (const [id, record] of newest) {
@@ -720,8 +832,132 @@ export function createAccountSync(deps: {
       );
     }
     cursor = after;
+  }
+
+  /**
+   * This PC's library is added to the account's
+   * (docs/account-merge-plan.md, Part A). The account's library is there,
+   * the PC's is added; what the joined library holds more than the account,
+   * or holds changed, is sent, before this PC folds any session away.
+   * "replace": the player wants only the account's library.
+   */
+  async function addToAccount(
+    saved: Record<string, unknown>,
+    options: JoinOptions,
+    newest: Map<string, AccountRecord>,
+    live: AccountRecord[],
+    after: number,
+  ): Promise<JoinResult | "replace"> {
+    const holds = holdsNow();
+    const there = savedFromRecords(
+      live.map(({ kind, key, content }) => ({ kind, key, content })),
+      saved,
+      { foundHere: options.foundHere, holds },
+    );
+    const deleted = new Set<string>();
+    const totalsHeld = new Set<string>();
+    for (const [id, record] of newest) {
+      if (record.deleted) deleted.add(id);
+      else if (record.kind === "folded") totalsHeld.add(record.key);
+    }
+    const added = addLibrary(there, saved, { deleted, totalsHeld });
+
+    if (options.confirm) {
+      const answer = await options.confirm({
+        kind: "add",
+        account: summarize(live),
+        here: summarize(recordsFromSaved(saved).values()),
+        there,
+        joined: added.saved,
+        report: added.report,
+      });
+      if (answer === "replace") return "replace";
+      if (!answer) return { kind: "cancelled" };
+    }
+    let backupPath: string | null = null;
+    if (options.backUp) {
+      try {
+        backupPath = await options.backUp();
+      } catch {
+        return { kind: "failed", status: { state: "offline" } };
+      }
+    }
+
+    // Only now: a no above leaves what this PC knew as it was.
+    await knowOnly(newest, after);
+
+    // What the joined library holds as the account has it stays noted as
+    // the account's. Everything else goes out: on top of the account's
+    // version, or as new.
+    const before = read(there, { folded: false, holds }).records;
+    const joined = read(added.saved, { folded: false, holds }).records;
+    const changes: PlannedChange[] = [];
+    if (added.folded) {
+      // This PC's own totals, as its own record: never the joined sum.
+      const { installUuid, totals } = added.folded;
+      changes.push({
+        id: recordId("folded", installUuid),
+        hash: "",
+        change: {
+          kind: "folded",
+          key: installUuid,
+          baseVersion: 0,
+          content: totals,
+        },
+      });
+    }
+    for (const [id, record] of joined) {
+      const inAccount = newest.get(id);
+      if (
+        inAccount &&
+        !inAccount.deleted &&
+        before.get(id)?.hash === record.hash
+      ) {
+        continue;
+      }
+      changes.push({
+        id,
+        hash: record.hash,
+        ...(record.at === undefined ? {} : { at: record.at }),
+        change: {
+          kind: record.kind,
+          key: record.key,
+          baseVersion: inAccount?.version ?? 0,
+          content: record.content(),
+        },
+      });
+    }
+    changes.sort(
+      (left, right) => addRank(left.change.kind) - addRank(right.change.kind),
+    );
+
+    let sent = 0;
+    try {
+      await send(changes, {
+        accepted: (count) => {
+          sent += count;
+        },
+        progress: options.onProgress,
+      });
+    } catch (error) {
+      // Nothing is saved here. What arrived is in the account, and the next
+      // sign-in finds it as already there.
+      await persist();
+      return { kind: "failed", status: failure(error) };
+    }
+
+    // Only now, with every session in the account, the ones beyond this
+    // PC's list are folded into its totals: still sessions in the account.
+    const library = { ...added.saved };
+    for (const session of keepNewest(library)) {
+      const id = recordId("session", String(session.id));
+      const known = confirmed.get(id);
+      if (!known || known.gone) continue;
+      const { adopt: _adopt, ...rest } = known;
+      note(id, { ...rest, here: false });
+    }
     await persist();
-    return { kind: "take", saved: taken };
+    return { kind: "added", saved: library, sent, backupPath };
   }
 
   return {
@@ -759,6 +995,73 @@ export function createAccountSync(deps: {
           if (known?.here && !known.gone) note(id, { ...known, here: false });
         }
         await persist();
+      }),
+
+    /**
+     * What this PC knows of its account, for a library that is added to its
+     * own (an imported file, addLibrary.ts): the records that were deleted
+     * in the account, the sessions this PC folded into its totals, and the
+     * installs whose folded totals it holds.
+     */
+    known: () =>
+      inTurn(async () => {
+        if (!loaded) await load();
+        const deleted = new Set<string>();
+        const held = new Set<string>();
+        const totalsHeld = new Set<string>();
+        for (const [id, known] of confirmed) {
+          if (known.gone) deleted.add(id);
+          else if (id.startsWith("folded ")) totalsHeld.add(id.slice(7));
+          else if (!known.here && id.startsWith("session ")) held.add(id);
+        }
+        return { deleted, held, totalsHeld };
+      }),
+
+    /**
+     * A library was added to this PC's while it is signed in (an imported
+     * file). `saved` is the joined library with all its sessions: what the
+     * account lacks of it is sent now, before this PC folds any session
+     * away. `folded`: the added library's folded totals, kept in the
+     * account as that install's own record; sent last, so they are in only
+     * when everything else is.
+     *
+     * Any status but "synced" or "behind": the caller saves nothing.
+     */
+    sendAdded: (saved: Record<string, unknown>, folded: Added["folded"]) =>
+      inTurn(async (): Promise<RunResult> => {
+        const result = await runOnce(saved, { pull: false });
+        const { state } = result.status;
+        if ((state !== "synced" && state !== "behind") || !folded) {
+          return result;
+        }
+        const id = recordId("folded", folded.installUuid);
+        if (confirmed.has(id)) return result;
+        let sent = result.sent;
+        try {
+          await send(
+            [
+              {
+                id,
+                hash: "",
+                change: {
+                  kind: "folded",
+                  key: folded.installUuid,
+                  baseVersion: 0,
+                  content: folded.totals,
+                },
+              },
+            ],
+            {
+              accepted: (count) => {
+                sent += count;
+              },
+            },
+          );
+        } catch (error) {
+          await persist();
+          return { ...result, sent, status: failure(error) };
+        }
+        return { ...result, sent };
       }),
 
     /** Runs `task` while no sync runs, and no sync starts meanwhile: for a

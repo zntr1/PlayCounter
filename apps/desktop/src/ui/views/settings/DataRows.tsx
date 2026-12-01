@@ -7,9 +7,13 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
+import type { AddPreview } from "../../../account/addPreview";
+import { addBackupToLibrary } from "../../../account/runtime";
+import { useAccount } from "../../../account/session";
 import { exportLocalData, importLocalData } from "../../../backup";
 import { getT } from "../../../i18n";
 import { useAppStore } from "../../../store";
+import { AddLibraryQuestion } from "../../account/AddLibraryQuestion";
 import { offDuringVisitText, useVisiting } from "../../account/VisitParts";
 import { Button, Modal } from "../../primitives";
 import { ResetPlayCounterDialog } from "../../ResetPlayCounterDialog";
@@ -18,6 +22,7 @@ import { SettingsRow, type SettingsRowProps } from "./SettingsKit";
 import { formatError, setSettingsOp, useSettingsOps } from "./settingsOps";
 
 const t = getT("settings");
+const accountsT = getT("accounts");
 
 export function ExportDataRow({ level, disabled: off }: SettingsRowProps) {
   const visiting = useVisiting();
@@ -81,11 +86,33 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
   const importing = useSettingsOps((state) => state.importing);
   const addToast = useAppStore((state) => state.addToast);
   const [confirming, setConfirming] = useState(false);
+  // With an account the file is added to the library, which is the
+  // account's: nothing is replaced (docs/account-merge-plan.md).
+  const signedIn = useAccount((state) => state.session !== null);
+  /** What the file would add, shown before anything changes. */
+  const [adding, setAdding] = useState<{
+    preview: AddPreview;
+    answer: (yes: boolean) => void;
+  } | null>(null);
 
   async function handleImport() {
     setSettingsOp({ importing: true });
     try {
-      const result = await importLocalData();
+      const result =
+        (await addBackupToLibrary(
+          ({ preview }) =>
+            new Promise<boolean>((resolve) =>
+              setAdding({
+                preview,
+                answer: (yes) => {
+                  setAdding(null);
+                  resolve(yes);
+                },
+              }),
+            ),
+        )) ??
+        // No account on this PC: the file replaces what is here.
+        (await importLocalData());
       if ("cancelled" in result) return;
       // On success the window reloads, so this toast is best-effort.
       addToast({
@@ -117,9 +144,13 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
         description={
           visiting
             ? offDuringVisitText()
-            : t(
-                "Replace all local data with a backup file. Your current data is backed up automatically first.",
-              )
+            : signedIn
+              ? t(
+                  "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.",
+                )
+              : t(
+                  "Replace all local data with a backup file. Your current data is backed up automatically first.",
+                )
         }
         control={
           <Button
@@ -161,13 +192,79 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
           }
         >
           <p className="text-sm leading-6 text-text-muted">
-            {t(
-              "This replaces your current play history, game cache, and settings with the contents of the backup file. Your current data is saved to a backup file first, and PlayCounter reloads when the import finishes.",
-            )}
+            {signedIn
+              ? t(
+                  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.",
+                )
+              : t(
+                  "This replaces your current play history, game cache, and settings with the contents of the backup file. Your current data is saved to a backup file first, and PlayCounter reloads when the import finishes.",
+                )}
           </p>
         </Modal>
       ) : null}
+      {adding ? (
+        <AddBackupDialog preview={adding.preview} answer={adding.answer} />
+      ) : null}
     </>
+  );
+}
+
+/** What a backup file would add to the library, before anything changes. */
+function AddBackupDialog({
+  preview,
+  answer,
+}: {
+  preview: AddPreview;
+  answer: (yes: boolean) => void;
+}) {
+  const nothing =
+    preview.games.length === 0 &&
+    preview.after.games === preview.before.games &&
+    preview.after.sessions === preview.before.sessions &&
+    preview.after.playtimeSeconds === preview.before.playtimeSeconds;
+  return (
+    <Modal
+      size="lg"
+      labelId="add-backup-dialog-title"
+      eyebrow={t("Settings")}
+      title={accountsT("Add this backup to your library")}
+      icon={FolderInput}
+      onClose={() => answer(false)}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {nothing ? null : (
+            <span className="mr-auto text-[12.5px] text-text-faint">
+              {accountsT("Your library is saved to a backup file first.")}
+            </span>
+          )}
+          <Button variant="ghost" onClick={() => answer(false)}>
+            {t("Cancel")}
+          </Button>
+          {nothing ? null : (
+            <Button
+              variant="primary"
+              data-autofocus
+              data-controller-ignore=""
+              onClick={() => answer(true)}
+            >
+              {accountsT("Add to my library")}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <p className="mb-4 leading-6 text-text-muted">
+        {nothing
+          ? accountsT("This file has nothing your library lacks.")
+          : accountsT(
+              "Nothing in your library is replaced or deleted. What is added also goes to your account.",
+            )}
+      </p>
+      <AddLibraryQuestion
+        preview={preview}
+        from={accountsT("From this file")}
+      />
+    </Modal>
   );
 }
 

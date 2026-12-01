@@ -53,6 +53,10 @@ export type AddOptions = {
   deleted?: ReadonlySet<string>;
   /** An imported file brings back what was deleted; a sign-in does not. */
   bringBackDeleted?: boolean;
+  /** Ids of sessions the library that is there holds without listing them:
+   *  folded into its totals, where their time is counted. Never added a
+   *  second time. */
+  held?: ReadonlySet<string>;
   /** Install ids whose folded totals the library that is there already
    *  holds: their totals are never added a second time. */
   totalsHeld?: ReadonlySet<string>;
@@ -70,6 +74,14 @@ export type KindCount = {
   cameBack: number;
 };
 
+/** Sessions of one game. `key` is the one a session has (gameSeconds.ts). */
+export type GameSessions = {
+  key: string;
+  name: string;
+  sessions: number;
+  seconds: number;
+};
+
 /** What the window shows before anything changes. */
 export type AddReport = {
   /** By kind of record (records.ts): session, import, journal, shelf, ... */
@@ -77,12 +89,13 @@ export type AddReport = {
   /** The time of the sessions that are added. */
   sessionSeconds: number;
   /** The same, by game, most time first. */
-  sessionsByGame: {
-    key: string;
-    name: string;
-    sessions: number;
-    seconds: number;
-  }[];
+  sessionsByGame: GameSessions[];
+  /** Of the sessions that are added, the ones that were deleted in the
+   *  library that is there and come back with an imported file. By game. */
+  sessionsCameBack: GameSessions[];
+  /** Sessions not taken: they were deleted in the library that is there.
+   *  By game. */
+  sessionsNotTaken: GameSessions[];
   /** PlayStation sessions two running PCs both saw, held once. */
   consoleSessionsJoined: number;
   /** Notes both libraries wrote, kept one below the other. */
@@ -137,6 +150,8 @@ export function addLibrary(
     kinds: {},
     sessionSeconds: 0,
     sessionsByGame: [],
+    sessionsCameBack: [],
+    sessionsNotTaken: [],
     consoleSessionsJoined: 0,
     notesJoined: 0,
     shelvesJoined: [],
@@ -229,10 +244,32 @@ export function addLibrary(
   {
     const list = [...thereSessions];
     const ids = new Set(list.map((session) => session.id));
-    const byGame = new Map<string, AddReport["sessionsByGame"][number]>();
+    const byGame = new Map<string, GameSessions>();
+    const cameBack = new Map<string, GameSessions>();
+    const notTaken = new Map<string, GameSessions>();
+    const tally = (games: Map<string, GameSessions>, session: Session) => {
+      const key = gameSecondsKey(session);
+      const game = games.get(key) ?? {
+        key,
+        name: session.gameName ?? session.exeName,
+        sessions: 0,
+        seconds: 0,
+      };
+      game.sessions += 1;
+      game.seconds += duration(session);
+      games.set(key, game);
+    };
+    const mostTimeFirst = (games: Map<string, GameSessions>) =>
+      [...games.values()].sort(
+        (left, right) =>
+          right.seconds - left.seconds || left.name.localeCompare(right.name),
+      );
     let changed = false;
     for (const session of addedSessions) {
-      if (ids.has(session.id)) {
+      if (
+        ids.has(session.id) ||
+        options.held?.has(recordId("session", String(session.id)))
+      ) {
         count("session").same += 1;
         sharedSessions += 1;
         continue;
@@ -251,27 +288,23 @@ export function addLibrary(
         }
         continue;
       }
-      if (!takes("session", String(session.id))) continue;
+      if (!takes("session", String(session.id))) {
+        tally(notTaken, session);
+        continue;
+      }
       list.push(session);
       ids.add(session.id);
       newSessions.push(session);
       changed = true;
       report.sessionSeconds += duration(session);
-      const key = gameSecondsKey(session);
-      const game = byGame.get(key) ?? {
-        key,
-        name: session.gameName ?? session.exeName,
-        sessions: 0,
-        seconds: 0,
-      };
-      game.sessions += 1;
-      game.seconds += duration(session);
-      byGame.set(key, game);
+      tally(byGame, session);
+      if (options.deleted?.has(recordId("session", String(session.id)))) {
+        tally(cameBack, session);
+      }
     }
-    report.sessionsByGame = [...byGame.values()].sort(
-      (left, right) =>
-        right.seconds - left.seconds || left.name.localeCompare(right.name),
-    );
+    report.sessionsByGame = mostTimeFirst(byGame);
+    report.sessionsCameBack = mostTimeFirst(cameBack);
+    report.sessionsNotTaken = mostTimeFirst(notTaken);
     if (changed) {
       // The newest first, as the app saves them.
       list.sort(

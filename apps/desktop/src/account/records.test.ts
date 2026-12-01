@@ -1200,7 +1200,7 @@ describe("another PC's changes are put into this PC's saved data", () => {
     expect(next.awardedMilestoneIds).toEqual(["hours-100", "old-100"]);
   });
 
-  it("leaves alone what it cannot place: a kind it does not know, another PC's folded totals, an entry without a key", () => {
+  it("leaves alone what it cannot place: a kind it does not know, an entry without a key", () => {
     const saved = {
       ...laptopSave(),
       archivedSeconds: 7200,
@@ -1208,7 +1208,6 @@ describe("another PC's changes are put into this PC's saved data", () => {
     };
     const next = applyRecordsToSaved(saved, [
       { kind: "hologram", key: "1", content: { from: "the future" } },
-      { kind: "folded", key: DESKTOP, content: { archivedSeconds: 999 } },
       { kind: "shelf", key: "s1", content: { id: "s1", name: "Renamed" } },
     ]);
     expect(next.archivedSeconds).toBe(7200);
@@ -1217,6 +1216,35 @@ describe("another PC's changes are put into this PC's saved data", () => {
       { id: "s1", name: "Renamed" },
     ]);
     expect(JSON.stringify(next)).not.toContain("the future");
+  });
+
+  // docs/account-merge-plan.md, rule 7: every PC adds a new PC's totals once.
+  it("adds the totals another PC folded to this PC's, and leaves the saved ones as they were", () => {
+    const games = { "igdb:119171": 7200 };
+    const saved = {
+      ...laptopSave(),
+      archivedSeconds: 7200,
+      archivedGameSeconds: games,
+    };
+    const next = applyRecordsToSaved(saved, [
+      {
+        kind: "folded",
+        key: DESKTOP,
+        content: {
+          archivedSeconds: 999,
+          archivedGameSeconds: { "igdb:119171": 900, "igdb:7": 99 },
+          notATotal: 5,
+        },
+      },
+    ]);
+    expect(next.archivedSeconds).toBe(7200 + 999);
+    expect(next.archivedGameSeconds).toEqual({
+      "igdb:119171": 7200 + 900,
+      "igdb:7": 99,
+    });
+    expect(next).not.toHaveProperty("notATotal");
+    expect(saved.archivedSeconds).toBe(7200);
+    expect(games).toEqual({ "igdb:119171": 7200 });
   });
 
   it("gives back the same saved data when nothing in it changes", () => {

@@ -107,6 +107,32 @@ describe("sessions", () => {
     expect(report.sessionSeconds).toBe(0);
   });
 
+  // A PC keeps its newest sessions and folds the rest into its totals. An
+  // older backup of that PC still lists them: their time is counted already.
+  it("does not add a session again that the library folded into its totals", () => {
+    const kept = session(1, "2026-11-01T18:00:00.000Z");
+    const folded = session(3, "2025-03-01T18:00:00.000Z");
+    const there = { sessions: [kept], archivedSeconds: 3 * H };
+
+    const {
+      saved,
+      report,
+      folded: totals,
+    } = addLibrary(
+      there,
+      { sessions: [kept, folded], archivedSeconds: 9 * H, installUuid: LAPTOP },
+      { held: new Set([`session ${folded.id}`]) },
+    );
+
+    expect(sessionsOf(saved)).toEqual([kept]);
+    expect(report.kinds.session).toMatchObject({ added: 0, same: 2 });
+    expect(report.sessionSeconds).toBe(0);
+    // A library that shares sessions with this one: its totals cannot be
+    // told apart either.
+    expect(totals).toBeNull();
+    expect(saved.archivedSeconds).toBe(3 * H);
+  });
+
   it("names the hours it adds per game", () => {
     const hades = { gameId: 2, igdbId: 200, gameName: "Hades" };
     const { report } = addLibrary(
@@ -1163,5 +1189,25 @@ describe("what was deleted in the account", () => {
     expect(report.kinds.journal.cameBack).toBe(1);
     expect(report.kinds.shelf.cameBack).toBe(1);
     expect(report.kinds.import.cameBack).toBe(1);
+  });
+
+  // For the window: which games lose or get back sessions.
+  it("names the sessions that stay deleted, by game", () => {
+    const { report } = addLibrary({}, added, { deleted });
+    expect(report.sessionsNotTaken).toEqual([
+      { key: "igdb:1", name: "Elden Ring", sessions: 1, seconds: 1 * H },
+    ]);
+    expect(report.sessionsCameBack).toEqual([]);
+  });
+
+  it("names the sessions that come back, by game", () => {
+    const { report } = addLibrary({}, added, {
+      deleted,
+      bringBackDeleted: true,
+    });
+    expect(report.sessionsCameBack).toEqual([
+      { key: "igdb:1", name: "Elden Ring", sessions: 1, seconds: 1 * H },
+    ]);
+    expect(report.sessionsNotTaken).toEqual([]);
   });
 });

@@ -428,5 +428,7 @@
   "Middle mouse button": "Mittlere Maustaste",
   "Mouse 4": "Maus 4",
   "Mouse 5": "Maus 5",
-  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Maus 4, Maus 5 und die mittlere Maustaste gehen auch, solange dein Spiel im Vordergrund ist."
+  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Maus 4, Maus 5 und die mittlere Maustaste gehen auch, solange dein Spiel im Vordergrund ist.",
+  "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "Eine Sicherung zu deiner Bibliothek hinzufügen. Nichts wird ersetzt, und deine aktuellen Daten werden vorher automatisch gesichert.",
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "Das fügt hinzu, was die Sicherung hat und deiner Bibliothek fehlt, hier und in deinem Konto. Nichts wird ersetzt oder gelöscht. Du siehst, was dazukommt, bevor sich etwas ändert."
 }

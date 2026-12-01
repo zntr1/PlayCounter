@@ -9,7 +9,11 @@ import type {
   ProfileBadgeId,
   Session,
 } from "@playcounter/shared";
-import { createBackupContents } from "../backup";
+import {
+  chooseBackupFile,
+  createBackupContents,
+  type ImportResult,
+} from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
   createPersistedPayload,
@@ -22,6 +26,8 @@ import {
 } from "../persistence";
 import { useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
+import { addLibrary, type AddOptions } from "./addLibrary";
+import { addPreview, type AddPreview } from "./addPreview";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
@@ -39,6 +45,7 @@ import {
 } from "./softwareTime";
 import {
   createAccountSync,
+  keepNewestSessions,
   type AccountSync,
   type JoinStep,
   type RunningApp,
@@ -161,17 +168,22 @@ function cardHere(): AccountCard | null {
 }
 
 /** The question before a sign-in changes anything, with the numbers of the
- *  player's card for both sides where they are known. */
-export type JoinQuestionData = JoinStep & {
+ *  player's card for both sides where they are known. "add" comes with what
+ *  the window shows: the account before and after, and the games. */
+export type JoinQuestionData = (
+  | Exclude<JoinStep, { kind: "add" }>
+  | (Extract<JoinStep, { kind: "add" }> & { preview: AddPreview })
+) & {
   cards: { account: AccountCard | null; here: AccountCard | null };
   /** What the account holds. "move": a new account, this is what it is set
-   *  to until the player says otherwise. "replace": what its player chose. */
+   *  to until the player says otherwise. Otherwise what its player chose. */
   holds: AccountHolds;
 };
 
 /** Yes or no. For a new account a yes can say what it holds; a plain yes
- *  takes what the question showed. */
-export type JoinAnswer = boolean | { holds: AccountHolds };
+ *  takes what the question showed. To "add" there is a second yes,
+ *  "replace": use only the account's library, add nothing of this PC. */
+export type JoinAnswer = boolean | { holds: AccountHolds } | "replace";
 
 /**
  * What the account holds beyond its core. Everything while the player has
@@ -531,6 +543,89 @@ export async function takeAccountLibrary(
   return "reloading";
 }
 
+/**
+ * Import data on a PC that is signed in (docs/account-merge-plan.md, Part
+ * A): the file is added to this PC's library, which is the account's.
+ * Nothing is replaced or deleted, here or in the account; what was deleted
+ * since the file was saved comes back. `confirm` shows what would be added
+ * before anything changes; a no changes nothing.
+ *
+ * What the account lacks is sent before anything is saved here: sessions of
+ * the file that fall behind this PC's newest ones are folded into its
+ * totals, and have to be sessions in the account by then. So without the
+ * account in reach nothing is added, and this throws with words for the
+ * player.
+ *
+ * Null: this PC has no account. The import replaces there, as before
+ * (backup.ts, importLocalData).
+ */
+export async function addBackupToLibrary(
+  confirm: (question: { preview: AddPreview }) => Promise<boolean>,
+): Promise<ImportResult | null> {
+  const running = sync;
+  if (!running || !token || isVisiting()) return null;
+  const file = await chooseBackupFile();
+  if (!file) return { cancelled: true };
+
+  const known = await running.known();
+  const own = useAppStore.getState().installUuid?.toLowerCase();
+  const options: AddOptions = {
+    deleted: known.deleted,
+    // A backup is the way to get back what was deleted.
+    bringBackDeleted: true,
+    held: known.held,
+    // This PC's own totals are in its library, whatever the account has.
+    totalsHeld: new Set([...known.totalsHeld, ...(own ? [own] : [])]),
+  };
+  const there = currentSaved();
+  const shown = addLibrary(there, file.data, options);
+  const yes = await confirm({
+    preview: addPreview(
+      { there, joined: shown.saved, report: shown.report },
+      file.data,
+    ),
+  });
+  if (!yes) return { cancelled: true };
+  if (sync !== running) return { cancelled: true };
+
+  const backupPath = await backUpThisPc();
+  // Joined again with what the app holds now: the window may have been open
+  // for a while.
+  const sending = addLibrary(currentSaved(), file.data, options);
+  const { status } = await running.sendAdded(sending.saved, sending.folded);
+  if (status.state !== "synced" && status.state !== "behind") {
+    throw new Error(
+      t("Your account could not be reached. Nothing was changed on this PC."),
+    );
+  }
+  // The sessions this PC will not keep are in the account now: noted as
+  // folded here, never as deleted.
+  await running.movedToTotals(
+    keepNewestSessions({ ...sending.saved }).map((session) => session.id),
+  );
+
+  // From here on nothing waits. Joined once more, so a session that ended
+  // while the file was sent is in what is saved; the next sync sends it.
+  const saved: Saved = {
+    ...addLibrary(currentSaved(), file.data, options).saved,
+    // Milestones the joined library reaches are no news of the next start.
+    suppressStartupNotificationsOnce: true,
+    suppressContributionNotificationsOnce: true,
+  };
+  keepNewestSessions(saved);
+  // Until the app has started again, the library it still holds is the old
+  // one: nothing of it may be compared with the account any more.
+  stopListening();
+  sync = null;
+  writePersistedRecord(saved);
+  window.location.reload();
+  return {
+    imported: true,
+    backupPath,
+    sessions: sending.report.kinds.session?.added ?? 0,
+  };
+}
+
 /** Has a 6-digit code sent to the address, in a mail in the language
  *  PlayCounter runs in. Throws AccountApiError. */
 export function requestSignInCode(email: string) {
@@ -540,8 +635,9 @@ export function requestSignInCode(email: string) {
 export type SignInOutcome =
   /** Signed in; this PC's library is in the account (or on its way). */
   | { kind: "signed-in"; status: SyncStatus }
-  /** Signed in; the account's library replaces this PC's and the app
-   *  reloads. `backupPath`: where this PC's data was saved first. */
+  /** Signed in; this PC's library was added to the account's, or the
+   *  account's replaces it, and the app reloads. `backupPath`: where this
+   *  PC's data was saved first. */
   | { kind: "reloading"; backupPath: string | null }
   /** The player said no when asked; this PC is signed out again. */
   | { kind: "cancelled" }
@@ -550,8 +646,10 @@ export type SignInOutcome =
 
 /**
  * Signs this PC in with the code. `confirm` asks the player before the
- * library moves into an empty account, or before an account's library
- * replaces this PC's; a no signs the PC out again and changes nothing.
+ * library moves into an empty account, before this PC's library is added to
+ * an account that has one ("add"; the answer "replace" takes only the
+ * account's), or before an account's library replaces what is on a PC
+ * without a library; a no signs the PC out again and changes nothing.
  *
  * With a new account the yes says what the account holds (JoinAnswer). The
  * account is told before the library moves: nothing the player kept on the
@@ -648,11 +746,25 @@ export async function signInWithCode(
 
   let joined;
   try {
-    joined = await joining.join(visit ? visitBase() : currentSaved(), {
+    const here = visit ? visitBase() : currentSaved();
+    joined = await joining.join(here, {
       foundHere,
       visit,
+      // A PC with a library of its own adds it to an account that has one
+      // (docs/account-merge-plan.md), after a backup file.
+      add: true,
+      backUp: backUpThisPc,
       confirm: async (step) => {
         const cards = { account: signIn.account.card, here: cardHere() };
+        if (step.kind === "add") {
+          const answer = await confirm({
+            ...step,
+            cards,
+            holds: accountHolds(),
+            preview: addPreview(step, here),
+          });
+          return answer === "replace" ? "replace" : Boolean(answer);
+        }
         if (step.kind === "replace") {
           return Boolean(
             await confirm({ ...step, cards, holds: accountHolds() }),
@@ -661,7 +773,8 @@ export async function signInWithCode(
         const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
         const answer = await confirm({ ...step, cards, holds: shown });
         if (!answer) return false;
-        const chosen = answer === true ? shown : answer.holds;
+        // Only "add" has a second yes: any other answer here is the yes.
+        const chosen = typeof answer === "object" ? answer.holds : shown;
         if (!sameHolds(signIn.account.holds, chosen)) {
           // Before the first upload. When the account cannot be told,
           // nothing is sent: this throws and the sign-in is given up.
@@ -705,6 +818,19 @@ export async function signInWithCode(
     setAccountSession(withHolds(session));
     loadTaken(joined.saved);
     return { kind: "reloading", backupPath };
+  }
+
+  if (joined.kind === "added") {
+    // This PC's library is in the account, and the backup file was written
+    // before the first record went. Milestones the joined library reaches
+    // are no news of this start: held back once, as after a backup import.
+    setAccountSession(withHolds(session));
+    loadTaken({
+      ...joined.saved,
+      suppressStartupNotificationsOnce: true,
+      suppressContributionNotificationsOnce: true,
+    });
+    return { kind: "reloading", backupPath: joined.backupPath };
   }
 
   sync = joining;
