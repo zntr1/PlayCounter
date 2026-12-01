@@ -7,8 +7,13 @@ import type {
   AccountRecord,
   ContributionsResponse,
   ProfileBadgeId,
+  Session,
 } from "@playcounter/shared";
-import { createBackupContents } from "../backup";
+import {
+  chooseBackupFile,
+  createBackupContents,
+  type ImportResult,
+} from "../backup";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
   createPersistedPayload,
@@ -21,6 +26,8 @@ import {
 } from "../persistence";
 import { useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
+import { addLibrary, type AddOptions } from "./addLibrary";
+import { addPreview, type AddPreview } from "./addPreview";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
@@ -38,6 +45,7 @@ import {
 } from "./softwareTime";
 import {
   createAccountSync,
+  keepNewestSessions,
   type AccountSync,
   type JoinStep,
   type RunningApp,
@@ -129,8 +137,15 @@ function onFocus() {
   void syncNow();
 }
 
-function onSaved(payload: PersistedPayload) {
+function onSaved(payload: PersistedPayload, moved: Session[]) {
   latest = payload as unknown as Saved;
+  if (moved.length > 0) {
+    // Storage was full and the save put these sessions into the totals.
+    // Told at once, ahead of the run below: they are no deletes.
+    void sync
+      ?.movedToTotals(moved.map((session) => session.id))
+      .catch(() => {});
+  }
   saveTimer ??= setTimeout(() => {
     saveTimer = undefined;
     void runSync({});
@@ -153,17 +168,22 @@ function cardHere(): AccountCard | null {
 }
 
 /** The question before a sign-in changes anything, with the numbers of the
- *  player's card for both sides where they are known. */
-export type JoinQuestionData = JoinStep & {
+ *  player's card for both sides where they are known. "add" comes with what
+ *  the window shows: the account before and after, and the games. */
+export type JoinQuestionData = (
+  | Exclude<JoinStep, { kind: "add" }>
+  | (Extract<JoinStep, { kind: "add" }> & { preview: AddPreview })
+) & {
   cards: { account: AccountCard | null; here: AccountCard | null };
   /** What the account holds. "move": a new account, this is what it is set
-   *  to until the player says otherwise. "replace": what its player chose. */
+   *  to until the player says otherwise. Otherwise what its player chose. */
   holds: AccountHolds;
 };
 
 /** Yes or no. For a new account a yes can say what it holds; a plain yes
- *  takes what the question showed. */
-export type JoinAnswer = boolean | { holds: AccountHolds };
+ *  takes what the question showed. To "add" there is a second yes,
+ *  "replace": use only the account's library, add nothing of this PC. */
+export type JoinAnswer = boolean | { holds: AccountHolds } | "replace";
 
 /**
  * What the account holds beyond its core. Everything while the player has
@@ -329,6 +349,28 @@ async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
   await invoke("account_token_clear").catch(() => {});
 }
 
+/** The records the account cannot store, as last written to the log. */
+let loggedLeftOut = "";
+
+/**
+ * Settings names an entry that does not fit in the player's words
+ * (leftOutName.ts). Which record it is goes to the log, for whoever has to
+ * find it: once, not with every sync, and again when it changes.
+ */
+function logLeftOut(status: SyncStatus) {
+  const leftOut = "leftOut" in status ? (status.leftOut ?? []) : [];
+  const records = leftOut
+    .map(({ kind, key, reason }) => `${kind} ${key} (${reason})`)
+    .join(", ");
+  if (records === loggedLeftOut) return;
+  loggedLeftOut = records;
+  if (!records) return;
+  useAppStore.getState().addRuntimeLogEntry(
+    // i18n-exempt: a diagnostic for the log
+    `account sync: the account cannot store ${records}; it stays on this PC`,
+  );
+}
+
 async function runSync(options: { pull?: boolean }, saved?: Saved) {
   const running = sync;
   // A reset or a failed load: what the app holds is not what was saved.
@@ -337,15 +379,23 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   let status: SyncStatus;
   let taken: string[] = [];
   let notesTakenOut: true | undefined;
+  let broughtForward: true | undefined;
   try {
-    ({ status, taken, notesTakenOut } = await running.run(
+    ({ status, taken, notesTakenOut, broughtForward } = await running.run(
       saved ?? latest ?? currentSaved(),
       {
         ...options,
         takeOutNotes: notesToTakeOut,
         // What other PCs changed goes into the app as it runs.
         ...(appHooks
-          ? { app: { ...appHooks, saved: currentSaved, foundHere } }
+          ? {
+              app: {
+                ...appHooks,
+                saved: currentSaved,
+                foundHere,
+                backUp: backUpThisPc,
+              },
+            }
           : {}),
       },
     ));
@@ -359,6 +409,15 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
     rememberHolds();
   }
   useAccount.setState({ status, syncing: false });
+  logLeftOut(status);
+  if (broughtForward) {
+    // Nothing changed on this PC and nothing is asked: a line for whoever
+    // has to find out what happened (docs/account-merge-plan.md, B7).
+    useAppStore.getState().addRuntimeLogEntry(
+      // i18n-exempt: a diagnostic for the log
+      "account sync: the server's data had been set back; this PC sent again what it knew",
+    );
+  }
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out" && isVisiting()) {
     // Another device removed the visit: it ends here as at sign-out
@@ -449,8 +508,10 @@ export async function startAccount(app: AccountAppHooks | null = null) {
 }
 
 /** As a backup import does: what this PC has goes into a backup file
- *  before the account's library replaces it. Null when it has nothing. */
-async function backUpThisPc() {
+ *  before the account's library replaces it, before many sessions deleted
+ *  on another PC go here too, and before a signed-in PC is reset. Null when
+ *  it has nothing. */
+export async function backUpThisPc() {
   if (localStorage.getItem(STORAGE_KEY) === null) return null;
   return invoke<string>("backup_local_data", {
     contents: createBackupContents(),
@@ -464,8 +525,10 @@ function loadTaken(saved: Saved) {
   } catch {
     // The app then opens on its usual page.
   }
-  // Written and loaded in one go, so no save of the old data gets between.
   writePersistedRecord(saved);
+  // Until the app has started again it still holds the old data, and a scan
+  // or a cover that arrives would save that over what was just written.
+  suspendPersistenceForReset();
   window.location.reload();
 }
 
@@ -514,6 +577,91 @@ export async function takeAccountLibrary(
   return "reloading";
 }
 
+/**
+ * Import data on a PC that is signed in (docs/account-merge-plan.md, Part
+ * A): the file is added to this PC's library, which is the account's.
+ * Nothing is replaced or deleted, here or in the account; what was deleted
+ * since the file was saved comes back. `confirm` shows what would be added
+ * before anything changes; a no changes nothing.
+ *
+ * What the account lacks is sent before anything is saved here: sessions of
+ * the file that fall behind this PC's newest ones are folded into its
+ * totals, and have to be sessions in the account by then. So without the
+ * account in reach nothing is added, and this throws with words for the
+ * player.
+ *
+ * Null: this PC has no account. The import replaces there, as before
+ * (backup.ts, importLocalData).
+ */
+export async function addBackupToLibrary(
+  confirm: (question: { preview: AddPreview }) => Promise<boolean>,
+): Promise<ImportResult | null> {
+  const running = sync;
+  if (!running || !token || isVisiting()) return null;
+  const file = await chooseBackupFile();
+  if (!file) return { cancelled: true };
+
+  const known = await running.known();
+  const own = useAppStore.getState().installUuid?.toLowerCase();
+  const options: AddOptions = {
+    deleted: known.deleted,
+    // A backup is the way to get back what was deleted.
+    bringBackDeleted: true,
+    held: known.held,
+    // This PC's own totals are in its library, whatever the account has.
+    totalsHeld: new Set([...known.totalsHeld, ...(own ? [own] : [])]),
+  };
+  const there = currentSaved();
+  const shown = addLibrary(there, file.data, options);
+  const yes = await confirm({
+    preview: addPreview(
+      { there, joined: shown.saved, report: shown.report },
+      file.data,
+    ),
+  });
+  if (!yes) return { cancelled: true };
+  if (sync !== running) return { cancelled: true };
+
+  const backupPath = await backUpThisPc();
+  // Joined again with what the app holds now: the window may have been open
+  // for a while.
+  const sending = addLibrary(currentSaved(), file.data, options);
+  const { status } = await running.sendAdded(sending.saved, sending.folded);
+  if (status.state !== "synced" && status.state !== "behind") {
+    throw new Error(
+      t("Your account could not be reached. Nothing was changed on this PC."),
+    );
+  }
+  // The sessions this PC will not keep are in the account now: noted as
+  // folded here, never as deleted.
+  await running.movedToTotals(
+    keepNewestSessions({ ...sending.saved }).map((session) => session.id),
+  );
+
+  // From here on nothing waits. Joined once more, so a session that ended
+  // while the file was sent is in what is saved; the next sync sends it.
+  const saved: Saved = {
+    ...addLibrary(currentSaved(), file.data, options).saved,
+    // Milestones the joined library reaches are no news of the next start.
+    suppressStartupNotificationsOnce: true,
+    suppressContributionNotificationsOnce: true,
+  };
+  keepNewestSessions(saved);
+  // Until the app has started again, the library it still holds is the old
+  // one: nothing of it may be compared with the account any more.
+  stopListening();
+  sync = null;
+  writePersistedRecord(saved);
+  // Nothing the app still does is saved over it (see loadTaken).
+  suspendPersistenceForReset();
+  window.location.reload();
+  return {
+    imported: true,
+    backupPath,
+    sessions: sending.report.kinds.session?.added ?? 0,
+  };
+}
+
 /** Has a 6-digit code sent to the address, in a mail in the language
  *  PlayCounter runs in. Throws AccountApiError. */
 export function requestSignInCode(email: string) {
@@ -523,8 +671,9 @@ export function requestSignInCode(email: string) {
 export type SignInOutcome =
   /** Signed in; this PC's library is in the account (or on its way). */
   | { kind: "signed-in"; status: SyncStatus }
-  /** Signed in; the account's library replaces this PC's and the app
-   *  reloads. `backupPath`: where this PC's data was saved first. */
+  /** Signed in; this PC's library was added to the account's, or the
+   *  account's replaces it, and the app reloads. `backupPath`: where this
+   *  PC's data was saved first. */
   | { kind: "reloading"; backupPath: string | null }
   /** The player said no when asked; this PC is signed out again. */
   | { kind: "cancelled" }
@@ -533,12 +682,20 @@ export type SignInOutcome =
 
 /**
  * Signs this PC in with the code. `confirm` asks the player before the
- * library moves into an empty account, or before an account's library
- * replaces this PC's; a no signs the PC out again and changes nothing.
+ * library moves into an empty account, before this PC's library is added to
+ * an account that has one ("add"; the answer "replace" takes only the
+ * account's), or before an account's library replaces what is on a PC
+ * without a library; a no signs the PC out again and changes nothing.
  *
  * With a new account the yes says what the account holds (JoinAnswer). The
  * account is told before the library moves: nothing the player kept on the
  * PC is sent, also not with the first upload.
+ *
+ * The account knows this PC by the key the PC made for itself
+ * (account_token.rs), not by its install id: a PC that was set up from
+ * another PC's backup has that PC's. When a PC of the account already uses
+ * the install id, the server's answer names a new one, and this PC takes it
+ * (docs/account-merge-plan.md, B5); a no gives it its own back.
  */
 export async function signInWithCode(
   email: string,
@@ -550,13 +707,21 @@ export async function signInWithCode(
   appVersion = await getVersion().catch(() => appVersion);
   const state = useAppStore.getState();
   let signIn;
+  let ownInstall: string;
   try {
+    ownInstall =
+      state.installUuid ??
+      (await invoke<string>("install_uuid", { existing: null }));
+    // Null: this PC cannot keep a key (other systems than Windows). It
+    // sends none and is known by its install id.
+    const deviceKey = await invoke<string | null>("account_pc_key").catch(
+      () => null,
+    );
     signIn = await server.finishSignIn({
       email,
       code,
-      installUuid:
-        state.installUuid ??
-        (await invoke<string>("install_uuid", { existing: null })),
+      installUuid: ownInstall,
+      ...(deviceKey ? { deviceKey } : {}),
       deviceName: await invoke<string>("account_device_name").catch(
         () => "PC", // i18n-exempt: stands in for a computer name
       ),
@@ -594,10 +759,31 @@ export async function signInWithCode(
     ...(visit ? { visit: true } : {}),
   };
 
+  // A PC of the account already uses this PC's install id: this PC is the
+  // one the server names from here on. A visited PC keeps its owner's.
+  const givenInstall = signIn.device.installUuid.toLowerCase();
+  const formerInstall =
+    !visit && givenInstall !== ownInstall.toLowerCase() ? ownInstall : null;
+  if (formerInstall) {
+    try {
+      // Before anything of this PC is sent: when the app starts again, it
+      // is the PC the account knows, whatever happens in between.
+      await invoke("adopt_install_uuid", { value: givenInstall });
+    } catch {
+      await server.signOut().catch(() => {});
+      token = null;
+      forgetHolds();
+      return { kind: "failed", status: { state: "offline" } };
+    }
+  }
+
   // The owner's ended sign-in waits aside with the rest of their things.
   const ended = visit ? null : endedSignIn();
   if (ended) {
     if (
+      // With a new install id this PC's own records (its software time) are
+      // no longer the ones it knew: it joins like any PC with a library.
+      !formerInstall &&
       ended.accountId === signIn.account.id &&
       (await joining.knowsAccount().catch(() => false))
     ) {
@@ -627,15 +813,42 @@ export async function signInWithCode(
     forgetHolds();
     await joining.forget().catch(() => {});
     if (visit) await undoVisitStart().catch(() => {});
+    if (formerInstall) {
+      await invoke("adopt_install_uuid", { value: formerInstall }).catch(
+        () => {},
+      );
+    }
   };
+
+  /** This PC's data as the app holds it at this moment, under the install
+   *  id the account knows the PC by. */
+  const thisPcNow = (): Saved =>
+    formerInstall
+      ? { ...currentSaved(), installUuid: givenInstall }
+      : currentSaved();
 
   let joined;
   try {
-    joined = await joining.join(visit ? visitBase() : currentSaved(), {
+    const here = visit ? visitBase() : thisPcNow();
+    joined = await joining.join(here, {
       foundHere,
       visit,
+      // A PC with a library of its own adds it to an account that has one
+      // (docs/account-merge-plan.md), after a backup file.
+      add: true,
+      ...(formerInstall ? { formerInstall } : {}),
+      backUp: backUpThisPc,
       confirm: async (step) => {
         const cards = { account: signIn.account.card, here: cardHere() };
+        if (step.kind === "add") {
+          const answer = await confirm({
+            ...step,
+            cards,
+            holds: accountHolds(),
+            preview: addPreview(step, here),
+          });
+          return answer === "replace" ? "replace" : Boolean(answer);
+        }
         if (step.kind === "replace") {
           return Boolean(
             await confirm({ ...step, cards, holds: accountHolds() }),
@@ -644,7 +857,8 @@ export async function signInWithCode(
         const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
         const answer = await confirm({ ...step, cards, holds: shown });
         if (!answer) return false;
-        const chosen = answer === true ? shown : answer.holds;
+        // Only "add" has a second yes: any other answer here is the yes.
+        const chosen = typeof answer === "object" ? answer.holds : shown;
         if (!sameHolds(signIn.account.holds, chosen)) {
           // Before the first upload. When the account cannot be told,
           // nothing is sent: this throws and the sign-in is given up.
@@ -690,6 +904,24 @@ export async function signInWithCode(
     return { kind: "reloading", backupPath };
   }
 
+  if (joined.kind === "added") {
+    // This PC's library is in the account, and the backup file was written
+    // before the first record went. Milestones the joined library reaches
+    // are no news of this start: held back once, as after a backup import.
+    setAccountSession(withHolds(session));
+    loadTaken({
+      // With what this PC got since the question was asked: a session that
+      // ended while the window was open, or while the library was sent.
+      ...joined.finish(thisPcNow()),
+      suppressStartupNotificationsOnce: true,
+      suppressContributionNotificationsOnce: true,
+    });
+    return { kind: "reloading", backupPath: joined.backupPath };
+  }
+
+  // The library moved in under the install id the account gave this PC:
+  // the running app is that PC from here on.
+  if (formerInstall) useAppStore.getState().adoptInstallIdentity(givenInstall);
   sync = joining;
   setAccountSession(withHolds(session));
   useAccount.setState({ status: joined.status });
@@ -761,6 +993,17 @@ export async function fetchAccountContributions(): Promise<ContributionsResponse
   await tokenRead;
   if (!useAccount.getState().session) return null;
   return server.contributions();
+}
+
+/** The answers to feedback from every PC of the account, after the one with
+ *  this id (docs/account-merge-plan.md, Part C); null while this PC is not
+ *  signed in, and it asks for its own install's. Throws AccountApiError. */
+export async function fetchAccountFeedbackReplies(
+  afterId: string,
+): Promise<unknown | null> {
+  await tokenRead;
+  if (!useAccount.getState().session) return null;
+  return server.feedbackReplies(afterId);
 }
 
 /**

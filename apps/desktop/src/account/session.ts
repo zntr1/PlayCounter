@@ -75,6 +75,9 @@ function readSession(): AccountSession | null {
       title: PROFILE_BADGE_IDS.includes(session.title as ProfileBadgeId)
         ? (session.title as ProfileBadgeId)
         : null,
+      // A visit loads the account's library and the window loads again:
+      // read back, or the app would not know it is on a visit any more.
+      ...(session.visit === true ? { visit: true as const } : {}),
       ...(session.notesToTakeOut === true
         ? { notesToTakeOut: true as const }
         : {}),

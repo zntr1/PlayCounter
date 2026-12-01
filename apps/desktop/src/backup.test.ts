@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { invokeMock, openMock, saveMock, reloadMock, getVersionMock } =
-  vi.hoisted(() => ({
-    invokeMock: vi.fn(),
-    openMock: vi.fn(),
-    saveMock: vi.fn(),
-    reloadMock: vi.fn(),
-    getVersionMock: vi.fn(),
-  }));
+const {
+  invokeMock,
+  openMock,
+  saveMock,
+  reloadMock,
+  getVersionMock,
+  suspendMock,
+} = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+  openMock: vi.fn(),
+  saveMock: vi.fn(),
+  reloadMock: vi.fn(),
+  getVersionMock: vi.fn(),
+  suspendMock: vi.fn(),
+}));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
@@ -17,6 +24,11 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: getVersionMock }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: openMock,
   save: saveMock,
+}));
+// The pause of saving lasts until the app starts again; the tests go on.
+vi.mock("./persistence", async (original) => ({
+  ...(await original<typeof import("./persistence")>()),
+  suspendPersistenceForReset: suspendMock,
 }));
 
 import { createTransferData, exportLocalData, importLocalData } from "./backup";
@@ -117,6 +129,7 @@ beforeEach(() => {
   openMock.mockReset();
   saveMock.mockReset();
   reloadMock.mockReset();
+  suspendMock.mockReset();
   getVersionMock.mockReset();
   getVersionMock.mockResolvedValue("1.1.5");
   vi.stubGlobal("window", { location: { reload: reloadMock } });
@@ -721,6 +734,42 @@ describe("backup import", () => {
       ).toBe(3600);
     },
   );
+
+  // Found in the real app on 2026-12-01 (accounts): until the app has
+  // started again it still holds the old data, and a scan or a cover that
+  // arrives saved that over what had just been written.
+  it("pauses saving once the file's data is written, before the app starts again", async () => {
+    const installUuid = "33333333-3333-4333-8333-333333333333";
+    const values = installLocalStorage(
+      JSON.stringify({
+        installUuid: "11111111-1111-4111-8111-111111111111",
+        sessions: [],
+      }),
+    );
+    openMock.mockResolvedValue("backup.json");
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "read_text_file") {
+        return backup({ installUuid, sessions: [] }, 1);
+      }
+      if (command === "backup_local_data") return "automatic-backup.json";
+      if (command === "adopt_install_uuid") return installUuid;
+      return undefined;
+    });
+    const savedWhenPaused: unknown[] = [];
+    suspendMock.mockImplementation(() => {
+      savedWhenPaused.push(
+        JSON.parse(values.get(STORAGE_KEY) ?? "{}").installUuid,
+      );
+    });
+
+    await importLocalData();
+
+    // Paused with the file's data saved, and before the app starts again.
+    expect(savedWhenPaused).toEqual([installUuid]);
+    expect(suspendMock.mock.invocationCallOrder[0]).toBeLessThan(
+      reloadMock.mock.invocationCallOrder[0],
+    );
+  });
 
   it("adopts the contribution identity and starts with a silent notification baseline", async () => {
     const existing = JSON.stringify({

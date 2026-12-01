@@ -490,7 +490,7 @@ const validateBackupShape: Validator = object(
           installUuid: uuid,
           afterId: check(isFeedbackReplyId),
         },
-        { suppressThrough: date },
+        { suppressThrough: date, accountId: nonempty },
       ),
     ),
     settings,

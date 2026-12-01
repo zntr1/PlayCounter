@@ -77,21 +77,28 @@ function fakeAccount() {
   };
 }
 
+type PlanOptions = {
+  heldBack?: string[];
+  /** The first plan after PlayCounter loaded its data. */
+  afterStart?: boolean;
+};
+
 /** A PC: what the account has as far as this PC knows, and one sync run. */
 function pc(account = fakeAccount(), sessionLimit = 2_500) {
   const confirmed = new Map<string, Confirmed>();
   return {
     account,
     confirmed,
-    plan: (values: Value[], options: { heldBack?: string[] } = {}) =>
+    plan: (values: Value[], options: PlanOptions = {}) =>
       planChanges({
         local: local(values),
         heldBack: new Set(options.heldBack ?? []),
         confirmed,
         sessionLimit,
+        afterStart: options.afterStart,
       }),
     /** Plans, sends and notes the answer. Returns what was sent. */
-    sync(values: Value[], options: { heldBack?: string[] } = {}) {
+    sync(values: Value[], options: PlanOptions = {}) {
       const plan = this.plan(values, options);
       for (const [key, value] of plan.settle) confirmed.set(key, value);
       const sent = plan.changes.map((planned) => planned.change);
@@ -422,6 +429,93 @@ describe("a PC never removes from the account what it does not know or only keep
     expect(plan.suspicious).toBe(false);
     expect(sent).toHaveLength(40);
     expect(sent.every((change) => "deleted" in change)).toBe(true);
+  });
+});
+
+// docs/account-merge-plan.md, B2: "more than 20 records of one kind and at
+// least half of that kind gone at once stops the sync". Checked on the first
+// plan after a start: what is missing then was lost while PlayCounter loaded
+// its data. What goes while it runs is the player's doing, like forgetting
+// the one launcher (the test above).
+describe("after a start, one kind of data that is gone", () => {
+  const sessions = (count: number) =>
+    Array.from({ length: count }, (_unused, index) =>
+      session(
+        String(index + 1),
+        new Date(Date.UTC(2026, 9, 1, index)).toISOString(),
+      ),
+    );
+  const imports = (count: number) =>
+    Array.from({ length: count }, (_unused, index) => ({
+      kind: "import",
+      key: `steam:${index}`,
+      content: { name: `Game ${index}` },
+    }));
+
+  it("stops the sync when this PC lost its sessions and kept everything else", () => {
+    const desktop = pc();
+    desktop.sync([...sessions(60), ...imports(140)]);
+
+    const { sent, plan } = desktop.sync(imports(140), { afterStart: true });
+    expect(plan.suspicious).toBe(true);
+    expect(sent).toEqual([]);
+    expect(desktop.account.records.get("session 1")).toMatchObject({
+      deleted: false,
+    });
+  });
+
+  it("stops at half of a kind", () => {
+    const desktop = pc();
+    desktop.sync([...sessions(60), ...imports(140)]);
+
+    const { sent, plan } = desktop.sync(
+      [...sessions(60).slice(30), ...imports(140)],
+      { afterStart: true },
+    );
+    expect(plan.suspicious).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("sends what is less than half of a kind", () => {
+    const desktop = pc();
+    desktop.sync([...sessions(60), ...imports(140)]);
+
+    const { sent, plan } = desktop.sync(
+      [...sessions(60).slice(29), ...imports(140)],
+      { afterStart: true },
+    );
+    expect(plan.suspicious).toBe(false);
+    expect(sent).toHaveLength(29);
+  });
+
+  it("sends 20 missing records, also when they are all of their kind", () => {
+    const desktop = pc();
+    desktop.sync([...sessions(20), ...imports(140)]);
+
+    const { sent, plan } = desktop.sync(imports(140), { afterStart: true });
+    expect(plan.suspicious).toBe(false);
+    expect(sent).toHaveLength(20);
+  });
+
+  it("does not count sessions that left this PC's list of 2,500", () => {
+    const desktop = pc(fakeAccount(), 30);
+    desktop.sync(sessions(60));
+
+    // The 30 newest stay; the older ones are in this PC's totals.
+    const { sent, plan } = desktop.sync(sessions(60).slice(30), {
+      afterStart: true,
+    });
+    expect(plan.suspicious).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("is not checked while PlayCounter runs: a whole kind the player removes is sent", () => {
+    const desktop = pc();
+    desktop.sync([...sessions(60), ...imports(140)]);
+
+    const { sent, plan } = desktop.sync(sessions(60));
+    expect(plan.suspicious).toBe(false);
+    expect(sent).toHaveLength(140);
   });
 });
 

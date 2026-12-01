@@ -20,6 +20,7 @@ import {
   refreshAccount,
   syncNow,
 } from "../../../account/runtime";
+import { leftOutName } from "../../../account/leftOutName";
 import { HOLDS_EVERYTHING } from "../../../account/records";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "../../../account/sync";
@@ -92,7 +93,39 @@ function syncDetail(status: SyncStatus | null): {
     };
   }
   switch (status.state) {
-    case "synced":
+    case "synced": {
+      const leftOut = status.leftOut ?? [];
+      if (leftOut.length > 0) {
+        // Too large, or a character the account cannot store: it would
+        // refuse everything sent with it (docs/account-merge-plan.md, B6).
+        // Named by the game, shelf or file the player knows it by; an entry
+        // with no such name is not named at all (the log has the record).
+        const known = useAppStore.getState();
+        const name = leftOut
+          .map((entry) => leftOutName(entry, known))
+          .find((found) => found !== null);
+        const one = leftOut.length === 1;
+        return {
+          text: name
+            ? one
+              ? t(
+                  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.",
+                  { name },
+                )
+              : t(
+                  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.",
+                  { name },
+                )
+            : one
+              ? t(
+                  "One entry does not fit into your account and stays on this PC. Everything else syncs.",
+                )
+              : t(
+                  "Some entries do not fit into your account and stay on this PC. Everything else syncs.",
+                ),
+          action: "sync",
+        };
+      }
       return {
         text: t(
           "Last synced {{time}}. Changes go to your account as you make them.",
@@ -100,6 +133,7 @@ function syncDetail(status: SyncStatus | null): {
         ),
         action: "sync",
       };
+    }
     case "offline":
       return {
         text: t(

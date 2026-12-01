@@ -184,7 +184,7 @@ const VALUE_FIELDS = [
 
 /** Totals of sessions this PC folded away (sessionPersistence.ts). They are
  *  numbers without sessions, so they travel as one record per PC. */
-const FOLDED_FIELDS = [
+export const FOLDED_FIELDS = [
   "archivedSeconds",
   "archivedGameSeconds",
   "archivedConsoleSeconds",
@@ -290,6 +290,57 @@ function withOwnToolTime(
     restored = true;
   }
   return restored ? next : usage;
+}
+
+/**
+ * A PC that was given a new install id (docs/account-merge-plan.md, B5) was
+ * set up from the backup of the PC that keeps the former one. So part of
+ * its software time is that PC's count, which the account holds under the
+ * former id: sent again under the new id, it would count twice.
+ *
+ * `usage` without that part: a day the account holds under `formerInstall`
+ * with the same time, and the time from before a match when it is the same.
+ * A day with another time, or one the account lacks, this PC counted itself.
+ * A program stays, with its path and art, also when none of its time is
+ * this PC's. The same object when nothing was the other PC's.
+ */
+export function withoutCopiedToolTime(
+  usage: unknown,
+  records: Iterable<{ kind: string; key: string; content?: unknown }>,
+  formerInstall: string,
+) {
+  if (!isEntry(usage)) return usage;
+  const former = formerInstall.toLowerCase();
+  let own: Entry | null = null;
+  for (const { kind, key, content } of records) {
+    if (kind !== TOOL_TIME_KIND || !isEntry(content)) continue;
+    const parsed = parseToolTimeKey(key);
+    if (!parsed || parsed.pc !== former) continue;
+    const here = (own ?? usage)[parsed.exeKey];
+    if (!isEntry(here)) continue;
+    let mine = here;
+    if (parsed.part === CARRIED) {
+      if (
+        typeof here.carriedSeconds === "number" &&
+        here.carriedSeconds === content.carriedSeconds
+      ) {
+        const { carriedSeconds: _theirs, ...rest } = here;
+        mine = rest;
+      }
+    } else if (isEntry(here.days) && isEntry(content.days)) {
+      const theirs = content.days;
+      const days = Object.entries(here.days).filter(
+        ([day, seconds]) => theirs[day] !== seconds,
+      );
+      if (days.length < Object.keys(here.days).length) {
+        mine = { ...here, days: Object.fromEntries(days) };
+      }
+    }
+    if (mine === here) continue;
+    own ??= { ...usage };
+    own[parsed.exeKey] = mine;
+  }
+  return own ?? usage;
 }
 
 /** The settings the account holds: the language and how dates, times and
@@ -481,6 +532,21 @@ export function recordId(kind: string, key: string) {
   return `${kind} ${key}`;
 }
 
+/** The kind and key an entry of a saved list has as a record; null for a
+ *  field that is no such list, or an entry without a usable key. */
+export function savedListRecord(field: string, entry: unknown) {
+  const list = ENTRY_LISTS[field];
+  if (!list || !isEntry(entry)) return null;
+  const key = list.key(entry);
+  return key === null ? null : { kind: list.kind, key };
+}
+
+/** The kind the entries of a saved object have as records (a game's
+ *  journal, a correction); undefined for any other field. */
+export function savedMapKind(field: string): string | undefined {
+  return ENTRY_MAPS[field]?.kind;
+}
+
 /** What walking over saved data reports. */
 export type SavedRecordVisitor = {
   /**
@@ -636,7 +702,7 @@ const KNOWN_KINDS = new Set([
   TOOL_TIME_KIND,
 ]);
 
-function hasFoldedTotals(data: Record<string, unknown>) {
+export function hasFoldedTotals(data: Record<string, unknown>) {
   return FOLDED_FIELDS.some((field) => {
     const value = data[field];
     return isEntry(value) ? Object.keys(value).length > 0 : Boolean(value);
@@ -644,7 +710,7 @@ function hasFoldedTotals(data: Record<string, unknown>) {
 }
 
 /** Adds numbers, and objects of numbers to any depth, into `total`. */
-function addInto(total: Entry, more: Entry) {
+export function addInto(total: Entry, more: Entry) {
   for (const [key, value] of Object.entries(more)) {
     if (typeof value === "number" && Number.isFinite(value)) {
       const before = total[key];
@@ -826,8 +892,8 @@ export const NOTED_KINDS: readonly string[] = [
  * (as in savedFromRecords). The same saved data comes back when nothing in
  * it changes.
  *
- * Totals another PC folded are not taken this way: they arrive when a PC
- * takes the whole account (savedFromRecords).
+ * Totals another PC folded (kind "folded") are added to this PC's: the
+ * caller gives each such record once (incoming.ts).
  */
 export function applyRecordsToSaved(
   saved: Record<string, unknown>,
@@ -962,6 +1028,16 @@ export function applyRecordsToSaved(
       } else {
         next[key] = content;
       }
+      changed = true;
+      continue;
+    }
+
+    if (kind === "folded" && isEntry(content)) {
+      // On top of this PC's totals, into new objects: the saved ones stay.
+      const totals: Entry = {};
+      addInto(totals, only(next, FOLDED_FIELDS));
+      addInto(totals, only(content, FOLDED_FIELDS));
+      Object.assign(next, totals);
       changed = true;
     }
   }

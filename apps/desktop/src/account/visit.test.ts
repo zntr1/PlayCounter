@@ -35,6 +35,9 @@ let token: string | null;
 /** Requests to the account server, by address and token. */
 let signOuts: { url: string; token: string | null }[];
 let serverAnswers: "ok" | "offline";
+/** Rust cannot put the folders aside, or cannot bring them back. */
+let parkFails: boolean;
+let unparkFails: boolean;
 
 beforeEach(() => {
   localStorage.clear();
@@ -45,6 +48,8 @@ beforeEach(() => {
   token = null;
   signOuts = [];
   serverAnswers = "ok";
+  parkFails = false;
+  unparkFails = false;
   relaunchMock.mockReset();
   invokeMock.mockReset();
   invokeMock.mockImplementation(async (command: string, args?: Record<string, string>) => {
@@ -53,12 +58,15 @@ beforeEach(() => {
         return { parked: parked !== null, marked };
       case "visit_park":
         if (parked !== null) throw new Error("A visit is already on this PC.");
+        // Rust puts back what it moved: nothing is aside after this.
+        if (parkFails) throw new Error("Access is denied.");
         parked = args!.state;
         marked = true;
         return null;
       case "visit_parked_state":
         return parked;
       case "visit_unpark":
+        if (unparkFails) throw new Error("Access is denied.");
         parked = null;
         marked = false;
         token = null;
@@ -232,5 +240,92 @@ describe("the next start of PlayCounter", () => {
     expect(await checkVisitAtStart()).toBe("none");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(kept).not.toBeNull();
+  });
+});
+
+// docs/account-merge-plan.md, B4: "a failed step never costs the owner
+// anything".
+describe("a step of a visit fails", () => {
+  const ownersSessions = () =>
+    (JSON.parse(localStorage.getItem(STORAGE_KEY)!) as { sessions: string[] })
+      .sessions;
+  /** The owner plays on after their PlayCounter came back. */
+  const ownerPlays = () =>
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ sessions: ["owner's", "played after the visit"] }),
+    );
+
+  it("a visit that cannot start leaves the owner's storage as it is", async () => {
+    ownersPc();
+    parkFails = true;
+
+    await expect(parkForVisit()).rejects.toThrow();
+
+    expect(ownersSessions()).toEqual(["owner's"]);
+    expect(localStorage.getItem("playcounter.watchFolders")).toBe(
+      "owner's folders",
+    );
+    expect(isVisiting()).toBe(false);
+    expect(parked).toBeNull();
+  });
+
+  it("puts the owner's storage back once: an end that could not finish at sign-out does not undo what the owner plays after it", async () => {
+    await visiting();
+    unparkFails = true;
+
+    // The folders could not be brought back: the storage is, and
+    // PlayCounter starts again all the same.
+    await expect(endVisit()).rejects.toThrow();
+    expect(ownersSessions()).toEqual(["owner's"]);
+    expect(isVisiting()).toBe(false);
+    expect(relaunchMock).toHaveBeenCalledOnce();
+    expect(parked).not.toBeNull();
+
+    // The new start tries again, and fails again: PlayCounter loads as it
+    // is, and its owner plays.
+    marked = false;
+    relaunchMock.mockReset();
+    await expect(checkVisitAtStart()).rejects.toThrow();
+    expect(relaunchMock).not.toHaveBeenCalled();
+    ownerPlays();
+
+    // The start after that brings the folders back, and leaves the storage.
+    unparkFails = false;
+    expect(await checkVisitAtStart()).toBe("ended");
+    expect(ownersSessions()).toEqual(["owner's", "played after the visit"]);
+    expect(parked).toBeNull();
+  });
+
+  it("clears nothing when the owner's storage is in place and a copy still waits aside", async () => {
+    // A start of a visit that stopped halfway and could not be undone: the
+    // storage never became a visit's.
+    ownersPc();
+    parked = JSON.stringify({
+      [STORAGE_KEY]: JSON.stringify({ sessions: ["an older copy"] }),
+    });
+    ownerPlays();
+
+    expect(await checkVisitAtStart()).toBe("ended");
+
+    expect(ownersSessions()).toEqual(["owner's", "played after the visit"]);
+    expect(localStorage.getItem("playcounter.watchFolders")).toBe(
+      "owner's folders",
+    );
+    expect(parked).toBeNull();
+  });
+
+  it("clears nothing without a copy to put back", async () => {
+    await visiting();
+    marked = false;
+    // The copy is gone; Rust has nothing to hand over.
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "visit_status") return { parked: true, marked: false };
+      return null;
+    });
+
+    await checkVisitAtStart();
+
+    expect(ownersSessions()).toEqual(["guest's"]);
   });
 });

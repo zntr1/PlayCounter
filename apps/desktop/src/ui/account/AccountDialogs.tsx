@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  backUpThisPc,
   deleteAccount,
   removeAccountPc,
   renameAccount,
@@ -26,6 +27,11 @@ import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { holdText, type HoldId } from "./HoldsParts";
 import { EndVisitDialog, useVisiting } from "./VisitParts";
+import {
+  backupFailedToast,
+  SyncBeforeResetNote,
+  useSyncBeforeReset,
+} from "./SyncBeforeReset";
 import {
   JoinQuestion,
   joinQuestionLead,
@@ -91,9 +97,21 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const holds = useAccount((state) => state.session?.holds ?? null);
   // Signing out of a visit ends it: nothing of the guest's stays here.
   const visiting = useVisiting();
+  // Before a reset: what waits is sent, and the window says how that went.
+  const check = useSyncBeforeReset(confirming);
 
   async function signOut() {
     setBusy(true);
+    if (fresh) {
+      // Whatever the account holds: this PC's data is in a file first.
+      try {
+        await backUpThisPc();
+      } catch (error) {
+        addToast(backupFailedToast(error));
+        setBusy(false);
+        return;
+      }
+    }
     await signOutOfAccount();
     if (fresh) {
       // Empties this PC and starts PlayCounter again.
@@ -136,6 +154,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
             <Button
               variant="danger"
               loading={busy}
+              disabled={check === "checking"}
               onClick={() => void signOut()}
             >
               {t("Erase and sign out")}
@@ -164,6 +183,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
               {t("Your software time is only on this PC and is erased with it.")}
             </p>
           ) : null}
+          <SyncBeforeResetNote state={check} />
           <p>{t("Backup files are kept.")}</p>
         </div>
       </Modal>

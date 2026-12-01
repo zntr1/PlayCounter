@@ -6,6 +6,10 @@
 //! with the requests that sync its data. It is never written to the saved
 //! data, which ends up in backup files. Other systems keep nothing for now,
 //! so there the sign-in ends with the app.
+//!
+//! Next to it lies the key this PC made for itself (`pc_key_at`): the
+//! account knows the PC by it. The install id cannot say which PC signs in:
+//! a PC that was set up from another PC's backup has that PC's.
 use crate::library::kept_logins::{seal, unseal};
 use std::{
     fs,
@@ -13,6 +17,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use tauri::{AppHandle, Manager};
+use uuid::Uuid;
 
 fn path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
@@ -21,6 +26,28 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())?
         .join("logins")
         .join("playcounter-account.bin"))
+}
+
+fn key_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(path(app)?.with_file_name("playcounter-pc.bin"))
+}
+
+/// The key this PC made for itself, made at the first ask. Sealed like the
+/// sign-in: a copy of the file on another PC cannot be opened there, so
+/// that PC makes its own. None when the key cannot be kept (other systems
+/// than Windows): a key that changes with every start would make this PC a
+/// new one each time, so it sends none and is known by its install id.
+fn pc_key_at(path: &Path) -> Option<String> {
+    let kept = fs::read(path)
+        .ok()
+        .and_then(|sealed| unseal(&sealed).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .and_then(|text| Uuid::parse_str(text.trim()).ok());
+    if let Some(key) = kept {
+        return Some(key.hyphenated().to_string());
+    }
+    let key = Uuid::new_v4().hyphenated().to_string();
+    save_at(path, &key).ok().map(|_| key)
 }
 
 fn save_at(path: &Path, token: &str) -> Result<(), String> {
@@ -58,9 +85,19 @@ fn clear_at(path: &Path) -> Result<(), String> {
     }
 }
 
-/// For "Reset local data": the PC is signed out of its account as well.
+/// The sign-in and, next to it, the PC's key.
+fn clear_both_at(token: &Path) -> Result<(), String> {
+    clear_at(token)?;
+    clear_at(&token.with_file_name("playcounter-pc.bin"))
+}
+
+/// For "Reset local data": the PC is signed out of its account as well,
+/// and is a new PC from then on, with a new key. Kept, the key would make
+/// the account take a reset PC for the one it was (when the sign-out did
+/// not reach the server) and hand it its old install id again, which the
+/// reset has just replaced.
 pub(crate) fn clear(app: &AppHandle) -> Result<(), String> {
-    clear_at(&path(app)?)
+    clear_both_at(&path(app)?)
 }
 
 #[tauri::command]
@@ -76,6 +113,12 @@ pub fn account_token_load(app: AppHandle) -> Result<Option<String>, String> {
 #[tauri::command]
 pub fn account_token_clear(app: AppHandle) -> Result<(), String> {
     clear(&app)
+}
+
+/// The key the account knows this PC by; null when it cannot be kept.
+#[tauri::command]
+pub fn account_pc_key(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(pc_key_at(&key_path(&app)?))
 }
 
 /// What the account's list of PCs calls this one, until the player renames
@@ -132,6 +175,66 @@ mod tests {
         fs::write(&path, b"not a sealed token").unwrap();
         assert!(load_at(&path).is_err());
         assert!(path.exists());
+    }
+
+    // docs/account-merge-plan.md, B5: each PC has a key of its own for the
+    // account, made on the PC, kept next to its sign-in.
+    #[test]
+    fn the_pcs_key_is_made_once_and_stays() {
+        let path = file("key").with_file_name("playcounter-pc.bin");
+        let first = pc_key_at(&path).unwrap();
+        assert!(Uuid::parse_str(&first).is_ok());
+        assert_eq!(pc_key_at(&path).as_deref(), Some(first.as_str()));
+        let on_disk = fs::read(&path).unwrap();
+        assert!(!on_disk
+            .windows(first.len())
+            .any(|window| window == first.as_bytes()));
+    }
+
+    #[test]
+    fn a_key_file_from_another_pc_cannot_be_opened_and_this_pc_makes_its_own() {
+        let path = file("key-copied").with_file_name("playcounter-pc.bin");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        // What Windows' data protection of another PC wrote: not openable here.
+        fs::write(&path, b"sealed on another PC").unwrap();
+        let own = pc_key_at(&path).unwrap();
+        assert!(Uuid::parse_str(&own).is_ok());
+        assert_eq!(pc_key_at(&path).as_deref(), Some(own.as_str()));
+    }
+
+    #[test]
+    fn two_pcs_make_two_keys() {
+        let desktop = file("key-desktop").with_file_name("playcounter-pc.bin");
+        let laptop = file("key-laptop").with_file_name("playcounter-pc.bin");
+        assert_ne!(pc_key_at(&desktop), pc_key_at(&laptop));
+    }
+
+    // "Reset local data" and the end of a visit: nothing of the sign-in
+    // stays, and the PC is a new one to the account afterwards.
+    #[test]
+    fn clearing_the_sign_in_removes_the_token_and_the_key() {
+        let token = file("clear-both");
+        let key = token.with_file_name("playcounter-pc.bin");
+        save_at(&token, "token").unwrap();
+        let before = pc_key_at(&key).unwrap();
+
+        clear_both_at(&token).unwrap();
+
+        assert_eq!(load_at(&token).unwrap(), None);
+        assert!(!key.exists());
+        assert_ne!(pc_key_at(&key).unwrap(), before);
+        // Twice is fine, as with the token alone.
+        clear_both_at(&token).unwrap();
+        clear_both_at(&token).unwrap();
+    }
+
+    #[test]
+    fn a_key_that_was_cleared_is_made_anew() {
+        let path = file("key-cleared").with_file_name("playcounter-pc.bin");
+        let before = pc_key_at(&path).unwrap();
+        clear_at(&path).unwrap();
+        let after = pc_key_at(&path).unwrap();
+        assert_ne!(before, after);
     }
 
     #[test]

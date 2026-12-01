@@ -13,6 +13,7 @@ import {
   readPersistedRecord,
   restorePersistedText,
   STORAGE_KEY,
+  suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
 import {
@@ -227,16 +228,20 @@ function parseEnvelope(raw: string): BackupEnvelope {
   return envelope;
 }
 
+/** A backup file the player chose, read and checked. */
+export type BackupFile = {
+  data: Record<string, unknown>;
+  exportedAt: string;
+};
+
 /**
- * Replaces all local data with the contents of a chosen backup file. Before
- * overwriting, the current local data is written to a timestamped backup file
- * under the app data directory so an accidental import can be undone. The
- * imported install UUID is carried over so the new machine reports as the same
- * install. Reloads the window afterward so the tracker re-hydrates cleanly.
+ * Lets the player choose a backup file, and reads and checks it. Null: no
+ * file was chosen. Throws, with words for the player, when the file is no
+ * backup this version can take. Nothing on this PC changes here.
  */
-export async function importLocalData(): Promise<ImportResult> {
+export async function chooseBackupFile(): Promise<BackupFile | null> {
   const path = await open({ multiple: false, filters: JSON_FILTER });
-  if (!path || typeof path !== "string") return { cancelled: true };
+  if (!path || typeof path !== "string") return null;
 
   const raw = await invoke<string>("read_text_file", { path });
   const envelope = parseEnvelope(raw);
@@ -252,10 +257,6 @@ export async function importLocalData(): Promise<ImportResult> {
         : entry,
     );
   }
-  data.notifications = [];
-  data.discoveredReviewReminder = null;
-  data.suppressStartupNotificationsOnce = true;
-  data.suppressContributionNotificationsOnce = true;
 
   if (Array.isArray(data.sessions)) {
     const persistableCount = filterPersistableSessions(
@@ -270,12 +271,33 @@ export async function importLocalData(): Promise<ImportResult> {
       );
     }
   }
+  return { data, exportedAt: envelope.exportedAt };
+}
+
+/**
+ * Replaces all local data with the contents of a chosen backup file. Before
+ * overwriting, the current local data is written to a timestamped backup file
+ * under the app data directory so an accidental import can be undone. The
+ * imported install UUID is carried over so the new machine reports as the same
+ * install. Reloads the window afterward so the tracker re-hydrates cleanly.
+ *
+ * For a PC without an account. On a signed-in PC the file is added to the
+ * library instead (account/runtime.ts, addBackupToLibrary).
+ */
+export async function importLocalData(): Promise<ImportResult> {
+  const file = await chooseBackupFile();
+  if (!file) return { cancelled: true };
+  const { data } = file;
+  data.notifications = [];
+  data.discoveredReviewReminder = null;
+  data.suppressStartupNotificationsOnce = true;
+  data.suppressContributionNotificationsOnce = true;
 
   const existing = localStorage.getItem(STORAGE_KEY);
   data.feedbackReplyCursor = restoreFeedbackReplyCursor(
     data,
     readPersistedRaw(),
-    envelope.exportedAt,
+    file.exportedAt,
   );
   let backupPath: string | null = null;
   if (existing) {
@@ -308,6 +330,9 @@ export async function importLocalData(): Promise<ImportResult> {
   }
 
   const sessions = Array.isArray(data.sessions) ? data.sessions.length : 0;
+  // Until the app has started again it still holds the old data, and a scan
+  // or a cover that arrives would save that over the file's.
+  suspendPersistenceForReset();
   // Re-hydrate the whole app from the freshly written storage.
   window.location.reload();
   return { imported: true, backupPath, sessions };

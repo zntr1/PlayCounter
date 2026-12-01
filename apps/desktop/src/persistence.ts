@@ -397,19 +397,22 @@ let loadFailed = false;
 
 /* The account sync (account/sync.ts) is told what was saved, after it was
    saved. Without an account there is no listener, and a save does what it
-   always did. */
-let savedListener: ((payload: PersistedPayload) => void) | null = null;
+   always did.
 
-export function listenToSaves(
-  listener: ((payload: PersistedPayload) => void) | null,
-) {
+   `moved`: the sessions this save took out of the list and put into the
+   totals because storage was full. They are not deleted: in an account they
+   stay sessions (docs/account-merge-plan.md, B1). */
+type SavedListener = (payload: PersistedPayload, moved: Session[]) => void;
+let savedListener: SavedListener | null = null;
+
+export function listenToSaves(listener: SavedListener | null) {
   savedListener = listener;
 }
 
-function tellSaved(payload: PersistedPayload) {
+function tellSaved(payload: PersistedPayload, moved: Session[] = []) {
   if (!savedListener) return;
   try {
-    savedListener(payload);
+    savedListener(payload, moved);
   } catch {
     // Whatever the listener does, the save itself has succeeded.
   }
@@ -664,7 +667,7 @@ export function persistAppState(state: PersistableAppState): PersistResult {
     };
     try {
       writePayload(storage, cache, trimmedPayload);
-      tellSaved(trimmedPayload);
+      tellSaved(trimmedPayload, removed);
       return {
         status: "trimmed",
         removed,

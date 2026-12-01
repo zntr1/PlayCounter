@@ -22,12 +22,14 @@ vi.mock("../persistence", async (original) => ({
   suspendPersistenceForReset: suspendMock,
 }));
 
+import { open } from "@tauri-apps/plugin-dialog";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
 import { buildPlayerCard, usePlayerCard } from "./playerCard";
 import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
 import {
   accountHolds,
+  addBackupToLibrary,
   configureAccountRuntime,
   endVisitHere,
   fetchAccountContributions,
@@ -162,6 +164,7 @@ function accountServerFor(
       items: [],
       counts: { suggested: 0, verified: 0, pending: 0, rejected: 0 },
     }),
+    feedbackReplies: async () => ({ items: [], hasMore: false }),
   };
   return { signedIn, calls };
 }
@@ -368,8 +371,11 @@ describe("signing in, the account has a library", () => {
     return server;
   }
 
-  it("backs up this PC, saves the account's library and starts the app from it", async () => {
-    const server = await accountWithDesktopLibrary();
+  /** The laptop, with a library of its own, signs in and answers. */
+  async function laptopSignsIn(
+    server: ReturnType<typeof fakeAccountServer>,
+    answer: true | "replace",
+  ) {
     const store = memorySyncState();
     configureAccountRuntime({
       server: accountServerFor(server, "LAPTOP").signedIn,
@@ -377,27 +383,167 @@ describe("signing in, the account has a library", () => {
     });
     thisPc(LAPTOP, [session(90, 9)]);
     const asked: unknown[] = [];
-
     const outcome = await signInWithCode(
       "phil@example.com",
       "481526",
       async (step) => {
         asked.push(step);
+        return answer;
+      },
+    );
+    return { asked, outcome };
+  }
+
+  /** The app starts again from what was saved. */
+  async function startAgain() {
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load" ? "token-of-LAPTOP" : null,
+    );
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount();
+  }
+
+  // docs/account-merge-plan.md, Part A: a PC that has a library signs in to
+  // an account that has one, and its library is added.
+  it("asks with what would be added: the account before and after", async () => {
+    const server = await accountWithDesktopLibrary();
+    const { asked } = await laptopSignsIn(server, true);
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({
+      kind: "add",
+      account: { sessions: 2, trackedSeconds: 3600 },
+      here: { sessions: 1, trackedSeconds: 1800 },
+      // Nobody has built a library list in this test.
+      cards: { account: null, here: null },
+      // What the account's player chose: shown, not asked again.
+      holds: { notes: true, softwareTime: false },
+      preview: {
+        before: { sessions: 2, playtimeSeconds: 3600 },
+        after: { sessions: 3, playtimeSeconds: 5400 },
+      },
+    });
+  });
+
+  // Found in the real app on 2026-12-01: a scan or a cover that arrives
+  // between the write of the joined library and the app's restart saved what
+  // the app still held, the PC's old library, over it.
+  it.each([
+    ["adds its library", true as const, [90, 2, 1]],
+    ["takes only the account's library", "replace" as const, [2, 1]],
+  ])(
+    "pauses saving once the new library is written when it %s: nothing the app still does is saved over it",
+    async (_what, answer, sessions) => {
+      const server = await accountWithDesktopLibrary();
+      const savedWhenPaused: number[][] = [];
+      suspendMock.mockReset();
+      suspendMock.mockImplementation(() => {
+        savedWhenPaused.push(
+          (readPersistedRecord().sessions as Session[]).map((item) => item.id),
+        );
+      });
+
+      await laptopSignsIn(server, answer);
+
+      // Paused with the new library saved, and before the app starts again.
+      expect(savedWhenPaused).toEqual([sessions]);
+      expect(suspendMock.mock.invocationCallOrder[0]).toBeLessThan(
+        reload.mock.invocationCallOrder[0],
+      );
+      suspendMock.mockReset();
+    },
+  );
+
+  // The question can stay open for minutes, and the upload takes its time.
+  // What the PC tracks meanwhile is its library too.
+  it("keeps a session that ended while the question was open: it is in the library the app starts from, and goes to the account", async () => {
+    const server = await accountWithDesktopLibrary();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(LAPTOP, [session(90, 9)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => {
+        // A game was closed while the player read the window.
+        useAppStore.setState({
+          recentSessions: [session(91, 10), session(90, 9)],
+        });
+        persistAppState(useAppStore.getState());
         return true;
       },
     );
 
-    expect(asked).toEqual([
-      {
-        kind: "replace",
-        account: { sessions: 2, trackedSeconds: 3600 },
-        here: { sessions: 1, trackedSeconds: 1800 },
-        // Nobody has built a library list in this test.
-        cards: { account: null, here: null },
-        // What the account's player chose: shown, not asked again.
-        holds: { notes: true, softwareTime: false },
-      },
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    const saved = readPersistedRecord().sessions as Session[];
+    expect(saved.map((item) => item.id)).toEqual([91, 90, 2, 1]);
+    // The app starts again, and its first sync sends that session.
+    await startAgain();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(server.content("session", "91")).toMatchObject({ id: 91 });
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+  });
+
+  it("backs up this PC, adds its library to the account and starts the app from both", async () => {
+    const server = await accountWithDesktopLibrary();
+    const { outcome } = await laptopSignsIn(server, true);
+
+    expect(outcome).toEqual({
+      kind: "reloading",
+      backupPath: "C:\\backups\\before-account.json",
+    });
+    // The backup holds what the laptop had, and one file is enough.
+    const backups = invoked("backup_local_data");
+    expect(backups).toHaveLength(1);
+    const backup = backups[0][1] as { contents: string };
+    expect(JSON.parse(backup.contents).data.sessions).toEqual([session(90, 9)]);
+    // The account has the laptop's session now, next to the desktop's.
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect(server.content("session", "1")).toMatchObject({ id: 1 });
+    // The saved data is both libraries, with the laptop's own install id.
+    const saved = readPersistedRecord();
+    expect(saved.sessions).toEqual([
+      session(90, 9),
+      session(2, 2),
+      session(1, 1),
     ]);
+    expect(saved.installUuid).toBe(LAPTOP);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(invoked("account_token_save")).toHaveLength(1);
+
+    // The app starts again: it loads both and sends nothing a second time.
+    server.requests.length = 0;
+    await startAgain();
+    expect(useAppStore.getState().recentSessions).toEqual([
+      session(90, 9),
+      session(2, 2),
+      session(1, 1),
+    ]);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("holds back the popups of the start after the library was added", async () => {
+    const server = await accountWithDesktopLibrary();
+    await laptopSignsIn(server, true);
+    expect(readPersistedRecord()).toMatchObject({
+      suppressStartupNotificationsOnce: true,
+      suppressContributionNotificationsOnce: true,
+    });
+  });
+
+  it("takes only the account's library on the second answer: backs up this PC, adds nothing", async () => {
+    const server = await accountWithDesktopLibrary();
+    const { outcome } = await laptopSignsIn(server, "replace");
+
     expect(outcome).toEqual({
       kind: "reloading",
       backupPath: "C:\\backups\\before-account.json",
@@ -414,12 +560,7 @@ describe("signing in, the account has a library", () => {
     expect(pushed(server)).toEqual([]);
 
     // The app starts again: it loads what it took and sends nothing back.
-    invokeMock.mockImplementation(async (command: string) =>
-      command === "account_token_load" ? "token-of-LAPTOP" : null,
-    );
-    useAppStore.setState(useAppStore.getInitialState(), true);
-    hydrate();
-    await startAccount();
+    await startAgain();
     expect(useAppStore.getState().recentSessions).toEqual([
       session(2, 2),
       session(1, 1),
@@ -1260,17 +1401,75 @@ describe("a PC whose sign-in the server ended signs in again", () => {
 
 // docs/accounts-plan.md, "Step 2": something changed on the desktop is on
 // the laptop the next time the laptop asks. No reload, no button.
+// docs/account-merge-plan.md, B1: "A full storage is not a delete."
+describe("storage runs full on a signed-in PC", () => {
+  it("keeps the sessions the save moved into the totals as sessions in the account", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    const played = Array.from({ length: 20 }, (_unused, index) =>
+      session(index + 1, index + 1),
+    );
+    thisPc(DESKTOP, played);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.requests.length = 0;
+
+    // A session ends, and the save does not fit: the first write fails.
+    const real = globalThis.localStorage;
+    let full = true;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => real.getItem(key),
+        removeItem: (key: string) => real.removeItem(key),
+        setItem: (key: string, value: string) => {
+          if (full && key === STORAGE_KEY) {
+            full = false;
+            throw new DOMException("full", "QuotaExceededError");
+          }
+          real.setItem(key, value);
+        },
+      },
+    });
+    let result;
+    try {
+      useAppStore.setState({ recentSessions: [session(21, 21), ...played] });
+      result = persistAppState(useAppStore.getState());
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: real,
+      });
+    }
+    // The oldest tenth of 21 sessions went into the totals.
+    expect(result).toMatchObject({ status: "trimmed" });
+    expect(result.sessions).toHaveLength(18);
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    // Only the new session went out; nothing was deleted.
+    expect(pushed(server)).toEqual(["21"]);
+    for (const id of ["1", "2", "3"]) {
+      expect(server.content("session", id)).toMatchObject({ id: Number(id) });
+    }
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+});
+
 describe("another PC's changes arrive while the app runs", () => {
   /** The laptop, signed in to an account the desktop filled, app running. */
   async function laptopInStep(
     load: (saved: Record<string, unknown>) => void = loadSavedDataWhileRunning,
+    desktopSessions: Session[] = [session(2, 2), session(1, 1)],
   ) {
     const server = fakeAccountServer();
     configureAccountRuntime({
       server: accountServerFor(server, "DESKTOP").signedIn,
       stateStore: memorySyncState,
     });
-    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    thisPc(DESKTOP, desktopSessions);
     await signInWithCode("phil@example.com", "481526", async () => true);
     await signOutOfAccount();
 
@@ -1370,6 +1569,51 @@ describe("another PC's changes arrive while the app runs", () => {
     });
     expect(useAppStore.getState().recentSessions).toHaveLength(2);
   });
+
+  // docs/account-merge-plan.md, B2: "A PC writes a backup file before it
+  // takes 20 or more deleted sessions from the account."
+  it("writes a backup file of this PC before it takes 20 sessions that were deleted on another PC", async () => {
+    const order: string[] = [];
+    const played = Array.from({ length: 25 }, (_unused, index) =>
+      session(index + 1, index + 1),
+    );
+    const server = await laptopInStep((saved) => {
+      order.push("load");
+      loadSavedDataWhileRunning(saved);
+    }, played);
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "backup_local_data") {
+        order.push("backup");
+        return "C:\\backups\\before-deletes.json";
+      }
+      return command === "account_token_load" ? "token-of-LAPTOP" : null;
+    });
+    // On the desktop a game is removed with its history.
+    await server.api("DESKTOP").push(
+      played.slice(0, 20).map((removed) => ({
+        kind: "session",
+        key: String(removed.id),
+        baseVersion: server.records.get(`session ${removed.id}`)!.version,
+        deleted: true as const,
+      })),
+    );
+
+    // The backup file of the laptop's sign-in is not this one.
+    invokeMock.mockClear();
+
+    await syncNow();
+
+    expect(order).toEqual(["backup", "load"]);
+    expect(invoked("backup_local_data")).toHaveLength(1);
+    // The file holds the sessions as they were before.
+    const [, written] = invoked("backup_local_data")[0] as [
+      string,
+      { contents: string },
+    ];
+    expect(JSON.parse(written.contents).data.sessions).toHaveLength(25);
+    expect(useAppStore.getState().recentSessions).toHaveLength(5);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
 });
 
 // docs/accounts-plan.md, "Step 3b: software time, counted per PC, shown as
@@ -1453,5 +1697,667 @@ describe("the Software page's time from the other PCs", () => {
 
   it("is nothing on a PC without an account", () => {
     expect(elsewhere().size).toBe(0);
+  });
+});
+
+// docs/account-merge-plan.md, Part A, "Import data (Settings) on a signed-in
+// PC": the file is added to the library. Nothing is deleted, here or in the
+// account. What was deleted since the file was saved comes back.
+describe("Import data on a signed-in PC adds the file", () => {
+  /** The desktop, signed in to its account, the app running. */
+  async function desktopSignedIn(
+    sessions: Session[] = [session(2, 2), session(1, 1)],
+  ) {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(DESKTOP, sessions);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.requests.length = 0;
+    invokeMock.mockClear();
+    return server;
+  }
+
+  /** How many records the account had been sent when the backup file was
+   *  written; null while none was. */
+  let sentAtBackup: number | null = null;
+  beforeEach(() => {
+    vi.mocked(open).mockReset();
+  });
+
+  /** The player chooses a backup file with this in it. */
+  function fileWith(
+    server: ReturnType<typeof fakeAccountServer>,
+    data: Record<string, unknown>,
+  ) {
+    sentAtBackup = null;
+    vi.mocked(open).mockResolvedValue("C:\\old\\backup.json");
+    const contents = JSON.stringify({
+      format: "playcounter-backup",
+      version: 2,
+      app: "PlayCounter",
+      exportedAt: "2026-11-20T10:00:00.000Z",
+      data,
+    });
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "read_text_file") return contents;
+      if (command === "backup_local_data") {
+        sentAtBackup = pushed(server).length;
+        return "C:\\backups\\before-import.json";
+      }
+      if (command === "account_token_load") return "token-of-DESKTOP";
+      return null;
+    });
+  }
+
+  /** The app starts again from what was saved. */
+  async function startAgain() {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    await startAccount();
+  }
+
+  const yes = async () => true;
+  const sessionIds = () =>
+    (readPersistedRecord().sessions as Session[]).map((item) => item.id);
+
+  it("pauses saving once the joined library is written: nothing the app still does is saved over it", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+    const savedWhenPaused: number[][] = [];
+    suspendMock.mockReset();
+    suspendMock.mockImplementation(() => {
+      savedWhenPaused.push(sessionIds());
+    });
+
+    await addBackupToLibrary(yes);
+
+    expect(savedWhenPaused).toEqual([[90, 2, 1]]);
+    expect(suspendMock.mock.invocationCallOrder[0]).toBeLessThan(
+      reload.mock.invocationCallOrder[0],
+    );
+    suspendMock.mockReset();
+  });
+
+  it("shows what would be added, backs up this PC, sends it to the account, saves both and starts again", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+    const asked: unknown[] = [];
+
+    const result = await addBackupToLibrary(async (question) => {
+      asked.push(question);
+      return true;
+    });
+
+    expect(asked).toEqual([
+      {
+        preview: expect.objectContaining({
+          before: expect.objectContaining({ sessions: 2 }),
+          after: expect.objectContaining({ sessions: 3 }),
+        }),
+      },
+    ]);
+    expect(result).toEqual({
+      imported: true,
+      backupPath: "C:\\backups\\before-import.json",
+      sessions: 1,
+    });
+    // The backup file first, then the account, then this PC.
+    expect(sentAtBackup).toBe(0);
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect(sessionIds()).toEqual([90, 2, 1]);
+    expect(reload).toHaveBeenCalledOnce();
+    // The file's install id is not taken over: this PC stays itself.
+    expect(readPersistedRecord().installUuid).toBe(DESKTOP);
+    expect(invoked("adopt_install_uuid")).toEqual([]);
+    // Milestones the joined library reaches are no news of the next start.
+    expect(readPersistedRecord()).toMatchObject({
+      suppressStartupNotificationsOnce: true,
+      suppressContributionNotificationsOnce: true,
+    });
+
+    // The app starts again and sends nothing a second time.
+    server.requests.length = 0;
+    await startAgain();
+    expect(
+      useAppStore.getState().recentSessions.map((item) => item.id),
+    ).toEqual([90, 2, 1]);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("changes nothing on a no", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+
+    expect(await addBackupToLibrary(async () => false)).toEqual({
+      cancelled: true,
+    });
+    expect(sessionIds()).toEqual([2, 1]);
+    expect(pushed(server)).toEqual([]);
+    expect(invoked("backup_local_data")).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when no file is chosen", async () => {
+    const server = await desktopSignedIn();
+    vi.mocked(open).mockResolvedValue(null);
+    expect(await addBackupToLibrary(yes)).toEqual({ cancelled: true });
+    expect(pushed(server)).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // The audit of 2026-11-30: an older backup imported on a signed-in PC
+  // deleted in the account, and on the other PC, what the file lacked.
+  it("deletes nothing the file lacks, here or in the account", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: DESKTOP, sessions: [session(1, 1)] });
+
+    await addBackupToLibrary(yes);
+
+    expect(sessionIds()).toEqual([2, 1]);
+    expect(server.records.get("session 2")).toMatchObject({ deleted: false });
+    expect(pushed(server)).toEqual([]);
+    await startAgain();
+    expect(server.records.get("session 2")).toMatchObject({ deleted: false });
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+
+  it("brings back what was deleted after the file was saved, and says so before", async () => {
+    const server = await desktopSignedIn();
+    // The player deletes session 2; the account takes the delete.
+    useAppStore.setState({ recentSessions: [session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await syncNow();
+    expect(server.records.get("session 2")).toMatchObject({ deleted: true });
+    fileWith(server, {
+      installUuid: DESKTOP,
+      sessions: [session(2, 2), session(1, 1)],
+    });
+    const asked: { preview: { games: { cameBack: number }[] } }[] = [];
+
+    await addBackupToLibrary(async (question) => {
+      asked.push(question);
+      return true;
+    });
+
+    expect(asked[0].preview.games.map((game) => game.cameBack)).toEqual([1]);
+    expect(sessionIds()).toEqual([2, 1]);
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+  });
+
+  it("sends the file's sessions before this PC folds the ones beyond its list", async () => {
+    // A PC whose list is full: 2,500 sessions of this year.
+    const full = Array.from({ length: 2_500 }, (_unused, index) => {
+      const startedAt = new Date(Date.UTC(2026, 0, 1, index)).toISOString();
+      return {
+        ...session(1_000 + index, 1),
+        startedAt,
+        endedAt: new Date(Date.parse(startedAt) + 1_800_000).toISOString(),
+      };
+    }).reverse();
+    const server = await desktopSignedIn(full);
+    // Two sessions of last year, from a laptop that never had an account.
+    const old = [91, 90].map((id) => ({
+      ...session(id, 1),
+      startedAt: `2025-03-${id - 80}T18:00:00.000Z`,
+      endedAt: `2025-03-${id - 80}T18:30:00.000Z`,
+    }));
+    fileWith(server, { installUuid: LAPTOP, sessions: old });
+
+    await addBackupToLibrary(yes);
+
+    // The account has them as sessions.
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect(server.content("session", "91")).toMatchObject({ id: 91 });
+    // This PC keeps its newest 2,500 and folds the two into its totals.
+    const saved = readPersistedRecord();
+    expect((saved.sessions as Session[]).length).toBe(2_500);
+    expect(sessionIds()).not.toContain(90);
+    expect(saved.archivedSeconds).toBe(3_600);
+    // Totals of sessions the account has are never sent as totals.
+    expect(server.records.has(`folded ${DESKTOP}`)).toBe(false);
+
+    // The next start deletes nothing and sends nothing.
+    server.requests.length = 0;
+    await startAgain();
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(pushed(server)).toEqual([]);
+    expect(server.records.get("session 90")).toMatchObject({ deleted: false });
+
+    // The same file once more: its two sessions are in this PC's totals
+    // now, and are not added a second time.
+    reload.mockClear();
+    const asked: { preview: { games: unknown[] } }[] = [];
+    await addBackupToLibrary(async (question) => {
+      asked.push(question);
+      return true;
+    });
+    expect(asked[0].preview.games).toEqual([]);
+    expect(readPersistedRecord().archivedSeconds).toBe(3_600);
+    expect((readPersistedRecord().sessions as Session[]).length).toBe(2_500);
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("keeps another PC's folded totals in the account as that PC's record", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, {
+      installUuid: LAPTOP,
+      sessions: [session(90, 9)],
+      archivedSeconds: 7_200,
+      archivedGameSeconds: { "igdb:119171": 7_200 },
+    });
+
+    await addBackupToLibrary(yes);
+
+    expect(server.content("folded", LAPTOP)).toEqual({
+      archivedSeconds: 7_200,
+      archivedGameSeconds: { "igdb:119171": 7_200 },
+    });
+    expect(readPersistedRecord().archivedSeconds).toBe(7_200);
+  });
+
+  it("does not add the totals of a file from this PC's own install: nobody can tell them from its own", async () => {
+    const server = await desktopSignedIn();
+    // This PC's install id, and no session in common: only the id says so.
+    fileWith(server, {
+      installUuid: DESKTOP,
+      sessions: [session(90, 9)],
+      archivedSeconds: 7_200,
+    });
+
+    await addBackupToLibrary(yes);
+
+    expect(readPersistedRecord().archivedSeconds ?? 0).toBe(0);
+    expect(pushed(server)).toEqual(["90"]);
+  });
+
+  it("keeps a session that ends while the file is sent", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    const { signedIn } = accountServerFor(server, "DESKTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: () => store });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+    // A game is closed while the file's records are on their way.
+    const push = signedIn.push;
+    signedIn.push = async (changes) => {
+      useAppStore.setState((state) => ({
+        recentSessions: [session(3, 12), ...state.recentSessions],
+      }));
+      return push(changes);
+    };
+
+    await addBackupToLibrary(yes);
+
+    expect(sessionIds()).toEqual([3, 90, 2, 1]);
+    // The next start sends it.
+    signedIn.push = push;
+    await startAgain();
+    expect(server.content("session", "3")).toMatchObject({ id: 3 });
+  });
+
+  it("adds nothing while the account cannot be reached, and says so", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, { installUuid: LAPTOP, sessions: [session(90, 9)] });
+    server.failing = "offline";
+    server.failAfter = 0;
+
+    await expect(addBackupToLibrary(yes)).rejects.toThrow(
+      "Your account could not be reached. Nothing was changed on this PC.",
+    );
+    expect(sessionIds()).toEqual([2, 1]);
+    expect(reload).not.toHaveBeenCalled();
+    // The backup file is there all the same.
+    expect(invoked("backup_local_data")).toHaveLength(1);
+  });
+
+  it("refuses a file that is no backup before anything changes", async () => {
+    const server = await desktopSignedIn();
+    fileWith(server, {});
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "read_text_file" ? "not json" : null,
+    );
+    await expect(addBackupToLibrary(yes)).rejects.toThrow(
+      "The selected file is not valid JSON.",
+    );
+    expect(pushed(server)).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("is not for a PC without an account: the import replaces there, as before", async () => {
+    configureAccountRuntime({
+      server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    expect(await addBackupToLibrary(yes)).toBeNull();
+    expect(vi.mocked(open)).not.toHaveBeenCalled();
+  });
+});
+
+// docs/account-merge-plan.md, B5. A PC that was set up from another PC's
+// backup has that PC's install id. The server knows a PC by the key the PC
+// made, and gives the one that signs in second a new install id.
+describe("a PC with the install id of another PC of the account signs in", () => {
+  const KEY = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const GIVEN = "33333333-3333-4333-8333-333333333333";
+  /** What Rust holds as this PC's install id. */
+  let installFile: string;
+  let payloads: Parameters<AccountServer["finishSignIn"]>[0][];
+
+  beforeEach(() => {
+    installFile = DESKTOP;
+    payloads = [];
+    const plain = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) => {
+      if (command === "account_pc_key") return KEY;
+      if (command === "adopt_install_uuid") {
+        installFile = (args as { value: string }).value;
+        return installFile;
+      }
+      return plain(command, args);
+    });
+  });
+  afterEach(() => setEndedSignIn(null));
+
+  /** The server as `pc` reaches it. `given`: the install id it answers. */
+  function serverFor(
+    server: ReturnType<typeof fakeAccountServer>,
+    pc: string,
+    given?: string,
+  ) {
+    const reached = accountServerFor(server, pc);
+    const finish = reached.signedIn.finishSignIn;
+    reached.signedIn.finishSignIn = async (payload) => {
+      payloads.push(payload);
+      const answer = await finish(payload);
+      return given
+        ? { ...answer, device: { ...answer.device, installUuid: given } }
+        : answer;
+    };
+    return reached;
+  }
+
+  /** The account, made on the desktop, which stays signed in elsewhere. */
+  async function desktopsAccount() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+    invokeMock.mockClear();
+    server.requests.length = 0;
+    payloads = [];
+    return server;
+  }
+
+  /** The laptop: the desktop's backup, with one more session. */
+  function laptopFromBackup(server: ReturnType<typeof fakeAccountServer>) {
+    const reached = serverFor(server, "LAPTOP", GIVEN);
+    configureAccountRuntime({
+      server: reached.signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(90, 9), session(2, 2), session(1, 1)]);
+    installFile = DESKTOP;
+    return reached;
+  }
+
+  it("sends the key this PC made for itself", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    await signInWithCode("phil@example.com", "481526", async () => true);
+
+    expect(payloads).toMatchObject([{ installUuid: DESKTOP, deviceKey: KEY }]);
+    // Its own install id came back: nothing to take.
+    expect(invoked("adopt_install_uuid")).toEqual([]);
+    expect(useAppStore.getState().installUuid).toBe(DESKTOP);
+  });
+
+  it("sends no key when this PC cannot keep one, and is known by its install id", async () => {
+    const plain = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) =>
+      command === "account_pc_key" ? null : plain(command, args),
+    );
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => true,
+    );
+
+    expect(outcome.kind).toBe("signed-in");
+    expect(payloads).toHaveLength(1);
+    expect("deviceKey" in payloads[0]).toBe(false);
+  });
+
+  it("takes the install id it is given, adds its library and starts the app as that PC", async () => {
+    const server = await desktopsAccount();
+    laptopFromBackup(server);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => true,
+    );
+
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(installFile).toBe(GIVEN);
+    expect(readPersistedRecord().installUuid).toBe(GIVEN);
+    // The backup file holds the PC as it was.
+    const backup = invoked("backup_local_data")[0][1] as { contents: string };
+    expect(JSON.parse(backup.contents).data.installUuid).toBe(DESKTOP);
+    // Only what the account lacks went out, and nothing was deleted there.
+    expect(pushed(server)).toEqual(["90"]);
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+  });
+
+  it("keeps its install id after a no", async () => {
+    const server = await desktopsAccount();
+    const { calls } = laptopFromBackup(server);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => false,
+    );
+
+    expect(outcome).toEqual({ kind: "cancelled" });
+    expect(calls).toEqual(["signOut"]);
+    expect(installFile).toBe(DESKTOP);
+    expect(useAppStore.getState().installUuid).toBe(DESKTOP);
+    expect(readPersistedRecord().installUuid).toBe(DESKTOP);
+    expect(server.requests.filter((request) => "push" in request)).toEqual([]);
+  });
+
+  it("is that PC from the first record on when the account is still empty", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: serverFor(server, "LAPTOP", GIVEN).signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    useAppStore.setState({
+      toolUsage: { "discord.exe": { days: { "2026-11-22": 450 } } },
+    });
+    persistAppState(useAppStore.getState());
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      // The new account holds software time too.
+      async () => ({ holds: { notes: true, softwareTime: true } }),
+    );
+
+    expect(outcome.kind).toBe("signed-in");
+    expect(installFile).toBe(GIVEN);
+    expect(useAppStore.getState().installUuid).toBe(GIVEN);
+    const software = pushed(server).filter((key) => key.endsWith("discord.exe"));
+    expect(software).toEqual([`${GIVEN}:2026-11:discord.exe`]);
+    // The next sync sends nothing again, and deletes nothing.
+    server.requests.length = 0;
+    await syncNow();
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("does not go on where it stopped after the server ended its sign-in: it joins like any PC with a library", async () => {
+    const server = fakeAccountServer();
+    const known = memorySyncState();
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP").signedIn,
+      stateStore: () => known,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.failing = "signed-out";
+    server.failAfter = 0;
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(endedSignIn()).not.toBeNull();
+    server.failing = null;
+    server.failAfter = Infinity;
+    // Meanwhile another PC with this install id signed in: this one is
+    // given a new id when it comes back.
+    configureAccountRuntime({
+      server: serverFor(server, "DESKTOP", GIVEN).signedIn,
+      stateStore: () => known,
+    });
+    const asked: string[] = [];
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async (step) => {
+        asked.push(step.kind);
+        return true;
+      },
+    );
+
+    expect(asked).toEqual(["add"]);
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(installFile).toBe(GIVEN);
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+    expect(endedSignIn()).toBeNull();
+  });
+});
+
+// docs/account-merge-plan.md, "Open" 8: Settings names an entry that does not
+// fit in the player's words. Which record it is, the log says: once, not
+// with every sync.
+describe("a record the account cannot store is written to the log", () => {
+  const logged = () =>
+    useAppStore
+      .getState()
+      .runtimeLog.map((entry) => entry.message)
+      .filter((message) => message.includes("cannot store"));
+
+  it("names the record once, however often the PC syncs, and again when it changes", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    const journal = (note: string) => ({
+      "igdb:113112": {
+        game: { gameId: 113112, source: "igdb" as const },
+        note,
+        favorite: false,
+        status: null,
+        shelfIds: [],
+        playthroughs: [],
+        activePlaythroughId: null,
+      },
+    });
+    useAppStore.setState({ gameJournals: journal("x".repeat(100_001)) });
+    persistAppState(useAppStore.getState());
+
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await syncNow();
+    await syncNow();
+
+    expect(useAccount.getState().status).toMatchObject({
+      state: "synced",
+      leftOut: [{ kind: "journal", key: "igdb:113112", reason: "too-large" }],
+    });
+    expect(logged()).toEqual([
+      "account sync: the account cannot store journal igdb:113112 (too-large); it stays on this PC",
+    ]);
+
+    // The note is cut down: it is sent, and the log says nothing more.
+    useAppStore.setState({ gameJournals: journal("short") });
+    persistAppState(useAppStore.getState());
+    await syncNow();
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      note: "short",
+    });
+    expect(logged()).toHaveLength(1);
+  });
+});
+
+// docs/account-merge-plan.md, B7: the server's database was restored from a
+// backup. The PC brings its account forward again by itself; nothing
+// changes on the PC, nothing is asked, and the app does not start again.
+describe("the server's data was set back", () => {
+  it("sends again what the account lost, with the next sync, and notes it in the log", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    const backup = server.backup();
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    invokeMock.mockClear();
+
+    server.restore(backup);
+    expect(server.content("session", "2")).toBeUndefined();
+    const status = await syncNow();
+
+    expect(status).toMatchObject({ state: "synced" });
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    expect(reload).not.toHaveBeenCalled();
+    expect(invoked("backup_local_data")).toEqual([]);
+    expect(readPersistedRecord().sessions).toHaveLength(2);
+    const logged = () =>
+      useAppStore
+        .getState()
+        .runtimeLog.map((entry) => entry.message)
+        .filter((message) => message.includes("set back"));
+    expect(logged()).toEqual([
+      "account sync: the server's data had been set back; this PC sent again what it knew",
+    ]);
+    // A sync after that is an ordinary one.
+    await syncNow();
+    expect(logged()).toHaveLength(1);
   });
 });

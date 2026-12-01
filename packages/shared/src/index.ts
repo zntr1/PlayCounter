@@ -1016,6 +1016,13 @@ export interface AccountSignInFinishPayload {
   code: string;
   /** Which PC signs in. An address for the PC, never a login by itself. */
   installUuid: string;
+  /** The key this PC made for itself: kept next to its sign-in, never in a
+   *  backup file. The server knows a PC by it. A PC that was set up from
+   *  another PC's backup has that PC's install id; when another PC of the
+   *  account uses it, the answer's `device.installUuid` is a new one, and
+   *  the PC takes it. Absent (an older PlayCounter, a browser): the PC is
+   *  known by its install id. */
+  deviceKey?: string;
   /** What the account's list of PCs calls this one. */
   deviceName: string;
   /** "web": a browser that only looks (playcounter.app/me). It makes no

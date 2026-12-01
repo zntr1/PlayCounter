@@ -446,5 +446,7 @@
   "Middle mouse button": "Средняя кнопка мыши",
   "Mouse 4": "Мышь 4",
   "Mouse 5": "Мышь 5",
-  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Мышь 4, Мышь 5 и средняя кнопка мыши тоже работают, пока игра на переднем плане."
+  "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Мышь 4, Мышь 5 и средняя кнопка мыши тоже работают, пока игра на переднем плане.",
+  "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "Добавьте резервную копию в библиотеку. Ничего не заменяется, а текущие данные сначала автоматически сохраняются.",
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "Добавляется то, что есть в резервной копии и чего нет в библиотеке, здесь и в аккаунте. Ничего не заменяется и не удаляется. Перед любыми изменениями показывается, что будет добавлено."
 }

@@ -260,7 +260,7 @@ export function JoinQuestion({
       </div>
       <p className="text-[13px] leading-5 text-text-faint">
         {t(
-          "The backup file is in PlayCounter's backup folder. Settings can bring it back, without the account.",
+          "The backup file is in PlayCounter's backup folder. Import data in Settings adds it to your library later.",
         )}
       </p>
     </div>

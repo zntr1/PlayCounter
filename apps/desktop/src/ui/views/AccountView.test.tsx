@@ -17,6 +17,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     downloadAccountData: vi.fn(),
     refreshAccount: vi.fn(),
     syncNow: vi.fn(),
+    backUpThisPc: vi.fn(),
     setAccountHolds: vi.fn(),
     setAccountTitle: vi.fn(),
   },
@@ -864,8 +865,19 @@ describe("with an account", () => {
       await click("Sign out");
     }
 
-    it("asks once more, and erases this PC only after that, and after the sign-out", async () => {
+    beforeEach(() => {
+      runtime.syncNow.mockResolvedValue({ state: "synced", at: 1 });
+      runtime.backUpThisPc.mockResolvedValue("C:\\backups\\before-reset.json");
+    });
+
+    // docs/account-merge-plan.md, B3: a backup file is written before the
+    // reset, also when everything is in the account.
+    it("asks once more, and erases this PC only after that: backup file, sign-out, then the reset", async () => {
       const order: string[] = [];
+      runtime.backUpThisPc.mockImplementation(async () => {
+        order.push("backup file");
+        return "C:\\backups\\before-reset.json";
+      });
       runtime.signOutOfAccount.mockImplementation(async () => {
         order.push("sign out");
       });
@@ -874,10 +886,77 @@ describe("with an account", () => {
       });
       await upToTheConfirmation();
       expect(text()).toContain("Reset this PC?");
+      expect(text()).toContain(
+        "This PC's data is saved to a backup file first.",
+      );
       expect(order).toEqual([]);
 
       await click("Erase and sign out");
-      expect(order).toEqual(["sign out", "empty this PC"]);
+      expect(order).toEqual(["backup file", "sign out", "empty this PC"]);
+    });
+
+    // B3: "the app syncs first".
+    it("sends what waits before the player can erase anything", async () => {
+      let answer: (status: unknown) => void = () => {};
+      runtime.syncNow.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await upToTheConfirmation();
+      expect(runtime.syncNow).toHaveBeenCalledOnce();
+      expect(text()).toContain("Checking that everything is in your account…");
+      expect(button("Erase and sign out").disabled).toBe(true);
+
+      await act(async () => answer({ state: "synced", at: 1 }));
+      expect(text()).not.toContain(
+        "Checking that everything is in your account…",
+      );
+      expect(text()).not.toContain("is not in your account");
+      expect(button("Erase and sign out").disabled).toBe(false);
+    });
+
+    // B3: "When that does not end in step, the window says what is not in
+    // the account yet."
+    it.each([
+      ["no connection", { state: "offline" }],
+      [
+        "an update is needed",
+        { state: "update-required", minAppVersion: "1.9.0" },
+      ],
+      ["the sync stopped", { state: "stopped", reason: "data-missing" }],
+      ["the sync could not run", null],
+    ])(
+      "says that not everything is in the account when %s",
+      async (_why, status) => {
+        runtime.syncNow.mockResolvedValue(status);
+        await upToTheConfirmation();
+        expect(text()).toContain(
+          "PlayCounter could not sync just now. What changed on this PC since the last sync is not in your account.",
+        );
+        // The player can still go on: the backup file holds it.
+        expect(button("Erase and sign out").disabled).toBe(false);
+      },
+    );
+
+    it("erases nothing and stays signed in when the backup file cannot be written", async () => {
+      runtime.backUpThisPc.mockRejectedValue(new Error("The disk is full"));
+      await upToTheConfirmation();
+      await click("Erase and sign out");
+
+      expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
+      expect(resetMock).not.toHaveBeenCalled();
+      expect(
+        useAppStore
+          .getState()
+          .toasts.some(
+            (toast) =>
+              toast.title === "This PC could not be emptied" &&
+              toast.detail === "The disk is full",
+          ),
+      ).toBe(true);
+      // The window is still there to try again.
+      expect(button("Erase and sign out").disabled).toBe(false);
     });
 
     it("says what is erased and what the account keeps", async () => {
@@ -946,6 +1025,118 @@ describe("with an account", () => {
     await renderAccountSettings();
     expect(text()).toContain("Behind your account");
     expect(button("Use the account's library")).toBeTruthy();
+  });
+
+  // docs/account-merge-plan.md, B6: a record the server cannot store stays
+  // on this PC, and the sync state names it.
+  it("names the game whose entry does not fit into the account", async () => {
+    useAppStore.setState({
+      gameMetadata: new Map([
+        [
+          "igdb:113112",
+          { id: 113112, source: "igdb", name: "Hades II", coverUrl: "" },
+        ],
+      ]),
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [{ kind: "journal", key: "igdb:113112", reason: "too-large" }],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "One entry does not fit into your account and stays on this PC: Hades II. Everything else syncs.",
+    );
+    expect(text()).not.toContain("Last synced");
+  });
+
+  it("names a session by its game, and says when several entries do not fit", async () => {
+    useAppStore.setState({
+      recentSessions: [
+        {
+          id: 7,
+          gameId: 26226,
+          gameName: "Celeste",
+          exeName: "Celeste.exe",
+          startedAt: "2026-10-05T18:00:00.000Z",
+          endedAt: "2026-10-05T19:30:00.000Z",
+          durationSeconds: 5400,
+        },
+      ],
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "session", key: "7", reason: "not-text" },
+          { kind: "journal", key: "igdb:113112", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC, among them Celeste. Everything else syncs.",
+    );
+  });
+
+  it("says it without a name when the entry is nothing a player knows by name", async () => {
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "One entry does not fit into your account and stays on this PC. Everything else syncs.",
+    );
+    // Never the name the record has in the account.
+    expect(text()).not.toContain("autoDetectedGameKeys");
+    expect(text()).not.toContain("value ");
+  });
+
+  it("names the first entry a player knows when several do not fit", async () => {
+    useAppStore.setState({
+      personalShelves: [{ id: "shelf-1", name: "Roguelikes" }],
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+          { kind: "shelf", key: "shelf-1", reason: "not-text" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC, among them Roguelikes. Everything else syncs.",
+    );
+    expect(text()).not.toContain("autoDetectedGameKeys");
+  });
+
+  it("says that several do not fit when none of them has a name", async () => {
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+          { kind: "order", key: "shelf", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC. Everything else syncs.",
+    );
   });
 
   it("is found by the Settings search", async () => {

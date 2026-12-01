@@ -54,8 +54,8 @@ export type Plan = {
   settle: Map<string, Confirmed>;
   /** Records that wait for the account's newer version. */
   behind: number;
-  /** Nearly everything would be deleted: this PC's data looks lost, and
-   *  nothing is sent. */
+  /** Nearly everything would be deleted, or after a start a kind of data is
+   *  gone: this PC's data looks lost, and nothing is sent. */
   suspicious: boolean;
 };
 
@@ -64,6 +64,9 @@ const WRITE_ONCE = new Set(["folded"]);
 /** More deletes than this in one go, making up nearly all of the account. */
 const MANY_DELETES = 20;
 const NEARLY_ALL = 0.9;
+/** After a start: more deletes than MANY_DELETES in one kind, making up at
+ *  least this share of the kind (docs/account-merge-plan.md, B2). */
+const HALF_OF_A_KIND = 0.5;
 
 export function planChanges(input: {
   local: ReadonlyMap<string, LocalRecord>;
@@ -76,6 +79,12 @@ export function planChanges(input: {
    *  deleted their records when the choice was made and takes none: this PC
    *  forgets what it knew of them and sends nothing. */
   notHeld?: ReadonlySet<string>;
+  /** The first plan after PlayCounter loaded its data. What is missing then
+   *  went while it loaded (a damaged list, a faulty release), not by the
+   *  player's hand: one kind of data that is gone stops the sync. While
+   *  PlayCounter runs the player may remove a whole kind, like forgetting
+   *  the one launcher, and that is sent. */
+  afterStart?: boolean;
 }): Plan {
   const { local, confirmed } = input;
   const changes: PlannedChange[] = [];
@@ -128,6 +137,8 @@ export function planChanges(input: {
 
   const deletes: PlannedChange[] = [];
   let held = 0;
+  const heldOfKind = new Map<string, number>();
+  const deletedOfKind = new Map<string, number>();
   for (const [id, known] of confirmed) {
     const space = id.indexOf(" ");
     const kind = id.slice(0, space);
@@ -147,6 +158,7 @@ export function planChanges(input: {
     }
     if (known.gone || !known.here) continue;
     if (kind !== "setting" && kind !== "value") held += 1;
+    heldOfKind.set(kind, (heldOfKind.get(kind) ?? 0) + 1);
     if (local.has(id)) continue;
     if (known.behind) {
       behind += 1;
@@ -178,9 +190,20 @@ export function planChanges(input: {
       hash: "",
       change: { kind, key, baseVersion: known.version, deleted: true },
     });
+    deletedOfKind.set(kind, (deletedOfKind.get(kind) ?? 0) + 1);
   }
 
-  if (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held) {
+  const lostAKind =
+    input.afterStart === true &&
+    [...deletedOfKind].some(
+      ([kind, count]) =>
+        count > MANY_DELETES &&
+        count >= HALF_OF_A_KIND * (heldOfKind.get(kind) ?? 0),
+    );
+  if (
+    lostAKind ||
+    (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held)
+  ) {
     return { changes: [], settle, behind, suspicious: true };
   }
   return {
@@ -265,6 +288,54 @@ export function nextCursor(
     next = result.version;
   }
   return next;
+}
+
+/** A record this PC keeps to itself because the server cannot store it. */
+export type LeftOut = {
+  kind: string;
+  key: string;
+  /** "too-large": over what a record may hold. "not-text": a NUL character
+   *  in it, which the database cannot store. */
+  reason: "too-large" | "not-text";
+};
+
+/** What a record holds at most, as the JSON text the server stores (backend,
+ *  accounts.ts, maxRecordBytes). */
+export const MAX_RECORD_BYTES = 100_000;
+/** A NUL character as JSON text writes it: \u0000 behind an even number of
+ *  backslashes. The same test as the server's (backend, accountRoutes.ts). */
+const ESCAPED_NUL = /(?<!\\)(?:\\\\)*\\u0000/;
+const bytesOf = new TextEncoder();
+
+/**
+ * Splits changes into the ones the server takes and the ones it would
+ * refuse (docs/account-merge-plan.md, B6). It refuses the whole request for
+ * one such record, every time, so a PC never sends one: the record stays on
+ * this PC, as it is in the account or not at all, and is looked at again
+ * with every run.
+ */
+export function sendable(changes: readonly PlannedChange[]) {
+  const fits: PlannedChange[] = [];
+  const leftOut: LeftOut[] = [];
+  for (const planned of changes) {
+    const { change } = planned;
+    const reason = "deleted" in change ? null : refused(change.content);
+    if (reason) leftOut.push({ kind: change.kind, key: change.key, reason });
+    else fits.push(planned);
+  }
+  return { fits, leftOut };
+}
+
+function refused(content: unknown): LeftOut["reason"] | null {
+  const json = JSON.stringify(content) ?? "";
+  if (ESCAPED_NUL.test(json)) return "not-text";
+  // A character is one to three bytes: only a text that could be over the
+  // limit is counted byte by byte.
+  if (json.length * 3 <= MAX_RECORD_BYTES) return null;
+  return json.length > MAX_RECORD_BYTES ||
+    bytesOf.encode(json).length > MAX_RECORD_BYTES
+    ? "too-large"
+    : null;
 }
 
 /** Cuts changes into requests the server takes. A change larger than
