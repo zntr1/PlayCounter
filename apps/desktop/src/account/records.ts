@@ -184,7 +184,7 @@ const VALUE_FIELDS = [
 
 /** Totals of sessions this PC folded away (sessionPersistence.ts). They are
  *  numbers without sessions, so they travel as one record per PC. */
-const FOLDED_FIELDS = [
+export const FOLDED_FIELDS = [
   "archivedSeconds",
   "archivedGameSeconds",
   "archivedConsoleSeconds",
@@ -481,6 +481,21 @@ export function recordId(kind: string, key: string) {
   return `${kind} ${key}`;
 }
 
+/** The kind and key an entry of a saved list has as a record; null for a
+ *  field that is no such list, or an entry without a usable key. */
+export function savedListRecord(field: string, entry: unknown) {
+  const list = ENTRY_LISTS[field];
+  if (!list || !isEntry(entry)) return null;
+  const key = list.key(entry);
+  return key === null ? null : { kind: list.kind, key };
+}
+
+/** The kind the entries of a saved object have as records (a game's
+ *  journal, a correction); undefined for any other field. */
+export function savedMapKind(field: string): string | undefined {
+  return ENTRY_MAPS[field]?.kind;
+}
+
 /** What walking over saved data reports. */
 export type SavedRecordVisitor = {
   /**
@@ -636,7 +651,7 @@ const KNOWN_KINDS = new Set([
   TOOL_TIME_KIND,
 ]);
 
-function hasFoldedTotals(data: Record<string, unknown>) {
+export function hasFoldedTotals(data: Record<string, unknown>) {
   return FOLDED_FIELDS.some((field) => {
     const value = data[field];
     return isEntry(value) ? Object.keys(value).length > 0 : Boolean(value);
@@ -644,7 +659,7 @@ function hasFoldedTotals(data: Record<string, unknown>) {
 }
 
 /** Adds numbers, and objects of numbers to any depth, into `total`. */
-function addInto(total: Entry, more: Entry) {
+export function addInto(total: Entry, more: Entry) {
   for (const [key, value] of Object.entries(more)) {
     if (typeof value === "number" && Number.isFinite(value)) {
       const before = total[key];
