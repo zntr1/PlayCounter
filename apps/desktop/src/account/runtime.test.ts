@@ -454,6 +454,43 @@ describe("signing in, the account has a library", () => {
     },
   );
 
+  // The question can stay open for minutes, and the upload takes its time.
+  // What the PC tracks meanwhile is its library too.
+  it("keeps a session that ended while the question was open: it is in the library the app starts from, and goes to the account", async () => {
+    const server = await accountWithDesktopLibrary();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(LAPTOP, [session(90, 9)]);
+
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => {
+        // A game was closed while the player read the window.
+        useAppStore.setState({
+          recentSessions: [session(91, 10), session(90, 9)],
+        });
+        persistAppState(useAppStore.getState());
+        return true;
+      },
+    );
+
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    const saved = readPersistedRecord().sessions as Session[];
+    expect(saved.map((item) => item.id)).toEqual([91, 90, 2, 1]);
+    // The app starts again, and its first sync sends that session.
+    await startAgain();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(server.content("session", "91")).toMatchObject({ id: 91 });
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+  });
+
   it("backs up this PC, adds its library to the account and starts the app from both", async () => {
     const server = await accountWithDesktopLibrary();
     const { outcome } = await laptopSignsIn(server, true);
@@ -2278,6 +2315,48 @@ describe("a record the account cannot store is written to the log", () => {
     expect(server.content("journal", "igdb:113112")).toMatchObject({
       note: "short",
     });
+    expect(logged()).toHaveLength(1);
+  });
+});
+
+// docs/account-merge-plan.md, B7: the server's database was restored from a
+// backup. The PC brings its account forward again by itself; nothing
+// changes on the PC, nothing is asked, and the app does not start again.
+describe("the server's data was set back", () => {
+  it("sends again what the account lost, with the next sync, and notes it in the log", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    const backup = server.backup();
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(useAppStore.getState());
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    invokeMock.mockClear();
+
+    server.restore(backup);
+    expect(server.content("session", "2")).toBeUndefined();
+    const status = await syncNow();
+
+    expect(status).toMatchObject({ state: "synced" });
+    expect(server.content("session", "2")).toMatchObject({ id: 2 });
+    expect(reload).not.toHaveBeenCalled();
+    expect(invoked("backup_local_data")).toEqual([]);
+    expect(readPersistedRecord().sessions).toHaveLength(2);
+    const logged = () =>
+      useAppStore
+        .getState()
+        .runtimeLog.map((entry) => entry.message)
+        .filter((message) => message.includes("set back"));
+    expect(logged()).toEqual([
+      "account sync: the server's data had been set back; this PC sent again what it knew",
+    ]);
+    // A sync after that is an ordinary one.
+    await syncNow();
     expect(logged()).toHaveLength(1);
   });
 });

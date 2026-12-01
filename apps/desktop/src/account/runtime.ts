@@ -379,8 +379,9 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   let status: SyncStatus;
   let taken: string[] = [];
   let notesTakenOut: true | undefined;
+  let broughtForward: true | undefined;
   try {
-    ({ status, taken, notesTakenOut } = await running.run(
+    ({ status, taken, notesTakenOut, broughtForward } = await running.run(
       saved ?? latest ?? currentSaved(),
       {
         ...options,
@@ -409,6 +410,14 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   }
   useAccount.setState({ status, syncing: false });
   logLeftOut(status);
+  if (broughtForward) {
+    // Nothing changed on this PC and nothing is asked: a line for whoever
+    // has to find out what happened (docs/account-merge-plan.md, B7).
+    useAppStore.getState().addRuntimeLogEntry(
+      // i18n-exempt: a diagnostic for the log
+      "account sync: the server's data had been set back; this PC sent again what it knew",
+    );
+  }
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out" && isVisiting()) {
     // Another device removed the visit: it ends here as at sign-out
@@ -811,13 +820,16 @@ export async function signInWithCode(
     }
   };
 
+  /** This PC's data as the app holds it at this moment, under the install
+   *  id the account knows the PC by. */
+  const thisPcNow = (): Saved =>
+    formerInstall
+      ? { ...currentSaved(), installUuid: givenInstall }
+      : currentSaved();
+
   let joined;
   try {
-    const here = visit
-      ? visitBase()
-      : formerInstall
-        ? { ...currentSaved(), installUuid: givenInstall }
-        : currentSaved();
+    const here = visit ? visitBase() : thisPcNow();
     joined = await joining.join(here, {
       foundHere,
       visit,
@@ -898,7 +910,9 @@ export async function signInWithCode(
     // are no news of this start: held back once, as after a backup import.
     setAccountSession(withHolds(session));
     loadTaken({
-      ...joined.saved,
+      // With what this PC got since the question was asked: a session that
+      // ended while the window was open, or while the library was sent.
+      ...joined.finish(thisPcNow()),
       suppressStartupNotificationsOnce: true,
       suppressContributionNotificationsOnce: true,
     });

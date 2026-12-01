@@ -59,6 +59,17 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
     get version() {
       return version;
     },
+    /** Everything the server holds now, as a backup of its database has it. */
+    backup() {
+      return { records: new Map(records), version };
+    },
+    /** The database is restored from a backup: every account is back at
+     *  that state, and versions are given out from there again. */
+    restore(backup: { records: Map<string, AccountRecord>; version: number }) {
+      records.clear();
+      for (const [key, record] of backup.records) records.set(key, record);
+      version = backup.version;
+    },
     get minAppVersion() {
       return minAppVersion;
     },

@@ -18,8 +18,9 @@ import {
   type LocalRecord,
   type PlannedChange,
 } from "./changes";
+import { contentHash } from "./hash";
 import { takeIncoming } from "./incoming";
-import { createLocalRecordReader } from "./localRecords";
+import { createLocalRecordReader, sessionStart } from "./localRecords";
 import {
   applyRecordsToSaved,
   eachSavedRecord,
@@ -73,6 +74,9 @@ export type RunResult = {
   taken: string[];
   /** Asked for with `takeOutNotes`, and done. */
   notesTakenOut?: true;
+  /** The server's data had been set back to an earlier state, and this PC
+   *  brought its account forward again (docs/account-merge-plan.md, B7). */
+  broughtForward?: true;
 };
 
 export type JoinResult =
@@ -88,6 +92,12 @@ export type JoinResult =
       saved: Record<string, unknown>;
       sent: number;
       backupPath: string | null;
+      /** The joined library once more, with what this PC got since it was
+       *  asked: the question can stay open for minutes, and the upload
+       *  takes its time. `now` is what the app holds at this moment. What
+       *  it has more than `saved` is not in the account yet: the first sync
+       *  after the start sends it. */
+      finish: (now: Record<string, unknown>) => Record<string, unknown>;
     }
   /** The player said no when asked. Nothing was sent and nothing changed. */
   | { kind: "cancelled" }
@@ -273,6 +283,10 @@ const asRecord = <T>(value: unknown) =>
     ? value
     : {}) as Record<string, T>;
 
+/** An answer's version is below the highest one this PC was ever told: the
+ *  server's data went back to an earlier state (a restored backup). */
+class AccountWentBack extends Error {}
+
 function failure(error: unknown): SyncStatus {
   if (error instanceof AccountApiError) {
     if (error.status === 401) return { state: "signed-out" };
@@ -312,6 +326,9 @@ export function createAccountSync(deps: {
   let confirmed = new Map<string, Confirmed>();
   let cursor = 0;
   let savedCursor = 0;
+  /** The highest version of the account this PC was ever told. Versions
+   *  only go up, so an answer below it means the account went back. */
+  let highest = 0;
   let loaded = false;
   /** Changes to `confirmed` not yet written to the store. */
   const unsaved = new Map<string, Confirmed | null>();
@@ -333,6 +350,12 @@ export function createAccountSync(deps: {
   const note = (id: string, value: Confirmed) => {
     confirmed.set(id, value);
     unsaved.set(id, value);
+    highest = Math.max(highest, value.version);
+  };
+  /** An answer of the server: is the account still where this PC knew it? */
+  const told = (version: number) => {
+    if (version < highest) throw new AccountWentBack();
+    highest = version;
   };
   /** What a plan learned without asking. A record of a kind the account
    *  no longer holds is forgotten with its content. */
@@ -364,9 +387,30 @@ export function createAccountSync(deps: {
     confirmed = state.records;
     cursor = state.cursor;
     savedCursor = cursor;
+    highest = cursor;
+    for (const known of confirmed.values()) {
+      highest = Math.max(highest, known.version);
+    }
     unsaved.clear();
     unsavedContents.clear();
     loaded = true;
+  }
+
+  /** Everything the account holds now: the newest version of every record,
+   *  whatever page it came on, and how far that reads. */
+  async function readAccount() {
+    const newest = new Map<string, AccountRecord>();
+    let after = 0;
+    for (;;) {
+      const page = await deps.api.pull(after);
+      heard(page.holds);
+      for (const record of page.records) {
+        newest.set(recordId(record.kind, record.key), record);
+      }
+      const last = page.records.at(-1);
+      if (last) after = last.version;
+      if (!page.hasMore || !last) return { newest, after };
+    }
   }
 
   /** Asks for what other PCs changed since this PC last asked. Gives each
@@ -375,6 +419,7 @@ export function createAccountSync(deps: {
     let reached = cursor;
     for (;;) {
       const page = await deps.api.pull(reached);
+      told(page.version);
       heard(page.holds);
       for (const record of page.records) newer(record);
       const last = page.records.at(-1);
@@ -533,6 +578,9 @@ export function createAccountSync(deps: {
       const response = await deps.api.push(
         part.map((planned) => planned.change),
       );
+      // Before anything of the answer is noted: what this PC knew stays as
+      // it was when the account went back.
+      told(response.version);
       heard(response.holds);
       on.accepted(applyResults(confirmed, part, response.results).accepted);
       answered += part.length;
@@ -598,6 +646,161 @@ export function createAccountSync(deps: {
     }
   }
 
+  /**
+   * The server's data went back to an earlier state (docs/
+   * account-merge-plan.md, B7): a database restored from a backup. Every PC
+   * knows more than the account then. This PC brings the account forward
+   * to what it knew, and nothing changes on the PC:
+   *
+   * - a record it holds is compared with the account's at its next plan,
+   *   and sent when it differs or is missing there;
+   * - a record it knew in the account without holding it (a session folded
+   *   into its totals, an app it ignores) is sent again from what it
+   *   remembers of the account;
+   * - a record it knew as deleted, or has deleted since, is deleted again;
+   * - a record the account has newer than this PC knew is another PC's
+   *   news from after the account went back: taken by the usual rules.
+   *
+   * What is sent here is in the account before anything this PC knows is
+   * replaced: when the connection breaks, the next run does it all again.
+   */
+  async function bringForward(saved: Record<string, unknown>) {
+    const { newest, after } = await readAccount();
+    const knew = confirmed;
+    const local = read(saved, { folded: false, holds: holdsNow() }).records;
+    /** Known in the account, and not compared with what this PC holds. */
+    const notCompared = (id: string, known: Confirmed) =>
+      !known.gone &&
+      !local.has(id) &&
+      (!known.here || id.startsWith("folded "));
+    await persist();
+    const remembered = await deps.store.contents(
+      [...knew].flatMap(([id, known]) => (notCompared(id, known) ? [id] : [])),
+    );
+
+    const next = new Map<string, Confirmed>();
+    const contents = new Map<string, unknown>();
+    const again: PlannedChange[] = [];
+    /** Before the oldest record that is news to this PC. */
+    let newsAfter = after;
+    const startOf = (record: AccountRecord) => {
+      const at = record.deleted
+        ? undefined
+        : sessionStart(record.kind, record.content);
+      return at === undefined ? {} : { at };
+    };
+    for (const [id, record] of newest) {
+      const { kind, key, version } = record;
+      const known = knew.get(id);
+      const live = !record.deleted && record.content !== undefined;
+      if (!isKnownRecord(kind, key)) {
+        // A newer PlayCounter's record: left alone, as always.
+        next.set(
+          id,
+          live
+            ? { version, hash: "", here: false }
+            : { version, hash: "", here: false, gone: true },
+        );
+        continue;
+      }
+      if (live) contents.set(id, record.content);
+      const mine = local.get(id);
+      const theirHash = live ? contentHash(record.content) : "";
+      if (live && mine?.hash === theirHash) {
+        // The same on both sides, whoever wrote it.
+        next.set(id, {
+          version,
+          hash: theirHash,
+          here: true,
+          ...startOf(record),
+        });
+        continue;
+      }
+      if (!known || version > known.version) {
+        // Written after the account went back, by another PC: news. This
+        // PC keeps what it knew of the record, and asks from before it.
+        if (known) next.set(id, known);
+        newsAfter = Math.min(newsAfter, version - 1);
+        continue;
+      }
+      // From here on this PC knows the record as the account has it, or
+      // newer.
+      if (notCompared(id, known)) {
+        const kept = remembered.get(id);
+        if (kept !== undefined && (!live || contentHash(kept) !== theirHash)) {
+          again.push({
+            id,
+            hash: "",
+            change: { kind, key, baseVersion: version, content: kept },
+          });
+        }
+        next.set(id, {
+          version,
+          hash: "",
+          here: known.here,
+          ...(known.at === undefined ? startOf(record) : { at: known.at }),
+        });
+        continue;
+      }
+      next.set(
+        id,
+        live
+          ? // Held here, or deleted here since: the next plan sends this
+            // PC's record on top of it, or the delete.
+            { version, hash: theirHash, here: true, ...startOf(record) }
+          : // Deleted in the account as it is now, and here it is back (or
+            // was never gone): the next plan sends it again.
+            { version, hash: "", here: false, gone: true },
+      );
+    }
+    // What this PC knew in the account without holding it, and the account
+    // no longer has at all.
+    for (const [id, kept] of remembered) {
+      if (newest.has(id)) continue;
+      const space = id.indexOf(" ");
+      const kind = id.slice(0, space);
+      const key = id.slice(space + 1);
+      if (!isKnownRecord(kind, key)) continue;
+      again.push({
+        id,
+        hash: "",
+        change: { kind, key, baseVersion: 0, content: kept },
+      });
+    }
+
+    // Sent before anything this PC knows is replaced, and noted only then.
+    const versions = new Map<string, number>();
+    for (const part of batches(sendable(again).fits, BATCH)) {
+      const response = await deps.api.push(part.map(({ change }) => change));
+      heard(response.holds);
+      part.forEach((planned, index) => {
+        const result = response.results[index];
+        if (result && !("conflict" in result)) {
+          versions.set(planned.id, result.version);
+        }
+      });
+    }
+
+    await deps.store.clear();
+    await load();
+    for (const [id, value] of next) note(id, value);
+    for (const [id, content] of contents) unsavedContents.set(id, content);
+    for (const [id, version] of versions) {
+      const known = knew.get(id);
+      const kept = remembered.get(id);
+      const at = sessionStart(id.slice(0, id.indexOf(" ")), kept);
+      note(id, {
+        version,
+        hash: "",
+        here: known?.here ?? false,
+        ...(at === undefined ? {} : { at }),
+      });
+      unsavedContents.set(id, kept);
+    }
+    cursor = newsAfter;
+    await persist();
+  }
+
   async function runOnce(
     saved: Record<string, unknown>,
     options: {
@@ -617,6 +820,8 @@ export function createAccountSync(deps: {
     }
     const app = options.app;
     let sent = 0;
+    /** The account had gone back, and this run brought it forward. */
+    let broughtForward = false;
     /** What the last plan held that the server cannot store. */
     let leftOut: LeftOut[] = [];
     const kinds = new Set<string>();
@@ -704,6 +909,21 @@ export function createAccountSync(deps: {
           pull = false;
         }
       } catch (error) {
+        if (error instanceof AccountWentBack && !broughtForward) {
+          try {
+            await bringForward(app?.saved() ?? current);
+          } catch (again) {
+            // Nothing this PC knew was replaced: the next run notices it
+            // again and does it all.
+            return { sent, status: failure(again), taken: [...kinds] };
+          }
+          broughtForward = true;
+          // Once more, from what the account holds now.
+          if (app) current = app.saved();
+          pull = true;
+          round -= 1;
+          continue;
+        }
         await persist();
         return { sent, status: failure(error), taken: [...kinds] };
       }
@@ -772,6 +992,7 @@ export function createAccountSync(deps: {
           : { state: "synced", at: now(), ...named },
       taken: [...kinds],
       ...(notesTakenOut ? { notesTakenOut: true as const } : {}),
+      ...(broughtForward ? { broughtForward: true as const } : {}),
     };
   }
 
@@ -785,33 +1006,30 @@ export function createAccountSync(deps: {
     here: Record<string, unknown>,
     options: JoinOptions,
   ): Promise<JoinResult> {
-    // The newest version of every record, whatever page it came on.
-    const newest = new Map<string, AccountRecord>();
-    let after = 0;
-    for (;;) {
-      const page = await deps.api.pull(after);
-      heard(page.holds);
-      for (const record of page.records) {
-        newest.set(recordId(record.kind, record.key), record);
-      }
-      const last = page.records.at(-1);
-      if (last) after = last.version;
-      if (!page.hasMore || !last) break;
-    }
+    const { newest, after } = await readAccount();
     const live = [...newest.values()].filter((record) => !record.deleted);
-    let saved = here;
-    if (options.formerInstall && !options.visit) {
-      // What the backup this PC was set up from held is the other PC's
-      // count. Whatever the player answers: it is never sent a second time.
+    /** This PC's data as it joins. With a new install id: without what the
+     *  backup it was set up from held, which is the other PC's count.
+     *  Whatever the player answers, that is never sent a second time. */
+    const joining = (pc: Record<string, unknown>) => {
+      if (!options.formerInstall || options.visit) return pc;
       const toolUsage = withoutCopiedToolTime(
-        here.toolUsage,
+        pc.toolUsage,
         live,
         options.formerInstall,
       );
-      if (toolUsage !== here.toolUsage) saved = { ...here, toolUsage };
-    }
+      return toolUsage === pc.toolUsage ? pc : { ...pc, toolUsage };
+    };
+    const saved = joining(here);
     if (options.add && !options.visit && hasLibrary(saved)) {
-      const added = await addToAccount(saved, options, newest, live, after);
+      const added = await addToAccount(
+        saved,
+        options,
+        newest,
+        live,
+        after,
+        joining,
+      );
       if (added !== "replace") return added;
       // The second answer: only the account's library, as for any PC.
     } else if (
@@ -877,24 +1095,30 @@ export function createAccountSync(deps: {
     newest: Map<string, AccountRecord>,
     live: AccountRecord[],
     after: number,
+    joining: (pc: Record<string, unknown>) => Record<string, unknown>,
   ): Promise<JoinResult | "replace"> {
     const holds = holdsNow();
-    const there = savedFromRecords(
-      live.map(({ kind, key, content }) => ({ kind, key, content })),
-      saved,
-      { foundHere: options.foundHere, holds },
-    );
     const deleted = new Set<string>();
     const totalsHeld = new Set<string>();
     for (const [id, record] of newest) {
       if (record.deleted) deleted.add(id);
       else if (record.kind === "folded") totalsHeld.add(record.key);
     }
-    const added = addLibrary(there, saved, {
-      deleted,
-      totalsHeld,
-      sharesInstall: options.formerInstall !== undefined,
-    });
+    /** The account's library as it was just read, with `pc` added to it. */
+    const joinWith = (pc: Record<string, unknown>) => {
+      const there = savedFromRecords(
+        live.map(({ kind, key, content }) => ({ kind, key, content })),
+        pc,
+        { foundHere: options.foundHere, holds },
+      );
+      const added = addLibrary(there, pc, {
+        deleted,
+        totalsHeld,
+        sharesInstall: options.formerInstall !== undefined,
+      });
+      return { there, added };
+    };
+    const { there, added } = joinWith(saved);
 
     if (options.confirm) {
       const answer = await options.confirm({
@@ -993,7 +1217,20 @@ export function createAccountSync(deps: {
       note(id, { ...rest, here: false });
     }
     await persist();
-    return { kind: "added", saved: library, sent, backupPath };
+    return {
+      kind: "added",
+      saved: library,
+      sent,
+      backupPath,
+      // Joined afresh from what the account held and what this PC holds
+      // now: a session that ended meanwhile is in it, and unknown to the
+      // account, so the first sync after the start sends it.
+      finish: (now) => {
+        const again = { ...joinWith(joining(now)).added.saved };
+        keepNewest(again);
+        return again;
+      },
+    };
   }
 
   return {

@@ -2023,3 +2023,287 @@ describe("one record the server refuses does not hold up the rest", () => {
     });
   });
 });
+
+// docs/account-merge-plan.md, B7. The server's database is restored from a
+// backup: the account is back at an earlier state, and every PC knows more
+// than the account. A PC notices it by an answer whose version is below
+// what it has read, and brings the account forward to what it knew. Nothing
+// changes on the PC.
+describe("the server's database is set back", () => {
+  const journal = (note: string) => ({ "igdb:113112": { note, tier: "S" } });
+  const live = (server: ReturnType<typeof fakeAccountServer>, kind: string) =>
+    [...server.records.values()]
+      .filter((record) => record.kind === kind && !record.deleted)
+      .map((record) => record.key)
+      .sort();
+
+  /** The desktop synced, the server made its backup, and the desktop went
+   *  on: session 2 deleted, session 3 played, the note rewritten. */
+  async function wentOnAfterTheBackup() {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(desktopSave());
+    const backup = server.backup();
+    const now = desktopSave({
+      sessions: [session(3, day(3)), session(1, day(1))],
+      gameJournals: journal("Spear build"),
+    });
+    await desktop.sync.run(now);
+    expect(live(server, "session")).toEqual(["1", "3"]);
+    return { server, desktop, backup, now };
+  }
+
+  it("brings the account forward again: what it lost is back, what was deleted since is deleted again", async () => {
+    const { server, desktop, backup, now } = await wentOnAfterTheBackup();
+    const firstSession = server.records.get("session 1");
+
+    server.restore(backup);
+    expect(live(server, "session")).toEqual(["1", "2"]);
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      note: "Bow build",
+    });
+    const result = await desktop.sync.run(now, { pull: true });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    expect(live(server, "session")).toEqual(["1", "3"]);
+    // The note as this PC has it: not the old one, and not both.
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Spear build",
+      tier: "S",
+    });
+    // What the account still had as this PC knows it was not sent again.
+    expect(server.records.get("session 1")).toEqual(firstSession);
+    expect(server.content("shelf", "s1")).toBeDefined();
+
+    server.requests.length = 0;
+    const again = await desktop.sync.run(now, { pull: true });
+    expect(again).toMatchObject({ sent: 0, status: { state: "synced" } });
+    expect("broughtForward" in again).toBe(false);
+    expect(pushes(server)).toEqual([]);
+  });
+
+  it("notices it by the answer to a change it sends, too", async () => {
+    const { server, desktop, backup, now } = await wentOnAfterTheBackup();
+    server.restore(backup);
+    const played = {
+      ...now,
+      sessions: [session(4, day(4)), session(3, day(3)), session(1, day(1))],
+    };
+
+    // No pull is due: only the new session goes out.
+    const result = await desktop.sync.run(played, { pull: false });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    expect(live(server, "session")).toEqual(["1", "3", "4"]);
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      note: "Spear build",
+    });
+  });
+
+  it("sends again what it does not hold itself: a session it folded into its totals since", async () => {
+    const server = fakeAccountServer();
+    // This PC keeps two sessions; the account keeps them all.
+    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    const save = (...ids: number[]) =>
+      desktopSave({ sessions: ids.map((id) => session(id, day(id))) });
+    await desktop.sync.join(save(2, 1));
+    const backup = server.backup();
+    await desktop.sync.run(save(3, 2));
+    await desktop.sync.run(save(5, 4));
+    expect(live(server, "session")).toEqual(["1", "2", "3", "4", "5"]);
+
+    server.restore(backup);
+    expect(live(server, "session")).toEqual(["1", "2"]);
+    const result = await desktop.sync.run(save(5, 4), { pull: true });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    // Session 3 is nowhere on this PC but in its totals, and it is back.
+    expect(live(server, "session")).toEqual(["1", "2", "3", "4", "5"]);
+    expect(server.content("session", "3")).toMatchObject({ id: 3 });
+  });
+
+  it("leaves a second PC with nothing to send that the first one brought back, and keeps what only it has", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const laptop = pc(server, "LAPTOP");
+    await desktop.sync.join(desktopSave());
+    // The laptop takes the account's library, and plays session 7.
+    const taken = await laptop.sync.join({ installUuid: LAPTOP });
+    if (taken.kind !== "take") throw new Error(taken.kind);
+    const backup = server.backup();
+    const laptopNow = {
+      ...taken.saved,
+      sessions: [
+        session(8, day(8)),
+        session(7, day(7)),
+        session(2, day(2)),
+        session(1, day(1)),
+      ],
+    };
+    await laptop.sync.run(laptopNow);
+    const desktopNow = desktopSave({
+      sessions: [session(3, day(3)), session(2, day(2)), session(1, day(1))],
+    });
+    await desktop.sync.run(desktopNow, { pull: false });
+
+    server.restore(backup);
+    const first = await desktop.sync.run(desktopNow, { pull: true });
+    expect(first).toMatchObject({ broughtForward: true });
+    expect(live(server, "session")).toEqual(["1", "2", "3"]);
+
+    server.requests.length = 0;
+    const second = await laptop.sync.run(laptopNow, { pull: true });
+    expect(second).toMatchObject({
+      status: { state: "behind" },
+      broughtForward: true,
+    });
+    // Only its own sessions went out; the desktop's session 3 is news to it.
+    expect(sentKeys(server).sort()).toEqual(["session 7", "session 8"]);
+    expect(live(server, "session")).toEqual(["1", "2", "3", "7", "8"]);
+    expect([...server.records.values()].some((record) => record.deleted)).toBe(
+      false,
+    );
+  });
+
+  it("takes a delete another PC made again after the account went back", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const laptop = pc(server, "LAPTOP");
+    await desktop.sync.join(desktopSave());
+    const taken = await laptop.sync.join({ installUuid: LAPTOP });
+    if (taken.kind !== "take") throw new Error(taken.kind);
+    const backup = server.backup();
+    // After the backup: the laptop plays sessions 7 and 8, then the desktop
+    // deletes session 2. The laptop never heard of that delete.
+    const laptopSaved = {
+      ...taken.saved,
+      sessions: [
+        session(8, day(8)),
+        session(7, day(7)),
+        session(2, day(2)),
+        session(1, day(1)),
+      ],
+    };
+    await laptop.sync.run(laptopSaved);
+    const desktopNow = desktopSave({ sessions: [session(1, day(1))] });
+    await desktop.sync.run(desktopNow, { pull: false });
+
+    server.restore(backup);
+    // PlayCounter was closed and opened again in between: what the desktop
+    // knows of the account is what it wrote down.
+    await desktop.restart();
+    await desktop.sync.run(desktopNow, { pull: true });
+    expect(live(server, "session")).toEqual(["1"]);
+
+    const app = { saved: laptopSaved as Save };
+    const result = await laptop.sync.run(app.saved, {
+      pull: true,
+      app: {
+        saved: () => app.saved,
+        load: (next: Save) => {
+          app.saved = next;
+        },
+      },
+    });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    // The desktop's delete counts; the laptop's own sessions are back.
+    expect(
+      (app.saved.sessions as { id: number }[]).map((item) => item.id),
+    ).toEqual([8, 7, 1]);
+    expect(live(server, "session")).toEqual(["1", "7", "8"]);
+  });
+
+  it("changes nothing when the connection breaks while it brings the account forward, and does it with the next sync", async () => {
+    const { server, desktop, backup, now } = await wentOnAfterTheBackup();
+    server.restore(backup);
+    // The answer that shows it arrives; the next request does not.
+    server.failing = "offline";
+    server.failAfter = 1;
+
+    const broken = await desktop.sync.run(now, { pull: true });
+    expect(broken).toMatchObject({ status: { state: "offline" } });
+    expect(live(server, "session")).toEqual(["1", "2"]);
+
+    server.failing = null;
+    server.failAfter = Infinity;
+    const result = await desktop.sync.run(now, { pull: true });
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    expect(live(server, "session")).toEqual(["1", "3"]);
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      note: "Spear build",
+    });
+  });
+
+  it("sends its totals again as it first sent them, never what they have grown to", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    const save = (archived: number, ...ids: number[]) =>
+      desktopSave({
+        sessions: ids.map((id) => session(id, day(id))),
+        archivedSeconds: archived,
+        archivedGameSeconds: { "igdb:119171": archived },
+      });
+    const empty = server.backup();
+    // 2 hours from before the account; sessions 1 and 2 are listed.
+    await desktop.sync.join(save(7_200, 2, 1));
+    expect(server.content("folded", DESKTOP)).toMatchObject({
+      archivedSeconds: 7_200,
+    });
+    // Sessions 3 and 4 are played: 1 and 2 leave the list, and their hour
+    // is in this PC's totals now.
+    await desktop.sync.run(save(7_200 + 3_600, 4, 3));
+
+    server.restore(empty);
+    const result = await desktop.sync.run(save(7_200 + 3_600, 4, 3), {
+      pull: true,
+    });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    // The totals as this PC first sent them, and sessions 1 and 2 as
+    // sessions: their hour is in the account once.
+    expect(server.content("folded", DESKTOP)).toEqual({
+      archivedSeconds: 7_200,
+      archivedGameSeconds: { "igdb:119171": 7_200 },
+    });
+    expect(live(server, "session")).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("fills an account that went back to nothing", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    const empty = server.backup();
+    await desktop.sync.join(desktopSave());
+
+    server.restore(empty);
+    const result = await desktop.sync.run(desktopSave(), { pull: true });
+
+    expect(result).toMatchObject({
+      status: { state: "synced" },
+      broughtForward: true,
+    });
+    expect(live(server, "session")).toEqual(["1", "2"]);
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Bow build",
+      tier: "S",
+    });
+  });
+});

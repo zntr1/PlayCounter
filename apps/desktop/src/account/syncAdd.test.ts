@@ -893,3 +893,37 @@ describe("a PC that was given a new install id adds its library", () => {
     );
   });
 });
+
+// Found 2026-12-01: the question can stay open for minutes and the upload
+// takes its time. What the PC tracks meanwhile was not in the library it
+// then started from.
+describe("what the PC got while it was asked and while its library was sent", () => {
+  it("is in the library it starts from, and its first sync sends it", async () => {
+    const { server } = await account();
+    const { laptop, joined } = await add(server);
+    // A game was closed in the meantime.
+    const now = laptopSave({
+      sessions: [
+        session(92, day(11), 30),
+        session(91, day(10), 40),
+        session(90, day(9), 20),
+      ],
+    });
+
+    const library = joined.finish(now);
+
+    expect(ids(library)).toEqual([92, 91, 90, 2, 1]);
+    // What the join itself made is as it was: the note of both, both shelves.
+    expect(library.gameJournals).toEqual(joined.saved.gameJournals);
+    expect(library.personalShelves).toEqual(joined.saved.personalShelves);
+    server.requests.length = 0;
+    await laptop.sync.run(library);
+    expect(sentKeys(server)).toEqual(["session 92"]);
+  });
+
+  it("is the joined library itself when nothing happened", async () => {
+    const { server } = await account();
+    const { joined } = await add(server);
+    expect(joined.finish(laptopSave())).toEqual(joined.saved);
+  });
+});
