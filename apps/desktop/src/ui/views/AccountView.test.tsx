@@ -1082,6 +1082,63 @@ describe("with an account", () => {
     );
   });
 
+  it("says it without a name when the entry is nothing a player knows by name", async () => {
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "One entry does not fit into your account and stays on this PC. Everything else syncs.",
+    );
+    // Never the name the record has in the account.
+    expect(text()).not.toContain("autoDetectedGameKeys");
+    expect(text()).not.toContain("value ");
+  });
+
+  it("names the first entry a player knows when several do not fit", async () => {
+    useAppStore.setState({
+      personalShelves: [{ id: "shelf-1", name: "Roguelikes" }],
+    });
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+          { kind: "shelf", key: "shelf-1", reason: "not-text" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC, among them Roguelikes. Everything else syncs.",
+    );
+    expect(text()).not.toContain("autoDetectedGameKeys");
+  });
+
+  it("says that several do not fit when none of them has a name", async () => {
+    useAccount.setState({
+      status: {
+        state: "synced",
+        at: 0,
+        leftOut: [
+          { kind: "value", key: "autoDetectedGameKeys", reason: "too-large" },
+          { kind: "order", key: "shelf", reason: "too-large" },
+        ],
+      },
+    });
+    await renderAccountSettings();
+    expect(text()).toContain(
+      "Some entries do not fit into your account and stay on this PC. Everything else syncs.",
+    );
+  });
+
   it("is found by the Settings search", async () => {
     await renderAccountSettings();
     await type(

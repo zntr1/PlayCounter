@@ -349,6 +349,28 @@ async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
   await invoke("account_token_clear").catch(() => {});
 }
 
+/** The records the account cannot store, as last written to the log. */
+let loggedLeftOut = "";
+
+/**
+ * Settings names an entry that does not fit in the player's words
+ * (leftOutName.ts). Which record it is goes to the log, for whoever has to
+ * find it: once, not with every sync, and again when it changes.
+ */
+function logLeftOut(status: SyncStatus) {
+  const leftOut = "leftOut" in status ? (status.leftOut ?? []) : [];
+  const records = leftOut
+    .map(({ kind, key, reason }) => `${kind} ${key} (${reason})`)
+    .join(", ");
+  if (records === loggedLeftOut) return;
+  loggedLeftOut = records;
+  if (!records) return;
+  useAppStore.getState().addRuntimeLogEntry(
+    // i18n-exempt: a diagnostic for the log
+    `account sync: the account cannot store ${records}; it stays on this PC`,
+  );
+}
+
 async function runSync(options: { pull?: boolean }, saved?: Saved) {
   const running = sync;
   // A reset or a failed load: what the app holds is not what was saved.
@@ -386,6 +408,7 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
     rememberHolds();
   }
   useAccount.setState({ status, syncing: false });
+  logLeftOut(status);
   if (taken.includes(TOOL_TIME_KIND)) void showSoftwareTimeElsewhere();
   if (status.state === "signed-out" && isVisiting()) {
     // Another device removed the visit: it ends here as at sign-out

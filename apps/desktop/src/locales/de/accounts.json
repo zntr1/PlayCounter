@@ -109,6 +109,8 @@
   "One entry is too large for your account. Tracking goes on; nothing more syncs.": "Ein Eintrag ist zu groß für dein Konto. Die Erfassung läuft weiter; es wird nichts mehr synchronisiert.",
   "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.": "Ein Eintrag passt nicht in dein Konto und bleibt auf diesem PC: {{name}}. Alles andere wird synchronisiert.",
   "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.": "Einige Einträge passen nicht in dein Konto und bleiben auf diesem PC, darunter {{name}}. Alles andere wird synchronisiert.",
+  "One entry does not fit into your account and stays on this PC. Everything else syncs.": "Ein Eintrag passt nicht in dein Konto und bleibt auf diesem PC. Alles andere wird synchronisiert.",
+  "Some entries do not fit into your account and stay on this PC. Everything else syncs.": "Einige Einträge passen nicht in dein Konto und bleiben auf diesem PC. Alles andere wird synchronisiert.",
   "Try now": "Jetzt versuchen",
   "Sync now": "Jetzt synchronisieren",
   "Update PlayCounter to keep syncing": "Aktualisiere PlayCounter, um weiter zu synchronisieren",

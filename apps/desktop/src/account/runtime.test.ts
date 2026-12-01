@@ -2227,3 +2227,57 @@ describe("a PC with the install id of another PC of the account signs in", () =>
     expect(endedSignIn()).toBeNull();
   });
 });
+
+// docs/account-merge-plan.md, "Open" 8: Settings names an entry that does not
+// fit in the player's words. Which record it is, the log says: once, not
+// with every sync.
+describe("a record the account cannot store is written to the log", () => {
+  const logged = () =>
+    useAppStore
+      .getState()
+      .runtimeLog.map((entry) => entry.message)
+      .filter((message) => message.includes("cannot store"));
+
+  it("names the record once, however often the PC syncs, and again when it changes", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    const journal = (note: string) => ({
+      "igdb:113112": {
+        game: { gameId: 113112, source: "igdb" as const },
+        note,
+        favorite: false,
+        status: null,
+        shelfIds: [],
+        playthroughs: [],
+        activePlaythroughId: null,
+      },
+    });
+    useAppStore.setState({ gameJournals: journal("x".repeat(100_001)) });
+    persistAppState(useAppStore.getState());
+
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await syncNow();
+    await syncNow();
+
+    expect(useAccount.getState().status).toMatchObject({
+      state: "synced",
+      leftOut: [{ kind: "journal", key: "igdb:113112", reason: "too-large" }],
+    });
+    expect(logged()).toEqual([
+      "account sync: the account cannot store journal igdb:113112 (too-large); it stays on this PC",
+    ]);
+
+    // The note is cut down: it is sent, and the log says nothing more.
+    useAppStore.setState({ gameJournals: journal("short") });
+    persistAppState(useAppStore.getState());
+    await syncNow();
+    expect(server.content("journal", "igdb:113112")).toMatchObject({
+      note: "short",
+    });
+    expect(logged()).toHaveLength(1);
+  });
+});

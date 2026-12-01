@@ -85,11 +85,19 @@ fn clear_at(path: &Path) -> Result<(), String> {
     }
 }
 
+/// The sign-in and, next to it, the PC's key.
+fn clear_both_at(token: &Path) -> Result<(), String> {
+    clear_at(token)?;
+    clear_at(&token.with_file_name("playcounter-pc.bin"))
+}
+
 /// For "Reset local data": the PC is signed out of its account as well,
-/// and is a new PC from then on, with a new key.
+/// and is a new PC from then on, with a new key. Kept, the key would make
+/// the account take a reset PC for the one it was (when the sign-out did
+/// not reach the server) and hand it its old install id again, which the
+/// reset has just replaced.
 pub(crate) fn clear(app: &AppHandle) -> Result<(), String> {
-    clear_at(&path(app)?)?;
-    clear_at(&key_path(app)?)
+    clear_both_at(&path(app)?)
 }
 
 #[tauri::command]
@@ -199,6 +207,25 @@ mod tests {
         let desktop = file("key-desktop").with_file_name("playcounter-pc.bin");
         let laptop = file("key-laptop").with_file_name("playcounter-pc.bin");
         assert_ne!(pc_key_at(&desktop), pc_key_at(&laptop));
+    }
+
+    // "Reset local data" and the end of a visit: nothing of the sign-in
+    // stays, and the PC is a new one to the account afterwards.
+    #[test]
+    fn clearing_the_sign_in_removes_the_token_and_the_key() {
+        let token = file("clear-both");
+        let key = token.with_file_name("playcounter-pc.bin");
+        save_at(&token, "token").unwrap();
+        let before = pc_key_at(&key).unwrap();
+
+        clear_both_at(&token).unwrap();
+
+        assert_eq!(load_at(&token).unwrap(), None);
+        assert!(!key.exists());
+        assert_ne!(pc_key_at(&key).unwrap(), before);
+        // Twice is fine, as with the token alone.
+        clear_both_at(&token).unwrap();
+        clear_both_at(&token).unwrap();
     }
 
     #[test]
