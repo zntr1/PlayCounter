@@ -740,7 +740,7 @@ const duration = (session: Session) =>
 
 /** Play on the console two running PCs both saw live: the same game, at
  *  overlapping times. */
-function sameConsolePlay(left: Session, right: Session) {
+export function sameConsolePlay(left: Session, right: Session) {
   if (left.origin !== "playstation" || right.origin !== "playstation") {
     return false;
   }

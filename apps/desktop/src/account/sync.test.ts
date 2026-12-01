@@ -2307,3 +2307,199 @@ describe("the server's database is set back", () => {
     });
   });
 });
+
+// docs/account-merge-plan.md, Part A, rule 1 says it for a sign-in: play on
+// the PlayStation that two running PCs both saw live is one session, the
+// longer. Found 2026-12-01: while both PCs are signed in, each sent its own
+// session and took the other's, and the evening stood in History twice.
+describe("two running PCs both saw the same play on the PlayStation", () => {
+  const evening = (
+    id: number,
+    startedAt: string,
+    minutes: number,
+    extra: Save = {},
+  ) => ({
+    ...session(id, startedAt, minutes),
+    exeName: "PPSA04609_00",
+    origin: "playstation",
+    console: "PS5",
+    ...extra,
+  });
+  type Running = ReturnType<typeof runningPc>;
+  /** A PC whose app runs: what it holds, and a sync that loads into it. */
+  function runningPc(
+    server: ReturnType<typeof fakeAccountServer>,
+    name: string,
+  ) {
+    const machine = pc(server, name);
+    const app = { saved: {} as Save };
+    return Object.assign(machine, {
+      app,
+      syncNow: () =>
+        machine.sync.run(app.saved, {
+          pull: true,
+          app: {
+            saved: () => app.saved,
+            load: (next: Save) => {
+              app.saved = next;
+            },
+          },
+        }),
+    });
+  }
+  /** Both PCs on one account, each holding sessions 1 and 2. */
+  async function twoPcs() {
+    const server = fakeAccountServer();
+    const desktop = runningPc(server, "DESKTOP");
+    const laptop = runningPc(server, "LAPTOP");
+    desktop.app.saved = desktopSave();
+    await desktop.sync.join(desktop.app.saved);
+    const taken = await laptop.sync.join({ installUuid: LAPTOP });
+    if (taken.kind !== "take") throw new Error(taken.kind);
+    laptop.app.saved = taken.saved;
+    return { server, desktop, laptop };
+  }
+  const plays = (machine: Running, ...played: Save[]) => {
+    machine.app.saved = {
+      ...machine.app.saved,
+      sessions: [...played, ...(machine.app.saved.sessions as Save[])],
+    };
+  };
+  /** Each PC syncs until nothing is left to send or take. */
+  async function settle(...machines: Running[]) {
+    for (let round = 0; round < 3; round += 1) {
+      for (const machine of machines) await machine.syncNow();
+    }
+  }
+  const held = (machine: Running) =>
+    (machine.app.saved.sessions as { id: number }[])
+      .map((item) => item.id)
+      .sort((left, right) => left - right);
+  const inAccount = (server: ReturnType<typeof fakeAccountServer>) =>
+    [...server.records.values()]
+      .filter((record) => record.kind === "session" && !record.deleted)
+      .map((record) => Number(record.key))
+      .sort((left, right) => left - right);
+
+  it("keeps one session on both PCs and in the account: the longer", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    // 20:00 to 23:00 on the PS5. The desktop saw 178 minutes of it, the
+    // laptop all 180.
+    plays(desktop, evening(31, "2026-11-20T20:01:00.000Z", 178));
+    plays(laptop, evening(32, "2026-11-20T20:00:00.000Z", 180));
+
+    await settle(desktop, laptop);
+
+    expect(held(desktop)).toEqual([1, 2, 32]);
+    expect(held(laptop)).toEqual([1, 2, 32]);
+    expect(inAccount(server)).toEqual([1, 2, 32]);
+  });
+
+  it("keeps the same one whichever PC syncs first", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(31, "2026-11-20T20:01:00.000Z", 178));
+    plays(laptop, evening(32, "2026-11-20T20:00:00.000Z", 180));
+
+    await settle(laptop, desktop);
+
+    expect(held(desktop)).toEqual([1, 2, 32]);
+    expect(held(laptop)).toEqual([1, 2, 32]);
+    expect(inAccount(server)).toEqual([1, 2, 32]);
+  });
+
+  it("keeps the one both PCs agree on when both saw it for the same time", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(31, "2026-11-20T20:00:10.000Z", 180));
+    plays(laptop, evening(32, "2026-11-20T20:00:00.000Z", 180));
+
+    await settle(desktop, laptop);
+
+    expect(held(desktop)).toEqual(held(laptop));
+    expect(held(desktop)).toHaveLength(3);
+    expect(inAccount(server)).toEqual(held(desktop));
+  });
+
+  it("keeps the whole evening when one PC saw it in two parts", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    // The laptop lost Sony for some minutes at nine.
+    plays(desktop, evening(41, "2026-11-20T20:00:00.000Z", 180));
+    plays(
+      laptop,
+      evening(43, "2026-11-20T21:10:00.000Z", 110),
+      evening(42, "2026-11-20T20:00:00.000Z", 60),
+    );
+
+    await settle(laptop, desktop);
+
+    expect(held(desktop)).toEqual([1, 2, 41]);
+    expect(held(laptop)).toEqual([1, 2, 41]);
+    expect(inAccount(server)).toEqual([1, 2, 41]);
+  });
+
+  it("settles it on the PC that hears of it, without waiting for the other PC", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(31, "2026-11-20T20:01:00.000Z", 178));
+    plays(laptop, evening(32, "2026-11-20T20:00:00.000Z", 180));
+    await laptop.syncNow();
+
+    // The laptop is switched off. The desktop sends its shorter session,
+    // hears of the longer one, and takes its own back.
+    await desktop.syncNow();
+
+    expect(held(desktop)).toEqual([1, 2, 32]);
+    expect(inAccount(server)).toEqual([1, 2, 32]);
+  });
+
+  it("settles an evening in two parts on the PC that saw the parts, by itself", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(41, "2026-11-20T20:00:00.000Z", 180));
+    plays(
+      laptop,
+      evening(43, "2026-11-20T21:10:00.000Z", 110),
+      evening(42, "2026-11-20T20:00:00.000Z", 60),
+    );
+    await desktop.syncNow();
+
+    await laptop.syncNow();
+
+    expect(held(laptop)).toEqual([1, 2, 41]);
+    expect(inAccount(server)).toEqual([1, 2, 41]);
+  });
+
+  it("leaves two evenings two, and two games two", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(51, "2026-11-20T20:00:00.000Z", 120));
+    plays(
+      laptop,
+      // The next evening, and another game on the same evening.
+      evening(52, "2026-11-21T20:00:00.000Z", 120),
+      evening(53, "2026-11-20T20:30:00.000Z", 60, {
+        gameId: 1942,
+        gameName: "The Witcher 3",
+      }),
+    );
+
+    await settle(desktop, laptop);
+
+    expect(held(desktop)).toEqual([1, 2, 51, 52, 53]);
+    expect(held(laptop)).toEqual([1, 2, 51, 52, 53]);
+    expect(inAccount(server)).toEqual([1, 2, 51, 52, 53]);
+  });
+
+  it("leaves a session of the PC and one logged by hand alone, also at the same time", async () => {
+    const { server, desktop, laptop } = await twoPcs();
+    plays(desktop, evening(61, "2026-11-20T20:00:00.000Z", 120));
+    plays(
+      laptop,
+      // Played on the laptop itself, and an evening typed in by hand.
+      session(62, "2026-11-20T20:10:00.000Z", 60),
+      { ...session(63, "2026-11-20T20:00:00.000Z", 90), origin: "manual" },
+    );
+
+    await settle(desktop, laptop);
+
+    expect(held(desktop)).toEqual([1, 2, 61, 62, 63]);
+    expect(held(laptop)).toEqual([1, 2, 61, 62, 63]);
+    expect(inAccount(server)).toEqual([1, 2, 61, 62, 63]);
+  });
+});

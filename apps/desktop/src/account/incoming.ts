@@ -1,4 +1,5 @@
-import type { AccountRecord } from "@playcounter/shared";
+import type { AccountRecord, Session } from "@playcounter/shared";
+import { sameConsolePlay } from "./addLibrary";
 import type { Confirmed, LocalRecord } from "./changes";
 import { contentHash } from "./hash";
 import { sessionStart } from "./localRecords";
@@ -37,6 +38,16 @@ export function takeIncoming(input: {
 }): Taken {
   const { local, heldBack, confirmed, contents } = input;
   const ownTotals = input.installUuid?.toLowerCase() ?? null;
+  /** The play on the PlayStation this PC saw live, read once when asked. */
+  let seenLive: { key: string; session: Session }[] | null = null;
+  const seenLiveHere = () =>
+    (seenLive ??= [...local.values()].flatMap((record) => {
+      if (record.kind !== "session") return [];
+      const session = record.content() as Session;
+      return session?.origin === "playstation"
+        ? [{ key: record.key, session }]
+        : [];
+    }));
   const taken: Taken = {
     apply: [],
     confirmed: new Map(),
@@ -139,8 +150,34 @@ export function takeIncoming(input: {
         continue;
       }
     }
+    if (kind === "session" && !mine) {
+      // Another PC's session of play on the PlayStation that this PC saw
+      // live too (both were running): one evening, one session, the longer
+      // (docs/account-merge-plan.md, Part A, rule 1).
+      const twins = seenLiveHere().filter((seen) =>
+        sameConsolePlay(seen.session, theirs as Session),
+      );
+      if (twins.some((seen) => outlasts(seen.session, theirs as Session))) {
+        // This PC's stays. The other is not taken, and is known as held
+        // here: the next plan deletes it in the account, as if the player
+        // had removed it.
+        continue;
+      }
+      for (const seen of twins) {
+        taken.apply.push({ kind, key: seen.key, deleted: true });
+      }
+    }
     taken.apply.push({ kind, key, content: theirs });
     taken.loaded.add(id);
   }
   return taken;
+}
+
+/** Of two sessions of the same play, the one that stays: the longer; the
+ *  one made first when both are as long, so every PC picks the same. */
+function outlasts(mine: Session, theirs: Session) {
+  const [left, right] = [mine, theirs].map((session) =>
+    Math.max(0, session.durationSeconds ?? 0),
+  );
+  return left > right || (left === right && mine.id < theirs.id);
 }
