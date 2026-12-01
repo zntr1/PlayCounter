@@ -995,6 +995,17 @@ export async function fetchAccountContributions(): Promise<ContributionsResponse
   return server.contributions();
 }
 
+/** The answers to feedback from every PC of the account, after the one with
+ *  this id (docs/account-merge-plan.md, Part C); null while this PC is not
+ *  signed in, and it asks for its own install's. Throws AccountApiError. */
+export async function fetchAccountFeedbackReplies(
+  afterId: string,
+): Promise<unknown | null> {
+  await tokenRead;
+  if (!useAccount.getState().session) return null;
+  return server.feedbackReplies(afterId);
+}
+
 /**
  * Sets what the account holds, for every PC of it. This PC follows at once:
  * what went out is taken out of the account, what came in is sent. The other

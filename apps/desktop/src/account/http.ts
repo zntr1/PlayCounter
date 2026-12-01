@@ -133,6 +133,14 @@ export function accountServer(connection: AccountConnection) {
         body: { title },
         signedIn: true,
       }),
+    /** The answers to feedback from every PC of the account, after the one
+     *  with this id. Checked by whoever asks (feedbackReplies.ts). */
+    feedbackReplies: (afterId: string) =>
+      call<unknown>(
+        "GET",
+        `/api/account/feedback-replies?after=${encodeURIComponent(afterId)}`,
+        { signedIn: true },
+      ),
     /** The contributions of all the account's PCs. */
     contributions: () =>
       call<ContributionsResponse>("GET", "/api/account/contributions", {

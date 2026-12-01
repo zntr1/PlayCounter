@@ -164,6 +164,7 @@ function accountServerFor(
       items: [],
       counts: { suggested: 0, verified: 0, pending: 0, rejected: 0 },
     }),
+    feedbackReplies: async () => ({ items: [], hasMore: false }),
   };
   return { signedIn, calls };
 }

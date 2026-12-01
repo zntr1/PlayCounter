@@ -1,4 +1,8 @@
 import type { FeedbackRepliesResponse } from "@playcounter/shared";
+import { AccountApiError } from "./account/api";
+import { fetchAccountFeedbackReplies } from "./account/runtime";
+import { useAccount } from "./account/session";
+import { isVisiting } from "./account/visitFlag";
 import { isFeedbackReplyId } from "./notifications";
 import { requestJsonResponse } from "./requestJson";
 import { useAppStore } from "./store";
@@ -48,13 +52,29 @@ function parseReplyPage(
   return page as FeedbackRepliesResponse;
 }
 
-/** One poller per tracker lifecycle. Pending requests cannot update a new owner. */
+/**
+ * One poller per tracker lifecycle. Pending requests cannot update a new owner.
+ *
+ * A signed-in PC asks its account, which answers for every PC of the player
+ * (docs/account-merge-plan.md, Part C): an answer to feedback sent from the
+ * desktop shows on the laptop too, and a PC that was given a new install id
+ * still gets the answers to what it sent before. A PC without an account
+ * asks with its install id. On a visit only the guest's account is asked:
+ * the PC's own answers are its owner's.
+ */
 export function startFeedbackReplies(): () => void {
   let stopped = false;
   let active: AbortController | undefined;
   let retryAt = 0;
   let repoll = false;
+  /** The server did not know the account's answers: not asked before this. */
+  let accountRetryAt = 0;
   const requestedContext = new Set<string>();
+  /** The account this PC asks, if any. */
+  const accountToAsk = () =>
+    Date.now() >= accountRetryAt
+      ? useAccount.getState().session?.accountId
+      : undefined;
 
   async function poll() {
     if (stopped || active || Date.now() < retryAt) return;
@@ -71,6 +91,27 @@ export function startFeedbackReplies(): () => void {
     const sameOwner =
       marker?.installUuid === installUuid && marker.endpoint === endpoint;
     let afterId = sameOwner ? marker.afterId : "0";
+    const signedInAs = accountToAsk();
+    const visiting = isVisiting();
+    // The PC's own answers are its owner's: never asked for on a visit.
+    if (signedInAs === undefined && visiting) return;
+    // This PC asks this account for the first time. What the account was
+    // answered up to now was read on its other PCs and is no news here. This
+    // PC's own answers are news: it reads them to the end first, with its
+    // install id, so none written before it signed in is lost.
+    const firstAsk =
+      signedInAs !== undefined &&
+      !(sameOwner && marker.accountId === signedInAs);
+    const ownFirst = firstAsk && !visiting;
+    /** Whom this run asks: the account, or with the install id. */
+    const accountId = ownFirst ? undefined : signedInAs;
+    const askedAt = new Date().toISOString();
+    const suppressThrough =
+      firstAsk && !ownFirst
+        ? askedAt
+        : sameOwner
+          ? marker.suppressThrough
+          : undefined;
     const missingContext = sameOwner
       ? state.notifications.flatMap((notification) => {
           const id = notification.id.slice("feedback-reply:".length);
@@ -91,20 +132,43 @@ export function startFeedbackReplies(): () => void {
     try {
       // Bound each run; a larger backlog continues from its saved cursor later.
       for (let pageNumber = 0; pageNumber < 5; pageNumber++) {
-        const result = await requestJsonResponse<unknown>(
-          `${endpoint}/api/feedback/replies`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ installUuid, afterId }),
-            signal: controller.signal,
-          },
-        );
+        let result: { ok: true; data: unknown } | { ok: false; status: number };
+        if (accountId !== undefined) {
+          try {
+            const data = await fetchAccountFeedbackReplies(afterId);
+            // Signed out in the meantime.
+            if (data === null) return;
+            result = { ok: true, data };
+          } catch (error) {
+            if (!(error instanceof AccountApiError)) throw error;
+            if (
+              !controller.signal.aborted &&
+              (error.status === 404 || error.status === 405)
+            ) {
+              // An older server: this PC asks for its own, as before.
+              accountRetryAt = Date.now() + UNSUPPORTED_RETRY_MS;
+              repoll = true;
+            }
+            return;
+          }
+        } else {
+          result = await requestJsonResponse<unknown>(
+            `${endpoint}/api/feedback/replies`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ installUuid, afterId }),
+              signal: controller.signal,
+            },
+          );
+        }
         if (stopped || controller.signal.aborted) return;
         const current = useAppStore.getState();
         if (
           current.installUuid !== installUuid ||
-          current.settings.apiEndpoint.replace(/\/+$/, "") !== endpoint
+          current.settings.apiEndpoint.replace(/\/+$/, "") !== endpoint ||
+          // Signed in or out, or another account, while the server answered.
+          accountToAsk() !== signedInAs
         )
           return;
         if (!result.ok) {
@@ -113,6 +177,20 @@ export function startFeedbackReplies(): () => void {
           return;
         }
         const page = parseReplyPage(result.data, afterId);
+        if (firstAsk && !ownFirst && pageNumber === 0) {
+          // A visit's first ask. Noted before the first answers are taken,
+          // so none of what was there before shows up as news.
+          current.receiveFeedbackReplies(
+            {
+              endpoint,
+              installUuid,
+              afterId,
+              accountId,
+              suppressThrough: askedAt,
+            },
+            [],
+          );
+        }
         afterId = page.items.at(-1)?.id ?? afterId;
         // A legacy API may omit the question. Try each retained notification
         // once per run rather than repeatedly replaying its page every minute.
@@ -125,13 +203,28 @@ export function startFeedbackReplies(): () => void {
             endpoint,
             installUuid,
             afterId,
-            ...(page.hasMore && sameOwner && marker.suppressThrough
-              ? { suppressThrough: marker.suppressThrough }
-              : {}),
+            ...(accountId !== undefined ? { accountId } : {}),
+            ...(page.hasMore && suppressThrough ? { suppressThrough } : {}),
           },
           page.items,
         );
-        if (!page.hasMore) return;
+        if (!page.hasMore) {
+          if (ownFirst) {
+            // Its own answers are read: from here on the account is asked.
+            current.receiveFeedbackReplies(
+              {
+                endpoint,
+                installUuid,
+                afterId,
+                accountId: signedInAs,
+                suppressThrough: askedAt,
+              },
+              [],
+            );
+            repoll = true;
+          }
+          return;
+        }
       }
     } catch {
       // Offline, timeout, and malformed responses keep the last durable cursor.
@@ -164,6 +257,16 @@ export function startFeedbackReplies(): () => void {
       } else void poll();
     }
   });
+  // Signing in or out changes whom this PC asks.
+  const unsubscribeAccount = useAccount.subscribe((state, previous) => {
+    if (state.session?.accountId === previous.session?.accountId) return;
+    accountRetryAt = 0;
+    retryAt = 0;
+    if (active) {
+      repoll = true;
+      active.abort();
+    } else void poll();
+  });
   const timer = window.setInterval(() => void poll(), FEEDBACK_REPLY_POLL_MS);
   void poll();
   return () => {
@@ -171,5 +274,6 @@ export function startFeedbackReplies(): () => void {
     active?.abort();
     window.clearInterval(timer);
     unsubscribe();
+    unsubscribeAccount();
   };
 }

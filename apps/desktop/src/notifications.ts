@@ -65,8 +65,14 @@ export type FeedbackReplyCursor = {
   endpoint: string;
   installUuid: string;
   afterId: string;
-  /** Legacy backup cutoff, retained until the reply backlog is synchronized. */
+  /** Answers created up to this moment are no news: a legacy backup's
+   *  cutoff, or the moment this PC first asked its account. Retained until
+   *  the reply backlog is synchronized. */
   suppressThrough?: string;
+  /** The account that was asked, which answers for every PC of the player
+   *  (docs/account-merge-plan.md, Part C). Absent: asked with this PC's
+   *  install id only. */
+  accountId?: string;
 };
 
 export function isFeedbackReplyId(value: unknown): value is string {
@@ -90,7 +96,9 @@ export function normalizeFeedbackReplyCursor(
     !isFeedbackReplyId(cursor.afterId) ||
     (cursor.suppressThrough !== undefined &&
       (typeof cursor.suppressThrough !== "string" ||
-        !Number.isFinite(Date.parse(cursor.suppressThrough))))
+        !Number.isFinite(Date.parse(cursor.suppressThrough)))) ||
+    (cursor.accountId !== undefined &&
+      (typeof cursor.accountId !== "string" || !cursor.accountId))
   )
     return null;
   return {
@@ -100,6 +108,7 @@ export function normalizeFeedbackReplyCursor(
     ...(cursor.suppressThrough !== undefined
       ? { suppressThrough: cursor.suppressThrough }
       : {}),
+    ...(cursor.accountId !== undefined ? { accountId: cursor.accountId } : {}),
   };
 }
 
