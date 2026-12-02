@@ -14,6 +14,8 @@ import {
   createBackupContents,
   type ImportResult,
 } from "../backup";
+import { dismissLauncherGames } from "../library/libraryAutoAddState";
+import { libraryEntryKey, type LibraryImportEntry } from "../library/types";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
   createPersistedPayload,
@@ -27,7 +29,8 @@ import {
 import { useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
 import { addLibrary, type AddOptions } from "./addLibrary";
-import { addPreview, type AddPreview } from "./addPreview";
+import { addedSummary, rememberAddedNotice } from "./addedNotice";
+import { addPreview, leaveOutGames, type AddPreview } from "./addPreview";
 import { AccountApiError } from "./api";
 import { accountServer, type AccountServer } from "./http";
 import { usePlayerCard } from "./playerCard";
@@ -77,6 +80,44 @@ const CARD_PAUSE_MS = 5_000;
 const SHOW_AFTER_RELOAD = "playcounter:account:show";
 
 type Saved = Record<string, unknown>;
+
+/** What the add window showed and the player ticked, after their yes. */
+type Ticked = {
+  /** This PC's library as the window was made from it. */
+  here: Saved;
+  /** The joined library the window showed. */
+  shown: Saved;
+  preview: AddPreview;
+  leftOut: ReadonlySet<string>;
+};
+
+/**
+ * After this PC's library went into the account (docs/account-merge-plan.md,
+ * "Step 7"): a launcher game the player left out that the account does not
+ * have is marked as removed on this PC, so the scan of installed games does
+ * not add it again (rule 8); and the next start says what came.
+ */
+function afterAdding(ticked: Ticked, library: Saved) {
+  if (ticked.leftOut.size > 0) {
+    const { imports } = leaveOutGames(
+      ticked.here,
+      ticked.leftOut,
+      ticked.shown,
+    );
+    const keyOf = (entry: LibraryImportEntry) =>
+      libraryEntryKey(entry.provider, entry.externalId);
+    const inAccount = new Set(
+      (Array.isArray(library.libraryImports)
+        ? (library.libraryImports as LibraryImportEntry[])
+        : []
+      ).map(keyOf),
+    );
+    dismissLauncherGames(
+      imports.filter((entry) => !inAccount.has(keyOf(entry))),
+    );
+  }
+  rememberAddedNotice(addedSummary(ticked.preview, ticked.leftOut, "pc"));
+}
 
 /** The tracker's part in taking another PC's changes: when the app can be
  *  given saved data, and how it loads it. */
@@ -182,8 +223,24 @@ export type JoinQuestionData = (
 
 /** Yes or no. For a new account a yes can say what it holds; a plain yes
  *  takes what the question showed. To "add" there is a second yes,
- *  "replace": use only the account's library, add nothing of this PC. */
-export type JoinAnswer = boolean | { holds: AccountHolds } | "replace";
+ *  "replace": use only the account's library, add nothing of this PC; and a
+ *  yes that leaves games out (the window's row keys, addPreview.ts). */
+export type JoinAnswer =
+  | boolean
+  | { holds: AccountHolds }
+  | "replace"
+  | LeaveOutAnswer;
+
+/** A yes to adding, with the games the player unticked (docs/account-merge-
+ *  plan.md, "Step 7"). */
+export type LeaveOutAnswer = { leaveOut: readonly string[] };
+
+const leftOutOf = (answer: unknown): ReadonlySet<string> =>
+  new Set(
+    typeof answer === "object" && answer !== null && "leaveOut" in answer
+      ? (answer as LeaveOutAnswer).leaveOut
+      : [],
+  );
 
 /**
  * What the account holds beyond its core. Everything while the player has
@@ -594,7 +651,11 @@ export async function takeAccountLibrary(
  * (backup.ts, importLocalData).
  */
 export async function addBackupToLibrary(
-  confirm: (question: { preview: AddPreview }) => Promise<boolean>,
+  confirm: (question: {
+    preview: AddPreview;
+    /** When the file was saved (its envelope's exportedAt). */
+    savedAt: string;
+  }) => Promise<boolean | LeaveOutAnswer>,
 ): Promise<ImportResult | null> {
   const running = sync;
   if (!running || !token || isVisiting()) return null;
@@ -613,21 +674,32 @@ export async function addBackupToLibrary(
   };
   const there = currentSaved();
   const shown = addLibrary(there, file.data, options);
-  const yes = await confirm({
-    preview: addPreview(
-      { there, joined: shown.saved, report: shown.report },
-      file.data,
-    ),
-  });
+  const preview = addPreview(
+    { there, joined: shown.saved, report: shown.report },
+    file.data,
+  );
+  const yes = await confirm({ preview, savedAt: file.exportedAt });
   if (!yes) return { cancelled: true };
   if (sync !== running) return { cancelled: true };
+  // The games the player unticked: nothing of them is added.
+  const leftOut = leftOutOf(yes);
+  const data = leaveOutGames(file.data, leftOut, shown.saved).saved;
 
   const backupPath = await backUpThisPc();
   // Joined again with what the app holds now: the window may have been open
   // for a while.
-  const sending = addLibrary(currentSaved(), file.data, options);
-  const { status } = await running.sendAdded(sending.saved, sending.folded);
+  const sending = addLibrary(currentSaved(), data, options);
+  // The window shows how far it is; it stays until the app starts again.
+  const { status } = await running
+    .sendAdded(sending.saved, sending.folded, (done, total) =>
+      useAccount.setState({ upload: { done, total } }),
+    )
+    .catch((error: unknown) => {
+      useAccount.setState({ upload: null });
+      throw error;
+    });
   if (status.state !== "synced" && status.state !== "behind") {
+    useAccount.setState({ upload: null });
     throw new Error(
       t("Your account could not be reached. Nothing was changed on this PC."),
     );
@@ -641,12 +713,14 @@ export async function addBackupToLibrary(
   // From here on nothing waits. Joined once more, so a session that ended
   // while the file was sent is in what is saved; the next sync sends it.
   const saved: Saved = {
-    ...addLibrary(currentSaved(), file.data, options).saved,
+    ...addLibrary(currentSaved(), data, options).saved,
     // Milestones the joined library reaches are no news of the next start.
     suppressStartupNotificationsOnce: true,
     suppressContributionNotificationsOnce: true,
   };
   keepNewestSessions(saved);
+  // The next start says what came.
+  rememberAddedNotice(addedSummary(preview, leftOut, "file"));
   // Until the app has started again, the library it still holds is the old
   // one: nothing of it may be compared with the account any more.
   stopListening();
@@ -828,6 +902,9 @@ export async function signInWithCode(
       : currentSaved();
 
   let joined;
+  /** What the window showed and the player ticked, once they said yes to
+   *  adding: for the launcher games left out and the next start's card. */
+  let ticked = null as Ticked | null;
   try {
     const here = visit ? visitBase() : thisPcNow();
     joined = await joining.join(here, {
@@ -841,13 +918,18 @@ export async function signInWithCode(
       confirm: async (step) => {
         const cards = { account: signIn.account.card, here: cardHere() };
         if (step.kind === "add") {
+          const preview = addPreview(step, here);
           const answer = await confirm({
             ...step,
             cards,
             holds: accountHolds(),
-            preview: addPreview(step, here),
+            preview,
           });
-          return answer === "replace" ? "replace" : Boolean(answer);
+          if (answer === "replace") return "replace";
+          if (!answer) return false;
+          const leftOut = leftOutOf(answer);
+          ticked = { here, shown: step.joined, preview, leftOut };
+          return leftOut.size > 0 ? { leaveOut: leftOut } : true;
         }
         if (step.kind === "replace") {
           return Boolean(
@@ -858,7 +940,10 @@ export async function signInWithCode(
         const answer = await confirm({ ...step, cards, holds: shown });
         if (!answer) return false;
         // Only "add" has a second yes: any other answer here is the yes.
-        const chosen = typeof answer === "object" ? answer.holds : shown;
+        const chosen =
+          typeof answer === "object" && "holds" in answer
+            ? answer.holds
+            : shown;
         if (!sameHolds(signIn.account.holds, chosen)) {
           // Before the first upload. When the account cannot be told,
           // nothing is sent: this throws and the sign-in is given up.
@@ -909,10 +994,12 @@ export async function signInWithCode(
     // before the first record went. Milestones the joined library reaches
     // are no news of this start: held back once, as after a backup import.
     setAccountSession(withHolds(session));
+    // With what this PC got since the question was asked: a session that
+    // ended while the window was open, or while the library was sent.
+    const library = joined.finish(thisPcNow());
+    if (ticked) afterAdding(ticked, library);
     loadTaken({
-      // With what this PC got since the question was asked: a session that
-      // ended while the window was open, or while the library was sent.
-      ...joined.finish(thisPcNow()),
+      ...library,
       suppressStartupNotificationsOnce: true,
       suppressContributionNotificationsOnce: true,
     });

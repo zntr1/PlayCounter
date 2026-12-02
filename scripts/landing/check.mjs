@@ -251,7 +251,7 @@ assert(
 );
 assert.equal(config.responseOverrides["404"].statusCode, 404);
 assert.equal(config.responseOverrides["404"].rewrite, "/404.html");
-for (const name of ["datenschutz", "impressum"]) {
+for (const name of ["datenschutz", "nutzungsbedingungen", "impressum"]) {
   const canonical = config.routes.find((route) => route.route === `/${name}`);
   assert.equal(
     canonical?.rewrite,

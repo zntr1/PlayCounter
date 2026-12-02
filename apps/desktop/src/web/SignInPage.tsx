@@ -200,6 +200,9 @@ export function Legal() {
       <a href={german ? "/datenschutz#account-de" : "/datenschutz#account-en"}>
         {accounts("Privacy policy")}
       </a>
+      <a href={german ? "/nutzungsbedingungen" : "/nutzungsbedingungen#en"}>
+        {accounts("Terms of use")}
+      </a>
       <a href="/impressum">{t("Imprint")}</a>
     </div>
   );

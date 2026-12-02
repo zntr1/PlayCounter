@@ -11,6 +11,15 @@
       "statusCode": 301
     },
     {
+      "route": "/nutzungsbedingungen",
+      "rewrite": "/nutzungsbedingungen.html"
+    },
+    {
+      "route": "/nutzungsbedingungen.html",
+      "redirect": "/nutzungsbedingungen",
+      "statusCode": 301
+    },
+    {
       "route": "/impressum",
       "rewrite": "/impressum.html"
     },

@@ -129,6 +129,20 @@ const listUnder = (heading: string) => {
   if (!title) throw new Error(`no list "${heading}"`);
   return title.parentElement?.textContent ?? "";
 };
+/** Animations off: the windows' numbers show at once instead of counting up. */
+const withoutAnimations = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduce"),
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+/** The headings of the two columns of a join window, in their order. */
+const columns = () =>
+  [...document.body.querySelectorAll("h3")]
+    .map((heading) => heading.textContent?.trim() ?? "")
+    .filter((heading) =>
+      ["Stays on this PC", "In your account"].includes(heading),
+    );
 async function type(input: HTMLInputElement, value: string) {
   await act(() => {
     Object.getOwnPropertyDescriptor(
@@ -234,6 +248,7 @@ describe("without an account", () => {
   });
 
   it("signs in with email and code, and asks before the library moves", async () => {
+    withoutAnimations();
     runtime.requestSignInCode.mockResolvedValue(null);
     let answer: Promise<JoinAnswer> | undefined;
     runtime.signInWithCode.mockImplementation(
@@ -292,16 +307,168 @@ describe("without an account", () => {
     expect(text()).toContain("Sessions5");
     expect(text()).not.toContain("Tracked time");
     expect(text()).toContain("Folders and launch files");
+    // docs/account-merge-plan.md, Step 8, 1: this PC's most played covers
+    // flow into the new account, which has no picture yet.
+    expect(
+      document.querySelector('img[src="https://images.example/hades.jpg"]'),
+    ).not.toBeNull();
+    expect(text()).toContain("Your new account");
+    expect(text()).toContain("phil@example.com");
 
     await click("Move my library");
     // Nothing picked: what a new account is set to.
     expect(await answer).toEqual({
       holds: { notes: true, softwareTime: false },
     });
+    // Step 8, 9: the same window says it is done, with the numbers; no toast.
+    expect(text()).toContain("Your library is in your account");
+    expect(text()).toContain(
+      "Sign in on another PC, and it shows this library too.",
+    );
+    expect(text()).toContain(
+      "Your library stays on this PC and syncs with your account.",
+    );
+    expect(text()).toContain("Games251");
+    expect(buttons("Move my library")).toEqual([]);
+    expect(useAppStore.getState().toasts).toEqual([]);
+    await click("Done");
+    expect(text()).not.toContain("Your library is in your account");
+  });
+
+  // docs/account-merge-plan.md, Step 8, 8: the window stays while the
+  // library is sent.
+  it("shows the move in the same window while the library is sent, and nothing can be changed then", async () => {
+    withoutAnimations();
+    runtime.requestSignInCode.mockResolvedValue(null);
+    let finish!: (outcome: unknown) => void;
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+      ) => {
+        await confirm({
+          kind: "move",
+          here: { sessions: 5, trackedSeconds: 2 * 3600 },
+          cards: {
+            account: null,
+            here: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
+          },
+          holds: { notes: true, softwareTime: false },
+        });
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await act(async () => answerOption("My PC").click());
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+    await click("Move my library");
+
+    expect(text()).toContain("Your library moves into your account");
+    expect(text()).toContain("Moving your library");
+    expect(text()).toContain("Getting your library ready…");
+    await act(async () => useAccount.setState({ upload: { done: 3, total: 10 } }));
+    expect(text()).toContain("Entries sent: 3 of 10");
+    expect(
+      document
+        .querySelector('[role="progressbar"]')
+        ?.getAttribute("aria-valuenow"),
+    ).toBe("30");
+    expect(buttons("Move my library")).toEqual([]);
+    expect(buttons("Not now, sign out")).toEqual([]);
+    expect(
+      (listAnswer("Notes", "Only on this PC") as HTMLButtonElement).disabled,
+    ).toBe(true);
+    await act(async () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      ),
+    );
+    expect(text()).toContain("Moving your library");
+
+    await act(async () => {
+      useAccount.setState({ upload: null });
+      finish({ kind: "signed-in", status: { state: "synced", at: 0 } });
+    });
+    expect(text()).toContain("Your library is in your account");
+  });
+
+  // Step 8, 10.
+  it("says in the window that the rest is sent later when the connection broke off", async () => {
+    withoutAnimations();
+    runtime.requestSignInCode.mockResolvedValue(null);
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+      ) =>
+        (await confirm({
+          kind: "move",
+          here: { sessions: 5, trackedSeconds: 2 * 3600 },
+          cards: { account: null, here: null },
+          holds: { notes: true, softwareTime: false },
+        }))
+          ? { kind: "signed-in", status: { state: "offline" } }
+          : { kind: "cancelled" },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await act(async () => answerOption("My PC").click());
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+    await click("Move my library");
+    expect(text()).toContain("Your library is in your account");
+    expect(text()).toContain(
+      "The rest of your library is sent when the connection is back.",
+    );
+    expect(useAppStore.getState().toasts).toEqual([]);
+  });
+
+  // Step 8, 11.
+  it("says a sign-in that asked nothing with a toast", async () => {
+    runtime.requestSignInCode.mockResolvedValue(null);
+    runtime.signInWithCode.mockResolvedValue({
+      kind: "signed-in",
+      status: { state: "synced", at: 0 },
+    });
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await act(async () => answerOption("My PC").click());
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
     expect(useAppStore.getState().toasts[0]).toMatchObject({
       title: "Your library is in your account",
     });
-    expect(text()).not.toContain("Your library moves into your account");
+    expect(text()).not.toContain("Sign in on another PC");
   });
 
   it("shows both libraries by their games and playtime before the account replaces this PC's", async () => {
@@ -340,11 +507,19 @@ describe("without an account", () => {
     );
     await click("Sign in");
     expect(text()).toContain("This account already has a library");
-    expect(text()).toContain("Games251");
-    expect(text()).toContain("Playtime1284h 0m");
-    expect(text()).toContain("Games3");
-    expect(text()).toContain("Playtime96h 0m");
-    expect(text()).toContain("Saved to a backup file first");
+    // docs/account-merge-plan.md, Step 8, 14.
+    expect(text()).toContain("Games251This PC: 3");
+    expect(text()).toContain("Playtime1284h 0mThis PC: 96h 0m");
+    expect(text()).toContain("Sessions5This PC: 1");
+    // Step 8, 16.
+    expect(text()).toContain(
+      "This PC's library is saved to a backup file first.",
+    );
+    expect(text()).toContain(
+      "Import data in Settings adds it to your library later.",
+    );
+    expect(buttons("Cancel and sign out")).toHaveLength(1);
+    expect(buttons("Use the account's library")).toHaveLength(1);
   });
 
   it("falls back to the tracked sessions for an account whose numbers no PC has sent yet", async () => {
@@ -382,9 +557,10 @@ describe("without an account", () => {
       "481526",
     );
     await click("Sign in");
-    expect(text()).toContain("Sessions5");
-    expect(text()).toContain("Tracked time2h 0m");
-    expect(text()).toContain("Games3");
+    // Step 8, 14: one card missing: both sides by their records.
+    expect(text()).toContain("Sessions5This PC: 1");
+    expect(text()).toContain("Tracked time2h 0mThis PC: 30m");
+    expect(text()).not.toMatch(/Games\d/);
   });
 
   it("says when a code is wrong, and lets the player try again", async () => {
@@ -1330,26 +1506,54 @@ describe("the player chooses what the account holds", () => {
     expect(text()).toContain("On games, sessions and playthroughs");
     expect(text()).toContain("How long apps like Discord and Spotify run");
     expect(text()).toContain("You can change this later in Settings, under Account.");
+    // docs/account-merge-plan.md, Step 8, 5: this PC on the left, the account
+    // on the right, as in the picture on top.
+    expect(columns()).toEqual(["Stays on this PC", "In your account"]);
+    for (const thing of [
+      "Folders and launch files",
+      "Ignored apps",
+      "Launcher sign-ins",
+      "Your settings, except language and formats",
+    ]) {
+      expect(listUnder("Stays on this PC")).toContain(thing);
+    }
+    for (const thing of [
+      "Games with their hours",
+      "Tiers, status, favorites and shelves",
+      "Milestones, your language and formats",
+    ]) {
+      expect(listUnder("In your account")).toContain(thing);
+    }
+    // Step 8, 4: the answers in the same order, this PC first.
+    expect(
+      [
+        ...document.body.querySelectorAll(
+          '[role="radiogroup"][aria-label="Notes"] [role="radio"]',
+        ),
+      ].map((answer) => answer.textContent?.trim()),
+    ).toEqual(["Only on this PC", "In my account"]);
     // Set at the start: notes in the account, software time on the PC.
-    expect(listUnder("Goes to your account")).toContain("Notes");
-    expect(listUnder("Goes to your account")).not.toContain("Software time");
+    expect(chosen("Notes")).toBe("In my account");
+    expect(chosen("Software time")).toBe("Only on this PC");
+    expect(listUnder("In your account")).toContain("Notes");
+    expect(listUnder("In your account")).not.toContain("Software time");
     expect(listUnder("Stays on this PC")).toContain("Software time");
     expect(listUnder("Stays on this PC")).not.toContain("Notes");
-    expect(
-      buttons("In my account").map((pick) => pick.getAttribute("aria-pressed")),
-    ).toEqual(["true", "false"]);
 
-    // Notes: only on this PC. Software time: in the account.
-    await act(async () => buttons("Only on this PC")[0].click());
-    await act(async () => buttons("In my account")[1].click());
-    expect(listUnder("Goes to your account")).toContain("Software time");
-    expect(listUnder("Goes to your account")).not.toContain("Notes");
+    // Notes: only on this PC. Software time: in the account. Each changes
+    // column at once.
+    await act(async () => listAnswer("Notes", "Only on this PC").click());
     expect(listUnder("Stays on this PC")).toContain("Notes");
-    expect(
-      buttons("Only on this PC").map((pick) =>
-        pick.getAttribute("aria-pressed"),
-      ),
-    ).toEqual(["true", "false"]);
+    expect(listUnder("In your account")).not.toContain("Notes");
+    await act(async () => listAnswer("Software time", "In my account").click());
+    expect(listUnder("In your account")).toContain("Software time");
+    expect(listUnder("Stays on this PC")).not.toContain("Software time");
+    expect(chosen("Notes")).toBe("Only on this PC");
+    expect(chosen("Software time")).toBe("In my account");
+    // Step 8, 6.
+    expect(text()).toContain(
+      "Your library stays on this PC and syncs with your account.",
+    );
 
     await click("Move my library");
     expect(await asked.answer).toEqual({
@@ -1369,9 +1573,79 @@ describe("the player chooses what the account holds", () => {
     expect(text()).toContain("This account already has a library");
     expect(text()).not.toContain("You decide");
     expect(buttons("Only on this PC")).toEqual([]);
-    expect(text()).toContain("What your account holds");
-    expect(text()).toContain("NotesOnly on each PC");
-    expect(text()).toContain("Software timeIn your account");
+    expect(document.body.querySelector('[role="radiogroup"]')).toBeNull();
+    // docs/account-merge-plan.md, Step 8, 15: the same two columns, to read.
+    expect(columns()).toEqual(["Stays on this PC", "In your account"]);
+    expect(listUnder("Stays on this PC")).toContain("Notes");
+    expect(listUnder("In your account")).not.toContain("Notes");
+    expect(listUnder("In your account")).toContain("Software time");
+    expect(listUnder("In your account")).toContain("Games with their hours");
+    expect(text()).toContain(
+      "Your account holds what you chose for it. You can change this in Settings, under Account.",
+    );
+  });
+
+  // Step 8, 14: this PC's library list is not built yet: the account's
+  // card alone would set games against sessions.
+  it("counts both sides by their records when this PC's numbers are not known", async () => {
+    await upToTheQuestion({
+      kind: "replace",
+      account: { sessions: 5, trackedSeconds: 2 * 3600 },
+      here: { sessions: 1, trackedSeconds: 1800 },
+      cards: {
+        account: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
+        here: null,
+      },
+      holds: { notes: true, softwareTime: false },
+    });
+    expect(text()).toContain("Sessions5This PC: 1");
+    expect(text()).toContain("Tracked time2h 0mThis PC: 30m");
+    expect(text()).not.toMatch(/Games\d/);
+  });
+
+  // Step 8, 17 and 18: in Settings, for a PC that fell behind.
+  it("keeps the window of the account's library open while it loads, after the question in Settings", async () => {
+    setAccountSession(phil);
+    useAccount.setState({ status: { state: "behind", records: 2 } });
+    let answered: Promise<boolean> | undefined;
+    runtime.takeAccountLibrary.mockImplementation(
+      (confirm: (question: JoinQuestionData) => Promise<boolean>) => {
+        answered = confirm({
+          kind: "replace",
+          account: { sessions: 5, trackedSeconds: 2 * 3600 },
+          here: { sessions: 1, trackedSeconds: 1800 },
+          cards: {
+            account: { games: 251, playtimeSeconds: 1284 * 3600, sessions: 5 },
+            here: { games: 3, playtimeSeconds: 96 * 3600, sessions: 1 },
+          },
+          holds: { notes: true, softwareTime: false },
+        });
+        // The app starts again: this never settles.
+        return answered.then(() => new Promise(() => {}));
+      },
+    );
+    await renderAccountSettings();
+    await click("Use the account's library");
+    await click("Look at my account");
+    expect(text()).toContain("This account already has a library");
+    expect(text()).toContain("Games251This PC: 3");
+    // The window's own buttons; Settings behind it has one of the same name.
+    const inWindow = (label: string) =>
+      [
+        ...(document.body
+          .querySelector('[role="dialog"]')
+          ?.querySelectorAll("button") ?? []),
+      ].filter((candidate) => candidate.textContent?.trim() === label);
+    expect(inWindow("Cancel")).toHaveLength(1);
+    expect(inWindow("Cancel and sign out")).toEqual([]);
+
+    await act(async () => inWindow("Use the account's library")[0].click());
+    expect(await answered).toBe(true);
+    expect(text()).toContain("This account already has a library");
+    expect(text()).toContain("Loading your account's library");
+    expect(text()).toContain("PlayCounter starts again in a moment.");
+    expect(inWindow("Use the account's library")).toEqual([]);
+    expect(inWindow("Cancel")).toEqual([]);
   });
 
   describe("in Settings, under Account", () => {

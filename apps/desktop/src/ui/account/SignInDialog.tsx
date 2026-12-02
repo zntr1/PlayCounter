@@ -2,7 +2,6 @@ import type { AccountHolds } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CircleUserRound,
-  CloudUpload,
   House,
   Info,
   KeyRound,
@@ -31,12 +30,8 @@ import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
-import { AddLibraryQuestion, type AddAnswer } from "./AddLibraryQuestion";
-import {
-  JoinQuestion,
-  joinQuestionLead,
-  joinQuestionTitle,
-} from "./JoinQuestion";
+import { AddLibraryWindow } from "./AddLibraryQuestion";
+import { AccountLibraryWindow, MoveLibraryWindow } from "./JoinQuestion";
 
 const t = getT("accounts");
 const shellT = getT("shell");
@@ -48,6 +43,15 @@ export function privacyPolicyUrl(language: AppLanguage) {
   return `https://playcounter.app/datenschutz#account-${language === "de" ? "de" : "en"}`;
 }
 
+/** The terms of use of the account, one page with German first and English
+ *  below it (scripts/landing/legal/nutzungsbedingungen.html). lib.rs knows
+ *  both links. */
+export function termsOfUseUrl(language: AppLanguage) {
+  return language === "de"
+    ? "https://playcounter.app/nutzungsbedingungen"
+    : "https://playcounter.app/nutzungsbedingungen#en";
+}
+
 type Step =
   | { kind: "email" }
   | { kind: "code" }
@@ -57,8 +61,17 @@ type Step =
       answer: (answer: JoinAnswer) => void;
     }
   /** Moving the library, adding it to the account's, or loading the
-   *  account's. */
-  | { kind: "working"; replacing: boolean; adding?: boolean };
+   *  account's. `question`: the window it was asked in, which stays and
+   *  shows it (docs/account-merge-plan.md, "Step 7" and "Step 8"). */
+  | {
+      kind: "working";
+      replacing: boolean;
+      adding?: boolean;
+      question: JoinQuestionData;
+    }
+  /** A new account has this PC's library: the window says so ("Step 8", 9
+   *  and 10). `offline`: not everything could be sent yet. */
+  | { kind: "moved"; question: JoinQuestionData; offline: boolean };
 
 /** The answer to "Whose PC is this?"; null until the player gives one. */
 type Whose = "mine" | "visit";
@@ -112,8 +125,6 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   // What the player picked for a new account; null: nothing picked, what
   // the question shows stands.
   const [picked, setPicked] = useState<AccountHolds | null>(null);
-  // Which of the two answers is picked when this PC's library can be added.
-  const [addAnswer, setAddAnswer] = useState<AddAnswer>("add");
   const upload = useAccount((state) => state.upload);
   const addToast = useAppStore((state) => state.addToast);
   const address = email.trim();
@@ -156,6 +167,8 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    // The question a new account asked and the player said yes to.
+    const asked: { moved: JoinQuestionData | null } = { moved: null };
     const outcome = await signInWithCode(
       address,
       code,
@@ -166,10 +179,12 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             question,
             answer: (given) => {
               if (given) {
+                if (question.kind === "move") asked.moved = question;
                 setStep({
                   kind: "working",
                   replacing: question.kind === "replace" || given === "replace",
                   adding: question.kind === "add" && given !== "replace",
+                  question,
                 });
               }
               resolve(given);
@@ -185,6 +200,15 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     }
     switch (outcome.kind) {
       case "signed-in":
+        if (asked.moved) {
+          // The window that asked says it is done, in place of the toast.
+          setStep({
+            kind: "moved",
+            question: asked.moved,
+            offline: outcome.status.state !== "synced",
+          });
+          return;
+        }
         addToast(
           outcome.status.state === "synced"
             ? { tone: "success", title: t("Your library is in your account") }
@@ -218,18 +242,24 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function openPrivacyPolicy() {
+  /** Opens a legal page in the browser; `label` names it if that fails. */
+  async function openPage(url: string, label: string) {
     setError(null);
     try {
-      await invoke("open_external_url", {
-        url: privacyPolicyUrl(appLanguage()),
-      });
+      await invoke("open_external_url", { url });
     } catch {
-      setError(
-        shellT("Could not open {{label}}", { label: t("Privacy policy") }),
-      );
+      setError(shellT("Could not open {{label}}", { label }));
     }
   }
+  const pageLink = (url: string, label: string) => (
+    <button
+      type="button"
+      onClick={() => void openPage(url, label)}
+      className="rounded-md text-[13px] text-text-muted underline underline-offset-2 transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      {label}
+    </button>
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -240,139 +270,87 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     else if (step.kind === "code" && code.length === 6) void signIn();
   }
 
-  if (step.kind === "ask" && step.question.kind === "add") {
-    const { question, answer } = step;
-    const adding = addAnswer === "add";
+  // The add window: asked, and then while the library goes in. One place in
+  // the tree, so the ticks stay when the upload starts.
+  const adding =
+    step.kind === "ask" && step.question.kind === "add"
+      ? { question: step.question, answer: step.answer, working: null }
+      : step.kind === "working" && step.question?.kind === "add"
+        ? {
+            question: step.question,
+            answer: () => {},
+            working: step.replacing
+              ? ("loading" as const)
+              : ("adding" as const),
+          }
+        : null;
+  if (adding && adding.question.kind === "add") {
+    const { question, answer, working } = adding;
     return (
-      <Modal
-        size="lg"
+      <AddLibraryWindow
         labelId="account-join-title"
-        title={
-          adding
-            ? t("Add this PC's library to your account")
-            : t("Use the account's library on this PC")
-        }
-        icon={CloudUpload}
-        onClose={() => answer(false)}
-        footer={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="mr-auto text-[12.5px] text-text-faint">
-              {t("This PC's library is saved to a backup file first.")}
-            </span>
-            <Button variant="ghost" onClick={() => answer(false)}>
-              {t("Not now, sign out")}
-            </Button>
-            <Button
-              variant="primary"
-              data-autofocus
-              onClick={() => answer(adding ? true : "replace")}
-            >
-              {adding ? t("Add to my account") : t("Use the account's library")}
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-4 leading-6 text-text-muted">
-          {t(
-            "Your account already has a library. What should happen with the one on this PC?",
-          )}
-        </p>
-        <AddLibraryQuestion
-          preview={question.preview}
-          from={t("From this PC")}
-          answer={addAnswer}
-          onAnswer={setAddAnswer}
-        />
-      </Modal>
+        preview={question.preview}
+        from="pc"
+        email={address}
+        title={t("Add this PC's library to your account")}
+        lead={t("Nothing is replaced. Your account gets what this PC has.")}
+        cancelLabel={t("Not now, sign out")}
+        addLabel={t("Add to my account")}
+        onCancel={() => answer(false)}
+        onAdd={(leaveOut) => answer(leaveOut.length > 0 ? { leaveOut } : true)}
+        onReplace={() => answer("replace")}
+        working={working}
+      />
     );
   }
 
-  if (step.kind === "ask") {
-    const { question, answer } = step;
+  // A new account: asked, while the library goes in, and done ("Step 8").
+  if (
+    (step.kind === "ask" || step.kind === "working" || step.kind === "moved") &&
+    step.question.kind === "move"
+  ) {
+    const question = step.question;
     const holds = picked ?? question.holds;
+    const answer = step.kind === "ask" ? step.answer : () => {};
     return (
-      <Modal
-        size="lg"
+      <MoveLibraryWindow
         labelId="account-join-title"
-        title={joinQuestionTitle(question)}
-        icon={CloudUpload}
-        onClose={() => answer(false)}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => answer(false)}>
-              {question.kind === "move"
-                ? t("Not now, sign out")
-                : t("Cancel and sign out")}
-            </Button>
-            <Button
-              variant="primary"
-              data-autofocus
-              onClick={() =>
-                // A new account is told what it holds with the yes.
-                answer(question.kind === "move" ? { holds } : true)
-              }
-            >
-              {question.kind === "move"
-                ? t("Move my library")
-                : t("Use the account's library")}
-            </Button>
-          </div>
+        question={question}
+        email={address}
+        holds={holds}
+        onHolds={setPicked}
+        moment={
+          step.kind === "ask"
+            ? { kind: "asking" }
+            : step.kind === "working"
+              ? { kind: "moving" }
+              : { kind: "done", offline: step.offline }
         }
-      >
-        <p className="mb-4 leading-6 text-text-muted">
-          {joinQuestionLead(question)}
-        </p>
-        <JoinQuestion step={question} holds={holds} onHolds={setPicked} />
-      </Modal>
+        onCancel={() => answer(false)}
+        // A new account is told what it holds with the yes.
+        onMove={() => answer({ holds })}
+        onDone={onClose}
+      />
     );
   }
 
-  if (step.kind === "working") {
-    const percent =
-      upload && upload.total > 0
-        ? Math.round((upload.done / upload.total) * 100)
-        : 0;
+  // An account that has a library, on a PC without one of its own.
+  if (
+    (step.kind === "ask" || step.kind === "working") &&
+    step.question.kind === "replace"
+  ) {
+    const answer = step.kind === "ask" ? step.answer : () => {};
     return (
-      <Modal
-        size="sm"
-        labelId="account-working-title"
-        title={
-          step.replacing
-            ? t("Loading your account's library")
-            : step.adding
-              ? t("Adding your library to your account")
-              : t("Moving your library")
-        }
-        icon={CloudUpload}
-        onClose={() => {
-          // Runs to its end: half a library in the account helps nobody.
-        }}
-      >
-        <p className="leading-6 text-text-muted">
-          {step.replacing
-            ? t("PlayCounter starts again in a moment.")
-            : upload
-              ? t("Entries sent: {{done}} of {{total}}", {
-                  done: upload.done.toLocaleString(appLocale()),
-                  total: upload.total.toLocaleString(appLocale()),
-                })
-              : t("Getting your library ready…")}
-        </p>
-        {step.replacing ? null : (
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="mt-4 h-2 overflow-hidden rounded-full bg-surface-hover"
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-300"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-        )}
-      </Modal>
+      <AccountLibraryWindow
+        labelId="account-join-title"
+        question={step.question}
+        email={address}
+        picture={null}
+        cancelLabel={t("Cancel and sign out")}
+        onCancel={() => answer(false)}
+        onUse={() => answer(true)}
+        working={step.kind === "working"}
+      />
     );
   }
 
@@ -472,13 +450,9 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             </p>
             {/* The address goes to our server: where to read what happens
                 with it, before it is sent. */}
-            <button
-              type="button"
-              onClick={() => void openPrivacyPolicy()}
-              className="justify-self-start rounded-md text-[13px] text-text-muted underline underline-offset-2 transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              {t("Privacy policy")}
-            </button>
+            <span className="justify-self-start">
+              {pageLink(privacyPolicyUrl(appLanguage()), t("Privacy policy"))}
+            </span>
             <WhosePc whose={whose} onWhose={setWhose} />
           </>
         ) : (
@@ -501,6 +475,26 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
               }
               className="h-14 w-full text-center font-mono text-2xl font-bold tracking-[0.5em]"
             />
+            {/* Signing in with the code makes the account's contract: the
+                terms of use apply, and the minimum age (§ 2 there). */}
+            <p className="text-[13px] leading-5 text-text-faint">
+              {t("By signing in, you accept the Terms of use.")}{" "}
+              {t("You must be at least 16.")}{" "}
+              {t(
+                "If you are under 18, you need the consent of a parent or guardian.",
+              )}
+              {/* The terms exist in German and English only. */}
+              {appLanguage() === "de" || appLanguage() === "en" ? null : (
+                <>
+                  {" "}
+                  {t("The terms of use are available in German and English.")}
+                </>
+              )}
+            </p>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 justify-self-start">
+              {pageLink(termsOfUseUrl(appLanguage()), t("Terms of use"))}
+              {pageLink(privacyPolicyUrl(appLanguage()), t("Privacy policy"))}
+            </span>
           </>
         )}
         {error ? (

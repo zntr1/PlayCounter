@@ -1,5 +1,462 @@
 [
   {
+    "version": "1.8.0",
+    "announce": true,
+    "headline": "An optional account: your library on every PC, on your phone and at a friend's place, with a profile that is yours.",
+    "highlights": [
+      {
+        "title": "Your library on every PC",
+        "text": "Sign in with your email, no password needed, and your games, hours, tiers, notes and shelves are the same on every PC. A library already on the PC is added, nothing is replaced. Without an account, everything stays as it is.",
+        "hint": "The person icon at the top right, or Settings → Account",
+        "image": "account"
+      },
+      {
+        "title": "A profile of your own",
+        "text": "A picture and a banner from your games, a showcase with your favorite game, your tier list and where you play, and badges like Pioneer and Helper. Share your player card as a picture.",
+        "hint": "Click your picture at the top right; Share is on your profile",
+        "image": "profile"
+      },
+      {
+        "title": "Your library on your phone",
+        "text": "Open playcounter.app/me in any browser and sign in with the same email: your games, your profile and your history are there. It only shows, it changes nothing.",
+        "hint": "Settings → Account → Your library on your phone",
+        "image": "phone"
+      },
+      {
+        "title": "Play at a friend's PC",
+        "text": "Sign in on someone else's PC as a visit: what you play there counts for your account. Sign out or quit PlayCounter and nothing of yours stays, and the owner's library comes back.",
+        "hint": "When you sign in: Whose PC is this? → Someone else's PC",
+        "image": "visit"
+      },
+      {
+        "title": "Mark up your screenshots",
+        "text": "Draw arrows, circles and numbers on a screenshot, or stick on This way, Boss or Check later. The key Screenshot and mark up takes the picture and opens it right over your game.",
+        "hint": "Open a screenshot → Mark up; the keys are in Settings → Keyboard shortcuts",
+        "image": "markup"
+      },
+      {
+        "title": "Screenshots while you play",
+        "text": "The key Show screenshots opens the newest pictures of your game right over it, and Now Playing shows the ones from this session.",
+        "hint": "Settings → Keyboard shortcuts → Show screenshots"
+      },
+      {
+        "title": "Mouse buttons as keys",
+        "text": "Mouse 4, Mouse 5 and the middle mouse button work as keyboard shortcuts while your game is in front. The number pad, Print Screen, Pause and media keys now work on their own too.",
+        "hint": "Settings → Keyboard shortcuts"
+      },
+      {
+        "title": "A clearer running card",
+        "text": "The card of a running game shows Running with the time of this session, and a square Stop button at its edge."
+      },
+      {
+        "title": "More on every session",
+        "text": "In My History, a … button on each session opens Split, Combine and everything else that used to need a right-click."
+      },
+      {
+        "title": "Quieter small updates",
+        "text": "Small updates now wait in Settings → About and the tray menu instead of showing a card on every page. Big ones still let you know."
+      },
+      {
+        "title": "Fixes",
+        "text": "Messages no longer hide behind open windows, and a game's time to beat that arrives later now shows everywhere at once."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Ein optionales Konto: deine Bibliothek auf jedem PC, auf dem Handy und bei Freunden, mit einem Profil, das dir gehört.",
+        "highlights": [
+          {
+            "title": "Deine Bibliothek auf jedem PC",
+            "text": "Melde dich mit deiner E-Mail an, ohne Passwort, und deine Spiele, Stunden, Tiers, Notizen und Regale sind auf jedem PC gleich. Eine Bibliothek auf dem PC kommt dazu, nichts wird ersetzt. Ohne Konto bleibt alles, wie es ist.",
+            "hint": "Das Personen-Symbol oben rechts oder „Einstellungen“ → „Konto“"
+          },
+          {
+            "title": "Ein Profil, das dir gehört",
+            "text": "Ein Bild und ein Banner aus deinen Spielen, eine Vitrine mit deinem Lieblingsspiel, deiner Tierliste und „Wo du spielst“, dazu Abzeichen wie „Pionier“ und „Helfer“. Teile deine Spielerkarte als Bild.",
+            "hint": "Klick oben rechts auf dein Bild; „Teilen“ findest du auf deinem Profil"
+          },
+          {
+            "title": "Deine Bibliothek auf dem Handy",
+            "text": "Öffne playcounter.app/me in einem beliebigen Browser und melde dich mit derselben E-Mail an: Deine Spiele, dein Profil und dein Verlauf sind da. Dort kannst du nur schauen, nichts ändern.",
+            "hint": "„Einstellungen“ → „Konto“ → „Deine Bibliothek auf dem Handy“"
+          },
+          {
+            "title": "Spielen am PC von Freunden",
+            "text": "Melde dich am PC von jemand anderem als Besuch an: Was du dort spielst, zählt für dein Konto. Meldest du dich ab oder beendest PlayCounter, bleibt nichts von dir dort, und die Bibliothek des Besitzers ist wieder da.",
+            "hint": "Beim Anmelden: „Wessen PC ist das?“ → „Der PC von jemand anderem“"
+          },
+          {
+            "title": "Screenshots markieren",
+            "text": "Zeichne Pfeile, Kreise und Nummern auf einen Screenshot oder kleb Sticker wie „Hier lang“, „Boss“ oder „Später nachsehen“ drauf. Die Taste „Screenshot und markieren“ macht das Bild und öffnet es direkt über deinem Spiel.",
+            "hint": "Screenshot öffnen → „Markieren“; die Tasten findest du unter „Einstellungen“ → „Tastenkürzel“"
+          },
+          {
+            "title": "Screenshots beim Spielen",
+            "text": "Die Taste „Screenshots anzeigen“ öffnet die neuesten Bilder deines Spiels direkt darüber, und „Läuft gerade“ zeigt die aus dieser Sitzung.",
+            "hint": "„Einstellungen“ → „Tastenkürzel“ → „Screenshots anzeigen“"
+          },
+          {
+            "title": "Maustasten als Tastenkürzel",
+            "text": "Maus 4, Maus 5 und die mittlere Maustaste funktionieren als Tastenkürzel, während dein Spiel vorne ist. Ziffernblock, Druck, Pause und Medientasten gehen jetzt auch allein.",
+            "hint": "„Einstellungen“ → „Tastenkürzel“"
+          },
+          {
+            "title": "Eine klarere Kachel beim Spielen",
+            "text": "Die Kachel eines laufenden Spiels zeigt „Läuft“ mit der Zeit dieser Sitzung und einen eckigen Stopp-Knopf am Rand."
+          },
+          {
+            "title": "Mehr an jeder Sitzung",
+            "text": "In „Mein Verlauf“ öffnet ein …-Knopf an jeder Sitzung „Teilen“, „Zusammenführen“ und alles andere, wofür du bisher einen Rechtsklick gebraucht hast."
+          },
+          {
+            "title": "Leisere kleine Updates",
+            "text": "Kleine Updates warten jetzt unter „Einstellungen“ → „Über PlayCounter“ und im Menü im Infobereich, statt auf jeder Seite eine Karte zu zeigen. Große sagen dir weiter Bescheid."
+          },
+          {
+            "title": "Behoben",
+            "text": "Meldungen verstecken sich nicht mehr hinter offenen Fenstern, und die Spieldauer eines Spiels, die erst später kommt, steht jetzt sofort überall."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Una cuenta opcional: tu biblioteca en cada PC, en el móvil y en casa de un amigo, con un perfil que es tuyo.",
+        "highlights": [
+          {
+            "title": "Tu biblioteca en cada PC",
+            "text": "Inicia sesión con tu correo, sin contraseña, y tus juegos, horas, tiers, notas y estantes serán iguales en cada PC. Una biblioteca que ya esté en el PC se suma, no se reemplaza nada. Sin cuenta, todo sigue como está.",
+            "hint": "El icono de persona arriba a la derecha, o Configuración → Cuenta"
+          },
+          {
+            "title": "Un perfil que es tuyo",
+            "text": "Una imagen y un banner de tus juegos, una vitrina con tu juego favorito, tu lista de tiers y Dónde juegas, e insignias como Pionero y Colaborador. Comparte tu tarjeta de jugador como imagen.",
+            "hint": "Haz clic en tu imagen arriba a la derecha; Compartir está en tu perfil"
+          },
+          {
+            "title": "Tu biblioteca en el móvil",
+            "text": "Abre playcounter.app/me en cualquier navegador e inicia sesión con el mismo correo: tus juegos, tu perfil y tu historial están ahí. Solo se puede mirar, no cambia nada.",
+            "hint": "Configuración → Cuenta → Tu biblioteca en el móvil"
+          },
+          {
+            "title": "Juega en el PC de un amigo",
+            "text": "Inicia sesión en el PC de otra persona como visita: lo que juegues allí cuenta para tu cuenta. Si cierras sesión o sales de PlayCounter, no queda nada tuyo y vuelve la biblioteca del dueño.",
+            "hint": "Al iniciar sesión: ¿De quién es este PC? → El PC de otra persona"
+          },
+          {
+            "title": "Marca tus capturas de pantalla",
+            "text": "Dibuja flechas, círculos y números sobre una captura, o pega pegatinas como Por aquí, Jefe o Mirar luego. La tecla Captura de pantalla y marcar hace la imagen y la abre justo encima de tu juego.",
+            "hint": "Abre una captura → Marcar; las teclas están en Configuración → Atajos de teclado"
+          },
+          {
+            "title": "Capturas mientras juegas",
+            "text": "La tecla Mostrar capturas de pantalla abre justo encima de tu juego las imágenes más recientes de él, y Jugando ahora muestra las de esta sesión.",
+            "hint": "Configuración → Atajos de teclado → Mostrar capturas de pantalla"
+          },
+          {
+            "title": "Botones del ratón como teclas",
+            "text": "Ratón 4, Ratón 5 y el Botón central del ratón funcionan como atajos de teclado mientras tu juego está delante. El teclado numérico, Impr Pant, Pausa y las teclas multimedia ahora también funcionan solas.",
+            "hint": "Configuración → Atajos de teclado"
+          },
+          {
+            "title": "Una tarjeta en ejecución más clara",
+            "text": "La tarjeta de un juego en ejecución muestra En ejecución con el tiempo de esta sesión y un botón Detener cuadrado en el borde."
+          },
+          {
+            "title": "Más en cada sesión",
+            "text": "En Mi historial, un botón … en cada sesión abre Dividir, Combinar y todo lo demás que antes pedía un clic derecho."
+          },
+          {
+            "title": "Actualizaciones pequeñas más discretas",
+            "text": "Las actualizaciones pequeñas ahora esperan en Configuración → Acerca de y en el menú de la bandeja, en vez de mostrar una tarjeta en cada página. Las grandes siguen avisándote."
+          },
+          {
+            "title": "Correcciones",
+            "text": "Los mensajes ya no se esconden detrás de ventanas abiertas, y la duración de un juego que llega más tarde ahora aparece en todas partes a la vez."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Un compte facultatif : votre bibliothèque sur chaque PC, sur votre téléphone et chez un ami, avec un profil qui est le vôtre.",
+        "highlights": [
+          {
+            "title": "Votre bibliothèque sur chaque PC",
+            "text": "Connectez-vous avec votre e-mail, sans mot de passe : vos jeux, heures, tiers, notes et étagères sont les mêmes sur chaque PC. La bibliothèque du PC s'ajoute, rien n'est remplacé. Sans compte, rien ne change.",
+            "hint": "L'icône de personne en haut à droite, ou Paramètres → Compte"
+          },
+          {
+            "title": "Un profil à vous",
+            "text": "Une image et une bannière tirées de vos jeux, une vitrine avec votre jeu préféré, votre liste de tiers et Où vous jouez, et des badges comme Pionnier et Contributeur. Partagez votre carte de joueur en image.",
+            "hint": "Cliquez sur votre image en haut à droite ; Partager se trouve sur votre profil"
+          },
+          {
+            "title": "Votre bibliothèque sur votre téléphone",
+            "text": "Ouvrez playcounter.app/me dans n'importe quel navigateur et connectez-vous avec le même e-mail : vos jeux, votre profil et votre historique sont là. On ne fait que regarder, rien ne change.",
+            "hint": "Paramètres → Compte → Votre bibliothèque sur votre téléphone"
+          },
+          {
+            "title": "Jouer sur le PC d'un ami",
+            "text": "Connectez-vous sur le PC de quelqu'un d'autre en visite : ce que vous y jouez compte pour votre compte. Si vous vous déconnectez ou quittez PlayCounter, rien de vous ne reste, et la bibliothèque du propriétaire revient.",
+            "hint": "À la connexion : À qui est ce PC ? → Le PC de quelqu’un d’autre"
+          },
+          {
+            "title": "Annotez vos captures d'écran",
+            "text": "Dessinez des flèches, des cercles et des numéros sur une capture, ou collez des autocollants comme Par ici, Boss ou À revoir. La touche Capture d'écran et annotation prend l'image et l'ouvre juste au-dessus de votre jeu.",
+            "hint": "Ouvrez une capture → Annoter ; les touches sont dans Paramètres → Raccourcis clavier"
+          },
+          {
+            "title": "Des captures pendant que vous jouez",
+            "text": "La touche Afficher les captures d'écran ouvre les images les plus récentes de votre jeu juste au-dessus de lui, et En jeu montre celles de cette session.",
+            "hint": "Paramètres → Raccourcis clavier → Afficher les captures d'écran"
+          },
+          {
+            "title": "Les boutons de la souris comme touches",
+            "text": "Souris 4, Souris 5 et le Bouton central de la souris fonctionnent comme raccourcis clavier quand votre jeu est au premier plan. Le pavé numérique, Impr écran, Pause et les touches multimédia marchent désormais aussi seuls.",
+            "hint": "Paramètres → Raccourcis clavier"
+          },
+          {
+            "title": "Une vignette en cours plus claire",
+            "text": "La vignette d'un jeu en cours affiche En cours avec le temps de cette session, et un bouton Stop carré sur le bord."
+          },
+          {
+            "title": "Plus de choses sur chaque session",
+            "text": "Dans Mon historique, un bouton … sur chaque session ouvre Diviser, Fusionner et tout ce qui demandait avant un clic droit."
+          },
+          {
+            "title": "Des petites mises à jour plus discrètes",
+            "text": "Les petites mises à jour attendent désormais dans Paramètres → À propos et dans le menu de la zone de notification, au lieu d'afficher une carte sur chaque page. Les grandes vous préviennent toujours."
+          },
+          {
+            "title": "Corrections",
+            "text": "Les messages ne se cachent plus derrière les fenêtres ouvertes, et la durée de vie d'un jeu qui arrive plus tard s'affiche maintenant partout en même temps."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Opcjonalne konto: twoja biblioteka na każdym komputerze, na telefonie i u znajomego, z profilem, który jest twój.",
+        "highlights": [
+          {
+            "title": "Twoja biblioteka na każdym komputerze",
+            "text": "Zaloguj się e-mailem, bez hasła, a gry, godziny, tiery, notatki i półki są takie same na każdym komputerze. Biblioteka, która już jest na komputerze, zostaje dodana, nic nie jest zastępowane. Bez konta wszystko zostaje jak było.",
+            "hint": "Ikona osoby w prawym górnym rogu albo Ustawienia → Konto"
+          },
+          {
+            "title": "Profil, który jest twój",
+            "text": "Obraz i baner z twoich gier, witryna z ulubioną grą, listą tierów i sekcją Gdzie grasz oraz odznaki, takie jak Pionier i Pomocnik. Udostępnij swoją kartę gracza jako obraz.",
+            "hint": "Kliknij swój obraz w prawym górnym rogu; Udostępnij znajdziesz na swoim profilu"
+          },
+          {
+            "title": "Twoja biblioteka na telefonie",
+            "text": "Otwórz playcounter.app/me w dowolnej przeglądarce i zaloguj się tym samym e-mailem: twoje gry, profil i historia już tam są. Można tam tylko oglądać, nic nie zmienisz.",
+            "hint": "Ustawienia → Konto → Twoja biblioteka na telefonie"
+          },
+          {
+            "title": "Gra na komputerze znajomego",
+            "text": "Zaloguj się na cudzym komputerze jako gość: to, w co tam grasz, liczy się na twoim koncie. Gdy się wylogujesz albo zamkniesz PlayCounter, nic z ciebie tam nie zostaje, a biblioteka właściciela wraca.",
+            "hint": "Przy logowaniu: Czyj to komputer? → Komputer kogoś innego"
+          },
+          {
+            "title": "Oznaczaj swoje zrzuty ekranu",
+            "text": "Rysuj strzałki, kółka i numery na zrzucie ekranu albo naklej naklejki, takie jak Tędy, Boss czy Sprawdź później. Klawisz Zrzut ekranu i oznaczanie robi zdjęcie i otwiera je od razu nad twoją grą.",
+            "hint": "Otwórz zrzut ekranu → Oznacz; klawisze są w Ustawienia → Skróty klawiszowe"
+          },
+          {
+            "title": "Zrzuty ekranu podczas gry",
+            "text": "Klawisz Pokaż zrzuty ekranu otwiera najnowsze obrazy twojej gry od razu nad nią, a Teraz grasz pokazuje te z tej sesji.",
+            "hint": "Ustawienia → Skróty klawiszowe → Pokaż zrzuty ekranu"
+          },
+          {
+            "title": "Przyciski myszy jako klawisze",
+            "text": "Mysz 4, Mysz 5 i Środkowy przycisk myszy działają jako skróty klawiszowe, gdy twoja gra jest na wierzchu. Klawiatura numeryczna, Print Screen, Pause i klawisze multimedialne działają teraz także osobno.",
+            "hint": "Ustawienia → Skróty klawiszowe"
+          },
+          {
+            "title": "Wyraźniejszy kafelek uruchomionej gry",
+            "text": "Kafelek uruchomionej gry pokazuje Działa wraz z czasem tej sesji oraz kwadratowy przycisk Stop przy krawędzi."
+          },
+          {
+            "title": "Więcej przy każdej sesji",
+            "text": "W Moja historia przycisk … przy każdej sesji otwiera Podziel, Połącz i wszystko inne, do czego wcześniej trzeba było kliknąć prawym przyciskiem."
+          },
+          {
+            "title": "Cichsze małe aktualizacje",
+            "text": "Małe aktualizacje czekają teraz w Ustawienia → O aplikacji i w menu zasobnika systemowego, zamiast pokazywać kartę na każdej stronie. Duże nadal dają ci znać."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Komunikaty nie chowają się już za otwartymi oknami, a czas przejścia gry, który pojawia się później, jest teraz od razu widoczny wszędzie."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Uma conta opcional: sua biblioteca em cada PC, no celular e na casa de um amigo, com um perfil que é seu.",
+        "highlights": [
+          {
+            "title": "Sua biblioteca em cada PC",
+            "text": "Entre com o seu e-mail, sem senha, e seus jogos, horas, tiers, notas e prateleiras ficam iguais em cada PC. Uma biblioteca que já está no PC é somada, nada é substituído. Sem conta, tudo continua como está.",
+            "hint": "O ícone de pessoa no canto superior direito, ou Configurações → Conta"
+          },
+          {
+            "title": "Um perfil que é seu",
+            "text": "Uma imagem e um banner dos seus jogos, uma vitrine com o seu jogo favorito, a sua lista de tiers e Onde você joga, e selos como Pioneiro e Colaborador. Compartilhe o seu cartão de jogador como imagem.",
+            "hint": "Clique na sua imagem no canto superior direito; Compartilhar fica no seu perfil"
+          },
+          {
+            "title": "Sua biblioteca no celular",
+            "text": "Abra playcounter.app/me em qualquer navegador e entre com o mesmo e-mail: seus jogos, seu perfil e seu histórico estão lá. Ali só dá para olhar, nada muda.",
+            "hint": "Configurações → Conta → Sua biblioteca no celular"
+          },
+          {
+            "title": "Jogue no PC de um amigo",
+            "text": "Entre no PC de outra pessoa como visita: o que você jogar lá conta para a sua conta. Se você sair ou fechar o PlayCounter, nada seu fica lá, e a biblioteca do dono volta.",
+            "hint": "Ao entrar: De quem é este PC? → O PC de outra pessoa"
+          },
+          {
+            "title": "Marque suas capturas de tela",
+            "text": "Desenhe setas, círculos e números numa captura de tela, ou cole adesivos como Por aqui, Chefe ou Ver depois. A tecla Captura de tela e marcar tira a imagem e a abre bem em cima do seu jogo.",
+            "hint": "Abra uma captura de tela → Marcar; as teclas estão em Configurações → Atalhos de teclado"
+          },
+          {
+            "title": "Capturas de tela enquanto você joga",
+            "text": "A tecla Mostrar capturas de tela abre as imagens mais recentes do seu jogo bem em cima dele, e Jogando agora mostra as desta sessão.",
+            "hint": "Configurações → Atalhos de teclado → Mostrar capturas de tela"
+          },
+          {
+            "title": "Botões do mouse como teclas",
+            "text": "Mouse 4, Mouse 5 e o Botão do meio do mouse funcionam como atalhos de teclado enquanto o seu jogo está na frente. O teclado numérico, Print Screen, Pause e as teclas de mídia agora também funcionam sozinhos.",
+            "hint": "Configurações → Atalhos de teclado"
+          },
+          {
+            "title": "Um cartão em execução mais claro",
+            "text": "O cartão de um jogo em execução mostra Em execução com o tempo desta sessão e um botão Parar quadrado na borda."
+          },
+          {
+            "title": "Mais em cada sessão",
+            "text": "Em Meu histórico, um botão … em cada sessão abre Dividir, Combinar e tudo o mais que antes pedia um clique com o botão direito."
+          },
+          {
+            "title": "Atualizações pequenas mais discretas",
+            "text": "As atualizações pequenas agora esperam em Configurações → Sobre e no menu da bandeja, em vez de mostrar um cartão em cada página. As grandes continuam avisando você."
+          },
+          {
+            "title": "Correções",
+            "text": "As mensagens não se escondem mais atrás de janelas abertas, e a duração de um jogo que chega mais tarde agora aparece em todo lugar ao mesmo tempo."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Необязательный аккаунт: ваша библиотека на каждом ПК, на телефоне и у друга, и профиль, который принадлежит вам.",
+        "highlights": [
+          {
+            "title": "Ваша библиотека на каждом ПК",
+            "text": "Войдите по электронной почте, без пароля, и игры, часы, тиры, заметки и полки станут одинаковыми на каждом ПК. Библиотека, которая уже есть на ПК, добавится, ничего не заменяется. Без аккаунта всё остаётся как есть.",
+            "hint": "Значок человека вверху справа или «Настройки» → «Аккаунт»"
+          },
+          {
+            "title": "Свой профиль",
+            "text": "Картинка и баннер из ваших игр, витрина с любимой игрой, тир-листом и разделом «Где вы играете», а ещё значки вроде «Первопроходец» и «Помощник». Делитесь карточкой игрока как картинкой.",
+            "hint": "Нажмите на свою картинку вверху справа; кнопка «Поделиться» есть в вашем профиле"
+          },
+          {
+            "title": "Ваша библиотека на телефоне",
+            "text": "Откройте playcounter.app/me в любом браузере и войдите с той же почтой: ваши игры, профиль и история уже там. Там можно только смотреть, ничего не меняется.",
+            "hint": "«Настройки» → «Аккаунт» → «Ваша библиотека на телефоне»"
+          },
+          {
+            "title": "Игра на ПК друга",
+            "text": "Войдите на чужом ПК как гость: то, во что вы там играете, засчитывается вашему аккаунту. Выйдете или закроете PlayCounter, и ничего вашего там не останется, а библиотека владельца вернётся.",
+            "hint": "При входе: «Чей это ПК?» → «Чужой ПК»"
+          },
+          {
+            "title": "Разметка скриншотов",
+            "text": "Рисуйте стрелки, круги и цифры на скриншоте или клейте наклейки «Сюда», «Босс» и «Проверить позже». Клавиша «Скриншот и разметка» делает снимок и открывает его прямо поверх вашей игры.",
+            "hint": "Откройте скриншот → «Разметить»; клавиши в «Настройки» → «Сочетания клавиш»"
+          },
+          {
+            "title": "Скриншоты во время игры",
+            "text": "Клавиша «Показать скриншоты» открывает самые новые снимки вашей игры прямо поверх неё, а «Сейчас в игре» показывает снимки этой сессии.",
+            "hint": "«Настройки» → «Сочетания клавиш» → «Показать скриншоты»"
+          },
+          {
+            "title": "Кнопки мыши как клавиши",
+            "text": "«Мышь 4», «Мышь 5» и «Средняя кнопка мыши» работают как сочетания клавиш, пока ваша игра на переднем плане. Цифровой блок, Print Screen, Pause и мультимедийные клавиши теперь тоже работают по отдельности.",
+            "hint": "«Настройки» → «Сочетания клавиш»"
+          },
+          {
+            "title": "Понятнее карточка запущенной игры",
+            "text": "Карточка запущенной игры показывает «Запущена» со временем этой сессии и квадратную кнопку «Стоп» у края."
+          },
+          {
+            "title": "Больше возможностей у каждой сессии",
+            "text": "В разделе «Моя история» кнопка … у каждой сессии открывает «Разделить», «Объединить» и всё остальное, для чего раньше нужен был щелчок правой кнопкой."
+          },
+          {
+            "title": "Тихие небольшие обновления",
+            "text": "Небольшие обновления теперь ждут в «Настройки» → «О программе» и в меню в трее, а не показывают карточку на каждой странице. О больших вам всё так же сообщат."
+          },
+          {
+            "title": "Исправления",
+            "text": "Сообщения больше не прячутся за открытыми окнами, а время прохождения игры, которое приходит позже, теперь появляется везде сразу."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "可选的账户：你的游戏库出现在每台电脑、手机和朋友家，还有一个属于你的个人资料。",
+        "highlights": [
+          {
+            "title": "每台电脑上的游戏库",
+            "text": "用邮箱登录，不需要密码，你的游戏、时长、评级、笔记和分类架在每台电脑上都一样。电脑上已有的游戏库会并入，什么都不会被替换。不用账户，一切照旧。",
+            "hint": "右上角的人形图标，或“设置” → “账户”"
+          },
+          {
+            "title": "属于你的个人资料",
+            "text": "从你的游戏里挑选头像和横幅，展示柜里放上你最爱的游戏、评级榜和“你在哪里玩”，还有“先驱者”和“贡献者”这样的徽章。把你的玩家卡片作为图片分享出去。",
+            "hint": "点击右上角的头像；“分享”在你的个人资料里"
+          },
+          {
+            "title": "手机上的游戏库",
+            "text": "在任意浏览器打开 playcounter.app/me，用同一个邮箱登录：你的游戏、个人资料和历史都在那里。那里只能查看，不能修改。",
+            "hint": "“设置” → “账户” → “手机上的游戏库”"
+          },
+          {
+            "title": "在朋友的电脑上玩",
+            "text": "在别人的电脑上以访客身份登录：你在那里玩的游戏会计入你的账户。退出登录或关闭 PlayCounter 后，那里不会留下你的任何内容，机主的游戏库也会恢复。",
+            "hint": "登录时：“这是谁的电脑？” → “别人的电脑”"
+          },
+          {
+            "title": "给截图加标注",
+            "text": "在截图上画箭头、圆圈和数字，或贴上“走这边”“Boss”“稍后再看”这样的贴纸。“截图并标注”键会拍下画面，并直接在你的游戏上方打开。",
+            "hint": "打开截图 → “标注”；按键在“设置” → “键盘快捷键”里"
+          },
+          {
+            "title": "边玩边看截图",
+            "text": "“查看截图”键会直接在你的游戏上方打开它最新的截图，“正在游玩”则显示这次游玩的截图。",
+            "hint": "“设置” → “键盘快捷键” → “查看截图”"
+          },
+          {
+            "title": "鼠标按键也能当快捷键",
+            "text": "游戏在最前面时，“鼠标 4”“鼠标 5”和“鼠标中键”都可以用作键盘快捷键。小键盘、Print Screen、Pause 和多媒体键现在也可以单独使用。",
+            "hint": "“设置” → “键盘快捷键”"
+          },
+          {
+            "title": "更清楚的运行中卡片",
+            "text": "运行中游戏的卡片会显示“运行中”和这次游玩的时间，边缘还有一个方形的“停止”按钮。"
+          },
+          {
+            "title": "每条记录能做更多",
+            "text": "在“我的历史”里，每条游玩记录上的 … 按钮会打开“拆分”“合并”，以及以前需要右键才能用的其他功能。"
+          },
+          {
+            "title": "更安静的小更新",
+            "text": "小更新现在会等在“设置” → “关于”和系统托盘菜单里，不再在每个页面显示卡片。大更新仍会通知你。"
+          },
+          {
+            "title": "修复",
+            "text": "消息不再藏在打开的窗口后面，晚一些才获取到的游戏通关时长现在会在所有地方同时显示。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.7.3",
     "announce": true,
     "headline": "A Covers view for My Games, screenshots in game details, and much more for your controller.",

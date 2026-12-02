@@ -1,5 +1,5 @@
 import type { Session } from "@playcounter/shared";
-import { gameSecondsRefFromKey } from "../gameSeconds";
+import { gameSecondsKey, gameSecondsRefFromKey } from "../gameSeconds";
 import { providerFloorKey, providerFloors } from "../library/playtimeFloor";
 import type { LibraryImportEntry } from "../library/types";
 import { gameLifetimeTotals } from "../milestones";
@@ -11,6 +11,7 @@ import {
   type GameMetadata,
 } from "../store";
 import type { AddReport } from "./addLibrary";
+import { normalizeProfile } from "./profile";
 
 /* What the window shows before a library is added to an account
    (docs/account-merge-plan.md, "What the player sees"): the account's
@@ -55,9 +56,17 @@ export type AddPreviewGame = {
   shelves: string[];
 };
 
+/** Which part of a cover a round picture shows (ui/account/profileArt.tsx).
+ *  x and y in %, zoom 1–2.5. */
+export type PictureCrop = { x: number; y: number; zoom: number };
+
 export type AddPreview = {
   before: LibraryNumbers;
   after: LibraryNumbers;
+  /** The account's picture, as its profile shows it: the one its player
+   *  picked, or the cover of its most played game. Null: no game with a
+   *  cover. */
+  picture: { coverUrl: string; crop: PictureCrop } | null;
   /** Most hours first. */
   games: AddPreviewGame[];
   /** Sessions that are not added: deleted in the library that is there. */
@@ -259,6 +268,7 @@ export function addPreview(
   return {
     before: before.numbers,
     after: after.numbers,
+    picture: pictureOf(step.there, before),
     games: [...rows.values()]
       // Without a name there is nothing to show: time nobody can place.
       .filter((game) => game.name !== "")
@@ -282,4 +292,198 @@ export function addPreview(
       };
     }),
   };
+}
+
+/** The account's picture (profileArt.tsx, useProfileArt): the one its
+ *  player picked, with its part; else the cover of the most played game,
+ *  its upper middle. A cover the player picked for the game counts. */
+function pictureOf(
+  there: Saved,
+  library: ReturnType<typeof gamesOf>,
+): AddPreview["picture"] {
+  const picked = mapOf(there.customCoverArt);
+  const coverOf = (key: string, own: string) => text(picked[key]) ?? own;
+  const chosen = normalizeProfile(there.profile).picture;
+  if (chosen) {
+    const coverUrl = coverOf(library.keyOf(chosen.game), chosen.game.coverUrl);
+    if (coverUrl) {
+      return {
+        coverUrl,
+        crop: { x: chosen.x, y: chosen.y, zoom: chosen.zoom },
+      };
+    }
+  }
+  let most: { key: string; game: Game } | null = null;
+  for (const [key, game] of library.games) {
+    if (!coverOf(key, game.coverUrl)) continue;
+    if (!most || game.seconds > most.game.seconds) most = { key, game };
+  }
+  return most
+    ? {
+        coverUrl: coverOf(most.key, most.game.coverUrl),
+        crop: { x: 50, y: 22, zoom: 1 },
+      }
+    : null;
+}
+
+// ── Games left out (docs/account-merge-plan.md, "Step 7") ───────────────
+
+export type LeftOut = {
+  /** The added library without the games left out. */
+  saved: Saved;
+  /** Their launcher entries, which are not in `saved`. */
+  imports: LibraryImportEntry[];
+};
+
+/**
+ * The added library without everything of the games the player left out:
+ * sessions, launcher entries, the journal (note, playthroughs, shelves it is
+ * on), corrections, files and emulator games matched to them, the entry of a
+ * game added by hand, picked covers and banners, and folded time. A shelf
+ * that held only games left out goes with them.
+ *
+ * `leftOut` are the window's row keys; `shown` is the joined library the
+ * window was made from, so a record is placed by the same rules as its row.
+ * A record `shown` does not know (a session that ended later) is placed by
+ * the added library itself.
+ */
+export function leaveOutGames(
+  added: Saved,
+  leftOut: ReadonlySet<string>,
+  shown: Saved,
+): LeftOut {
+  if (leftOut.size === 0) return { saved: added, imports: [] };
+  const after = gamesOf(shown);
+  const own = gamesOf(added);
+  /** The game of a key that sessions, corrections and totals have. */
+  const gameOf = (key: string) => {
+    const known = after.bySessionKey.get(key) ?? own.bySessionKey.get(key);
+    if (known) return known;
+    const ref = gameSecondsRefFromKey(key);
+    return ref ? after.keyOf(ref) : key;
+  };
+  /** The game of an entry that names one (gameId, source, igdbId). */
+  const gameOfEntry = (entry: Entry) =>
+    typeof entry.gameId === "number"
+      ? after.keyOf({
+          ...(entry as Parameters<typeof after.keyOf>[0]),
+          gameName: text(entry.gameName) ?? text(entry.name) ?? undefined,
+        })
+      : null;
+  const out = (...keys: (string | null)[]) =>
+    keys.some((key) => key !== null && leftOut.has(key));
+
+  const saved: Saved = { ...added };
+  const keep = (field: string, test: (entry: Entry) => boolean) => {
+    if (!Array.isArray(added[field])) return;
+    saved[field] = list<Entry>(added[field]).filter(test);
+  };
+  const keepKeys = (field: string, test: (key: string) => boolean) => {
+    if (!isEntry(added[field])) return;
+    saved[field] = Object.fromEntries(
+      Object.entries(added[field] as Entry).filter(([key]) => test(key)),
+    );
+  };
+
+  keep(
+    "sessions",
+    (session) =>
+      !out(
+        gameOf(gameSecondsKey(session as unknown as Session)),
+        gameOfEntry(session),
+      ),
+  );
+
+  // The journal: what was decided for the game, and which shelves it is on.
+  const shelvesOfKept = new Set<unknown>();
+  const shelvesOfLeftOut = new Set<unknown>();
+  const playthroughsLeftOut = new Set<unknown>();
+  if (isEntry(added.gameJournals)) {
+    const journals: Entry = {};
+    for (const [key, value] of Object.entries(added.gameJournals)) {
+      if (!isEntry(value)) continue;
+      const shelfIds = Array.isArray(value.shelfIds) ? value.shelfIds : [];
+      const game = isEntry(value.game) ? gameOfEntry(value.game) : null;
+      if (!out(gameOf(key), game)) {
+        journals[key] = value;
+        for (const id of shelfIds) shelvesOfKept.add(id);
+        continue;
+      }
+      for (const id of shelfIds) shelvesOfLeftOut.add(id);
+      for (const playthrough of list<Entry>(value.playthroughs)) {
+        playthroughsLeftOut.add(playthrough.id);
+      }
+    }
+    saved.gameJournals = journals;
+  }
+  keep(
+    "personalShelves",
+    (shelf) => !shelvesOfLeftOut.has(shelf.id) || shelvesOfKept.has(shelf.id),
+  );
+
+  const imports: LibraryImportEntry[] = [];
+  keep("libraryImports", (entry) => {
+    const gone = out(
+      providerFloorKey(entry as unknown as LibraryImportEntry),
+      gameOfEntry(entry),
+    );
+    if (gone) imports.push(entry as unknown as LibraryImportEntry);
+    return !gone;
+  });
+  keep(
+    "playcounterLibrary",
+    (entry) =>
+      !out(
+        typeof entry.igdbId === "number" ? `igdb#${entry.igdbId}` : null,
+        gameOfEntry(entry),
+      ),
+  );
+  keep(
+    "exeCache",
+    (entry) => entry.state !== "matched" || !out(gameOfEntry(entry)),
+  );
+  keep(
+    "emulatorMappings",
+    (entry) => entry.decision !== "game" || !out(gameOfEntry(entry)),
+  );
+  keepKeys("playtimeAdjustments", (key) => !out(gameOf(key)));
+  keepKeys("customCoverArt", (key) => !out(key, gameOf(key)));
+  keepKeys("customHeroArt", (key) => !out(key, gameOf(key)));
+  if (Array.isArray(added.autoDetectedGameKeys)) {
+    saved.autoDetectedGameKeys = added.autoDetectedGameKeys.filter(
+      (key) => typeof key !== "string" || !out(key, gameOf(key)),
+    );
+  }
+
+  // Folded time: the game's part leaves the totals too.
+  if (isEntry(added.archivedGameSeconds)) {
+    let goneSeconds = 0;
+    for (const [key, value] of Object.entries(added.archivedGameSeconds)) {
+      if (out(gameOf(key)) && typeof value === "number") goneSeconds += value;
+    }
+    keepKeys("archivedGameSeconds", (key) => !out(gameOf(key)));
+    if (typeof added.archivedSeconds === "number" && goneSeconds > 0) {
+      saved.archivedSeconds = Math.max(0, added.archivedSeconds - goneSeconds);
+    }
+  }
+  keepKeys("archivedConsoleSeconds", (key) => !out(gameOf(key)));
+  keepKeys("archivedPlaythroughSeconds", (id) => !playthroughsLeftOut.has(id));
+
+  return { saved, imports };
+}
+
+/** The numbers on top with these games left out: those of the library
+ *  joined without them (a row says what its game adds). */
+export function numbersWithout(
+  preview: AddPreview,
+  leftOut: ReadonlySet<string>,
+): LibraryNumbers {
+  const numbers = { ...preview.after };
+  for (const game of preview.games) {
+    if (!leftOut.has(game.key)) continue;
+    if (game.isNew) numbers.games -= 1;
+    numbers.playtimeSeconds -= game.addedSeconds;
+    numbers.sessions -= game.sessions;
+  }
+  return numbers;
 }

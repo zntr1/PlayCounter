@@ -21,7 +21,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import type { AddPreview } from "../../../account/addPreview";
-import { setAccountSession } from "../../../account/session";
+import { setAccountSession, useAccount } from "../../../account/session";
 import { ImportDataRow } from "./DataRows";
 
 // docs/account-merge-plan.md, Part A: Import data on a signed-in PC adds
@@ -32,6 +32,7 @@ const H = 3600;
 const preview: AddPreview = {
   before: { games: 246, playtimeSeconds: 1_204 * H, sessions: 512 },
   after: { games: 248, playtimeSeconds: 1_219 * H, sessions: 530 },
+  picture: null,
   games: [
     {
       key: "hades",
@@ -51,6 +52,7 @@ const preview: AddPreview = {
 const nothingNew: AddPreview = {
   before: preview.before,
   after: preview.before,
+  picture: null,
   games: [],
   notAdded: [],
 };
@@ -104,6 +106,13 @@ function fileBrings(shown: AddPreview) {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // A player who turned animations off: the numbers stand at once.
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduce"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   mocks.addBackupToLibrary.mockReset().mockResolvedValue(null);
   mocks.importLocalData.mockReset().mockResolvedValue({ cancelled: true });
   setAccountSession(null);
@@ -147,7 +156,7 @@ describe("Import data on a signed-in PC", () => {
     await click("Choose file");
 
     expect(text()).toContain("Add this backup to your library");
-    expect(text()).toContain("512→530");
+    expect(text()).toContain("512 → 530");
     const hades = [...document.querySelectorAll("li")]
       .map((row) => row.textContent ?? "")
       .find((row) => row.includes("Hades"));
@@ -170,6 +179,83 @@ describe("Import data on a signed-in PC", () => {
     await click("Cancel");
     expect(answers).toEqual([false]);
     expect(text()).not.toContain("Add this backup to your library");
+  });
+
+  // docs/account-merge-plan.md, "Step 7".
+  it("leaves out a game the player unticks, says what that means, and cannot add nothing", async () => {
+    const twoGames: AddPreview = {
+      ...preview,
+      games: [
+        ...preview.games,
+        {
+          ...preview.games[0],
+          key: "celeste",
+          name: "Celeste",
+          isNew: true,
+          cameBack: 0,
+          sessions: 4,
+          addedSeconds: 3 * H,
+        },
+      ],
+    };
+    const answers: unknown[] = [];
+    mocks.addBackupToLibrary.mockImplementation(
+      async (
+        confirm: (question: { preview: AddPreview }) => Promise<unknown>,
+      ) => {
+        answers.push(await confirm({ preview: twoGames }));
+        return { cancelled: true };
+      },
+    );
+    await show();
+    await click("Import");
+    await click("Choose file");
+    const row = (name: string) =>
+      [...document.querySelectorAll("li")].find((item) =>
+        item.textContent?.includes(name),
+      )!;
+    const addButton = () =>
+      [...document.querySelectorAll("button")].find(
+        (item) => item.textContent?.trim() === "Add to my library",
+      );
+
+    await act(async () => row("Celeste").click());
+    expect(text()).toContain("1 game is left out.");
+    expect(text()).toContain(
+      "What is left out is not added. The backup file stays as it is.",
+    );
+    await act(async () => row("Hades").click());
+    expect(text()).toContain("No game is ticked.");
+    expect(addButton()?.disabled).toBe(true);
+
+    await act(async () => row("Hades").click());
+    await click("Add to my library");
+    expect(answers).toEqual([{ leaveOut: ["celeste"] }]);
+  });
+
+  it("stays open while the file is added and shows how far the upload is", async () => {
+    let finish: () => void = () => {};
+    mocks.addBackupToLibrary.mockImplementation(
+      async (
+        confirm: (question: { preview: AddPreview }) => Promise<unknown>,
+      ) => {
+        await confirm({ preview });
+        await new Promise<void>((resolve) => (finish = resolve));
+        return { imported: true, backupPath: null, sessions: 9 };
+      },
+    );
+    await show();
+    await click("Import");
+    await click("Choose file");
+    await click("Add to my library");
+    await act(async () =>
+      useAccount.setState({ upload: { done: 1, total: 4 } }),
+    );
+    expect(text()).toContain("Add this backup to your library");
+    expect(text()).toContain("Adding the backup to your library");
+    expect(text()).toContain("Entries sent: 1 of 4");
+    await act(async () => finish());
+    useAccount.setState({ upload: null });
   });
 
   it("says so when the file has nothing the library lacks, and offers nothing to add", async () => {

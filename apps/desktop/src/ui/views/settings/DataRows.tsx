@@ -8,12 +8,15 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { AddPreview } from "../../../account/addPreview";
-import { addBackupToLibrary } from "../../../account/runtime";
+import {
+  addBackupToLibrary,
+  type LeaveOutAnswer,
+} from "../../../account/runtime";
 import { useAccount } from "../../../account/session";
 import { exportLocalData, importLocalData } from "../../../backup";
-import { getT } from "../../../i18n";
+import { appLocale, getT } from "../../../i18n";
 import { useAppStore } from "../../../store";
-import { AddLibraryQuestion } from "../../account/AddLibraryQuestion";
+import { AddLibraryWindow } from "../../account/AddLibraryQuestion";
 import { offDuringVisitText, useVisiting } from "../../account/VisitParts";
 import { Button, Modal } from "../../primitives";
 import { ResetPlayCounterDialog } from "../../ResetPlayCounterDialog";
@@ -89,10 +92,13 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
   // With an account the file is added to the library, which is the
   // account's: nothing is replaced (docs/account-merge-plan.md).
   const signedIn = useAccount((state) => state.session !== null);
-  /** What the file would add, shown before anything changes. */
+  /** What the file would add, shown before anything changes; after the
+   *  yes the same window shows the upload until the app starts again. */
   const [adding, setAdding] = useState<{
     preview: AddPreview;
-    answer: (yes: boolean) => void;
+    savedAt: string;
+    answer: (yes: boolean | LeaveOutAnswer) => void;
+    working: boolean;
   } | null>(null);
 
   async function handleImport() {
@@ -100,14 +106,18 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
     try {
       const result =
         (await addBackupToLibrary(
-          ({ preview }) =>
-            new Promise<boolean>((resolve) =>
+          ({ preview, savedAt }) =>
+            new Promise<boolean | LeaveOutAnswer>((resolve) =>
               setAdding({
                 preview,
+                savedAt,
                 answer: (yes) => {
-                  setAdding(null);
+                  setAdding((now) =>
+                    yes && now ? { ...now, working: true } : null,
+                  );
                   resolve(yes);
                 },
+                working: false,
               }),
             ),
         )) ??
@@ -123,6 +133,7 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
         }),
       });
     } catch (error) {
+      setAdding(null);
       addToast({
         tone: "error",
         title: t("Import failed"),
@@ -203,68 +214,85 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
         </Modal>
       ) : null}
       {adding ? (
-        <AddBackupDialog preview={adding.preview} answer={adding.answer} />
+        <AddBackupDialog
+          preview={adding.preview}
+          savedAt={adding.savedAt}
+          answer={adding.answer}
+          working={adding.working}
+        />
       ) : null}
     </>
   );
 }
 
-/** What a backup file would add to the library, before anything changes. */
+/** What a backup file would add to the library, before anything changes
+ *  (the add window, docs/account-merge-plan.md "Step 7"). */
 function AddBackupDialog({
   preview,
+  savedAt,
   answer,
+  working,
 }: {
   preview: AddPreview;
-  answer: (yes: boolean) => void;
+  savedAt: string;
+  answer: (yes: boolean | LeaveOutAnswer) => void;
+  working: boolean;
 }) {
+  const email = useAccount((state) => state.session?.email ?? "");
   const nothing =
     preview.games.length === 0 &&
     preview.after.games === preview.before.games &&
     preview.after.sessions === preview.before.sessions &&
     preview.after.playtimeSeconds === preview.before.playtimeSeconds;
-  return (
-    <Modal
-      size="lg"
-      labelId="add-backup-dialog-title"
-      eyebrow={t("Settings")}
-      title={accountsT("Add this backup to your library")}
-      icon={FolderInput}
-      onClose={() => answer(false)}
-      footer={
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {nothing ? null : (
-            <span className="mr-auto text-[12.5px] text-text-faint">
-              {accountsT("Your library is saved to a backup file first.")}
-            </span>
-          )}
-          <Button variant="ghost" onClick={() => answer(false)}>
-            {t("Cancel")}
-          </Button>
-          {nothing ? null : (
-            <Button
-              variant="primary"
-              data-autofocus
-              data-controller-ignore=""
-              onClick={() => answer(true)}
-            >
-              {accountsT("Add to my library")}
+  if (nothing) {
+    return (
+      <Modal
+        size="sm"
+        labelId="add-backup-dialog-title"
+        eyebrow={t("Settings")}
+        title={accountsT("Add this backup to your library")}
+        icon={FolderInput}
+        onClose={() => answer(false)}
+        footer={
+          <div className="flex justify-end">
+            <Button variant="ghost" onClick={() => answer(false)}>
+              {t("Cancel")}
             </Button>
-          )}
-        </div>
+          </div>
+        }
+      >
+        <p className="leading-6 text-text-muted">
+          {accountsT("This file has nothing your library lacks.")}
+        </p>
+      </Modal>
+    );
+  }
+  const saved = new Date(savedAt);
+  return (
+    <AddLibraryWindow
+      labelId="add-backup-dialog-title"
+      preview={preview}
+      from="file"
+      fileDate={
+        Number.isNaN(saved.getTime())
+          ? null
+          : saved.toLocaleDateString(appLocale(), {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })
       }
-    >
-      <p className="mb-4 leading-6 text-text-muted">
-        {nothing
-          ? accountsT("This file has nothing your library lacks.")
-          : accountsT(
-              "Nothing in your library is replaced or deleted. What is added also goes to your account.",
-            )}
-      </p>
-      <AddLibraryQuestion
-        preview={preview}
-        from={accountsT("From this file")}
-      />
-    </Modal>
+      email={email}
+      title={accountsT("Add this backup to your library")}
+      lead={accountsT(
+        "Nothing in your library is replaced or deleted. What is added also goes to your account.",
+      )}
+      cancelLabel={t("Cancel")}
+      addLabel={accountsT("Add to my library")}
+      onCancel={() => answer(false)}
+      onAdd={(leaveOut) => answer(leaveOut.length > 0 ? { leaveOut } : true)}
+      working={working ? "adding" : null}
+    />
   );
 }
 

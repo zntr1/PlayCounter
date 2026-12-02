@@ -17,6 +17,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AccountApiError } from "../../account/api";
 import { CODE_VALID_MS, forgetCodeSent } from "../../account/pendingCode";
 import { SignInDialog } from "./SignInDialog";
+import { applyLanguage } from "../../i18n";
 
 // docs/accounts-plan.md, "The sign-in window comes back to the code": a click
 // next to the window closes it, and the server sends the same address no new
@@ -123,6 +124,69 @@ describe("the sign-in window links to the privacy policy", () => {
     await open();
     await click("Privacy policy");
     expect(text()).toContain("Could not open Privacy policy");
+  });
+});
+
+// The account's contract is made when the player signs in with the code.
+// So that step says the terms of use apply (§ 305 Abs. 2 BGB: a clear
+// reference and a way to read them) and names the minimum age.
+describe("the code step names the terms of use and the minimum age", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
+  });
+
+  // Terms, section 2 (2): 16 at least, and under 18 only with the
+  // parents' consent (§§ 106-108 BGB: the contract has duties).
+  it("says that signing in accepts the terms of use, and the minimum age", async () => {
+    await sendCodeTo("phil@example.com");
+    expect(onCodeStep()).toBe(true);
+    expect(text()).toContain("By signing in, you accept the Terms of use.");
+    expect(text()).toContain("You must be at least 16.");
+    expect(text()).toContain(
+      "If you are under 18, you need the consent of a parent or guardian.",
+    );
+    // The terms exist in English: no word about other languages.
+    expect(text()).not.toContain(
+      "The terms of use are available in German and English.",
+    );
+  });
+
+  // The terms exist in German and English only: a player who reads the app
+  // in another language is told so where the terms are accepted.
+  it("says in another language that the terms are in German and English", async () => {
+    applyLanguage("fr");
+    try {
+      await open();
+      await type("phil@example.com");
+      await choose("Mon PC");
+      await click("Envoyer le code");
+      expect(text()).toContain(
+        "Les Conditions d'utilisation sont disponibles en allemand et en anglais.",
+      );
+    } finally {
+      applyLanguage("en");
+    }
+  });
+
+  it("opens the terms of use and the privacy policy from the code step, and signs nobody in", async () => {
+    await sendCodeTo("phil@example.com");
+    await click("Terms of use");
+    expect(invoke).toHaveBeenCalledWith("open_external_url", {
+      url: "https://playcounter.app/nutzungsbedingungen#en",
+    });
+    await click("Privacy policy");
+    expect(invoke).toHaveBeenCalledWith("open_external_url", {
+      url: "https://playcounter.app/datenschutz#account-en",
+    });
+    expect(runtime.signInWithCode).not.toHaveBeenCalled();
+    expect(onCodeStep()).toBe(true);
+  });
+
+  it("says so when the terms could not be opened", async () => {
+    vi.mocked(invoke).mockRejectedValue(new Error("no browser"));
+    await sendCodeTo("phil@example.com");
+    await click("Terms of use");
+    expect(text()).toContain("Could not open Terms of use");
   });
 });
 

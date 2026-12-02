@@ -40,9 +40,12 @@ export function NoticeCard({
   aside,
   actions,
   onClose,
+  media,
 }: {
   tone: NoticeTone;
   icon: ReactNode;
+  /** Shown instead of the coloured symbol, e.g. covers. */
+  media?: ReactNode;
   title?: ReactNode;
   text?: ReactNode;
   live?: "status" | "alert";
@@ -59,15 +62,17 @@ export function NoticeCard({
         tones.card,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[11px] ring-1 ring-inset",
-          tones.chip,
-        )}
-      >
-        {icon}
-      </span>
+      {media ?? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[11px] ring-1 ring-inset",
+            tones.chip,
+          )}
+        >
+          {icon}
+        </span>
+      )}
       <div role={live} aria-atomic="true" className="min-w-0 flex-1">
         {title ? (
           <p className="text-[14.5px] font-semibold leading-5 text-text">

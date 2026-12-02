@@ -12,7 +12,7 @@ import { STORAGE_KEY } from "../persistence";
 import { useAppStore } from "../store";
 import { hydrate } from "../tracker";
 import { addLibrary, type AddOptions } from "./addLibrary";
-import { addPreview } from "./addPreview";
+import { addPreview, leaveOutGames, numbersWithout } from "./addPreview";
 
 // What the window shows before a library is added (docs/account-merge-plan.md,
 // "What the player sees", as Phil cut it down on 2026-12-01): the account's
@@ -260,6 +260,322 @@ describe("what was deleted in the account", () => {
     const byName = new Map(shown.games.map((game) => [game.name, game]));
     expect(byName.get("Hades")).toMatchObject({ sessions: 2, cameBack: 1 });
     expect(byName.get("Stardew Valley")).toMatchObject({ cameBack: 0 });
+  });
+});
+
+// docs/account-merge-plan.md, "Step 7": every game in the window is ticked,
+// and a game the player unticks is left out.
+describe("games left out", () => {
+  /** The row keys of the games with these names, as the window has them. */
+  function keysOf(shown: ReturnType<typeof preview>, ...names: string[]) {
+    const keys = names.map(
+      (name) => shown.games.find((game) => game.name === name)?.key,
+    );
+    expect(keys.every(Boolean), names.join(", ")).toBe(true);
+    return new Set(keys as string[]);
+  }
+
+  /** What the account would be with these games of `added` left out. */
+  function joinedWithout(
+    there: Saved,
+    added: Saved,
+    names: string[],
+    options: AddOptions = {},
+  ) {
+    const all = addLibrary(there, added, options);
+    const shown = addPreview(
+      { there, joined: all.saved, report: all.report },
+      added,
+    );
+    const leftOut = keysOf(shown, ...names);
+    const kept = leaveOutGames(added, leftOut, all.saved);
+    const joined = addLibrary(there, kept.saved, options);
+    return { shown, leftOut, kept, joined };
+  }
+
+  const sessionsOf = (saved: Saved, gameId: number) =>
+    (saved.sessions as { id: number; gameId: number }[])
+      .filter((item) => item.gameId === gameId)
+      .map((item) => item.id);
+
+  /** The laptop with more of Stardew Valley than sessions: a Steam entry, a
+   *  correction, a file, a game added by hand, a picked cover and banner,
+   *  and an emulator game. */
+  function laptopWithEverything(): Saved {
+    return {
+      ...laptop(),
+      libraryImports: [
+        {
+          provider: "steam",
+          externalId: "413150",
+          gameId: 3,
+          igdbId: 300,
+          source: "igdb",
+          name: "Stardew Valley",
+          coverUrl: "https://covers.test/stardew.jpg",
+          importedAt: "2026-10-01T12:00:00.000Z",
+          lastReadAt: "2026-10-01T12:00:00.000Z",
+          providerSeconds: 12 * H,
+          linkedExeNames: ["Stardew Valley.exe"],
+          linkedExeSources: ["igdb"],
+        },
+      ],
+      playtimeAdjustments: { "igdb:3": 5 * H },
+      exeCache: [
+        {
+          exeName: "Stardew Valley.exe",
+          state: "matched",
+          gameId: 3,
+          igdbId: 300,
+          source: "igdb",
+          gameName: "Stardew Valley",
+          coverUrl: "",
+          lastCheckedAt: october(1),
+        },
+        {
+          exeName: "Hades.exe",
+          state: "matched",
+          gameId: 2,
+          igdbId: 200,
+          source: "igdb",
+          gameName: "Hades",
+          coverUrl: "",
+          lastCheckedAt: october(1),
+        },
+      ],
+      playcounterLibrary: [
+        {
+          gameId: 3,
+          igdbId: 300,
+          source: "igdb",
+          name: "Stardew Valley",
+          coverUrl: "",
+          addedAt: october(1),
+        },
+      ],
+      customCoverArt: { "igdb#300": "https://covers.test/picked.jpg" },
+      customHeroArt: { "igdb#300": "https://covers.test/banner.jpg" },
+      emulatorMappings: [
+        {
+          contentKey: "switch:stardew",
+          emulatorId: "ryujinx",
+          label: "Ryujinx",
+          contentKind: "title-id",
+          contentValue: "0100E65002BB8000",
+          display: "Stardew Valley",
+          trust: "strong",
+          decision: "game",
+          gameId: 3,
+          igdbId: 300,
+          gameName: "Stardew Valley",
+          source: "igdb",
+          confidence: "user",
+          decidedAt: october(1),
+          lastSeenAt: october(1),
+        },
+      ],
+    };
+  }
+
+  // Rule 2 and 3: a game the account has stays as the account has it.
+  it("adds nothing of this PC for a game the account has: its sessions, note and shelves stay the account's", () => {
+    const { joined } = joinedWithout(account(), laptop(), ["Hades"]);
+    // The account's two Hades sessions, none of the laptop's.
+    expect(sessionsOf(joined.saved, 2)).toHaveLength(2);
+    expect(
+      (joined.saved.gameJournals as Record<string, unknown>)["igdb#200"],
+    ).toMatchObject({ note: "Bow build", shelfIds: ["s1"] });
+    // The rest of the laptop is added.
+    expect(sessionsOf(joined.saved, 3)).toHaveLength(5);
+    expect(sessionsOf(joined.saved, 1)).toHaveLength(3);
+  });
+
+  // Rule 3: a game only this PC has is not in the library afterwards.
+  it("leaves a game only this PC has out of the library entirely", () => {
+    const there = account();
+    const { joined } = joinedWithout(there, laptop(), ["Stardew Valley"]);
+    expect(sessionsOf(joined.saved, 3)).toEqual([]);
+    expect(
+      (joined.saved.gameJournals as Record<string, unknown>)["igdb#300"],
+    ).toBeUndefined();
+    const after = addPreview(
+      { there, joined: joined.saved, report: joined.report },
+      laptop(),
+    );
+    expect(after.games.map((game) => game.name)).not.toContain(
+      "Stardew Valley",
+    );
+    // Hades and Elden Ring, as before.
+    expect(after.after.games).toBe(2);
+  });
+
+  // Rule 2: everything of the game, not only its sessions.
+  it("leaves out its launcher entry, correction, files, the game added by hand, its picked cover and banner, and its emulator game", () => {
+    const { joined } = joinedWithout(account(), laptopWithEverything(), [
+      "Stardew Valley",
+    ]);
+    const saved = joined.saved;
+    const imports = (saved.libraryImports ?? []) as { externalId: string }[];
+    expect(imports.map((entry) => entry.externalId)).toEqual(["1245620"]);
+    expect(saved.playtimeAdjustments ?? {}).toEqual({});
+    expect(
+      ((saved.exeCache ?? []) as { exeName: string }[]).map(
+        (entry) => entry.exeName,
+      ),
+    ).toEqual(["Hades.exe"]);
+    expect(saved.playcounterLibrary ?? []).toEqual([]);
+    expect(saved.customCoverArt ?? {}).toEqual({});
+    expect(saved.customHeroArt ?? {}).toEqual({});
+    expect(saved.emulatorMappings ?? []).toEqual([]);
+  });
+
+  it("names the launcher entries it took out", () => {
+    const { kept } = joinedWithout(account(), laptopWithEverything(), [
+      "Stardew Valley",
+    ]);
+    expect(kept.imports).toEqual([
+      expect.objectContaining({ provider: "steam", externalId: "413150" }),
+    ]);
+  });
+
+  // Rule 4.
+  it("does not add a shelf this PC brings only for games that are left out; a shelf with a kept game, or with no game, is added", () => {
+    const added: Saved = {
+      ...laptop(),
+      personalShelves: [
+        { id: "s9", name: "Cozy" },
+        { id: "s8", name: "Farming" },
+        { id: "s7", name: "Someday" },
+      ],
+    };
+    const journals = added.gameJournals as Record<
+      string,
+      Record<string, unknown>
+    >;
+    journals["igdb#300"] = { ...journals["igdb#300"], shelfIds: ["s9", "s8"] };
+    const { joined } = joinedWithout(account(), added, ["Stardew Valley"]);
+    expect(
+      (joined.saved.personalShelves as { name: string }[]).map(
+        (shelf) => shelf.name,
+      ),
+    ).toEqual(["Roguelikes", "Cozy", "Someday"]);
+  });
+
+  // Rule 2: none of its folded time.
+  it("adds none of its folded time: this PC's totals lose its hours", () => {
+    const added: Saved = {
+      ...laptop(),
+      installUuid: "22222222-2222-4222-8222-222222222222",
+      archivedSeconds: 50 * H,
+      archivedGameSeconds: { "igdb:3": 20 * H, "igdb:2": 30 * H },
+      archivedPlaythroughSeconds: { "pt-stardew": 20 * H },
+    };
+    const journals = added.gameJournals as Record<
+      string,
+      Record<string, unknown>
+    >;
+    journals["igdb#300"] = {
+      ...journals["igdb#300"],
+      playthroughs: [{ id: "pt-stardew", name: "Year 1" }],
+    };
+    const { joined } = joinedWithout(account(), added, ["Stardew Valley"]);
+    expect(joined.folded?.totals).toEqual({
+      archivedSeconds: 30 * H,
+      archivedGameSeconds: { "igdb:2": 30 * H },
+      archivedPlaythroughSeconds: {},
+    });
+  });
+
+  // Rule 9: what the app tracked while the window was open.
+  it("also leaves out a session of the game that ended after the window was shown", () => {
+    const there = account();
+    const added = laptop();
+    const all = addLibrary(there, added);
+    const shown = addPreview(
+      { there, joined: all.saved, report: all.report },
+      added,
+    );
+    const later = {
+      ...added,
+      sessions: [
+        session(STARDEW, 1, "2026-12-02T18:00:00.000Z"),
+        ...(added.sessions as unknown[]),
+      ],
+    };
+    const kept = leaveOutGames(
+      later,
+      keysOf(shown, "Stardew Valley"),
+      all.saved,
+    );
+    expect(sessionsOf(kept.saved, 3)).toEqual([]);
+    expect(sessionsOf(kept.saved, 2)).toHaveLength(2);
+  });
+
+  it("changes nothing when nothing is left out", () => {
+    const there = account();
+    const added = laptopWithEverything();
+    const all = addLibrary(there, added);
+    expect(leaveOutGames(added, new Set(), all.saved)).toEqual({
+      saved: added,
+      imports: [],
+    });
+  });
+
+  // Rule 5: the numbers on top count only the ticked games.
+  it.each([
+    [["Stardew Valley"]],
+    [["Hades"]],
+    [["Elden Ring"]],
+    [["Stardew Valley", "Hades"]],
+    [["Stardew Valley", "Hades", "Elden Ring"]],
+  ])("shows on top the numbers of the library joined without %j", (names) => {
+    const there = account();
+    const added = laptopWithEverything();
+    const { shown, leftOut, joined } = joinedWithout(there, added, names);
+    const truth = addPreview(
+      { there, joined: joined.saved, report: joined.report },
+      added,
+    );
+    expect(numbersWithout(shown, leftOut)).toEqual(truth.after);
+  });
+});
+
+// docs/account-merge-plan.md, "Step 7": the covers flow into the account's
+// picture.
+describe("the account's picture", () => {
+  it("is the picture its player picked, with the part they picked", () => {
+    const there: Saved = {
+      ...account(),
+      profile: {
+        picture: {
+          game: {
+            gameId: 2,
+            source: "igdb",
+            igdbId: 200,
+            name: "Hades",
+            coverUrl: "https://covers.test/hades.jpg",
+          },
+          x: 40,
+          y: 30,
+          zoom: 1.5,
+        },
+      },
+    };
+    expect(preview(there, laptop()).picture).toEqual({
+      coverUrl: "https://covers.test/hades.jpg",
+      crop: { x: 40, y: 30, zoom: 1.5 },
+    });
+  });
+
+  it("is the cover of the account's most played game when its player picked none", () => {
+    expect(preview(account(), laptop()).picture).toEqual({
+      coverUrl: "https://covers.test/elden.jpg",
+      crop: { x: 50, y: 22, zoom: 1 },
+    });
+  });
+
+  it("is none for an account without a game that has a cover", () => {
+    expect(preview({}, laptop()).picture).toBeNull();
   });
 });
 

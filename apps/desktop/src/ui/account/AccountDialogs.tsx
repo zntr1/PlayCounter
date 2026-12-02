@@ -32,11 +32,8 @@ import {
   SyncBeforeResetNote,
   useSyncBeforeReset,
 } from "./SyncBeforeReset";
-import {
-  JoinQuestion,
-  joinQuestionLead,
-  joinQuestionTitle,
-} from "./JoinQuestion";
+import { AccountLibraryWindow } from "./JoinQuestion";
+import { usePlayerProfileArt } from "./profileArt";
 
 const t = getT("accounts");
 
@@ -606,6 +603,11 @@ export function UseAccountLibraryDialog({ onClose }: { onClose: () => void }) {
   } | null>(null);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
+  // After the yes the window stays until the app starts again
+  // (docs/account-merge-plan.md, "Step 8", 18).
+  const [loading, setLoading] = useState(false);
+  const email = useAccount((state) => state.session?.email ?? "");
+  const art = usePlayerProfileArt();
 
   async function start() {
     setStarted(true);
@@ -616,45 +618,34 @@ export function UseAccountLibraryDialog({ onClose }: { onClose: () => void }) {
           setQuestion({
             step,
             answer: (yes) => {
-              setQuestion(null);
+              if (yes) setLoading(true);
+              else setQuestion(null);
               resolve(yes);
             },
           }),
         ),
     );
     if (outcome === "cancelled") onClose();
-    else if (outcome === "failed") setFailed(true);
+    else if (outcome === "failed") {
+      setQuestion(null);
+      setLoading(false);
+      setFailed(true);
+    }
     // "reloading": the app starts again with the account's library.
   }
 
-  if (question) {
+  if (question && question.step.kind === "replace") {
     return (
-      <Modal
-        size="lg"
+      <AccountLibraryWindow
         labelId="account-take-title"
-        title={joinQuestionTitle(question.step)}
-        icon={CloudDownload}
-        onClose={() => question.answer(false)}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => question.answer(false)}>
-              {t("Cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              data-autofocus
-              onClick={() => question.answer(true)}
-            >
-              {t("Use the account's library")}
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-4 leading-6 text-text-muted">
-          {joinQuestionLead(question.step)}
-        </p>
-        <JoinQuestion step={question.step} />
-      </Modal>
+        question={question.step}
+        email={email}
+        picture={art.picture ? { coverUrl: art.picture, crop: art.crop } : null}
+        cancelLabel={t("Cancel")}
+        onCancel={() => question.answer(false)}
+        onUse={() => question.answer(true)}
+        working={loading}
+      />
     );
   }
 

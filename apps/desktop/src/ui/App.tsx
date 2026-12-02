@@ -73,6 +73,7 @@ import { NotificationBell } from "./NotificationBell";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import { SidebarButton } from "./SidebarButton";
+import { AddedNotice } from "./AddedNotice";
 import { LanguageNotice } from "./LanguageNotice";
 import { DiscordInviteDialog, discordInviteDue } from "./DiscordInviteDialog";
 import { ScreenshotViewer } from "./ScreenshotViewer";
@@ -1408,6 +1409,7 @@ export function App() {
                 onInstall={() => void handleInstallStartupUpdate()}
               />
             ) : null}
+            <AddedNotice />
             <LanguageNotice />
           </div>
         </div>

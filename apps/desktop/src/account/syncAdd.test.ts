@@ -8,6 +8,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { addPreview } from "./addPreview";
 import { createAccountSync, type JoinStep } from "./sync";
 import { memorySyncState } from "./syncState";
 
@@ -891,6 +892,61 @@ describe("a PC that was given a new install id adds its library", () => {
     expect(step.kind === "add" && step.report.foldedNotAddedSeconds).toBe(
       7_200,
     );
+  });
+});
+
+// docs/account-merge-plan.md, "Step 7": the player can leave whole games
+// out; what they bring from this PC is not added.
+describe("games the player left out", () => {
+  /** Signs the laptop in, leaving out the games with these names. */
+  async function addWithout(
+    server: Server,
+    names: string[],
+    saved = laptopSave(),
+  ) {
+    const laptop = pc(server, "LAPTOP");
+    const joined = await laptop.sync.join(saved, {
+      add: true,
+      confirm: async (step) => {
+        if (step.kind !== "add") throw new Error(`asked "${step.kind}"`);
+        const shown = addPreview(step, saved);
+        const keys = names.map(
+          (name) => shown.games.find((game) => game.name === name)?.key,
+        );
+        expect(keys.every(Boolean), names.join(", ")).toBe(true);
+        return { leaveOut: new Set(keys as string[]) };
+      },
+    });
+    if (joined.kind !== "added") {
+      throw new Error(`expected the library to be added, got ${joined.kind}`);
+    }
+    return { laptop, joined };
+  }
+
+  it("sends nothing of them, and the library this PC starts from has the account's game as it was", async () => {
+    const { server } = await account();
+    const { joined } = await addWithout(server, ["Hades"]);
+
+    // The laptop's two Hades sessions are neither sent nor in the library.
+    expect(sentKeys(server)).not.toContain("session 90");
+    expect(sentKeys(server)).not.toContain("session 91");
+    expect(server.content("session", "90")).toBeUndefined();
+    expect(ids(joined.saved)).toEqual([2, 1]);
+    // What is not a left-out game's goes in as before.
+    expect(server.content("shelf", "s9")).toEqual({ id: "s9", name: "Couch" });
+  });
+
+  it("does not add a session of such a game that ended while the PC was asked", async () => {
+    const { server } = await account();
+    const { joined } = await addWithout(server, ["Hades"]);
+    const now = laptopSave({
+      sessions: [
+        session(92, day(11), 30),
+        session(91, day(10), 40),
+        session(90, day(9), 20),
+      ],
+    });
+    expect(ids(joined.finish(now))).toEqual([2, 1]);
   });
 });
 
