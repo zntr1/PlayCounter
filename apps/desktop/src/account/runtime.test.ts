@@ -23,7 +23,9 @@ vi.mock("../persistence", async (original) => ({
 }));
 
 import { open } from "@tauri-apps/plugin-dialog";
+import { readLibraryAutoAdd } from "../library/libraryAutoAddState";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { takeAddedNotice } from "./addedNotice";
 import { buildPlayerCard, usePlayerCard } from "./playerCard";
 import { AccountApiError } from "./api";
 import type { AccountServer } from "./http";
@@ -1794,6 +1796,8 @@ describe("Import data on a signed-in PC adds the file", () => {
 
     expect(asked).toEqual([
       {
+        // The window says when the file was saved.
+        savedAt: "2026-11-20T10:00:00.000Z",
         preview: expect.objectContaining({
           before: expect.objectContaining({ sessions: 2 }),
           after: expect.objectContaining({ sessions: 3 }),
@@ -2359,5 +2363,217 @@ describe("the server's data was set back", () => {
     // A sync after that is an ordinary one.
     await syncNow();
     expect(logged()).toHaveLength(1);
+  });
+});
+
+// docs/account-merge-plan.md, "Step 7": whole games can be left out of what
+// is added, the window shows the upload, and the next start says what came.
+describe("games left out, and the card after the restart", () => {
+  const H = 3600;
+  const steam = (
+    externalId: string,
+    game: { gameId: number; name: string },
+    hours: number,
+  ) => ({
+    provider: "steam",
+    externalId,
+    gameId: game.gameId,
+    igdbId: game.gameId,
+    source: "igdb",
+    name: game.name,
+    coverUrl: `https://covers.test/${externalId}.jpg`,
+    importedAt: "2026-10-01T12:00:00.000Z",
+    lastReadAt: "2026-10-01T12:00:00.000Z",
+    providerSeconds: hours * H,
+    linkedExeNames: [],
+    linkedExeSources: [],
+  });
+  const HADES = { gameId: 119171, name: "Hades" };
+  const STARDEW = { gameId: 300, name: "Stardew Valley" };
+  const CELESTE = { gameId: 400, name: "Celeste" };
+  const stardew = (id: number, day: number): Session => ({
+    ...session(id, day),
+    gameId: STARDEW.gameId,
+    gameName: STARDEW.name,
+    exeName: "Stardew Valley.exe",
+  });
+
+  /** This PC's saved data is `saved`, loaded by the app. */
+  function thisPcHas(saved: Record<string, unknown>) {
+    localStorage.clear();
+    sessionStorage.clear();
+    restorePersistedText(null);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+  }
+
+  /** The account, made on the desktop: Hades tracked and from Steam. */
+  async function accountWithDesktop() {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPcHas({
+      installUuid: DESKTOP,
+      sessions: [session(2, 2), session(1, 1)],
+      libraryImports: [steam("1145360", HADES, 20)],
+    });
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+    invokeMock.mockClear();
+    server.requests.length = 0;
+    return server;
+  }
+
+  /** The laptop signs in and leaves out the games with these names. */
+  async function laptopLeavesOut(
+    server: ReturnType<typeof fakeAccountServer>,
+    names: string[],
+  ) {
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPcHas({
+      installUuid: LAPTOP,
+      sessions: [stardew(95, 9), session(90, 9)],
+      libraryImports: [
+        steam("1145360", HADES, 21),
+        steam("413150", STARDEW, 10),
+        steam("504230", CELESTE, 2),
+      ],
+    });
+    return signInWithCode("phil@example.com", "481526", async (question) => {
+      if (question.kind !== "add") throw new Error(`asked "${question.kind}"`);
+      const keys = names.map(
+        (name) =>
+          question.preview.games.find((game) => game.name === name)?.key,
+      );
+      expect(keys.every(Boolean), names.join(", ")).toBe(true);
+      return { leaveOut: keys as string[] };
+    });
+  }
+
+  it("adds nothing of a game left out, and starts the app without it", async () => {
+    const server = await accountWithDesktop();
+    const outcome = await laptopLeavesOut(server, ["Stardew Valley"]);
+
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(server.content("session", "95")).toBeUndefined();
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    const saved = readPersistedRecord();
+    expect((saved.sessions as Session[]).map((item) => item.id)).toEqual([
+      90, 2, 1,
+    ]);
+    expect(
+      (saved.libraryImports as { externalId: string }[])
+        .map((entry) => entry.externalId)
+        .sort(),
+    ).toEqual(["1145360", "504230"]);
+    // The backup file holds the whole of this PC, the game left out too.
+    const backup = invoked("backup_local_data")[0][1] as { contents: string };
+    expect(
+      (JSON.parse(backup.contents).data.sessions as Session[]).map(
+        (item) => item.id,
+      ),
+    ).toEqual([95, 90]);
+  });
+
+  // Rule 8.
+  it("marks a launcher game left out that the account does not have as removed on this PC, and no other", async () => {
+    const server = await accountWithDesktop();
+    await laptopLeavesOut(server, ["Stardew Valley", "Hades"]);
+    expect(readLibraryAutoAdd().dismissed).toEqual(["steam:413150"]);
+  });
+
+  it("keeps what was added for the card of the next start, with the ticked games' numbers", async () => {
+    const server = await accountWithDesktop();
+    await laptopLeavesOut(server, ["Stardew Valley", "Hades"]);
+    // Only Celeste came: new, 2 h from Steam, no session.
+    expect(takeAddedNotice()).toEqual({
+      from: "pc",
+      games: 1,
+      playtimeSeconds: 2 * H,
+      sessions: 0,
+      covers: ["https://covers.test/504230.jpg"],
+    });
+    // Read once: the start after that shows nothing.
+    expect(takeAddedNotice()).toBeNull();
+  });
+
+  it("keeps nothing for the card when the player took only the account's library", async () => {
+    const server = await accountWithDesktop();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPcHas({ installUuid: LAPTOP, sessions: [stardew(95, 9)] });
+    await signInWithCode("phil@example.com", "481526", async () => "replace");
+    expect(takeAddedNotice()).toBeNull();
+  });
+
+  describe("Import data on a signed-in PC", () => {
+    async function desktopSignedIn() {
+      const server = fakeAccountServer();
+      configureAccountRuntime({
+        server: accountServerFor(server, "DESKTOP").signedIn,
+        stateStore: memorySyncState,
+      });
+      thisPc(DESKTOP, [session(2, 2), session(1, 1)]);
+      await signInWithCode("phil@example.com", "481526", async () => true);
+      server.requests.length = 0;
+      takeAddedNotice();
+      const contents = JSON.stringify({
+        format: "playcounter-backup",
+        version: 2,
+        app: "PlayCounter",
+        exportedAt: "2026-11-20T10:00:00.000Z",
+        data: {
+          installUuid: LAPTOP,
+          sessions: [stardew(95, 9), session(90, 9)],
+        },
+      });
+      vi.mocked(open).mockReset().mockResolvedValue("C:\\old\\backup.json");
+      invokeMock.mockImplementation(async (command: string) => {
+        if (command === "read_text_file") return contents;
+        if (command === "backup_local_data") return "C:\\backups\\x.json";
+        if (command === "account_token_load") return "token-of-DESKTOP";
+        return null;
+      });
+      return server;
+    }
+
+    it("adds nothing of a game left out of the file", async () => {
+      const server = await desktopSignedIn();
+      await addBackupToLibrary(async ({ preview }) => ({
+        leaveOut: [
+          preview.games.find((game) => game.name === "Stardew Valley")!.key,
+        ],
+      }));
+      expect(server.content("session", "95")).toBeUndefined();
+      expect(server.content("session", "90")).toMatchObject({ id: 90 });
+      expect(
+        (readPersistedRecord().sessions as Session[]).map((item) => item.id),
+      ).toEqual([90, 2, 1]);
+      // The card of the next start: one Hades session of 30 minutes.
+      expect(takeAddedNotice()).toEqual({
+        from: "file",
+        games: 0,
+        playtimeSeconds: 1800,
+        sessions: 1,
+        covers: [],
+      });
+    });
+
+    it("says how far the upload is while the file is sent", async () => {
+      await desktopSignedIn();
+      const seen: unknown[] = [];
+      const stop = useAccount.subscribe((state) => seen.push(state.upload));
+      await addBackupToLibrary(async () => true);
+      stop();
+      expect(seen).toContainEqual({ done: 2, total: 2 });
+    });
   });
 });

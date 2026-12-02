@@ -3025,3 +3025,138 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
 body[data-tour-dock="bottom"] [data-tour="demo-feedback-panel"] {
   max-height: calc(100dvh - var(--tour-guide-space, 240px) - 100px);
 }
+
+/* The window before a library is added to an account
+   (ui/account/AddLibraryQuestion.tsx, docs/account-merge-plan.md "Step 7"):
+   this PC's covers flow into the account's picture. Entrance animations on
+   pictures use `backwards`, never `both` or `forwards`: WebView2 keeps an
+   image softer for good after a fill that lasts (styles above, hero art). */
+.merge-fan {
+  height: clamp(72px, 10vh, 92px);
+}
+.merge-fan-card {
+  width: clamp(48px, 6.6vh, 62px);
+  height: clamp(66px, 9.2vh, 86px);
+  flex: none;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
+  transform: rotate(var(--turn, 0deg));
+  transform-origin: 50% 100%;
+  animation: merge-fan-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.merge-fan-card + .merge-fan-card {
+  margin-left: calc(clamp(48px, 6.6vh, 62px) * -0.42);
+}
+@keyframes merge-fan-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) rotate(var(--turn, 0deg));
+  }
+}
+.merge-flow {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(var(--color-accent)) 0 7px,
+    transparent 7px 16px
+  );
+  opacity: 0.85;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 18%,
+    #000 82%,
+    transparent
+  );
+  animation: merge-flow 1.1s linear infinite;
+}
+.merge-busy .merge-flow {
+  opacity: 1;
+  animation-duration: 0.35s;
+}
+@keyframes merge-flow {
+  to {
+    background-position: 16px 0;
+  }
+}
+.merge-busy .merge-plus::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  border-top-color: rgb(var(--color-accent));
+  animation: spin 0.8s linear infinite;
+}
+.merge-busy .merge-avatar {
+  animation: merge-pulse 1.6s ease-in-out infinite;
+}
+@keyframes merge-pulse {
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(var(--color-accent)),
+      0 0 44px rgb(var(--color-accent) / 0.6);
+  }
+}
+.merge-only .merge-from {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.merge-only .merge-flow {
+  opacity: 0.18;
+  animation: none;
+}
+.merge-only .merge-plus {
+  color: rgb(var(--color-text-muted));
+  border-color: rgb(var(--color-border));
+  box-shadow: none;
+}
+.merge-row {
+  animation: merge-rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes merge-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.merge-bar {
+  animation: merge-bar 0.9s 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes merge-bar {
+  from {
+    width: 0;
+  }
+}
+.merge-glow:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 6px 22px rgb(var(--color-accent) / 0.28);
+}
+.merge-notice {
+  animation: merge-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.merge-indeterminate {
+  animation: merge-slide 1.2s ease-in-out infinite;
+}
+@keyframes merge-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .merge-fan-card,
+  .merge-flow,
+  .merge-busy .merge-plus::before,
+  .merge-busy .merge-avatar,
+  .merge-row,
+  .merge-bar,
+  .merge-notice,
+  .merge-indeterminate {
+    animation: none;
+  }
+}

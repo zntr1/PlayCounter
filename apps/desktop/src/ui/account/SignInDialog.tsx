@@ -31,7 +31,7 @@ import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
-import { AddLibraryQuestion, type AddAnswer } from "./AddLibraryQuestion";
+import { AddLibraryWindow } from "./AddLibraryQuestion";
 import {
   JoinQuestion,
   joinQuestionLead,
@@ -57,8 +57,14 @@ type Step =
       answer: (answer: JoinAnswer) => void;
     }
   /** Moving the library, adding it to the account's, or loading the
-   *  account's. */
-  | { kind: "working"; replacing: boolean; adding?: boolean };
+   *  account's. `question`: the add window it came from, which stays and
+   *  shows the upload (docs/account-merge-plan.md, "Step 7"). */
+  | {
+      kind: "working";
+      replacing: boolean;
+      adding?: boolean;
+      question?: JoinQuestionData;
+    };
 
 /** The answer to "Whose PC is this?"; null until the player gives one. */
 type Whose = "mine" | "visit";
@@ -112,8 +118,6 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
   // What the player picked for a new account; null: nothing picked, what
   // the question shows stands.
   const [picked, setPicked] = useState<AccountHolds | null>(null);
-  // Which of the two answers is picked when this PC's library can be added.
-  const [addAnswer, setAddAnswer] = useState<AddAnswer>("add");
   const upload = useAccount((state) => state.upload);
   const addToast = useAppStore((state) => state.addToast);
   const address = email.trim();
@@ -170,6 +174,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
                   kind: "working",
                   replacing: question.kind === "replace" || given === "replace",
                   adding: question.kind === "add" && given !== "replace",
+                  question,
                 });
               }
               resolve(given);
@@ -240,50 +245,37 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     else if (step.kind === "code" && code.length === 6) void signIn();
   }
 
-  if (step.kind === "ask" && step.question.kind === "add") {
-    const { question, answer } = step;
-    const adding = addAnswer === "add";
+  // The add window: asked, and then while the library goes in. One place in
+  // the tree, so the ticks stay when the upload starts.
+  const adding =
+    step.kind === "ask" && step.question.kind === "add"
+      ? { question: step.question, answer: step.answer, working: null }
+      : step.kind === "working" && step.question?.kind === "add"
+        ? {
+            question: step.question,
+            answer: () => {},
+            working: step.replacing
+              ? ("loading" as const)
+              : ("adding" as const),
+          }
+        : null;
+  if (adding && adding.question.kind === "add") {
+    const { question, answer, working } = adding;
     return (
-      <Modal
-        size="lg"
+      <AddLibraryWindow
         labelId="account-join-title"
-        title={
-          adding
-            ? t("Add this PC's library to your account")
-            : t("Use the account's library on this PC")
-        }
-        icon={CloudUpload}
-        onClose={() => answer(false)}
-        footer={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="mr-auto text-[12.5px] text-text-faint">
-              {t("This PC's library is saved to a backup file first.")}
-            </span>
-            <Button variant="ghost" onClick={() => answer(false)}>
-              {t("Not now, sign out")}
-            </Button>
-            <Button
-              variant="primary"
-              data-autofocus
-              onClick={() => answer(adding ? true : "replace")}
-            >
-              {adding ? t("Add to my account") : t("Use the account's library")}
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-4 leading-6 text-text-muted">
-          {t(
-            "Your account already has a library. What should happen with the one on this PC?",
-          )}
-        </p>
-        <AddLibraryQuestion
-          preview={question.preview}
-          from={t("From this PC")}
-          answer={addAnswer}
-          onAnswer={setAddAnswer}
-        />
-      </Modal>
+        preview={question.preview}
+        from="pc"
+        email={address}
+        title={t("Add this PC's library to your account")}
+        lead={t("Nothing is replaced. Your account gets what this PC has.")}
+        cancelLabel={t("Not now, sign out")}
+        addLabel={t("Add to my account")}
+        onCancel={() => answer(false)}
+        onAdd={(leaveOut) => answer(leaveOut.length > 0 ? { leaveOut } : true)}
+        onReplace={() => answer("replace")}
+        working={working}
+      />
     );
   }
 

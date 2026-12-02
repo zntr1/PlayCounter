@@ -6,6 +6,7 @@ import {
 } from "../sessionPersistence";
 import { foldSessionsIntoArchive } from "../store";
 import { addLibrary, type Added, type AddReport } from "./addLibrary";
+import { leaveOutGames } from "./addPreview";
 import { AccountApiError, type AccountApi } from "./api";
 import {
   applyResults,
@@ -150,8 +151,12 @@ export type JoinOptions = {
   /** Whether a file was already found on this PC (records.ts). */
   foundHere?: (exeName: string) => boolean;
   /** Absent: nobody is asked. To "add" there is a second yes, "replace":
-   *  use only the account's library, and add nothing of this PC. */
-  confirm?: (step: JoinStep) => Promise<boolean | "replace">;
+   *  use only the account's library, and add nothing of this PC; and a yes
+   *  that leaves games out (`leaveOut`: the window's row keys,
+   *  addPreview.ts). */
+  confirm?: (
+    step: JoinStep,
+  ) => Promise<boolean | "replace" | { leaveOut: ReadonlySet<string> }>;
   /** Changes the server has answered, of all there are to send. */
   onProgress?: (done: number, total: number) => void;
   /** A visit (docs/visit-mode-plan.md): the PC takes the account's library,
@@ -1118,7 +1123,10 @@ export function createAccountSync(deps: {
       });
       return { there, added };
     };
-    const { there, added } = joinWith(saved);
+    const shown = joinWith(saved);
+    let { there, added } = shown;
+    /** This PC's library without the games the player left out. */
+    let kept = (pc: Record<string, unknown>) => pc;
 
     if (options.confirm) {
       const answer = await options.confirm({
@@ -1131,6 +1139,11 @@ export function createAccountSync(deps: {
       });
       if (answer === "replace") return "replace";
       if (!answer) return { kind: "cancelled" };
+      if (typeof answer === "object" && answer.leaveOut.size > 0) {
+        const { leaveOut } = answer;
+        kept = (pc) => leaveOutGames(pc, leaveOut, shown.added.saved).saved;
+        ({ there, added } = joinWith(kept(saved)));
+      }
     }
     let backupPath: string | null = null;
     if (options.backUp) {
@@ -1226,7 +1239,7 @@ export function createAccountSync(deps: {
       // now: a session that ended meanwhile is in it, and unknown to the
       // account, so the first sync after the start sends it.
       finish: (now) => {
-        const again = { ...joinWith(joining(now)).added.saved };
+        const again = { ...joinWith(kept(joining(now))).added.saved };
         keepNewest(again);
         return again;
       },
@@ -1300,9 +1313,14 @@ export function createAccountSync(deps: {
      *
      * Any status but "synced" or "behind": the caller saves nothing.
      */
-    sendAdded: (saved: Record<string, unknown>, folded: Added["folded"]) =>
+    sendAdded: (
+      saved: Record<string, unknown>,
+      folded: Added["folded"],
+      /** Changes the server has answered, of all there are to send. */
+      onProgress?: (done: number, total: number) => void,
+    ) =>
       inTurn(async (): Promise<RunResult> => {
-        const result = await runOnce(saved, { pull: false });
+        const result = await runOnce(saved, { pull: false, onProgress });
         const { state } = result.status;
         if ((state !== "synced" && state !== "behind") || !folded) {
           return result;
