@@ -495,5 +495,10 @@
   "Your new account": "Новый аккаунт",
   "Sign in on another PC, and it shows this library too.": "Войдите на другом ПК — и там будет эта же библиотека.",
   "This PC: {{value}}": "Этот ПК: {{value}}",
-  "Your account holds what you chose for it. You can change this in Settings, under Account.": "В аккаунте хранится то, что вы для него выбрали. Это можно изменить в настройках, в разделе «Аккаунт»."
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "В аккаунте хранится то, что вы для него выбрали. Это можно изменить в настройках, в разделе «Аккаунт».",
+  "Terms of use": "Условия использования",
+  "By signing in, you accept the Terms of use.": "Входя в аккаунт, вы принимаете Условия использования.",
+  "You must be at least 16.": "Вам должно быть не меньше 16 лет.",
+  "If you are under 18, you need the consent of a parent or guardian.": "Если вам меньше 18 лет, нужно согласие родителя или законного представителя.",
+  "The terms of use are available in German and English.": "Условия использования доступны на немецком и английском языках."
 }

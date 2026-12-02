@@ -43,6 +43,15 @@ export function privacyPolicyUrl(language: AppLanguage) {
   return `https://playcounter.app/datenschutz#account-${language === "de" ? "de" : "en"}`;
 }
 
+/** The terms of use of the account, one page with German first and English
+ *  below it (scripts/landing/legal/nutzungsbedingungen.html). lib.rs knows
+ *  both links. */
+export function termsOfUseUrl(language: AppLanguage) {
+  return language === "de"
+    ? "https://playcounter.app/nutzungsbedingungen"
+    : "https://playcounter.app/nutzungsbedingungen#en";
+}
+
 type Step =
   | { kind: "email" }
   | { kind: "code" }
@@ -233,18 +242,24 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function openPrivacyPolicy() {
+  /** Opens a legal page in the browser; `label` names it if that fails. */
+  async function openPage(url: string, label: string) {
     setError(null);
     try {
-      await invoke("open_external_url", {
-        url: privacyPolicyUrl(appLanguage()),
-      });
+      await invoke("open_external_url", { url });
     } catch {
-      setError(
-        shellT("Could not open {{label}}", { label: t("Privacy policy") }),
-      );
+      setError(shellT("Could not open {{label}}", { label }));
     }
   }
+  const pageLink = (url: string, label: string) => (
+    <button
+      type="button"
+      onClick={() => void openPage(url, label)}
+      className="rounded-md text-[13px] text-text-muted underline underline-offset-2 transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      {label}
+    </button>
+  );
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -435,13 +450,9 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             </p>
             {/* The address goes to our server: where to read what happens
                 with it, before it is sent. */}
-            <button
-              type="button"
-              onClick={() => void openPrivacyPolicy()}
-              className="justify-self-start rounded-md text-[13px] text-text-muted underline underline-offset-2 transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-            >
-              {t("Privacy policy")}
-            </button>
+            <span className="justify-self-start">
+              {pageLink(privacyPolicyUrl(appLanguage()), t("Privacy policy"))}
+            </span>
             <WhosePc whose={whose} onWhose={setWhose} />
           </>
         ) : (
@@ -464,6 +475,26 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
               }
               className="h-14 w-full text-center font-mono text-2xl font-bold tracking-[0.5em]"
             />
+            {/* Signing in with the code makes the account's contract: the
+                terms of use apply, and the minimum age (§ 2 there). */}
+            <p className="text-[13px] leading-5 text-text-faint">
+              {t("By signing in, you accept the Terms of use.")}{" "}
+              {t("You must be at least 16.")}{" "}
+              {t(
+                "If you are under 18, you need the consent of a parent or guardian.",
+              )}
+              {/* The terms exist in German and English only. */}
+              {appLanguage() === "de" || appLanguage() === "en" ? null : (
+                <>
+                  {" "}
+                  {t("The terms of use are available in German and English.")}
+                </>
+              )}
+            </p>
+            <span className="flex flex-wrap gap-x-4 gap-y-1 justify-self-start">
+              {pageLink(termsOfUseUrl(appLanguage()), t("Terms of use"))}
+              {pageLink(privacyPolicyUrl(appLanguage()), t("Privacy policy"))}
+            </span>
           </>
         )}
         {error ? (

@@ -441,5 +441,10 @@
   "Your new account": "你的新账户",
   "Sign in on another PC, and it shows this library too.": "在另一台电脑上登录，也会显示这个游戏库。",
   "This PC: {{value}}": "这台电脑：{{value}}",
-  "Your account holds what you chose for it. You can change this in Settings, under Account.": "你的账户保存的是你为它选择的内容。可以在“设置”的“账户”中更改。"
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "你的账户保存的是你为它选择的内容。可以在“设置”的“账户”中更改。",
+  "Terms of use": "使用条款",
+  "By signing in, you accept the Terms of use.": "登录即表示你接受使用条款。",
+  "You must be at least 16.": "你必须年满 16 岁。",
+  "If you are under 18, you need the consent of a parent or guardian.": "如果你未满 18 岁，需要获得父母或监护人的同意。",
+  "The terms of use are available in German and English.": "使用条款提供德语和英语版本。"
 }

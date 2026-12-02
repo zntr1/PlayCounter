@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AccountApiError } from "../../account/api";
-import { privacyPolicyUrl, signInError } from "./SignInDialog";
+import { privacyPolicyUrl, signInError, termsOfUseUrl } from "./SignInDialog";
 
 // The privacy policy is one page, German first and English below it; each
 // half has its own account section (scripts/landing/legal/datenschutz.html).
@@ -15,6 +15,24 @@ describe("where the sign-in window's privacy policy link leads", () => {
     for (const language of ["en", "fr", "zh-CN"] as const) {
       expect(privacyPolicyUrl(language)).toBe(
         "https://playcounter.app/datenschutz#account-en",
+      );
+    }
+  });
+});
+
+// The terms of use are one page too, German first and English below it
+// (scripts/landing/legal/nutzungsbedingungen.html).
+describe("where the sign-in window's terms of use link leads", () => {
+  it("leads to the German terms when the app is in German", () => {
+    expect(termsOfUseUrl("de")).toBe(
+      "https://playcounter.app/nutzungsbedingungen",
+    );
+  });
+
+  it("leads to the English terms in every other language", () => {
+    for (const language of ["en", "fr", "zh-CN"] as const) {
+      expect(termsOfUseUrl(language)).toBe(
+        "https://playcounter.app/nutzungsbedingungen#en",
       );
     }
   });

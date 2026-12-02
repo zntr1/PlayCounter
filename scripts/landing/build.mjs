@@ -137,7 +137,7 @@ function navigation() {
 }
 
 function footer() {
-  return `<footer class="site-footer"><div class="footer-top"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><p>Every session counts. Automatic playtime tracking for Windows.</p><nav aria-label="Footer"><a href="/guides/">Guides</a><a href="${site.repository}">Source code ${arrow}</a><a href="${site.discord}">Discord ${arrow}</a><a href="${site.releases}">Releases ${arrow}</a></nav></div><div class="footer-bottom"><span>© 2026 PlayCounter</span><div><a href="/is-playcounter-safe/">Downloads &amp; privacy</a><a href="/datenschutz">Privacy policy</a><a href="/impressum">Legal notice</a></div></div><p class="trademarks">Screenshots show example data. Third-party game artwork and trademarks belong to their respective owners.</p></footer>`;
+  return `<footer class="site-footer"><div class="footer-top"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><p>Every session counts. Automatic playtime tracking for Windows.</p><nav aria-label="Footer"><a href="/guides/">Guides</a><a href="${site.repository}">Source code ${arrow}</a><a href="${site.discord}">Discord ${arrow}</a><a href="${site.releases}">Releases ${arrow}</a></nav></div><div class="footer-bottom"><span>© 2026 PlayCounter</span><div><a href="/is-playcounter-safe/">Downloads &amp; privacy</a><a href="/datenschutz">Privacy policy</a><a href="/nutzungsbedingungen">Terms of use</a><a href="/impressum">Legal notice</a></div></div><p class="trademarks">Screenshots show example data. Third-party game artwork and trademarks belong to their respective owners.</p></footer>`;
 }
 
 // Window captures ship a 1000px and a 2000px file; crops are 2x captures
@@ -592,14 +592,25 @@ function legalPage(name) {
     resolve(root, `scripts/landing/legal/${name}.html`),
     "utf8",
   ).trim();
-  const privacy = name === "datenschutz";
+  const pages = {
+    datenschutz: {
+      title: "Datenschutzerklärung / Privacy Policy | PlayCounter",
+      description:
+        "Privacy policy for the PlayCounter website and desktop app: local history, game matching, imports, emulator detection and installation presence.",
+    },
+    nutzungsbedingungen: {
+      title: "Nutzungsbedingungen / Terms of Use | PlayCounter",
+      description:
+        "Terms of use for the optional PlayCounter account and the community game list.",
+    },
+    impressum: {
+      title: "Impressum / Legal Notice | PlayCounter",
+      description:
+        "Legal notice, operator and contact information for PlayCounter.",
+    },
+  };
   return shell({
-    title: privacy
-      ? "Datenschutzerklärung / Privacy Policy | PlayCounter"
-      : "Impressum / Legal Notice | PlayCounter",
-    description: privacy
-      ? "Privacy policy for the PlayCounter website and desktop app: local history, game matching, imports, emulator detection and installation presence."
-      : "Legal notice, operator and contact information for PlayCounter.",
+    ...pages[name],
     path: `/${name}`,
     lang: "de",
     body: `<main id="main" class="article-wrap legal article-body">${content}</main>`,
@@ -622,6 +633,7 @@ export function buildOutputs() {
     ["index.html", home()],
     ["guides/index.html", guideIndex()],
     ["datenschutz.html", legalPage("datenschutz")],
+    ["nutzungsbedingungen.html", legalPage("nutzungsbedingungen")],
     ["impressum.html", legalPage("impressum")],
     ["404.html", notFound()],
   ]);
@@ -633,6 +645,7 @@ export function buildOutputs() {
     ["/guides/", latestDate(...guides.map(guideDate))],
     ...guides.map((guide) => [`/${guide.slug}/`, guideDate(guide)]),
     ["/datenschutz", site.reviewed],
+    ["/nutzungsbedingungen", site.reviewed],
     ["/impressum", site.reviewed],
   ];
   outputs.set(
@@ -663,7 +676,7 @@ export function buildOutputs() {
   const config = {
     trailingSlash: "auto",
     routes: [
-      ...["datenschutz", "impressum"].flatMap((name) => [
+      ...["datenschutz", "nutzungsbedingungen", "impressum"].flatMap((name) => [
         { route: `/${name}`, rewrite: `/${name}.html` },
         { route: `/${name}.html`, redirect: `/${name}`, statusCode: 301 },
       ]),

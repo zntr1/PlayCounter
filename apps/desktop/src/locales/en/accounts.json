@@ -459,5 +459,10 @@
   "Your new account": "Your new account",
   "Sign in on another PC, and it shows this library too.": "Sign in on another PC, and it shows this library too.",
   "This PC: {{value}}": "This PC: {{value}}",
-  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Your account holds what you chose for it. You can change this in Settings, under Account."
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Your account holds what you chose for it. You can change this in Settings, under Account.",
+  "Terms of use": "Terms of use",
+  "By signing in, you accept the Terms of use.": "By signing in, you accept the Terms of use.",
+  "You must be at least 16.": "You must be at least 16.",
+  "If you are under 18, you need the consent of a parent or guardian.": "If you are under 18, you need the consent of a parent or guardian.",
+  "The terms of use are available in German and English.": "The terms of use are available in German and English."
 }

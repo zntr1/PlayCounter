@@ -59,6 +59,10 @@ const PLAYSTATION_CODE_URL: &str = "https://ca.account.sony.com/api/v1/ssocookie
 // the window where a player types the address for a PlayCounter account.
 const PRIVACY_ACCOUNT_URL_DE: &str = "https://playcounter.app/datenschutz#account-de";
 const PRIVACY_ACCOUNT_URL_EN: &str = "https://playcounter.app/datenschutz#account-en";
+// The terms of use of the account, German and English: linked from the step
+// where a player signs in with the code.
+const TERMS_URL_DE: &str = "https://playcounter.app/nutzungsbedingungen";
+const TERMS_URL_EN: &str = "https://playcounter.app/nutzungsbedingungen#en";
 // The library in a browser (docs/web-library-plan.md): Settings > Account.
 const WEB_LIBRARY_URL: &str = "https://playcounter.app/me/";
 
@@ -388,6 +392,8 @@ fn open_external_url(url: String) -> Result<(), String> {
         PLAYSTATION_CODE_URL => PLAYSTATION_CODE_URL,
         PRIVACY_ACCOUNT_URL_DE => PRIVACY_ACCOUNT_URL_DE,
         PRIVACY_ACCOUNT_URL_EN => PRIVACY_ACCOUNT_URL_EN,
+        TERMS_URL_DE => TERMS_URL_DE,
+        TERMS_URL_EN => TERMS_URL_EN,
         WEB_LIBRARY_URL | "https://playcounter.app/me" => WEB_LIBRARY_URL,
         // The game details view links out to IGDB and HowLongToBeat. Unlike
         // the fixed URLs above these are built at runtime, so they are

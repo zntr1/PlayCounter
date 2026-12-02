@@ -477,5 +477,10 @@
   "Your new account": "Votre nouveau compte",
   "Sign in on another PC, and it shows this library too.": "Connectez-vous sur un autre PC : il affichera aussi cette bibliothèque.",
   "This PC: {{value}}": "Ce PC : {{value}}",
-  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Votre compte contient ce que vous avez choisi pour lui. Vous pouvez le modifier dans Paramètres, sous Compte."
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Votre compte contient ce que vous avez choisi pour lui. Vous pouvez le modifier dans Paramètres, sous Compte.",
+  "Terms of use": "Conditions d'utilisation",
+  "By signing in, you accept the Terms of use.": "En vous connectant, vous acceptez les Conditions d'utilisation.",
+  "You must be at least 16.": "Vous devez avoir au moins 16 ans.",
+  "If you are under 18, you need the consent of a parent or guardian.": "Si vous avez moins de 18 ans, vous avez besoin de l'accord d'un parent ou d'un tuteur légal.",
+  "The terms of use are available in German and English.": "Les Conditions d'utilisation sont disponibles en allemand et en anglais."
 }
