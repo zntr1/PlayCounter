@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "Le reste de votre bibliothèque est envoyé dès le retour de la connexion.",
   "Your library moves into your account": "Votre bibliothèque passe dans votre compte",
   "Your account is new and empty. This PC's library becomes its library.": "Votre compte est nouveau et vide. La bibliothèque de ce PC devient la sienne.",
-  "Goes to your account": "Va dans votre compte",
   "Tracked time": "Temps suivi",
   "Games with their hours": "Jeux avec leurs heures",
   "Tiers, status, favorites and shelves": "Tiers, statut, favoris et étagères",
@@ -168,8 +167,6 @@
   "This account already has a library": "Ce compte a déjà une bibliothèque",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "Avec un compte, chaque PC affiche la bibliothèque du compte. Elle remplace ce qui se trouve sur ce PC.",
   "In your account": "Dans votre compte",
-  "On this PC": "Sur ce PC",
-  "Saved to a backup file first": "Enregistré d'abord dans une sauvegarde",
   "Cancel and sign out": "Annuler et se déconnecter",
   "Use the account's library": "Utiliser la bibliothèque du compte",
   "Look at my account": "Consulter mon compte",
@@ -475,5 +472,10 @@
   "+{{count, number}} games_other": "+{{count, number}} jeux",
   "+{{count, number}} sessions_one": "+{{count, number}} session",
   "+{{count, number}} sessions_many": "+{{count, number}} de sessions",
-  "+{{count, number}} sessions_other": "+{{count, number}} sessions"
+  "+{{count, number}} sessions_other": "+{{count, number}} sessions",
+  "New": "Nouveau",
+  "Your new account": "Votre nouveau compte",
+  "Sign in on another PC, and it shows this library too.": "Connectez-vous sur un autre PC : il affichera aussi cette bibliothèque.",
+  "This PC: {{value}}": "Ce PC : {{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Votre compte contient ce que vous avez choisi pour lui. Vous pouvez le modifier dans Paramètres, sous Compte."
 }

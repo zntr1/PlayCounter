@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "Reszta biblioteki zostanie wysłana, gdy połączenie wróci.",
   "Your library moves into your account": "Twoja biblioteka przenosi się na konto",
   "Your account is new and empty. This PC's library becomes its library.": "Konto jest nowe i puste. Biblioteka z tego komputera staje się biblioteką konta.",
-  "Goes to your account": "Trafia na konto",
   "Tracked time": "Śledzony czas",
   "Games with their hours": "Gry z ich godzinami",
   "Tiers, status, favorites and shelves": "Tiery, status, ulubione i półki",
@@ -168,8 +167,6 @@
   "This account already has a library": "To konto ma już bibliotekę",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "Z kontem każdy komputer pokazuje bibliotekę konta. Zastępuje ona to, co jest na tym komputerze.",
   "In your account": "Na koncie",
-  "On this PC": "Na tym komputerze",
-  "Saved to a backup file first": "Najpierw trafia do kopii zapasowej",
   "Cancel and sign out": "Anuluj i wyloguj",
   "Use the account's library": "Użyj biblioteki konta",
   "Look at my account": "Sprawdź moje konto",
@@ -493,5 +490,10 @@
   "+{{count, number}} sessions_one": "+{{count, number}} sesja",
   "+{{count, number}} sessions_few": "+{{count, number}} sesje",
   "+{{count, number}} sessions_many": "+{{count, number}} sesji",
-  "+{{count, number}} sessions_other": "+{{count, number}} sesje"
+  "+{{count, number}} sessions_other": "+{{count, number}} sesje",
+  "New": "Nowe",
+  "Your new account": "Twoje nowe konto",
+  "Sign in on another PC, and it shows this library too.": "Zaloguj się na innym komputerze, a on też pokaże tę bibliotekę.",
+  "This PC: {{value}}": "Ten komputer: {{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Twoje konto przechowuje to, co zostało dla niego wybrane. Możesz to zmienić w Ustawieniach, w sekcji Konto."
 }

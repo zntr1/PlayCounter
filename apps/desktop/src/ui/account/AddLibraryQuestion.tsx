@@ -37,7 +37,7 @@ import { cn } from "../cn";
 import { formatDuration } from "../components";
 import { GameCover } from "../GameCover";
 import { Button, Modal } from "../primitives";
-import { cropStyle, PICTURE_FILL } from "./profileArt";
+import { cropStyle, PICTURE_FILL, type PictureCrop } from "./profileArt";
 
 const t = getT("accounts");
 const commonT = getT("common");
@@ -58,7 +58,7 @@ const historyT = getT("history");
 const FIRST_GAMES = 6;
 
 /** Whether the player turned animations off. */
-function reducedMotion() {
+export function reducedMotion() {
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -68,7 +68,7 @@ function reducedMotion() {
 
 /** A number that counts to its value: from 0 when the window opens, from the
  *  last one when a tick changes it. At once with animations off. */
-function useCountUp(value: number) {
+export function useCountUp(value: number) {
   const reduce = reducedMotion();
   const [shown, setShown] = useState(reduce ? value : 0);
   const from = useRef(reduce ? value : 0);
@@ -103,7 +103,7 @@ export type AddWorking = "adding" | "loading";
 
 // ── The picture on top ───────────────────────────────────────────────────
 
-function Fan({ covers, file }: { covers: string[]; file: boolean }) {
+export function Fan({ covers, file }: { covers: string[]; file: boolean }) {
   const turns = ["-10deg", "0deg", "10deg"];
   const tiles: ReactNode[] = covers
     .slice(0, 3)
@@ -150,34 +150,87 @@ function Fan({ covers, file }: { covers: string[]; file: boolean }) {
   return <div className="merge-fan flex items-end">{tiles}</div>;
 }
 
-function Hero({
-  preview,
-  covers,
+/** The name of one side of the picture, and a small line under it. */
+export function SideLabel({
+  icon,
+  title,
+  small,
+}: {
+  icon?: ReactNode;
+  title: string;
+  small?: string | null;
+}) {
+  return (
+    <span className="grid justify-items-center text-[13.5px] font-semibold leading-snug text-text">
+      <span className="flex items-center gap-1.5">
+        {icon}
+        {title}
+      </span>
+      <small className="text-xs font-medium text-text-faint">
+        {small || "\u00a0"}
+      </small>
+    </span>
+  );
+}
+
+/** The account's round picture, or the icon while it has none. */
+export function AccountPicture({
+  picture,
+}: {
+  picture: { coverUrl: string; crop: PictureCrop } | null;
+}) {
+  return (
+    <span className="merge-avatar relative grid h-[clamp(64px,9vh,84px)] w-[clamp(64px,9vh,84px)] place-items-center overflow-hidden rounded-full bg-surface-hover text-text-faint shadow-[0_0_0_2px_rgb(var(--color-accent)),0_0_30px_rgb(var(--color-accent)/0.35)]">
+      {picture ? (
+        <GameCover
+          src={picture.coverUrl}
+          alt=""
+          className={PICTURE_FILL}
+          style={cropStyle(picture.crop)}
+        />
+      ) : (
+        <CircleUserRound size={34} aria-hidden />
+      )}
+    </span>
+  );
+}
+
+/**
+ * The picture on top of the windows that move a library between this PC and
+ * the account (docs/account-merge-plan.md, "Step 7" and "Step 8"): this PC
+ * (or a file) on the left, the account on the right, a line between them.
+ * `back`: the account's library comes to this PC, the line runs the other
+ * way and this PC's side fades. `only`: nothing of this PC goes anywhere.
+ */
+export function JoinPicture({
+  wall,
   from,
-  fileDate,
-  email,
-  only,
-  working,
+  to,
+  link,
+  back = false,
+  only = false,
+  busy = false,
   onClose,
 }: {
-  preview: AddPreview;
-  covers: string[];
-  from: "pc" | "file";
-  fileDate?: string | null;
-  email: string;
-  only: boolean;
-  working: boolean;
+  /** Covers for the blurred wall behind. */
+  wall: string[];
+  from: ReactNode;
+  to: ReactNode;
+  /** The icon on the line. */
+  link: ReactNode;
+  back?: boolean;
+  only?: boolean;
+  busy?: boolean;
   /** Absent while it works: nothing closes it then. */
   onClose?: () => void;
 }) {
-  const picture = preview.picture;
-  const wall = preview.games.flatMap((game) => game.coverUrl || []).slice(0, 9);
   return (
     <div
       className={cn(
         "relative h-[clamp(150px,22vh,200px)] overflow-hidden",
         only && "merge-only",
-        working && "merge-busy",
+        back && "merge-back",
+        busy && "merge-busy",
       )}
     >
       {wall.length > 0 ? (
@@ -219,20 +272,7 @@ function Hero({
       ) : null}
       <div className="absolute inset-0 flex items-center justify-center pt-1.5">
         <div className="merge-from grid w-[200px] justify-items-center gap-2.5">
-          <Fan covers={covers} file={from === "file"} />
-          <span className="grid justify-items-center text-[13.5px] font-semibold leading-snug text-text">
-            <span className="flex items-center gap-1.5">
-              {from === "file" ? (
-                <FileText size={14} aria-hidden />
-              ) : (
-                <Monitor size={14} aria-hidden />
-              )}
-              {from === "file" ? t("Backup file") : t("This PC")}
-            </span>
-            <small className="text-xs font-medium text-text-faint">
-              {fileDate || " "}
-            </small>
-          </span>
+          {from}
         </div>
         <div className="relative mb-9 grid h-[30px] w-[clamp(120px,18vw,210px)] place-items-center">
           <span
@@ -243,33 +283,100 @@ function Hero({
             aria-hidden
             className="merge-plus relative grid h-8 w-8 place-items-center rounded-full border border-accent/60 bg-surface text-accent-ink shadow-[0_0_16px_rgb(var(--color-accent)/0.25)]"
           >
-            <Plus size={15} />
+            {link}
           </span>
         </div>
-        <div className="grid w-[200px] justify-items-center gap-2.5">
-          <span
-            className={cn(
-              "merge-avatar relative grid h-[clamp(64px,9vh,84px)] w-[clamp(64px,9vh,84px)] place-items-center overflow-hidden rounded-full bg-surface-hover text-text-faint shadow-[0_0_0_2px_rgb(var(--color-accent)),0_0_30px_rgb(var(--color-accent)/0.35)]",
-            )}
-          >
-            {picture ? (
-              <GameCover
-                src={picture.coverUrl}
-                alt=""
-                className={PICTURE_FILL}
-                style={cropStyle(picture.crop)}
-              />
-            ) : (
-              <CircleUserRound size={34} aria-hidden />
-            )}
-          </span>
-          <span className="grid justify-items-center text-[13.5px] font-semibold leading-snug text-text">
-            {t("Your account")}
-            <small className="text-xs font-medium text-text-faint">
-              {email || " "}
-            </small>
-          </span>
-        </div>
+        <div className="grid w-[200px] justify-items-center gap-2.5">{to}</div>
+      </div>
+    </div>
+  );
+}
+
+function Hero({
+  preview,
+  covers,
+  from,
+  fileDate,
+  email,
+  only,
+  working,
+  onClose,
+}: {
+  preview: AddPreview;
+  covers: string[];
+  from: "pc" | "file";
+  fileDate?: string | null;
+  email: string;
+  only: boolean;
+  working: boolean;
+  /** Absent while it works: nothing closes it then. */
+  onClose?: () => void;
+}) {
+  const wall = preview.games.flatMap((game) => game.coverUrl || []).slice(0, 9);
+  return (
+    <JoinPicture
+      wall={wall}
+      only={only}
+      busy={working}
+      onClose={onClose}
+      link={<Plus size={15} />}
+      from={
+        <>
+          <Fan covers={covers} file={from === "file"} />
+          <SideLabel
+            icon={
+              from === "file" ? (
+                <FileText size={14} aria-hidden />
+              ) : (
+                <Monitor size={14} aria-hidden />
+              )
+            }
+            title={from === "file" ? t("Backup file") : t("This PC")}
+            small={fileDate}
+          />
+        </>
+      }
+      to={
+        <>
+          <AccountPicture picture={preview.picture} />
+          <SideLabel title={t("Your account")} small={email} />
+        </>
+      }
+    />
+  );
+}
+
+/** The bar a window shows while it works, in place of its buttons.
+ *  `percent` null: how far it is is not known yet; the bar moves. */
+export function WindowProgress({
+  title,
+  detail,
+  percent,
+}: {
+  title: string;
+  detail: string;
+  percent: number | null;
+}) {
+  return (
+    <div className="grid flex-1 gap-2">
+      <div className="flex justify-between gap-3 text-[13.5px]">
+        <b className="font-semibold text-text">{title}</b>
+        <span className="tabular-nums text-text-muted">{detail}</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent ?? undefined}
+        className="h-2 overflow-hidden rounded-full bg-surface-hover"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full bg-gradient-to-r from-accent/70 to-accent shadow-[0_0_14px_rgb(var(--color-accent)/0.5)] transition-[width] duration-300",
+            percent === null && "merge-indeterminate w-1/3",
+          )}
+          style={percent === null ? undefined : { width: `${percent}%` }}
+        />
       </div>
     </div>
   );
@@ -676,42 +783,26 @@ export function AddLibraryWindow({
       ) : null}
       <div className="flex flex-wrap items-center gap-2 px-6 py-4">
         {working ? (
-          <div className="grid flex-1 gap-2">
-            <div className="flex justify-between gap-3 text-[13.5px]">
-              <b className="font-semibold text-text">
-                {working === "loading"
-                  ? t("Loading your account's library")
-                  : from === "pc"
-                    ? t("Adding your library to your account")
-                    : t("Adding the backup to your library")}
-              </b>
-              <span className="tabular-nums text-text-muted">
-                {working === "loading"
-                  ? t("PlayCounter starts again in a moment.")
-                  : upload
-                    ? t("Entries sent: {{done}} of {{total}}", {
-                        done: count(upload.done),
-                        total: count(upload.total),
-                      })
-                    : t("Getting your library ready…")}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent ?? undefined}
-              className="h-2 overflow-hidden rounded-full bg-surface-hover"
-            >
-              <div
-                className={cn(
-                  "h-full rounded-full bg-gradient-to-r from-accent/70 to-accent shadow-[0_0_14px_rgb(var(--color-accent)/0.5)] transition-[width] duration-300",
-                  percent === null && "merge-indeterminate w-1/3",
-                )}
-                style={percent === null ? undefined : { width: `${percent}%` }}
-              />
-            </div>
-          </div>
+          <WindowProgress
+            title={
+              working === "loading"
+                ? t("Loading your account's library")
+                : from === "pc"
+                  ? t("Adding your library to your account")
+                  : t("Adding the backup to your library")
+            }
+            detail={
+              working === "loading"
+                ? t("PlayCounter starts again in a moment.")
+                : upload
+                  ? t("Entries sent: {{done}} of {{total}}", {
+                      done: count(upload.done),
+                      total: count(upload.total),
+                    })
+                  : t("Getting your library ready…")
+            }
+            percent={percent}
+          />
         ) : only ? (
           <>
             <Button

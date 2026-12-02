@@ -171,8 +171,8 @@ export function comingItems(): ComingItem[] {
 }
 
 /** The icons of `alwaysHeld()`, in its order. */
-const ALWAYS_ICONS: LucideIcon[] = [Gamepad2, Layers, Award, UserRound];
-const CHOICE_ICONS: Record<HoldId, LucideIcon> = {
+export const ALWAYS_ICONS: LucideIcon[] = [Gamepad2, Layers, Award, UserRound];
+export const CHOICE_ICONS: Record<HoldId, LucideIcon> = {
   notes: StickyNote,
   softwareTime: AppWindow,
 };

@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "Остальная часть библиотеки будет отправлена, когда связь восстановится.",
   "Your library moves into your account": "Ваша библиотека переезжает в аккаунт",
   "Your account is new and empty. This PC's library becomes its library.": "Аккаунт новый и пустой. Библиотека этого ПК станет библиотекой аккаунта.",
-  "Goes to your account": "Попадёт в аккаунт",
   "Tracked time": "Учтённое время",
   "Games with their hours": "Игры и их часы",
   "Tiers, status, favorites and shelves": "Тиры, статусы, избранное и полки",
@@ -168,8 +167,6 @@
   "This account already has a library": "В этом аккаунте уже есть библиотека",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "С аккаунтом каждый ПК показывает библиотеку аккаунта. Она заменит то, что есть на этом ПК.",
   "In your account": "В аккаунте",
-  "On this PC": "На этом ПК",
-  "Saved to a backup file first": "Сначала сохраняется в резервную копию",
   "Cancel and sign out": "Отменить и выйти",
   "Use the account's library": "Использовать библиотеку аккаунта",
   "Look at my account": "Посмотреть аккаунт",
@@ -493,5 +490,10 @@
   "+{{count, number}} sessions_one": "+{{count, number}} сессия",
   "+{{count, number}} sessions_few": "+{{count, number}} сессии",
   "+{{count, number}} sessions_many": "+{{count, number}} сессий",
-  "+{{count, number}} sessions_other": "+{{count, number}} сессии"
+  "+{{count, number}} sessions_other": "+{{count, number}} сессии",
+  "New": "Новый",
+  "Your new account": "Новый аккаунт",
+  "Sign in on another PC, and it shows this library too.": "Войдите на другом ПК — и там будет эта же библиотека.",
+  "This PC: {{value}}": "Этот ПК: {{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "В аккаунте хранится то, что вы для него выбрали. Это можно изменить в настройках, в разделе «Аккаунт»."
 }

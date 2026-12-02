@@ -2,7 +2,6 @@ import type { AccountHolds } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CircleUserRound,
-  CloudUpload,
   House,
   Info,
   KeyRound,
@@ -32,11 +31,7 @@ import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { AddLibraryWindow } from "./AddLibraryQuestion";
-import {
-  JoinQuestion,
-  joinQuestionLead,
-  joinQuestionTitle,
-} from "./JoinQuestion";
+import { AccountLibraryWindow, MoveLibraryWindow } from "./JoinQuestion";
 
 const t = getT("accounts");
 const shellT = getT("shell");
@@ -57,14 +52,17 @@ type Step =
       answer: (answer: JoinAnswer) => void;
     }
   /** Moving the library, adding it to the account's, or loading the
-   *  account's. `question`: the add window it came from, which stays and
-   *  shows the upload (docs/account-merge-plan.md, "Step 7"). */
+   *  account's. `question`: the window it was asked in, which stays and
+   *  shows it (docs/account-merge-plan.md, "Step 7" and "Step 8"). */
   | {
       kind: "working";
       replacing: boolean;
       adding?: boolean;
-      question?: JoinQuestionData;
-    };
+      question: JoinQuestionData;
+    }
+  /** A new account has this PC's library: the window says so ("Step 8", 9
+   *  and 10). `offline`: not everything could be sent yet. */
+  | { kind: "moved"; question: JoinQuestionData; offline: boolean };
 
 /** The answer to "Whose PC is this?"; null until the player gives one. */
 type Whose = "mine" | "visit";
@@ -160,6 +158,8 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    // The question a new account asked and the player said yes to.
+    const asked: { moved: JoinQuestionData | null } = { moved: null };
     const outcome = await signInWithCode(
       address,
       code,
@@ -170,6 +170,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             question,
             answer: (given) => {
               if (given) {
+                if (question.kind === "move") asked.moved = question;
                 setStep({
                   kind: "working",
                   replacing: question.kind === "replace" || given === "replace",
@@ -190,6 +191,15 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     }
     switch (outcome.kind) {
       case "signed-in":
+        if (asked.moved) {
+          // The window that asked says it is done, in place of the toast.
+          setStep({
+            kind: "moved",
+            question: asked.moved,
+            offline: outcome.status.state !== "synced",
+          });
+          return;
+        }
         addToast(
           outcome.status.state === "synced"
             ? { tone: "success", title: t("Your library is in your account") }
@@ -279,92 +289,53 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     );
   }
 
-  if (step.kind === "ask") {
-    const { question, answer } = step;
+  // A new account: asked, while the library goes in, and done ("Step 8").
+  if (
+    (step.kind === "ask" || step.kind === "working" || step.kind === "moved") &&
+    step.question.kind === "move"
+  ) {
+    const question = step.question;
     const holds = picked ?? question.holds;
+    const answer = step.kind === "ask" ? step.answer : () => {};
     return (
-      <Modal
-        size="lg"
+      <MoveLibraryWindow
         labelId="account-join-title"
-        title={joinQuestionTitle(question)}
-        icon={CloudUpload}
-        onClose={() => answer(false)}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => answer(false)}>
-              {question.kind === "move"
-                ? t("Not now, sign out")
-                : t("Cancel and sign out")}
-            </Button>
-            <Button
-              variant="primary"
-              data-autofocus
-              onClick={() =>
-                // A new account is told what it holds with the yes.
-                answer(question.kind === "move" ? { holds } : true)
-              }
-            >
-              {question.kind === "move"
-                ? t("Move my library")
-                : t("Use the account's library")}
-            </Button>
-          </div>
+        question={question}
+        email={address}
+        holds={holds}
+        onHolds={setPicked}
+        moment={
+          step.kind === "ask"
+            ? { kind: "asking" }
+            : step.kind === "working"
+              ? { kind: "moving" }
+              : { kind: "done", offline: step.offline }
         }
-      >
-        <p className="mb-4 leading-6 text-text-muted">
-          {joinQuestionLead(question)}
-        </p>
-        <JoinQuestion step={question} holds={holds} onHolds={setPicked} />
-      </Modal>
+        onCancel={() => answer(false)}
+        // A new account is told what it holds with the yes.
+        onMove={() => answer({ holds })}
+        onDone={onClose}
+      />
     );
   }
 
-  if (step.kind === "working") {
-    const percent =
-      upload && upload.total > 0
-        ? Math.round((upload.done / upload.total) * 100)
-        : 0;
+  // An account that has a library, on a PC without one of its own.
+  if (
+    (step.kind === "ask" || step.kind === "working") &&
+    step.question.kind === "replace"
+  ) {
+    const answer = step.kind === "ask" ? step.answer : () => {};
     return (
-      <Modal
-        size="sm"
-        labelId="account-working-title"
-        title={
-          step.replacing
-            ? t("Loading your account's library")
-            : step.adding
-              ? t("Adding your library to your account")
-              : t("Moving your library")
-        }
-        icon={CloudUpload}
-        onClose={() => {
-          // Runs to its end: half a library in the account helps nobody.
-        }}
-      >
-        <p className="leading-6 text-text-muted">
-          {step.replacing
-            ? t("PlayCounter starts again in a moment.")
-            : upload
-              ? t("Entries sent: {{done}} of {{total}}", {
-                  done: upload.done.toLocaleString(appLocale()),
-                  total: upload.total.toLocaleString(appLocale()),
-                })
-              : t("Getting your library ready…")}
-        </p>
-        {step.replacing ? null : (
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="mt-4 h-2 overflow-hidden rounded-full bg-surface-hover"
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-300"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-        )}
-      </Modal>
+      <AccountLibraryWindow
+        labelId="account-join-title"
+        question={step.question}
+        email={address}
+        picture={null}
+        cancelLabel={t("Cancel and sign out")}
+        onCancel={() => answer(false)}
+        onUse={() => answer(true)}
+        working={step.kind === "working"}
+      />
     );
   }
 

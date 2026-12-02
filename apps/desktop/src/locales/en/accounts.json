@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "The rest of your library is sent when the connection is back.",
   "Your library moves into your account": "Your library moves into your account",
   "Your account is new and empty. This PC's library becomes its library.": "Your account is new and empty. This PC's library becomes its library.",
-  "Goes to your account": "Goes to your account",
   "Tracked time": "Tracked time",
   "Games with their hours": "Games with their hours",
   "Tiers, status, favorites and shelves": "Tiers, status, favorites and shelves",
@@ -168,8 +167,6 @@
   "This account already has a library": "This account already has a library",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "With an account, every PC shows the account's library. It replaces what is on this PC.",
   "In your account": "In your account",
-  "On this PC": "On this PC",
-  "Saved to a backup file first": "Saved to a backup file first",
   "Cancel and sign out": "Cancel and sign out",
   "Use the account's library": "Use the account's library",
   "Look at my account": "Look at my account",
@@ -457,5 +454,10 @@
   "+{{count, number}} games_one": "+{{count, number}} game",
   "+{{count, number}} games_other": "+{{count, number}} games",
   "+{{count, number}} sessions_one": "+{{count, number}} session",
-  "+{{count, number}} sessions_other": "+{{count, number}} sessions"
+  "+{{count, number}} sessions_other": "+{{count, number}} sessions",
+  "New": "New",
+  "Your new account": "Your new account",
+  "Sign in on another PC, and it shows this library too.": "Sign in on another PC, and it shows this library too.",
+  "This PC: {{value}}": "This PC: {{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Your account holds what you chose for it. You can change this in Settings, under Account."
 }

@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "Der Rest deiner Bibliothek wird gesendet, sobald die Verbindung zurück ist.",
   "Your library moves into your account": "Deine Bibliothek zieht in dein Konto um",
   "Your account is new and empty. This PC's library becomes its library.": "Dein Konto ist neu und leer. Die Bibliothek dieses PCs wird seine Bibliothek.",
-  "Goes to your account": "Geht in dein Konto",
   "Tracked time": "Erfasste Zeit",
   "Games with their hours": "Spiele mit ihren Stunden",
   "Tiers, status, favorites and shelves": "Tiers, Status, Favoriten und Regale",
@@ -168,8 +167,6 @@
   "This account already has a library": "Dieses Konto hat schon eine Bibliothek",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "Mit einem Konto zeigt jeder PC die Bibliothek des Kontos. Sie ersetzt, was auf diesem PC ist.",
   "In your account": "In deinem Konto",
-  "On this PC": "Auf diesem PC",
-  "Saved to a backup file first": "Wird vorher in einer Sicherung gespeichert",
   "Cancel and sign out": "Abbrechen und abmelden",
   "Use the account's library": "Bibliothek des Kontos verwenden",
   "Look at my account": "Mein Konto ansehen",
@@ -457,5 +454,10 @@
   "+{{count, number}} games_one": "+{{count, number}} Spiel",
   "+{{count, number}} games_other": "+{{count, number}} Spiele",
   "+{{count, number}} sessions_one": "+{{count, number}} Sitzung",
-  "+{{count, number}} sessions_other": "+{{count, number}} Sitzungen"
+  "+{{count, number}} sessions_other": "+{{count, number}} Sitzungen",
+  "New": "Neu",
+  "Your new account": "Dein neues Konto",
+  "Sign in on another PC, and it shows this library too.": "Melde dich auf einem anderen PC an, dann zeigt er diese Bibliothek auch.",
+  "This PC: {{value}}": "Dieser PC: {{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "Dein Konto enthält, was du dafür gewählt hast. Das kannst du in den Einstellungen unter „Konto“ ändern."
 }

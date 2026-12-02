@@ -153,7 +153,6 @@
   "The rest of your library is sent when the connection is back.": "连接恢复后会发送游戏库的其余部分。",
   "Your library moves into your account": "你的游戏库将移入账户",
   "Your account is new and empty. This PC's library becomes its library.": "你的账户是全新的空账户。这台电脑的游戏库将成为账户的游戏库。",
-  "Goes to your account": "移入账户",
   "Tracked time": "已记录时长",
   "Games with their hours": "游戏及其时长",
   "Tiers, status, favorites and shelves": "评级、状态、收藏和分类架",
@@ -168,8 +167,6 @@
   "This account already has a library": "此账户已有游戏库",
   "With an account, every PC shows the account's library. It replaces what is on this PC.": "使用账户后，每台电脑都显示账户的游戏库。它会替换这台电脑上的内容。",
   "In your account": "账户中",
-  "On this PC": "这台电脑上",
-  "Saved to a backup file first": "会先保存到备份文件",
   "Cancel and sign out": "取消并退出登录",
   "Use the account's library": "使用账户的游戏库",
   "Look at my account": "查看我的账户",
@@ -439,5 +436,10 @@
   "{{ticked}} of {{count, number}} games ticked_other": "已勾选 {{ticked}} / {{count, number}} 款游戏",
   "Show all {{count, number}} games_other": "显示全部 {{count, number}} 款游戏",
   "+{{count, number}} games_other": "+{{count, number}} 款游戏",
-  "+{{count, number}} sessions_other": "+{{count, number}} 条游玩记录"
+  "+{{count, number}} sessions_other": "+{{count, number}} 条游玩记录",
+  "New": "新",
+  "Your new account": "你的新账户",
+  "Sign in on another PC, and it shows this library too.": "在另一台电脑上登录，也会显示这个游戏库。",
+  "This PC: {{value}}": "这台电脑：{{value}}",
+  "Your account holds what you chose for it. You can change this in Settings, under Account.": "你的账户保存的是你为它选择的内容。可以在“设置”的“账户”中更改。"
 }

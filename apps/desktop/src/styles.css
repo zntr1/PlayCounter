@@ -3148,7 +3148,68 @@ body[data-tour-dock="bottom"] [data-tour="demo-feedback-panel"] {
     transform: translateX(300%);
   }
 }
+/* The account's library comes to this PC (ui/account/JoinQuestion.tsx,
+   docs/account-merge-plan.md "Step 8"): the line runs the other way, and
+   this PC's covers fade, they go into a backup file. */
+.merge-back .merge-flow {
+  animation-direction: reverse;
+}
+.merge-back .merge-from .merge-fan {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+/* A new account: the ring around its letter fills while the library goes
+   in, and a check shows when it is done. */
+.merge-avatar-in {
+  animation: merge-avatar-in 0.5s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes merge-avatar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+.merge-ring-base {
+  fill: none;
+  stroke: rgb(var(--color-accent) / 0.55);
+  stroke-width: 2;
+  stroke-dasharray: 3 5.2;
+}
+.merge-ring-fill {
+  fill: none;
+  stroke: rgb(var(--color-accent));
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgb(var(--color-accent) / 0.6));
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.merge-check {
+  animation: merge-check 0.4s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1.4) backwards;
+}
+@keyframes merge-check {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+/* A choice that changed column: it pops into the other one. */
+.merge-pop {
+  animation: merge-pop 0.45s cubic-bezier(0.2, 0.7, 0.2, 1.3) backwards;
+}
+@keyframes merge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .merge-avatar-in,
+  .merge-check,
+  .merge-pop,
   .merge-fan-card,
   .merge-flow,
   .merge-busy .merge-plus::before,
