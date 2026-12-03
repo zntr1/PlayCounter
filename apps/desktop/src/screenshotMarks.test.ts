@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { drawMarks, nextNumber, type Mark } from "./screenshotMarks";
+import {
+  drawMarks,
+  nextNumber,
+  resized,
+  type Box,
+  type Mark,
+} from "./screenshotMarks";
 
 /** A canvas that writes down what is drawn: every point and line width.
  *  Text is as wide as a real font of that size would make it, roughly. */
@@ -122,6 +128,50 @@ describe("drawing marks", () => {
     expect(boxes[0]).toBeNull();
     const [left, top, right, bottom] = boxes[1]!;
     expect(left < 0.3 && 0.3 < right && top < 0.58 && 0.58 < bottom).toBe(true);
+  });
+
+  it("a scaled sticker or number grows around the same spot, in the file too", () => {
+    const size = (box: Box) => [box[2] - box[0], box[3] - box[1]];
+    const centre = (box: Box) => [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    for (const mark of [
+      { kind: "sticker", sticker: "boss", at: [0.4, 0.3] },
+      { kind: "number", color: "red", value: 2, at: [0.7, 0.5] },
+    ] as Mark[]) {
+      const [plain] = drawMarks(recorder().context, 880, 495, [mark], label);
+      const [big] = drawMarks(
+        recorder().context,
+        880,
+        495,
+        [{ ...mark, size: 2 } as Mark],
+        label,
+      );
+      const [bigInFile] = drawMarks(
+        recorder().context,
+        3840,
+        2160,
+        [{ ...mark, size: 2 } as Mark],
+        label,
+      );
+      size(big!).forEach((edge, index) =>
+        expect(edge).toBeCloseTo(size(plain!)[index] * 2, 6),
+      );
+      centre(big!).forEach((value, index) =>
+        expect(value).toBeCloseTo(centre(plain!)[index], 6),
+      );
+      big!.forEach((edge, index) =>
+        expect(edge).toBeCloseTo(bigInFile![index], 6),
+      );
+    }
+  });
+
+  it("scrolling up over a sticker makes it bigger, down smaller, within limits", () => {
+    // One notch of a mouse wheel is 100.
+    expect(resized(1, -100)).toBeGreaterThan(1);
+    expect(resized(1, 100)).toBeLessThan(1);
+    // Up one notch and down one notch comes back to where it was.
+    expect(resized(resized(1, -100), 100)).toBeCloseTo(1, 6);
+    expect(resized(1, -100_000)).toBe(3);
+    expect(resized(1, 100_000)).toBe(0.5);
   });
 
   it("numbers go on from the highest one on the picture", () => {

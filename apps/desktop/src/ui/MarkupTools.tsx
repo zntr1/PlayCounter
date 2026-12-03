@@ -31,6 +31,7 @@ import {
   marksPng,
   MARK_COLORS,
   nextNumber,
+  resized,
   STICKER_COLORS,
   type Box,
   type Mark,
@@ -73,6 +74,7 @@ export type MarkupText =
   | "Save"
   | "Save into picture"
   | "Discard your marks?"
+  | "Scroll over a sticker or number to resize it."
   | "Keep drawing"
   | "Discard"
   | "The marks couldn't be saved."
@@ -106,6 +108,7 @@ export const MARKUP_TEXTS: MarkupText[] = [
   "Save",
   "Save into picture",
   "Discard your marks?",
+  "Scroll over a sticker or number to resize it.",
   "Keep drawing",
   "Discard",
   "The marks couldn't be saved.",
@@ -351,9 +354,10 @@ export function MarkupTools({
     ];
   }
 
-  /** The sticker or number under the point, the one on top first. */
+  /** The sticker or number under the point, the one on top first. Reads
+   *  refs only, so the wheel listener below can use it. */
   function grabbed(point: Point) {
-    for (let index = marks.length - 1; index >= 0; index--) {
+    for (let index = latest.current.marks.length - 1; index >= 0; index--) {
       const box = boxes.current[index];
       if (
         box &&
@@ -366,6 +370,35 @@ export function MarkupTools({
     }
     return null;
   }
+
+  // The mouse wheel over a sticker or number scales it. A listener of its
+  // own: React's onWheel can't stop the page from scrolling.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    function onWheel(event: WheelEvent) {
+      if (latest.current.asking || latest.current.saving || !event.deltaY)
+        return;
+      const rect = canvas!.getBoundingClientRect();
+      const index = grabbed([
+        clamp((event.clientX - rect.left) / (rect.width || 1)),
+        clamp((event.clientY - rect.top) / (rect.height || 1)),
+      ]);
+      if (index === null) return;
+      event.preventDefault();
+      setMarks((list) =>
+        list.map((mark, at) =>
+          at === index && "at" in mark
+            ? { ...mark, size: resized(mark.size ?? 1, event.deltaY) }
+            : mark,
+        ),
+      );
+    }
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+    // grabbed reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (event.button !== 0 || asking || saving) return;
@@ -628,6 +661,11 @@ export function MarkupTools({
               })
             : null}
         </div>
+        <p className="h-4 text-xs leading-4 text-white/50">
+          {tool === "sticker" || tool === "number"
+            ? t("Scroll over a sticker or number to resize it.")
+            : null}
+        </p>
         {caption}
         <div className="flex h-8 items-center justify-center gap-2 text-center">
           {asking ? (
