@@ -13,12 +13,18 @@ const onPick = vi.fn();
 const onFit = vi.fn();
 const onClose = vi.fn();
 
+const NOTHING = { status: null, shelfIds: [] };
+const SHELVES = [
+  { id: "backlog", name: "Backlog" },
+  { id: "couch", name: "Couch co-op" },
+];
 const payload: QuickAddPayload = {
   quickAdd: true,
   labels: { "Add game": "Spiel hinzufügen" },
   theme: "dark",
   accentColor: null,
   reducedMotion: true,
+  addAs: { ...NOTHING, shelves: SHELVES },
 };
 
 const HADES: QuickAddGame = {
@@ -35,6 +41,28 @@ const HADES_II: QuickAddGame = {
   releaseYear: 2025,
   inLibrary: false,
 };
+
+async function mount(opened: QuickAddPayload) {
+  await act(() => root.unmount());
+  root = createRoot(container);
+  await act(() =>
+    root.render(
+      <QuickAddWindow
+        payload={opened}
+        onSearch={onSearch}
+        onPick={onPick}
+        onFit={onFit}
+        onClose={onClose}
+        subscribe={(next) => {
+          listener = next;
+          return () => {
+            listener = null;
+          };
+        }}
+      />,
+    ),
+  );
+}
 
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -95,8 +123,22 @@ async function searchHades(games: QuickAddGame[] = [HADES, HADES_II]) {
 }
 const button = (text: string) =>
   [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === text,
+    // The add button shows its ↵ key after the text.
+    (item) => item.textContent?.replace("↵", "") === text,
   )!;
+const statusButton = () =>
+  container.querySelector<HTMLButtonElement>('[data-add-as="status"]')!;
+const shelfButton = () =>
+  container.querySelector<HTMLButtonElement>('[data-add-as="shelf"]')!;
+const menu = () => container.querySelector<HTMLElement>('[role="menu"]');
+const menuItem = (text: string) =>
+  [...container.querySelectorAll('[role^="menuitem"]')].find((item) =>
+    item.textContent?.includes(text),
+  )!;
+const pressIn = (element: Element, key: string) =>
+  act(() =>
+    element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })),
+  );
 const click = (element: Element) =>
   act(() => {
     element.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -120,7 +162,7 @@ it("searches on Enter, then adds the marked game on Enter again", async () => {
   expect(rows()).toHaveLength(2);
   expect(marked()).toEqual([expect.stringContaining("Hades")]);
   await press("Enter");
-  expect(onPick).toHaveBeenCalledExactlyOnceWith(100);
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(100, NOTHING);
   expect(onSearch).toHaveBeenCalledOnce();
 });
 
@@ -137,7 +179,7 @@ it("moves the mark with the arrow keys", async () => {
   await press("ArrowDown");
   expect(marked()).toEqual([expect.stringContaining("Hades II")]);
   await press("Enter");
-  expect(onPick).toHaveBeenCalledExactlyOnceWith(200);
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(200, NOTHING);
 });
 
 it("only marks a game on click; Add game adds it", async () => {
@@ -147,7 +189,7 @@ it("only marks a game on click; Add game adds it", async () => {
   expect(onPick).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   await click(button("Spiel hinzufügen"));
-  expect(onPick).toHaveBeenCalledExactlyOnceWith(200);
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(200, NOTHING);
 });
 
 it("closes on Esc without adding and gives the focus back", async () => {
@@ -164,7 +206,7 @@ it("closes on a click elsewhere without adding", async () => {
   expect(onPick).not.toHaveBeenCalled();
 });
 
-it("says a game is already in the library, adds nothing and stays open", async () => {
+it("says a game is already in the library, adds nothing and stays open when nothing is chosen", async () => {
   await searchHades([{ ...HADES, inLibrary: true }, HADES_II]);
   expect(rows()[0].textContent).toContain("In your library");
   await press("Enter");
@@ -229,5 +271,105 @@ it("ignores the answer to an older search", async () => {
   });
   expect(rows()).toHaveLength(1);
   await press("Enter");
-  expect(onPick).toHaveBeenCalledExactlyOnceWith(300);
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(300, NOTHING);
+});
+
+it("opens with the last status and shelves it was given", async () => {
+  await mount({
+    ...payload,
+    addAs: { status: "want-to-play", shelfIds: ["couch"], shelves: SHELVES },
+  });
+  expect(statusButton().textContent).toContain("Want to play");
+  expect(shelfButton().textContent).toContain("Couch co-op");
+});
+
+it("shows No status and No shelf when nothing is chosen", () => {
+  expect(statusButton().textContent).toContain("No status");
+  expect(shelfButton().textContent).toContain("No shelf");
+});
+
+it("offers no shelf choice when there is no shelf to fill by hand", async () => {
+  await mount({ ...payload, addAs: { ...NOTHING, shelves: [] } });
+  expect(statusButton()).toBeTruthy();
+  expect(shelfButton()).toBeNull();
+});
+
+it("sends the status and shelves chosen with the mouse along with the game", async () => {
+  await searchHades();
+  await click(statusButton());
+  await click(menuItem("In progress"));
+  expect(menu()).toBeNull();
+  expect(statusButton().textContent).toContain("In progress");
+  await click(shelfButton());
+  await click(menuItem("Couch co-op"));
+  await click(menuItem("Backlog"));
+  // Shelves are ticked one by one: the menu stays open.
+  expect(menu()).not.toBeNull();
+  await click(input());
+  expect(menu()).toBeNull();
+  expect(shelfButton().textContent).toContain("Couch co-op");
+  expect(shelfButton().textContent).toContain("+1");
+  await press("Enter");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(100, {
+    status: "playing",
+    shelfIds: ["couch", "backlog"],
+  });
+});
+
+it("picks a status with the keys and goes back to the field, so Enter adds", async () => {
+  await searchHades();
+  await click(statusButton());
+  expect(document.activeElement).toBe(menu());
+  // No status is first, then the statuses in the app's order.
+  await pressIn(menu()!, "ArrowDown");
+  await pressIn(menu()!, "Enter");
+  expect(menu()).toBeNull();
+  expect(statusButton().textContent).toContain("In progress");
+  expect(document.activeElement).toBe(input());
+  await press("Enter");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(100, {
+    status: "playing",
+    shelfIds: [],
+  });
+});
+
+it("closes only the menu on Esc", async () => {
+  await searchHades();
+  await click(shelfButton());
+  await pressIn(menu()!, "Escape");
+  expect(menu()).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("sets the choice on a game already in the library and says so", async () => {
+  vi.useFakeTimers();
+  await mount({
+    ...payload,
+    addAs: { status: "want-to-replay", shelfIds: [], shelves: SHELVES },
+  });
+  await searchHades([{ ...HADES, inLibrary: true }, HADES_II]);
+  await press("Enter");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith(100, {
+    status: "want-to-replay",
+    shelfIds: [],
+  });
+  await reply({ kind: "updated", igdbId: 100 });
+  expect(container.textContent).toContain("Hades updated");
+  expect(container.textContent).toContain("Want to replay");
+  expect(container.textContent).not.toContain("Hades added");
+  await act(() => vi.advanceTimersByTime(1000));
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+});
+
+it("shows the status and shelves the game got once it is added", async () => {
+  await mount({
+    ...payload,
+    addAs: { status: "want-to-play", shelfIds: ["backlog"], shelves: SHELVES },
+  });
+  await searchHades();
+  await press("Enter");
+  await reply({ kind: "added", igdbId: 100 });
+  expect(container.textContent).toContain("Hades added");
+  expect(container.textContent).toContain("Want to play");
+  expect(container.textContent).toContain("Backlog");
 });

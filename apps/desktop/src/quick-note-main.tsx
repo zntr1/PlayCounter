@@ -77,8 +77,12 @@ function QuickNoteRoot() {
         onSearch={(query) =>
           void invoke("quick_add_search", { query }).catch(logged("search"))
         }
-        onPick={(igdbId) =>
-          void invoke("quick_add_pick", { igdbId }).catch(logged("pick"))
+        onPick={(igdbId, choice) =>
+          void invoke("quick_add_pick", {
+            igdbId,
+            status: choice.status,
+            shelfIds: choice.shelfIds,
+          }).catch(logged("pick"))
         }
         onFit={(height) =>
           void invoke("quick_add_fit", { height }).catch(logged("fit"))

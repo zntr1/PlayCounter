@@ -19,15 +19,17 @@ const NOTE_LIMIT: usize = 1000;
 const WINDOW_LOGICAL_WIDTH: f64 = 560.0;
 #[cfg(not(target_os = "macos"))]
 const WINDOW_LOGICAL_HEIGHT: f64 = 236.0;
-/// The quick add box is as wide as the note box. It starts with the field and
-/// the buttons, grows with the search results up to its full height, and is
+/// The quick add box is as wide as the counter box. It starts with the field
+/// and "Add as", grows with the search results up to its full height, and is
 /// placed as if it had that height, so its top edge never moves.
 #[cfg(not(target_os = "macos"))]
-const QUICK_ADD_WIDTH: f64 = 560.0;
+const QUICK_ADD_WIDTH: f64 = 600.0;
 #[cfg(not(target_os = "macos"))]
-const QUICK_ADD_START_HEIGHT: f64 = 140.0;
+const QUICK_ADD_START_HEIGHT: f64 = 190.0;
 const QUICK_ADD_MIN_HEIGHT: f64 = 96.0;
-const QUICK_ADD_MAX_HEIGHT: f64 = 440.0;
+const QUICK_ADD_MAX_HEIGHT: f64 = 520.0;
+/// The counter box fits itself the same way, up to this height.
+const COUNTER_BOX_MAX_HEIGHT: f64 = 440.0;
 /// The quick add box asks the main window to search, and to add a picked game.
 pub const QUICK_ADD_SEARCH_EVENT: &str = "playcounter:quick-add-search";
 pub const QUICK_ADD_PICK_EVENT: &str = "playcounter:quick-add-pick";
@@ -35,6 +37,11 @@ pub const QUICK_ADD_PICK_EVENT: &str = "playcounter:quick-add-pick";
 pub const QUICK_ADD_REPLY_EVENT: &str = "playcounter:quick-add-reply";
 const QUERY_LIMIT: usize = 200;
 const RESULT_LIMIT: usize = 20;
+/// Shelves the quick add box offers, and their names (personalLibrary.ts
+/// NAME_LIMIT).
+const SHELF_LIMIT: usize = 200;
+const SHELF_NAME_LIMIT: usize = 80;
+const ID_LIMIT: usize = 64;
 /// The counter box is a little wider than the note box: each row has its
 /// toggles, its number and its buttons. It fits itself like quick add.
 #[cfg(not(target_os = "macos"))]
@@ -165,6 +172,9 @@ pub struct QuickNotePayload {
     /// Set for the quick add box.
     #[serde(default)]
     quick_add: bool,
+    /// The quick add box's "Add as": the last choice and the shelves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    add_as: Option<QuickAddAs>,
     /// Set for the counter box.
     #[serde(default)]
     counter_box: Option<CounterBox>,
@@ -223,6 +233,24 @@ pub enum CounterBoxAction {
     Key { counter_id: String, key: Option<String> },
 }
 
+/// A shelf the quick add box offers.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickAddShelf {
+    id: String,
+    name: String,
+}
+
+/// The status and shelves the quick add box starts with, and the shelves it
+/// offers.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuickAddAs {
+    status: Option<String>,
+    shelf_ids: Vec<String>,
+    shelves: Vec<QuickAddShelf>,
+}
+
 /// A search result as the quick add box shows it.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -255,6 +283,10 @@ pub enum QuickAddReply {
     Added {
         igdb_id: i64,
     },
+    /// Already in My Games: it got the chosen status or shelves.
+    Updated {
+        igdb_id: i64,
+    },
     Already {
         igdb_id: i64,
     },
@@ -269,6 +301,8 @@ struct QuickAddSearch {
 #[serde(rename_all = "camelCase")]
 struct QuickAddPick {
     igdb_id: i64,
+    status: Option<String>,
+    shelf_ids: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -314,7 +348,40 @@ fn sanitize(mut payload: QuickNotePayload) -> QuickNotePayload {
     payload.theme = truncate(payload.theme, 16);
     payload.accent_color = payload.accent_color.map(|value| truncate(value, 16));
     payload.screenshots = payload.screenshots.map(sanitize_screenshot_box);
+    payload.add_as = payload.add_as.map(sanitize_add_as);
     payload
+}
+
+fn sanitize_add_as(add_as: QuickAddAs) -> QuickAddAs {
+    QuickAddAs {
+        status: add_as.status.map(|status| truncate(status, ID_LIMIT)),
+        shelf_ids: sanitize_ids(add_as.shelf_ids),
+        shelves: add_as
+            .shelves
+            .into_iter()
+            .take(SHELF_LIMIT)
+            .map(|shelf| QuickAddShelf {
+                id: truncate(shelf.id, ID_LIMIT),
+                name: truncate(shelf.name, SHELF_NAME_LIMIT),
+            })
+            .collect(),
+    }
+}
+
+fn sanitize_ids(ids: Vec<String>) -> Vec<String> {
+    ids.into_iter()
+        .take(SHELF_LIMIT)
+        .map(|id| truncate(id, ID_LIMIT))
+        .collect()
+}
+
+/// The box sends one pick: a status and at most every shelf.
+fn sanitize_pick(igdb_id: i64, status: Option<String>, shelf_ids: Vec<String>) -> QuickAddPick {
+    QuickAddPick {
+        igdb_id,
+        status: status.map(|status| truncate(status, ID_LIMIT)),
+        shelf_ids: sanitize_ids(shelf_ids),
+    }
 }
 
 fn sanitize_counter_box(mut counter_box: CounterBox) -> CounterBox {
@@ -459,12 +526,12 @@ fn session_of(payload: &QuickNotePayload) -> Option<i64> {
         .then_some(payload.session_id)
 }
 
-/// The quick add box's height in logical pixels, within its limits. None for a
+/// A box's height in logical pixels, within its limits. None for a
 /// height that isn't a number.
-fn fit_height(height: f64) -> Option<f64> {
+fn fit_height(height: f64, max: f64) -> Option<f64> {
     height
         .is_finite()
-        .then(|| height.clamp(QUICK_ADD_MIN_HEIGHT, QUICK_ADD_MAX_HEIGHT))
+        .then(|| height.clamp(QUICK_ADD_MIN_HEIGHT, max))
 }
 
 /// The box's size in logical pixels when it opens.
@@ -483,8 +550,10 @@ fn window_size(payload: &QuickNotePayload) -> (f64, f64) {
 /// is placed for its full height from the start.
 #[cfg(not(target_os = "macos"))]
 fn placement_height(payload: &QuickNotePayload) -> f64 {
-    if payload.quick_add || payload.counter_box.is_some() {
+    if payload.quick_add {
         QUICK_ADD_MAX_HEIGHT
+    } else if payload.counter_box.is_some() {
+        COUNTER_BOX_MAX_HEIGHT
     } else {
         window_size(payload).1
     }
@@ -891,20 +960,23 @@ pub fn quick_add_search(
     .map_err(|error| error.to_string())
 }
 
-/// The quick add box asks the main window to add the game it marked.
+/// The quick add box asks the main window to add the game it marked, with
+/// the status and shelves it chose.
 #[tauri::command(async)]
 pub fn quick_add_pick(
     app: tauri::AppHandle,
     window: tauri::Window,
     state: tauri::State<'_, QuickNoteState>,
     igdb_id: i64,
+    status: Option<String>,
+    shelf_ids: Option<Vec<String>>,
 ) -> Result<(), String> {
     quick_add_box_only(&window, &state)?;
     use tauri::Emitter;
     app.emit_to(
         crate::notification_overlay::MAIN_LABEL,
         QUICK_ADD_PICK_EVENT,
-        QuickAddPick { igdb_id },
+        sanitize_pick(igdb_id, status, shelf_ids.unwrap_or_default()),
     )
     .map_err(|error| error.to_string())
 }
@@ -1025,10 +1097,14 @@ pub fn quick_add_fit(
     height: f64,
 ) -> Result<(), String> {
     note_window_only(&window)?;
-    if !quick_add_open(&state)? && !counter_box_open(&state)? {
+    let max = if quick_add_open(&state)? {
+        QUICK_ADD_MAX_HEIGHT
+    } else if counter_box_open(&state)? {
+        COUNTER_BOX_MAX_HEIGHT
+    } else {
         return Err("no box that fits itself is open".to_string());
-    }
-    let height = fit_height(height).ok_or_else(|| "invalid box height".to_string())?;
+    };
+    let height = fit_height(height, max).ok_or_else(|| "invalid box height".to_string())?;
     imp::fit(&window, height)
 }
 
@@ -1053,6 +1129,7 @@ mod tests {
             accent_color: None,
             reduced_motion: false,
             quick_add: false,
+            add_as: None,
             counter_box: None,
             screenshots: None,
         }
@@ -1117,7 +1194,7 @@ mod tests {
             window_size(&counter_box),
             (COUNTER_BOX_WIDTH, COUNTER_BOX_START_HEIGHT)
         );
-        assert_eq!(placement_height(&counter_box), QUICK_ADD_MAX_HEIGHT);
+        assert_eq!(placement_height(&counter_box), COUNTER_BOX_MAX_HEIGHT);
     }
 
     #[test]
@@ -1227,11 +1304,12 @@ mod tests {
 
     #[test]
     fn the_quick_add_box_grows_and_shrinks_within_its_limits() {
-        assert_eq!(fit_height(300.0), Some(300.0));
-        assert_eq!(fit_height(10.0), Some(QUICK_ADD_MIN_HEIGHT));
-        assert_eq!(fit_height(5000.0), Some(QUICK_ADD_MAX_HEIGHT));
-        assert_eq!(fit_height(f64::NAN), None);
-        assert_eq!(fit_height(f64::INFINITY), None);
+        assert_eq!(fit_height(300.0, QUICK_ADD_MAX_HEIGHT), Some(300.0));
+        assert_eq!(fit_height(10.0, QUICK_ADD_MAX_HEIGHT), Some(QUICK_ADD_MIN_HEIGHT));
+        assert_eq!(fit_height(5000.0, QUICK_ADD_MAX_HEIGHT), Some(QUICK_ADD_MAX_HEIGHT));
+        assert_eq!(fit_height(5000.0, COUNTER_BOX_MAX_HEIGHT), Some(COUNTER_BOX_MAX_HEIGHT));
+        assert_eq!(fit_height(f64::NAN, QUICK_ADD_MAX_HEIGHT), None);
+        assert_eq!(fit_height(f64::INFINITY, QUICK_ADD_MAX_HEIGHT), None);
     }
 
     #[test]
@@ -1297,6 +1375,64 @@ mod tests {
         }))
         .unwrap();
         assert!(matches!(error, QuickAddReply::Error { .. }));
+    }
+
+    #[test]
+    fn reads_the_add_as_choice_and_the_updated_reply() {
+        let payload: QuickNotePayload = serde_json::from_value(serde_json::json!({
+            "labels": {},
+            "theme": "dark",
+            "accentColor": null,
+            "reducedMotion": false,
+            "quickAdd": true,
+            "addAs": {
+                "status": "want-to-play",
+                "shelfIds": ["backlog"],
+                "shelves": [{ "id": "backlog", "name": "Backlog" }]
+            }
+        }))
+        .unwrap();
+        // The box gets back what the main window sent.
+        assert_eq!(
+            serde_json::to_value(&payload).unwrap()["addAs"],
+            serde_json::json!({
+                "status": "want-to-play",
+                "shelfIds": ["backlog"],
+                "shelves": [{ "id": "backlog", "name": "Backlog" }]
+            })
+        );
+        let updated: QuickAddReply =
+            serde_json::from_value(serde_json::json!({ "kind": "updated", "igdbId": 100 }))
+                .unwrap();
+        assert_eq!(updated, QuickAddReply::Updated { igdb_id: 100 });
+    }
+
+    #[test]
+    fn caps_the_add_as_choice_and_the_pick() {
+        let clean = sanitize_add_as(QuickAddAs {
+            status: Some("s".repeat(500)),
+            shelf_ids: vec!["i".repeat(500); 300],
+            shelves: (0..300)
+                .map(|_| QuickAddShelf {
+                    id: "i".repeat(500),
+                    name: "n".repeat(500),
+                })
+                .collect(),
+        });
+        assert_eq!(clean.status.map(|status| status.chars().count()), Some(ID_LIMIT));
+        assert_eq!(clean.shelf_ids.len(), SHELF_LIMIT);
+        assert_eq!(clean.shelves.len(), SHELF_LIMIT);
+        assert!(clean.shelves.iter().all(|shelf| shelf.id.chars().count() == ID_LIMIT
+            && shelf.name.chars().count() == SHELF_NAME_LIMIT));
+        let pick = sanitize_pick(7, Some("s".repeat(500)), vec!["i".repeat(500); 300]);
+        assert_eq!(pick.igdb_id, 7);
+        assert_eq!(pick.status.map(|status| status.chars().count()), Some(ID_LIMIT));
+        assert_eq!(pick.shelf_ids.len(), SHELF_LIMIT);
+        assert!(pick.shelf_ids.iter().all(|id| id.chars().count() == ID_LIMIT));
+        assert_eq!(
+            serde_json::to_value(sanitize_pick(7, None, vec!["backlog".to_string()])).unwrap(),
+            serde_json::json!({ "igdbId": 7, "status": null, "shelfIds": ["backlog"] })
+        );
     }
 
     #[test]

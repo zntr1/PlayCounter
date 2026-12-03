@@ -1,6 +1,6 @@
 import { cn } from "./cn";
 import { type GameStatus } from "../personalLibrary";
-import { STATUS_TONES } from "./journalStyles";
+import { STATUS_TONES } from "./statusTones";
 
 /** A progress status as its icon, in its colour. The same mark on the cover
  *  and in every menu that sets it, so one teaches the other. */

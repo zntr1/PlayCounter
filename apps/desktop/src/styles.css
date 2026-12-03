@@ -1013,7 +1013,7 @@ html[data-window="live-timer"] #live-timer-root {
 /* The quick add box is as high as what it shows; its window follows. */
 .quick-note-card.quick-add-card {
   height: auto;
-  max-height: 432px;
+  max-height: 512px;
 }
 
 @keyframes quick-note-in {

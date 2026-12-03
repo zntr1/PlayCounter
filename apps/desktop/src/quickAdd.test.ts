@@ -13,8 +13,11 @@ import {
   openQuickAdd,
   pickQuickAdd,
   searchQuickAdd,
+  type QuickAddChoice,
+  type QuickAddPayload,
   type QuickAddReply,
 } from "./quickAdd";
+import type { PersonalShelf } from "./personalLibrary";
 import {
   getGameJournal,
   useAppStore,
@@ -99,6 +102,30 @@ function replies(): QuickAddReply[] {
     .map(([, args]) => (args as { reply: QuickAddReply }).reply);
 }
 const lastReply = () => replies().at(-1);
+
+const NOTHING: QuickAddChoice = { status: null, shelfIds: [] };
+const BACKLOG: PersonalShelf = { id: "backlog", name: "Backlog" };
+const COUCH: PersonalShelf = { id: "couch", name: "Couch co-op" };
+/** Fills itself from filters: no game can be put on it by hand. */
+const UNPLAYED: PersonalShelf = {
+  id: "unplayed",
+  name: "Unplayed",
+  filters: { played: "unplayed" },
+};
+
+/** What the last box opened with. */
+function lastPayload() {
+  const call = invokeMock.mock.calls
+    .filter(([command]) => command === "quick_note_open")
+    .at(-1);
+  return (call?.[1] as { payload: QuickAddPayload } | undefined)?.payload;
+}
+const journalOf = (of: GameMetadata) =>
+  getGameJournal(useAppStore.getState(), {
+    gameId: of.id,
+    source: "igdb",
+    igdbId: of.igdbId,
+  });
 
 function session(of: GameMetadata, exeName: string): Session {
   return {
@@ -277,7 +304,7 @@ describe("quick add pick", () => {
     ];
     searchResults = [TUNIC];
     await searchQuickAdd("tunic");
-    await pickQuickAdd(800);
+    await pickQuickAdd(800, NOTHING);
 
     expect(lastReply()).toEqual({ kind: "added", igdbId: 800 });
     const state = useAppStore.getState();
@@ -293,7 +320,7 @@ describe("quick add pick", () => {
     );
   });
 
-  it("changes nothing for a game already in My Games", async () => {
+  it("changes nothing for a game already in My Games when nothing is chosen", async () => {
     useAppStore.setState({
       libraryImports: new Map([
         [libraryEntryKey("steam", "1145360"), steamImport(HADES)],
@@ -308,12 +335,131 @@ describe("quick add pick", () => {
     const journals = useAppStore.getState().gameJournals;
     searchResults = [HADES];
     await searchQuickAdd("hades");
-    await pickQuickAdd(100);
+    await pickQuickAdd(100, NOTHING);
 
     expect(lastReply()).toEqual({ kind: "already", igdbId: 100 });
     const state = useAppStore.getState();
     expect(state.playcounterLibrary.size).toBe(0);
     expect(state.gameJournals).toBe(journals);
+  });
+});
+
+describe("quick add with a status and shelves", () => {
+  beforeEach(() => {
+    useAppStore.setState({ personalShelves: [BACKLOG, UNPLAYED, COUCH] });
+  });
+
+  it("adds a new game with the chosen status on the chosen shelves", async () => {
+    searchResults = [TUNIC];
+    await searchQuickAdd("tunic");
+    await pickQuickAdd(800, {
+      status: "want-to-play",
+      shelfIds: ["backlog", "couch"],
+    });
+
+    expect(lastReply()).toEqual({ kind: "added", igdbId: 800 });
+    expect(journalOf(TUNIC)).toEqual(
+      expect.objectContaining({
+        status: "want-to-play",
+        shelfIds: ["backlog", "couch"],
+      }),
+    );
+  });
+
+  it("sets the chosen status and shelf on a game already in My Games, and adds nothing", async () => {
+    useAppStore.setState({
+      libraryImports: new Map([
+        [libraryEntryKey("steam", "1145360"), steamImport(HADES)],
+      ]),
+    });
+    useAppStore
+      .getState()
+      .updateGameJournal(
+        { gameId: HADES.id, source: "igdb", igdbId: 100 },
+        { status: "finished", shelfIds: ["couch"] },
+      );
+    searchResults = [HADES];
+    await searchQuickAdd("hades");
+    await pickQuickAdd(100, { status: "want-to-replay", shelfIds: ["backlog"] });
+
+    expect(lastReply()).toEqual({ kind: "updated", igdbId: 100 });
+    expect(useAppStore.getState().playcounterLibrary.size).toBe(0);
+    expect(journalOf(HADES)).toEqual(
+      expect.objectContaining({
+        status: "want-to-replay",
+        // Added to, never taken off a shelf.
+        shelfIds: ["couch", "backlog"],
+      }),
+    );
+  });
+
+  it("keeps the status of a game already in My Games when only a shelf is chosen", async () => {
+    useAppStore.setState({
+      libraryImports: new Map([
+        [libraryEntryKey("steam", "1145360"), steamImport(HADES)],
+      ]),
+    });
+    useAppStore
+      .getState()
+      .updateGameJournal(
+        { gameId: HADES.id, source: "igdb", igdbId: 100 },
+        { status: "finished" },
+      );
+    searchResults = [HADES];
+    await searchQuickAdd("hades");
+    await pickQuickAdd(100, { status: null, shelfIds: ["backlog"] });
+
+    expect(lastReply()).toEqual({ kind: "updated", igdbId: 100 });
+    expect(journalOf(HADES)).toEqual(
+      expect.objectContaining({ status: "finished", shelfIds: ["backlog"] }),
+    );
+  });
+
+  it("puts no game on a shelf that is gone or fills itself from filters", async () => {
+    searchResults = [TUNIC];
+    await searchQuickAdd("tunic");
+    await pickQuickAdd(800, {
+      status: null,
+      shelfIds: ["unplayed", "deleted", "backlog"],
+    });
+
+    expect(journalOf(TUNIC).shelfIds).toEqual(["backlog"]);
+  });
+
+  it("opens the next box with the last choice and the shelves filled by hand", async () => {
+    openQuickAdd();
+    expect(lastPayload()?.addAs).toEqual({
+      status: null,
+      shelfIds: [],
+      shelves: [
+        { id: "backlog", name: "Backlog" },
+        { id: "couch", name: "Couch co-op" },
+      ],
+    });
+
+    searchResults = [TUNIC];
+    await searchQuickAdd("tunic");
+    await pickQuickAdd(800, { status: "playing", shelfIds: ["couch"] });
+    openQuickAdd();
+    expect(lastPayload()?.addAs).toEqual(
+      expect.objectContaining({ status: "playing", shelfIds: ["couch"] }),
+    );
+  });
+
+  it("forgets a remembered shelf once it is deleted", async () => {
+    searchResults = [TUNIC];
+    await searchQuickAdd("tunic");
+    await pickQuickAdd(800, {
+      status: "playing",
+      shelfIds: ["backlog", "couch"],
+    });
+    useAppStore.setState({ personalShelves: [COUCH] });
+    openQuickAdd();
+    expect(lastPayload()?.addAs).toEqual({
+      status: "playing",
+      shelfIds: ["couch"],
+      shelves: [{ id: "couch", name: "Couch co-op" }],
+    });
   });
 });
 
