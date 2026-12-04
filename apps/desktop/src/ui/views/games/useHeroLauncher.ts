@@ -31,9 +31,9 @@ import { getT } from "../../../i18n";
 const t = getT("games");
 
 /* The library banner's Play button. It follows the same priority as a game
-   card's Play (manual launch file, Xbox, saved .exe, single emulator mapping,
-   Steam) and shares the view-wide launch lock, so the banner and a card can
-   never start two games at once. The card keeps its wider menu (open in
+   card's Play (manual launch file, Xbox, Steam, Epic, saved .exe, single
+   emulator mapping) and shares the view-wide launch lock, so the banner and
+   a card can never start two games at once. The card keeps its wider menu (open in
    launcher, forget launch file, …); the banner only plays. */
 
 type LaunchLock = {
@@ -160,9 +160,9 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
   const launchVia: "xbox" | "steam" | "epic" | "direct" =
     xboxLaunchEntry && !manualTarget
       ? "xbox"
-      : steamLaunchEntry && !primaryLaunchTarget && !emulatorTarget
+      : steamLaunchEntry && !manualTarget
         ? "steam"
-        : epicLaunchEntry && !primaryLaunchTarget && !emulatorTarget
+        : epicLaunchEntry && !manualTarget
           ? "epic"
           : "direct";
   const launchLabel =
@@ -229,7 +229,11 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
     setLaunching(true);
     let keepLaunchFeedback = false;
     try {
-      if (manualTarget || (!xboxLaunchEntry && primaryLaunchTarget)) {
+      // A launcher's own start comes before the learned .exe: started bare,
+      // some games miss their anti-cheat starter or the launcher's sign-in.
+      const launcherEntry =
+        xboxLaunchEntry ?? steamLaunchEntry ?? epicLaunchEntry;
+      if (manualTarget || (!launcherEntry && primaryLaunchTarget)) {
         const outcome = await launchGame(manualTarget ?? primaryLaunchTarget!);
         if (outcome === "busy") {
           addToast({
@@ -239,12 +243,7 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
           });
           return;
         }
-      } else if (
-        xboxLaunchEntry ||
-        steamLaunchEntry ||
-        epicLaunchEntry ||
-        gogLaunchEntry
-      ) {
+      } else if (launcherEntry || gogLaunchEntry) {
         const provider = xboxLaunchEntry
           ? "xbox"
           : steamLaunchEntry

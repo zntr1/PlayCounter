@@ -3694,13 +3694,13 @@ export function GameLibraryCard({
           ariaLabel: t("Play {{name}} on Xbox", { name: game.name }),
           title: t("Play on Xbox"),
         }
-      : steamLaunchEntry && !primaryLaunchTarget && !primaryEmulatorTarget
+      : steamLaunchEntry && !manualTarget
         ? {
             ...basePlayState,
             ariaLabel: t("Play {{name}} in Steam", { name: game.name }),
             title: t("Play in Steam"),
           }
-        : epicLaunchEntry && !primaryLaunchTarget && !primaryEmulatorTarget
+        : epicLaunchEntry && !manualTarget
           ? {
               ...basePlayState,
               ariaLabel: t("Play {{name}} in Epic Games", { name: game.name }),
@@ -5157,14 +5157,16 @@ export function GameLibraryCard({
       void handleLaunch(manualTarget);
     } else if (xboxLaunchEntry) {
       void handleXboxLaunch();
+    } else if (steamLaunchEntry) {
+      // Before the learned .exe: started bare, some games miss their
+      // anti-cheat starter or the launcher's sign-in and launch options.
+      void handleSteamLaunch();
+    } else if (epicLaunchEntry) {
+      void handleEpicLaunch();
     } else if (primaryLaunchTarget) {
       void handleLaunch(primaryLaunchTarget);
     } else if (primaryEmulatorMapping && primaryEmulatorTarget) {
       void handleEmulatorLaunch(primaryEmulatorMapping);
-    } else if (steamLaunchEntry) {
-      void handleSteamLaunch();
-    } else if (epicLaunchEntry) {
-      void handleEpicLaunch();
     } else if (gogLaunchEntry) {
       void handleGogLaunch();
     } else {

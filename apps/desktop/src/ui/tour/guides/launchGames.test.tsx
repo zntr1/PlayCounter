@@ -98,7 +98,7 @@ describe("the guide's steps", () => {
     expect(body).toMatch(/launch file/);
     expect(body).toMatch(/Steam/);
     expect(body).toMatch(/Epic Games/);
-    expect(body).toMatch(/until PlayCounter has seen them run/);
+    expect(body).toMatch(/Steam and Epic Games start through their launcher/);
     expect(body).toMatch(/GOG/);
     expect(body).toMatch(/Battle\.net/);
   });
