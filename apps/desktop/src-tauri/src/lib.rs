@@ -53,6 +53,8 @@ const WEBSITE_URL: &str = "https://playcounter.app/";
 const DISCORD_URL: &str = "https://discord.gg/t2nG3jaEEY";
 /// The Discord invite dialog's own invite, so Discord counts its joins.
 const DISCORD_INVITE_URL: &str = "https://discord.gg/FeW3jUhR4h";
+/// The title bar's support button; the Steam build does not show it.
+const KOFI_URL: &str = "https://ko-fi.com/zntr1";
 const PLAYSTATION_SIGN_IN_URL: &str = "https://www.playstation.com/";
 const PLAYSTATION_CODE_URL: &str = "https://ca.account.sony.com/api/v1/ssocookie";
 // The account section of the privacy policy, German and English: linked from
@@ -386,6 +388,7 @@ fn open_external_url(url: String) -> Result<(), String> {
         WEBSITE_URL | "https://playcounter.app" => WEBSITE_URL,
         DISCORD_URL => DISCORD_URL,
         DISCORD_INVITE_URL => DISCORD_INVITE_URL,
+        KOFI_URL => KOFI_URL,
         // "Sign in with a code" for PlayStation: Sony's sign-in, then its
         // page with the session code (copied by the player, never read here).
         PLAYSTATION_SIGN_IN_URL => PLAYSTATION_SIGN_IN_URL,

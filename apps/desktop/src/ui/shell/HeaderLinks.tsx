@@ -1,4 +1,4 @@
-import { Globe } from "lucide-react";
+import { Globe, Heart } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { forwardRef } from "react";
 import { useAppStore, useIsOffline } from "../../store";
@@ -9,10 +9,13 @@ const t = getT("shell");
 
 const WEBSITE_URL = "https://playcounter.app/";
 const DISCORD_URL = "https://discord.gg/t2nG3jaEEY";
+// Not in the Steam build: Steam wants payments to go through Steam.
+const KOFI_URL = "https://ko-fi.com/zntr1";
 
 export function HeaderLinks() {
   const addToast = useAppStore((state) => state.addToast);
   const isOffline = useIsOffline();
+  const fromSteam = useAppStore((state) => state.installSource === "steam");
 
   async function openExternalUrl(url: string, label: string) {
     try {
@@ -60,6 +63,20 @@ export function HeaderLinks() {
         onClick={() => void openExternalUrl(DISCORD_URL, "Discord")}
         className="header-icon-button"
       />
+      {!fromSteam && (
+        <IconButton
+          aria-label={t("Support PlayCounter on Ko-fi")}
+          title={
+            isOffline
+              ? t("Ko-fi unavailable offline")
+              : t("Support PlayCounter on Ko-fi")
+          }
+          icon={Heart}
+          disabled={isOffline}
+          onClick={() => void openExternalUrl(KOFI_URL, "Ko-fi")}
+          className="header-icon-button"
+        />
+      )}
     </>
   );
 }
