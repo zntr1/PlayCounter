@@ -1400,8 +1400,8 @@ export function App() {
             </div>
             <div className="titlebar-actions flex shrink-0 items-center gap-1.5 pr-3">
               <HelpButton />
-              <NotificationBell />
               <HeaderLinks />
+              <NotificationBell />
               <AccountButton />
             </div>
             <WindowControls />

@@ -57,7 +57,7 @@ export function NotificationBell() {
         onClick={toggle}
       />
       {unread > 0 ? (
-        <span className="pointer-events-none absolute -right-1.5 -top-1.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[9px] font-bold text-white">
+        <span className="pointer-events-none absolute right-0.5 top-0.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-danger-solid px-1 text-[9px] font-bold text-white">
           {unread > 99 ? "99+" : unread}
         </span>
       ) : null}
