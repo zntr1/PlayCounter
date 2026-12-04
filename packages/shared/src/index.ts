@@ -830,6 +830,8 @@ export type LiveTimerCorner =
 
 /** Times with 24 hours or with AM and PM; "auto" follows the format region. */
 export type ClockFormat = "auto" | "24h" | "12h";
+/** "session": only the running session's clock shows digits. */
+export type PlaytimeShown = "all" | "session" | "none";
 
 export interface Settings {
   /** Global keyboard shortcuts. Null or absent means disabled. */
@@ -863,8 +865,8 @@ export interface Settings {
   /** Absent = "auto". */
   clockFormat?: ClockFormat;
   showDurationDays: boolean;
-  /** Playtimes show dots instead of digits. Absent = shown. */
-  hidePlaytime?: boolean;
+  /** Which playtimes show digits; the rest show dots. Absent = "all". */
+  playtimeShown?: PlaytimeShown;
   /** My Games card density. Absent on older persisted settings. */
   libraryCardSize?: "grid" | "large" | "covers" | "list";
   /** Custom grid columns. Null or absent uses the selected view's responsive default. */

@@ -60,7 +60,7 @@ import {
   LaunchOnStartupRow,
   MenuSizeRow,
   ShowDaysRow,
-  HidePlaytimeRow,
+  PlaytimeShownRow,
   StartPageRow,
   ThemeRow,
 } from "./GeneralRows";
@@ -306,13 +306,18 @@ const GROUPS: SettingsGroupDef[] = [
             Row: ShowDaysRow,
           },
           {
-            id: "hidePlaytime",
-            title: () => t("Hide playtime"),
+            id: "playtimeShown",
+            title: () => t("Playtime"),
             description: () =>
               t(
                 "Shows dots instead of your playtime. PlayCounter keeps counting.",
               ),
-            Row: HidePlaytimeRow,
+            keywords: () => [
+              t("Show all"),
+              t("Running session only"),
+              t("Hide all"),
+            ],
+            Row: PlaytimeShownRow,
           },
         ],
       },

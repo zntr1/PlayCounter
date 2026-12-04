@@ -467,8 +467,8 @@ export function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const activeView = useAppStore((state) => state.activeView);
   const language = useAppStore((state) => state.settings.language);
-  const hidePlaytime = useAppStore(
-    (state) => state.settings.hidePlaytime === true,
+  const playtimeShown = useAppStore(
+    (state) => state.settings.playtimeShown ?? "all",
   );
   const parkedInTray = useParkedInTray();
   const dragRegion = useWindowDragRegion();
@@ -1486,9 +1486,9 @@ export function App() {
                 <div className="view-backdrop-shade absolute inset-0" />
               </div>
             ) : null}
-            {/* Pages remount in a new language or when playtime is hidden or
-                shown: their texts are read while rendering. */}
-            <Fragment key={`${language ?? "system"}:${hidePlaytime}`}>
+            {/* Pages remount in a new language or when Settings › Playtime
+                changes: their texts are read while rendering. */}
+            <Fragment key={`${language ?? "system"}:${playtimeShown}`}>
               <PageErrorBoundary view={activeView}>
                 {activeView !== "games" &&
                 showViewBanner &&

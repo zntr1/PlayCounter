@@ -86,16 +86,20 @@ it("times the game started last, not one waiting after a crash", () => {
   ).toBeNull();
 });
 
-it("tells the pill to show dots while playtime is hidden", () => {
+it("shows dots on the pill only when all playtime is hidden", () => {
   const settings = {
     ...useAppStore.getState().settings,
     liveTimerEnabled: true,
-    hidePlaytime: true,
   };
-  expect(
-    liveTimerPayload(settings, [session(1, "2026-10-28T10:00:00Z")], pidsById)
-      ?.hideTime,
-  ).toBe(true);
+  const hideTime = (playtimeShown: "all" | "session" | "none") =>
+    liveTimerPayload(
+      { ...settings, playtimeShown },
+      [session(1, "2026-10-28T10:00:00Z")],
+      pidsById,
+    )?.hideTime;
+  expect(hideTime("all")).toBe(false);
+  expect(hideTime("session")).toBe(false);
+  expect(hideTime("none")).toBe(true);
 });
 
 it("keeps a console timer in the screen corner", () => {

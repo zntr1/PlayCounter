@@ -35,7 +35,7 @@ export type LiveTimerPayload = {
   counts: LiveTimerCount[];
   /** The count a press just changed: it pulses once per new seq. */
   pulse: { id: string; seq: number } | null;
-  /** "Hide playtime": the pill shows dots instead of the time. */
+  /** Settings › Playtime hides everything: the pill shows dots. */
   hideTime?: boolean;
 };
 
@@ -107,7 +107,7 @@ export function liveTimerPayload(
     }),
     counts: counts(session),
     pulse,
-    hideTime: settings.hidePlaytime === true,
+    hideTime: settings.playtimeShown === "none",
   };
 }
 

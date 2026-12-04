@@ -187,7 +187,7 @@ import {
 import { fetchAccountContributions, startAccount } from "./account/runtime";
 import { useAccount } from "./account/session";
 import { sanitizePersistedShape } from "./persistedShape";
-import { HIDDEN_DIGITS, playtimeHidden } from "./playtimeVisibility";
+import { HIDDEN_DIGITS, sessionTimeHidden } from "./playtimeVisibility";
 import { normalizeCollapsedSections } from "./sectionCollapse";
 import { normalizeSessions, splitStoredSessions } from "./sessionPersistence";
 import {
@@ -10328,7 +10328,7 @@ function trayStatus() {
 }
 
 function trayDuration(seconds: number) {
-  if (playtimeHidden())
+  if (sessionTimeHidden())
     return t("{{hours}}h {{minutes}}m", {
       hours: HIDDEN_DIGITS,
       minutes: HIDDEN_DIGITS,

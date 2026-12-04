@@ -71,7 +71,7 @@ export function Stat({
   );
 }
 
-/** A playtime: dots instead of digits while "Hide playtime" is on. */
+/** A playtime: dots instead of digits unless Settings › Playtime shows all. */
 export function formatDuration(seconds: number, showDays = false) {
   if (playtimeHidden())
     return t("{{hours}}h {{minutes}}m", {

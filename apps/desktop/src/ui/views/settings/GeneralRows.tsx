@@ -283,24 +283,29 @@ export function ShowDaysRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
-export function HidePlaytimeRow({ level, disabled }: SettingsRowProps) {
-  const checked = useAppStore((state) => state.settings.hidePlaytime === true);
-  const setHidePlaytime = useAppStore((state) => state.setHidePlaytime);
+export function PlaytimeShownRow({ level, disabled }: SettingsRowProps) {
+  const shown = useAppStore((state) => state.settings.playtimeShown ?? "all");
+  const setPlaytimeShown = useAppStore((state) => state.setPlaytimeShown);
   return (
     <SettingsRow
-      id="hidePlaytime"
+      id="playtimeShown"
       level={level}
       disabled={disabled}
-      title={t("Hide playtime")}
+      title={t("Playtime")}
       description={t(
         "Shows dots instead of your playtime. PlayCounter keeps counting.",
       )}
       control={
-        <Switch
-          aria-label={t("Hide playtime")}
-          checked={checked}
+        <Segmented
+          label={t("Playtime")}
+          value={shown}
           disabled={disabled}
-          onChange={(event) => setHidePlaytime(event.target.checked)}
+          options={[
+            { value: "all", label: t("Show all") },
+            { value: "session", label: t("Running session only") },
+            { value: "none", label: t("Hide all") },
+          ]}
+          onChange={setPlaytimeShown}
         />
       }
     />

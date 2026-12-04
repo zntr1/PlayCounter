@@ -12,13 +12,14 @@ import type {
   LibraryFeaturedGame,
   LibraryStatCardId,
   LiveTimerCorner,
+  PlaytimeShown,
   Session,
   Settings,
   Theme,
   ClockFormat,
 } from "@playcounter/shared";
 import { create } from "zustand";
-import { setPlaytimeHidden } from "./playtimeVisibility";
+import { setPlaytimeShown } from "./playtimeVisibility";
 import {
   gameSecondsKey,
   gameSecondsRefFromKey,
@@ -773,7 +774,7 @@ export type AppState = {
   setFormatRegion: (region: string | null) => void;
   setClockFormat: (clock: ClockFormat) => void;
   setShowDurationDays: (enabled: boolean) => void;
-  setHidePlaytime: (enabled: boolean) => void;
+  setPlaytimeShown: (shown: PlaytimeShown) => void;
   setMyGamesCardSize: (size: MyGamesCardSize) => void;
   setMyGamesGridColumns: (columns: number) => void;
   setMyGamesSortKey: (key: MyGamesSortKey) => void;
@@ -888,7 +889,7 @@ const defaultSettings: Settings = {
   formatRegion: null,
   clockFormat: "auto",
   showDurationDays: false,
-  hidePlaytime: false,
+  playtimeShown: "all",
   libraryCardSize: "grid",
   libraryGridColumns: null,
   librarySortKey: "recent",
@@ -2052,9 +2053,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
     persistSoon();
   },
-  setHidePlaytime: (enabled) => {
+  setPlaytimeShown: (playtimeShown) => {
     set((state) => ({
-      settings: { ...state.settings, hidePlaytime: enabled },
+      settings: { ...state.settings, playtimeShown },
     }));
     persistSoon();
   },
@@ -2502,11 +2503,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 }));
 
-// The formatters read "Hide playtime" outside React: keep it in step with the
-// settings, whichever way they change (toggle, load, reset, account sync).
-setPlaytimeHidden(useAppStore.getState().settings.hidePlaytime === true);
+// The formatters read Settings › Playtime outside React: keep it in step with
+// the settings, whichever way they change (pick, load, reset, account sync).
+setPlaytimeShown(useAppStore.getState().settings.playtimeShown ?? "all");
 useAppStore.subscribe((state) =>
-  setPlaytimeHidden(state.settings.hidePlaytime === true),
+  setPlaytimeShown(state.settings.playtimeShown ?? "all"),
 );
 
 export function gameMetadataKey(game: Pick<GameMetadata, "id" | "source">) {

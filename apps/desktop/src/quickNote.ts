@@ -25,7 +25,7 @@ export type QuickNotePayload = {
   pausedAt?: string | null;
   /** Finished sessions show their length instead. */
   duration: string | null;
-  /** "Hide playtime": the running clock shows dots. */
+  /** Settings › Playtime hides everything: the running clock shows dots. */
   hideTime?: boolean;
   labels: Record<string, string>;
   monitor?: string | null;
@@ -102,7 +102,7 @@ export function openQuickNote(sessionId: number) {
           "durationSeconds" in session ? (session.durationSeconds ?? 0) : 0,
         ),
     labels: quickNoteLabels(),
-    hideTime: state.settings.hidePlaytime === true,
+    hideTime: state.settings.playtimeShown === "none",
     ...boxLook(),
   };
   void invoke("quick_note_open", { payload }).catch((error) =>
