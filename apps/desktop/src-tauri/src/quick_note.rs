@@ -159,6 +159,9 @@ pub struct QuickNotePayload {
     note: String,
     /// Running sessions count up from here.
     started_at: Option<String>,
+    /// Set while the session is paused: its clock stands at this moment.
+    #[serde(default)]
+    paused_at: Option<String>,
     /// Finished sessions show their length instead.
     duration: Option<String>,
     /// "Hide playtime": the running clock shows dots.
@@ -339,6 +342,7 @@ fn sanitize(mut payload: QuickNotePayload) -> QuickNotePayload {
     payload.cover_url = payload.cover_url.map(|url| truncate(url, 2048));
     payload.note = truncate(payload.note, NOTE_LIMIT);
     payload.started_at = payload.started_at.map(|value| truncate(value, 64));
+    payload.paused_at = payload.paused_at.map(|value| truncate(value, 64));
     payload.duration = payload.duration.map(|value| truncate(value, 64));
     payload.labels = payload
         .labels
@@ -1123,6 +1127,7 @@ mod tests {
             cover_url: None,
             note: "n".repeat(1500),
             started_at: None,
+            paused_at: None,
             duration: None,
             labels: (0..40)
                 .map(|index| (format!("key {index}"), "v".repeat(300)))
@@ -1182,6 +1187,26 @@ mod tests {
             "reducedMotion": false
         }))
         .expect("a counter box payload needs no note session")
+    }
+
+    #[test]
+    fn hands_a_paused_session_on_to_the_box() {
+        let payload: QuickNotePayload = serde_json::from_value(serde_json::json!({
+            "sessionId": 7,
+            "gameName": "Elden Ring",
+            "coverUrl": null,
+            "note": "",
+            "startedAt": "2026-12-05T10:00:00.000Z",
+            "pausedAt": "2026-12-05T11:00:00.000Z",
+            "duration": null,
+            "labels": {},
+            "theme": "dark",
+            "accentColor": null,
+            "reducedMotion": false
+        }))
+        .unwrap();
+        let sent = serde_json::to_value(sanitize(payload)).unwrap();
+        assert_eq!(sent["pausedAt"], "2026-12-05T11:00:00.000Z");
     }
 
     #[test]
