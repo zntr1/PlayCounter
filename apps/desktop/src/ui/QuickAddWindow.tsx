@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -40,6 +41,9 @@ const STATUS_KEYS: Record<GameStatus, QuickAddLabel> = {
   "want-to-replay": "Want to replay",
   "not-planned": "Not planned",
 };
+
+/** The space between a chip and its menu. */
+const MENU_GAP = 6;
 
 /** "No status" first, then the statuses in the app's order. */
 const STATUS_CHOICES: (GameStatus | null)[] = [null, ...STATUS_ORDER];
@@ -236,12 +240,20 @@ export function QuickAddWindow({
   const shelves = payload.addAs.shelves;
   const [state, dispatch] = useReducer(reduce, payload, initial);
   const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const chipRefs = useRef<Record<Menu, HTMLButtonElement | null>>({
     status: null,
     shelf: null,
+  });
+  /** Where the open menu sits: above its chip when the card has the room,
+   *  else below it, hanging out of the card; the window then grows by
+   *  `room`, the card keeps its height. */
+  const [drop, setDrop] = useState<{ down: boolean; room: number }>({
+    down: false,
+    room: 0,
   });
   const closed = useRef(false);
   const latest = useRef({ onClose, onFit });
@@ -295,6 +307,30 @@ export function QuickAddWindow({
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView?.({ block: "nearest" });
   }, [state.mark, state.results]);
+
+  useLayoutEffect(() => {
+    const open = state.menu;
+    const menu = menuRef.current;
+    const chip = open ? chipRefs.current[open] : null;
+    const card = cardRef.current;
+    if (!open || !menu || !chip || !card) {
+      setDrop({ down: false, room: 0 });
+      return;
+    }
+    const chipBox = chip.getBoundingClientRect();
+    const cardBox = card.getBoundingClientRect();
+    // Measured like the chip and card: the card's zoom is in it.
+    const height = menu.getBoundingClientRect().height;
+    if (chipBox.top - cardBox.top >= height + MENU_GAP) {
+      setDrop({ down: false, room: 0 });
+      return;
+    }
+    const bottom = chipBox.bottom + MENU_GAP + height;
+    setDrop({
+      down: true,
+      room: Math.max(0, Math.ceil(bottom - cardBox.bottom)),
+    });
+  }, [state.menu]);
 
   // An open menu takes the keys, and closes on a click anywhere else.
   useEffect(() => {
@@ -404,12 +440,7 @@ export function QuickAddWindow({
 
   return (
     <div ref={rootRef} className="w-full p-1">
-      <div
-        className={clsx(
-          "quick-note-card quick-add-card relative",
-          state.menu && "min-h-[380px]",
-        )}
-      >
+      <div ref={cardRef} className="quick-note-card quick-add-card relative">
         {ambient?.coverUrl ? <Ambient url={ambient.coverUrl} /> : null}
         <div className="desktop-overlay-kicker relative shrink-0">
           {label("Quick add game")}
@@ -553,8 +584,6 @@ export function QuickAddWindow({
               </div>
             ) : null}
             {state.results.length > 0 ? notice : null}
-            {/* With a menu open the card is tall enough for it; the bar sits
-                at the bottom. */}
             <div className="relative mt-auto flex shrink-0 items-center gap-2 border-t border-border/70 pt-2.5">
               <span className="mr-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-text-faint">
                 {label("Add as")}
@@ -579,6 +608,7 @@ export function QuickAddWindow({
                 {state.menu === "status" ? (
                   <MenuPanel
                     menuRef={menuRef}
+                    down={drop.down}
                     label={label("Add as")}
                     count={STATUS_CHOICES.length}
                     mark={state.menuMark}
@@ -648,6 +678,7 @@ export function QuickAddWindow({
                   {state.menu === "shelf" ? (
                     <MenuPanel
                       menuRef={menuRef}
+                      down={drop.down}
                       label={label("Add as")}
                       count={shelves.length}
                       mark={state.menuMark}
@@ -719,11 +750,6 @@ export function QuickAddWindow({
               <KeyHint keys={["↑", "↓"]} text={label("pick")} />
               <KeyHint
                 // i18n-exempt: key caps, printed on the keyboard
-                keys={["Tab"]}
-                text={label("status and shelf")}
-              />
-              <KeyHint
-                // i18n-exempt: key caps, printed on the keyboard
                 keys={["Esc"]}
                 text={label("close")}
               />
@@ -731,6 +757,9 @@ export function QuickAddWindow({
           </>
         )}
       </div>
+      {/* Room for a menu below the card. A spacer, not padding: the window
+          follows the root's content height. */}
+      {drop.room ? <div aria-hidden style={{ height: drop.room }} /> : null}
     </div>
   );
 }
@@ -788,10 +817,11 @@ function Chip({
   );
 }
 
-/** A menu above its chip. It holds the focus; the arrows move the mark,
- *  Enter or Space picks, Esc closes it. */
+/** A menu above its chip, or below it (`down`). It holds the focus; the
+ *  arrows move the mark, Enter or Space picks, Esc closes it. */
 function MenuPanel({
   menuRef,
+  down,
   label,
   count,
   mark,
@@ -802,6 +832,7 @@ function MenuPanel({
   children,
 }: {
   menuRef: RefObject<HTMLDivElement | null>;
+  down: boolean;
   label: string;
   count: number;
   mark: number;
@@ -830,7 +861,10 @@ function MenuPanel({
           onEscape();
         }
       }}
-      className="absolute bottom-[calc(100%+6px)] left-0 z-10 min-w-[220px] rounded-xl border border-border bg-surface p-[5px] shadow-raised outline-none"
+      className={clsx(
+        "absolute left-0 z-10 min-w-[220px] rounded-xl border border-border bg-surface p-[5px] shadow-raised outline-none",
+        down ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]",
+      )}
     >
       <div className="max-h-[236px] overflow-y-auto">{children}</div>
       {footer ? (
@@ -969,7 +1003,7 @@ function Cover({
   const [failed, setFailed] = useState(false);
   const size = large
     ? "h-28 w-[84px] rounded-[10px] shadow-[0_12px_30px_rgba(0,0,0,0.5)]"
-    : "h-12 w-9 rounded-md shadow-[0_2px_6px_rgba(0,0,0,0.35)]";
+    : "h-20 w-[60px] rounded-lg shadow-[0_2px_6px_rgba(0,0,0,0.35)]";
   return game.coverUrl && !failed ? (
     <img
       src={game.coverUrl}

@@ -1010,10 +1010,15 @@ html[data-window="live-timer"] #live-timer-root {
   animation: quick-note-in 160ms ease-out;
 }
 
-/* The quick add box is as high as what it shows; its window follows. */
+/* The quick add box is as high as what it shows; its window follows. A menu
+   may hang out of it below, so it doesn't clip (the blurred cover clips
+   itself). It's a tick bigger than the other boxes: its window is sized for
+   the zoom (quick_note.rs). */
 .quick-note-card.quick-add-card {
   height: auto;
   max-height: 512px;
+  overflow: visible;
+  zoom: 1.1;
 }
 
 @keyframes quick-note-in {

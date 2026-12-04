@@ -21,13 +21,14 @@ const WINDOW_LOGICAL_WIDTH: f64 = 560.0;
 const WINDOW_LOGICAL_HEIGHT: f64 = 236.0;
 /// The quick add box is as wide as the counter box. It starts with the field
 /// and "Add as", grows with the search results up to its full height, and is
-/// placed as if it had that height, so its top edge never moves.
+/// placed as if it had that height, so its top edge never moves. Its card is
+/// zoomed by 1.1 (styles.css), so these are 1.1 times the card's own sizes.
 #[cfg(not(target_os = "macos"))]
-const QUICK_ADD_WIDTH: f64 = 600.0;
+const QUICK_ADD_WIDTH: f64 = 660.0;
 #[cfg(not(target_os = "macos"))]
-const QUICK_ADD_START_HEIGHT: f64 = 190.0;
+const QUICK_ADD_START_HEIGHT: f64 = 210.0;
 const QUICK_ADD_MIN_HEIGHT: f64 = 96.0;
-const QUICK_ADD_MAX_HEIGHT: f64 = 520.0;
+const QUICK_ADD_MAX_HEIGHT: f64 = 572.0;
 /// The counter box fits itself the same way, up to this height.
 const COUNTER_BOX_MAX_HEIGHT: f64 = 440.0;
 /// The quick add box asks the main window to search, and to add a picked game.

@@ -87,7 +87,6 @@ export type QuickAddLabel =
   | "Shelves that fill themselves from filters aren't listed."
   | "search, then add"
   | "pick"
-  | "status and shelf"
   | "close"
   | (typeof GAME_STATUSES)[GameStatus];
 
@@ -138,7 +137,6 @@ function quickAddLabels(): Record<QuickAddLabel, string> {
     ),
     "search, then add": t("search, then add"),
     pick: t("pick"),
-    "status and shelf": t("status and shelf"),
     close: t("close"),
     ...Object.fromEntries(
       (Object.keys(GAME_STATUSES) as GameStatus[]).map((status) => [
