@@ -608,6 +608,26 @@ export interface GameSortFactsResponse {
   facts: GameSortFacts[];
 }
 
+// Memory lane (desktop docs/nostalgia-discover-plan.md).
+/** A game to ask about. `releaseYear` is the year on the asked platform. */
+export interface DiscoverGame extends Game {
+  /** Up to 6 in-game stills as 1080p image URLs, to jog the memory. */
+  screenshotUrls?: string[];
+  /** Up to 3 videos (trailers) as YouTube ids. */
+  videos?: { name: string; youtubeId: string }[];
+}
+
+/** GET /api/discover/platform. */
+export interface DiscoverGamesResponse {
+  games: DiscoverGame[];
+  /** Ask again with this offset for the next page. null: no more. */
+  nextOffset: number | null;
+}
+
+/** Best known games first, or in an order the seed decides. */
+export type DiscoverOrder = "known" | "random";
+// End of Memory lane.
+
 /* Artwork picker ─────────────────────────────────────────────────────────────
    The desktop lets people pick a cover or banner from SteamGridDB for any
    game, including tools IGDB does not know. The API key never leaves the
@@ -797,6 +817,8 @@ export type DesktopViewId =
   | "history"
   | "achievements"
   | "software"
+  /** Memory lane: find games played long ago (docs/nostalgia-discover-plan.md). */
+  | "memoryLane"
   | "settings"
   | "dev";
 

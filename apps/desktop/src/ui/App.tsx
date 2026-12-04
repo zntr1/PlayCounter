@@ -15,6 +15,7 @@ import {
   Download,
   EyeOff,
   Gamepad2,
+  Hourglass,
   Info,
   Image as ImageIcon,
   ListChecks,
@@ -117,6 +118,8 @@ import { EmulatorView } from "./views/EmulatorsView";
 import { DiscoveredView } from "./views/DiscoveredView";
 import { SettingsView } from "./views/SettingsView";
 import { SoftwareView } from "./views/SoftwareView";
+import { MemoryLaneView } from "./views/MemoryLaneView";
+import { useFocusMode } from "./focusMode";
 import { HelpButton, TourOverlay, WelcomePrompt } from "./tour/TourUI";
 import {
   emulatorTourDemoActive,
@@ -284,6 +287,12 @@ function views(): Record<ViewId, ViewMeta> {
       icon: AppWindow,
       component: <SoftwareView />,
     },
+    memoryLane: {
+      label: t("Memory lane"),
+      subtitle: t("Find the games you played years ago"),
+      icon: Hourglass,
+      component: <MemoryLaneView />,
+    },
     games: {
       label: t("My Games"),
       subtitle: t("Every game PlayCounter has tracked for you"),
@@ -414,7 +423,7 @@ function sidebarSections(): Array<{
     {
       id: "discover",
       label: t("Discover"),
-      items: ["achievements", "history", "software"],
+      items: ["achievements", "history", "software", "memoryLane"],
     },
     {
       id: "system",
@@ -627,9 +636,13 @@ export function App() {
     emulatorTourDemo && item === TOUR_DEMO_EMULATOR.emulatorId
       ? 1
       : emulatorReviewCount(item);
-  const sidebarCollapsed = useAppStore(
+  const savedSidebarCollapsed = useAppStore(
     (state) => state.settings.sidebarCollapsed === true,
   );
+  // Focus mode (ui/focusMode.ts) shows the rail without changing the setting.
+  const focusMode = useFocusMode((state) => state.active);
+  const focusRail = useFocusMode((state) => state.active && !state.sidebarOpen);
+  const sidebarCollapsed = savedSidebarCollapsed || focusRail;
   // Banner artwork continues behind the title bar at either banner size.
   // Two independent zooms: navigation chrome and the content area. CSS zoom
   // keeps pointer coordinates consistent; portals to <body> stay at 100%.
@@ -639,7 +652,17 @@ export function App() {
   const menuScale = useAppStore((state) =>
     normalizeInterfaceScale(state.settings.menuScale, DEFAULT_MENU_SCALE),
   );
-  const setSidebarCollapsed = useAppStore((state) => state.setSidebarCollapsed);
+  const setSavedSidebarCollapsed = useAppStore(
+    (state) => state.setSidebarCollapsed,
+  );
+  // In focus mode opening and folding the sidebar lasts until focus mode
+  // ends; the saved setting stays as the player left it.
+  const setSidebarCollapsed = (collapsed: boolean) => {
+    if (useFocusMode.getState().active) {
+      useFocusMode.setState({ sidebarOpen: !collapsed });
+      if (!collapsed) setSavedSidebarCollapsed(false);
+    } else setSavedSidebarCollapsed(collapsed);
+  };
   const sourcesCollapsed = useAppStore(
     (state) => state.settings.sidebarSourcesCollapsed === true,
   );
@@ -884,7 +907,12 @@ export function App() {
       } else if (!event.shiftKey && key === "b") {
         event.preventDefault();
         const { settings, setSidebarCollapsed } = useAppStore.getState();
-        setSidebarCollapsed(settings.sidebarCollapsed !== true);
+        const focus = useFocusMode.getState();
+        if (focus.active) {
+          const open = focus.sidebarOpen && settings.sidebarCollapsed !== true;
+          useFocusMode.setState({ sidebarOpen: !open });
+          if (!open) setSidebarCollapsed(false);
+        } else setSidebarCollapsed(settings.sidebarCollapsed !== true);
       }
     }
 
@@ -1458,14 +1486,19 @@ export function App() {
             {/* Pages remount in a new language: their texts are read while rendering. */}
             <Fragment key={language ?? "system"}>
               <PageErrorBoundary view={activeView}>
-                {activeView !== "games" && showViewBanner && !parkedInTray ? (
+                {activeView !== "games" &&
+                showViewBanner &&
+                !parkedInTray &&
+                !focusMode ? (
                   <ViewBanner
                     view={activeView}
                     onArtworkChange={setViewBannerArt}
                   />
                 ) : null}
                 {/* The Profile's stage carries the player's name instead. */}
-                {activeView !== "games" && activeView !== "profile" ? (
+                {activeView !== "games" &&
+                activeView !== "profile" &&
+                !focusMode ? (
                   <ViewHeading
                     label={activeViewLabel}
                     subtitle={activeViewSubtitle}
