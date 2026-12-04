@@ -615,6 +615,9 @@ export type AppState = {
   toolUsage: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
+  /** IGDB ids of the games answered "Not played" in Memory lane, on this PC
+   *  only (docs/nostalgia-discover-plan.md). */
+  memoryLaneNotPlayed: number[];
   tourProgress: TourProgress;
   /** What the player picked for their profile; see account/profile.ts. */
   playerProfile: PlayerProfile;
@@ -841,6 +844,7 @@ export type AppState = {
     enabled: boolean,
   ) => void;
   recordAutomaticDetection: (keys: string[]) => boolean;
+  setMemoryLaneNotPlayed: (igdbId: number, notPlayed: boolean) => void;
   carryAutoDetectedGameKey: (from: string, to: string) => void;
   setEmulatorIgnoredSetting: (emulatorId: string, ignored: boolean) => void;
   setLoginWarning: (service: KeptLoginService, enabled: boolean) => void;
@@ -1124,6 +1128,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toolUsage: {},
   collapsedSections: [],
   autoDetectedGameKeys: [],
+  memoryLaneNotPlayed: [],
   tourProgress: defaultTourProgress(),
   playerProfile: {},
   lastSeenReleaseNotesVersion: null,
@@ -2374,6 +2379,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (changed) persistSoon();
     return isFirst;
   },
+  setMemoryLaneNotPlayed: (igdbId, notPlayed) =>
+    set((state) => {
+      const known = state.memoryLaneNotPlayed.includes(igdbId);
+      if (known === notPlayed) return {};
+      return {
+        memoryLaneNotPlayed: notPlayed
+          ? [...state.memoryLaneNotPlayed, igdbId]
+          : state.memoryLaneNotPlayed.filter((id) => id !== igdbId),
+      };
+    }),
   carryAutoDetectedGameKey: (from, to) => {
     let changed = false;
     set((state) => {

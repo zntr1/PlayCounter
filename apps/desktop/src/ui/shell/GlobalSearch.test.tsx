@@ -55,6 +55,7 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   history: "page",
   achievements: "title bar",
   software: "title bar",
+  memoryLane: "title bar",
   settings: "title bar",
   dev: "title bar",
 };

@@ -399,6 +399,11 @@ fn open_external_url(url: String) -> Result<(), String> {
         // the fixed URLs above these are built at runtime, so they are
         // validated rather than compared.
         _ if is_allowed_igdb_url(trimmed) || is_allowed_hltb_url(trimmed) => trimmed,
+        // Memory lane: a platform photo's page on Wikimedia Commons ("Photo
+        // credits") and a game's trailer on YouTube.
+        _ if is_allowed_commons_file_url(trimmed) || is_allowed_youtube_video_url(trimmed) => {
+            trimmed
+        }
         _ => return Err("Unsupported external URL.".to_string()),
     };
 
@@ -415,6 +420,16 @@ fn is_allowed_igdb_url(url: &str) -> bool {
 /// search.
 fn is_allowed_hltb_url(url: &str) -> bool {
     is_safe_url_under(url, "https://howlongtobeat.com/")
+}
+
+/// True only for a file page on Wikimedia Commons.
+fn is_allowed_commons_file_url(url: &str) -> bool {
+    is_safe_url_under(url, "https://commons.wikimedia.org/wiki/File:")
+}
+
+/// True only for a video page on YouTube.
+fn is_allowed_youtube_video_url(url: &str) -> bool {
+    is_safe_url_under(url, "https://www.youtube.com/watch?v=")
 }
 
 /// The prefix check settles the host on its own: a URL's authority ends at the
@@ -1126,7 +1141,41 @@ mod banner_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_allowed_hltb_url, is_allowed_igdb_url};
+    use super::{
+        is_allowed_commons_file_url, is_allowed_hltb_url, is_allowed_igdb_url,
+        is_allowed_youtube_video_url,
+    };
+
+    #[test]
+    fn accepts_a_commons_file_page_and_a_youtube_video() {
+        assert!(is_allowed_commons_file_url(
+            "https://commons.wikimedia.org/wiki/File:Xbox_Series_S_with_controller_(transparent_background).png"
+        ));
+        assert!(is_allowed_youtube_video_url(
+            "https://www.youtube.com/watch?v=mC_u9ZwlIUc"
+        ));
+    }
+
+    #[test]
+    fn rejects_other_commons_and_youtube_pages() {
+        for url in [
+            "https://commons.wikimedia.org/wiki/Main_Page",
+            "http://commons.wikimedia.org/wiki/File:a.png",
+            "https://commons.wikimedia.org.evil.test/wiki/File:a.png",
+            "https://commons.wikimedia.org/wiki/File:a b.png",
+        ] {
+            assert!(!is_allowed_commons_file_url(url), "should reject {url}");
+        }
+        for url in [
+            "https://www.youtube.com/@channel",
+            "https://www.youtube.com.evil.test/watch?v=x",
+            "https://youtube.com/watch?v=x",
+            "https://www.youtube.com/watch?v=a
+b",
+        ] {
+            assert!(!is_allowed_youtube_video_url(url), "should reject {url}");
+        }
+    }
 
     #[test]
     fn accepts_howlongtobeat_game_and_search_urls() {

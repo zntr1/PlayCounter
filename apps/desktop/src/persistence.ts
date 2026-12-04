@@ -101,6 +101,7 @@ type PersistableAppState = {
   toolUsage?: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
+  memoryLaneNotPlayed?: number[];
   tourProgress?: TourProgress;
   playerProfile?: PlayerProfile;
   lastSeenReleaseNotesVersion: string | null;
@@ -163,6 +164,7 @@ export type PersistedPayload = {
   toolUsage?: ToolUsage;
   collapsedSections?: string[];
   autoDetectedGameKeys?: string[];
+  memoryLaneNotPlayed?: number[];
   tours?: TourProgress;
   /** Absent while the player picked nothing. */
   profile?: PlayerProfile;
@@ -290,6 +292,9 @@ function buildPersistedPayload(
         : undefined,
     collapsedSections: state.collapsedSections,
     autoDetectedGameKeys: [...new Set(state.autoDetectedGameKeys)],
+    memoryLaneNotPlayed: state.memoryLaneNotPlayed?.length
+      ? [...new Set(state.memoryLaneNotPlayed)]
+      : undefined,
     tours: state.tourProgress ?? defaultTourProgress(),
     profile:
       state.playerProfile && Object.keys(state.playerProfile).length > 0

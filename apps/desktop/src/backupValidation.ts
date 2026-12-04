@@ -623,6 +623,7 @@ const validateBackupShape: Validator = object(
     ),
     collapsedSections: array(string),
     autoDetectedGameKeys: array(nonempty),
+    memoryLaneNotPlayed: array(positiveId),
     rejectedGameFiles: array(
       object(
         {

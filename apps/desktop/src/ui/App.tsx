@@ -15,6 +15,7 @@ import {
   Download,
   EyeOff,
   Gamepad2,
+  Hourglass,
   Info,
   Image as ImageIcon,
   ListChecks,
@@ -117,6 +118,7 @@ import { EmulatorView } from "./views/EmulatorsView";
 import { DiscoveredView } from "./views/DiscoveredView";
 import { SettingsView } from "./views/SettingsView";
 import { SoftwareView } from "./views/SoftwareView";
+import { MemoryLaneView } from "./views/MemoryLaneView";
 import { HelpButton, TourOverlay, WelcomePrompt } from "./tour/TourUI";
 import {
   emulatorTourDemoActive,
@@ -284,6 +286,12 @@ function views(): Record<ViewId, ViewMeta> {
       icon: AppWindow,
       component: <SoftwareView />,
     },
+    memoryLane: {
+      label: t("Memory lane"),
+      subtitle: t("Find the games you played years ago"),
+      icon: Hourglass,
+      component: <MemoryLaneView />,
+    },
     games: {
       label: t("My Games"),
       subtitle: t("Every game PlayCounter has tracked for you"),
@@ -414,7 +422,7 @@ function sidebarSections(): Array<{
     {
       id: "discover",
       label: t("Discover"),
-      items: ["achievements", "history", "software"],
+      items: ["achievements", "history", "software", "memoryLane"],
     },
     {
       id: "system",

@@ -421,6 +421,7 @@ type PersistedState = {
   profile?: unknown;
   lastSeenReleaseNotesVersion?: unknown;
   autoDetectedGameKeys?: string[];
+  memoryLaneNotPlayed?: unknown;
   suppressStartupNotificationsOnce?: boolean;
   suppressContributionNotificationsOnce?: boolean;
   languageNoticeSeen?: boolean;
@@ -1724,6 +1725,15 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     toolUsage: sanitizeToolUsage(persisted.toolUsage),
     collapsedSections: normalizeCollapsedSections(persisted.collapsedSections),
     autoDetectedGameKeys,
+    memoryLaneNotPlayed: Array.isArray(persisted.memoryLaneNotPlayed)
+      ? [
+          ...new Set(
+            persisted.memoryLaneNotPlayed.filter(
+              (id): id is number => Number.isInteger(id) && id > 0,
+            ),
+          ),
+        ]
+      : [],
     tourProgress: normalizeTourProgress(
       persisted.tours,
       tours().map((tour) => tour.id),
@@ -9712,6 +9722,7 @@ export function clearLocalLibrary() {
     customCoverArt: {},
     toolUsage: {},
     autoDetectedGameKeys: [],
+    memoryLaneNotPlayed: [],
     libraryImports: new Map(),
     playcounterLibrary: new Map(),
     libraryInstalls: new Map(),
