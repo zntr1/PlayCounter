@@ -26,8 +26,9 @@ Shown 400 px wide or smaller.
 | megadrive.webp | [Sega-Mega-Drive-EU-Mk1-wController-FL.png](https://commons.wikimedia.org/wiki/File:Sega-Mega-Drive-EU-Mk1-wController-FL.png) | Evan-Amos | Public domain |
 | saturn.webp | [Sega-Saturn-Console-Set-Mk2.png](https://commons.wikimedia.org/wiki/File:Sega-Saturn-Console-Set-Mk2.png) | Evan-Amos | CC BY-SA 3.0 |
 | dreamcast.webp | [Sega-Dreamcast-Console-FL.png](https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-Console-FL.png) | Evan-Amos, modified by Gunnar.offel | Public domain |
-| pc.webp | [DellXPSGen4.png](https://commons.wikimedia.org/wiki/File:DellXPSGen4.png) | NerdBoy1392 | Public domain |
 | xseries.webp | [Xbox Series S with controller (transparent background).png](https://commons.wikimedia.org/wiki/File:Xbox_Series_S_with_controller_(transparent_background).png) | AsmodeanUnderscore | CC BY 4.0 |
 
 nes.png and 3ds.png: white background made transparent here (flood fill from the edges).
 CC BY / CC BY-SA files need the author and license named where they are shown (an About or credits line in the app).
+
+pc.webp is not from Wikimedia Commons: a generated picture made for PlayCounter (2026-12-04), black background cut out here. No author to name.

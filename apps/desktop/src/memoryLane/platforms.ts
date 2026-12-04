@@ -390,11 +390,6 @@ export const PLATFORM_PHOTO_CREDITS: Record<
     license: "Public domain",
     url: "https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-Console-FL.png",
   },
-  pc: {
-    author: "NerdBoy1392",
-    license: "Public domain",
-    url: "https://commons.wikimedia.org/wiki/File:DellXPSGen4.png",
-  },
   xseries: {
     author: "AsmodeanUnderscore",
     license: "CC BY 4.0",
