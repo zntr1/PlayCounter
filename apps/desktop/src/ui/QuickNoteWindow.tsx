@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { QuickNoteLabel, QuickNotePayload } from "../quickNote";
+import { HIDDEN_DIGITS } from "../playtimeVisibility";
 
 const NOTE_LIMIT = 1000;
 
@@ -97,7 +98,9 @@ export function QuickNoteWindow({
                 />
                 {label(pausedAtMs === null ? "Playing now" : "Paused")}
                 <strong className="font-mono tabular-nums text-text">
-                  {elapsed(Date.parse(payload.startedAt), pausedAtMs ?? now)}
+                  {payload.hideTime
+                    ? `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`
+                    : elapsed(Date.parse(payload.startedAt), pausedAtMs ?? now)}
                 </strong>
               </span>
             ) : (

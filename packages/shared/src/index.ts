@@ -863,6 +863,8 @@ export interface Settings {
   /** Absent = "auto". */
   clockFormat?: ClockFormat;
   showDurationDays: boolean;
+  /** Playtimes show dots instead of digits. Absent = shown. */
+  hidePlaytime?: boolean;
   /** My Games card density. Absent on older persisted settings. */
   libraryCardSize?: "grid" | "large" | "covers" | "list";
   /** Custom grid columns. Null or absent uses the selected view's responsive default. */

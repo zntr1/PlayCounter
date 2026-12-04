@@ -283,6 +283,30 @@ export function ShowDaysRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
+export function HidePlaytimeRow({ level, disabled }: SettingsRowProps) {
+  const checked = useAppStore((state) => state.settings.hidePlaytime === true);
+  const setHidePlaytime = useAppStore((state) => state.setHidePlaytime);
+  return (
+    <SettingsRow
+      id="hidePlaytime"
+      level={level}
+      disabled={disabled}
+      title={t("Hide playtime")}
+      description={t(
+        "Shows dots instead of your playtime. PlayCounter keeps counting.",
+      )}
+      control={
+        <Switch
+          aria-label={t("Hide playtime")}
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => setHidePlaytime(event.target.checked)}
+        />
+      }
+    />
+  );
+}
+
 /* ── Appearance ──────────────────────────────────────────── */
 
 export function ThemeRow({ level, disabled }: SettingsRowProps) {

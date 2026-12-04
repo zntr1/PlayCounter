@@ -467,6 +467,9 @@ export function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const activeView = useAppStore((state) => state.activeView);
   const language = useAppStore((state) => state.settings.language);
+  const hidePlaytime = useAppStore(
+    (state) => state.settings.hidePlaytime === true,
+  );
   const parkedInTray = useParkedInTray();
   const dragRegion = useWindowDragRegion();
   // My Games and Now Playing carry their own hero; My History too, built
@@ -1483,8 +1486,9 @@ export function App() {
                 <div className="view-backdrop-shade absolute inset-0" />
               </div>
             ) : null}
-            {/* Pages remount in a new language: their texts are read while rendering. */}
-            <Fragment key={language ?? "system"}>
+            {/* Pages remount in a new language or when playtime is hidden or
+                shown: their texts are read while rendering. */}
+            <Fragment key={`${language ?? "system"}:${hidePlaytime}`}>
               <PageErrorBoundary view={activeView}>
                 {activeView !== "games" &&
                 showViewBanner &&

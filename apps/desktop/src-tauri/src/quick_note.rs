@@ -161,6 +161,9 @@ pub struct QuickNotePayload {
     started_at: Option<String>,
     /// Finished sessions show their length instead.
     duration: Option<String>,
+    /// "Hide playtime": the running clock shows dots.
+    #[serde(default)]
+    hide_time: bool,
     /// Texts in the main window's language, by English key.
     labels: HashMap<String, String>,
     #[serde(default)]
@@ -1129,6 +1132,7 @@ mod tests {
             theme: "dark".to_string(),
             accent_color: None,
             reduced_motion: false,
+            hide_time: false,
             quick_add: false,
             add_as: None,
             counter_box: None,

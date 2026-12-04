@@ -18,6 +18,7 @@ import type {
   ClockFormat,
 } from "@playcounter/shared";
 import { create } from "zustand";
+import { setPlaytimeHidden } from "./playtimeVisibility";
 import {
   gameSecondsKey,
   gameSecondsRefFromKey,
@@ -772,6 +773,7 @@ export type AppState = {
   setFormatRegion: (region: string | null) => void;
   setClockFormat: (clock: ClockFormat) => void;
   setShowDurationDays: (enabled: boolean) => void;
+  setHidePlaytime: (enabled: boolean) => void;
   setMyGamesCardSize: (size: MyGamesCardSize) => void;
   setMyGamesGridColumns: (columns: number) => void;
   setMyGamesSortKey: (key: MyGamesSortKey) => void;
@@ -886,6 +888,7 @@ const defaultSettings: Settings = {
   formatRegion: null,
   clockFormat: "auto",
   showDurationDays: false,
+  hidePlaytime: false,
   libraryCardSize: "grid",
   libraryGridColumns: null,
   librarySortKey: "recent",
@@ -2049,6 +2052,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
     persistSoon();
   },
+  setHidePlaytime: (enabled) => {
+    set((state) => ({
+      settings: { ...state.settings, hidePlaytime: enabled },
+    }));
+    persistSoon();
+  },
   setMyGamesCardSize: (libraryCardSize) => {
     set((state) => ({
       settings: {
@@ -2492,6 +2501,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     persistSoon();
   },
 }));
+
+// The formatters read "Hide playtime" outside React: keep it in step with the
+// settings, whichever way they change (toggle, load, reset, account sync).
+setPlaytimeHidden(useAppStore.getState().settings.hidePlaytime === true);
+useAppStore.subscribe((state) =>
+  setPlaytimeHidden(state.settings.hidePlaytime === true),
+);
 
 export function gameMetadataKey(game: Pick<GameMetadata, "id" | "source">) {
   return `${game.source}:${game.id}`;

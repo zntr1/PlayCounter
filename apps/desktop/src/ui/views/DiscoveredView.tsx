@@ -112,6 +112,7 @@ import {
 import { notifyFolderIgnored } from "./folderIgnoredToast";
 import { appLocale, getT } from "../../i18n";
 import { nativeText } from "../../nativeText";
+import { HIDDEN_DIGITS, playtimeHidden } from "../../playtimeVisibility";
 
 const t = getT("discovered");
 
@@ -2449,6 +2450,11 @@ export function CommunitySuggestionForm({
 }
 
 function formatTrackedTime(seconds: number) {
+  if (playtimeHidden())
+    return t("{{hours}}h {{minutes}}m", {
+      hours: HIDDEN_DIGITS,
+      minutes: HIDDEN_DIGITS,
+    });
   const totalMinutes = Math.floor(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;

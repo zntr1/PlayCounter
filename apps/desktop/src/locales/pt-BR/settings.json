@@ -62,6 +62,8 @@
   "Launch on startup": "Iniciar com o sistema",
   "Shows long playtimes as days and hours instead of total hours.": "Mostra tempos de jogo longos em dias e horas em vez do total de horas.",
   "Show days in playtime": "Mostrar dias no tempo de jogo",
+  "Hide playtime": "Ocultar o tempo de jogo",
+  "Shows dots instead of your playtime. PlayCounter keeps counting.": "Mostra pontos no lugar do seu tempo de jogo. O PlayCounter continua contando.",
   "The page PlayCounter shows when it opens.": "A página que o PlayCounter mostra ao abrir.",
   "Start page": "Página inicial",
   "Personalize PlayCounter's theme, colors, and interface size.": "Personalize o tema, as cores e o tamanho da interface do PlayCounter.",
