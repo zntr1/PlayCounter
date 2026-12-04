@@ -191,7 +191,7 @@ function PlatformScreen({
                     "--maker": MAKER_COLORS[platform.maker],
                   } as CSSProperties
                 }
-                className="flex flex-col gap-0.5 rounded-2xl border border-border/80 bg-surface px-3.5 pb-3 pt-3.5 text-left transition-colors [background-image:radial-gradient(120%_90%_at_50%_0%,rgb(var(--maker)/0.16),transparent_62%)] hover:border-[rgb(var(--maker)/0.75)] hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="flex flex-col gap-0.5 rounded-2xl border border-border/80 bg-surface px-3.5 pb-3 pt-3.5 text-left transition-colors hover:border-[rgb(var(--maker)/0.75)] hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <span className="mb-2 grid h-[132px] place-items-center">
                   <img
@@ -319,7 +319,7 @@ function PickScreen({
       className="mx-auto max-w-[820px]"
       style={{ "--maker": MAKER_COLORS[platform.maker] } as CSSProperties}
     >
-      <div className="flex items-center gap-5 rounded-2xl border border-[rgb(var(--maker)/0.5)] bg-surface py-3 pl-3 pr-4 [background-image:radial-gradient(90%_140%_at_0%_50%,rgb(var(--maker)/0.2),transparent_60%)]">
+      <div className="flex items-center gap-5 rounded-2xl border border-[rgb(var(--maker)/0.5)] bg-surface py-3 pl-3 pr-4">
         <img
           src={platformImage(platform)}
           alt=""
