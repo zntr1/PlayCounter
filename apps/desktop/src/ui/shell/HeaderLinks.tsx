@@ -10,7 +10,7 @@ const t = getT("shell");
 const WEBSITE_URL = "https://playcounter.app/";
 const DISCORD_URL = "https://discord.gg/t2nG3jaEEY";
 // Not in the Steam build: Steam wants payments to go through Steam.
-const KOFI_URL = "https://ko-fi.com/zntr1";
+const KOFI_URL = "https://ko-fi.com/playcounter";
 
 export function HeaderLinks() {
   const addToast = useAppStore((state) => state.addToast);
