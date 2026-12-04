@@ -54,6 +54,7 @@ import {
   useScreenshotViewer,
 } from "../../screenshots";
 import { useAppStore } from "../../store";
+import { useFocusModeWhileMounted } from "../focusMode";
 import { Button, Modal } from "../primitives";
 
 const t = getT("memoryLane");
@@ -683,6 +684,9 @@ function Round({
   onDone: () => void;
 }) {
   const { deck, status, loadingMore, retry, goTo } = useDeck(source);
+  // The round is a focus mode: the shell folds the sidebar and leaves out
+  // the page heading, so the cover sits in the middle of the window.
+  useFocusModeWhileMounted();
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [checkpoint, setCheckpoint] = useState(false);
   const [trailer, setTrailer] = useState<number | null>(null);
@@ -951,9 +955,9 @@ function Round({
     );
 
   return (
-    // The height of the scroll area minus the page heading above it. Not
-    // vh: the content is zoomed, and Chromium zooms vh with it.
-    <div className="relative flex h-[calc(100%-76px)] flex-col">
+    // The height of the scroll area (focus mode leaves out the page heading).
+    // Not vh: the content is zoomed, and Chromium zooms vh with it.
+    <div className="relative flex h-full flex-col">
       {game && !checkpoint ? (
         // Clipped, so the glow never makes the page scroll.
         <div
@@ -966,7 +970,7 @@ function Round({
           />
         </div>
       ) : null}
-      <div className="relative -mt-2 flex flex-none items-center gap-3.5">
+      <div className="relative flex h-[66px] flex-none items-center gap-3.5">
         <img
           src={platformImage(source.pick.platform)}
           alt=""
@@ -986,6 +990,8 @@ function Round({
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 py-6">
         {stage}
       </div>
+      {/* As high as the platform line, so the round sits in the middle. */}
+      <div aria-hidden className="h-[66px] flex-none" />
       {trailer !== null && game?.videos?.length ? (
         <Trailer
           game={game}
