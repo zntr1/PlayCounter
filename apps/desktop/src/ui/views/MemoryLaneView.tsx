@@ -1,20 +1,18 @@
 import type { DiscoverGame } from "@playcounter/shared";
 import clsx from "clsx";
 import {
-  ArrowRight,
   Check,
   ExternalLink,
   Image as ImageIcon,
-  Link2,
   Loader2,
   Play,
+  Plus,
   Undo2,
   X,
 } from "lucide-react";
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -25,7 +23,6 @@ import {
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { appLocale, getT } from "../../i18n";
-import { ownGamesFromState } from "../../library/ownGames";
 import {
   answerNotPlayed,
   answerPlayed,
@@ -33,7 +30,7 @@ import {
   takeBackNotPlayed,
   takeBackPlayed,
 } from "../../memoryLane/answers";
-import { fetchPlatformPage, fetchRelatedGames } from "../../memoryLane/api";
+import { fetchPlatformPage } from "../../memoryLane/api";
 import {
   checkpointDue,
   fillDeck,
@@ -66,7 +63,7 @@ const t = getT("memoryLane");
    straight into My Games; hours are asked for at the end. */
 
 type Screen = "platforms" | "pick" | "round" | "end";
-type Source = { kind: "platform"; pick: LanePick } | { kind: "library" };
+type Source = { kind: "platform"; pick: LanePick };
 type Found = { game: DiscoverGame; hours: number | null };
 type Answer = { game: DiscoverGame; kind: "played" | "notPlayed" | "skip" };
 
@@ -102,12 +99,7 @@ export function MemoryLaneView() {
   }
 
   if (screen === "platforms" || (screen === "pick" && !pick))
-    return (
-      <PlatformScreen
-        onPick={choosePlatform}
-        onLibrary={() => startRound({ kind: "library" })}
-      />
-    );
+    return <PlatformScreen onPick={choosePlatform} />;
   if (screen === "pick" && pick)
     return (
       <PickScreen
@@ -115,7 +107,6 @@ export function MemoryLaneView() {
         onChange={setPick}
         onBack={() => setScreen("platforms")}
         onStart={() => startRound({ kind: "platform", pick })}
-        onLibrary={() => startRound({ kind: "library" })}
       />
     );
   if (screen === "round" && source)
@@ -169,10 +160,8 @@ function soldText(platform: LanePlatform) {
 
 function PlatformScreen({
   onPick,
-  onLibrary,
 }: {
   onPick: (platform: LanePlatform) => void;
-  onLibrary: () => void;
 }) {
   const [credits, setCredits] = useState(false);
   return (
@@ -229,13 +218,6 @@ function PlatformScreen({
         {t("Photo credits")}
       </button>
       {credits ? <PhotoCredits onClose={() => setCredits(false)} /> : null}
-      <Footer>
-        <span className="min-w-0 text-[13.5px] text-text-muted">
-          {t("Pick a platform, or start from the games in your library.")}
-        </span>
-        <span className="flex-1" />
-        <LibraryButton onClick={onLibrary} />
-      </Footer>
     </div>
   );
 }
@@ -289,56 +271,7 @@ function Footer({ children }: { children: ReactNode }) {
   );
 }
 
-/** The most-played library games, which a library round starts from. */
-function useLibrarySeeds() {
-  return useMemo(() => {
-    const games = ownGamesFromState(useAppStore.getState())
-      .filter((game) => game.igdbId !== undefined)
-      .sort((a, b) => b.totalSeconds - a.totalSeconds);
-    return games.slice(0, 100);
-  }, []);
-}
-
-function LibraryButton({ onClick }: { onClick: () => void }) {
-  const seeds = useLibrarySeeds();
-  if (!seeds.length) return null;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={t(
-        "Other games in your series, and games like the ones you play most",
-      )}
-      className="inline-flex h-11 items-center gap-2.5 rounded-xl px-3.5 pl-2 text-[13px] font-semibold text-text-muted hover:bg-surface-hover hover:text-text"
-    >
-      <span className="flex">
-        {seeds.slice(0, 4).map((game, index) => (
-          <img
-            key={game.igdbId}
-            src={game.coverUrl}
-            alt=""
-            className={clsx(
-              "h-8 w-6 rounded object-cover ring-2 ring-surface",
-              index > 0 && "-ml-2",
-            )}
-          />
-        ))}
-      </span>
-      {t("Start from my library")}
-    </button>
-  );
-}
-
 /* ── Step 2: the years and the choices ────────────────────────────────── */
-
-function pickText(pick: LanePick) {
-  return pick.scope === "upTo"
-    ? t("Out by {{year}}", { year: number(pick.to) })
-    : t("Out {{from}}–{{to}}", {
-        from: number(pick.from),
-        to: number(pick.to),
-      });
-}
 
 function pickSentence(pick: LanePick) {
   const platform = pick.platform.name;
@@ -370,13 +303,11 @@ function PickScreen({
   onChange,
   onBack,
   onStart,
-  onLibrary,
 }: {
   pick: LanePick;
   onChange: (pick: LanePick) => void;
   onBack: () => void;
   onStart: () => void;
-  onLibrary: () => void;
 }) {
   const { platform } = pick;
   const lifetime = laneLifetime(platform, thisYear());
@@ -490,7 +421,6 @@ function PickScreen({
           {pickSentence(pick)}
         </span>
         <span className="flex-1" />
-        <LibraryButton onClick={onLibrary} />
         <Button variant="primary" className="h-11 px-5" onClick={onStart}>
           {t("Start the round")}
         </Button>
@@ -692,16 +622,8 @@ function useDeck(source: Source) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
-  const relatedIds = useLibrarySeeds()
-    .map((game) => game.igdbId!)
-    .slice(0, 100);
   const fetchPage = useCallback(
-    (offset: number) =>
-      source.kind === "platform"
-        ? fetchPlatformPage(endpoint, source.pick, offset)
-        : fetchRelatedGames(endpoint, relatedIds),
-    // The library's games are read once, when the round starts.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    (offset: number) => fetchPlatformPage(endpoint, source.pick, offset),
     [endpoint, source],
   );
   const busy = useRef(false);
@@ -830,7 +752,10 @@ function Round({
       )
         return;
       if (trailer !== null) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      if (
+        ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") ||
+        (event.key === "Backspace" && !checkpoint)
+      ) {
         event.preventDefault();
         undo();
         return;
@@ -860,23 +785,6 @@ function Round({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [answer, undo, checkpoint, onDone, showScreenshots, trailer, game]);
-
-  const title =
-    source.kind === "platform" ? (
-      <>
-        <img
-          src={platformImage(source.pick.platform)}
-          alt=""
-          className="mr-1.5 h-[22px] w-[34px] object-contain"
-        />
-        <b className="mr-1 font-semibold text-text">
-          {source.pick.platform.name}
-        </b>
-        {pickText(source.pick)}
-      </>
-    ) : (
-      <b className="mr-1 font-semibold text-text">{t("From my library")}</b>
-    );
 
   let stage: ReactNode;
   if (
@@ -970,65 +878,60 @@ function Round({
   else
     stage = (
       <>
-        {game.reason ? (
-          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-info-tint px-2.5 text-xs font-semibold text-info">
-            <Link2 size={13} />
-            {game.reason.kind === "series"
-              ? t("Series: {{name}}", { name: game.reason.name })
-              : t("Like {{game}}", { game: game.reason.to })}
-          </span>
-        ) : null}
-        <div className="grid w-full max-w-[760px] grid-cols-[1fr_auto_1fr] items-center gap-7">
-          <div className="justify-self-end">
-            <RoundButton
-              kind="no"
-              label={t("Not played")}
-              keyLabel="←"
-              onClick={() => answer("notPlayed")}
-            />
-          </div>
-          <div className="relative">
+        {/* Takes the height that is left, so the cover shrinks in a low
+            window instead of the page scrolling. */}
+        <div className="min-h-[200px] w-full max-h-[410px] flex-1">
+          <div className="flex h-full items-center justify-center gap-10">
+            <div className="flex flex-1 basis-0 items-center justify-end gap-[22px]">
+              <UndoButton disabled={!answers.length} onClick={undo} />
+              <RoundButton
+                kind="no"
+                label={t("Not played")}
+                keyLabel="←"
+                onClick={() => answer("notPlayed")}
+              />
+            </div>
             <img
               key={game.igdbId}
               src={game.coverUrl}
               alt={game.name}
-              className="h-[342px] w-[256px] animate-fade-in rounded-2xl bg-surface-hover object-cover shadow-[0_24px_60px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)]"
+              className="aspect-[3/4] h-full flex-none animate-fade-in rounded-2xl bg-surface-hover object-cover shadow-[0_24px_60px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)]"
             />
-            <button
-              type="button"
-              onClick={() => answer("skip")}
-              title={t("Not sure: it can come back in a later round")}
-              className="absolute bottom-0 left-1/2 inline-flex h-[34px] -translate-x-1/2 translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-[rgb(20_20_22/0.88)] pl-3.5 pr-2 text-[13px] font-semibold text-text-muted shadow-[0_8px_22px_rgba(0,0,0,0.5)] backdrop-blur hover:border-white/25 hover:text-text"
-            >
-              {t("Skip")} <ArrowRight size={15} />
-              <Kbd>{t("Space")}</Kbd>
-            </button>
-          </div>
-          <div className="justify-self-start">
-            <RoundButton
-              kind="yes"
-              label={t("Played")}
-              keyLabel="→"
-              onClick={() => answer("played")}
-            />
+            <div className="flex flex-1 basis-0 items-center justify-start gap-10">
+              <RoundButton
+                kind="yes"
+                label={t("Played")}
+                keyLabel="→"
+                onClick={() => answer("played")}
+              />
+              <AddedPile
+                found={found}
+                seen={answers.length}
+                onFinish={onDone}
+              />
+            </div>
           </div>
         </div>
-        <div className="mt-4 text-center">
-          <h2 className="text-[21px] font-bold tracking-tight text-white">
+        <div className="mt-1.5 text-center">
+          <h2 className="text-[25px] font-bold tracking-tight text-white">
             {game.name}
           </h2>
           {game.releaseYear ? (
-            <div className="text-[13px] text-text-muted">
-              {source.kind === "platform"
-                ? t("{{year}}, {{platform}}", {
-                    year: number(game.releaseYear),
-                    platform: source.pick.platform.name,
-                  })
-                : number(game.releaseYear)}
+            <div className="text-[14.5px] text-text-muted">
+              {number(game.releaseYear)}
             </div>
           ) : null}
         </div>
-        <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => answer("skip")}
+          title={t("Not sure: it can come back in a later round")}
+          className="inline-flex h-[38px] items-center gap-2 rounded-[11px] border border-border bg-surface/85 px-[18px] text-sm font-semibold text-text-muted hover:bg-surface-hover hover:text-text"
+        >
+          {t("Skip")}
+          <Kbd>{t("Space")}</Kbd>
+        </button>
+        <div className="-mt-1 flex gap-2">
           {game.screenshotUrls?.length ? (
             <MediaButton
               icon={ImageIcon}
@@ -1048,66 +951,40 @@ function Round({
     );
 
   return (
-    <div className="relative flex min-h-[calc(100vh-190px)] flex-col">
+    // The height of the scroll area minus the page heading above it. Not
+    // vh: the content is zoomed, and Chromium zooms vh with it.
+    <div className="relative flex h-[calc(100%-76px)] flex-col">
       {game && !checkpoint ? (
+        // Clipped, so the glow never makes the page scroll.
         <div
           aria-hidden
-          className="pointer-events-none absolute left-1/2 top-[42%] h-[640px] w-[760px] -translate-x-1/2 -translate-y-1/2 bg-cover bg-center opacity-25 blur-[80px] saturate-150 [mask-image:radial-gradient(closest-side,#000_35%,transparent)]"
-          style={{ backgroundImage: `url("${game.coverUrl}")` }}
-        />
-      ) : null}
-      <div className="relative flex items-center gap-2.5">
-        <span className="inline-flex h-[34px] items-center gap-1 rounded-[10px] border border-border bg-surface/85 pl-3 pr-1 text-[13px] text-text-muted">
-          {title}
-          <button
-            type="button"
-            onClick={onChange}
-            className="ml-1 h-[26px] rounded-md px-2.5 text-[12.5px] font-semibold text-accent hover:bg-accent-tint"
-          >
-            {t("Change")}
-          </button>
-        </span>
-        <span className="flex-1" />
-        <span className="mr-1.5 text-[13px] tabular-nums text-text-muted">
-          {t("Seen: {{seen}}. Added: {{added}}.", {
-            seen: number(answers.length),
-            added: number(found.length),
-          })}
-        </span>
-        <Button
-          variant="ghost"
-          icon={Undo2}
-          disabled={!answers.length}
-          onClick={undo}
+          className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          {t("Undo")} <Kbd>{t("Ctrl+Z")}</Kbd>
-        </Button>
-        <Button onClick={onDone}>{t("Done")}</Button>
-      </div>
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-3.5 py-6">
-        {stage}
-      </div>
-      <div className="relative flex min-h-[66px] items-center gap-3 rounded-2xl border border-border/80 bg-surface/85 px-3.5 py-2.5">
-        <span className="whitespace-nowrap text-[12.5px] font-semibold text-text-muted">
-          {t("Added this round")}
-        </span>
-        <div className="flex flex-1 gap-1.5 overflow-hidden">
-          {found.length ? (
-            found.map((entry) => (
-              <img
-                key={entry.game.igdbId}
-                src={entry.game.coverUrl}
-                alt=""
-                title={entry.game.name}
-                className="h-[46px] w-[34px] rounded object-cover shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-              />
-            ))
-          ) : (
-            <span className="text-[12.5px] text-text-faint">
-              {t("Games you mark as played show up here, and in My Games.")}
-            </span>
-          )}
+          <div
+            className="absolute left-1/2 top-[48%] h-[640px] w-[760px] -translate-x-1/2 -translate-y-1/2 bg-cover bg-center opacity-25 blur-[80px] saturate-150 [mask-image:radial-gradient(closest-side,#000_35%,transparent)]"
+            style={{ backgroundImage: `url("${game.coverUrl}")` }}
+          />
         </div>
+      ) : null}
+      <div className="relative -mt-2 flex flex-none items-center gap-3.5">
+        <img
+          src={platformImage(source.pick.platform)}
+          alt=""
+          className="h-[66px] w-[110px] object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)]"
+        />
+        <span className="text-sm text-text-muted">
+          {pickSentence(source.pick)}
+        </span>
+        <button
+          type="button"
+          onClick={onChange}
+          className="text-sm font-semibold text-accent hover:underline"
+        >
+          {t("Change")}
+        </button>
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 py-6">
+        {stage}
       </div>
       {trailer !== null && game?.videos?.length ? (
         <Trailer
@@ -1148,22 +1025,104 @@ function RoundButton({
       className={clsx(
         "relative grid place-items-center rounded-full border shadow-[0_12px_30px_rgba(0,0,0,0.45)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
         kind === "yes"
-          ? "h-[88px] w-[88px] border-transparent bg-accent text-accent-fg hover:bg-accent-hover"
-          : "h-[76px] w-[76px] border-border bg-surface/85 text-danger hover:border-danger-border hover:bg-danger-tint",
+          ? "h-[104px] w-[104px] border-transparent bg-accent text-accent-fg hover:bg-accent-hover"
+          : "h-[90px] w-[90px] border-border bg-surface/85 text-danger hover:border-danger-border hover:bg-danger-tint",
       )}
     >
       {kind === "yes" ? (
-        <Check size={40} strokeWidth={2.8} />
+        <Check size={48} strokeWidth={2.8} />
       ) : (
-        <X size={34} strokeWidth={2.6} />
+        <X size={40} strokeWidth={2.6} />
       )}
-      <span className="absolute -bottom-[26px] left-1/2 -translate-x-1/2 text-text-muted">
+      <span className="absolute -bottom-[28px] left-1/2 -translate-x-1/2 text-text-muted">
         <Kbd>{keyLabel}</Kbd>
       </span>
-      <span className="absolute left-1/2 top-[calc(100%+30px)] -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-text-muted">
+      <span className="absolute left-1/2 top-[calc(100%+34px)] -translate-x-1/2 whitespace-nowrap text-sm font-semibold text-text-muted">
         {label}
       </span>
     </button>
+  );
+}
+
+/** The small circle left of ✗: takes the last answer back. */
+function UndoButton({
+  disabled,
+  onClick,
+}: {
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={t("Undo")}
+      disabled={disabled}
+      onClick={onClick}
+      className="relative grid h-[54px] w-[54px] flex-none place-items-center rounded-full border border-border bg-surface/90 text-text-muted shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:pointer-events-none disabled:opacity-30"
+    >
+      <Undo2 size={22} />
+      <span className="absolute left-1/2 top-[calc(100%+9px)] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-[12.5px] font-semibold">
+        {t("Undo")}
+        <Kbd>⌫</Kbd>
+      </span>
+    </button>
+  );
+}
+
+/** The games marked played this round, as a pile right of ✓, with the way to
+ *  the end of the round under it. The covers sit level with ✓. */
+function AddedPile({
+  found,
+  seen,
+  onFinish,
+}: {
+  found: Found[];
+  seen: number;
+  onFinish: () => void;
+}) {
+  const top = found.slice(-3);
+  const tilt = [
+    "rotate-[7deg] translate-x-2 opacity-60",
+    "-rotate-[7deg] -translate-x-2 opacity-80",
+  ];
+  return (
+    <div className="relative h-[104px] w-[150px] flex-none">
+      <div className="absolute inset-x-0 -top-1 flex flex-col items-center gap-2.5 text-center">
+        <div className="relative h-[112px] w-[84px]">
+          {top.length ? (
+            top.map((entry, index) => (
+              <img
+                key={entry.game.igdbId}
+                src={entry.game.coverUrl}
+                alt=""
+                title={entry.game.name}
+                className={clsx(
+                  "absolute inset-0 h-full w-full rounded-lg object-cover shadow-[0_8px_20px_rgba(0,0,0,0.5)]",
+                  index === top.length - 1
+                    ? "animate-fade-in"
+                    : tilt[index + 3 - top.length],
+                )}
+              />
+            ))
+          ) : (
+            <div className="grid h-full w-full place-items-center rounded-lg border-[1.5px] border-dashed border-border text-text-faint">
+              <Plus size={18} />
+            </div>
+          )}
+        </div>
+        <div className="text-[13px] leading-snug text-text-muted">
+          <b className="block font-semibold text-text">
+            {found.length
+              ? t("{{count, number}} added to My Games", {
+                  count: found.length,
+                })
+              : t("Nothing added yet")}
+          </b>
+          {t("{{count, number}} seen", { count: seen })}
+        </div>
+        <Button onClick={onFinish}>{t("Finish round")}</Button>
+      </div>
+    </div>
   );
 }
 
@@ -1182,9 +1141,9 @@ function MediaButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-[30px] items-center gap-1.5 rounded-[9px] border border-border bg-surface/80 px-3 text-[12.5px] font-semibold text-text-muted hover:bg-surface-hover hover:text-text"
+      className="inline-flex h-8 items-center gap-1.5 rounded-[9px] px-2.5 text-[13px] font-semibold text-text-faint hover:bg-surface-hover hover:text-text"
     >
-      <Icon size={14} />
+      <Icon size={15} />
       {children}
       <Kbd>{keyLabel}</Kbd>
     </button>
@@ -1366,11 +1325,9 @@ function RoundEnd({
         <Button onClick={onAnotherPlatform}>{t("Another platform")}</Button>
         {source ? (
           <Button variant="ghost" onClick={onKeepGoing}>
-            {source.kind === "platform"
-              ? t("Keep going with {{platform}}", {
-                  platform: source.pick.platform.name,
-                })
-              : t("Keep going")}
+            {t("Keep going with {{platform}}", {
+              platform: source.pick.platform.name,
+            })}
           </Button>
         ) : null}
       </div>

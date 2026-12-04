@@ -21,7 +21,6 @@ function parseGames(value: unknown): DiscoverGamesResponse {
     try {
       const game: DiscoverGame = parseLibraryGameMetadata(entry);
       const extra = entry as Record<string, unknown>;
-      if (isReason(extra.reason)) game.reason = extra.reason;
       const shots = Array.isArray(extra.screenshotUrls)
         ? extra.screenshotUrls.filter(
             (url): url is string =>
@@ -54,15 +53,6 @@ function parseGames(value: unknown): DiscoverGamesResponse {
   return { games, nextOffset };
 }
 
-function isReason(value: unknown): value is DiscoverGame["reason"] {
-  if (typeof value !== "object" || value === null) return false;
-  const reason = value as Record<string, unknown>;
-  return (
-    (reason.kind === "series" && typeof reason.name === "string") ||
-    (reason.kind === "similar" && typeof reason.to === "string")
-  );
-}
-
 async function getGames(url: string, signal?: AbortSignal) {
   const response = await requestLibraryJson<unknown>(url, { signal });
   if (!response.ok)
@@ -77,18 +67,4 @@ export function fetchPlatformPage(
   signal?: AbortSignal,
 ) {
   return getGames(platformPageUrl(apiEndpoint, { ...pick, offset }), signal);
-}
-
-/** Games in the series of the given library games, and games like them. One
- *  answer, no pages. */
-export function fetchRelatedGames(
-  apiEndpoint: string,
-  igdbIds: number[],
-  signal?: AbortSignal,
-) {
-  const ids = igdbIds.slice(0, 100).join(",");
-  return getGames(
-    `${apiEndpoint.replace(/\/+$/, "")}/api/discover/related?igdbIds=${ids}`,
-    signal,
-  );
 }

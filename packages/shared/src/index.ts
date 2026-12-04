@@ -609,22 +609,15 @@ export interface GameSortFactsResponse {
 }
 
 // Memory lane (desktop docs/nostalgia-discover-plan.md).
-/** Why a game is offered: it belongs to a series the player has games of, or
- *  it is similar to one of the player's games. */
-export type DiscoverReason =
-  | { kind: "series"; name: string }
-  | { kind: "similar"; to: string };
-
 /** A game to ask about. `releaseYear` is the year on the asked platform. */
 export interface DiscoverGame extends Game {
-  reason?: DiscoverReason;
   /** Up to 6 in-game stills as 1080p image URLs, to jog the memory. */
   screenshotUrls?: string[];
   /** Up to 3 videos (trailers) as YouTube ids. */
   videos?: { name: string; youtubeId: string }[];
 }
 
-/** GET /api/discover/platform and /api/discover/related. */
+/** GET /api/discover/platform. */
 export interface DiscoverGamesResponse {
   games: DiscoverGame[];
   /** Ask again with this offset for the next page. null: no more. */
