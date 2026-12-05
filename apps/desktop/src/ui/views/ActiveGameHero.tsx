@@ -49,6 +49,7 @@ import {
 } from "../../personalLibrary";
 import { getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
+import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
 import { NowPlayingCounters } from "../counters/CounterParts";
 import { openGameCounters } from "../openGameDetails";
 import { NowPlayingScreenshots } from "../SessionScreenshots";
@@ -557,6 +558,7 @@ function igdbFacts(details: GameDetails) {
 }
 
 export function formatClock(seconds: number) {
+  if (sessionTimeHidden()) return `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`;
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;

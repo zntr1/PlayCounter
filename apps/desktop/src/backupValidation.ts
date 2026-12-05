@@ -369,6 +369,7 @@ const settings = object({}, {
   formatRegion: nullable(check(isRegionCode)),
   clockFormat: oneOf("auto", "24h", "12h"),
   showDurationDays: boolean,
+  playtimeShown: oneOf("all", "session", "none"),
   libraryCardSize: oneOf("grid", "large", "covers", "list"),
   libraryGridColumns: nullable(check(isLibraryGridColumns)),
   librarySortKey: oneOf(
@@ -623,6 +624,7 @@ const validateBackupShape: Validator = object(
     ),
     collapsedSections: array(string),
     autoDetectedGameKeys: array(nonempty),
+    memoryLaneNotPlayed: array(positiveId),
     rejectedGameFiles: array(
       object(
         {

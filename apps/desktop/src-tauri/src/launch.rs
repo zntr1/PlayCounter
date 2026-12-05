@@ -148,12 +148,25 @@ pub(crate) fn map_spawn_error(error: io::Error) -> LaunchError {
     LaunchError::new(LaunchErrorKind::SpawnFailed, error.to_string())
 }
 
+/// The game's startup arguments as the player typed them; blank is none.
+fn startup_arguments(args: Option<String>) -> Option<String> {
+    args.map(|args| args.trim().to_owned())
+        .filter(|args| !args.is_empty())
+}
+
 #[cfg(windows)]
-fn launch_blocking(raw: &str) -> Result<(), LaunchError> {
+fn launch_blocking(raw: &str, args: Option<&str>) -> Result<(), LaunchError> {
+    use std::os::windows::process::CommandExt;
+
     let (path, working_directory) = resolve_launch_target(raw)?;
     let mut command = Command::new(&path);
     if let Some(directory) = working_directory {
         command.current_dir(directory);
+    }
+    // Passed on unchanged: each game reads its own command line, quotes
+    // included.
+    if let Some(args) = args {
+        command.raw_arg(args);
     }
     command
         .stdin(Stdio::null())
@@ -187,7 +200,7 @@ fn reveal_blocking(_raw: &str) -> Result<(), LaunchError> {
 }
 
 #[cfg(not(windows))]
-fn launch_blocking(_raw: &str) -> Result<(), LaunchError> {
+fn launch_blocking(_raw: &str, _args: Option<&str>) -> Result<(), LaunchError> {
     Err(LaunchError::new(
         LaunchErrorKind::Unsupported,
         "Starting games from the library is only supported on Windows.",
@@ -195,8 +208,9 @@ fn launch_blocking(_raw: &str) -> Result<(), LaunchError> {
 }
 
 #[tauri::command]
-pub async fn launch_executable(path: String) -> Result<(), LaunchError> {
-    tauri::async_runtime::spawn_blocking(move || launch_blocking(&path))
+pub async fn launch_executable(path: String, args: Option<String>) -> Result<(), LaunchError> {
+    let args = startup_arguments(args);
+    tauri::async_runtime::spawn_blocking(move || launch_blocking(&path, args.as_deref()))
         .await
         .map_err(|error| LaunchError::new(LaunchErrorKind::SpawnFailed, error.to_string()))?
 }
@@ -305,6 +319,16 @@ mod tests {
     }
 
     #[test]
+    fn startup_arguments_go_on_as_typed_and_blank_is_none() {
+        assert_eq!(
+            startup_arguments(Some("  -dx11 -name \"My Save\" ".to_string())).as_deref(),
+            Some("-dx11 -name \"My Save\"")
+        );
+        assert_eq!(startup_arguments(Some("   ".to_string())), None);
+        assert_eq!(startup_arguments(None), None);
+    }
+
+    #[test]
     fn missing_target_is_not_found() {
         assert_eq!(
             resolve_launch_target(r"C:\playcounter-missing\Game.exe")
@@ -345,7 +369,9 @@ mod tests {
     #[test]
     fn non_windows_launch_is_unsupported() {
         assert_eq!(
-            launch_blocking(r"C:\Games\Game.exe").unwrap_err().kind,
+            launch_blocking(r"C:\Games\Game.exe", None)
+                .unwrap_err()
+                .kind,
             LaunchErrorKind::Unsupported
         );
     }

@@ -55,7 +55,6 @@
   "Back": "Atrás",
   "Scroll": "Desplazar",
   "Card size": "Tamaño de las tarjetas",
-  "Fullscreen": "Pantalla completa",
   "Startup setting failed": "No se pudo cambiar la configuración de inicio",
   "Notifications": "Notificaciones",
   "Dismiss notification": "Descartar notificación",
@@ -186,5 +185,10 @@
   "Details": "Detalles",
   "Switch tab": "Cambiar de pestaña",
   "Switch page": "Cambiar de página",
-  "Installing it ends your visit: PlayCounter starts again.": "Instalarla termina tu visita: PlayCounter se reinicia."
+  "Installing it ends your visit: PlayCounter starts again.": "Instalarla termina tu visita: PlayCounter se reinicia.",
+  "Memory lane": "Memory lane",
+  "Find the games you played years ago": "Encuentra los juegos a los que jugabas hace años",
+  "Support PlayCounter on Ko-fi": "Apoya PlayCounter en Ko-fi",
+  "Ko-fi unavailable offline": "Ko-fi no disponible sin conexión",
+  "Console mode": "Modo consola"
 }

@@ -17,8 +17,15 @@ export type StickerId =
 export type Mark =
   | { kind: "pen"; color: MarkColor; points: Point[] }
   | { kind: "arrow" | "circle"; color: MarkColor; from: Point; to: Point }
-  | { kind: "number"; color: MarkColor; value: number; at: Point }
-  | { kind: "sticker"; sticker: StickerId; at: Point };
+  | {
+      kind: "number";
+      color: MarkColor;
+      value: number;
+      at: Point;
+      /** How big, 1 when never scaled (see resized). */
+      size?: number;
+    }
+  | { kind: "sticker"; sticker: StickerId; at: Point; size?: number };
 
 /** Where a sticker or number sits, to grab it: left, top, right, bottom. */
 export type Box = [number, number, number, number];
@@ -88,6 +95,13 @@ export function nextNumber(marks: Mark[]) {
   );
 }
 
+/** A sticker's or number's size after the mouse wheel turned `deltaY` over
+ *  it: up makes it bigger, down smaller, by a sixth per notch (100), smooth
+ *  on a touchpad; from half to three times its first size. */
+export function resized(size: number, deltaY: number) {
+  return Math.min(3, Math.max(0.5, size * Math.exp(-deltaY * 0.0015)));
+}
+
 /** Draws the marks on a canvas `width` × `height` big. Answers where each
  *  sticker and number ended up (null for lines), in picture coordinates. */
 export function drawMarks(
@@ -98,7 +112,14 @@ export function drawMarks(
   label: (sticker: StickerId) => string,
 ): (Box | null)[] {
   return marks.map((mark) =>
-    drawMark(context, width, height, mark, label, width / 1000),
+    drawMark(
+      context,
+      width,
+      height,
+      mark,
+      label,
+      (width / 1000) * ("size" in mark ? (mark.size ?? 1) : 1),
+    ),
   );
 }
 

@@ -825,5 +825,15 @@
   "The other covers step back while you point at one.": "Pozostałe okładki przygasają, gdy najedziesz na jedną z nich.",
   "Space between covers": "Odstęp między okładkami",
   "How much room the covers get around them.": "Ile miejsca mają okładki wokół siebie.",
-  "Details": "Szczegóły"
+  "Details": "Szczegóły",
+  "Start with": "Uruchamiaj przez",
+  "Automatic": "Automatycznie",
+  "Launch file ({{exeName}})": "Plik uruchomieniowy ({{exeName}})",
+  "Startup arguments…": "Argumenty uruchamiania…",
+  "Startup arguments": "Argumenty uruchamiania",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter dodaje je, gdy uruchamia {{name}} z jego pliku.",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "Uruchomiona przez {{launcher}} gra dostaje opcje uruchamiania ustawione w {{launcher}}.",
+  "Arguments": "Argumenty",
+  "Save": "Zapisz",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter przekazuje je, gdy uruchamia {{name}} z jego pliku lub przez Steam."
 }

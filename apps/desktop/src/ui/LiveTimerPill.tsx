@@ -1,6 +1,7 @@
 import { Pause, Play, Skull } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { LiveTimerPayload } from "../liveTimer";
+import { HIDDEN_DIGITS } from "../playtimeVisibility";
 
 /** h:mm:ss, the same digits in every language. */
 export function formatLiveTimer(seconds: number) {
@@ -96,7 +97,11 @@ export function LiveTimerPill({
         ) : (
           <img src="/brand/playcounter-mark-small.svg" alt="" />
         )}
-        <time>{formatLiveTimer((shownMs - payload.countFromMs) / 1000)}</time>
+        <time>
+          {payload.hideTime
+            ? `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`
+            : formatLiveTimer((shownMs - payload.countFromMs) / 1000)}
+        </time>
         {counts.map((count) => (
           <span key={count.id} className="live-timer-count-part">
             <span className="live-timer-divider" aria-hidden="true" />

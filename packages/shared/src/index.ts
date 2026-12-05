@@ -608,6 +608,39 @@ export interface GameSortFactsResponse {
   facts: GameSortFacts[];
 }
 
+// Memory lane (desktop docs/nostalgia-discover-plan.md).
+/** A game to ask about. `releaseYear` is the year on the asked platform. */
+export interface DiscoverGame extends Game {
+  /** Up to 6 in-game stills as 1080p image URLs, to jog the memory. */
+  screenshotUrls?: string[];
+  /** Up to 3 videos (trailers) as YouTube ids. */
+  videos?: { name: string; youtubeId: string }[];
+}
+
+/** GET /api/discover/platform. */
+export interface DiscoverGamesResponse {
+  games: DiscoverGame[];
+  /** Ask again with this offset for the next page. null: no more. */
+  nextOffset: number | null;
+}
+
+/** Best known games first, or in an order the seed decides. */
+export type DiscoverOrder = "known" | "random";
+// End of Memory lane.
+
+/**
+ * A game's transparent title logo from SteamGridDB, for console mode.
+ * `url` is null when SteamGridDB has none or the server does not know the game.
+ */
+export interface GameLogo {
+  igdbId: number;
+  url: string | null;
+}
+
+export interface GameLogosResponse {
+  logos: GameLogo[];
+}
+
 /* Artwork picker ─────────────────────────────────────────────────────────────
    The desktop lets people pick a cover or banner from SteamGridDB for any
    game, including tools IGDB does not know. The API key never leaves the
@@ -797,6 +830,8 @@ export type DesktopViewId =
   | "history"
   | "achievements"
   | "software"
+  /** Memory lane: find games played long ago (docs/nostalgia-discover-plan.md). */
+  | "memoryLane"
   | "settings"
   | "dev";
 
@@ -808,6 +843,8 @@ export type LiveTimerCorner =
 
 /** Times with 24 hours or with AM and PM; "auto" follows the format region. */
 export type ClockFormat = "auto" | "24h" | "12h";
+/** "session": only the running session's clock shows digits. */
+export type PlaytimeShown = "all" | "session" | "none";
 
 export interface Settings {
   /** Global keyboard shortcuts. Null or absent means disabled. */
@@ -841,6 +878,8 @@ export interface Settings {
   /** Absent = "auto". */
   clockFormat?: ClockFormat;
   showDurationDays: boolean;
+  /** Which playtimes show digits; the rest show dots. Absent = "all". */
+  playtimeShown?: PlaytimeShown;
   /** My Games card density. Absent on older persisted settings. */
   libraryCardSize?: "grid" | "large" | "covers" | "list";
   /** Custom grid columns. Null or absent uses the selected view's responsive default. */

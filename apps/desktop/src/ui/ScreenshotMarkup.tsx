@@ -38,6 +38,9 @@ export function markupTexts(): MarkupTexts {
     Save: t("Save"),
     "Save into picture": t("Save into picture"),
     "Discard your marks?": t("Discard your marks?"),
+    "Scroll over a sticker or number to resize it.": t(
+      "Scroll over a sticker or number to resize it.",
+    ),
     "Keep drawing": t("Keep drawing"),
     Discard: t("Discard"),
     "The marks couldn't be saved.": t("The marks couldn't be saved."),

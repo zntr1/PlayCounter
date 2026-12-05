@@ -38,8 +38,10 @@ export type LocalLibraryProvider = {
     accountId: number,
     options?: LibraryScanOptions,
   ): Promise<LibraryScanResult>;
+  /** `args` are the game's startup arguments; only Steam takes them. */
   launch(
     externalId: string,
     mode?: "play" | "store" | "install",
+    args?: string,
   ): Promise<void>;
 };

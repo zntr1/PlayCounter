@@ -115,9 +115,11 @@ pub async fn library_launch_app(
     provider: String,
     external_id: String,
     mode: String,
+    // The game's startup arguments. Only Steam takes them.
+    args: Option<String>,
 ) -> Result<(), LaunchError> {
     tauri::async_runtime::spawn_blocking(move || match provider.as_str() {
-        "steam" => steam::launch_app(&external_id, &mode),
+        "steam" => steam::launch_app(&external_id, &mode, args.as_deref()),
         "xbox" => xbox::launch_app(&external_id, &mode),
         "battlenet" => battlenet::launch_app(&external_id, &mode),
         "epic" => epic::launch_app(&external_id, &mode),

@@ -55,7 +55,6 @@
   "Back": "Назад",
   "Scroll": "Прокрутка",
   "Card size": "Размер карточек",
-  "Fullscreen": "Полноэкранный режим",
   "Startup setting failed": "Не удалось применить настройку автозапуска",
   "Notifications": "Уведомления",
   "Dismiss notification": "Закрыть уведомление",
@@ -186,5 +185,10 @@
   "Details": "Сведения",
   "Switch tab": "Сменить вкладку",
   "Switch page": "Сменить страницу",
-  "Installing it ends your visit: PlayCounter starts again.": "Установка завершит ваш визит: PlayCounter перезапустится."
+  "Installing it ends your visit: PlayCounter starts again.": "Установка завершит ваш визит: PlayCounter перезапустится.",
+  "Memory lane": "Memory lane",
+  "Find the games you played years ago": "Найдите игры, в которые вы играли много лет назад",
+  "Support PlayCounter on Ko-fi": "Поддержать PlayCounter на Ko-fi",
+  "Ko-fi unavailable offline": "Ko-fi недоступен без сети",
+  "Console mode": "Режим консоли"
 }

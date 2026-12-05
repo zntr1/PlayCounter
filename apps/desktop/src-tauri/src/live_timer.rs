@@ -62,6 +62,9 @@ pub struct LiveTimerPayload {
     /// The count to pulse once; a new `seq` pulses again.
     #[serde(default)]
     pulse: Option<LiveTimerPulse>,
+    /// "Hide playtime": the pill shows dots instead of the time.
+    #[serde(default)]
+    hide_time: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -711,6 +714,7 @@ mod tests {
             resume_label: String::new(),
             counts: Vec::new(),
             pulse: None,
+            hide_time: false,
         });
         assert_eq!(payload.corner, "top-left");
         assert_eq!(payload.pause_label.chars().count(), 200);

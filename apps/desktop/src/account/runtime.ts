@@ -26,6 +26,7 @@ import {
   writePersistedRecord,
   type PersistedPayload,
 } from "../persistence";
+import { savePathEnding } from "../savePath";
 import { useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
 import { addLibrary, type AddOptions } from "./addLibrary";
@@ -1137,13 +1138,13 @@ export async function downloadAccountData() {
     if (last) after = last.version;
     if (!page.hasMore || !last) break;
   }
-  const path = await save({
+  const picked = await save({
     defaultPath: `playcounter-account-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: "JSON", extensions: ["json"] }],
   });
-  if (!path) return false;
+  if (!picked) return false;
   await invoke("write_text_file", {
-    path,
+    path: savePathEnding(picked, "json"),
     contents: JSON.stringify(
       {
         format: "playcounter-account",

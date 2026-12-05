@@ -60,6 +60,7 @@ import {
   LaunchOnStartupRow,
   MenuSizeRow,
   ShowDaysRow,
+  PlaytimeShownRow,
   StartPageRow,
   ThemeRow,
 } from "./GeneralRows";
@@ -303,6 +304,20 @@ const GROUPS: SettingsGroupDef[] = [
                 "Shows long playtimes as days and hours instead of total hours.",
               ),
             Row: ShowDaysRow,
+          },
+          {
+            id: "playtimeShown",
+            title: () => t("Playtime"),
+            description: () =>
+              t(
+                "Shows dots instead of your playtime. PlayCounter keeps counting.",
+              ),
+            keywords: () => [
+              t("Show all"),
+              t("Running session only"),
+              t("Hide all"),
+            ],
+            Row: PlaytimeShownRow,
           },
         ],
       },

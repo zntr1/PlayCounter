@@ -283,6 +283,35 @@ export function ShowDaysRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
+export function PlaytimeShownRow({ level, disabled }: SettingsRowProps) {
+  const shown = useAppStore((state) => state.settings.playtimeShown ?? "all");
+  const setPlaytimeShown = useAppStore((state) => state.setPlaytimeShown);
+  return (
+    <SettingsRow
+      id="playtimeShown"
+      level={level}
+      disabled={disabled}
+      title={t("Playtime")}
+      description={t(
+        "Shows dots instead of your playtime. PlayCounter keeps counting.",
+      )}
+      control={
+        <Segmented
+          label={t("Playtime")}
+          value={shown}
+          disabled={disabled}
+          options={[
+            { value: "all", label: t("Show all") },
+            { value: "session", label: t("Running session only") },
+            { value: "none", label: t("Hide all") },
+          ]}
+          onChange={setPlaytimeShown}
+        />
+      }
+    />
+  );
+}
+
 /* ── Appearance ──────────────────────────────────────────── */
 
 export function ThemeRow({ level, disabled }: SettingsRowProps) {

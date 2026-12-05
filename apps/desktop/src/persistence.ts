@@ -65,6 +65,8 @@ type PersistableAppState = {
   exeCache: ReadonlyMap<string, unknown>;
   launchTargets?: ReadonlyMap<string, unknown>;
   manualLaunchTargets?: ReadonlyMap<string, unknown>;
+  launchWayChoices?: ReadonlyMap<string, string>;
+  launchArguments?: ReadonlyMap<string, string>;
   emulatorAutoBinaries?: ReadonlyMap<string, unknown>;
   emulatorManualBinaries?: ReadonlyMap<string, unknown>;
   emulatorAutoLaunchTargets?: ReadonlyMap<string, unknown>;
@@ -101,6 +103,7 @@ type PersistableAppState = {
   toolUsage?: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
+  memoryLaneNotPlayed?: number[];
   tourProgress?: TourProgress;
   playerProfile?: PlayerProfile;
   lastSeenReleaseNotesVersion: string | null;
@@ -125,6 +128,10 @@ export type PersistedPayload = {
   exeCache: unknown[];
   launchTargets?: unknown[];
   manualLaunchTargets?: unknown[];
+  /** Start with, per game: `{ key, way }`. */
+  launchWayChoices?: unknown[];
+  /** Startup arguments, per game: `{ key, args }`. */
+  launchArguments?: unknown[];
   emulatorAutoBinaries?: unknown[];
   emulatorManualBinaries?: unknown[];
   emulatorAutoLaunchTargets?: unknown[];
@@ -163,6 +170,7 @@ export type PersistedPayload = {
   toolUsage?: ToolUsage;
   collapsedSections?: string[];
   autoDetectedGameKeys?: string[];
+  memoryLaneNotPlayed?: number[];
   tours?: TourProgress;
   /** Absent while the player picked nothing. */
   profile?: PlayerProfile;
@@ -220,6 +228,12 @@ function buildPersistedPayload(
     exeCache: [...state.exeCache.values()],
     launchTargets: [...(state.launchTargets?.values() ?? [])],
     manualLaunchTargets: [...(state.manualLaunchTargets?.values() ?? [])],
+    launchWayChoices: [...(state.launchWayChoices?.entries() ?? [])].map(
+      ([key, way]) => ({ key, way }),
+    ),
+    launchArguments: [...(state.launchArguments?.entries() ?? [])].map(
+      ([key, args]) => ({ key, args }),
+    ),
     emulatorAutoBinaries: [...(state.emulatorAutoBinaries?.values() ?? [])],
     emulatorManualBinaries: [...(state.emulatorManualBinaries?.values() ?? [])],
     emulatorAutoLaunchTargets: [
@@ -290,6 +304,9 @@ function buildPersistedPayload(
         : undefined,
     collapsedSections: state.collapsedSections,
     autoDetectedGameKeys: [...new Set(state.autoDetectedGameKeys)],
+    memoryLaneNotPlayed: state.memoryLaneNotPlayed?.length
+      ? [...new Set(state.memoryLaneNotPlayed)]
+      : undefined,
     tours: state.tourProgress ?? defaultTourProgress(),
     profile:
       state.playerProfile && Object.keys(state.playerProfile).length > 0

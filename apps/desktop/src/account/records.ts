@@ -209,6 +209,9 @@ const PC_FIELDS = [
   "emulatorContributionCounts",
   // Which sections are folded: how PlayCounter looks on this PC.
   "collapsedSections",
+  // Memory lane's "Not played" answers: on this PC only (Phil's call,
+  // docs/nostalgia-discover-plan.md).
+  "memoryLaneNotPlayed",
 ];
 
 /**

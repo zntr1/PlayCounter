@@ -1402,6 +1402,27 @@ describe("sharing the player card", () => {
     expect(lastToast()).toMatchObject({ tone: "success", title: "Picture saved" });
   });
 
+  // PlayCounter writes a picture only under a .png name (src-tauri/src/lib.rs,
+  // `png_to_save`); the save window lets a player type any name.
+  it.each([
+    ["C:\\Pictures\\card", "C:\\Pictures\\card.png"],
+    ["C:\\Pictures\\card.jpg", "C:\\Pictures\\card.jpg.png"],
+    ["C:\\Pictures\\CARD.PNG", "C:\\Pictures\\CARD.PNG"],
+  ])("saves a picture named %s as %s", async (typed, written) => {
+    saveDialog.mockResolvedValue(typed);
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
+      path: written,
+      bytes: [137, 80, 78, 71],
+    });
+    expect(lastToast()).toMatchObject({
+      title: "Picture saved",
+      detail: written,
+    });
+  });
+
   it("names the file without the characters Windows does not allow in one", async () => {
     setAccountSession({ ...phil, displayName: 'Phil: "The Best"?' });
     saveDialog.mockResolvedValue(null);

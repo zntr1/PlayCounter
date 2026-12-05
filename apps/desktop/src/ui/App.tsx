@@ -15,6 +15,7 @@ import {
   Download,
   EyeOff,
   Gamepad2,
+  Hourglass,
   Info,
   Image as ImageIcon,
   ListChecks,
@@ -83,6 +84,8 @@ import { HeaderLinks } from "./shell/HeaderLinks";
 import { MyGamesImportMenu } from "./shell/MyGamesImportMenu";
 import { SidebarSources } from "./shell/SidebarSources";
 import { WindowControls } from "./shell/WindowControls";
+import { ConsoleMode } from "./console/ConsoleMode";
+import { useConsoleModeOpen } from "../consoleMode/consoleModeState";
 import { useLibrarySources } from "./librarySources";
 import { ViewBanner } from "./ViewBanner";
 import { ArtImage } from "./ArtImage";
@@ -117,6 +120,8 @@ import { EmulatorView } from "./views/EmulatorsView";
 import { DiscoveredView } from "./views/DiscoveredView";
 import { SettingsView } from "./views/SettingsView";
 import { SoftwareView } from "./views/SoftwareView";
+import { MemoryLaneView } from "./views/MemoryLaneView";
+import { useFocusMode } from "./focusMode";
 import { HelpButton, TourOverlay, WelcomePrompt } from "./tour/TourUI";
 import {
   emulatorTourDemoActive,
@@ -284,6 +289,12 @@ function views(): Record<ViewId, ViewMeta> {
       icon: AppWindow,
       component: <SoftwareView />,
     },
+    memoryLane: {
+      label: t("Memory lane"),
+      subtitle: t("Find the games you played years ago"),
+      icon: Hourglass,
+      component: <MemoryLaneView />,
+    },
     games: {
       label: t("My Games"),
       subtitle: t("Every game PlayCounter has tracked for you"),
@@ -414,7 +425,7 @@ function sidebarSections(): Array<{
     {
       id: "discover",
       label: t("Discover"),
-      items: ["achievements", "history", "software"],
+      items: ["achievements", "history", "software", "memoryLane"],
     },
     {
       id: "system",
@@ -457,7 +468,12 @@ export function App() {
   const [devToolsEnabled, setDevToolsEnabled] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const activeView = useAppStore((state) => state.activeView);
+  // Console mode covers the app; what lies under it takes no focus.
+  const consoleOpen = useConsoleModeOpen();
   const language = useAppStore((state) => state.settings.language);
+  const playtimeShown = useAppStore(
+    (state) => state.settings.playtimeShown ?? "all",
+  );
   const parkedInTray = useParkedInTray();
   const dragRegion = useWindowDragRegion();
   // My Games and Now Playing carry their own hero; My History too, built
@@ -627,9 +643,13 @@ export function App() {
     emulatorTourDemo && item === TOUR_DEMO_EMULATOR.emulatorId
       ? 1
       : emulatorReviewCount(item);
-  const sidebarCollapsed = useAppStore(
+  const savedSidebarCollapsed = useAppStore(
     (state) => state.settings.sidebarCollapsed === true,
   );
+  // Focus mode (ui/focusMode.ts) shows the rail without changing the setting.
+  const focusMode = useFocusMode((state) => state.active);
+  const focusRail = useFocusMode((state) => state.active && !state.sidebarOpen);
+  const sidebarCollapsed = savedSidebarCollapsed || focusRail;
   // Banner artwork continues behind the title bar at either banner size.
   // Two independent zooms: navigation chrome and the content area. CSS zoom
   // keeps pointer coordinates consistent; portals to <body> stay at 100%.
@@ -639,7 +659,17 @@ export function App() {
   const menuScale = useAppStore((state) =>
     normalizeInterfaceScale(state.settings.menuScale, DEFAULT_MENU_SCALE),
   );
-  const setSidebarCollapsed = useAppStore((state) => state.setSidebarCollapsed);
+  const setSavedSidebarCollapsed = useAppStore(
+    (state) => state.setSidebarCollapsed,
+  );
+  // In focus mode opening and folding the sidebar lasts until focus mode
+  // ends; the saved setting stays as the player left it.
+  const setSidebarCollapsed = (collapsed: boolean) => {
+    if (useFocusMode.getState().active) {
+      useFocusMode.setState({ sidebarOpen: !collapsed });
+      if (!collapsed) setSavedSidebarCollapsed(false);
+    } else setSavedSidebarCollapsed(collapsed);
+  };
   const sourcesCollapsed = useAppStore(
     (state) => state.settings.sidebarSourcesCollapsed === true,
   );
@@ -884,7 +914,12 @@ export function App() {
       } else if (!event.shiftKey && key === "b") {
         event.preventDefault();
         const { settings, setSidebarCollapsed } = useAppStore.getState();
-        setSidebarCollapsed(settings.sidebarCollapsed !== true);
+        const focus = useFocusMode.getState();
+        if (focus.active) {
+          const open = focus.sidebarOpen && settings.sidebarCollapsed !== true;
+          useFocusMode.setState({ sidebarOpen: !open });
+          if (!open) setSidebarCollapsed(false);
+        } else setSidebarCollapsed(settings.sidebarCollapsed !== true);
       }
     }
 
@@ -999,6 +1034,7 @@ export function App() {
       }
     >
       <aside
+        inert={consoleOpen || undefined}
         data-tour="sidebar"
         data-collapsed={sidebarCollapsed ? "true" : undefined}
         style={{ zoom: menuScale }}
@@ -1312,6 +1348,7 @@ export function App() {
         </div>
       </aside>
       <section
+        inert={consoleOpen || undefined}
         data-controller-mode={controllerModeActive ? "true" : undefined}
         className="relative flex min-w-0 flex-1 flex-col"
       >
@@ -1372,8 +1409,8 @@ export function App() {
             </div>
             <div className="titlebar-actions flex shrink-0 items-center gap-1.5 pr-3">
               <HelpButton />
-              <NotificationBell />
               <HeaderLinks />
+              <NotificationBell />
               <AccountButton />
             </div>
             <WindowControls />
@@ -1455,17 +1492,23 @@ export function App() {
                 <div className="view-backdrop-shade absolute inset-0" />
               </div>
             ) : null}
-            {/* Pages remount in a new language: their texts are read while rendering. */}
-            <Fragment key={language ?? "system"}>
+            {/* Pages remount in a new language or when Settings › Playtime
+                changes: their texts are read while rendering. */}
+            <Fragment key={`${language ?? "system"}:${playtimeShown}`}>
               <PageErrorBoundary view={activeView}>
-                {activeView !== "games" && showViewBanner && !parkedInTray ? (
+                {activeView !== "games" &&
+                showViewBanner &&
+                !parkedInTray &&
+                !focusMode ? (
                   <ViewBanner
                     view={activeView}
                     onArtworkChange={setViewBannerArt}
                   />
                 ) : null}
                 {/* The Profile's stage carries the player's name instead. */}
-                {activeView !== "games" && activeView !== "profile" ? (
+                {activeView !== "games" &&
+                activeView !== "profile" &&
+                !focusMode ? (
                   <ViewHeading
                     label={activeViewLabel}
                     subtitle={activeViewSubtitle}
@@ -1606,6 +1649,7 @@ export function App() {
           }
         />
       ) : null}
+      {consoleOpen ? <ConsoleMode /> : null}
       <ToastViewport />
       <WelcomePrompt />
       <GameJournalHost />
@@ -1691,7 +1735,7 @@ function ControllerModeFooter() {
           <ControllerHint button="LB" also="RB" label={t("Switch page")} />
         ) : null}
         <ControllerHint button="VIEW" label={t("Card size")} />
-        <ControllerHint button="MENU" label={t("Fullscreen")} />
+        <ControllerHint button="MENU" label={t("Console mode")} />
         <div
           className="flex min-w-0 items-center gap-1.5"
           aria-label={t(

@@ -329,8 +329,12 @@ export function reconcileEmulatorReadings(input: {
           ? item.reading.reason
           : "no-signal",
       detectedAt: previous?.detectedAt ?? nowIso,
+      // A dismissal holds for this stretch only. Once the notice ended (the
+      // emulator closed or loaded a game), the next unidentified run shows it.
       dismissedAt:
-        previous?.kind === "host-notice" ? previous.dismissedAt : undefined,
+        previous?.kind === "host-notice" && !previous.endedAt
+          ? previous.dismissedAt
+          : undefined,
     };
     observationMap.set(key, notice);
     intents.push({ type: "observe", observation: notice });

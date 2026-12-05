@@ -74,6 +74,7 @@ it("times the game started last, not one waiting after a crash", () => {
     resumeLabel: "Resume the timer for Game 2",
     counts: [],
     pulse: null,
+    hideTime: false,
   });
   expect(liveTimerPayload(settings, [], pidsById)).toBeNull();
   expect(
@@ -83,6 +84,22 @@ it("times the game started last, not one waiting after a crash", () => {
       pidsById,
     ),
   ).toBeNull();
+});
+
+it("shows dots on the pill only when all playtime is hidden", () => {
+  const settings = {
+    ...useAppStore.getState().settings,
+    liveTimerEnabled: true,
+  };
+  const hideTime = (playtimeShown: "all" | "session" | "none") =>
+    liveTimerPayload(
+      { ...settings, playtimeShown },
+      [session(1, "2026-10-28T10:00:00Z")],
+      pidsById,
+    )?.hideTime;
+  expect(hideTime("all")).toBe(false);
+  expect(hideTime("session")).toBe(false);
+  expect(hideTime("none")).toBe(true);
 });
 
 it("keeps a console timer in the screen corner", () => {

@@ -12,12 +12,14 @@ import type {
   LibraryFeaturedGame,
   LibraryStatCardId,
   LiveTimerCorner,
+  PlaytimeShown,
   Session,
   Settings,
   Theme,
   ClockFormat,
 } from "@playcounter/shared";
 import { create } from "zustand";
+import { setPlaytimeShown } from "./playtimeVisibility";
 import {
   gameSecondsKey,
   gameSecondsRefFromKey,
@@ -57,6 +59,7 @@ import type {
 } from "./emulators/types";
 import { findTour } from "./ui/tour/tourDefinitions";
 import { manualLaunchTargetKey } from "./gameLaunch";
+import { launchWayChoiceKey, type LaunchWay } from "./launchWay";
 import type {
   EmulatorBinaryEntry,
   EmulatorLaunchCandidate,
@@ -578,6 +581,12 @@ export type AppState = {
   rejectedGameFiles: RejectedGameFile[];
   launchTargets: Map<string, LaunchTarget>;
   manualLaunchTargets: Map<string, LaunchTarget>;
+  /** Start with: how Play starts a game on this PC, by game alias. No
+   *  entry is Automatic (docs/launch-choice-plan.md). */
+  launchWayChoices: Map<string, LaunchWay>;
+  /** Startup arguments per game on this PC, by game alias; sent when Play
+   *  starts the game's file. */
+  launchArguments: Map<string, string>;
   emulatorAutoBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorManualBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorAutoLaunchTargets: Map<string, EmulatorLaunchTarget>;
@@ -615,6 +624,9 @@ export type AppState = {
   toolUsage: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
+  /** IGDB ids of the games answered "Not played" in Memory lane, on this PC
+   *  only (docs/nostalgia-discover-plan.md). */
+  memoryLaneNotPlayed: number[];
   tourProgress: TourProgress;
   /** What the player picked for their profile; see account/profile.ts. */
   playerProfile: PlayerProfile;
@@ -723,6 +735,17 @@ export type AppState = {
     aliases?: readonly LaunchTargetOwner[],
   ) => void;
   removeManualLaunchTarget: (owner: LaunchTargetOwner) => void;
+  /** Saves how Play starts the game with these aliases; null is
+   *  Automatic. The first alias holds it. */
+  setLaunchWayChoice: (
+    aliases: readonly LaunchTargetOwner[],
+    way: LaunchWay | null,
+  ) => void;
+  /** Saves the game's startup arguments; blank removes them. */
+  setLaunchArguments: (
+    aliases: readonly LaunchTargetOwner[],
+    args: string | null,
+  ) => void;
   setEmulatorAutoBinary: (entry: EmulatorBinaryEntry) => void;
   removeEmulatorAutoBinary: (emulatorId: string) => void;
   setEmulatorManualBinary: (entry: EmulatorBinaryEntry) => void;
@@ -769,6 +792,7 @@ export type AppState = {
   setFormatRegion: (region: string | null) => void;
   setClockFormat: (clock: ClockFormat) => void;
   setShowDurationDays: (enabled: boolean) => void;
+  setPlaytimeShown: (shown: PlaytimeShown) => void;
   setMyGamesCardSize: (size: MyGamesCardSize) => void;
   setMyGamesGridColumns: (columns: number) => void;
   setMyGamesSortKey: (key: MyGamesSortKey) => void;
@@ -841,6 +865,7 @@ export type AppState = {
     enabled: boolean,
   ) => void;
   recordAutomaticDetection: (keys: string[]) => boolean;
+  setMemoryLaneNotPlayed: (igdbId: number, notPlayed: boolean) => void;
   carryAutoDetectedGameKey: (from: string, to: string) => void;
   setEmulatorIgnoredSetting: (emulatorId: string, ignored: boolean) => void;
   setLoginWarning: (service: KeptLoginService, enabled: boolean) => void;
@@ -882,6 +907,7 @@ const defaultSettings: Settings = {
   formatRegion: null,
   clockFormat: "auto",
   showDurationDays: false,
+  playtimeShown: "all",
   libraryCardSize: "grid",
   libraryGridColumns: null,
   librarySortKey: "recent",
@@ -1094,6 +1120,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   rejectedGameFiles: [],
   launchTargets: new Map(),
   manualLaunchTargets: new Map(),
+  launchWayChoices: new Map(),
+  launchArguments: new Map(),
   emulatorAutoBinaries: new Map(),
   emulatorManualBinaries: new Map(),
   emulatorAutoLaunchTargets: new Map(),
@@ -1124,6 +1152,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toolUsage: {},
   collapsedSections: [],
   autoDetectedGameKeys: [],
+  memoryLaneNotPlayed: [],
   tourProgress: defaultTourProgress(),
   playerProfile: {},
   lastSeenReleaseNotesVersion: null,
@@ -1613,6 +1642,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       manualLaunchTargets.delete(manualLaunchTargetKey(owner));
       return { manualLaunchTargets };
     }),
+  setLaunchWayChoice: (aliases, way) =>
+    set((state) => {
+      const launchWayChoices = new Map(state.launchWayChoices);
+      for (const alias of aliases) {
+        launchWayChoices.delete(launchWayChoiceKey(alias));
+      }
+      if (way && aliases[0]) {
+        launchWayChoices.set(launchWayChoiceKey(aliases[0]), way);
+      }
+      return { launchWayChoices };
+    }),
+  setLaunchArguments: (aliases, args) =>
+    set((state) => {
+      const launchArguments = new Map(state.launchArguments);
+      for (const alias of aliases) {
+        launchArguments.delete(launchWayChoiceKey(alias));
+      }
+      const text = args?.trim();
+      if (text && aliases[0]) {
+        launchArguments.set(launchWayChoiceKey(aliases[0]), text);
+      }
+      return { launchArguments };
+    }),
   setEmulatorAutoBinary: (entry) => {
     set((state) => {
       if (state.settings.rememberLaunchPaths === false) return state;
@@ -2044,6 +2096,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
     persistSoon();
   },
+  setPlaytimeShown: (playtimeShown) => {
+    set((state) => ({
+      settings: { ...state.settings, playtimeShown },
+    }));
+    persistSoon();
+  },
   setMyGamesCardSize: (libraryCardSize) => {
     set((state) => ({
       settings: {
@@ -2374,6 +2432,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (changed) persistSoon();
     return isFirst;
   },
+  setMemoryLaneNotPlayed: (igdbId, notPlayed) =>
+    set((state) => {
+      const known = state.memoryLaneNotPlayed.includes(igdbId);
+      if (known === notPlayed) return {};
+      return {
+        memoryLaneNotPlayed: notPlayed
+          ? [...state.memoryLaneNotPlayed, igdbId]
+          : state.memoryLaneNotPlayed.filter((id) => id !== igdbId),
+      };
+    }),
   carryAutoDetectedGameKey: (from, to) => {
     let changed = false;
     set((state) => {
@@ -2477,6 +2545,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     persistSoon();
   },
 }));
+
+// The formatters read Settings › Playtime outside React: keep it in step with
+// the settings, whichever way they change (pick, load, reset, account sync).
+setPlaytimeShown(useAppStore.getState().settings.playtimeShown ?? "all");
+useAppStore.subscribe((state) =>
+  setPlaytimeShown(state.settings.playtimeShown ?? "all"),
+);
 
 export function gameMetadataKey(game: Pick<GameMetadata, "id" | "source">) {
   return `${game.source}:${game.id}`;

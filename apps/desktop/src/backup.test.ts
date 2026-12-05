@@ -367,6 +367,26 @@ describe("backup transfer data", () => {
     expect(envelope.data).not.toHaveProperty("notifications");
     expect(envelope.data).not.toHaveProperty("blacklist");
   });
+
+  // PlayCounter writes a backup only under a .json name (src-tauri/src/lib.rs,
+  // `json_to_save`); the save window lets a player type any name.
+  it.each([
+    ["D:\\Backups\\before the new PC", "D:\\Backups\\before the new PC.json"],
+    ["D:\\Backups\\backup.txt", "D:\\Backups\\backup.txt.json"],
+    ["D:\\Backups\\BACKUP.JSON", "D:\\Backups\\BACKUP.JSON"],
+  ])("writes a backup named %s as %s", async (typed, written) => {
+    installLocalStorage(JSON.stringify({ installUuid, sessions: [] }));
+    saveMock.mockResolvedValue(typed);
+    invokeMock.mockResolvedValue(undefined);
+
+    await expect(exportLocalData()).resolves.toEqual({ path: written });
+
+    expect(
+      invokeMock.mock.calls
+        .filter(([command]) => command === "write_text_file")
+        .map(([, args]) => args?.path),
+    ).toEqual([written]);
+  });
 });
 
 describe("backup import", () => {

@@ -1,7 +1,8 @@
-import { Copy, Maximize, Minimize, Minus, Square, X } from "lucide-react";
+import { Copy, Maximize, Minimize, Minus, Square, Tv, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toggleFullscreen, useFullscreen } from "../../fullscreen";
 import { getT } from "../../i18n";
+import { openConsoleMode } from "../../consoleMode/consoleModeState";
 
 const t = getT("shell");
 
@@ -67,6 +68,19 @@ export function WindowControls() {
 
   return (
     <div className="window-controls flex h-full shrink-0 items-stretch">
+      <button
+        type="button"
+        aria-label={t("Console mode")}
+        title={t("Console mode")}
+        onClick={() =>
+          void openConsoleMode().catch((error) =>
+            console.warn("console mode failed", error),
+          )
+        }
+        className="window-control"
+      >
+        <Tv size={16} strokeWidth={2} />
+      </button>
       <button
         type="button"
         aria-label={fullscreen ? t("Exit fullscreen") : t("Enter fullscreen")}

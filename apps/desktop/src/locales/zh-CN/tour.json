@@ -527,7 +527,7 @@
   "<b>Controller navigation</b> lets a pad move around PlayCounter. Hold View + RB for two seconds to bring PlayCounter to the front. PlayStation pads: Create + R1.": "<b>手柄导航</b>让手柄可以在 PlayCounter 中操作。按住 View + RB 两秒可把 PlayCounter 切到前台。PlayStation 手柄：Create + R1。",
   "Keyboard and fullscreen": "键盘与全屏",
   "In the app, arrow keys move between cards and Enter presses Play, while <b>Launch games directly</b> is on. F11 or the title bar's fullscreen button switches fullscreen.": "在应用中，开启<b>直接启动游戏</b>时，方向键在卡片间移动，Enter 键开始游戏。F11 或标题栏的全屏按钮可切换全屏。",
-  "Xbox games start via Xbox, unless you set a launch file. Steam and Epic Games start through their launcher until PlayCounter has seen them run, then directly. GOG starts its own file. Battle.net only opens the launcher.": "Xbox 游戏通过 Xbox 启动，除非你设置了启动文件。Steam 和 Epic Games 在 PlayCounter 见过它们运行之前通过启动器启动，之后直接启动。GOG 启动自己的文件。Battle.net 只会打开启动器。",
+  "Games from Xbox, Steam and Epic Games start through their launcher, unless you set a launch file or pick another way under Launch options › Start with. GOG starts its own file. Battle.net only opens the launcher.": "Xbox、Steam 和 Epic Games 的游戏通过各自的启动器启动，除非你设置了启动文件，或在 启动选项 › 启动方式 中选择了其他方式。GOG 启动自己的文件。Battle.net 只会打开启动器。",
   "You added this game yourself. Once you send the match to the community, a clock means it is waiting to be reviewed, and a check means it was approved.": "这个游戏是你自己添加的。你把匹配发送给社区后，时钟表示正在等待审核，对勾表示已通过。",
   "Where badges sit, and hiding them": "徽章在哪里，以及如何隐藏",
   "Match badges are the seals at the top left of a cover; rest the pointer on one to read it. <b>Customize</b> › <b>Card details</b> has <b>File match info</b> and <b>Source badges</b> to hide them.": "匹配徽章是封面左上角的印章；把指针放上去可以阅读。<b>自定义</b> › <b>卡片详情</b>里有<b>文件匹配信息</b>和<b>来源标记</b>，可以隐藏它们。",

@@ -1,5 +1,350 @@
 [
   {
+    "version": "1.8.1",
+    "announce": true,
+    "headline": "A console mode for your TV, Memory lane for the games you played years ago, and every game starting the way you want.",
+    "highlights": [
+      {
+        "title": "Console mode for your TV",
+        "text": "PlayCounter goes full screen with big covers, made for the couch: switch shelves with LB and RB, start a game with A. It shows every game PlayCounter can start.",
+        "hint": "The TV button at the top right",
+        "image": "console"
+      },
+      {
+        "title": "Memory lane",
+        "text": "Pick a console or the PC and the years you played on it, then go through its best-known games: ✓ played, ✗ not. What you played lands in My Games, with your hours if you remember them.",
+        "hint": "Memory lane in the sidebar, under Discover",
+        "image": "memory-lane"
+      },
+      {
+        "title": "Quick add with status and shelf",
+        "text": "The quick add key now gives a game a status and shelves as it adds it, and remembers your last choice. A game already in My Games gets them too.",
+        "hint": "Settings → Keyboard shortcuts → Quick add game",
+        "image": "quick-add"
+      },
+      {
+        "title": "Start each game your way",
+        "text": "Choose whether Play starts a game through Steam, Epic Games, Xbox or from its file, and give it startup arguments. On Automatic, installed Steam and Epic Games games now start through their launcher.",
+        "hint": "Right-click a game → Launch options → Start with",
+        "image": "start-with"
+      },
+      {
+        "title": "Hide your playtime",
+        "text": "Playtimes can show dots instead of numbers, for a stream or just for you. PlayCounter keeps counting, and the clock of the running game can stay visible.",
+        "hint": "Settings → General → Playtime",
+        "image": "playtime"
+      },
+      {
+        "title": "Resize stickers",
+        "text": "When you mark up a screenshot, scroll over a sticker or a number to make it bigger or smaller."
+      },
+      {
+        "title": "Support PlayCounter",
+        "text": "The heart at the top opens PlayCounter's page on Ko-fi, if you'd like to support the app."
+      },
+      {
+        "title": "Fixes",
+        "text": "The quick session note shows a paused session as paused, and a closed “No game detected” card of an emulator comes back on its next run."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Ein Konsolenmodus für den Fernseher, Memory lane für die Spiele von früher, und jedes Spiel startet so, wie du willst.",
+        "highlights": [
+          {
+            "title": "Konsolenmodus für den Fernseher",
+            "text": "PlayCounter geht in den Vollbildmodus, mit großen Covern, gemacht fürs Sofa: Regale wechselst du mit LB und RB, ein Spiel startest du mit A. Du siehst jedes Spiel, das PlayCounter starten kann.",
+            "hint": "Der TV-Knopf oben rechts"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Wähl eine Konsole oder den PC und die Jahre, in denen du darauf gespielt hast, dann geh die bekanntesten Spiele durch: ✓ gespielt, ✗ nicht. Was du gespielt hast, landet in „Meine Spiele“, mit deinen Stunden, wenn du sie noch weißt.",
+            "hint": "„Memory lane“ in der Seitenleiste unter „Entdecken“"
+          },
+          {
+            "title": "Schnell hinzufügen mit Status und Regal",
+            "text": "Die Taste zum schnellen Hinzufügen gibt einem Spiel jetzt gleich einen Status und Regale und merkt sich deine letzte Wahl. Ein Spiel, das schon in „Meine Spiele“ ist, bekommt sie auch.",
+            "hint": "„Einstellungen“ → „Tastenkürzel“ → „Spiel schnell hinzufügen“"
+          },
+          {
+            "title": "Jedes Spiel startet, wie du willst",
+            "text": "Wähl, ob „Spielen“ ein Spiel über Steam, Epic Games, Xbox oder aus seiner Datei startet, und gib ihm Startargumente mit. Auf „Automatisch“ starten installierte Spiele von Steam und Epic Games jetzt über ihren Launcher.",
+            "hint": "Rechtsklick auf ein Spiel → „Starteinstellungen“ → „Starten mit“"
+          },
+          {
+            "title": "Spielzeit verbergen",
+            "text": "Spielzeiten können Punkte statt Zahlen zeigen, für einen Stream oder nur für dich. PlayCounter zählt weiter, und die Uhr des laufenden Spiels kann sichtbar bleiben.",
+            "hint": "„Einstellungen“ → „Allgemein“ → „Spielzeit“"
+          },
+          {
+            "title": "Sticker in jeder Größe",
+            "text": "Wenn du einen Screenshot markierst, scroll über einem Sticker oder einer Nummer, um sie größer oder kleiner zu machen."
+          },
+          {
+            "title": "PlayCounter unterstützen",
+            "text": "Das Herz oben öffnet die Seite von PlayCounter auf Ko-fi, wenn du die App unterstützen möchtest."
+          },
+          {
+            "title": "Behoben",
+            "text": "Die schnelle Sitzungsnotiz zeigt eine pausierte Sitzung als pausiert, und eine geschlossene Karte „Kein Spiel erkannt“ eines Emulators kommt beim nächsten Start wieder."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Un modo consola para tu tele, Memory lane para los juegos que jugaste hace años, y cada juego se inicia como tú quieras.",
+        "highlights": [
+          {
+            "title": "Modo consola para tu tele",
+            "text": "PlayCounter pasa a pantalla completa con portadas grandes, pensado para el sofá: cambia de estante con LB y RB e inicia un juego con A. Muestra todos los juegos que PlayCounter puede iniciar.",
+            "hint": "El botón de TV arriba a la derecha"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Elige una consola o el PC y los años en que jugaste en ella, y repasa sus juegos más conocidos: ✓ jugado, ✗ no. Lo que jugaste va a Mis juegos, con tus horas si las recuerdas.",
+            "hint": "Memory lane en la barra lateral, en Descubrir"
+          },
+          {
+            "title": "Añadir rápido con estado y estante",
+            "text": "La tecla para añadir rápido ahora le da a un juego un estado y estantes al añadirlo, y recuerda tu última elección. Un juego que ya está en Mis juegos también los recibe.",
+            "hint": "Ajustes → Atajos de teclado → Añadir juego rápido"
+          },
+          {
+            "title": "Cada juego, a tu manera",
+            "text": "Elige si Jugar inicia un juego con Steam, Epic Games, Xbox o desde su archivo, y dale argumentos de inicio. En Automático, los juegos instalados de Steam y Epic Games ahora se inician con su lanzador.",
+            "hint": "Clic derecho en un juego → Opciones de inicio → Iniciar con"
+          },
+          {
+            "title": "Oculta tu tiempo de juego",
+            "text": "El tiempo de juego puede mostrar puntos en vez de números, para un directo o solo para ti. PlayCounter sigue contando, y el reloj del juego en curso puede seguir visible.",
+            "hint": "Ajustes → General → Tiempo de juego"
+          },
+          {
+            "title": "Pegatinas a tu medida",
+            "text": "Al marcar una captura de pantalla, desplaza la rueda sobre una pegatina o un número para hacerlo más grande o más pequeño."
+          },
+          {
+            "title": "Apoya PlayCounter",
+            "text": "El corazón de arriba abre la página de PlayCounter en Ko-fi, por si quieres apoyar la app."
+          },
+          {
+            "title": "Correcciones",
+            "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, y una tarjeta «Ningún juego detectado» cerrada de un emulador vuelve en su siguiente inicio."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Un mode console pour ta télé, Memory lane pour les jeux auxquels tu as joué il y a des années, et chaque jeu se lance comme tu veux.",
+        "highlights": [
+          {
+            "title": "Le mode console pour ta télé",
+            "text": "PlayCounter passe en plein écran avec de grandes jaquettes, pensé pour le canapé : change d’étagère avec LB et RB, lance un jeu avec A. Il montre tous les jeux que PlayCounter peut lancer.",
+            "hint": "Le bouton TV en haut à droite"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Choisis une console ou le PC et les années où tu y as joué, puis passe ses jeux les plus connus en revue : ✓ joué, ✗ non. Ce que tu as joué arrive dans Mes jeux, avec tes heures si tu t’en souviens.",
+            "hint": "Memory lane dans la barre latérale, sous Découvrir"
+          },
+          {
+            "title": "Ajout rapide avec statut et étagère",
+            "text": "La touche d’ajout rapide donne maintenant un statut et des étagères au jeu qu’elle ajoute, et retient ton dernier choix. Un jeu déjà dans Mes jeux les reçoit aussi.",
+            "hint": "Paramètres → Raccourcis clavier → Ajout rapide de jeu"
+          },
+          {
+            "title": "Chaque jeu se lance à ta façon",
+            "text": "Choisis si Jouer lance un jeu via Steam, Epic Games, Xbox ou depuis son fichier, et donne-lui des arguments de lancement. En Automatique, les jeux Steam et Epic Games installés se lancent maintenant via leur launcher.",
+            "hint": "Clic droit sur un jeu → Options de lancement → Lancer avec"
+          },
+          {
+            "title": "Masque ton temps de jeu",
+            "text": "Les temps de jeu peuvent afficher des points au lieu des chiffres, pour un stream ou juste pour toi. PlayCounter continue de compter, et l’horloge du jeu en cours peut rester visible.",
+            "hint": "Paramètres → Général → Temps de jeu"
+          },
+          {
+            "title": "Des autocollants à ta taille",
+            "text": "Quand tu annotes une capture d’écran, fais tourner la molette sur un autocollant ou un numéro pour l’agrandir ou le réduire."
+          },
+          {
+            "title": "Soutenir PlayCounter",
+            "text": "Le cœur en haut ouvre la page de PlayCounter sur Ko-fi, si tu veux soutenir l’app."
+          },
+          {
+            "title": "Corrections",
+            "text": "La note de session rapide montre une session en pause comme en pause, et une carte « Aucun jeu détecté » fermée d’un émulateur revient à son prochain lancement."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Tryb konsoli na telewizor, Memory lane do gier sprzed lat i każda gra uruchamia się tak, jak chcesz.",
+        "highlights": [
+          {
+            "title": "Tryb konsoli na telewizor",
+            "text": "PlayCounter przechodzi na pełny ekran z dużymi okładkami, stworzony z myślą o kanapie: półki zmieniasz przez LB i RB, grę uruchamiasz przez A. Pokazuje każdą grę, którą PlayCounter może uruchomić.",
+            "hint": "Przycisk TV w prawym górnym rogu"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Wybierz konsolę albo PC i lata, w których na nich grałeś, a potem przejrzyj ich najbardziej znane gry: ✓ grana, ✗ nie. To, w co grałeś, trafia do Moich gier, razem z godzinami, jeśli je pamiętasz.",
+            "hint": "Memory lane na pasku bocznym, w sekcji Odkrywaj"
+          },
+          {
+            "title": "Szybkie dodawanie ze statusem i półką",
+            "text": "Klawisz szybkiego dodawania od razu nadaje grze status i półki, a do tego pamięta twój ostatni wybór. Gra, która już jest w Moich grach, też je dostaje.",
+            "hint": "Ustawienia → Skróty klawiszowe → Szybkie dodawanie gry"
+          },
+          {
+            "title": "Każda gra po twojemu",
+            "text": "Wybierz, czy Graj uruchamia grę przez Steam, Epic Games, Xbox czy z jej pliku, i dodaj argumenty uruchamiania. W trybie Automatycznie zainstalowane gry ze Steam i Epic Games uruchamiają się teraz przez ich launcher.",
+            "hint": "Prawy klik na grze → Opcje uruchamiania → Uruchamiaj przez"
+          },
+          {
+            "title": "Ukryj czas gry",
+            "text": "Czas gry może pokazywać kropki zamiast liczb, na stream albo tylko dla ciebie. PlayCounter liczy dalej, a zegar uruchomionej gry może zostać widoczny.",
+            "hint": "Ustawienia → Ogólne → Czas gry"
+          },
+          {
+            "title": "Naklejki w każdym rozmiarze",
+            "text": "Gdy oznaczasz zrzut ekranu, przewiń kółkiem nad naklejką lub numerem, aby je powiększyć lub zmniejszyć."
+          },
+          {
+            "title": "Wesprzyj PlayCounter",
+            "text": "Serce na górze otwiera stronę PlayCounter na Ko-fi, jeśli chcesz wesprzeć aplikację."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, a zamknięta karta „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Um modo console para a sua TV, Memory lane para os jogos que você jogou anos atrás, e cada jogo iniciando do jeito que você quer.",
+        "highlights": [
+          {
+            "title": "Modo console para a sua TV",
+            "text": "O PlayCounter vai para a tela cheia com capas grandes, feito para o sofá: troque de prateleira com LB e RB e inicie um jogo com A. Ele mostra todos os jogos que o PlayCounter consegue iniciar.",
+            "hint": "O botão de TV no canto superior direito"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Escolha um console ou o PC e os anos em que você jogou nele, depois passe pelos jogos mais conhecidos: ✓ joguei, ✗ não. O que você jogou vai para Meus jogos, com as suas horas se você lembrar.",
+            "hint": "Memory lane na barra lateral, em Descobrir"
+          },
+          {
+            "title": "Adicionar rápido com status e prateleira",
+            "text": "A tecla de adicionar rápido agora dá ao jogo um status e prateleiras ao adicioná-lo, e lembra a sua última escolha. Um jogo que já está em Meus jogos também recebe.",
+            "hint": "Configurações → Atalhos de teclado → Adicionar jogo rápido"
+          },
+          {
+            "title": "Cada jogo do seu jeito",
+            "text": "Escolha se Jogar inicia um jogo pela Steam, Epic Games, Xbox ou pelo arquivo dele, e dê argumentos de inicialização. No Automático, jogos instalados da Steam e da Epic Games agora iniciam pelo launcher deles.",
+            "hint": "Clique com o botão direito em um jogo → Opções de inicialização → Iniciar com"
+          },
+          {
+            "title": "Esconda o seu tempo de jogo",
+            "text": "O tempo de jogo pode mostrar pontos em vez de números, para uma live ou só para você. O PlayCounter continua contando, e o relógio do jogo em andamento pode continuar visível.",
+            "hint": "Configurações → Geral → Tempo de jogo"
+          },
+          {
+            "title": "Adesivos do tamanho certo",
+            "text": "Ao marcar uma captura de tela, role a roda do mouse sobre um adesivo ou número para aumentá-lo ou diminuí-lo."
+          },
+          {
+            "title": "Apoie o PlayCounter",
+            "text": "O coração no topo abre a página do PlayCounter no Ko-fi, se você quiser apoiar o app."
+          },
+          {
+            "title": "Correções",
+            "text": "A nota rápida da sessão mostra uma sessão pausada como pausada, e um cartão “Nenhum jogo detectado” fechado de um emulador volta na próxima vez que ele abrir."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Режим консоли для телевизора, Memory lane для игр, в которые вы играли много лет назад, и каждая игра запускается так, как вы хотите.",
+        "highlights": [
+          {
+            "title": "Режим консоли для телевизора",
+            "text": "PlayCounter переходит в полноэкранный режим с большими обложками, сделанный для дивана: полки переключаются на LB и RB, игра запускается на A. В нём видны все игры, которые PlayCounter может запустить.",
+            "hint": "Кнопка с телевизором справа вверху"
+          },
+          {
+            "title": "Memory lane",
+            "text": "Выберите консоль или ПК и годы, когда вы на них играли, и пройдитесь по самым известным играм: ✓ играли, ✗ нет. То, во что вы играли, попадает в «Мои игры», вместе с часами, если вы их помните.",
+            "hint": "Memory lane на боковой панели, в разделе «Обзор»"
+          },
+          {
+            "title": "Быстрое добавление со статусом и полкой",
+            "text": "Клавиша быстрого добавления теперь сразу даёт игре статус и полки и запоминает ваш последний выбор. Игра, которая уже есть в «Моих играх», тоже их получает.",
+            "hint": "Настройки → Сочетания клавиш → Быстро добавить игру"
+          },
+          {
+            "title": "Каждая игра по-вашему",
+            "text": "Выберите, как «Играть» запускает игру: через Steam, Epic Games, Xbox или из её файла, и задайте аргументы запуска. В «Автоматически» установленные игры Steam и Epic Games теперь идут через лаунчер.",
+            "hint": "Правый клик по игре → Параметры запуска → Запускать через"
+          },
+          {
+            "title": "Скрыть время в игре",
+            "text": "Вместо цифр время в игре может показываться точками, для стрима или только для вас. PlayCounter продолжает считать, а часы запущенной игры могут остаться видимыми.",
+            "hint": "Настройки → Общие → Время в игре"
+          },
+          {
+            "title": "Наклейки любого размера",
+            "text": "Когда вы размечаете скриншот, прокрутите колесо над наклейкой или номером, чтобы увеличить или уменьшить их."
+          },
+          {
+            "title": "Поддержать PlayCounter",
+            "text": "Сердечко вверху открывает страницу PlayCounter на Ko-fi, если вы хотите поддержать приложение."
+          },
+          {
+            "title": "Исправления",
+            "text": "Быстрая заметка о сессии показывает приостановленную сессию как приостановленную, а закрытая карточка «Игра не обнаружена» эмулятора снова появляется при его следующем запуске."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "为电视打造的主机模式，帮你找回多年前玩过的游戏的 Memory lane，还有按你的方式启动每款游戏。",
+        "highlights": [
+          {
+            "title": "为电视打造的主机模式",
+            "text": "PlayCounter 进入全屏，大封面，专为沙发打造：用 LB 和 RB 切换分类架，按 A 开始游戏。这里会显示 PlayCounter 能启动的所有游戏。",
+            "hint": "右上角的电视按钮"
+          },
+          {
+            "title": "Memory lane",
+            "text": "选一台主机或 PC，再选你玩它的那些年份，然后过一遍它最知名的游戏：✓ 玩过，✗ 没玩过。玩过的游戏会直接进入“我的游戏”，记得时长的话也可以一并填上。",
+            "hint": "侧边栏“发现”下的 Memory lane"
+          },
+          {
+            "title": "快速添加时设好状态和分类架",
+            "text": "快速添加的按键现在会在添加游戏时一并设好状态和分类架，并记住你上次的选择。已经在“我的游戏”里的游戏也会得到它们。",
+            "hint": "设置 → 键盘快捷键 → 快速添加游戏"
+          },
+          {
+            "title": "每款游戏都按你的方式启动",
+            "text": "选择“开始游戏”是通过 Steam、Epic Games、Xbox 还是直接从游戏文件启动，还可以加上启动参数。选“自动”时，已安装的 Steam 和 Epic Games 游戏现在会通过各自的启动器启动。",
+            "hint": "右键点击游戏 → 启动选项 → 启动方式"
+          },
+          {
+            "title": "隐藏游戏时长",
+            "text": "游戏时长可以显示为圆点而不是数字，适合直播，也可以只为你自己。PlayCounter 会继续计时，正在运行的游戏的时钟也可以保持可见。",
+            "hint": "设置 → 常规 → 游戏时长"
+          },
+          {
+            "title": "贴纸随意缩放",
+            "text": "标注截图时，在贴纸或数字上滚动鼠标滚轮即可放大或缩小。"
+          },
+          {
+            "title": "支持 PlayCounter",
+            "text": "顶部的爱心会打开 PlayCounter 在 Ko-fi 上的页面，如果你想支持这个应用的话。"
+          },
+          {
+            "title": "修复",
+            "text": "快速游玩记录笔记会把已暂停的会话显示为已暂停；模拟器的“未检测到游戏”卡片被关闭后，下次启动时会再次出现。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.8.0",
     "announce": true,
     "headline": "An optional account: your library on every PC, on your phone and at a friend's place, with a profile that is yours.",

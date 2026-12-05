@@ -18,6 +18,8 @@ import enOverlays from "./locales/en/overlays.json";
 import enSettings from "./locales/en/settings.json";
 import enShell from "./locales/en/shell.json";
 import enSoftware from "./locales/en/software.json";
+import enMemoryLane from "./locales/en/memoryLane.json";
+import enConsole from "./locales/en/console.json";
 import enTour from "./locales/en/tour.json";
 import enTracker from "./locales/en/tracker.json";
 import enWeb from "./locales/en/web.json";
@@ -38,6 +40,8 @@ import deOverlays from "./locales/de/overlays.json";
 import deSettings from "./locales/de/settings.json";
 import deShell from "./locales/de/shell.json";
 import deSoftware from "./locales/de/software.json";
+import deMemoryLane from "./locales/de/memoryLane.json";
+import deConsole from "./locales/de/console.json";
 import deTour from "./locales/de/tour.json";
 import deTracker from "./locales/de/tracker.json";
 import deWeb from "./locales/de/web.json";
@@ -58,6 +62,8 @@ import ptBROverlays from "./locales/pt-BR/overlays.json";
 import ptBRSettings from "./locales/pt-BR/settings.json";
 import ptBRShell from "./locales/pt-BR/shell.json";
 import ptBRSoftware from "./locales/pt-BR/software.json";
+import ptBRMemoryLane from "./locales/pt-BR/memoryLane.json";
+import ptBRConsole from "./locales/pt-BR/console.json";
 import ptBRTour from "./locales/pt-BR/tour.json";
 import ptBRTracker from "./locales/pt-BR/tracker.json";
 import ptBRWeb from "./locales/pt-BR/web.json";
@@ -78,6 +84,8 @@ import zhCNOverlays from "./locales/zh-CN/overlays.json";
 import zhCNSettings from "./locales/zh-CN/settings.json";
 import zhCNShell from "./locales/zh-CN/shell.json";
 import zhCNSoftware from "./locales/zh-CN/software.json";
+import zhCNMemoryLane from "./locales/zh-CN/memoryLane.json";
+import zhCNConsole from "./locales/zh-CN/console.json";
 import zhCNTour from "./locales/zh-CN/tour.json";
 import zhCNTracker from "./locales/zh-CN/tracker.json";
 import zhCNWeb from "./locales/zh-CN/web.json";
@@ -98,6 +106,8 @@ import esOverlays from "./locales/es/overlays.json";
 import esSettings from "./locales/es/settings.json";
 import esShell from "./locales/es/shell.json";
 import esSoftware from "./locales/es/software.json";
+import esMemoryLane from "./locales/es/memoryLane.json";
+import esConsole from "./locales/es/console.json";
 import esTour from "./locales/es/tour.json";
 import esTracker from "./locales/es/tracker.json";
 import esWeb from "./locales/es/web.json";
@@ -118,6 +128,8 @@ import ruOverlays from "./locales/ru/overlays.json";
 import ruSettings from "./locales/ru/settings.json";
 import ruShell from "./locales/ru/shell.json";
 import ruSoftware from "./locales/ru/software.json";
+import ruMemoryLane from "./locales/ru/memoryLane.json";
+import ruConsole from "./locales/ru/console.json";
 import ruTour from "./locales/ru/tour.json";
 import ruTracker from "./locales/ru/tracker.json";
 import ruWeb from "./locales/ru/web.json";
@@ -138,6 +150,8 @@ import plOverlays from "./locales/pl/overlays.json";
 import plSettings from "./locales/pl/settings.json";
 import plShell from "./locales/pl/shell.json";
 import plSoftware from "./locales/pl/software.json";
+import plMemoryLane from "./locales/pl/memoryLane.json";
+import plConsole from "./locales/pl/console.json";
 import plTour from "./locales/pl/tour.json";
 import plTracker from "./locales/pl/tracker.json";
 import plWeb from "./locales/pl/web.json";
@@ -158,6 +172,8 @@ import frOverlays from "./locales/fr/overlays.json";
 import frSettings from "./locales/fr/settings.json";
 import frShell from "./locales/fr/shell.json";
 import frSoftware from "./locales/fr/software.json";
+import frMemoryLane from "./locales/fr/memoryLane.json";
+import frConsole from "./locales/fr/console.json";
 import frTour from "./locales/fr/tour.json";
 import frTracker from "./locales/fr/tracker.json";
 import frWeb from "./locales/fr/web.json";
@@ -217,6 +233,8 @@ const resources = {
     settings: enSettings,
     shell: enShell,
     software: enSoftware,
+    memoryLane: enMemoryLane,
+    console: enConsole,
     tour: enTour,
     tracker: enTracker,
     web: enWeb,
@@ -239,6 +257,8 @@ const resources = {
     settings: deSettings,
     shell: deShell,
     software: deSoftware,
+    memoryLane: deMemoryLane,
+    console: deConsole,
     tour: deTour,
     tracker: deTracker,
     web: deWeb,
@@ -261,6 +281,8 @@ const resources = {
     settings: ptBRSettings,
     shell: ptBRShell,
     software: ptBRSoftware,
+    memoryLane: ptBRMemoryLane,
+    console: ptBRConsole,
     tour: ptBRTour,
     tracker: ptBRTracker,
     web: ptBRWeb,
@@ -283,6 +305,8 @@ const resources = {
     settings: zhCNSettings,
     shell: zhCNShell,
     software: zhCNSoftware,
+    memoryLane: zhCNMemoryLane,
+    console: zhCNConsole,
     tour: zhCNTour,
     tracker: zhCNTracker,
     web: zhCNWeb,
@@ -305,6 +329,8 @@ const resources = {
     settings: esSettings,
     shell: esShell,
     software: esSoftware,
+    memoryLane: esMemoryLane,
+    console: esConsole,
     tour: esTour,
     tracker: esTracker,
     web: esWeb,
@@ -327,6 +353,8 @@ const resources = {
     settings: ruSettings,
     shell: ruShell,
     software: ruSoftware,
+    memoryLane: ruMemoryLane,
+    console: ruConsole,
     tour: ruTour,
     tracker: ruTracker,
     web: ruWeb,
@@ -349,6 +377,8 @@ const resources = {
     settings: plSettings,
     shell: plShell,
     software: plSoftware,
+    memoryLane: plMemoryLane,
+    console: plConsole,
     tour: plTour,
     tracker: plTracker,
     web: plWeb,
@@ -371,6 +401,8 @@ const resources = {
     settings: frSettings,
     shell: frShell,
     software: frSoftware,
+    memoryLane: frMemoryLane,
+    console: frConsole,
     tour: frTour,
     tracker: frTracker,
     web: frWeb,

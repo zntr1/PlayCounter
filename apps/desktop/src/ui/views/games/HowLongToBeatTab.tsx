@@ -37,7 +37,7 @@ import {
   type GameStatus,
 } from "../../../personalLibrary";
 import { personalGameIdentity, useAppStore } from "../../../store";
-import { formatDuration } from "../../components";
+import { formatAnyDuration, formatDuration } from "../../components";
 import {
   usePersonalLibraryApi,
   usePersonalLibraryState,
@@ -80,10 +80,10 @@ const HOUR = 3_600;
 /** IGDB's averages and what is left of them: whole hours from two hours on,
  *  shorter spans keep their minutes. */
 function roughDuration(seconds: number, showDays: boolean) {
-  if (seconds < 2 * HOUR) return formatDuration(seconds, showDays);
+  if (seconds < 2 * HOUR) return formatAnyDuration(seconds, showDays);
   const hours = Math.round(seconds / HOUR);
   return showDays && hours >= 24
-    ? formatDuration(hours * HOUR, true)
+    ? formatAnyDuration(hours * HOUR, true)
     : t("{{hours}}h", { hours });
 }
 

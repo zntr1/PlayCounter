@@ -1,6 +1,6 @@
 [package]
 name = "playcounter"
-version = "1.8.0"
+version = "1.8.1"
 description = "Launcher-agnostic game play tracker"
 authors = ["PlayCounter"]
 edition = "2021"
@@ -8,6 +8,12 @@ edition = "2021"
 [lib]
 name = "playcounter_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# The test build (tauri.test.conf.json) knows the test server and may send
+# kept sign-ins to it (library/xbox_login.rs). The released app is built
+# without it.
+test-api = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

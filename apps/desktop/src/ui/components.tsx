@@ -24,6 +24,7 @@ import xboxIconUrl from "../../../../assets/xbox/xbox-logo.svg";
 import { emulatorAssetUrls } from "../emulators/assets";
 import { adapterFor } from "../emulators/registry";
 import { getT } from "../i18n";
+import { HIDDEN_DIGITS, playtimeHidden } from "../playtimeVisibility";
 import { cn } from "./cn";
 
 const t = getT("common");
@@ -70,7 +71,19 @@ export function Stat({
   );
 }
 
+/** A playtime: dots instead of digits unless Settings › Playtime shows all. */
 export function formatDuration(seconds: number, showDays = false) {
+  if (playtimeHidden())
+    return t("{{hours}}h {{minutes}}m", {
+      hours: HIDDEN_DIGITS,
+      minutes: HIDDEN_DIGITS,
+    });
+  return formatAnyDuration(seconds, showDays);
+}
+
+/** Any duration, always in digits: for spans that are not the player's
+ *  playtime, such as IGDB's averages. */
+export function formatAnyDuration(seconds: number, showDays = false) {
   const days = Math.floor(seconds / 86400);
   const hours = showDays
     ? Math.floor((seconds % 86400) / 3600)

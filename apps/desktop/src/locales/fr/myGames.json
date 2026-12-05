@@ -792,5 +792,15 @@
   "The other covers step back while you point at one.": "Les autres jaquettes s'effacent pendant que vous en pointez une.",
   "Space between covers": "Espace entre les jaquettes",
   "How much room the covers get around them.": "L'espace laissé autour des jaquettes.",
-  "Details": "Détails"
+  "Details": "Détails",
+  "Start with": "Lancer avec",
+  "Automatic": "Automatique",
+  "Launch file ({{exeName}})": "Fichier de lancement ({{exeName}})",
+  "Startup arguments…": "Arguments de lancement…",
+  "Startup arguments": "Arguments de lancement",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter les ajoute quand il lance {{name}} depuis son fichier.",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "Lancé via {{launcher}}, le jeu reçoit les options de lancement définies dans {{launcher}}.",
+  "Arguments": "Arguments",
+  "Save": "Enregistrer",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter les envoie quand il lance {{name}}, depuis son fichier ou via Steam."
 }

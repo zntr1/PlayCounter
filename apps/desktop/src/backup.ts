@@ -16,6 +16,7 @@ import {
   suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
+import { savePathEnding } from "./savePath";
 import {
   filterPersistableSessions,
   MAX_STORED_SESSIONS,
@@ -44,6 +45,8 @@ const DEVICE_LOCAL_KEYS = [
   "blacklist",
   "launchTargets",
   "manualLaunchTargets",
+  "launchWayChoices",
+  "launchArguments",
   "emulatorAutoBinaries",
   "emulatorManualBinaries",
   "emulatorAutoLaunchTargets",
@@ -176,11 +179,12 @@ export function createBackupContents(
 }
 
 export async function exportLocalData(): Promise<ExportResult> {
-  const path = await save({
+  const picked = await save({
     defaultPath: defaultExportName(),
     filters: JSON_FILTER,
   });
-  if (!path) return { cancelled: true };
+  if (!picked) return { cancelled: true };
+  const path = savePathEnding(picked, "json");
 
   await invoke("write_text_file", {
     path,

@@ -1,5 +1,5 @@
 import { Loader2, Square } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { selectControllerItem } from "../../../controllerBridge";
 import { getT } from "../../../i18n";
 import type { ActiveSession } from "../../../store";
@@ -14,11 +14,19 @@ type Step =
   | { kind: "stillRunning"; index: number }
   | { kind: "blocked"; index: number };
 
-/** Closes running games from My Games, one after the other: first like their
- *  ✕, then by force if one is still running. With `nextGameName`, it is the
- *  "Close A and start B?" question and `onStart` starts B. The safe button
- *  has the focus at every step, so a stray A / Cross closes nothing. */
-export function CloseGameDialog({
+/** One button of a close step. `safe` closes nothing (Cancel, OK). */
+export type CloseGameAction = {
+  label: string;
+  tone: "danger" | "secondary" | "ghost" | "primary";
+  safe: boolean;
+  onClick: () => void;
+};
+
+/** The steps of closing running games, one after the other: first like
+ *  their ✕, then by force if one is still running. With `nextGameName`, it
+ *  is the "Close A and start B?" question and `onStart` starts B. Shared by
+ *  My Games' dialog and console mode's own look. */
+export function useCloseGameSteps({
   sessions,
   nextGameName,
   onStart,
@@ -30,7 +38,6 @@ export function CloseGameDialog({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>({ kind: "confirm" });
-  const footerRef = useRef<HTMLDivElement>(null);
   const open = useRef(true);
   useEffect(() => {
     open.current = true;
@@ -38,16 +45,6 @@ export function CloseGameDialog({
       open.current = false;
     };
   }, []);
-  const firstStep = useRef(true);
-  useEffect(() => {
-    if (firstStep.current) {
-      firstStep.current = false;
-      return;
-    }
-    selectControllerItem(
-      footerRef.current?.querySelector<HTMLElement>("[data-autofocus]"),
-    );
-  }, [step.kind]);
 
   async function closeFrom(index: number, force: boolean) {
     for (let current = index; current < sessions.length; current += 1) {
@@ -74,11 +71,16 @@ export function CloseGameDialog({
 
   const session = step.kind === "confirm" ? sessions[0] : sessions[step.index];
   const gameName = session.gameName;
-  const dialogButton = { "data-controller-item": "dialog-action" };
+  const cancel: CloseGameAction = {
+    label: t("Cancel"),
+    tone: "ghost",
+    safe: true,
+    onClick: onClose,
+  };
 
   let title: string;
   let body: string[];
-  let buttons: ReactNode;
+  let actions: CloseGameAction[];
   if (step.kind === "confirm" && nextGameName) {
     title =
       sessions.length === 1
@@ -93,14 +95,10 @@ export function CloseGameDialog({
             nextGameName,
           }),
     ];
-    buttons = (
-      <>
-        <Button
-          {...dialogButton}
-          variant="danger"
-          onClick={() => void closeFrom(0, false)}
-        >
-          {sessions.length === 1
+    actions = [
+      {
+        label:
+          sessions.length === 1
             ? t("Stop {{gameName}} and start {{nextGameName}}", {
                 gameName,
                 nextGameName,
@@ -108,28 +106,22 @@ export function CloseGameDialog({
             : t("Stop {{count}} games and start {{nextGameName}}", {
                 count: sessions.length,
                 nextGameName,
-              })}
-        </Button>
-        <Button
-          {...dialogButton}
-          variant="secondary"
-          onClick={() => {
-            onClose();
-            onStart?.();
-          }}
-        >
-          {t("Start {{nextGameName}} anyway", { nextGameName })}
-        </Button>
-        <Button
-          {...dialogButton}
-          variant="ghost"
-          data-autofocus
-          onClick={onClose}
-        >
-          {t("Cancel")}
-        </Button>
-      </>
-    );
+              }),
+        tone: "danger",
+        safe: false,
+        onClick: () => void closeFrom(0, false),
+      },
+      {
+        label: t("Start {{nextGameName}} anyway", { nextGameName }),
+        tone: "secondary",
+        safe: false,
+        onClick: () => {
+          onClose();
+          onStart?.();
+        },
+      },
+      cancel,
+    ];
   } else if (step.kind === "confirm") {
     title = t("Stop {{gameName}}?", { gameName });
     body = [
@@ -142,60 +134,32 @@ export function CloseGameDialog({
         t("This closes {{emulator}}.", { emulator: session.emulator.label }),
       );
     }
-    buttons = (
-      <>
-        <Button
-          {...dialogButton}
-          variant="danger"
-          onClick={() => void closeFrom(0, false)}
-        >
-          {t("Stop game")}
-        </Button>
-        <Button
-          {...dialogButton}
-          variant="ghost"
-          data-autofocus
-          onClick={onClose}
-        >
-          {t("Cancel")}
-        </Button>
-      </>
-    );
+    actions = [
+      {
+        label: t("Stop game"),
+        tone: "danger",
+        safe: false,
+        onClick: () => void closeFrom(0, false),
+      },
+      cancel,
+    ];
   } else if (step.kind === "closing") {
     title = t("Stopping {{gameName}}…", { gameName });
     body = [t("Waiting for the game to close.")];
-    buttons = (
-      <Button
-        {...dialogButton}
-        variant="ghost"
-        data-autofocus
-        onClick={onClose}
-      >
-        {t("Cancel")}
-      </Button>
-    );
+    actions = [cancel];
   } else if (step.kind === "stillRunning") {
     title = t("{{gameName}} is still running", { gameName });
     body = [t("Force stop ends it right away. Unsaved progress is lost.")];
-    buttons = (
-      <>
-        <Button
-          {...dialogButton}
-          variant="danger"
-          onClick={() => void closeFrom(step.index, true)}
-        >
-          {t("Force stop")}
-        </Button>
-        <Button
-          {...dialogButton}
-          variant="ghost"
-          data-autofocus
-          onClick={onClose}
-        >
-          {t("Cancel")}
-        </Button>
-      </>
-    );
+    const index = step.index;
+    actions = [
+      {
+        label: t("Force stop"),
+        tone: "danger",
+        safe: false,
+        onClick: () => void closeFrom(index, true),
+      },
+      cancel,
+    ];
   } else {
     title = t("PlayCounter can't stop {{gameName}}", { gameName });
     body = [
@@ -203,17 +167,43 @@ export function CloseGameDialog({
         "It may run as administrator or be protected by anti-cheat. Close it in the game.",
       ),
     ];
-    buttons = (
-      <Button
-        {...dialogButton}
-        variant="primary"
-        data-autofocus
-        onClick={onClose}
-      >
-        {t("OK")}
-      </Button>
-    );
+    actions = [
+      { label: t("OK"), tone: "primary", safe: true, onClick: onClose },
+    ];
   }
+  return { step, title, body, actions };
+}
+
+/** Closes running games from My Games (useCloseGameSteps). The safe button
+ *  has the focus at every step, so a stray A / Cross closes nothing. */
+export function CloseGameDialog({
+  sessions,
+  nextGameName,
+  onStart,
+  onClose,
+}: {
+  sessions: ActiveSession[];
+  nextGameName?: string;
+  onStart?: () => void;
+  onClose: () => void;
+}) {
+  const { step, title, body, actions } = useCloseGameSteps({
+    sessions,
+    nextGameName,
+    onStart,
+    onClose,
+  });
+  const footerRef = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    selectControllerItem(
+      footerRef.current?.querySelector<HTMLElement>("[data-autofocus]"),
+    );
+  }, [step.kind]);
 
   return (
     <Modal
@@ -227,7 +217,17 @@ export function CloseGameDialog({
       footer={
         // One full-width row per button: the labels are long in some languages.
         <div ref={footerRef} className="grid gap-2">
-          {buttons}
+          {actions.map((action) => (
+            <Button
+              key={action.label}
+              data-controller-item="dialog-action"
+              variant={action.tone}
+              data-autofocus={action.safe ? true : undefined}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </Button>
+          ))}
         </div>
       }
     >

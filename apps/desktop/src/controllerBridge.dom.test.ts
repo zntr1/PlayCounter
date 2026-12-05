@@ -1259,3 +1259,104 @@ it("leaves the settings controls to the keyboard's own keys", () => {
   press("ArrowRight");
   expect(document.activeElement).toBe(content);
 });
+
+/* docs/console-mode-plan.md, "Controller": while console mode covers the app
+   and no dialog is on top, the pad drives console mode, not the page under
+   it. A dialog on top works as everywhere else. */
+it("hands every pad action to console mode while it is open, and none to the page under it", async () => {
+  const { openConsoleMode, closeConsoleMode } =
+    await import("./consoleMode/consoleModeState");
+  const { CONSOLE_INPUT_EVENT } = await import("./controllerBridge");
+  const card = finishLoading() as HTMLElement;
+  const received: string[] = [];
+  const listener = (event: Event) =>
+    received.push((event as CustomEvent<{ action: string }>).detail.action);
+  window.addEventListener(CONSOLE_INPUT_EVENT, listener);
+  await openConsoleMode();
+  try {
+    for (const action of [
+      "right",
+      "confirm",
+      "openDetails",
+      "nextTab",
+      "back",
+      "toggleFullscreen",
+    ])
+      input(action);
+
+    expect(received).toEqual([
+      "right",
+      "confirm",
+      "openDetails",
+      "nextTab",
+      "back",
+      "toggleFullscreen",
+    ]);
+    expect(card.hasAttribute("data-controller-selected")).toBe(false);
+    expect(useAppStore.getState().activeView).toBe("now");
+  } finally {
+    window.removeEventListener(CONSOLE_INPUT_EVENT, listener);
+    await closeConsoleMode();
+  }
+});
+
+it("lets B close a dialog on top of console mode, as everywhere else", async () => {
+  const { openConsoleMode, closeConsoleMode } =
+    await import("./consoleMode/consoleModeState");
+  const { CONSOLE_INPUT_EVENT } = await import("./controllerBridge");
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.innerHTML =
+    '<button id="leave" data-controller-item="dialog">Leave</button>';
+  document.body.appendChild(dialog);
+  // Dialogs close on Escape; the bridge sends it to the window.
+  const escapes = vi.fn();
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") escapes();
+  };
+  window.addEventListener("keydown", onKey);
+  const received = vi.fn();
+  window.addEventListener(CONSOLE_INPUT_EVENT, received);
+  await openConsoleMode();
+  try {
+    document.querySelector<HTMLElement>("#leave")!.scrollIntoView = vi.fn();
+    document.querySelector<HTMLElement>("#leave")!.focus();
+    input("back");
+
+    expect(escapes).toHaveBeenCalledTimes(1);
+    expect(received).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(CONSOLE_INPUT_EVENT, received);
+    window.removeEventListener("keydown", onKey);
+    await closeConsoleMode();
+  }
+});
+
+/* docs/console-mode-plan.md: the pad's Menu / Options button opens console
+   mode (in fullscreen) instead of plain fullscreen. F11 and the title bar
+   button stay plain fullscreen. */
+it("opens console mode with the Menu button from the normal app", async () => {
+  const { consoleModeOpen, closeConsoleMode } =
+    await import("./consoleMode/consoleModeState");
+  try {
+    input("toggleFullscreen");
+    await Promise.resolve();
+    expect(consoleModeOpen()).toBe(true);
+  } finally {
+    await closeConsoleMode();
+  }
+});
+
+it("leaves the Menu button alone while a dialog is open: B closes the dialog first", async () => {
+  const { consoleModeOpen } = await import("./consoleMode/consoleModeState");
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  document.body.appendChild(dialog);
+
+  input("toggleFullscreen");
+  await Promise.resolve();
+
+  expect(consoleModeOpen()).toBe(false);
+});

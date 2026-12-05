@@ -30,10 +30,12 @@ export const steamProvider: LocalLibraryProvider = {
       provider: "steam",
       accountId,
     }),
-  launch: (externalId, mode = "play") =>
+  launch: (externalId, mode = "play", args) =>
     invoke<void>("library_launch_app", {
       provider: "steam",
       externalId,
       mode,
+      // Steam starts the game with them through `steam.exe -applaunch`.
+      ...(args?.trim() ? { args: args.trim() } : {}),
     }),
 };
