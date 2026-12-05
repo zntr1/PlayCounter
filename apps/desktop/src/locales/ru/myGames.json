@@ -825,5 +825,8 @@
   "The other covers step back while you point at one.": "Остальные обложки отходят на второй план, пока курсор на одной из них.",
   "Space between covers": "Расстояние между обложками",
   "How much room the covers get around them.": "Сколько места остаётся вокруг обложек.",
-  "Details": "Сведения"
+  "Details": "Сведения",
+  "Start with": "Запускать через",
+  "Automatic": "Автоматически",
+  "Launch file ({{exeName}})": "Файл запуска ({{exeName}})"
 }

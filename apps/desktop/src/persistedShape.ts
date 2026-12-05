@@ -9,6 +9,7 @@ const OBJECT_LISTS = [
   "exeCache",
   "launchTargets",
   "manualLaunchTargets",
+  "launchWayChoices",
   "emulatorAutoBinaries",
   "emulatorManualBinaries",
   "emulatorAutoLaunchTargets",

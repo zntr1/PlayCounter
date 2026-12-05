@@ -759,5 +759,8 @@
   "The other covers step back while you point at one.": "The other covers step back while you point at one.",
   "Space between covers": "Space between covers",
   "How much room the covers get around them.": "How much room the covers get around them.",
-  "Details": "Details"
+  "Details": "Details",
+  "Start with": "Start with",
+  "Automatic": "Automatic",
+  "Launch file ({{exeName}})": "Launch file ({{exeName}})"
 }

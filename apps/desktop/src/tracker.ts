@@ -113,6 +113,11 @@ import {
   type LaunchPathStatus,
 } from "./gameLaunch";
 import {
+  isLaunchWay,
+  type LaunchWay,
+  type SavedLaunchWayChoice,
+} from "./launchWay";
+import {
   emulatorTargetCompatibility,
   isValidEmulatorBinaryPath,
   isValidEmulatorContentPath,
@@ -380,6 +385,7 @@ type PersistedState = {
   exeCache?: ExeCacheEntry[];
   launchTargets?: LaunchTarget[];
   manualLaunchTargets?: LaunchTarget[];
+  launchWayChoices?: unknown[];
   emulatorAutoBinaries?: EmulatorBinaryEntry[];
   emulatorManualBinaries?: EmulatorBinaryEntry[];
   emulatorAutoLaunchTargets?: EmulatorLaunchTarget[];
@@ -1257,6 +1263,13 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
       }
     }
   }
+  const launchWayChoices = new Map<string, LaunchWay>();
+  for (const value of persisted.launchWayChoices ?? []) {
+    const entry = value as Partial<SavedLaunchWayChoice>;
+    if (typeof entry.key === "string" && isLaunchWay(entry.way)) {
+      launchWayChoices.set(entry.key, entry.way);
+    }
+  }
   function persistedEmulatorBinary(value: unknown): EmulatorBinaryEntry | null {
     if (!value || typeof value !== "object") return null;
     const entry = value as Partial<EmulatorBinaryEntry>;
@@ -1649,6 +1662,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     exeCache: exeCacheMap,
     launchTargets,
     manualLaunchTargets,
+    launchWayChoices,
     emulatorAutoBinaries,
     emulatorManualBinaries,
     emulatorAutoLaunchTargets,
@@ -9706,6 +9720,7 @@ export function clearLocalLibrary() {
     exeCache: new Map(),
     launchTargets: new Map(),
     manualLaunchTargets: new Map(),
+    launchWayChoices: new Map(),
     emulatorAutoLaunchTargets: new Map(),
     emulatorManualLaunchTargets: new Map(),
     emulatorLaunchCandidates: new Map(),

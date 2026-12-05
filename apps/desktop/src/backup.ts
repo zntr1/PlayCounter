@@ -44,6 +44,7 @@ const DEVICE_LOCAL_KEYS = [
   "blacklist",
   "launchTargets",
   "manualLaunchTargets",
+  "launchWayChoices",
   "emulatorAutoBinaries",
   "emulatorManualBinaries",
   "emulatorAutoLaunchTargets",

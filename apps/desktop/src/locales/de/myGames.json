@@ -759,5 +759,8 @@
   "The other covers step back while you point at one.": "Die anderen Cover treten zurück, während du auf eines zeigst.",
   "Space between covers": "Abstand zwischen den Covern",
   "How much room the covers get around them.": "Wie viel Platz die Cover um sich herum bekommen.",
-  "Details": "Details"
+  "Details": "Details",
+  "Start with": "Starten mit",
+  "Automatic": "Automatisch",
+  "Launch file ({{exeName}})": "Startdatei ({{exeName}})"
 }

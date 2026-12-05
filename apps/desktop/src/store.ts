@@ -57,6 +57,7 @@ import type {
 } from "./emulators/types";
 import { findTour } from "./ui/tour/tourDefinitions";
 import { manualLaunchTargetKey } from "./gameLaunch";
+import { launchWayChoiceKey, type LaunchWay } from "./launchWay";
 import type {
   EmulatorBinaryEntry,
   EmulatorLaunchCandidate,
@@ -578,6 +579,9 @@ export type AppState = {
   rejectedGameFiles: RejectedGameFile[];
   launchTargets: Map<string, LaunchTarget>;
   manualLaunchTargets: Map<string, LaunchTarget>;
+  /** Start with: how Play starts a game on this PC, by game alias. No
+   *  entry is Automatic (docs/launch-choice-plan.md). */
+  launchWayChoices: Map<string, LaunchWay>;
   emulatorAutoBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorManualBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorAutoLaunchTargets: Map<string, EmulatorLaunchTarget>;
@@ -726,6 +730,12 @@ export type AppState = {
     aliases?: readonly LaunchTargetOwner[],
   ) => void;
   removeManualLaunchTarget: (owner: LaunchTargetOwner) => void;
+  /** Saves how Play starts the game with these aliases; null is
+   *  Automatic. The first alias holds it. */
+  setLaunchWayChoice: (
+    aliases: readonly LaunchTargetOwner[],
+    way: LaunchWay | null,
+  ) => void;
   setEmulatorAutoBinary: (entry: EmulatorBinaryEntry) => void;
   removeEmulatorAutoBinary: (emulatorId: string) => void;
   setEmulatorManualBinary: (entry: EmulatorBinaryEntry) => void;
@@ -1098,6 +1108,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   rejectedGameFiles: [],
   launchTargets: new Map(),
   manualLaunchTargets: new Map(),
+  launchWayChoices: new Map(),
   emulatorAutoBinaries: new Map(),
   emulatorManualBinaries: new Map(),
   emulatorAutoLaunchTargets: new Map(),
@@ -1617,6 +1628,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       const manualLaunchTargets = new Map(state.manualLaunchTargets);
       manualLaunchTargets.delete(manualLaunchTargetKey(owner));
       return { manualLaunchTargets };
+    }),
+  setLaunchWayChoice: (aliases, way) =>
+    set((state) => {
+      const launchWayChoices = new Map(state.launchWayChoices);
+      for (const alias of aliases) {
+        launchWayChoices.delete(launchWayChoiceKey(alias));
+      }
+      if (way && aliases[0]) {
+        launchWayChoices.set(launchWayChoiceKey(aliases[0]), way);
+      }
+      return { launchWayChoices };
     }),
   setEmulatorAutoBinary: (entry) => {
     set((state) => {

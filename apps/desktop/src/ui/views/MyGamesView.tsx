@@ -202,6 +202,7 @@ import {
 import {
   Button,
   ContextMenu,
+  ContextMenuHeading,
   ContextMenuSubmenu,
   ContextMenuItem,
   ContextMenuSeparator,
@@ -326,6 +327,12 @@ import {
   resolveEmulatorLaunchTarget,
 } from "../../emulatorLaunch";
 import { isLaunchable, launchableEmulatorMappings } from "../../launchable";
+import {
+  findLaunchWayChoice,
+  launchWaysToChoose,
+  pickLaunchWay,
+  type LaunchWay,
+} from "../../launchWay";
 import { currentPlatform } from "../../platform";
 import {
   CONTROLLER_DETAILS_EVENT,
@@ -3475,6 +3482,8 @@ export function GameLibraryCard({
   );
   const launchTargets = useAppStore((state) => state.launchTargets);
   const manualLaunchTargets = useAppStore((state) => state.manualLaunchTargets);
+  const launchWayChoices = useAppStore((state) => state.launchWayChoices);
+  const setLaunchWayChoice = useAppStore((state) => state.setLaunchWayChoice);
   const emulatorMappings = useAppStore((state) => state.emulatorMappings);
   const emulatorAutoLaunchTargets = useAppStore(
     (state) => state.emulatorAutoLaunchTargets,
@@ -3597,6 +3606,36 @@ export function GameLibraryCard({
         emulatorManualLaunchTargets,
       )
     : undefined;
+  // Start with (docs/launch-choice-plan.md): the ways this game can start
+  // on this PC, and the one Play takes.
+  const launchWays = {
+    setFile: Boolean(manualTarget),
+    xbox: Boolean(xboxLaunchEntry),
+    steam: Boolean(steamLaunchEntry),
+    epic: Boolean(epicLaunchEntry),
+    gog: Boolean(gogLaunchEntry),
+    file: Boolean(primaryLaunchTarget),
+    emulator: Boolean(primaryEmulatorMapping && primaryEmulatorTarget),
+  };
+  const launchWayChoice = findLaunchWayChoice(game.aliases, launchWayChoices);
+  const launchWay = pickLaunchWay(launchWays, launchWayChoice);
+  // A choice whose way is gone counts as Automatic until the way is back.
+  const chosenWay =
+    launchWayChoice && launchWays[launchWayChoice] ? launchWayChoice : null;
+  const startWithWays = demo ? [] : launchWaysToChoose(launchWays);
+  const launchWayLabel = (way: LaunchWay) =>
+    way === "file"
+      ? t("Launch file ({{exeName}})", {
+          exeName: primaryLaunchTarget?.exeName ?? "",
+        })
+      : way === "emulator"
+        ? (primaryEmulatorMapping?.label ?? "")
+        : LIBRARY_PROVIDER_LABELS[way];
+  const chooseLaunchWay = (way: LaunchWay | null) => {
+    contextMenu.close();
+    setLaunchWayChoice(game.aliases, way);
+    persist();
+  };
   const primaryEmulatorCandidate = primaryEmulatorMapping
     ? emulatorLaunchCandidates.get(primaryEmulatorMapping.contentKey)
     : undefined;
@@ -3688,19 +3727,19 @@ export function GameLibraryCard({
     !demo && launchBlocked,
   );
   const playState =
-    xboxLaunchEntry && !manualTarget
+    !demo && launchWay === "xbox"
       ? {
           ...basePlayState,
           ariaLabel: t("Play {{name}} on Xbox", { name: game.name }),
           title: t("Play on Xbox"),
         }
-      : steamLaunchEntry && !manualTarget
+      : !demo && launchWay === "steam"
         ? {
             ...basePlayState,
             ariaLabel: t("Play {{name}} in Steam", { name: game.name }),
             title: t("Play in Steam"),
           }
-        : epicLaunchEntry && !manualTarget
+        : !demo && launchWay === "epic"
           ? {
               ...basePlayState,
               ariaLabel: t("Play {{name}} in Epic Games", { name: game.name }),
@@ -5153,21 +5192,17 @@ export function GameLibraryCard({
     if (demo) {
       startSample("play");
       void handleLaunch();
-    } else if (manualTarget) {
-      void handleLaunch(manualTarget);
-    } else if (xboxLaunchEntry) {
-      void handleXboxLaunch();
-    } else if (steamLaunchEntry) {
-      // Before the learned .exe: started bare, some games miss their
-      // anti-cheat starter or the launcher's sign-in and launch options.
-      void handleSteamLaunch();
-    } else if (epicLaunchEntry) {
-      void handleEpicLaunch();
-    } else if (primaryLaunchTarget) {
+    } else if (launchWay === "file") {
       void handleLaunch(primaryLaunchTarget);
-    } else if (primaryEmulatorMapping && primaryEmulatorTarget) {
+    } else if (launchWay === "xbox") {
+      void handleXboxLaunch();
+    } else if (launchWay === "steam") {
+      void handleSteamLaunch();
+    } else if (launchWay === "epic") {
+      void handleEpicLaunch();
+    } else if (launchWay === "emulator" && primaryEmulatorMapping) {
       void handleEmulatorLaunch(primaryEmulatorMapping);
-    } else if (gogLaunchEntry) {
+    } else if (launchWay === "gog") {
       void handleGogLaunch();
     } else {
       void handleLaunch();
@@ -5213,6 +5248,9 @@ export function GameLibraryCard({
         game.aliases,
       );
       if (!target) return;
+      // A file the player picks is how they want it started.
+      setLaunchWayChoice(game.aliases, "file");
+      persist();
       addToast({
         tone: "success",
         title: t("Launch file saved"),
@@ -5244,6 +5282,11 @@ export function GameLibraryCard({
       forgetManualLaunchTarget(manualTarget.owner);
     } else {
       forgetLaunchTarget(primaryLaunchTarget.exeName);
+    }
+    // Forgetting undoes the pick: Play goes back to Automatic.
+    if (launchWayChoice === "file") {
+      setLaunchWayChoice(game.aliases, null);
+      persist();
     }
     addToast({
       tone: "info",
@@ -5483,6 +5526,27 @@ export function GameLibraryCard({
             dataTour={sampleName("demo-menu-launch-options")}
             menuDataTour={flyoutName("demo-launch-menu")}
           >
+            {startWithWays.length > 0 ? (
+              <>
+                <ContextMenuHeading>{t("Start with")}</ContextMenuHeading>
+                <ContextMenuItem
+                  selected={chosenWay === null}
+                  onClick={() => chooseLaunchWay(null)}
+                >
+                  {t("Automatic")}
+                </ContextMenuItem>
+                {startWithWays.map((way) => (
+                  <ContextMenuItem
+                    key={way}
+                    selected={chosenWay === way}
+                    onClick={() => chooseLaunchWay(way)}
+                  >
+                    {launchWayLabel(way)}
+                  </ContextMenuItem>
+                ))}
+                <ContextMenuSeparator />
+              </>
+            ) : null}
             {steamActions.showOpenInLauncher ? (
               <>
                 {steamActions.showPlayInLauncher ? (

@@ -91,7 +91,7 @@ export function launchGamesGuide(): TourDefinition {
         anchor: row("gameLaunching"),
         title: t("How Play starts your games"),
         body: t(
-          "Games from Xbox, Steam and Epic Games start through their launcher, unless you set a launch file. GOG starts its own file. Battle.net only opens the launcher.",
+          "Games from Xbox, Steam and Epic Games start through their launcher, unless you set a launch file or pick another way under Launch options › Start with. GOG starts its own file. Battle.net only opens the launcher.",
         ),
       },
       {
