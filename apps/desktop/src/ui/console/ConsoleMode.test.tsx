@@ -576,3 +576,26 @@ it("keeps the Details close button in its corner when the pad rings it", () => {
   // panel (D-pad left in Details).
   expect(close.classList.contains("absolute")).toBe(true);
 });
+
+it("labels Stop for a running game with the key that presses it, like Play, not with a stop square", async () => {
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  const button = container.querySelector<HTMLButtonElement>(".console-play")!;
+  expect(button.textContent).toBe("EnterStop");
+  expect(button.querySelector("kbd")?.textContent).toBe("Enter");
+  expect(button.querySelector(".console-stop-icon")).toBeNull();
+});

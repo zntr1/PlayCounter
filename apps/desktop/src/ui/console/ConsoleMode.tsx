@@ -727,7 +727,7 @@ function ConsoleStage({
           >
             {session ? (
               <>
-                <span className="console-stop-icon" aria-hidden />
+                <KeyLabel pad="A" keyName={t("Enter")} />
                 {t("Stop")}
               </>
             ) : launcher.launching ? (

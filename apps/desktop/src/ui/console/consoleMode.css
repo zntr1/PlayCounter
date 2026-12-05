@@ -367,14 +367,13 @@
   width: 1.6em !important;
   height: 1.6em !important;
 }
+/* A running game: Stop, in the red of the Stop game question. */
 .console-play.is-running {
-  background: rgb(var(--color-text));
+  background: rgb(var(--color-danger-solid));
+  color: #fff;
 }
-.console-stop-icon {
-  width: 0.8em;
-  height: 0.8em;
-  border-radius: 2px;
-  background: currentColor;
+.console-play.is-running:hover:not(:disabled) {
+  background: rgb(var(--color-danger-solid-hover));
 }
 .console-details-button {
   background: rgb(255 255 255 / 0.1);
