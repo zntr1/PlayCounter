@@ -762,5 +762,12 @@
   "Details": "Details",
   "Start with": "Start with",
   "Automatic": "Automatic",
-  "Launch file ({{exeName}})": "Launch file ({{exeName}})"
+  "Launch file ({{exeName}})": "Launch file ({{exeName}})",
+  "Startup arguments…": "Startup arguments…",
+  "Startup arguments": "Startup arguments",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter adds them when it starts {{name}} from its file.",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.",
+  "Arguments": "Arguments",
+  "Save": "Save",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter sends them when Play starts {{name}}, from its file or through Steam."
 }

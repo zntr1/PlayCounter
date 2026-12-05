@@ -266,7 +266,25 @@ fn manifest_installed(manifest: &Manifest) -> bool {
     manifest.fully_installed && manifest.install_path.is_dir()
 }
 
-pub fn launch_app(external_id: &str, mode: &str) -> Result<(), LaunchError> {
+/// The startup arguments as the player typed them; blank is none.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn startup_arguments(args: Option<&str>) -> Option<&str> {
+    args.map(str::trim).filter(|args| !args.is_empty())
+}
+
+/// `steam.exe -applaunch <id> <args>`: Steam starts the game with the
+/// player's startup arguments. steam://run would warn about them every time.
+#[cfg(windows)]
+fn applaunch_command(steam_root: &Path, app_id: &str, args: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+
+    let mut command = std::process::Command::new(steam_root.join("steam.exe"));
+    // Passed on unchanged: each game reads its own command line.
+    command.arg("-applaunch").arg(app_id).raw_arg(args);
+    command
+}
+
+pub fn launch_app(external_id: &str, mode: &str, args: Option<&str>) -> Result<(), LaunchError> {
     let url = steam_url(external_id, mode)?;
 
     #[cfg(windows)]
@@ -279,6 +297,26 @@ pub fn launch_app(external_id: &str, mode: &str) -> Result<(), LaunchError> {
                 "Steam no longer has this game installed.",
             ));
         }
+        if let Some(args) = startup_arguments(args).filter(|_| mode == "play") {
+            let Some(root) = find_steam_root().0 else {
+                return Err(LaunchError::new(
+                    LaunchErrorKind::SpawnFailed,
+                    "Steam installation was not found.",
+                ));
+            };
+            return applaunch_command(&root, external_id, args)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .map(|_| ())
+                .map_err(|error| {
+                    LaunchError::new(
+                        LaunchErrorKind::SpawnFailed,
+                        format!("Could not open Steam: {error}"),
+                    )
+                });
+        }
         crate::shell_open::open_url(&url).map_err(|error| {
             LaunchError::new(
                 LaunchErrorKind::SpawnFailed,
@@ -289,7 +327,7 @@ pub fn launch_app(external_id: &str, mode: &str) -> Result<(), LaunchError> {
 
     #[cfg(not(windows))]
     {
-        let _ = url;
+        let _ = (url, args);
         Err(LaunchError::new(
             LaunchErrorKind::Unsupported,
             "Local Steam launching is only available on Windows.",
@@ -570,6 +608,25 @@ fn parse_u64(value: Option<&str>) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn startup_arguments_go_to_steam_applaunch_as_typed() {
+        let root = PathBuf::from(r"C:\Program Files (x86)\Steam");
+        let command = applaunch_command(&root, "252950", r#"-dx11 -name "My Save""#);
+        assert_eq!(command.get_program(), root.join("steam.exe").as_os_str());
+        assert_eq!(
+            command.get_args().collect::<Vec<_>>(),
+            ["-applaunch", "252950", r#"-dx11 -name "My Save""#]
+        );
+    }
+
+    #[test]
+    fn blank_startup_arguments_are_none() {
+        assert_eq!(startup_arguments(Some("  -dx11  ")), Some("-dx11"));
+        assert_eq!(startup_arguments(Some("   ")), None);
+        assert_eq!(startup_arguments(None), None);
+    }
 
     #[test]
     fn validates_steam_protocol_inputs_without_launching() {

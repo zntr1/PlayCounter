@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { savedFieldHome } from "./account/records";
 import { createTransferData } from "./backup";
-import { findLaunchWayChoice } from "./launchWay";
+import { findLaunchArguments, findLaunchWayChoice } from "./launchWay";
 import { STORAGE_KEY } from "./persistence";
 import { useAppStore } from "./store";
 import { hydrate, persist } from "./tracker";
 
-/* docs/launch-choice-plan.md, "Saved where": the choice stays on this PC. */
+/* docs/launch-choice-plan.md, "Saved where": the choice and the startup
+   arguments stay on this PC. */
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -60,4 +61,30 @@ it("a choice goes neither into a backup nor into the account", () => {
   expect(saved.launchWayChoices).toHaveLength(1);
   expect(createTransferData(saved)).not.toHaveProperty("launchWayChoices");
   expect(savedFieldHome("launchWayChoices")).toBe("pc");
+});
+
+it("startup arguments survive a restart", () => {
+  useAppStore.getState().setLaunchArguments(rocketLeague, "-dx11 -nomovie");
+  persist();
+  restart();
+  expect(
+    findLaunchArguments(rocketLeague, useAppStore.getState().launchArguments),
+  ).toBe("-dx11 -nomovie");
+});
+
+it("empty startup arguments are saved as none", () => {
+  useAppStore.getState().setLaunchArguments(rocketLeague, "-dx11");
+  useAppStore.getState().setLaunchArguments(rocketLeague, "  ");
+  persist();
+  restart();
+  expect(useAppStore.getState().launchArguments.size).toBe(0);
+});
+
+it("startup arguments go neither into a backup nor into the account", () => {
+  useAppStore.getState().setLaunchArguments(rocketLeague, "-dx11");
+  persist();
+  const saved = JSON.parse(storage.get(STORAGE_KEY)!);
+  expect(saved.launchArguments).toHaveLength(1);
+  expect(createTransferData(saved)).not.toHaveProperty("launchArguments");
+  expect(savedFieldHome("launchArguments")).toBe("pc");
 });

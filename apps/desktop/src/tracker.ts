@@ -115,6 +115,7 @@ import {
 import {
   isLaunchWay,
   type LaunchWay,
+  type SavedLaunchArguments,
   type SavedLaunchWayChoice,
 } from "./launchWay";
 import {
@@ -386,6 +387,7 @@ type PersistedState = {
   launchTargets?: LaunchTarget[];
   manualLaunchTargets?: LaunchTarget[];
   launchWayChoices?: unknown[];
+  launchArguments?: unknown[];
   emulatorAutoBinaries?: EmulatorBinaryEntry[];
   emulatorManualBinaries?: EmulatorBinaryEntry[];
   emulatorAutoLaunchTargets?: EmulatorLaunchTarget[];
@@ -1270,6 +1272,17 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
       launchWayChoices.set(entry.key, entry.way);
     }
   }
+  const launchArguments = new Map<string, string>();
+  for (const value of persisted.launchArguments ?? []) {
+    const entry = value as Partial<SavedLaunchArguments>;
+    if (
+      typeof entry.key === "string" &&
+      typeof entry.args === "string" &&
+      entry.args.trim()
+    ) {
+      launchArguments.set(entry.key, entry.args.trim());
+    }
+  }
   function persistedEmulatorBinary(value: unknown): EmulatorBinaryEntry | null {
     if (!value || typeof value !== "object") return null;
     const entry = value as Partial<EmulatorBinaryEntry>;
@@ -1663,6 +1676,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     launchTargets,
     manualLaunchTargets,
     launchWayChoices,
+    launchArguments,
     emulatorAutoBinaries,
     emulatorManualBinaries,
     emulatorAutoLaunchTargets,
@@ -2024,15 +2038,19 @@ function recordLaunchTargets(matches: ProcessMatch[]) {
   }
 }
 
+/** Starts a game's file. `args` are the game's startup arguments, passed
+ *  as the player typed them; blank sends none. */
 export async function launchGame(
   target: Pick<LaunchTarget, "exeName" | "path" | "owner">,
+  args?: string,
 ): Promise<LaunchOutcome> {
-  return launchGameFile(target, true);
+  return launchGameFile(target, true, args?.trim() || undefined);
 }
 
 async function launchGameFile(
   target: Pick<LaunchTarget, "exeName" | "path" | "owner">,
   lookForMove: boolean,
+  args: string | undefined,
 ): Promise<LaunchOutcome> {
   if (useAppStore.getState().settings.gameLaunchingEnabled !== true) {
     throw new Error(t("Enable 'Launch games directly' in Settings first."));
@@ -2044,7 +2062,10 @@ async function launchGameFile(
   launchInFlight.set(key, Number.POSITIVE_INFINITY);
   logRuntime(`game launch requested ${target.exeName}`);
   try {
-    await invoke("launch_executable", { path: target.path });
+    await invoke(
+      "launch_executable",
+      args ? { path: target.path, args } : { path: target.path },
+    );
     logRuntime(`game launch started ${target.exeName}`);
     launchInFlight.set(key, Date.now() + LAUNCH_REENTRY_GUARD_MS);
     return "launched";
@@ -2056,7 +2077,7 @@ async function launchGameFile(
       const movedTo = (await findMovedFiles([target.path], "play")).get(key);
       if (movedTo) {
         logRuntime(`game launch file found on another drive ${target.exeName}`);
-        return launchGameFile({ ...target, path: movedTo }, false);
+        return launchGameFile({ ...target, path: movedTo }, false, args);
       }
     }
     if (shouldForgetOnLaunchError(launchErrorKind(error))) {
@@ -9721,6 +9742,7 @@ export function clearLocalLibrary() {
     launchTargets: new Map(),
     manualLaunchTargets: new Map(),
     launchWayChoices: new Map(),
+    launchArguments: new Map(),
     emulatorAutoLaunchTargets: new Map(),
     emulatorManualLaunchTargets: new Map(),
     emulatorLaunchCandidates: new Map(),

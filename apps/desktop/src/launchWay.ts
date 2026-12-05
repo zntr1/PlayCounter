@@ -58,16 +58,30 @@ export function launchWaysToChoose(ways: LaunchWays): LaunchWay[] {
 
 export const launchWayChoiceKey = manualLaunchTargetKey;
 
-export function findLaunchWayChoice(
+function findForGame<T>(
   aliases: readonly LaunchOwner[],
-  choices: ReadonlyMap<string, LaunchWay>,
-): LaunchWay | undefined {
+  values: ReadonlyMap<string, T>,
+): T | undefined {
   for (const alias of aliases) {
-    const choice = choices.get(launchWayChoiceKey(alias));
-    if (choice) return choice;
+    const value = values.get(launchWayChoiceKey(alias));
+    if (value) return value;
   }
   return undefined;
 }
 
+export const findLaunchWayChoice = (
+  aliases: readonly LaunchOwner[],
+  choices: ReadonlyMap<string, LaunchWay>,
+) => findForGame(aliases, choices);
+
+/** The startup arguments the player gave a game: sent when Play starts its
+ *  file, not when a launcher starts it. */
+export const findLaunchArguments = (
+  aliases: readonly LaunchOwner[],
+  launchArguments: ReadonlyMap<string, string>,
+) => findForGame(aliases, launchArguments);
+
 /** How a choice is saved: one entry per game. */
 export type SavedLaunchWayChoice = { key: string; way: LaunchWay };
+/** How startup arguments are saved: one entry per game. */
+export type SavedLaunchArguments = { key: string; args: string };

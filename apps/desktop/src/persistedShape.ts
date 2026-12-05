@@ -10,6 +10,7 @@ const OBJECT_LISTS = [
   "launchTargets",
   "manualLaunchTargets",
   "launchWayChoices",
+  "launchArguments",
   "emulatorAutoBinaries",
   "emulatorManualBinaries",
   "emulatorAutoLaunchTargets",

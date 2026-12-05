@@ -65,6 +65,7 @@ import {
   Settings2,
   SlidersHorizontal,
   Square,
+  Terminal,
   Timer,
   Trash2,
   Trophy,
@@ -328,6 +329,7 @@ import {
 } from "../../emulatorLaunch";
 import { isLaunchable, launchableEmulatorMappings } from "../../launchable";
 import {
+  findLaunchArguments,
   findLaunchWayChoice,
   launchWaysToChoose,
   pickLaunchWay,
@@ -3148,6 +3150,7 @@ export function GameLibraryCard({
   const [showAdjustPlaytime, setShowAdjustPlaytime] = useState(false);
   const [showMatchCheck, setShowMatchCheck] = useState(false);
   const [settingLaunchFile, setSettingLaunchFile] = useState(false);
+  const [editingLaunchArguments, setEditingLaunchArguments] = useState(false);
   const [confirmShareOpen, setConfirmShareOpen] = useState(false);
   const libraryMatchOffers = useLibraryMatchOffers((state) => state.offers);
   const playcounterMatchOffers = useLibraryMatchOffers(
@@ -3484,6 +3487,8 @@ export function GameLibraryCard({
   const manualLaunchTargets = useAppStore((state) => state.manualLaunchTargets);
   const launchWayChoices = useAppStore((state) => state.launchWayChoices);
   const setLaunchWayChoice = useAppStore((state) => state.setLaunchWayChoice);
+  const launchArgumentsByGame = useAppStore((state) => state.launchArguments);
+  const setLaunchArguments = useAppStore((state) => state.setLaunchArguments);
   const emulatorMappings = useAppStore((state) => state.emulatorMappings);
   const emulatorAutoLaunchTargets = useAppStore(
     (state) => state.emulatorAutoLaunchTargets,
@@ -3636,6 +3641,11 @@ export function GameLibraryCard({
     setLaunchWayChoice(game.aliases, way);
     persist();
   };
+  // Sent when Play starts the game's file; a launcher uses its own.
+  const launchArguments = findLaunchArguments(
+    game.aliases,
+    launchArgumentsByGame,
+  );
   const primaryEmulatorCandidate = primaryEmulatorMapping
     ? emulatorLaunchCandidates.get(primaryEmulatorMapping.contentKey)
     : undefined;
@@ -4866,7 +4876,7 @@ export function GameLibraryCard({
     setLaunching(true);
     let keepLaunchFeedback = false;
     try {
-      const outcome = await launchGame(target);
+      const outcome = await launchGame(target, launchArguments);
       if (outcome === "busy") {
         addToast({
           tone: "info",
@@ -5005,7 +5015,11 @@ export function GameLibraryCard({
       const provider = await import("../../library/providers").then((module) =>
         module.loadLibraryProvider(providerId),
       );
-      await provider.launch(entry.externalId);
+      await provider.launch(
+        entry.externalId,
+        "play",
+        providerId === "steam" ? launchArguments : undefined,
+      );
       keepLaunchFeedback = true;
       hideToTrayWhenGameStarts(game.aliases);
       markLaunchedGameSeen(game);
@@ -5666,6 +5680,22 @@ export function GameLibraryCard({
                     ? t("Change launch file…")
                     : t("Set launch file…")}
                 </ContextMenuItem>
+                {launchFiles.length > 0 ? (
+                  <ContextMenuItem
+                    icon={Terminal}
+                    dataTour={sampleName("demo-menu-launch-arguments")}
+                    onClick={() => {
+                      if (demo) {
+                        sampleOnly("startup-arguments", t("Startup arguments"));
+                        return;
+                      }
+                      contextMenu.close();
+                      setEditingLaunchArguments(true);
+                    }}
+                  >
+                    {t("Startup arguments…")}
+                  </ContextMenuItem>
+                ) : null}
                 {launchFiles[0] ? (
                   <ContextMenuItem
                     icon={FolderOpen}
@@ -6240,6 +6270,20 @@ export function GameLibraryCard({
       {renderContextMenu()}
       {renderDetailsDialog()}
       {launchFileDialog}
+      {editingLaunchArguments ? (
+        <LaunchArgumentsDialog
+          gameName={game.name}
+          initial={launchArguments ?? ""}
+          throughSteam={Boolean(steamLaunchEntry)}
+          launchers={epicLaunchEntry ? [LIBRARY_PROVIDER_LABELS.epic] : []}
+          onCancel={() => setEditingLaunchArguments(false)}
+          onSave={(args) => {
+            setLaunchArguments(game.aliases, args);
+            persist();
+            setEditingLaunchArguments(false);
+          }}
+        />
+      ) : null}
       {closeGameDialog}
       {renderDemoAction()}
       {sampleLibrary ? (
@@ -9016,6 +9060,87 @@ function MatchCheckDialog({
           </div>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/** Startup arguments for one game, sent when Play starts its file. */
+function LaunchArgumentsDialog({
+  gameName,
+  initial,
+  throughSteam,
+  launchers,
+  onCancel,
+  onSave,
+}: {
+  gameName: string;
+  initial: string;
+  /** Steam takes them too (`steam.exe -applaunch`). */
+  throughSteam: boolean;
+  /** The launchers this game also starts through that bring their own. */
+  launchers: string[];
+  onCancel: () => void;
+  onSave: (args: string) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Modal
+      size="sm"
+      labelId="launch-arguments-dialog-title"
+      eyebrow={t("Launch options")}
+      title={t("Startup arguments")}
+      subtitle={gameName}
+      icon={Terminal}
+      onClose={onCancel}
+      footer={
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button variant="primary" onClick={() => onSave(value)}>
+            {t("Save")}
+          </Button>
+          <Button variant="ghost" onClick={onCancel}>
+            {t("Cancel")}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mt-2 text-sm text-text-muted">
+        {throughSteam
+          ? t(
+              "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.",
+              { name: gameName },
+            )
+          : t("PlayCounter adds them when it starts {{name}} from its file.", {
+              name: gameName,
+            })}
+      </p>
+      {launchers.map((launcher) => (
+        <p key={launcher} className="mt-2 text-sm text-text-muted">
+          {t(
+            "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.",
+            { launcher },
+          )}
+        </p>
+      ))}
+      <form
+        className="mt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave(value);
+        }}
+      >
+        <label className="grid gap-1.5 text-xs font-medium text-text-muted">
+          {t("Arguments")}
+          <Input
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            maxLength={1000}
+            spellCheck={false}
+            data-autofocus
+            // i18n-exempt: command-line flags read the same in every language
+            placeholder="-dx11 -skipintro"
+          />
+        </label>
+      </form>
     </Modal>
   );
 }

@@ -12,7 +12,11 @@ import {
 } from "../../../gameLaunch";
 import { hideToTrayWhenGameStarts } from "../../../hideToTrayOnLaunch";
 import { isLaunchable, launchableEmulatorMappings } from "../../../launchable";
-import { findLaunchWayChoice, pickLaunchWay } from "../../../launchWay";
+import {
+  findLaunchArguments,
+  findLaunchWayChoice,
+  pickLaunchWay,
+} from "../../../launchWay";
 import { forgetUninstalledLibraryInstalls } from "../../../library/installRecheck";
 import {
   libraryLaunchErrorMessage,
@@ -54,6 +58,7 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
   const launchTargets = useAppStore((state) => state.launchTargets);
   const manualLaunchTargets = useAppStore((state) => state.manualLaunchTargets);
   const launchWayChoices = useAppStore((state) => state.launchWayChoices);
+  const launchArguments = useAppStore((state) => state.launchArguments);
   const emulatorMappings = useAppStore((state) => state.emulatorMappings);
   const emulatorAutoLaunchTargets = useAppStore(
     (state) => state.emulatorAutoLaunchTargets,
@@ -255,7 +260,10 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
           }[provider]
         : undefined;
       if (launchWay === "file" && primaryLaunchTarget) {
-        const outcome = await launchGame(primaryLaunchTarget);
+        const outcome = await launchGame(
+          primaryLaunchTarget,
+          findLaunchArguments(game.aliases, launchArguments),
+        );
         if (outcome === "busy") {
           addToast({
             tone: "info",
@@ -268,7 +276,13 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
         try {
           const module = await import("../../../library/providers");
           const library = await module.loadLibraryProvider(provider);
-          await library.launch(launcherEntry.externalId);
+          await library.launch(
+            launcherEntry.externalId,
+            "play",
+            provider === "steam"
+              ? findLaunchArguments(game.aliases, launchArguments)
+              : undefined,
+          );
         } catch (error) {
           if (shouldForgetLibraryInstallOnLaunchError(error)) {
             removeLibraryInstall(provider, launcherEntry.externalId);

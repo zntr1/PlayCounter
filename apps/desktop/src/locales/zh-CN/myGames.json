@@ -729,5 +729,12 @@
   "Details": "详情",
   "Start with": "启动方式",
   "Automatic": "自动",
-  "Launch file ({{exeName}})": "启动文件（{{exeName}}）"
+  "Launch file ({{exeName}})": "启动文件（{{exeName}}）",
+  "Startup arguments…": "启动参数…",
+  "Startup arguments": "启动参数",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter 从文件启动 {{name}} 时会附加这些参数。",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "通过 {{launcher}} 启动时，游戏使用在 {{launcher}} 中设置的启动选项。",
+  "Arguments": "参数",
+  "Save": "保存",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter 从文件或通过 Steam 启动 {{name}} 时会附加这些参数。"
 }

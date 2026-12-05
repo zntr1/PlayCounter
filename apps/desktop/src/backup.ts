@@ -45,6 +45,7 @@ const DEVICE_LOCAL_KEYS = [
   "launchTargets",
   "manualLaunchTargets",
   "launchWayChoices",
+  "launchArguments",
   "emulatorAutoBinaries",
   "emulatorManualBinaries",
   "emulatorAutoLaunchTargets",

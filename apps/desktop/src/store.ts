@@ -582,6 +582,9 @@ export type AppState = {
   /** Start with: how Play starts a game on this PC, by game alias. No
    *  entry is Automatic (docs/launch-choice-plan.md). */
   launchWayChoices: Map<string, LaunchWay>;
+  /** Startup arguments per game on this PC, by game alias; sent when Play
+   *  starts the game's file. */
+  launchArguments: Map<string, string>;
   emulatorAutoBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorManualBinaries: Map<string, EmulatorBinaryEntry>;
   emulatorAutoLaunchTargets: Map<string, EmulatorLaunchTarget>;
@@ -735,6 +738,11 @@ export type AppState = {
   setLaunchWayChoice: (
     aliases: readonly LaunchTargetOwner[],
     way: LaunchWay | null,
+  ) => void;
+  /** Saves the game's startup arguments; blank removes them. */
+  setLaunchArguments: (
+    aliases: readonly LaunchTargetOwner[],
+    args: string | null,
   ) => void;
   setEmulatorAutoBinary: (entry: EmulatorBinaryEntry) => void;
   removeEmulatorAutoBinary: (emulatorId: string) => void;
@@ -1109,6 +1117,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   launchTargets: new Map(),
   manualLaunchTargets: new Map(),
   launchWayChoices: new Map(),
+  launchArguments: new Map(),
   emulatorAutoBinaries: new Map(),
   emulatorManualBinaries: new Map(),
   emulatorAutoLaunchTargets: new Map(),
@@ -1639,6 +1648,18 @@ export const useAppStore = create<AppState>((set, get) => ({
         launchWayChoices.set(launchWayChoiceKey(aliases[0]), way);
       }
       return { launchWayChoices };
+    }),
+  setLaunchArguments: (aliases, args) =>
+    set((state) => {
+      const launchArguments = new Map(state.launchArguments);
+      for (const alias of aliases) {
+        launchArguments.delete(launchWayChoiceKey(alias));
+      }
+      const text = args?.trim();
+      if (text && aliases[0]) {
+        launchArguments.set(launchWayChoiceKey(aliases[0]), text);
+      }
+      return { launchArguments };
     }),
   setEmulatorAutoBinary: (entry) => {
     set((state) => {
