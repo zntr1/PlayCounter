@@ -8,6 +8,7 @@ import { usePlayerCard } from "../../account/playerCard";
 import { profileTitle } from "../../account/profileBadges";
 import { useAccount } from "../../account/session";
 import { appLocale, getT } from "../../i18n";
+import { savePathEnding } from "../../savePath";
 import { useAppStore } from "../../store";
 import { formatDuration } from "../components";
 import { Button, Modal } from "../primitives";
@@ -207,11 +208,12 @@ export function ShareCardDialog({ onClose }: { onClose: () => void }) {
         notMade();
         return;
       }
-      const path = await save({
+      const picked = await save({
         defaultPath: pictureFileName(name),
         filters: [{ name: "PNG", extensions: ["png"] }],
       });
-      if (!path) return;
+      if (!picked) return;
+      const path = savePathEnding(picked, "png");
       await invoke("write_binary_file", {
         path,
         bytes: [...new Uint8Array(await blob.arrayBuffer())],

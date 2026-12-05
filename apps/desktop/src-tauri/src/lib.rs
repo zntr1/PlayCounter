@@ -331,10 +331,66 @@ fn write_art(
     path_to_string(path)
 }
 
+// The three commands below read and write where the web UI says: the place
+// the player picked in a file window. They do only what those windows are
+// for, so a script that got into one of PlayCounter's windows cannot put a
+// program on the PC with them: the main window asks, a backup is written as
+// .json, and a picture as a PNG.
+
+/// The small windows over a game (note, timer, popups) never pick files.
+fn may_use_picked_files(window_label: &str) -> bool {
+    window_label == notification_overlay::MAIN_LABEL
+}
+
+fn picked_files_window(window: &tauri::Window) -> Result<(), String> {
+    if may_use_picked_files(window.label()) {
+        Ok(())
+    } else {
+        Err("unauthorized window".into())
+    }
+}
+
+/// Whether `path` names a file with this ending, whatever its case. A name
+/// with a colon is none: on Windows `run.cmd:card.png` is a second stream of
+/// `run.cmd`, and writing it makes that file.
+fn names_a_file_ending(path: &Path, ending: &str) -> bool {
+    let plain_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| !name.contains(':'));
+    plain_name
+        && path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case(ending))
+}
+
+/// What `write_text_file` takes: a backup or the account's data, as .json.
+fn json_to_save(path: &Path) -> Result<(), String> {
+    if !names_a_file_ending(path, "json") {
+        return Err("not a .json file name".into());
+    }
+    Ok(())
+}
+
+/// What `write_binary_file` takes: a PNG picture under a .png name.
+fn png_to_save(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    const PNG_START: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+    if !names_a_file_ending(path, "png") {
+        return Err("not a .png file name".into());
+    }
+    if !bytes.starts_with(PNG_START) {
+        return Err("not a PNG picture".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
-fn read_text_file(path: String) -> Result<String, String> {
+fn read_text_file(window: tauri::Window, path: String) -> Result<String, String> {
     const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024;
 
+    picked_files_window(&window)?;
     let path = PathBuf::from(path);
     let size = fs::metadata(&path)
         .map_err(|error| error.to_string())?
@@ -346,15 +402,20 @@ fn read_text_file(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    fs::write(PathBuf::from(path), contents).map_err(|error| error.to_string())
+fn write_text_file(window: tauri::Window, path: String, contents: String) -> Result<(), String> {
+    picked_files_window(&window)?;
+    let path = PathBuf::from(path);
+    json_to_save(&path)?;
+    fs::write(path, contents).map_err(|error| error.to_string())
 }
 
-/// A file the player picked in the save dialog, such as the player card as a
-/// picture.
+/// The player card as a picture, where the player picked in the save dialog.
 #[tauri::command]
-fn write_binary_file(path: String, bytes: Vec<u8>) -> Result<(), String> {
-    fs::write(PathBuf::from(path), bytes).map_err(|error| error.to_string())
+fn write_binary_file(window: tauri::Window, path: String, bytes: Vec<u8>) -> Result<(), String> {
+    picked_files_window(&window)?;
+    let path = PathBuf::from(path);
+    png_to_save(&path, &bytes)?;
+    fs::write(path, bytes).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -1070,6 +1131,107 @@ fn open_folder(path: &Path) -> Result<(), String> {
 
 fn open_url(url: &str) -> Result<(), String> {
     shell_open::open_url(url)
+}
+
+#[cfg(test)]
+mod picked_file_tests {
+    use super::{json_to_save, may_use_picked_files, png_to_save};
+    use std::path::Path;
+
+    const PNG: [u8; 12] = [
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D,
+    ];
+    /// The start of a Windows program.
+    const PROGRAM: &[u8] = b"MZ\x90\x00\x03\x00\x00\x00";
+    const STARTUP: &str =
+        r"C:\Users\Phil\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup";
+
+    #[test]
+    fn only_the_main_window_reads_and_writes_picked_files() {
+        assert!(may_use_picked_files(
+            crate::notification_overlay::MAIN_LABEL
+        ));
+        for label in [
+            crate::quick_note::LABEL.to_string(),
+            format!("{}0", crate::notification_overlay::OVERLAY_LABEL_PREFIX),
+            format!("{}0", crate::live_timer::LABEL_PREFIX),
+            String::new(),
+        ] {
+            assert!(!may_use_picked_files(&label), "{label}");
+        }
+    }
+
+    #[test]
+    fn saves_the_player_card_where_the_save_window_says() {
+        for path in [
+            r"C:\Users\Phil\Pictures\Phil - PlayCounter.png",
+            r"D:\Cards\Phil The Best - PlayCounter.PNG",
+        ] {
+            assert_eq!(png_to_save(Path::new(path), &PNG), Ok(()), "{path}");
+        }
+    }
+
+    #[test]
+    fn writes_no_picture_under_a_name_that_is_not_a_png() {
+        for name in [
+            "update.exe",
+            "card.png.exe",
+            "card.png.cmd",
+            "card.jpg",
+            "card",
+            "card.png.",
+            "png",
+        ] {
+            let path = format!(r"{STARTUP}\{name}");
+            assert!(png_to_save(Path::new(&path), &PNG).is_err(), "{path}");
+        }
+    }
+
+    // On Windows `run.cmd:card.png` is a second stream of `run.cmd`: writing
+    // it makes that file.
+    #[cfg(windows)]
+    #[test]
+    fn writes_into_no_second_stream_of_another_file() {
+        let path = format!(r"{STARTUP}\run.cmd:card.png");
+        assert!(png_to_save(Path::new(&path), &PNG).is_err());
+        let path = format!(r"{STARTUP}\run.cmd:backup.json");
+        assert!(json_to_save(Path::new(&path)).is_err());
+    }
+
+    #[test]
+    fn writes_nothing_but_a_png_as_a_picture() {
+        let path = Path::new(r"C:\Users\Phil\Pictures\Phil - PlayCounter.png");
+        assert!(png_to_save(path, PROGRAM).is_err());
+        assert!(png_to_save(path, &[]).is_err());
+        assert!(png_to_save(path, b"\xff\xd8\xff\xe0 a JPEG").is_err());
+        assert!(png_to_save(path, &PNG[..4]).is_err());
+    }
+
+    #[test]
+    fn saves_a_backup_and_the_accounts_data_as_json() {
+        for path in [
+            r"C:\Users\Phil\Documents\playcounter-backup-2026-12-05.json",
+            r"D:\Backups\playcounter-account-2026-12-05.JSON",
+        ] {
+            assert_eq!(json_to_save(Path::new(path)), Ok(()), "{path}");
+        }
+    }
+
+    #[test]
+    fn writes_no_text_file_under_a_name_that_is_not_json() {
+        for name in [
+            "run.cmd",
+            "run.bat",
+            "run.ps1",
+            "run.vbs",
+            "backup.json.cmd",
+            "backup",
+            "backup.json.",
+        ] {
+            let path = format!(r"{STARTUP}\{name}");
+            assert!(json_to_save(Path::new(&path)).is_err(), "{path}");
+        }
+    }
 }
 
 #[cfg(test)]

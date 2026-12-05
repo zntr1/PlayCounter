@@ -22,7 +22,7 @@ vi.mock("../persistence", async (original) => ({
   suspendPersistenceForReset: suspendMock,
 }));
 
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { readLibraryAutoAdd } from "../library/libraryAutoAddState";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
 import { takeAddedNotice } from "./addedNotice";
@@ -33,6 +33,7 @@ import {
   accountHolds,
   addBackupToLibrary,
   configureAccountRuntime,
+  downloadAccountData,
   endVisitHere,
   fetchAccountContributions,
   refreshAccount,
@@ -2575,5 +2576,28 @@ describe("games left out, and the card after the restart", () => {
       stop();
       expect(seen).toContainEqual({ done: 2, total: 2 });
     });
+  });
+});
+
+// PlayCounter writes a text file only under a .json name
+// (src-tauri/src/lib.rs, `json_to_save`); the save window lets a player type
+// any name.
+describe("the account's data as a file", () => {
+  it.each([
+    ["D:\\Backups\\my account", "D:\\Backups\\my account.json"],
+    ["D:\\Backups\\account.txt", "D:\\Backups\\account.txt.json"],
+    ["D:\\Backups\\ACCOUNT.JSON", "D:\\Backups\\ACCOUNT.JSON"],
+  ])("is saved under %s as %s", async (typed, written) => {
+    configureAccountRuntime({
+      server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    vi.mocked(save).mockResolvedValue(typed);
+
+    await expect(downloadAccountData()).resolves.toBe(true);
+
+    expect(invoked("write_text_file").map((call) => call[1].path)).toEqual([
+      written,
+    ]);
   });
 });
