@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { toggleFullscreen } from "./fullscreen";
+import {
+  consoleModeOpen,
+  openConsoleMode,
+} from "./consoleMode/consoleModeState";
 import { currentPlatform } from "./platform";
 import { useAppStore } from "./store";
 import {
@@ -25,6 +28,9 @@ export const CONTROLLER_DETAILS_EVENT = "playcounter:controller-details";
 /** Sent to the window when B would leave the view: a view with something to
  *  undo first (My History's game filter) cancels the event and does that. */
 export const CONTROLLER_BACK_EVENT = "playcounter:controller-back";
+/** Sent to the window instead of navigating while console mode covers the
+ *  app and no dialog is on top: console mode reads the pad itself. */
+export const CONSOLE_INPUT_EVENT = "playcounter:console-input";
 
 type ControllerBridgeState = {
   armed: boolean;
@@ -753,9 +759,20 @@ function handleControllerEvent(
     return;
   setControllerKind(event.kind ?? "xbox");
   emitControllerMode(true);
+  if (consoleModeOpen() && !topDialog()) {
+    window.dispatchEvent(
+      new CustomEvent(CONSOLE_INPUT_EVENT, {
+        detail: { action: event.action },
+      }),
+    );
+    return;
+  }
+  // Menu / Options opens console mode, in fullscreen; F11 and the title bar
+  // button stay plain fullscreen. A dialog or a guide on top keeps it.
   if (event.action === "toggleFullscreen") {
-    void toggleFullscreen().catch((error) =>
-      console.warn("fullscreen toggle failed", error),
+    if (topDialog() || useAppStore.getState().activeTour) return;
+    void openConsoleMode().catch((error) =>
+      console.warn("console mode failed", error),
     );
     return;
   }

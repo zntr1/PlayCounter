@@ -55,7 +55,6 @@
   "Back": "Retour",
   "Scroll": "Défiler",
   "Card size": "Taille des vignettes",
-  "Fullscreen": "Plein écran",
   "Startup setting failed": "Échec du réglage de démarrage",
   "Notifications": "Notifications",
   "Dismiss notification": "Ignorer la notification",
@@ -190,5 +189,6 @@
   "Memory lane": "Memory lane",
   "Find the games you played years ago": "Retrouvez les jeux auxquels vous jouiez il y a des années",
   "Support PlayCounter on Ko-fi": "Soutenir PlayCounter sur Ko-fi",
-  "Ko-fi unavailable offline": "Ko-fi indisponible hors ligne"
+  "Ko-fi unavailable offline": "Ko-fi indisponible hors ligne",
+  "Console mode": "Mode console"
 }

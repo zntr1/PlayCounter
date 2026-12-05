@@ -628,6 +628,19 @@ export interface DiscoverGamesResponse {
 export type DiscoverOrder = "known" | "random";
 // End of Memory lane.
 
+/**
+ * A game's transparent title logo from SteamGridDB, for console mode.
+ * `url` is null when SteamGridDB has none or the server does not know the game.
+ */
+export interface GameLogo {
+  igdbId: number;
+  url: string | null;
+}
+
+export interface GameLogosResponse {
+  logos: GameLogo[];
+}
+
 /* Artwork picker ─────────────────────────────────────────────────────────────
    The desktop lets people pick a cover or banner from SteamGridDB for any
    game, including tools IGDB does not know. The API key never leaves the

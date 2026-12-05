@@ -84,6 +84,8 @@ import { HeaderLinks } from "./shell/HeaderLinks";
 import { MyGamesImportMenu } from "./shell/MyGamesImportMenu";
 import { SidebarSources } from "./shell/SidebarSources";
 import { WindowControls } from "./shell/WindowControls";
+import { ConsoleMode } from "./console/ConsoleMode";
+import { useConsoleModeOpen } from "../consoleMode/consoleModeState";
 import { useLibrarySources } from "./librarySources";
 import { ViewBanner } from "./ViewBanner";
 import { ArtImage } from "./ArtImage";
@@ -466,6 +468,8 @@ export function App() {
   const [devToolsEnabled, setDevToolsEnabled] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const activeView = useAppStore((state) => state.activeView);
+  // Console mode covers the app; what lies under it takes no focus.
+  const consoleOpen = useConsoleModeOpen();
   const language = useAppStore((state) => state.settings.language);
   const playtimeShown = useAppStore(
     (state) => state.settings.playtimeShown ?? "all",
@@ -1030,6 +1034,7 @@ export function App() {
       }
     >
       <aside
+        inert={consoleOpen || undefined}
         data-tour="sidebar"
         data-collapsed={sidebarCollapsed ? "true" : undefined}
         style={{ zoom: menuScale }}
@@ -1343,6 +1348,7 @@ export function App() {
         </div>
       </aside>
       <section
+        inert={consoleOpen || undefined}
         data-controller-mode={controllerModeActive ? "true" : undefined}
         className="relative flex min-w-0 flex-1 flex-col"
       >
@@ -1643,6 +1649,7 @@ export function App() {
           }
         />
       ) : null}
+      {consoleOpen ? <ConsoleMode /> : null}
       <ToastViewport />
       <WelcomePrompt />
       <GameJournalHost />
@@ -1728,7 +1735,7 @@ function ControllerModeFooter() {
           <ControllerHint button="LB" also="RB" label={t("Switch page")} />
         ) : null}
         <ControllerHint button="VIEW" label={t("Card size")} />
-        <ControllerHint button="MENU" label={t("Fullscreen")} />
+        <ControllerHint button="MENU" label={t("Console mode")} />
         <div
           className="flex min-w-0 items-center gap-1.5"
           aria-label={t(

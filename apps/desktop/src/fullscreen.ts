@@ -80,15 +80,25 @@ function writePlacement(placement: WindowPlacement) {
 // fullscreen bounds as the window size, so the stored placement replaces them.
 export async function toggleFullscreen() {
   if (!insideTauri()) return;
-  const { invoke } = await import("@tauri-apps/api/core");
   const win = await currentWindow();
-  const fullscreen = !(await win.isFullscreen());
+  await setFullscreen(!(await win.isFullscreen()));
+}
+
+/** Switches fullscreen on or off and answers whether it was on before, so
+ *  console mode can put the window back the way it found it. */
+export async function setFullscreen(value: boolean) {
+  if (!insideTauri()) return value;
+  const win = await currentWindow();
+  const before = await win.isFullscreen();
+  if (before === value) return before;
+  const { invoke } = await import("@tauri-apps/api/core");
   const placement = await invoke<WindowPlacement | null>(
     "set_main_fullscreen",
-    { fullscreen, restore: fullscreen ? null : readPlacement() },
+    { fullscreen: value, restore: value ? null : readPlacement() },
   );
   if (placement) writePlacement(placement);
-  setFullscreenState(fullscreen);
+  setFullscreenState(value);
+  return before;
 }
 
 // The restored fullscreen arrives while the window is still hidden, so the

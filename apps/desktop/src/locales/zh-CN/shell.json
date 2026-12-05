@@ -55,7 +55,6 @@
   "Back": "返回",
   "Scroll": "滚动",
   "Card size": "卡片大小",
-  "Fullscreen": "全屏",
   "Startup setting failed": "启动设置失败",
   "Notifications": "通知",
   "Dismiss notification": "关闭通知",
@@ -190,5 +189,6 @@
   "Memory lane": "Memory lane",
   "Find the games you played years ago": "找回你多年前玩过的游戏",
   "Support PlayCounter on Ko-fi": "在 Ko-fi 上支持 PlayCounter",
-  "Ko-fi unavailable offline": "离线时无法打开 Ko-fi"
+  "Ko-fi unavailable offline": "离线时无法打开 Ko-fi",
+  "Console mode": "主机模式"
 }

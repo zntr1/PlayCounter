@@ -55,7 +55,6 @@
   "Back": "Wstecz",
   "Scroll": "Przewiń",
   "Card size": "Rozmiar kafelków",
-  "Fullscreen": "Pełny ekran",
   "Startup setting failed": "Nie udało się zmienić ustawienia autostartu",
   "Notifications": "Powiadomienia",
   "Dismiss notification": "Odrzuć powiadomienie",
@@ -190,5 +189,6 @@
   "Memory lane": "Memory lane",
   "Find the games you played years ago": "Odnajdź gry sprzed lat",
   "Support PlayCounter on Ko-fi": "Wesprzyj PlayCounter na Ko-fi",
-  "Ko-fi unavailable offline": "Ko-fi niedostępne offline"
+  "Ko-fi unavailable offline": "Ko-fi niedostępne offline",
+  "Console mode": "Tryb konsoli"
 }
