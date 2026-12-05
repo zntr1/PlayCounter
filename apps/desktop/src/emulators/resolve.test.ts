@@ -315,3 +315,53 @@ describe("emulator reconciliation", () => {
     expect("runningSince" in stopped).toBe(false);
   });
 });
+
+describe("emulator host notice dismissal", () => {
+  const unidentifiedReading = {
+    pid: 30,
+    startedAtUnix: 40,
+    exeName: "pcsx2-qt.exe",
+    emulatorId: "pcsx2",
+    label: "PCSX2",
+    reading: { state: "unidentified" as const, reason: "no-signal" as const },
+  };
+  const dismissedNotice = {
+    kind: "host-notice" as const,
+    key: "pcsx2:host:pcsx2-qt.exe",
+    emulatorId: "pcsx2",
+    label: "PCSX2",
+    hostExeName: "pcsx2-qt.exe",
+    reason: "no-signal" as const,
+    detectedAt: "2026-12-05T10:00:00.000Z",
+    dismissedAt: "2026-12-05T10:01:00.000Z",
+  };
+  const reconcile = (observation: typeof dismissedNotice & { endedAt?: string }) =>
+    reconcileEmulatorReadings({
+      readings: [unidentifiedReading],
+      observations: [observation],
+      mappings: new Map(),
+      runtime: new Map<string, EmulatorRuntimeState>(),
+      now: Date.parse("2026-12-05T10:05:00.000Z"),
+      lookupEnabled: true,
+      retryMs: 60_000,
+    });
+
+  it("stays dismissed while the emulator keeps running without a game", () => {
+    const notice = reconcile(dismissedNotice).observations.find(
+      (observation) => observation.key === dismissedNotice.key,
+    );
+    expect(notice).toMatchObject({ dismissedAt: dismissedNotice.dismissedAt });
+  });
+
+  it("shows again once the emulator runs without a game after the notice ended", () => {
+    const notice = reconcile({
+      ...dismissedNotice,
+      endedAt: "2026-12-05T10:02:00.000Z",
+    }).observations.find(
+      (observation) => observation.key === dismissedNotice.key,
+    );
+    expect(notice).toBeDefined();
+    expect(notice).not.toHaveProperty("endedAt");
+    expect(notice).not.toHaveProperty("dismissedAt", expect.anything());
+  });
+});
