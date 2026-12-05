@@ -38,7 +38,10 @@ const learned = { exeName: "RocketLeague.exe", path: exePath, owner };
 let root: Root;
 let container: HTMLDivElement;
 
-function setUpRocketLeague(provider: LibraryImportEntry["provider"]) {
+function setUpRocketLeague(
+  provider: LibraryImportEntry["provider"],
+  { learned: learnedFile = true } = {},
+) {
   const externalId = provider === "steam" ? "252950" : "Sugar";
   const entry: LibraryImportEntry = {
     provider,
@@ -76,7 +79,7 @@ function setUpRocketLeague(provider: LibraryImportEntry["provider"]) {
     installPath: String.raw`C:\Program Files (x86)\Steam\steamapps\common\rocketleague`,
     scannedAt: "2026-09-25T12:05:00Z",
   });
-  useAppStore.getState().setLaunchTarget(learned);
+  if (learnedFile) useAppStore.getState().setLaunchTarget(learned);
   useAppStore.getState().setLauncherSetting("gameLaunchingEnabled", true);
 }
 
@@ -296,6 +299,21 @@ it("the banner sends them through Steam", async () => {
     expect(invoke).toHaveBeenCalledWith(
       "library_launch_app",
       steamPlay("-dx11"),
+    ),
+  );
+});
+
+it("a Steam game PlayCounter knows no file of offers them too, and Steam gets them", async () => {
+  setUpRocketLeague("steam", { learned: false });
+  await act(() => root.render(<App />));
+
+  await setArguments("-playcountertest");
+  await click(cardPlay("Play Rocket League in Steam"));
+
+  await vi.waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "library_launch_app",
+      steamPlay("-playcountertest"),
     ),
   );
 });

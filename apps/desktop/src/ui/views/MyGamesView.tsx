@@ -3641,7 +3641,7 @@ export function GameLibraryCard({
     setLaunchWayChoice(game.aliases, way);
     persist();
   };
-  // Sent when Play starts the game's file; a launcher uses its own.
+  // Sent when Play starts the game's file or starts it through Steam.
   const launchArguments = findLaunchArguments(
     game.aliases,
     launchArgumentsByGame,
@@ -3990,6 +3990,13 @@ export function GameLibraryCard({
     (!demo &&
       (canConfigureLaunch ||
         (canLaunchExecutables && gameEmulatorMappings.length > 0)));
+  // Startup arguments go with a start from the game's file or through
+  // Steam, so the entry needs one of them (a sample: its made-up file).
+  const showLaunchArguments = demo
+    ? launchFiles.length > 0
+    : canLaunchExecutables &&
+      ((canConfigureLaunch && launchFiles.length > 0) ||
+        Boolean(steamLaunchEntry));
   const showLaunchOptions =
     showLaunchActions ||
     steamActions.showOpenInLauncher ||
@@ -5680,22 +5687,6 @@ export function GameLibraryCard({
                     ? t("Change launch file…")
                     : t("Set launch file…")}
                 </ContextMenuItem>
-                {launchFiles.length > 0 ? (
-                  <ContextMenuItem
-                    icon={Terminal}
-                    dataTour={sampleName("demo-menu-launch-arguments")}
-                    onClick={() => {
-                      if (demo) {
-                        sampleOnly("startup-arguments", t("Startup arguments"));
-                        return;
-                      }
-                      contextMenu.close();
-                      setEditingLaunchArguments(true);
-                    }}
-                  >
-                    {t("Startup arguments…")}
-                  </ContextMenuItem>
-                ) : null}
                 {launchFiles[0] ? (
                   <ContextMenuItem
                     icon={FolderOpen}
@@ -5716,6 +5707,22 @@ export function GameLibraryCard({
                   </ContextMenuItem>
                 ) : null}
               </>
+            ) : null}
+            {showLaunchArguments ? (
+              <ContextMenuItem
+                icon={Terminal}
+                dataTour={sampleName("demo-menu-launch-arguments")}
+                onClick={() => {
+                  if (demo) {
+                    sampleOnly("startup-arguments", t("Startup arguments"));
+                    return;
+                  }
+                  contextMenu.close();
+                  setEditingLaunchArguments(true);
+                }}
+              >
+                {t("Startup arguments…")}
+              </ContextMenuItem>
             ) : null}
             {!demo &&
             canLaunchExecutables &&
