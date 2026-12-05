@@ -225,6 +225,7 @@ it("shows on both sample cards what a real card's menu shows, in the same order"
     "Launch options › Change launch file…",
     "Launch options › Open in Explorer",
     "Launch options › Forget launch file",
+    "Launch options › Startup arguments…",
     "Playtime",
     "Playtime › Log missed session",
     "Playtime › Adjust total playtime",

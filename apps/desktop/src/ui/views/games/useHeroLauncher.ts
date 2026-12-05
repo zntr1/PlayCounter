@@ -12,6 +12,11 @@ import {
 } from "../../../gameLaunch";
 import { hideToTrayWhenGameStarts } from "../../../hideToTrayOnLaunch";
 import { isLaunchable, launchableEmulatorMappings } from "../../../launchable";
+import {
+  findLaunchArguments,
+  findLaunchWayChoice,
+  pickLaunchWay,
+} from "../../../launchWay";
 import { forgetUninstalledLibraryInstalls } from "../../../library/installRecheck";
 import {
   libraryLaunchErrorMessage,
@@ -30,11 +35,11 @@ import { getT } from "../../../i18n";
 
 const t = getT("games");
 
-/* The library banner's Play button. It follows the same priority as a game
-   card's Play (manual launch file, Xbox, saved .exe, single emulator mapping,
-   Steam) and shares the view-wide launch lock, so the banner and a card can
-   never start two games at once. The card keeps its wider menu (open in
-   launcher, forget launch file, …); the banner only plays. */
+/* The library banner's Play button. It starts the game the way a game
+   card's Play does (Start with, else Automatic: see launchWay.ts) and shares
+   the view-wide launch lock, so the banner and a card can never start two
+   games at once. The card keeps its wider menu (open in launcher, forget
+   launch file, …); the banner only plays. */
 
 type LaunchLock = {
   launchKey: string;
@@ -52,6 +57,8 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
   );
   const launchTargets = useAppStore((state) => state.launchTargets);
   const manualLaunchTargets = useAppStore((state) => state.manualLaunchTargets);
+  const launchWayChoices = useAppStore((state) => state.launchWayChoices);
+  const launchArguments = useAppStore((state) => state.launchArguments);
   const emulatorMappings = useAppStore((state) => state.emulatorMappings);
   const emulatorAutoLaunchTargets = useAppStore(
     (state) => state.emulatorAutoLaunchTargets,
@@ -156,15 +163,23 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
     !canLaunch &&
     Boolean(steamImportEntry) &&
     !steamLaunchEntry;
+  const launchWay = pickLaunchWay(
+    {
+      setFile: Boolean(manualTarget),
+      xbox: Boolean(xboxLaunchEntry),
+      steam: Boolean(steamLaunchEntry),
+      epic: Boolean(epicLaunchEntry),
+      gog: Boolean(gogLaunchEntry),
+      file: Boolean(primaryLaunchTarget),
+      emulator: Boolean(emulatorMapping && emulatorTarget),
+    },
+    findLaunchWayChoice(game.aliases, launchWayChoices),
+  );
   // Which way Play goes. The banner reads it, never the label.
   const launchVia: "xbox" | "steam" | "epic" | "direct" =
-    xboxLaunchEntry && !manualTarget
-      ? "xbox"
-      : steamLaunchEntry && !primaryLaunchTarget && !emulatorTarget
-        ? "steam"
-        : epicLaunchEntry && !primaryLaunchTarget && !emulatorTarget
-          ? "epic"
-          : "direct";
+    launchWay === "xbox" || launchWay === "steam" || launchWay === "epic"
+      ? launchWay
+      : "direct";
   const launchLabel =
     launchVia === "xbox"
       ? t("Play on Xbox")
@@ -229,8 +244,26 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
     setLaunching(true);
     let keepLaunchFeedback = false;
     try {
-      if (manualTarget || (!xboxLaunchEntry && primaryLaunchTarget)) {
-        const outcome = await launchGame(manualTarget ?? primaryLaunchTarget!);
+      const provider =
+        launchWay === "xbox" ||
+        launchWay === "steam" ||
+        launchWay === "epic" ||
+        launchWay === "gog"
+          ? launchWay
+          : undefined;
+      const launcherEntry = provider
+        ? {
+            xbox: xboxLaunchEntry,
+            steam: steamLaunchEntry,
+            epic: epicLaunchEntry,
+            gog: gogLaunchEntry,
+          }[provider]
+        : undefined;
+      if (launchWay === "file" && primaryLaunchTarget) {
+        const outcome = await launchGame(
+          primaryLaunchTarget,
+          findLaunchArguments(game.aliases, launchArguments),
+        );
         if (outcome === "busy") {
           addToast({
             tone: "info",
@@ -239,30 +272,20 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
           });
           return;
         }
-      } else if (
-        xboxLaunchEntry ||
-        steamLaunchEntry ||
-        epicLaunchEntry ||
-        gogLaunchEntry
-      ) {
-        const provider = xboxLaunchEntry
-          ? "xbox"
-          : steamLaunchEntry
-            ? "steam"
-            : epicLaunchEntry
-              ? "epic"
-              : "gog";
-        const entry = (xboxLaunchEntry ??
-          steamLaunchEntry ??
-          epicLaunchEntry ??
-          gogLaunchEntry)!;
+      } else if (provider && launcherEntry) {
         try {
           const module = await import("../../../library/providers");
           const library = await module.loadLibraryProvider(provider);
-          await library.launch(entry.externalId);
+          await library.launch(
+            launcherEntry.externalId,
+            "play",
+            provider === "steam"
+              ? findLaunchArguments(game.aliases, launchArguments)
+              : undefined,
+          );
         } catch (error) {
           if (shouldForgetLibraryInstallOnLaunchError(error)) {
-            removeLibraryInstall(provider, entry.externalId);
+            removeLibraryInstall(provider, launcherEntry.externalId);
           }
           addToast({
             tone: "error",
@@ -274,7 +297,7 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
           });
           return;
         }
-      } else if (emulatorMapping && emulatorTarget) {
+      } else if (launchWay === "emulator" && emulatorMapping) {
         try {
           const outcome = await launchEmulatorGame(emulatorMapping);
           if (outcome.kind === "busy") {

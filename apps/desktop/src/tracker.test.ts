@@ -1768,6 +1768,27 @@ describe("game launching", () => {
     });
   });
 
+  // Each test starts its own path: a started path is held for a while
+  // against double starts.
+  it("sends the game's startup arguments to the native launcher", async () => {
+    const withArguments = { ...target, path: String.raw`C:\Games\Args.exe` };
+    await launchGame(withArguments, "-dx11 -nomovie");
+    expect(invokeMock).toHaveBeenCalledWith("launch_executable", {
+      path: withArguments.path,
+      args: "-dx11 -nomovie",
+    });
+  });
+
+  it("sends no arguments when the field holds only spaces", async () => {
+    const blank = { ...target, path: String.raw`C:\Games\Blank.exe` };
+    await launchGame(blank, "   ");
+    const call = invokeMock.mock.calls.find(
+      ([command]) => command === "launch_executable",
+    );
+    expect(call?.[1]).toEqual({ path: blank.path });
+    expect(call?.[1]).not.toHaveProperty("args");
+  });
+
   it("reveals a saved game executable in Explorer", async () => {
     await revealGameExecutable(target);
     expect(invokeMock).toHaveBeenCalledWith("reveal_executable", {

@@ -65,6 +65,8 @@ type PersistableAppState = {
   exeCache: ReadonlyMap<string, unknown>;
   launchTargets?: ReadonlyMap<string, unknown>;
   manualLaunchTargets?: ReadonlyMap<string, unknown>;
+  launchWayChoices?: ReadonlyMap<string, string>;
+  launchArguments?: ReadonlyMap<string, string>;
   emulatorAutoBinaries?: ReadonlyMap<string, unknown>;
   emulatorManualBinaries?: ReadonlyMap<string, unknown>;
   emulatorAutoLaunchTargets?: ReadonlyMap<string, unknown>;
@@ -126,6 +128,10 @@ export type PersistedPayload = {
   exeCache: unknown[];
   launchTargets?: unknown[];
   manualLaunchTargets?: unknown[];
+  /** Start with, per game: `{ key, way }`. */
+  launchWayChoices?: unknown[];
+  /** Startup arguments, per game: `{ key, args }`. */
+  launchArguments?: unknown[];
   emulatorAutoBinaries?: unknown[];
   emulatorManualBinaries?: unknown[];
   emulatorAutoLaunchTargets?: unknown[];
@@ -222,6 +228,12 @@ function buildPersistedPayload(
     exeCache: [...state.exeCache.values()],
     launchTargets: [...(state.launchTargets?.values() ?? [])],
     manualLaunchTargets: [...(state.manualLaunchTargets?.values() ?? [])],
+    launchWayChoices: [...(state.launchWayChoices?.entries() ?? [])].map(
+      ([key, way]) => ({ key, way }),
+    ),
+    launchArguments: [...(state.launchArguments?.entries() ?? [])].map(
+      ([key, args]) => ({ key, args }),
+    ),
     emulatorAutoBinaries: [...(state.emulatorAutoBinaries?.values() ?? [])],
     emulatorManualBinaries: [...(state.emulatorManualBinaries?.values() ?? [])],
     emulatorAutoLaunchTargets: [

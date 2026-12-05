@@ -792,5 +792,15 @@
   "The other covers step back while you point at one.": "Las demás portadas pasan a segundo plano mientras apuntas a una.",
   "Space between covers": "Espacio entre portadas",
   "How much room the covers get around them.": "Cuánto espacio tienen las portadas a su alrededor.",
-  "Details": "Detalles"
+  "Details": "Detalles",
+  "Start with": "Iniciar con",
+  "Automatic": "Automático",
+  "Launch file ({{exeName}})": "Archivo de inicio ({{exeName}})",
+  "Startup arguments…": "Argumentos de inicio…",
+  "Startup arguments": "Argumentos de inicio",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter los añade cuando inicia {{name}} desde su archivo.",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "Si se inicia con {{launcher}}, el juego recibe las opciones de lanzamiento configuradas en {{launcher}}.",
+  "Arguments": "Argumentos",
+  "Save": "Guardar",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter los envía cuando inicia {{name}}, desde su archivo o con Steam."
 }

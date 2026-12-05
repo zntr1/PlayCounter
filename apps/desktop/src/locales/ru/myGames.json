@@ -825,5 +825,15 @@
   "The other covers step back while you point at one.": "Остальные обложки отходят на второй план, пока курсор на одной из них.",
   "Space between covers": "Расстояние между обложками",
   "How much room the covers get around them.": "Сколько места остаётся вокруг обложек.",
-  "Details": "Сведения"
+  "Details": "Сведения",
+  "Start with": "Запускать через",
+  "Automatic": "Автоматически",
+  "Launch file ({{exeName}})": "Файл запуска ({{exeName}})",
+  "Startup arguments…": "Аргументы запуска…",
+  "Startup arguments": "Аргументы запуска",
+  "PlayCounter adds them when it starts {{name}} from its file.": "PlayCounter передаёт их, когда запускает {{name}} из его файла.",
+  "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "При запуске через {{launcher}} игра получает параметры запуска, заданные в {{launcher}}.",
+  "Arguments": "Аргументы",
+  "Save": "Сохранить",
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter передаёт их, когда запускает {{name}} из его файла или через Steam."
 }
