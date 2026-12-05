@@ -74,6 +74,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
   convertFileSrc: (value: string) => value,
 }));
+// The pad: the bridge listens for Rust's "controller-input" events.
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -306,21 +308,24 @@ function shownBanners() {
 it("loads the banners of the games in Up next before they are selected", async () => {
   const preloaded = await renderWithBanners();
 
-  await vi.waitFor(() =>
-    expect(preloaded).toEqual(
-      expect.arrayContaining([
-        "https://cdn2.steamgriddb.com/hero/101.png",
-        "https://cdn2.steamgriddb.com/hero/102.png",
-        "https://cdn2.steamgriddb.com/hero/103.png",
-      ]),
-    ),
+  await vi.waitFor(
+    () =>
+      expect(preloaded).toEqual(
+        expect.arrayContaining([
+          "https://cdn2.steamgriddb.com/hero/101.png",
+          "https://cdn2.steamgriddb.com/hero/102.png",
+          "https://cdn2.steamgriddb.com/hero/103.png",
+        ]),
+      ),
+    { timeout: 4000 },
   );
   expect(shownGame()).toBe("Elden Ring");
 });
 
 it("never shows the previous game's banner behind the next game", async () => {
   await renderWithBanners();
-  await vi.waitFor(() => expect(banner(101)).not.toBeNull());
+  // Details requests keep a second apart (gameDetails.ts): wait past that.
+  await vi.waitFor(() => expect(banner(101)).not.toBeNull(), { timeout: 4000 });
   act(() => {
     banner(101)!.dispatchEvent(new Event("load"));
   });
@@ -330,7 +335,7 @@ it("never shows the previous game's banner behind the next game", async () => {
   // Hades II's banner has not loaded yet: no banner at all, not Elden Ring's.
   expect(shownBanners()).toEqual([]);
 
-  await vi.waitFor(() => expect(banner(102)).not.toBeNull());
+  await vi.waitFor(() => expect(banner(102)).not.toBeNull(), { timeout: 4000 });
   act(() => {
     banner(102)!.dispatchEvent(new Event("load"));
   });
@@ -473,4 +478,101 @@ it("asks before stopping a running game in console mode's own look: A stops it, 
 
   await act(async () => stop.click());
   expect(closeRunningGame).toHaveBeenCalledWith(7, false);
+});
+
+/** The real controller bridge, driven like the pad drives it. */
+async function withPad() {
+  const { listen } = await import("@tauri-apps/api/event");
+  const bridge = await import("../../controllerBridge");
+  let handler: (event: {
+    payload: { action: string; at: number };
+  }) => void = () => {};
+  vi.mocked(listen).mockImplementation(async (_event, callback) => {
+    handler = callback as typeof handler;
+    return () => {};
+  });
+  // As in controllerBridge.dom.test.ts: frames wait, and happy-dom computes
+  // no styles while the bridge only rings what is shown.
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("getComputedStyle", () => ({
+    display: "block",
+    visibility: "visible",
+    opacity: "1",
+  }));
+  useAppStore
+    .getState()
+    .setLauncherSetting("controllerNavigationEnabled", true);
+  bridge.initializeControllerBridge();
+  bridge.armControllerBridge();
+  onTestFinished(() => bridge.disposeControllerBridge());
+  await act(async () => {});
+  return (action: string) =>
+    act(() => handler({ payload: { action, at: Date.now() } }));
+}
+
+it("with the pad: B asks to leave, A leaves", async () => {
+  const pad = await withPad();
+  pad("back");
+  expect(document.querySelector(".console-question")).not.toBeNull();
+
+  pad("confirm");
+  await act(async () => {});
+  expect(consoleModeOpen()).toBe(false);
+});
+
+it("with the pad: B in the question stays in console mode", async () => {
+  const pad = await withPad();
+  pad("back");
+  pad("back");
+  expect(document.querySelector(".console-question")).toBeNull();
+  expect(consoleModeOpen()).toBe(true);
+});
+
+it("with the pad: A on a running game asks, A again stops it", async () => {
+  const { closeRunningGame } = await import("../../tracker");
+  vi.mocked(closeRunningGame).mockResolvedValue("closed");
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  const pad = await withPad();
+  pad("confirm");
+  expect(document.querySelector(".console-question h2")?.textContent).toBe(
+    "Stop Elden Ring?",
+  );
+
+  pad("confirm");
+  await act(async () => {});
+  expect(closeRunningGame).toHaveBeenCalledWith(7, false);
+});
+
+it("with the pad: Y opens Details, A on its close button closes them", async () => {
+  const pad = await withPad();
+  pad("openDetails");
+  expect(document.querySelector(".console-sheet")).not.toBeNull();
+
+  pad("confirm");
+  expect(document.querySelector(".console-sheet")).toBeNull();
+  expect(consoleModeOpen()).toBe(true);
+});
+
+it("keeps the Details close button in its corner when the pad rings it", () => {
+  key("i");
+  const close = document.querySelector<HTMLElement>(".console-sheet-close")!;
+  // The ring's rule in styles.css makes a ringed item position: relative
+  // unless it carries the "absolute" class; relative moved it out of the
+  // panel (D-pad left in Details).
+  expect(close.classList.contains("absolute")).toBe(true);
 });

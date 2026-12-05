@@ -399,8 +399,11 @@
   place-items: center;
   background: rgb(8 8 9 / 0.6);
   backdrop-filter: blur(10px);
-  animation: console-fade-in 220ms ease;
+  animation: console-fade-in 160ms ease-out;
 }
+/* The question shows as one layer, in one fade: a second animation on the
+   panel, a blur on its buttons over the layer's own blur, or colour
+   transitions made the buttons trail behind in WebView2. */
 .console-question {
   display: grid;
   justify-items: center;
@@ -408,7 +411,21 @@
   max-width: 40em;
   padding: 0 2em;
   text-align: center;
-  animation: console-in 320ms var(--console-ease);
+}
+.console-question button {
+  backdrop-filter: none;
+  transition: none;
+}
+.console-question .console-details-button {
+  background: rgb(255 255 255 / 0.12);
+}
+/* The buttons say which pad button or key does what (A/B, Enter/Esc), and
+   the D-pad has nothing to move between: one button takes the pad. A ring
+   on it would suggest Left/Right toggles. !important: the app's ring rule
+   (styles.css) is more specific. */
+.console-question [data-controller-selected="true"] {
+  outline: none !important;
+  box-shadow: none !important;
 }
 .console-question h2 {
   font-size: 2.8em;
@@ -428,6 +445,12 @@
 .console-question-actions button:focus-visible {
   outline: 3px solid rgb(var(--color-accent));
   outline-offset: 3px;
+}
+/* Tab reaches both buttons from the keyboard; the pad does not move. */
+:root[data-controller-mode="true"]
+  .console-question-actions
+  button:focus-visible {
+  outline: none;
 }
 
 /* A pad button or a key inside a button. */

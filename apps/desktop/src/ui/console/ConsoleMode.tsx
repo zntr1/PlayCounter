@@ -988,10 +988,13 @@ function ConsoleDetails({
       >
         <button
           type="button"
-          className="console-sheet-close"
+          // "absolute" as a class too: the controller ring's rule (styles.css)
+          // gives a selected item position: relative unless it has it.
+          className="console-sheet-close absolute"
           aria-label={t("Close")}
           onClick={onClose}
           data-autofocus
+          data-controller-item="dialog-action"
         >
           <X size={20} strokeWidth={2} />
         </button>
@@ -1176,6 +1179,7 @@ function ConsoleLeaveQuestion({
             type="button"
             className="console-play"
             data-autofocus
+            data-controller-item="dialog-action"
             onClick={onLeave}
           >
             <KeyLabel pad="A" keyName={t("Enter")} />
@@ -1248,6 +1252,7 @@ function ConsoleCloseGame({
                       : "console-details-button",
                 )}
                 data-autofocus={button === "A" || !confirm ? true : undefined}
+                data-controller-item="dialog-action"
                 data-controller-ignore={
                   confirm && action !== confirm ? true : undefined
                 }
