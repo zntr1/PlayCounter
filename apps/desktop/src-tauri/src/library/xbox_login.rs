@@ -13,8 +13,22 @@ use std::{
 use tauri::{AppHandle, WebviewWindow};
 
 const PRODUCTION_ORIGIN: &str = "https://api.playcounter.app";
-/// The test build's server (apps/desktop/.env.test).
+/// The test build's server (apps/desktop/.env.test). Only a test build is
+/// compiled with it (the `test-api` feature, tauri.test.conf.json): the
+/// released app holds no second server's address.
+#[cfg(any(test, feature = "test-api"))]
 const TEST_ORIGIN: &str = "https://app-playcounter-api-001.azurewebsites.net";
+
+#[cfg(any(test, feature = "test-api"))]
+fn is_test_origin(origin: &str) -> bool {
+    origin == TEST_ORIGIN
+}
+
+#[cfg(not(any(test, feature = "test-api")))]
+fn is_test_origin(_origin: &str) -> bool {
+    false
+}
+
 const TEST_IDENTIFIER: &str = "app.playcounter.desktop.test";
 static TEST_BUILD: OnceLock<bool> = OnceLock::new();
 
@@ -77,7 +91,7 @@ fn trusted_origin_for(endpoint: &str, test_build: bool) -> Option<String> {
     let local = url.scheme() == "http"
         && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     (origin == PRODUCTION_ORIGIN
-        || (test_build && origin == TEST_ORIGIN)
+        || (test_build && is_test_origin(&origin))
         || (cfg!(debug_assertions) && local))
         .then_some(origin)
 }

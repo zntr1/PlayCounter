@@ -2,7 +2,8 @@
   "productName": "PlayCounter (Test)",
   "identifier": "app.playcounter.desktop.test",
   "build": {
-    "beforeBuildCommand": "corepack pnpm build:test"
+    "beforeBuildCommand": "corepack pnpm build:test",
+    "features": ["test-api"]
   },
   "plugins": {
     "updater": {
