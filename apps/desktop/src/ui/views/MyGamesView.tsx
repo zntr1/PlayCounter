@@ -1,4 +1,5 @@
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
+import { useShallow } from "zustand/react/shallow";
 import {
   CustomizeSection,
   LibraryCardControls,
@@ -3152,9 +3153,14 @@ export function GameLibraryCard({
   const [settingLaunchFile, setSettingLaunchFile] = useState(false);
   const [editingLaunchArguments, setEditingLaunchArguments] = useState(false);
   const [confirmShareOpen, setConfirmShareOpen] = useState(false);
-  const libraryMatchOffers = useLibraryMatchOffers((state) => state.offers);
-  const playcounterMatchOffers = useLibraryMatchOffers(
-    (state) => state.playcounterOffers,
+  // Only this game's offers, one per launcher import: an offer for another
+  // game must not render every card again.
+  const importMatchOffers = useLibraryMatchOffers(
+    useShallow((state) =>
+      game.libraryImports.map((item) =>
+        state.offers.get(libraryEntryKey(item.provider, item.externalId)),
+      ),
+    ),
   );
   const playcounterLibrary = useAppStore((state) => state.playcounterLibrary);
   // Added by hand or moved away from its launcher.
@@ -3166,6 +3172,11 @@ export function GameLibraryCard({
             (entry) => entry.igdbId === game.igdbId,
           ),
     [game.igdbId, playcounterLibrary],
+  );
+  const playcounterEntryMatchOffer = useLibraryMatchOffers((state) =>
+    playcounterEntry
+      ? state.playcounterOffers.get(playcounterEntry.igdbId)
+      : undefined,
   );
   const [showDetails, setShowDetails] = useState(
     detailsOnly?.open ?? stage.details !== null,
@@ -3921,11 +3932,13 @@ export function GameLibraryCard({
       : undefined;
   const trackingUnavailable =
     game.exeNames.length === 0 && game.emulatorContentKeys.length === 0;
-  const offeredImport = game.libraryImports.find(
-    (item) =>
-      libraryMatchOffers.get(libraryEntryKey(item.provider, item.externalId))
-        ?.entry === item.entry,
+  const offeredImportIndex = game.libraryImports.findIndex(
+    (item, index) => importMatchOffers[index]?.entry === item.entry,
   );
+  const offeredImport =
+    offeredImportIndex >= 0
+      ? game.libraryImports[offeredImportIndex]
+      : undefined;
   const matchCheckImportEntry =
     offeredImport ??
     steamImportEntry ??
@@ -3935,9 +3948,7 @@ export function GameLibraryCard({
     gogImportEntry;
   const libraryMatchOffer =
     !demo && trackingUnavailable && offeredImport
-      ? libraryMatchOffers.get(
-          libraryEntryKey(offeredImport.provider, offeredImport.externalId),
-        )
+      ? importMatchOffers[offeredImportIndex]
       : undefined;
   // A PlayCounter game without a file checks like a launcher game.
   const playcounterMatchEntry =
@@ -3945,9 +3956,7 @@ export function GameLibraryCard({
       ? playcounterEntry
       : undefined;
   const playcounterMatchOffer =
-    !demo && playcounterMatchEntry
-      ? playcounterMatchOffers.get(playcounterMatchEntry.igdbId)
-      : undefined;
+    !demo && playcounterMatchEntry ? playcounterEntryMatchOffer : undefined;
   const matchOffer = libraryMatchOffer ?? playcounterMatchOffer;
   const libraryMatchPrompt = matchOffer ? (
     <LibraryMatchOffer

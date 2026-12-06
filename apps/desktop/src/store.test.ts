@@ -1136,3 +1136,58 @@ describe("exe added date", () => {
     ).toBeDefined();
   });
 });
+
+describe("emulator observations", () => {
+  const notice = {
+    kind: "host-notice" as const,
+    key: "dolphin:host:dolphin.exe",
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    hostExeName: "Dolphin.exe",
+    reason: "title-not-parsable" as const,
+    detectedAt: "2026-08-20T18:06:13.896Z",
+    dismissedAt: "2026-08-20T18:06:18.300Z",
+    endedAt: "2026-08-20T18:06:18.889Z",
+  };
+
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+  });
+
+  it("stays the same when a scan rebuilds observations that did not change, so nothing that reads them renders again", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    setEmulatorObservations([notice]);
+    const before = useAppStore.getState().emulatorObservations;
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+
+    setEmulatorObservations([{ ...notice }]);
+
+    expect(useAppStore.getState().emulatorObservations).toBe(before);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it("takes a changed observation and keeps the unchanged ones as they were", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    const other = { ...notice, key: "cemu:host:cemu.exe", emulatorId: "cemu" };
+    setEmulatorObservations([notice, other]);
+    const [keptBefore] = useAppStore.getState().emulatorObservations;
+
+    setEmulatorObservations([
+      { ...notice },
+      { ...other, endedAt: "2026-12-06T12:00:00.000Z" },
+    ]);
+
+    const [kept, changed] = useAppStore.getState().emulatorObservations;
+    expect(kept).toBe(keptBefore);
+    expect(changed.endedAt).toBe("2026-12-06T12:00:00.000Z");
+  });
+
+  it("drops an observation that is gone", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    setEmulatorObservations([notice]);
+    setEmulatorObservations([]);
+    expect(useAppStore.getState().emulatorObservations).toEqual([]);
+  });
+});

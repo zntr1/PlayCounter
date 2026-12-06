@@ -1389,8 +1389,32 @@ export const useAppStore = create<AppState>((set, get) => ({
         (match) => match.exeName.toLowerCase() !== exeName.toLowerCase(),
       ),
     })),
+  // Every process scan rebuilds the observations. One that did not change
+  // stays the same object, and an unchanged list leaves the store alone, so
+  // the shell does not render again every five seconds.
   setEmulatorObservations: (emulatorObservations) =>
-    set({ emulatorObservations }),
+    set((state) => {
+      const before = new Map(
+        state.emulatorObservations.map((observation) => [
+          observation.key,
+          observation,
+        ]),
+      );
+      const next = emulatorObservations.map((observation) => {
+        const previous = before.get(observation.key);
+        return previous &&
+          JSON.stringify(previous) === JSON.stringify(observation)
+          ? previous
+          : observation;
+      });
+      const unchanged =
+        next.length === state.emulatorObservations.length &&
+        next.every(
+          (observation, index) =>
+            observation === state.emulatorObservations[index],
+        );
+      return unchanged ? state : { emulatorObservations: next };
+    }),
   setEmulatorObservation: (observation) =>
     set((state) => {
       const existing = state.emulatorObservations.some(
