@@ -151,7 +151,11 @@ import { playedSeconds } from "../../sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
 import { effectiveTotalSeconds } from "../../playtimeAdjustments";
 import { recordedSecondsByGame } from "../../milestones";
-import { buildOwnGames, type GameSummary } from "../../library/ownGames";
+import {
+  buildOwnGames,
+  keepUnchangedGames,
+  type GameSummary,
+} from "../../library/ownGames";
 import {
   launcherPlaytimes,
   providerFloorRecord,
@@ -1116,7 +1120,7 @@ export function MyGamesView({
 
   // The quick add box reads the same places through myGamesKeys
   // (library/myGamesKeys.ts): a new place here goes there too.
-  const ownGames = useMemo(
+  const builtOwnGames = useMemo(
     () =>
       buildOwnGames({
         activeSessions,
@@ -1166,6 +1170,18 @@ export function MyGamesView({
       sessions,
       userIgnoredProcesses,
     ],
+  );
+  // Building makes every game anew, about once a minute while a game runs.
+  // A game that did not change keeps its earlier object, so only the cards
+  // of changed games are drawn again.
+  const keptOwnGames = useRef<GameSummary[]>([]);
+  const ownGames = useMemo(
+    () =>
+      (keptOwnGames.current = keepUnchangedGames(
+        keptOwnGames.current,
+        builtOwnGames,
+      )),
+    [builtOwnGames],
   );
 
   const demoGames = useMemo<GameSummary[]>(() => {

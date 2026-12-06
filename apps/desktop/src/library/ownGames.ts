@@ -20,6 +20,7 @@ import {
 import { isRejectedGameFile } from "../rejectedGameFiles";
 import { playedMs } from "../sessionTime";
 import {
+  canonicalGameKey,
   canSwitchApprovedSuggestionToCommunity,
   createGameIdentityResolver,
   fileMatchSource,
@@ -881,6 +882,64 @@ export function buildOwnGames({
   return [...summaries.values()].sort((left, right) =>
     compareMyGames(left, right, "recent"),
   );
+}
+
+/** The same plain data: values, arrays and plain objects, field by field.
+ *  Anything else (a Date, a Map) is the same only as the same object, so a
+ *  doubt counts as a change. */
+function sameData(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (
+    typeof left !== "object" ||
+    typeof right !== "object" ||
+    left === null ||
+    right === null
+  ) {
+    return false;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => sameData(value, right[index]))
+    );
+  }
+  if (!isPlainObject(left) || !isPlainObject(right)) return false;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) => Object.hasOwn(right, key) && sameData(left[key], right[key]),
+    )
+  );
+}
+
+function isPlainObject(value: object): value is Record<string, unknown> {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** The list built again (buildOwnGames makes every game anew), with every
+ *  game that did not change taken from the earlier list, as the same object:
+ *  its card is not drawn again. The earlier list itself when no game changed
+ *  and the order is the same. */
+export function keepUnchangedGames(
+  previous: GameSummary[],
+  next: GameSummary[],
+): GameSummary[] {
+  if (previous.length === 0) return next;
+  const earlier = new Map(
+    previous.map((game) => [canonicalGameKey(game), game]),
+  );
+  let sameList = previous.length === next.length;
+  const kept = next.map((game, index) => {
+    const before = earlier.get(canonicalGameKey(game));
+    const keep = before !== undefined && sameData(before, game) ? before : game;
+    if (keep !== previous[index]) sameList = false;
+    return keep;
+  });
+  return sameList ? previous : kept;
 }
 
 /** The list from the app's state, derived the way My Games derives it. */

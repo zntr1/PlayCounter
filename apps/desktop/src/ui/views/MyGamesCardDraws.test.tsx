@@ -257,6 +257,24 @@ it("draws only the offered game's card again when a match offer arrives", async 
     ),
   ).toEqual(["Steam one"]);
 });
+it("draws only the running game's card again when its progress is saved, with its new total", async () => {
+  useAppStore.setState({ activeSessions: [runningSession] });
+  await openMyGames();
+  // 30 minutes played before, 10 in the running session.
+  expect(cardOf("Game 1").textContent).toContain("40m");
+
+  expect(await cardsDrawnBy(() => saveProgress(NOW + 60_000))).toEqual([
+    "Game 1",
+  ]);
+  expect(cardOf("Game 1").textContent).toContain("41m");
+  expect(cardOf("Game 1").textContent).not.toContain("40m");
+
+  expect(await cardsDrawnBy(() => saveProgress(NOW + 120_000))).toEqual([
+    "Game 1",
+  ]);
+  expect(cardOf("Game 1").textContent).toContain("42m");
+});
+
 it("still selects a card after the running game's progress was saved", async () => {
   useAppStore.setState({ activeSessions: [runningSession] });
   await openMyGames();
