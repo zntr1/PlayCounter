@@ -467,6 +467,7 @@ const settings = object({}, {
   gameLaunchingEnabled: boolean,
   controllerNavigationEnabled: boolean,
   controllerCountingEnabled: boolean,
+  controllerScreenshotEnabled: boolean,
   hideToTrayOnGameStart: boolean,
   autoAddInstalledGames: boolean,
   loginWarningsOff: array(nonempty),

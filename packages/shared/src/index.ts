@@ -1017,6 +1017,9 @@ export interface Settings {
   /** Hold View + D-pad up / down to count the top counter with a controller.
    *  Absent = off. */
   controllerCountingEnabled?: boolean;
+  /** Press R3 + D-pad right for a screenshot of the running game.
+   *  Absent = off. */
+  controllerScreenshotEnabled?: boolean;
   /** Hide the main window to the tray once a game started from PlayCounter
    * is running. Absent = enabled. */
   hideToTrayOnGameStart?: boolean;

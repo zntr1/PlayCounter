@@ -52,13 +52,16 @@ function controllerSupported() {
 
 async function setWatcher(
   state: ControllerBridgeState,
-  flags: { navigation: boolean; counting: boolean },
+  flags: { navigation: boolean; counting: boolean; screenshot: boolean },
   readPads = shouldReadPads(state),
 ) {
   // Reading pads for auto pause alone sends no actions: the watcher only
   // notes when a pad last moved (play_activity asks for it).
-  const enabled = flags.navigation || flags.counting || readPads;
-  const watching = enabled ? `${flags.navigation}|${flags.counting}` : false;
+  const enabled =
+    flags.navigation || flags.counting || flags.screenshot || readPads;
+  const watching = enabled
+    ? `${flags.navigation}|${flags.counting}|${flags.screenshot}`
+    : false;
   if (state.disposed || bridge !== state || state.watching === watching) return;
   state.watching = watching;
   try {
@@ -89,6 +92,15 @@ function shouldCount(state: ControllerBridgeState) {
   );
 }
 
+/** The screenshot combo works on its own too
+ *  (docs/controller-screenshot-plan.md). */
+function shouldTakeScreenshots(state: ControllerBridgeState) {
+  return (
+    state.armed &&
+    useAppStore.getState().settings.controllerScreenshotEnabled === true
+  );
+}
+
 /** Auto pause counts controller input as input while a game runs on this
  *  PC (docs/auto-pause-plan.md). */
 function shouldReadPads(state: ControllerBridgeState) {
@@ -106,7 +118,11 @@ function syncWatcher(state: ControllerBridgeState) {
     clearControllerSelection();
     emitControllerMode(false);
   }
-  void setWatcher(state, { navigation, counting: shouldCount(state) });
+  void setWatcher(state, {
+    navigation,
+    counting: shouldCount(state),
+    screenshot: shouldTakeScreenshots(state),
+  });
 }
 
 function emitControllerMode(active: boolean) {
@@ -1062,6 +1078,8 @@ export function initializeControllerBridge() {
           previous.settings.controllerNavigationEnabled ||
         current.settings.controllerCountingEnabled !==
           previous.settings.controllerCountingEnabled ||
+        current.settings.controllerScreenshotEnabled !==
+          previous.settings.controllerScreenshotEnabled ||
         readPadsNow !== readPads
       ) {
         readPads = readPadsNow;
@@ -1109,7 +1127,11 @@ export function disposeControllerBridge() {
   state.armed = false;
   clearControllerSelection();
   emitControllerMode(false);
-  void setWatcher(state, { navigation: false, counting: false }, false);
+  void setWatcher(
+    state,
+    { navigation: false, counting: false, screenshot: false },
+    false,
+  );
   state.disposed = true;
   state.teardown.splice(0).forEach((teardown) => teardown());
   bridge = null;

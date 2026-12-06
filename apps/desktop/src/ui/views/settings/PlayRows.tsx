@@ -51,7 +51,8 @@ function OverlaySwitchRow({
     setting === "overlayShowClock" ||
     setting === "liveTimerEnabled" ||
     setting === "autoPauseEnabled" ||
-    setting === "controllerCountingEnabled";
+    setting === "controllerCountingEnabled" ||
+    setting === "controllerScreenshotEnabled";
   const checked = startsOff
     ? settings[setting] === true
     : settings[setting] !== false;
@@ -361,6 +362,36 @@ export function ControllerCountingRow(props: SettingsRowProps) {
         <div className="flex flex-wrap gap-2">
           {chip("up")}
           {chip("down")}
+        </div>
+      }
+    />
+  );
+}
+
+/** R3 + D-pad right saves a screenshot (docs/controller-screenshot-plan.md). */
+export function ControllerScreenshotRow(props: SettingsRowProps) {
+  return (
+    <OverlaySwitchRow
+      {...props}
+      setting="controllerScreenshotEnabled"
+      id="controllerScreenshot"
+      title={t("Screenshot with controller")}
+      description={t(
+        "Saves a picture like the screenshot key. The game gets these buttons too.",
+      )}
+      below={
+        <div className="flex flex-wrap gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg/50 py-0.5 pl-1 pr-2.5 text-[12.5px] text-text-muted">
+            <ControllerButtonGlyph button="RIGHT_STICK" size="small" />
+            <span aria-hidden="true" className="text-[11px] text-text-faint">
+              +
+            </span>
+            <ControllerButtonGlyph button="DPAD" size="small" />
+            <b aria-hidden="true" className="font-bold text-text">
+              →
+            </b>
+            {t("Press the right stick and D-pad right together.")}
+          </span>
         </div>
       }
     />
