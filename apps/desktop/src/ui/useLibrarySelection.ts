@@ -44,7 +44,22 @@ export function useLibrarySelection(
     keys: new Set<string>(),
     anchor: null as string | null,
   }));
-  const keys = useMemo(() => games.map(librarySelectionKey), [games]);
+  // My Games builds its list again whenever one game in it changes. With the
+  // same games in the same order the keys stay the same array, so what is
+  // made from them (the selection, select all) is not made again.
+  const lastKeys = useRef<string[]>([]);
+  const keys = useMemo(() => {
+    const next = games.map(librarySelectionKey);
+    const last = lastKeys.current;
+    if (
+      last.length === next.length &&
+      last.every((key, index) => key === next[index])
+    ) {
+      return last;
+    }
+    lastKeys.current = next;
+    return next;
+  }, [games]);
   const available = useMemo(() => new Set(keys), [keys]);
   const selected = useMemo(
     () =>
@@ -143,35 +158,40 @@ export function useLibrarySelection(
       setActive(true);
     }
   };
-  const toggleGame = useCallback(
-    (key: string, range: boolean) => {
-      if (!available.has(key)) return;
-      setSelection((current) => {
-        const next = new Set(
-          current.scope === scope
-            ? [...current.keys].filter((entry) => available.has(entry))
-            : [],
-        );
-        const anchor = current.scope === scope ? current.anchor : null;
-        const start = anchor ? keys.indexOf(anchor) : -1;
-        if (range && start !== -1) {
-          const end = keys.indexOf(key);
-          for (const entry of keys.slice(
-            Math.min(start, end),
-            Math.max(start, end) + 1,
-          ))
-            next.add(entry);
-        } else if (next.has(key)) next.delete(key);
-        else next.add(key);
-        return {
-          scope,
-          keys: next,
-          anchor: range && start !== -1 ? anchor : key,
-        };
-      });
-    },
-    [available, keys, scope],
-  );
+  // The list toggleGame works on, read when a card is clicked. So the
+  // function itself never changes, and a list that is sorted anew or gets
+  // another game does not draw every card again for it.
+  const shown = useRef({ keys, available, scope });
+  useLayoutEffect(() => {
+    shown.current = { keys, available, scope };
+  }, [keys, available, scope]);
+  const toggleGame = useCallback((key: string, range: boolean) => {
+    const { keys, available, scope } = shown.current;
+    if (!available.has(key)) return;
+    setSelection((current) => {
+      const next = new Set(
+        current.scope === scope
+          ? [...current.keys].filter((entry) => available.has(entry))
+          : [],
+      );
+      const anchor = current.scope === scope ? current.anchor : null;
+      const start = anchor ? keys.indexOf(anchor) : -1;
+      if (range && start !== -1) {
+        const end = keys.indexOf(key);
+        for (const entry of keys.slice(
+          Math.min(start, end),
+          Math.max(start, end) + 1,
+        ))
+          next.add(entry);
+      } else if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return {
+        scope,
+        keys: next,
+        anchor: range && start !== -1 ? anchor : key,
+      };
+    });
+  }, []);
   const selectAll = useCallback(() => {
     setSelection({ scope, keys: new Set(keys), anchor: null });
   }, [keys, scope]);

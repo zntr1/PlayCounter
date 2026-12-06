@@ -275,6 +275,7 @@ const BRANDS = new Set([
   "Azahar",
   "melonDS",
   "Xenia",
+  "shadPS4",
   "BlueStacks",
   "Windows",
   "macOS",

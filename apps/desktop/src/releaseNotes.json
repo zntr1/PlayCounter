@@ -1,5 +1,209 @@
 [
   {
+    "version": "1.8.2",
+    "announce": false,
+    "headline": "shadPS4 joins the emulators, your controller takes screenshots, and My Games scrolls much more smoothly.",
+    "highlights": [
+      {
+        "title": "shadPS4",
+        "text": "PlayCounter now tracks the PlayStation 4 games you play in shadPS4."
+      },
+      {
+        "title": "Screenshot with controller",
+        "text": "Press the right stick and D-pad right together to save a picture of the running game. Turn it on under Settings → While you play."
+      },
+      {
+        "title": "Shelves in console mode",
+        "text": "Choose for each shelf whether it shows as a tab in console mode: right-click the shelf, then Show in console mode."
+      },
+      {
+        "title": "Smoother scrolling",
+        "text": "My Games stutters far less while games, emulators or other programs are running, also with a big library. With a controller, the right stick now scrolls smoothly, as fast as you tilt it."
+      },
+      {
+        "title": "Fixes",
+        "text": "My Games starts at the top again after a new search, filter or sort, and in Memory lane the arrow keys no longer move into the sidebar."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "shadPS4 kommt zu den Emulatoren, dein Controller macht Screenshots, und „Meine Spiele“ scrollt deutlich flüssiger.",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter erfasst jetzt die PlayStation-4-Spiele, die du in shadPS4 spielst."
+          },
+          {
+            "title": "Screenshot mit Controller",
+            "text": "Drück den rechten Stick und das Steuerkreuz nach rechts gleichzeitig, und PlayCounter speichert ein Bild des laufenden Spiels. Einschalten kannst du das unter „Einstellungen“ → „Während du spielst“."
+          },
+          {
+            "title": "Regale im Konsolenmodus",
+            "text": "Leg für jedes Regal fest, ob es im Konsolenmodus als Tab erscheint: Rechtsklick auf das Regal, dann „Im Konsolenmodus zeigen“."
+          },
+          {
+            "title": "Flüssigeres Scrollen",
+            "text": "„Meine Spiele“ ruckelt deutlich weniger, während Spiele, Emulatoren oder andere Programme laufen, auch mit großer Bibliothek. Mit dem Controller scrollt der rechte Stick jetzt flüssig, so schnell, wie du ihn neigst."
+          },
+          {
+            "title": "Behoben",
+            "text": "„Meine Spiele“ beginnt nach einer neuen Suche, einem Filter oder einer Sortierung wieder oben, und in „Memory lane“ springen die Pfeiltasten nicht mehr in die Seitenleiste."
+          }
+        ]
+      },
+      "es": {
+        "headline": "shadPS4 se suma a los emuladores, tu mando hace capturas y Mis juegos se desplaza con mucha más fluidez.",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter ahora registra los juegos de PlayStation 4 que juegas en shadPS4."
+          },
+          {
+            "title": "Captura con el mando",
+            "text": "Pulsa a la vez el stick derecho y la cruceta a la derecha para guardar una imagen del juego en marcha. Actívalo en Configuración → Mientras juegas."
+          },
+          {
+            "title": "Estantes en el modo consola",
+            "text": "Elige para cada estante si aparece como pestaña en el modo consola: clic derecho en el estante y Mostrar en el modo consola."
+          },
+          {
+            "title": "Desplazamiento más fluido",
+            "text": "Mis juegos da muchos menos tirones mientras hay juegos, emuladores u otros programas abiertos, también con una biblioteca grande. Con el mando, el stick derecho ahora desplaza con fluidez, tan rápido como lo inclines."
+          },
+          {
+            "title": "Correcciones",
+            "text": "Mis juegos vuelve a empezar arriba tras una nueva búsqueda, filtro u orden, y en Memory lane las flechas ya no saltan a la barra lateral."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "shadPS4 rejoint les émulateurs, votre manette prend des captures et Mes jeux défile bien plus en douceur.",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter suit désormais les jeux PlayStation 4 auxquels vous jouez dans shadPS4."
+          },
+          {
+            "title": "Capture avec la manette",
+            "text": "Appuyez en même temps sur le stick droit et sur la croix directionnelle vers la droite pour enregistrer une image du jeu en cours. Activez-le dans Paramètres → Pendant que vous jouez."
+          },
+          {
+            "title": "Étagères en mode console",
+            "text": "Choisissez pour chaque étagère si elle apparaît comme onglet en mode console : clic droit sur l’étagère, puis Afficher en mode console."
+          },
+          {
+            "title": "Défilement plus fluide",
+            "text": "Mes jeux saccade beaucoup moins pendant que des jeux, des émulateurs ou d’autres programmes tournent, même avec une grande bibliothèque. À la manette, le stick droit fait maintenant défiler en douceur, aussi vite que vous l’inclinez."
+          },
+          {
+            "title": "Corrections",
+            "text": "Mes jeux repart du haut après une nouvelle recherche, un filtre ou un tri, et dans Memory lane les flèches ne passent plus dans la barre latérale."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "shadPS4 dołącza do emulatorów, kontroler robi zrzuty ekranu, a Moje gry przewijają się znacznie płynniej.",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter śledzi teraz gry z PlayStation 4, w które grasz w shadPS4."
+          },
+          {
+            "title": "Zrzut ekranu kontrolerem",
+            "text": "Wciśnij jednocześnie prawą gałkę i krzyżak w prawo, aby zapisać obraz uruchomionej gry. Włączysz to w Ustawienia → Podczas gry."
+          },
+          {
+            "title": "Półki w trybie konsoli",
+            "text": "Wybierz dla każdej półki, czy ma być kartą w trybie konsoli: prawy klik na półce, potem Pokazuj w trybie konsoli."
+          },
+          {
+            "title": "Płynniejsze przewijanie",
+            "text": "Moje gry zacinają się dużo rzadziej, gdy działają gry, emulatory lub inne programy, także przy dużej bibliotece. Na kontrolerze prawa gałka przewija teraz płynnie, tak szybko, jak ją wychylisz."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Moje gry po nowym wyszukiwaniu, filtrze lub sortowaniu znów zaczynają się od góry, a w Memory lane strzałki nie przeskakują już na pasek boczny."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "O shadPS4 chega aos emuladores, seu controle faz capturas e Meus jogos rola com muito mais suavidade.",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "O PlayCounter agora registra os jogos de PlayStation 4 que você joga no shadPS4."
+          },
+          {
+            "title": "Captura com o controle",
+            "text": "Aperte ao mesmo tempo o analógico direito e o direcional para a direita para salvar uma imagem do jogo em execução. Ative em Configurações → Enquanto você joga."
+          },
+          {
+            "title": "Prateleiras no modo console",
+            "text": "Escolha, para cada prateleira, se ela aparece como aba no modo console: clique com o botão direito na prateleira e depois em Mostrar no modo console."
+          },
+          {
+            "title": "Rolagem mais fluida",
+            "text": "Meus jogos engasga bem menos enquanto jogos, emuladores ou outros programas estão abertos, mesmo com uma biblioteca grande. No controle, o analógico direito agora rola com suavidade, tão rápido quanto você o inclina."
+          },
+          {
+            "title": "Correções",
+            "text": "Meus jogos volta a começar do topo depois de uma nova busca, filtro ou ordenação, e no Memory lane as setas não pulam mais para a barra lateral."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "shadPS4 среди эмуляторов, скриншоты с геймпада и гораздо более плавная прокрутка в «Моих играх».",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter теперь учитывает игры для PlayStation 4, в которые вы играете в shadPS4."
+          },
+          {
+            "title": "Скриншот геймпадом",
+            "text": "Нажмите одновременно правый стик и крестовину вправо, чтобы сохранить снимок запущенной игры. Включается в разделе Настройки → Во время игры."
+          },
+          {
+            "title": "Полки в режиме консоли",
+            "text": "Выберите для каждой полки, показывать ли её вкладкой в режиме консоли: правый клик по полке, затем «Показывать в режиме консоли»."
+          },
+          {
+            "title": "Более плавная прокрутка",
+            "text": "«Мои игры» подтормаживают намного реже, пока запущены игры, эмуляторы или другие программы, даже с большой библиотекой. На геймпаде правый стик теперь прокручивает плавно, так быстро, как вы его наклоняете."
+          },
+          {
+            "title": "Исправления",
+            "text": "«Мои игры» после нового поиска, фильтра или сортировки снова начинаются сверху, а в Memory lane стрелки больше не уходят на боковую панель."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "新增对 shadPS4 模拟器的支持，手柄可以截图，“我的游戏”滚动流畅了很多。",
+        "highlights": [
+          {
+            "title": "shadPS4",
+            "text": "PlayCounter 现在会记录你在 shadPS4 中玩的 PlayStation 4 游戏。"
+          },
+          {
+            "title": "用手柄截图",
+            "text": "同时按下右摇杆和方向键右，即可保存正在运行的游戏的画面。在“设置 → 游戏时”中开启。"
+          },
+          {
+            "title": "主机模式中的分类架",
+            "text": "可以为每个分类架选择是否在主机模式中显示为标签页：右键点击分类架，然后选择“在主机模式中显示”。"
+          },
+          {
+            "title": "滚动更流畅",
+            "text": "有游戏、模拟器或其他程序运行时，“我的游戏”的卡顿少了很多，游戏库很大时也一样。用手柄时，右摇杆现在滚动得很顺，推得越多滚得越快。"
+          },
+          {
+            "title": "修复",
+            "text": "重新搜索、筛选或排序后，“我的游戏”会回到列表顶部；在 Memory lane 中，方向键不再跳到侧边栏。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.8.1",
     "announce": true,
     "headline": "A console mode for your TV, Memory lane for the games you played years ago, and every game starting the way you want.",

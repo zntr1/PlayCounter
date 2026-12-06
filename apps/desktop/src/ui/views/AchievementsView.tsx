@@ -16,6 +16,7 @@ import { usePickedCovers } from "../../pickedCovers";
 import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
+  selectLibraryExeCache,
   useAppStore,
 } from "../../store";
 import { providerFloors } from "../../library/playtimeFloor";
@@ -154,7 +155,7 @@ export function AchievementsView() {
     (state) => state.emulatorContributionCounts.verified,
   );
   const gameMetadata = useAppStore((state) => state.gameMetadata);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const libraryImports = useAppStore((state) => state.libraryImports);
   const resolveIgdbId = useMemo(
     () => createGameIdentityResolver(gameMetadata, exeCache, libraryImports),

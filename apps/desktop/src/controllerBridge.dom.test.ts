@@ -18,13 +18,15 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 vi.mock("./platform", () => ({ currentPlatform: () => "windows" }));
 
 let controllerHandler: (event: {
-  payload: { action: string; at: number };
+  payload: { action: string; at: number; scroll?: number };
 }) => void;
 let frames: FrameRequestCallback[];
 let content: HTMLElement;
 
 beforeEach(() => {
   frames = [];
+  clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
     frames.push(callback),
   );
@@ -78,6 +80,18 @@ function frame() {
 
 function input(action: string) {
   controllerHandler({ payload: { action, at: Date.now() } });
+}
+
+// The right stick's tilt as the pad sends it: -1 up to 1 down, 0 let go.
+function tilt(scroll: number) {
+  controllerHandler({ payload: { action: "scroll", at: Date.now(), scroll } });
+}
+
+// Runs one animation frame at a given time; the clock follows.
+let clock = 0;
+function frameAt(time: number) {
+  clock = time;
+  for (const callback of frames.splice(0)) callback(time);
 }
 
 function finishLoading() {
@@ -444,8 +458,10 @@ it("keeps the controller on the sidebar when A opens a view without cards, and R
   expect(
     document.querySelector('[data-controller-selected="true"]'),
   ).toBeNull();
-  input("scrollDown");
-  expect(scrollBy).toHaveBeenCalledWith({ top: 34, behavior: "auto" });
+  tilt(1);
+  frameAt(0);
+  frameAt(10);
+  expect(scrollBy).toHaveBeenCalledWith({ top: 20, behavior: "auto" });
 
   input("left");
   expect(document.activeElement).toBe(nowNav);
@@ -463,14 +479,70 @@ it("scrolls the view's content with the right stick while the ring is on the sid
   const nav = document.querySelector<HTMLElement>("#nav-now")!;
   nav.focus();
 
-  input("scrollDown");
-  input("scrollUp");
+  tilt(1);
+  frameAt(0);
+  frameAt(10);
+  tilt(-1);
+  frameAt(20);
   expect(contentScroll.mock.calls).toEqual([
-    [{ top: 34, behavior: "auto" }],
-    [{ top: -34, behavior: "auto" }],
+    [{ top: 20, behavior: "auto" }],
+    [{ top: -20, behavior: "auto" }],
   ]);
   expect(sidebarScroll).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(nav);
+});
+
+it("scrolls a little every frame while the right stick is tilted, faster the further it is tilted", () => {
+  enableController();
+  const scrollBy = vi.fn();
+  content.scrollBy = scrollBy;
+  document.querySelector<HTMLElement>("#nav-now")!.focus();
+
+  // Full tilt: 2000 px a second, 20 px in a 10 ms frame (a 100 Hz monitor).
+  tilt(1);
+  frameAt(0);
+  for (const time of [10, 20, 30]) frameAt(time);
+  expect(scrollBy.mock.calls.map(([options]) => options.top)).toEqual([
+    20, 20, 20,
+  ]);
+
+  // Half tilt is much slower: 200 + 1800 * 0.25 = 650 px a second.
+  scrollBy.mockClear();
+  tilt(0.5);
+  for (const time of [40, 50, 60, 70]) frameAt(time);
+  const moved = scrollBy.mock.calls.reduce((sum, [o]) => sum + o.top, 0);
+  expect(moved).toBe(26);
+});
+
+it("stops scrolling when the right stick is let go", () => {
+  enableController();
+  const scrollBy = vi.fn();
+  content.scrollBy = scrollBy;
+  document.querySelector<HTMLElement>("#nav-now")!.focus();
+
+  tilt(1);
+  frameAt(0);
+  frameAt(10);
+  tilt(0);
+  frameAt(20);
+  frameAt(30);
+  expect(scrollBy).toHaveBeenCalledTimes(1);
+  expect(frames).toHaveLength(0);
+});
+
+it("stops scrolling by itself when the pad's reads stop coming", () => {
+  enableController();
+  const scrollBy = vi.fn();
+  content.scrollBy = scrollBy;
+  document.querySelector<HTMLElement>("#nav-now")!.focus();
+
+  // The window lost focus while the stick was held: no "let go" arrives.
+  tilt(1);
+  frameAt(0);
+  for (let time = 10; time <= 300; time += 10) frameAt(time);
+  const moves = scrollBy.mock.calls.length;
+  expect(moves).toBeLessThanOrEqual(15);
+  expect(frames).toHaveLength(0);
 });
 
 it.each(["controller", "keyboard"])(

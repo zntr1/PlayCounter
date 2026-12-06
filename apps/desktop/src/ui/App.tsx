@@ -578,7 +578,6 @@ export function App() {
   const runtimeErrorClosable = useAppStore(
     (state) => state.runtimeErrorClosable,
   );
-  const backendHealth = useAppStore((state) => state.backendHealth);
   const isOffline = useIsOffline();
   const apiEndpoint = useAppStore((state) => state.settings.apiEndpoint);
   useLauncherAccountChecks(apiEndpoint);
@@ -1341,7 +1340,6 @@ export function App() {
         >
           <AppStatusIndicator
             apiEndpoint={apiEndpoint}
-            health={backendHealth}
             version={appVersion}
             compact={sidebarCollapsed}
           />
@@ -1943,19 +1941,16 @@ function ToastCard({
 
 function AppStatusIndicator({
   apiEndpoint,
-  health,
   version,
   compact = false,
 }: {
   apiEndpoint: string;
-  health: {
-    status: "checking" | "online" | "offline" | "reconnecting";
-    checkedAt: string | null;
-    detail: string | null;
-  };
   version: string | null;
   compact?: boolean;
 }) {
+  // Read here, not in App: the health check writes a new check time every
+  // minute, and only this indicator shows it.
+  const health = useAppStore((state) => state.backendHealth);
   const environment = stageBadge(BUILD_STAGE);
   const title = health.checkedAt
     ? `${health.detail ?? health.status} - ${new Date(health.checkedAt).toLocaleTimeString(appLocale())} - ${apiEndpoint}`

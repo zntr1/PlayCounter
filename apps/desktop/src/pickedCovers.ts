@@ -6,9 +6,11 @@ import type { EmulatorMapping } from "./emulators/types";
 import {
   customHeroArtKey,
   personalGameIdentity,
+  selectLibraryExeCache,
   useAppStore,
   type AppState,
   type GameIdentityRef,
+  type ReadExeCache,
 } from "./store";
 
 /* Covers picked by hand from SteamGridDB for games whose cover comes from
@@ -25,8 +27,9 @@ import {
 
 type CoverState = Pick<
   AppState,
-  "customCoverArt" | "gameMetadata" | "exeCache" | "libraryImports"
->;
+  "customCoverArt" | "gameMetadata" | "libraryImports"
+> &
+  ReadExeCache;
 
 let cachedIdentity: {
   gameMetadata: CoverState["gameMetadata"];
@@ -180,7 +183,7 @@ export function useCoverUrl(
 export function useCoverLookup() {
   const customCoverArt = useAppStore((state) => state.customCoverArt);
   const gameMetadata = useAppStore((state) => state.gameMetadata);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const libraryImports = useAppStore((state) => state.libraryImports);
   const unavailable = useUnavailableCovers((state) => state.urls);
   const current = useCurrentCovers((state) => state.byIgdbId);

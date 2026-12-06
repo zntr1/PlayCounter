@@ -545,7 +545,13 @@ export function createPersonalLibraryActions(
       const saved = state.personalShelves.find((entry) => entry.id === id);
       // Left out keeps the saved places, an empty list clears them.
       const hiddenIn = normalizeHiddenIn(shelf.hiddenIn ?? saved?.hiddenIn);
-      const { hiddenIn: _places, ...rest } = {
+      // Left out keeps it; false stores nothing.
+      const hideConsoleTab = shelf.hideConsoleTab ?? saved?.hideConsoleTab;
+      const {
+        hiddenIn: _places,
+        hideConsoleTab: _consoleTab,
+        ...rest
+      } = {
         ...saved,
         ...shelf,
         id,
@@ -555,7 +561,11 @@ export function createPersonalLibraryActions(
             ? undefined
             : normalizeLibraryFilters(shelf.filters),
       };
-      const next = hiddenIn ? { ...rest, hiddenIn } : rest;
+      const next = {
+        ...rest,
+        ...(hiddenIn ? { hiddenIn } : {}),
+        ...(hideConsoleTab ? { hideConsoleTab: true } : {}),
+      };
       set({
         personalShelves: state.personalShelves.some((s) => s.id === id)
           ? state.personalShelves.map((s) => (s.id === id ? next : s))

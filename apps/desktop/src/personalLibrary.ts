@@ -98,6 +98,8 @@ export type PersonalShelf = {
   /** Places this shelf keeps its games out of. Absent hides nothing. Paused
    *  while the shelf fills itself from saved filters. */
   hiddenIn?: ShelfHidePlace[];
+  /** No tab in console mode's top bar; its games stay on the other tabs. */
+  hideConsoleTab?: boolean;
 };
 
 /** Where a shelf can hide its games (docs/hidden-shelves-plan.md). */
@@ -267,23 +269,48 @@ function mergedCounters(
   };
 }
 
+/** The keys of the journals that are this game's. With `keysByGame` (see
+ *  journalKeysByGame) it is a lookup; without, every journal is asked. */
 export function matchingJournalKeys(
   journals: Record<string, GameJournal>,
   game: GameIdentityRef,
   identity: (game: GameIdentityRef) => string,
+  keysByGame?: JournalKeysByGame,
 ) {
   const canonical = identity(game);
+  if (keysByGame) return [...(keysByGame.get(canonical) ?? [])];
   return Object.keys(journals).filter(
     (key) => identity(journals[key].game) === canonical,
   );
+}
+
+export type JournalKeysByGame = ReadonlyMap<string, readonly string[]>;
+
+/** Every journal's key under the game it belongs to, in the journals' own
+ *  order. Reading the journals of many games walks every journal for each
+ *  game; with this, the journals are walked once. Only for journals that are
+ *  not changed afterwards, like the store's (a change there is a new object). */
+export function journalKeysByGame(
+  journals: Record<string, GameJournal>,
+  identity: (game: GameIdentityRef) => string,
+): JournalKeysByGame {
+  const keysByGame = new Map<string, string[]>();
+  for (const key of Object.keys(journals)) {
+    const game = identity(journals[key].game);
+    const keys = keysByGame.get(game);
+    if (keys) keys.push(key);
+    else keysByGame.set(game, [key]);
+  }
+  return keysByGame;
 }
 
 export function readJournal(
   journals: Record<string, GameJournal>,
   game: GameIdentityRef,
   identity: (game: GameIdentityRef) => string,
+  keysByGame?: JournalKeysByGame,
 ): GameJournal {
-  const keys = matchingJournalKeys(journals, game, identity);
+  const keys = matchingJournalKeys(journals, game, identity, keysByGame);
   // Prefer the directly addressed record when two identities become one game.
   keys.sort(
     (a, b) => Number(b === journalKey(game)) - Number(a === journalKey(game)),

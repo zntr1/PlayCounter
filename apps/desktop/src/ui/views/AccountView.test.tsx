@@ -62,6 +62,7 @@ import {
 } from "../../account/session";
 import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { invoke } from "@tauri-apps/api/core";
+import { clearGameDetailsCache } from "../../gameDetails";
 import { customHeroArtKey, useAppStore } from "../../store";
 import { AccountButton } from "../account/AccountButton";
 import { forgetCoverWall } from "../account/profileArt";
@@ -181,6 +182,9 @@ beforeEach(() => {
   buildCoverWall.mockReset();
   buildCoverWall.mockResolvedValue(null);
   forgetCoverWall();
+  // A game's details a test before looked up are not this test's: the
+  // lookup keeps them while the app runs.
+  clearGameDetailsCache();
   vi.mocked(invoke).mockClear();
   useProfileStageArt.setState(useProfileStageArt.getInitialState(), true);
   useAppStore.setState(useAppStore.getInitialState(), true);

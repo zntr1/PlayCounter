@@ -11,10 +11,11 @@ const REVEAL_HOLD_MS: u64 = 2_000;
 const COUNT_HOLD_MS: u64 = 1_000;
 /// To the main window: a counting combo was held ("add" or "undo").
 const COUNT_EVENT: &str = "playcounter:controller-count";
+/// To the main window: the screenshot combo was pressed.
+const SCREENSHOT_EVENT: &str = "playcounter:controller-screenshot";
 const REVEAL_COOLDOWN_MS: u64 = 3_000;
 const DIRECTION_INITIAL_REPEAT_MS: u64 = 350;
 const DIRECTION_REPEAT_MS: u64 = 120;
-const SCROLL_REPEAT_MS: u64 = 16;
 const REVEAL_FOCUS_GRACE_MS: u64 = 3_000;
 const KNOWN_CONTROLLER_RETRY_MS: u64 = 100;
 const NEW_CONTROLLER_PROBE_MS: u64 = 2_000;
@@ -39,6 +40,7 @@ pub(crate) const BUTTON_DPAD_LEFT: u16 = 0x0004;
 pub(crate) const BUTTON_DPAD_RIGHT: u16 = 0x0008;
 pub(crate) const BUTTON_MENU: u16 = 0x0010;
 pub(crate) const BUTTON_VIEW: u16 = 0x0020;
+pub(crate) const BUTTON_RIGHT_THUMB: u16 = 0x0080;
 pub(crate) const BUTTON_LEFT_SHOULDER: u16 = 0x0100;
 pub(crate) const BUTTON_RIGHT_SHOULDER: u16 = 0x0200;
 pub(crate) const BUTTON_A: u16 = 0x1000;
@@ -55,8 +57,8 @@ pub enum ControllerAction {
     Down,
     Left,
     Right,
-    ScrollUp,
-    ScrollDown,
+    /// The right stick: its tilt goes along (ControllerEvent::scroll).
+    Scroll,
     Confirm,
     Back,
     ToggleFullscreen,
@@ -70,6 +72,8 @@ pub enum ControllerAction {
     CountAdd,
     /// View + D-pad down held: take the last count back.
     CountUndo,
+    /// R3 + D-pad right pressed: a screenshot of the running game.
+    Screenshot,
 }
 
 impl ControllerAction {
@@ -78,11 +82,13 @@ impl ControllerAction {
     }
 }
 
-/// Counting works with controller navigation off and the other way round:
+/// Counting, the screenshot combo and navigation work without each other:
 /// each kind of action only goes out while its setting is on.
-fn allowed(action: ControllerAction, navigation: bool, counting: bool) -> bool {
+fn allowed(action: ControllerAction, navigation: bool, counting: bool, screenshot: bool) -> bool {
     if action.is_count() {
         counting
+    } else if action == ControllerAction::Screenshot {
+        screenshot
     } else {
         navigation
     }
@@ -104,6 +110,9 @@ struct ControllerEvent {
     action: ControllerAction,
     at: u64,
     kind: ControllerKind,
+    /// With Scroll: the right stick's tilt, -1 (up) to 1 (down), 0 let go.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scroll: Option<f32>,
 }
 
 // The pad that fired last owns input until it has been quiet for
@@ -136,8 +145,8 @@ pub struct ControllerMachine {
     reveal_cooldown_until: u64,
     held_direction: Option<ControllerAction>,
     direction_repeat_at: u64,
-    held_scroll: Option<ControllerAction>,
-    scroll_repeat_at: u64,
+    /// The right stick's tilt at the last read (see stick_scroll).
+    scroll: f32,
     /// The counting combo held, and since when.
     count_chord: Option<(ControllerAction, u64)>,
     count_fired: bool,
@@ -146,6 +155,11 @@ pub struct ControllerMachine {
 impl ControllerMachine {
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// The right stick's tilt at the last read: -1 (up) to 1 (down).
+    pub fn scroll(&self) -> f32 {
+        self.scroll
     }
 
     pub fn update(
@@ -213,6 +227,15 @@ impl ControllerMachine {
             self.chord_fired = false;
         }
 
+        // R3 + D-pad right: at once when both are down, in either order, so
+        // the picture is in before the game answers the buttons.
+        let screenshot_chord = BUTTON_RIGHT_THUMB | BUTTON_DPAD_RIGHT;
+        if buttons & screenshot_chord == screenshot_chord
+            && self.previous_buttons & screenshot_chord != screenshot_chord
+        {
+            actions.push(ControllerAction::Screenshot);
+        }
+
         let pressed = buttons & !self.previous_buttons;
         if pressed & BUTTON_A != 0 {
             actions.push(ControllerAction::Confirm);
@@ -237,8 +260,9 @@ impl ControllerMachine {
             actions.push(ControllerAction::NextTab);
         }
 
-        // With View held the D-pad belongs to the counting combo.
-        let dpad_direction = if view_down {
+        // With View held the D-pad belongs to the counting combo, with R3
+        // held to the screenshot combo.
+        let dpad_direction = if view_down || buttons & BUTTON_RIGHT_THUMB != 0 {
             None
         } else if buttons & BUTTON_DPAD_UP != 0 {
             Some(ControllerAction::Up)
@@ -283,32 +307,33 @@ impl ControllerMachine {
             _ => {}
         }
 
-        let scroll = if right_stick_y > SCROLL_DEAD_ZONE {
-            Some(ControllerAction::ScrollUp)
-        } else if right_stick_y < -SCROLL_DEAD_ZONE {
-            Some(ControllerAction::ScrollDown)
-        } else {
-            None
-        };
-        match (self.held_scroll, scroll) {
-            (_, None) => {
-                self.held_scroll = None;
-                self.scroll_repeat_at = 0;
-            }
-            (held, Some(next)) if held != Some(next) => {
-                actions.push(next);
-                self.held_scroll = Some(next);
-                self.scroll_repeat_at = now_ms + SCROLL_REPEAT_MS;
-            }
-            (Some(next), Some(_)) if now_ms >= self.scroll_repeat_at => {
-                actions.push(next);
-                self.scroll_repeat_at = now_ms + SCROLL_REPEAT_MS;
-            }
-            _ => {}
+        // The window scrolls a little every frame by the tilt, so every read
+        // while the stick is tilted sends it, and letting go sends 0 once.
+        let scroll = stick_scroll(right_stick_y);
+        if scroll != 0.0 || self.scroll != 0.0 {
+            actions.push(ControllerAction::Scroll);
         }
+        self.scroll = scroll;
 
         self.previous_buttons = buttons;
         actions
+    }
+}
+
+/// The right stick as a scroll tilt: 0 inside the dead zone, then up to 1 at
+/// full tilt. The stick's Y axis points up; scrolling down is positive.
+fn stick_scroll(right_stick_y: i16) -> f32 {
+    let y = i32::from(right_stick_y);
+    let past = y.abs() - i32::from(SCROLL_DEAD_ZONE);
+    if past <= 0 {
+        return 0.0;
+    }
+    let range = i32::from(i16::MAX) - i32::from(SCROLL_DEAD_ZONE);
+    let tilt = (past as f32 / range as f32).min(1.0);
+    if y > 0 {
+        -tilt
+    } else {
+        tilt
     }
 }
 
@@ -384,20 +409,23 @@ pub struct ControllerWatcher {
 }
 
 /// Starts (or restarts) reading pads. `navigation`: moving through the app;
-/// `counting`: the counting combos, also while the window is hidden.
+/// `counting`: the counting combos, `screenshot`: the screenshot combo, both
+/// also while the window is hidden.
 #[tauri::command]
 pub fn controller_watch_start(
     app: tauri::AppHandle,
     watcher: tauri::State<'_, ControllerWatcher>,
     navigation: Option<bool>,
     counting: Option<bool>,
+    screenshot: Option<bool>,
 ) {
     let navigation = navigation.unwrap_or(true);
     let counting = counting.unwrap_or(false);
+    let screenshot = screenshot.unwrap_or(false);
     let generation = watcher.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let current = Arc::clone(&watcher.generation);
     tauri::async_runtime::spawn(async move {
-        watch_controllers(app, current, generation, navigation, counting).await;
+        watch_controllers(app, current, generation, navigation, counting, screenshot).await;
     });
 }
 
@@ -413,13 +441,14 @@ async fn watch_controllers(
     generation: u64,
     navigation: bool,
     counting: bool,
+    screenshot: bool,
 ) {
     use windows_sys::Win32::UI::Input::XboxController::{XInputGetState, XINPUT_STATE};
 
     let started = std::time::Instant::now();
     let mut machines = std::array::from_fn::<_, 4, _>(|_| ControllerMachine::default());
     let mut activity = std::array::from_fn::<_, 4, _>(|_| PadActivity::default());
-    let tick_ms = if navigation || counting {
+    let tick_ms = if navigation || counting || screenshot {
         16
     } else {
         PAD_ACTIVITY_TICK_MS
@@ -431,7 +460,7 @@ async fn watch_controllers(
     let mut focus_grace_until = 0_u64;
     while current_generation.load(Ordering::SeqCst) == generation {
         let now_ms = started.elapsed().as_millis() as u64;
-        let mut selected: Option<(ControllerKind, Vec<ControllerAction>)> = None;
+        let mut selected: Option<(ControllerKind, Vec<ControllerAction>, f32)> = None;
         for slot in 0..4 {
             if now_ms < next_probe_at[slot] {
                 continue;
@@ -471,27 +500,29 @@ async fn watch_controllers(
                 state.Gamepad.sThumbRY,
                 now_ms,
             );
-            actions.retain(|action| allowed(*action, navigation, counting));
+            actions.retain(|action| allowed(*action, navigation, counting, screenshot));
             if selected.is_none() && !actions.is_empty() && owner.accepts(slot, now_ms) {
-                selected = Some((ControllerKind::Xbox, actions));
+                selected = Some((ControllerKind::Xbox, actions, machines[slot].scroll()));
             }
         }
-        for (source, kind, mut actions) in playstation_pads.poll(now_ms) {
-            actions.retain(|action| allowed(*action, navigation, counting));
+        for (source, kind, mut actions, scroll) in playstation_pads.poll(now_ms) {
+            actions.retain(|action| allowed(*action, navigation, counting, screenshot));
             if actions.is_empty() {
                 continue;
             }
             if selected.is_none() && owner.accepts(source, now_ms) {
-                selected = Some((kind, actions));
+                selected = Some((kind, actions, scroll));
             }
         }
-        let (kind, selected_actions) = selected.unwrap_or((ControllerKind::Xbox, Vec::new()));
+        let (kind, selected_actions, scroll) =
+            selected.unwrap_or((ControllerKind::Xbox, Vec::new(), 0.0));
         for action in selected_actions {
             if action == ControllerAction::Reveal {
                 focus_grace_until = now_ms + REVEAL_FOCUS_GRACE_MS;
             }
             let allow_focus_grace = now_ms <= focus_grace_until;
-            emit_action(&app, action, kind, now_ms, allow_focus_grace);
+            let scroll = (action == ControllerAction::Scroll).then_some(scroll);
+            emit_action(&app, action, kind, now_ms, allow_focus_grace, scroll);
             if action != ControllerAction::Reveal && allow_focus_grace {
                 focus_grace_until = 0;
             }
@@ -507,6 +538,7 @@ async fn watch_controllers(
     _generation: u64,
     _navigation: bool,
     _counting: bool,
+    _screenshot: bool,
 ) {
 }
 
@@ -516,6 +548,7 @@ fn emit_action(
     kind: ControllerKind,
     at: u64,
     allow_focus_grace: bool,
+    scroll: Option<f32>,
 ) {
     // A count goes to the main window whether it is shown or not, and
     // never brings it to the front: the player is in a game.
@@ -525,6 +558,10 @@ fn emit_action(
             COUNT_EVENT,
             if action == ControllerAction::CountAdd { "add" } else { "undo" },
         );
+        return;
+    }
+    if action == ControllerAction::Screenshot {
+        let _ = app.emit_to("main", SCREENSHOT_EVENT, ());
         return;
     }
     let Some(window) = app.get_webview_window("main") else {
@@ -552,7 +589,12 @@ fn emit_action(
     let _ = app.emit_to(
         "main",
         "controller-input",
-        ControllerEvent { action, at, kind },
+        ControllerEvent {
+            action,
+            at,
+            kind,
+            scroll,
+        },
     );
 }
 
@@ -689,11 +731,86 @@ mod tests {
 
     #[test]
     fn counting_and_navigation_each_need_their_setting() {
-        assert!(allowed(ControllerAction::CountAdd, false, true));
-        assert!(!allowed(ControllerAction::CountAdd, true, false));
-        assert!(!allowed(ControllerAction::Up, false, true));
-        assert!(!allowed(ControllerAction::Reveal, false, true));
-        assert!(allowed(ControllerAction::Up, true, false));
+        assert!(allowed(ControllerAction::CountAdd, false, true, false));
+        assert!(!allowed(ControllerAction::CountAdd, true, false, true));
+        assert!(!allowed(ControllerAction::Up, false, true, true));
+        assert!(!allowed(ControllerAction::Reveal, false, true, true));
+        assert!(allowed(ControllerAction::Up, true, false, false));
+    }
+
+    // docs/controller-screenshot-plan.md, "What the player sees" 2, 3 and 5.
+    #[test]
+    fn the_screenshot_needs_its_own_setting() {
+        assert!(allowed(ControllerAction::Screenshot, false, false, true));
+        assert!(!allowed(ControllerAction::Screenshot, true, true, false));
+    }
+
+    #[test]
+    fn right_stick_and_dpad_right_take_a_screenshot_at_once_in_either_order() {
+        let chord = BUTTON_RIGHT_THUMB | BUTTON_DPAD_RIGHT;
+        let mut machine = ControllerMachine::default();
+        assert!(machine.update(BUTTON_RIGHT_THUMB, (0, 0), 0, 0).is_empty());
+        assert_eq!(
+            machine.update(chord, (0, 0), 0, 16),
+            vec![ControllerAction::Screenshot]
+        );
+
+        let mut machine = ControllerMachine::default();
+        assert_eq!(
+            machine.update(BUTTON_DPAD_RIGHT, (0, 0), 0, 0),
+            vec![ControllerAction::Right]
+        );
+        assert_eq!(
+            machine.update(chord, (0, 0), 0, 16),
+            vec![ControllerAction::Screenshot]
+        );
+    }
+
+    #[test]
+    fn one_press_of_the_screenshot_combo_takes_one_picture() {
+        let chord = BUTTON_RIGHT_THUMB | BUTTON_DPAD_RIGHT;
+        let mut machine = ControllerMachine::default();
+        assert_eq!(
+            machine.update(chord, (0, 0), 0, 0),
+            vec![ControllerAction::Screenshot]
+        );
+        for now in [16, 500, 3_000] {
+            assert!(machine.update(chord, (0, 0), 0, now).is_empty());
+        }
+        assert!(machine.update(0, (0, 0), 0, 3_016).is_empty());
+        assert_eq!(
+            machine.update(chord, (0, 0), 0, 3_032),
+            vec![ControllerAction::Screenshot]
+        );
+    }
+
+    #[test]
+    fn the_right_stick_alone_or_dpad_right_alone_takes_no_screenshot() {
+        let mut machine = ControllerMachine::default();
+        for now in [0, 400, 2_000] {
+            assert!(!machine
+                .update(BUTTON_RIGHT_THUMB, (0, 0), 0, now)
+                .contains(&ControllerAction::Screenshot));
+        }
+        let mut machine = ControllerMachine::default();
+        for now in [0, 400, 2_000] {
+            assert!(!machine
+                .update(BUTTON_DPAD_RIGHT, (0, 0), 0, now)
+                .contains(&ControllerAction::Screenshot));
+        }
+    }
+
+    #[test]
+    fn the_dpad_with_the_right_stick_held_does_not_move_the_selection() {
+        let mut machine = ControllerMachine::default();
+        assert!(machine.update(BUTTON_RIGHT_THUMB, (0, 0), 0, 0).is_empty());
+        assert_eq!(
+            machine.update(BUTTON_RIGHT_THUMB | BUTTON_DPAD_RIGHT, (0, 0), 0, 16),
+            vec![ControllerAction::Screenshot]
+        );
+        assert!(machine
+            .update(BUTTON_RIGHT_THUMB | BUTTON_DPAD_RIGHT, (0, 0), 0, 600)
+            .is_empty());
     }
 
     #[test]
@@ -841,22 +958,37 @@ mod tests {
     }
 
     #[test]
-    fn right_stick_scrolls_continuously_after_its_dead_zone() {
+    fn the_right_stick_sends_its_tilt_with_every_read_and_zero_once_when_let_go() {
         let mut machine = ControllerMachine::default();
+        // Inside the dead zone: nothing.
+        assert!(machine.update(0, (0, 0), -SCROLL_DEAD_ZONE, 0).is_empty());
+        assert_eq!(machine.scroll(), 0.0);
+        // Tilted down: every read sends the tilt, positive means down.
+        for now in [16, 32, 48] {
+            assert_eq!(
+                machine.update(0, (0, 0), -32_767, now),
+                vec![ControllerAction::Scroll]
+            );
+            assert_eq!(machine.scroll(), 1.0);
+        }
+        // Half way past the dead zone up: a smaller tilt, negative.
+        let half_up = SCROLL_DEAD_ZONE + (32_767 - SCROLL_DEAD_ZONE) / 2;
         assert_eq!(
-            machine.update(0, (0, 0), -20_000, 0),
-            vec![ControllerAction::ScrollDown]
+            machine.update(0, (0, 0), half_up, 64),
+            vec![ControllerAction::Scroll]
         );
-        assert!(machine.update(0, (0, 0), -20_000, 15).is_empty());
+        let tilt = machine.scroll();
+        assert!((tilt + 0.5).abs() < 0.01, "{tilt}");
+        // Let go: one read with 0, then quiet.
         assert_eq!(
-            machine.update(0, (0, 0), -20_000, 16),
-            vec![ControllerAction::ScrollDown]
+            machine.update(0, (0, 0), 0, 80),
+            vec![ControllerAction::Scroll]
         );
-        machine.update(0, (0, 0), 0, 32);
-        assert_eq!(
-            machine.update(0, (0, 0), 20_000, 48),
-            vec![ControllerAction::ScrollUp]
-        );
+        assert_eq!(machine.scroll(), 0.0);
+        assert!(machine.update(0, (0, 0), 0, 96).is_empty());
+        // The full negative range does not go past 1.
+        machine.update(0, (0, 0), i16::MIN, 112);
+        assert_eq!(machine.scroll(), 1.0);
     }
 
     #[test]

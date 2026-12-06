@@ -8,6 +8,7 @@ import { useHiddenGameKeys } from "../useHiddenGameKeys";
 import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
+  selectLibraryExeCache,
   useAppStore,
   useIsOffline,
   type ActiveSession,
@@ -94,7 +95,7 @@ export function NowPlayingView() {
     (state) => state.archivedConsoleSeconds,
   );
   const playtimeAdjustments = useAppStore((state) => state.playtimeAdjustments);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const gameMetadata = useAppStore((state) => state.gameMetadata);
   const libraryImports = useAppStore((state) => state.libraryImports);
   const resolveIgdbId = useMemo(

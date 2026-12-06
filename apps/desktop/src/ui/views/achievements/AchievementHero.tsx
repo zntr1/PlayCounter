@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Check, Lock } from "lucide-react";
 import { Panel } from "../../components";
 import { AchievementMedal } from "../../AchievementBadge";
@@ -24,6 +25,16 @@ export function AchievementHero({
   nextUp: AchievementCatalogItem[];
   recent: AchievementCatalogItem[];
 }) {
+  // "5 minutes ago" under Latest keeps up with the clock by itself: while the
+  // app is idle, nothing else draws this page again.
+  const [, drawAgain] = useState(0);
+  const showsTimes = recent.length > 0;
+  useEffect(() => {
+    if (!showsTimes) return;
+    const timer = window.setInterval(() => drawAgain((n) => n + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, [showsTimes]);
+
   return (
     <Panel className="relative overflow-hidden">
       <div

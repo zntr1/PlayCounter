@@ -27,6 +27,7 @@ afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** One earned 10h trophy per game, so every game gets its own ladder. */
@@ -137,4 +138,30 @@ it("shows every ladder and no button when there are 20 or fewer", async () => {
 
   expect(ladderRows()).toHaveLength(20);
   expect(showMore()).toBeUndefined();
+});
+
+it("keeps the time of the latest trophy up with the clock while the page stays open", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(new Date("2026-12-06T15:00:00.000Z"));
+  useAppStore.setState({
+    awardedMilestones: [
+      {
+        id: "milestone:game:igdb#1:10",
+        kind: "milestone-game",
+        title: "10 hours played in Hades", // i18n-exempt: test fixture
+        gameName: "Hades",
+        awardedAt: "2026-12-06T14:58:00.000Z",
+      },
+    ],
+  });
+  await act(() => root.render(<AchievementsView />));
+  const latest = () =>
+    container.querySelector('[data-tour="achievements-hero"] time')
+      ?.textContent;
+  expect(latest()).toBe("2 minutes ago");
+
+  // Nothing in the app changes; only the clock moves on.
+  await act(() => vi.advanceTimersByTime(3 * 60_000));
+  expect(latest()).toBe("5 minutes ago");
 });

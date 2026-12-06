@@ -452,6 +452,14 @@ export const site = {
         "Track individual Xbox 360 games by the title ID Xenia shows in its window title.",
     },
     {
+      id: "shadps4",
+      name: "shadPS4",
+      logo: "/brands/shadps4.png",
+      systems: "PlayStation 4",
+      detail:
+        "Track individual PlayStation 4 games by the serial shadPS4 shows in its window title.",
+    },
+    {
       id: "bluestacks",
       name: "BlueStacks",
       logo: "/brands/bluestacks.png",
@@ -498,7 +506,7 @@ export const faq = [
   ],
   [
     "Which emulators are supported?",
-    'Dedicated per-game detection supports DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia and BlueStacks. Recognition depends on the game information the emulator exposes; uncertain matches can be reviewed. <a href="/playtime-tracker-for-emulators/">Emulator setup and limits</a>.',
+    'Dedicated per-game detection supports DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 and BlueStacks. Recognition depends on the game information the emulator exposes; uncertain matches can be reviewed. <a href="/playtime-tracker-for-emulators/">Emulator setup and limits</a>.',
   ],
   [
     "Can PlayCounter take screenshots of my games?",

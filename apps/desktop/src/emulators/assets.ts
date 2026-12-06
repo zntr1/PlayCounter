@@ -12,6 +12,7 @@ import pcsx2IconUrl from "../../../../assets/emulators/pcsx2/pcsx2.png";
 import ppssppIconUrl from "../../../../assets/emulators/ppsspp/ppsspp.png";
 import rpcs3IconUrl from "../../../../assets/emulators/rpcs3/rpcs3.svg";
 import ryujinxIconUrl from "../../../../assets/emulators/ryujinx/ryujinx.png";
+import shadps4IconUrl from "../../../../assets/emulators/shadps4/shadps4.svg";
 import xeniaIconUrl from "../../../../assets/emulators/xenia/xenia.png";
 
 export const emulatorAssetUrls: Readonly<Record<string, string>> = {
@@ -28,5 +29,6 @@ export const emulatorAssetUrls: Readonly<Record<string, string>> = {
   azahar: azaharIconUrl,
   melonds: melondsIconUrl,
   xenia: xeniaIconUrl,
+  shadps4: shadps4IconUrl,
   bluestacks: bluestacksIconUrl,
 } satisfies Record<EmulatorId, string>;

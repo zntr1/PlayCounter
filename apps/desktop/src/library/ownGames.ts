@@ -18,8 +18,10 @@ import {
   effectiveTotalSeconds,
 } from "../playtimeAdjustments";
 import { isRejectedGameFile } from "../rejectedGameFiles";
+import { sameData } from "../sameData";
 import { playedMs } from "../sessionTime";
 import {
+  canonicalGameKey,
   canSwitchApprovedSuggestionToCommunity,
   createGameIdentityResolver,
   fileMatchSource,
@@ -28,6 +30,7 @@ import {
   type ActiveSession,
   type AppState,
   type ExeCacheEntry,
+  type ReadExeCache,
 } from "../store";
 import type { GameAliasRef } from "../tracker";
 import type { LibraryGameKind } from "../ui/libraryGameKind";
@@ -115,7 +118,7 @@ export type OwnGamesInput = {
   archivedGameSeconds: AppState["archivedGameSeconds"];
   blacklist: AppState["blacklist"];
   userIgnoredProcesses: AppState["userIgnoredProcesses"];
-  exeCache: AppState["exeCache"];
+  exeCache: ReadExeCache["exeCache"];
   scopedExeLinks: AppState["scopedExeLinks"];
   rejectedGameFiles: AppState["rejectedGameFiles"];
   hydratedGameMetadata: AppState["gameMetadata"];
@@ -880,6 +883,28 @@ export function buildOwnGames({
   return [...summaries.values()].sort((left, right) =>
     compareMyGames(left, right, "recent"),
   );
+}
+
+/** The list built again (buildOwnGames makes every game anew), with every
+ *  game that did not change taken from the earlier list, as the same object:
+ *  its card is not drawn again. The earlier list itself when no game changed
+ *  and the order is the same. */
+export function keepUnchangedGames(
+  previous: GameSummary[],
+  next: GameSummary[],
+): GameSummary[] {
+  if (previous.length === 0) return next;
+  const earlier = new Map(
+    previous.map((game) => [canonicalGameKey(game), game]),
+  );
+  let sameList = previous.length === next.length;
+  const kept = next.map((game, index) => {
+    const before = earlier.get(canonicalGameKey(game));
+    const keep = before !== undefined && sameData(before, game) ? before : game;
+    if (keep !== previous[index]) sameList = false;
+    return keep;
+  });
+  return sameList ? previous : kept;
 }
 
 /** The list from the app's state, derived the way My Games derives it. */

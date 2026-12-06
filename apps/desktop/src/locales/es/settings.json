@@ -444,5 +444,8 @@
   "Mouse 5": "Ratón 5",
   "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Ratón 4, Ratón 5 y el botón central del ratón también funcionan mientras tu juego está en primer plano.",
   "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "Añade una copia de seguridad a tu biblioteca. No se reemplaza nada, y antes se hace una copia automática de tus datos actuales.",
-  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "Esto añade lo que tiene la copia de seguridad y le falta a tu biblioteca, aquí y en tu cuenta. No se reemplaza ni se elimina nada. Ves lo que se añade antes de que cambie nada."
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "Esto añade lo que tiene la copia de seguridad y le falta a tu biblioteca, aquí y en tu cuenta. No se reemplaza ni se elimina nada. Ves lo que se añade antes de que cambie nada.",
+  "Screenshot with controller": "Captura con el mando",
+  "Saves a picture like the screenshot key. The game gets these buttons too.": "Guarda una imagen como el atajo de captura. El juego también recibe estos botones.",
+  "Press the right stick and D-pad right together.": "Pulsa a la vez el stick derecho y la cruceta a la derecha."
 }

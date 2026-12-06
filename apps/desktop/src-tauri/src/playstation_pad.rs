@@ -6,7 +6,7 @@
 use crate::controller::{
     ControllerKind, PadInputs, BUTTON_A, BUTTON_B, BUTTON_DPAD_DOWN, BUTTON_DPAD_LEFT,
     BUTTON_DPAD_RIGHT, BUTTON_DPAD_UP, BUTTON_LEFT_SHOULDER, BUTTON_MENU, BUTTON_RIGHT_SHOULDER,
-    BUTTON_VIEW, BUTTON_X, BUTTON_Y,
+    BUTTON_RIGHT_THUMB, BUTTON_VIEW, BUTTON_X, BUTTON_Y,
 };
 
 pub const SONY_VENDOR_ID: u16 = 0x054c;
@@ -56,6 +56,7 @@ const L1: u8 = 0x01;
 const R1: u8 = 0x02;
 const CREATE_OR_SHARE: u8 = 0x10;
 const OPTIONS: u8 = 0x20;
+const R3: u8 = 0x80;
 const ADAPTER_STATUS_BYTE: usize = 31;
 const ADAPTER_PAD_DISCONNECTED: u8 = 0x04;
 
@@ -159,6 +160,9 @@ pub fn parse_report(model: PadModel, data: &[u8]) -> Option<PadState> {
     if buttons1 & OPTIONS != 0 {
         buttons |= BUTTON_MENU;
     }
+    if buttons1 & R3 != 0 {
+        buttons |= BUTTON_RIGHT_THUMB;
+    }
 
     Some(PadState {
         buttons,
@@ -244,7 +248,11 @@ mod windows_pads {
             }
         }
 
-        pub fn poll(&mut self, now_ms: u64) -> Vec<(usize, ControllerKind, Vec<ControllerAction>)> {
+        /// Per pad that fired: its source, kind, actions and right stick tilt.
+        pub fn poll(
+            &mut self,
+            now_ms: u64,
+        ) -> Vec<(usize, ControllerKind, Vec<ControllerAction>, f32)> {
             if now_ms >= self.next_probe_at {
                 self.next_probe_at = now_ms + PROBE_MS;
                 self.open_new_pads();
@@ -269,7 +277,7 @@ mod windows_pads {
                     now_ms,
                 );
                 if !actions.is_empty() {
-                    fired.push((pad.source, pad.model.kind(), actions));
+                    fired.push((pad.source, pad.model.kind(), actions, pad.machine.scroll()));
                 }
                 true
             });
@@ -440,6 +448,21 @@ mod tests {
         assert_eq!(
             parse_report(PadModel::DualShock4, &data).map(|state| state.buttons),
             Some(BUTTON_B | BUTTON_VIEW)
+        );
+    }
+
+    // docs/controller-screenshot-plan.md, "What the player sees" 4.
+    #[test]
+    fn maps_r3_to_the_right_stick_button() {
+        let data = report(0x01, 64, 1, 8, [HAT_RELEASED, R3]);
+        assert_eq!(
+            parse_report(PadModel::DualSense, &data).map(|state| state.buttons),
+            Some(BUTTON_RIGHT_THUMB)
+        );
+        let data = report(0x11, 78, 3, 7, [HAT_RELEASED, R3]);
+        assert_eq!(
+            parse_report(PadModel::DualShock4, &data).map(|state| state.buttons),
+            Some(BUTTON_RIGHT_THUMB)
         );
     }
 

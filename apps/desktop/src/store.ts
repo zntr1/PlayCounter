@@ -113,12 +113,14 @@ import {
 } from "./counters";
 import {
   archivePlaythroughSeconds,
+  journalKeysByGame,
   readJournal,
   rekeyJournal,
   type GameJournal,
   type GameStatus,
   type GameStatusChange,
   type GameTier,
+  type JournalKeysByGame,
   type JournalTarget,
   type PersonalShelf,
   type Playthrough,
@@ -261,6 +263,71 @@ export type ExeCacheEntry = {
    *  this PC yet. Discovered hides it until it does; its time is kept. */
   fromBackup?: boolean;
 };
+
+/** An entry as the pages that show games read it: without the time
+ *  Discovered counts for a program that has no game yet. */
+export type LibraryExeEntry = Omit<
+  ExeCacheEntry,
+  "trackedSeconds" | "runningSince"
+>;
+export type LibraryExeCache = ReadonlyMap<string, LibraryExeEntry>;
+
+const DISCOVERED_TIME: ReadonlySet<string> = new Set<keyof ExeCacheEntry>([
+  "trackedSeconds",
+  "runningSince",
+]);
+
+function sameButDiscoveredTime(before: ExeCacheEntry, after: ExeCacheEntry) {
+  if (before === after) return true;
+  const left: Record<string, unknown> = before;
+  const right: Record<string, unknown> = after;
+  for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+    if (!DISCOVERED_TIME.has(key) && left[key] !== right[key]) return false;
+  }
+  return true;
+}
+
+function sameListButDiscoveredTime(
+  before: ReadonlyMap<string, ExeCacheEntry>,
+  after: ReadonlyMap<string, ExeCacheEntry>,
+) {
+  if (before.size !== after.size) return false;
+  const earlier = before.entries();
+  for (const [key, entry] of after) {
+    const [earlierKey, earlierEntry] = earlier.next().value!;
+    if (earlierKey !== key || !sameButDiscoveredTime(earlierEntry, entry)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* The program list for every page that shows games. A running program in
+ * Discovered saves its counted time into its entry about once a minute
+ * (accumulateUnmatchedRuntime in tracker.ts). No page that shows games reads
+ * that time. So a list that differs from the one handed out last only in it
+ * is handed out as that earlier list, and My Games and its cards are not
+ * drawn again. Any other difference hands out the store's list as it is.
+ * Discovered and Software read state.exeCache itself. */
+export function createLibraryExeCacheSelector() {
+  let asked: ReadonlyMap<string, ExeCacheEntry> | undefined;
+  let handedOut: ReadonlyMap<string, ExeCacheEntry> | undefined;
+  return (state: {
+    exeCache: ReadonlyMap<string, ExeCacheEntry>;
+  }): LibraryExeCache => {
+    if (state.exeCache !== asked) {
+      asked = state.exeCache;
+      if (!handedOut || !sameListButDiscoveredTime(handedOut, asked)) {
+        handedOut = asked;
+      }
+    }
+    return handedOut!;
+  };
+}
+
+/** The app's own program list, read that way. Hooks that also run on a
+ *  guide's practice library use useLibraryExeCache instead. */
+export const selectLibraryExeCache = createLibraryExeCacheSelector();
 
 export type LaunchTargetOwner = {
   gameId: number;
@@ -425,6 +492,15 @@ export type RuntimeLogEntry = {
   message: string;
 };
 
+/* The runtime log, newest line first, in a store of its own. A scan writes
+ * about seven lines, and a write to the app's store runs every selector of
+ * every card in My Games: with 400 cards that was 26 ms of every scan
+ * (measured on 1.8.0, 2026-12-06). Only Dev tools reads the log. Lines are
+ * written with addRuntimeLogEntry. */
+export const useRuntimeLog = create<{ entries: RuntimeLogEntry[] }>(() => ({
+  entries: [],
+}));
+
 export type BackendHealthStatus =
   | "checking"
   | "online"
@@ -461,7 +537,8 @@ export type DesktopOverlaySettingKey =
   | "overlayShowClock"
   | "liveTimerEnabled"
   | "autoPauseEnabled"
-  | "controllerCountingEnabled";
+  | "controllerCountingEnabled"
+  | "controllerScreenshotEnabled";
 
 export type ActiveTour = {
   tourId: string;
@@ -593,7 +670,6 @@ export type AppState = {
   emulatorManualLaunchTargets: Map<string, EmulatorLaunchTarget>;
   emulatorLaunchCandidates: Map<string, EmulatorLaunchCandidate>;
   apiRequestLog: ApiRequestLogEntry[];
-  runtimeLog: RuntimeLogEntry[];
   blacklist: Set<string>;
   runtimeError: string | null;
   /** False for an error that must stay on screen (saved data that failed to load). */
@@ -1080,6 +1156,20 @@ function persistSoon() {
   });
 }
 
+/** The same record, seen again within the minute it was last seen in. Last
+ *  seen is shown no finer than to the minute. */
+function sameExceptSeenThisMinute<T extends { lastSeenAt: string }>(
+  before: T,
+  after: T,
+) {
+  const minute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
+  return (
+    minute(before.lastSeenAt) === minute(after.lastSeenAt) &&
+    JSON.stringify({ ...after, lastSeenAt: before.lastSeenAt }) ===
+      JSON.stringify(before)
+  );
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   gameJournals: {},
   personalShelves: [],
@@ -1128,7 +1218,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   emulatorManualLaunchTargets: new Map(),
   emulatorLaunchCandidates: new Map(),
   apiRequestLog: [],
-  runtimeLog: [],
   blacklist: new Set(),
   runtimeError: null,
   runtimeErrorClosable: true,
@@ -1383,14 +1472,42 @@ export const useAppStore = create<AppState>((set, get) => ({
           : [...state.ambiguousMatches, match],
       };
     }),
+  // Every scan asks this for each running game; usually nothing is there.
   removeAmbiguousMatch: (exeName) =>
-    set((state) => ({
-      ambiguousMatches: state.ambiguousMatches.filter(
+    set((state) => {
+      const ambiguousMatches = state.ambiguousMatches.filter(
         (match) => match.exeName.toLowerCase() !== exeName.toLowerCase(),
-      ),
-    })),
+      );
+      return ambiguousMatches.length === state.ambiguousMatches.length
+        ? state
+        : { ambiguousMatches };
+    }),
+  // Every process scan rebuilds the observations. One that did not change
+  // stays the same object, and an unchanged list leaves the store alone, so
+  // the shell does not render again every five seconds.
   setEmulatorObservations: (emulatorObservations) =>
-    set({ emulatorObservations }),
+    set((state) => {
+      const before = new Map(
+        state.emulatorObservations.map((observation) => [
+          observation.key,
+          observation,
+        ]),
+      );
+      const next = emulatorObservations.map((observation) => {
+        const previous = before.get(observation.key);
+        return previous &&
+          JSON.stringify(previous) === JSON.stringify(observation)
+          ? previous
+          : observation;
+      });
+      const unchanged =
+        next.length === state.emulatorObservations.length &&
+        next.every(
+          (observation, index) =>
+            observation === state.emulatorObservations[index],
+        );
+      return unchanged ? state : { emulatorObservations: next };
+    }),
   setEmulatorObservation: (observation) =>
     set((state) => {
       const existing = state.emulatorObservations.some(
@@ -1412,6 +1529,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     })),
   setEmulatorMapping: (mapping) =>
     set((state) => {
+      // Every scan sees a running emulator game again. Within the same
+      // minute that changes nothing anyone shows, so the library and the
+      // shell are not rendered again every five seconds.
+      const existing = state.emulatorMappings.get(mapping.contentKey);
+      if (existing && sameExceptSeenThisMinute(existing, mapping)) return state;
       const emulatorMappings = new Map(state.emulatorMappings);
       emulatorMappings.set(mapping.contentKey, mapping);
       return { emulatorMappings };
@@ -1424,9 +1546,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }),
   setKnownEmulator: (emulator) =>
     set((state) => {
-      const knownEmulators = new Map(state.knownEmulators);
-      const existing = knownEmulators.get(emulator.emulatorId);
-      knownEmulators.set(emulator.emulatorId, {
+      const existing = state.knownEmulators.get(emulator.emulatorId);
+      const next = {
         ...emulator,
         firstSeenAt: existing?.firstSeenAt ?? emulator.firstSeenAt,
         hostExeNames: [
@@ -1435,7 +1556,11 @@ export const useAppStore = create<AppState>((set, get) => ({
             ...emulator.hostExeNames,
           ]),
         ],
-      });
+      };
+      // Every scan sees an open emulator again (see setEmulatorMapping).
+      if (existing && sameExceptSeenThisMinute(existing, next)) return state;
+      const knownEmulators = new Map(state.knownEmulators);
+      knownEmulators.set(emulator.emulatorId, next);
       return { knownEmulators };
     }),
   addSession: (session) =>
@@ -1799,10 +1924,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       ].slice(0, 20),
     })),
   addRuntimeLogEntry: (message) =>
-    set((state) => ({
-      runtimeLog: [
+    useRuntimeLog.setState((log) => ({
+      entries: [
         { id: nextRuntimeLogId++, at: new Date().toISOString(), message },
-        ...state.runtimeLog,
+        ...log.entries,
       ].slice(0, 300),
     })),
   setRuntimeError: (runtimeError, options) =>
@@ -2571,14 +2696,18 @@ export function customHeroArtKey(game: {
 let lastPersonalIdentity:
   | {
       gameMetadata: AppState["gameMetadata"];
-      exeCache: AppState["exeCache"];
+      exeCache: ReadExeCache["exeCache"];
       libraryImports: AppState["libraryImports"];
       identity: (game: GameIdentityRef) => string;
     }
   | undefined;
 
+/** The program list a reader is handed: the store's own, or the one the
+ *  pages that show games get (LibraryExeCache). Never written to. */
+export type ReadExeCache = { exeCache: ReadonlyMap<string, ExeCacheEntry> };
+
 export function personalGameIdentity(
-  state: Pick<AppState, "gameMetadata" | "exeCache" | "libraryImports">,
+  state: Pick<AppState, "gameMetadata" | "libraryImports"> & ReadExeCache,
 ) {
   if (
     lastPersonalIdentity?.gameMetadata === state.gameMetadata &&
@@ -2603,13 +2732,44 @@ export function personalGameIdentity(
 }
 
 export function getGameJournal(
-  state: Pick<
-    AppState,
-    "gameJournals" | "gameMetadata" | "exeCache" | "libraryImports"
-  >,
+  state: Pick<AppState, "gameJournals" | "gameMetadata" | "libraryImports"> &
+    ReadExeCache,
   game: GameIdentityRef,
 ) {
-  return readJournal(state.gameJournals, game, personalGameIdentity(state));
+  const identity = personalGameIdentity(state);
+  return readJournal(
+    state.gameJournals,
+    game,
+    identity,
+    storedJournalKeysByGame(state.gameJournals, identity),
+  );
+}
+
+// Every card asks for its journal with the same journals and the same
+// identity: the journals are sorted under their games once for all of them.
+let lastJournalKeysByGame:
+  | {
+      gameJournals: AppState["gameJournals"];
+      identity: (game: GameIdentityRef) => string;
+      keysByGame: JournalKeysByGame;
+    }
+  | undefined;
+
+function storedJournalKeysByGame(
+  gameJournals: AppState["gameJournals"],
+  identity: (game: GameIdentityRef) => string,
+) {
+  if (
+    lastJournalKeysByGame?.gameJournals !== gameJournals ||
+    lastJournalKeysByGame.identity !== identity
+  ) {
+    lastJournalKeysByGame = {
+      gameJournals,
+      identity,
+      keysByGame: journalKeysByGame(gameJournals, identity),
+    };
+  }
+  return lastJournalKeysByGame.keysByGame;
 }
 
 /** A partial game correction must not leave sessions assigned to another game. */

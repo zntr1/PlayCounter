@@ -46,6 +46,7 @@ import {
   canCancelCommunitySuggestion,
   fileMatchSource,
   gameMetadataKey,
+  selectLibraryExeCache,
   useAppStore,
   type ExeCacheEntry,
   type GameIdentityRef,
@@ -276,7 +277,7 @@ export function GameDetailsDialog({
   );
   const realSessions = useAppStore((state) => state.recentSessions);
   const realScopedExeLinks = useAppStore((state) => state.scopedExeLinks);
-  const realExeCache = useAppStore((state) => state.exeCache);
+  const realExeCache = useAppStore(selectLibraryExeCache);
   const sessions = useMemo(
     () => (demo ? tourSessionsForGame(game) : realSessions),
     [demo, game, realSessions],

@@ -7,6 +7,7 @@ import {
   reconcileSessionPlaythroughs,
   useAppStore,
   type ActiveSession,
+  type GameIdentityRef,
 } from "./store";
 import { getSessionGameKey } from "./historyStats";
 import {
@@ -14,10 +15,12 @@ import {
   defaultPlaythroughTime,
   emptyJournal,
   hiddenGameKeys,
+  journalKeysByGame,
   journalNote,
   matchesLibraryFilters,
   normalizeLibraryFilters,
   playthroughSeconds,
+  readJournal,
   type FilterableLibraryGame,
   type ShelfHidePlace,
 } from "./personalLibrary";
@@ -1091,6 +1094,32 @@ describe("hidden shelves", () => {
     ).toThrow();
   });
 
+  it("keeps a shelf out of console mode through edits and backups; shown again it stores nothing", () => {
+    const state = useAppStore.getState();
+    const id = state.savePersonalShelf({ name: "Work", hideConsoleTab: true })!;
+    expect(shelf(id).hideConsoleTab).toBe(true);
+
+    // A rename or a banner pin leaves it alone.
+    state.savePersonalShelf({ id, name: "Office" });
+    state.savePersonalShelf({
+      ...shelf(id),
+      featuredGame: { gameId: 42, source: "igdb" },
+    });
+    expect(shelf(id).hideConsoleTab).toBe(true);
+
+    const data = createTransferData(
+      createPersistedPayload(useAppStore.getState()),
+    );
+    expect(() => validateBackupData(data, "data")).not.toThrow();
+    expect(
+      (data.personalShelves as Array<{ hideConsoleTab?: boolean }>)[0]
+        .hideConsoleTab,
+    ).toBe(true);
+
+    state.savePersonalShelf({ ...shelf(id), hideConsoleTab: false });
+    expect(shelf(id)).not.toHaveProperty("hideConsoleTab");
+  });
+
   it("hides a game wherever any of its shelves hides it, under the key History uses, and not while that shelf fills itself from filters", () => {
     const state = useAppStore.getState();
     const coop = state.savePersonalShelf({ name: "Co-op" })!;
@@ -1128,5 +1157,115 @@ describe("hidden shelves", () => {
     expect(keys("history").size).toBe(0);
     state.savePersonalShelf({ ...shelf(hiding), filters: undefined });
     expect(keys("history")).toEqual(new Set([historyKey]));
+  });
+});
+
+describe("reading the journals of many games", () => {
+  const hades = {
+    gameId: 42,
+    source: "igdb" as const,
+    igdbId: 42,
+    gameName: "Hades",
+  };
+  // The same game, added by hand before the database knew it.
+  const hadesByHand = {
+    gameId: -5,
+    source: "custom" as const,
+    igdbId: 42,
+    gameName: "Hades",
+  };
+  const celeste = {
+    gameId: 7,
+    source: "community" as const,
+    gameName: "Celeste",
+  };
+  const withoutJournal = {
+    gameId: 99,
+    source: "igdb" as const,
+    gameName: "Nobody",
+  };
+  const journals = {
+    "igdb:42": {
+      ...emptyJournal(hades),
+      status: "finished" as const,
+      note: "Original note",
+    },
+    "custom:-5": {
+      ...emptyJournal(hadesByHand),
+      status: "on-hold" as const,
+      note: "Import note",
+      favorite: true,
+    },
+    "community:7": { ...emptyJournal(celeste), favorite: true },
+  };
+  const identity = (ref: GameIdentityRef) =>
+    ref.igdbId !== undefined
+      ? `igdb#${ref.igdbId}`
+      : `${ref.source ?? "unknown"}:${ref.gameId}`;
+
+  it("gives the same journal with the index as without it", () => {
+    const index = journalKeysByGame(journals, identity);
+    for (const asked of [hades, hadesByHand, celeste, withoutJournal]) {
+      expect(readJournal(journals, asked, identity, index)).toEqual(
+        readJournal(journals, asked, identity),
+      );
+    }
+    // Two records that are one game: the one asked for directly comes first.
+    expect(readJournal(journals, hades, identity, index)).toMatchObject({
+      status: "finished",
+      favorite: true,
+      note: "Original note\n\nImport note",
+    });
+    expect(readJournal(journals, hadesByHand, identity, index)).toMatchObject({
+      status: "on-hold",
+      favorite: true,
+      note: "Import note\n\nOriginal note",
+    });
+    expect(readJournal(journals, withoutJournal, identity, index)).toEqual(
+      emptyJournal(withoutJournal),
+    );
+  });
+
+  it("gives the same journal when the same game is read again and again", () => {
+    const index = journalKeysByGame(journals, identity);
+    const first = readJournal(journals, hadesByHand, identity, index);
+    readJournal(journals, hades, identity, index);
+    expect(readJournal(journals, hadesByHand, identity, index)).toEqual(first);
+    expect(index.get("igdb#42")).toEqual(["igdb:42", "custom:-5"]);
+  });
+
+  it("asks each journal whose it is once, however many games are read", () => {
+    const asked: GameIdentityRef[] = [];
+    const counting = (ref: GameIdentityRef) => {
+      asked.push(ref);
+      return identity(ref);
+    };
+    const index = journalKeysByGame(journals, counting);
+    for (let round = 0; round < 50; round += 1) {
+      for (const game of [hades, celeste, withoutJournal]) {
+        readJournal(journals, game, counting, index);
+      }
+    }
+    for (const record of Object.values(journals)) {
+      expect(asked.filter((ref) => ref === record.game)).toHaveLength(1);
+    }
+  });
+
+  it("reads a changed journal at once, and another game's as before", () => {
+    useAppStore.getState().updateGameJournal(hades, { favorite: true });
+    useAppStore.getState().updateGameJournal(celeste, { note: "Chapter 7" });
+    expect(getGameJournal(useAppStore.getState(), hades).favorite).toBe(true);
+
+    useAppStore.getState().updateGameJournal(hades, { favorite: false });
+    expect(getGameJournal(useAppStore.getState(), hades).favorite).toBe(false);
+    expect(getGameJournal(useAppStore.getState(), celeste).note).toBe(
+      "Chapter 7",
+    );
+
+    useAppStore.getState().updateGameJournal(celeste, { note: "Summit" });
+    expect(getGameJournal(useAppStore.getState(), celeste).note).toBe("Summit");
+    expect(getGameJournal(useAppStore.getState(), withoutJournal)).toEqual(
+      emptyJournal(withoutJournal),
+    );
   });
 });

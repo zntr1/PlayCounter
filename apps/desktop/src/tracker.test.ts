@@ -28,6 +28,7 @@ import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
   useAppStore,
+  useRuntimeLog,
   type ExeCacheEntry,
 } from "./store";
 import {
@@ -312,6 +313,7 @@ beforeEach(() => {
   invokeMock.mockReset();
   openMock.mockReset();
   resetEmulatorLaunchGuardForTests();
+  useRuntimeLog.setState({ entries: [] });
   invokeMock.mockImplementation(async (command: string) => {
     if (command === "set_user_ignored_process") {
       return {
@@ -373,7 +375,6 @@ beforeEach(() => {
     },
     notifications: [],
     toasts: [],
-    runtimeLog: [],
     awardedMilestones: [],
     milestonesInitializedAt: null,
     suppressStartupNotificationsOnce: false,
@@ -389,6 +390,38 @@ beforeEach(() => {
       gameLaunchingEnabled: true,
       controllerNavigationEnabled: false,
     },
+  });
+});
+
+describe("a scan with nothing new", () => {
+  it("writes the process list to the app's store once and its lines to the runtime log", async () => {
+    useAppStore.getState().setExeCacheEntry(entry());
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "scan_processes"
+        ? [
+            { exeName: "Game.exe", exePath: "C:/Games/Game.exe", pid: 9871 },
+            { exeName: "chrome.exe", exePath: "C:/Apps/chrome.exe", pid: 9873 },
+          ]
+        : undefined,
+    );
+    await scanProcessesNow();
+    await scanProcessesNow();
+    const linesBefore = useRuntimeLog.getState().entries.length;
+
+    // Every write to the app's store runs every selector of every card.
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    await scanProcessesNow();
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().processes).toHaveLength(2);
+    expect(useRuntimeLog.getState().entries.length).toBeGreaterThan(
+      linesBefore,
+    );
+    expect(useAppStore.getState().activeSessions).toEqual([
+      expect.objectContaining({ gameName: "Game" }),
+    ]);
   });
 });
 
@@ -520,6 +553,67 @@ describe("PCSX2 tracking integration", () => {
           }),
         ]),
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps tracking a running emulator game while scans in the same minute leave its records alone", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-09-12T10:00:05Z"));
+      const setFiles = configure();
+      await scanProcessesNow();
+      const first = useAppStore.getState();
+      expect(first.activeSessions).toEqual([
+        expect.objectContaining({ gameId: 42 }),
+      ]);
+      const sessionId = first.activeSessions[0].id;
+      expect(first.emulatorMappings.get(firstKey)?.lastSeenAt).toBe(
+        "2026-09-12T10:00:05.000Z",
+      );
+
+      // The next scans in the same minute: still tracked, nothing replaced.
+      for (const second of ["10", "15", "55"]) {
+        vi.setSystemTime(new Date(`2026-09-12T10:00:${second}Z`));
+        await scanProcessesNow();
+        const state = useAppStore.getState();
+        expect(state.activeSessions.map((session) => session.id)).toEqual([
+          sessionId,
+        ]);
+        expect(state.emulatorMappings).toBe(first.emulatorMappings);
+        expect(state.knownEmulators).toBe(first.knownEmulators);
+      }
+
+      // A scan in the next minute moves "last seen" on.
+      vi.setSystemTime(new Date("2026-09-12T10:01:00Z"));
+      await scanProcessesNow();
+      const later = useAppStore.getState();
+      expect(later.activeSessions.map((session) => session.id)).toEqual([
+        sessionId,
+      ]);
+      expect(later.emulatorMappings.get(firstKey)?.lastSeenAt).toBe(
+        "2026-09-12T10:01:00.000Z",
+      );
+      expect(later.knownEmulators.get("pcsx2")?.lastSeenAt).toBe(
+        "2026-09-12T10:01:00.000Z",
+      );
+
+      // The game closes: its session ends with the whole time it ran.
+      vi.setSystemTime(new Date("2026-09-12T10:01:30Z"));
+      setFiles([]);
+      await scanProcessesNow();
+      await scanProcessesNow();
+      await scanProcessesNow();
+      expect(useAppStore.getState().activeSessions).toEqual([]);
+      const ended = useAppStore
+        .getState()
+        .recentSessions.find((session) => session.id === sessionId);
+      expect(ended).toMatchObject({
+        gameId: 42,
+        startedAt: "2026-09-12T10:00:05.000Z",
+      });
+      expect(ended?.durationSeconds).toBeGreaterThanOrEqual(55);
     } finally {
       vi.useRealTimers();
     }
@@ -1999,9 +2093,9 @@ describe("game launching", () => {
 
       await startEmulatorGame("dolphin");
 
-      const messages = useAppStore
+      const messages = useRuntimeLog
         .getState()
-        .runtimeLog.map((entry) => entry.message);
+        .entries.map((entry) => entry.message);
       expect(messages.some((message) => message.includes(pickedFile))).toBe(
         false,
       );
@@ -2101,6 +2195,13 @@ describe("game launching", () => {
         "xenia:title_id:4d5307e6",
       ],
       [
+        "shadps4",
+        "shadPS4.exe",
+        "zar",
+        "shadPS4 v0.12.5 | CUSA00900 - Bloodborne™ <01.09>",
+        "shadps4:title_id:cusa00900",
+      ],
+      [
         "mgba",
         "mGBA.exe",
         "gba",
@@ -2140,9 +2241,9 @@ describe("game launching", () => {
           useAppStore.getState().emulatorManualLaunchTargets.get(key),
         ).toMatchObject({ filePath });
         expect(
-          useAppStore
+          useRuntimeLog
             .getState()
-            .runtimeLog.some((entry) => entry.message.includes(filePath)),
+            .entries.some((entry) => entry.message.includes(filePath)),
         ).toBe(false);
       },
     );

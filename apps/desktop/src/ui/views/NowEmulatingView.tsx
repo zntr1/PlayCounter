@@ -2,6 +2,7 @@ import { Cpu } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   createGameIdentityResolver,
+  selectLibraryExeCache,
   useAppStore,
   type ExeCacheEntry,
 } from "../../store";
@@ -42,7 +43,7 @@ export function NowEmulatingView() {
     (state) => state.archivedConsoleSeconds,
   );
   const playtimeAdjustments = useAppStore((state) => state.playtimeAdjustments);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const gameMetadata = useAppStore((state) => state.gameMetadata);
   const libraryImports = useAppStore((state) => state.libraryImports);
   const resolveIgdbId = useMemo(

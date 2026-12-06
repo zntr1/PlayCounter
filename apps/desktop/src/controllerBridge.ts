@@ -18,6 +18,8 @@ type ControllerEvent = {
   action: ControllerAction;
   at: number;
   kind?: ControllerKind;
+  /** With "scroll": the right stick's tilt, -1 (up) to 1 (down), 0 let go. */
+  scroll?: number;
 };
 
 export const CONTROLLER_MODE_EVENT = "playcounter:controller-mode";
@@ -52,13 +54,16 @@ function controllerSupported() {
 
 async function setWatcher(
   state: ControllerBridgeState,
-  flags: { navigation: boolean; counting: boolean },
+  flags: { navigation: boolean; counting: boolean; screenshot: boolean },
   readPads = shouldReadPads(state),
 ) {
   // Reading pads for auto pause alone sends no actions: the watcher only
   // notes when a pad last moved (play_activity asks for it).
-  const enabled = flags.navigation || flags.counting || readPads;
-  const watching = enabled ? `${flags.navigation}|${flags.counting}` : false;
+  const enabled =
+    flags.navigation || flags.counting || flags.screenshot || readPads;
+  const watching = enabled
+    ? `${flags.navigation}|${flags.counting}|${flags.screenshot}`
+    : false;
   if (state.disposed || bridge !== state || state.watching === watching) return;
   state.watching = watching;
   try {
@@ -89,6 +94,15 @@ function shouldCount(state: ControllerBridgeState) {
   );
 }
 
+/** The screenshot combo works on its own too
+ *  (docs/controller-screenshot-plan.md). */
+function shouldTakeScreenshots(state: ControllerBridgeState) {
+  return (
+    state.armed &&
+    useAppStore.getState().settings.controllerScreenshotEnabled === true
+  );
+}
+
 /** Auto pause counts controller input as input while a game runs on this
  *  PC (docs/auto-pause-plan.md). */
 function shouldReadPads(state: ControllerBridgeState) {
@@ -106,7 +120,11 @@ function syncWatcher(state: ControllerBridgeState) {
     clearControllerSelection();
     emitControllerMode(false);
   }
-  void setWatcher(state, { navigation, counting: shouldCount(state) });
+  void setWatcher(state, {
+    navigation,
+    counting: shouldCount(state),
+    screenshot: shouldTakeScreenshots(state),
+  });
 }
 
 function emitControllerMode(active: boolean) {
@@ -730,8 +748,8 @@ function ringFocusWhenBack(closing: HTMLElement | undefined, attempt = 0) {
 // view's content, also while the ring is on the sidebar, so My History
 // scrolls right after it is picked there. A scroll region the ring sits in
 // (a pane of a dialog) goes first; the sidebar's own never does.
-function scrollCurrentView(direction: "scrollUp" | "scrollDown") {
-  if (typeof document === "undefined") return;
+function stickScrollTarget() {
+  if (typeof document === "undefined") return null;
   const focused = document.activeElement as HTMLElement | null;
   const modal = [
     ...document.querySelectorAll<HTMLElement>(
@@ -741,14 +759,86 @@ function scrollCurrentView(direction: "scrollUp" | "scrollDown") {
   const ownRegion = focused?.closest("aside")
     ? null
     : focused?.closest<HTMLElement>("[data-controller-scroll]");
-  const container =
+  return (
     ownRegion ??
     modal?.querySelector<HTMLElement>("[data-controller-scroll]") ??
-    document.querySelector<HTMLElement>('[data-tour="content"]');
-  container?.scrollBy({
-    top: direction === "scrollDown" ? 34 : -34,
-    behavior: "auto",
-  });
+    document.querySelector<HTMLElement>('[data-tour="content"]')
+  );
+}
+
+// The pad sends the stick's tilt with every read while it is tilted, and 0
+// once when it is let go. The view moves a little every frame, so scrolling
+// is as smooth as the monitor shows it, and a light tilt scrolls slowly.
+// Without a fresh read for a while (the window lost focus, the watcher
+// stopped) it stops by itself.
+const STICK_SCROLL_MIN_SPEED = 200; // px per second, just past the dead zone
+const STICK_SCROLL_MAX_SPEED = 2000; // px per second, at full tilt
+const STICK_SCROLL_STALE_MS = 150;
+const STICK_SCROLL_MAX_FRAME_MS = 50;
+const stickScroll = {
+  tilt: 0,
+  readAt: 0,
+  frameAt: 0,
+  carry: 0,
+  running: false,
+  /** Counts up on every start and stop: a frame of an older loop ends it. */
+  loop: 0,
+};
+
+function stickScrollSpeed(tilt: number) {
+  if (tilt === 0) return 0;
+  const amount = Math.min(1, Math.abs(tilt));
+  return (
+    Math.sign(tilt) *
+    (STICK_SCROLL_MIN_SPEED +
+      (STICK_SCROLL_MAX_SPEED - STICK_SCROLL_MIN_SPEED) * amount * amount)
+  );
+}
+
+function setStickScroll(tilt: number) {
+  stickScroll.tilt = Number.isFinite(tilt) ? tilt : 0;
+  stickScroll.readAt = performance.now();
+  if (
+    stickScroll.tilt === 0 ||
+    stickScroll.running ||
+    !globalThis.requestAnimationFrame
+  )
+    return;
+  stickScroll.running = true;
+  stickScroll.frameAt = stickScroll.readAt;
+  stickScroll.carry = 0;
+  const loop = ++stickScroll.loop;
+  globalThis.requestAnimationFrame((now) => stickScrollFrame(loop, now));
+}
+
+function stopStickScroll() {
+  stickScroll.tilt = 0;
+  stickScroll.running = false;
+  stickScroll.loop += 1;
+}
+
+function stickScrollFrame(loop: number, now: number) {
+  if (loop !== stickScroll.loop) return;
+  if (
+    stickScroll.tilt === 0 ||
+    now - stickScroll.readAt > STICK_SCROLL_STALE_MS
+  ) {
+    stopStickScroll();
+    return;
+  }
+  // A frame after a busy moment moves no further than a short one would.
+  const elapsed = Math.min(
+    Math.max(0, now - stickScroll.frameAt),
+    STICK_SCROLL_MAX_FRAME_MS,
+  );
+  stickScroll.frameAt = now;
+  stickScroll.carry += (stickScrollSpeed(stickScroll.tilt) * elapsed) / 1000;
+  const step = Math.trunc(stickScroll.carry);
+  if (step !== 0) {
+    stickScroll.carry -= step;
+    stickScrollTarget()?.scrollBy({ top: step, behavior: "auto" });
+  }
+  globalThis.requestAnimationFrame((time) => stickScrollFrame(loop, time));
 }
 
 function handleControllerEvent(
@@ -777,8 +867,8 @@ function handleControllerEvent(
     return;
   }
   if (useAppStore.getState().activeTour) return;
-  if (event.action === "scrollUp" || event.action === "scrollDown") {
-    scrollCurrentView(event.action);
+  if (event.action === "scroll") {
+    setStickScroll(event.scroll ?? 0);
     return;
   }
 
@@ -1062,6 +1152,8 @@ export function initializeControllerBridge() {
           previous.settings.controllerNavigationEnabled ||
         current.settings.controllerCountingEnabled !==
           previous.settings.controllerCountingEnabled ||
+        current.settings.controllerScreenshotEnabled !==
+          previous.settings.controllerScreenshotEnabled ||
         readPadsNow !== readPads
       ) {
         readPads = readPadsNow;
@@ -1107,9 +1199,14 @@ export function disposeControllerBridge() {
   const state = bridge;
   if (!state) return;
   state.armed = false;
+  stopStickScroll();
   clearControllerSelection();
   emitControllerMode(false);
-  void setWatcher(state, { navigation: false, counting: false }, false);
+  void setWatcher(
+    state,
+    { navigation: false, counting: false, screenshot: false },
+    false,
+  );
   state.disposed = true;
   state.teardown.splice(0).forEach((teardown) => teardown());
   bridge = null;

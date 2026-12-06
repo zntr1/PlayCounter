@@ -1,4 +1,5 @@
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
+import { useShallow } from "zustand/react/shallow";
 import {
   CustomizeSection,
   LibraryCardControls,
@@ -78,6 +79,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -136,9 +138,11 @@ import {
   createGameIdentityResolver,
   customHeroArtKey,
   findPendingCommunitySuggestionEntry,
+  selectLibraryExeCache,
   useAppStore,
   useIsOffline,
   type ActiveSession,
+  type AppState,
   type GameMetadata,
   type LaunchTarget,
   type PendingCommunitySuggestionTarget,
@@ -149,7 +153,11 @@ import { playedSeconds } from "../../sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
 import { effectiveTotalSeconds } from "../../playtimeAdjustments";
 import { recordedSecondsByGame } from "../../milestones";
-import { buildOwnGames, type GameSummary } from "../../library/ownGames";
+import {
+  buildOwnGames,
+  keepUnchangedGames,
+  type GameSummary,
+} from "../../library/ownGames";
 import {
   launcherPlaytimes,
   providerFloorRecord,
@@ -810,7 +818,7 @@ export function MyGamesView({
   );
   const setActiveView = useAppStore((state) => state.setActiveView);
   const playtimeAdjustments = useAppStore((state) => state.playtimeAdjustments);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const rejectedGameFiles = useAppStore((state) => state.rejectedGameFiles);
   const libraryImports = useAppStore((state) => state.libraryImports);
@@ -1114,7 +1122,7 @@ export function MyGamesView({
 
   // The quick add box reads the same places through myGamesKeys
   // (library/myGamesKeys.ts): a new place here goes there too.
-  const ownGames = useMemo(
+  const builtOwnGames = useMemo(
     () =>
       buildOwnGames({
         activeSessions,
@@ -1164,6 +1172,18 @@ export function MyGamesView({
       sessions,
       userIgnoredProcesses,
     ],
+  );
+  // Building makes every game anew, about once a minute while a game runs.
+  // A game that did not change keeps its earlier object, so only the cards
+  // of changed games are drawn again.
+  const keptOwnGames = useRef<GameSummary[]>([]);
+  const ownGames = useMemo(
+    () =>
+      (keptOwnGames.current = keepUnchangedGames(
+        keptOwnGames.current,
+        builtOwnGames,
+      )),
+    [builtOwnGames],
   );
 
   const demoGames = useMemo<GameSummary[]>(() => {
@@ -1691,6 +1711,23 @@ export function MyGamesView({
     visibleGames.length,
   );
   const renderedGames = visibleGames.slice(0, renderWindow.limit);
+  // Another search, source, shelf, filter or sort starts the list over. When
+  // the start of the list is scrolled out of view, the page goes back to the
+  // top: otherwise the first results sit above an empty, scrolled-down page.
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const resultsKey = `${activeLibraryTab}\u0000${query}\u0000${sortKey}\u0000${shelfSelection}\u0000${JSON.stringify(libraryFilters)}`;
+  const lastResultsKey = useRef(resultsKey);
+  useLayoutEffect(() => {
+    if (lastResultsKey.current === resultsKey) return;
+    lastResultsKey.current = resultsKey;
+    const marker = resultsTopRef.current;
+    const content = marker?.closest<HTMLElement>("[data-controller-content]");
+    if (!marker || !content) return;
+    if (
+      marker.getBoundingClientRect().top < content.getBoundingClientRect().top
+    )
+      content.scrollTop = 0;
+  }, [resultsKey]);
 
   const demoNotice = useCallback(
     () =>
@@ -2385,6 +2422,7 @@ export function MyGamesView({
             </div>
 
             <div
+              ref={resultsTopRef}
               id="library-tabpanel"
               role={layout.showTabs ? "tabpanel" : undefined}
               aria-labelledby={
@@ -2947,6 +2985,30 @@ function LaunchStartingOverlay({
   );
 }
 
+/** The entries of one of the store's maps that belong to these keys, as a
+ *  map of their own. It is a new map only when one of those entries is
+ *  another object, so a card that reads its game's entries this way is not
+ *  drawn again for another game's. */
+function useOwnEntries<Value>(
+  collection: (state: AppState) => ReadonlyMap<string, Value>,
+  keys: readonly string[],
+): ReadonlyMap<string, Value> {
+  const values = useAppStore(
+    useShallow((state) => {
+      const all = collection(state);
+      return keys.map((key) => all.get(key));
+    }),
+  );
+  return useMemo(() => {
+    const own = new Map<string, Value>();
+    keys.forEach((key, index) => {
+      const value = values[index];
+      if (value !== undefined) own.set(key, value);
+    });
+    return own;
+  }, [keys, values]);
+}
+
 export function GameLibraryCard({
   game: originalGame,
   bannerShelf,
@@ -3152,9 +3214,14 @@ export function GameLibraryCard({
   const [settingLaunchFile, setSettingLaunchFile] = useState(false);
   const [editingLaunchArguments, setEditingLaunchArguments] = useState(false);
   const [confirmShareOpen, setConfirmShareOpen] = useState(false);
-  const libraryMatchOffers = useLibraryMatchOffers((state) => state.offers);
-  const playcounterMatchOffers = useLibraryMatchOffers(
-    (state) => state.playcounterOffers,
+  // Only this game's offers, one per launcher import: an offer for another
+  // game must not render every card again.
+  const importMatchOffers = useLibraryMatchOffers(
+    useShallow((state) =>
+      game.libraryImports.map((item) =>
+        state.offers.get(libraryEntryKey(item.provider, item.externalId)),
+      ),
+    ),
   );
   const playcounterLibrary = useAppStore((state) => state.playcounterLibrary);
   // Added by hand or moved away from its launcher.
@@ -3166,6 +3233,11 @@ export function GameLibraryCard({
             (entry) => entry.igdbId === game.igdbId,
           ),
     [game.igdbId, playcounterLibrary],
+  );
+  const playcounterEntryMatchOffer = useLibraryMatchOffers((state) =>
+    playcounterEntry
+      ? state.playcounterOffers.get(playcounterEntry.igdbId)
+      : undefined,
   );
   const [showDetails, setShowDetails] = useState(
     detailsOnly?.open ?? stage.details !== null,
@@ -3489,17 +3561,25 @@ export function GameLibraryCard({
   const setLaunchWayChoice = useAppStore((state) => state.setLaunchWayChoice);
   const launchArgumentsByGame = useAppStore((state) => state.launchArguments);
   const setLaunchArguments = useAppStore((state) => state.setLaunchArguments);
-  const emulatorMappings = useAppStore((state) => state.emulatorMappings);
-  const emulatorAutoLaunchTargets = useAppStore(
+  // Only this game's own entries: an open emulator notes "last seen" for its
+  // game once a minute, and that must not draw every other card again.
+  const emulatorMappings = useOwnEntries(
+    (state) => state.emulatorMappings,
+    game.emulatorContentKeys,
+  );
+  const emulatorAutoLaunchTargets = useOwnEntries(
     (state) => state.emulatorAutoLaunchTargets,
+    game.emulatorContentKeys,
   );
-  const emulatorManualLaunchTargets = useAppStore(
+  const emulatorManualLaunchTargets = useOwnEntries(
     (state) => state.emulatorManualLaunchTargets,
+    game.emulatorContentKeys,
   );
-  const emulatorLaunchCandidates = useAppStore(
+  const emulatorLaunchCandidates = useOwnEntries(
     (state) => state.emulatorLaunchCandidates,
+    game.emulatorContentKeys,
   );
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const launcherEnabled = useAppStore(
     (state) => state.settings.gameLaunchingEnabled === true,
@@ -3921,11 +4001,13 @@ export function GameLibraryCard({
       : undefined;
   const trackingUnavailable =
     game.exeNames.length === 0 && game.emulatorContentKeys.length === 0;
-  const offeredImport = game.libraryImports.find(
-    (item) =>
-      libraryMatchOffers.get(libraryEntryKey(item.provider, item.externalId))
-        ?.entry === item.entry,
+  const offeredImportIndex = game.libraryImports.findIndex(
+    (item, index) => importMatchOffers[index]?.entry === item.entry,
   );
+  const offeredImport =
+    offeredImportIndex >= 0
+      ? game.libraryImports[offeredImportIndex]
+      : undefined;
   const matchCheckImportEntry =
     offeredImport ??
     steamImportEntry ??
@@ -3935,9 +4017,7 @@ export function GameLibraryCard({
     gogImportEntry;
   const libraryMatchOffer =
     !demo && trackingUnavailable && offeredImport
-      ? libraryMatchOffers.get(
-          libraryEntryKey(offeredImport.provider, offeredImport.externalId),
-        )
+      ? importMatchOffers[offeredImportIndex]
       : undefined;
   // A PlayCounter game without a file checks like a launcher game.
   const playcounterMatchEntry =
@@ -3945,9 +4025,7 @@ export function GameLibraryCard({
       ? playcounterEntry
       : undefined;
   const playcounterMatchOffer =
-    !demo && playcounterMatchEntry
-      ? playcounterMatchOffers.get(playcounterMatchEntry.igdbId)
-      : undefined;
+    !demo && playcounterMatchEntry ? playcounterEntryMatchOffer : undefined;
   const matchOffer = libraryMatchOffer ?? playcounterMatchOffer;
   const libraryMatchPrompt = matchOffer ? (
     <LibraryMatchOffer

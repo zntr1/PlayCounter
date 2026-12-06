@@ -5,9 +5,11 @@ import {
   canSwitchApprovedSuggestionToCommunity,
   canonicalGameKey,
   createGameIdentityResolver,
+  createLibraryExeCacheSelector,
   findPendingCommunitySuggestionEntry,
   resolvedCanonicalGameKey,
   useAppStore,
+  useRuntimeLog,
   withAddedAt,
   type ExeCacheEntry,
 } from "./store";
@@ -1134,5 +1136,383 @@ describe("exe added date", () => {
     expect(
       useAppStore.getState().exeCache.get("hades.exe")?.addedAt,
     ).toBeDefined();
+  });
+});
+
+describe("emulator observations", () => {
+  const notice = {
+    kind: "host-notice" as const,
+    key: "dolphin:host:dolphin.exe",
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    hostExeName: "Dolphin.exe",
+    reason: "title-not-parsable" as const,
+    detectedAt: "2026-08-20T18:06:13.896Z",
+    dismissedAt: "2026-08-20T18:06:18.300Z",
+    endedAt: "2026-08-20T18:06:18.889Z",
+  };
+
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+  });
+
+  it("stays the same when a scan rebuilds observations that did not change, so nothing that reads them renders again", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    setEmulatorObservations([notice]);
+    const before = useAppStore.getState().emulatorObservations;
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+
+    setEmulatorObservations([{ ...notice }]);
+
+    expect(useAppStore.getState().emulatorObservations).toBe(before);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it("takes a changed observation and keeps the unchanged ones as they were", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    const other = { ...notice, key: "cemu:host:cemu.exe", emulatorId: "cemu" };
+    setEmulatorObservations([notice, other]);
+    const [keptBefore] = useAppStore.getState().emulatorObservations;
+
+    setEmulatorObservations([
+      { ...notice },
+      { ...other, endedAt: "2026-12-06T12:00:00.000Z" },
+    ]);
+
+    const [kept, changed] = useAppStore.getState().emulatorObservations;
+    expect(kept).toBe(keptBefore);
+    expect(changed.endedAt).toBe("2026-12-06T12:00:00.000Z");
+  });
+
+  it("drops an observation that is gone", () => {
+    const { setEmulatorObservations } = useAppStore.getState();
+    setEmulatorObservations([notice]);
+    setEmulatorObservations([]);
+    expect(useAppStore.getState().emulatorObservations).toEqual([]);
+  });
+});
+
+describe("store writes that change nothing", () => {
+  const mapping = {
+    contentKey: "dolphin:game-id:GALE01",
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    contentKind: "title_id" as const,
+    contentValue: "GALE01",
+    display: "Super Smash Bros. Melee",
+    trust: "recognized" as const,
+    decision: "game" as const,
+    gameId: 1,
+    gameName: "Super Smash Bros. Melee",
+    confidence: "curated" as const,
+    decidedAt: "2026-12-06T14:00:00.000Z",
+    lastSeenAt: "2026-12-06T14:31:05.000Z",
+  };
+  const emulator = {
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    firstSeenAt: "2026-12-06T14:00:00.000Z",
+    lastSeenAt: "2026-12-06T14:31:05.000Z",
+    hostExeNames: ["Dolphin.exe"],
+  };
+
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+  });
+
+  function writes(action: () => void) {
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    action();
+    unsubscribe();
+    return listener.mock.calls.length;
+  }
+
+  it("leaves an emulator game alone when a scan only sees it again within the same minute", () => {
+    const { setEmulatorMapping } = useAppStore.getState();
+    setEmulatorMapping(mapping);
+    expect(
+      writes(() =>
+        setEmulatorMapping({
+          ...mapping,
+          lastSeenAt: "2026-12-06T14:31:55.000Z",
+        }),
+      ),
+    ).toBe(0);
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey)
+        ?.lastSeenAt,
+    ).toBe(mapping.lastSeenAt);
+  });
+
+  it("notes when an emulator game was seen in a new minute, and any other change at once", () => {
+    const { setEmulatorMapping } = useAppStore.getState();
+    setEmulatorMapping(mapping);
+    setEmulatorMapping({ ...mapping, lastSeenAt: "2026-12-06T14:32:00.000Z" });
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey)
+        ?.lastSeenAt,
+    ).toBe("2026-12-06T14:32:00.000Z");
+    setEmulatorMapping({
+      ...mapping,
+      lastSeenAt: "2026-12-06T14:32:10.000Z",
+      decision: "ignored",
+    });
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey),
+    ).toMatchObject({
+      decision: "ignored",
+      lastSeenAt: "2026-12-06T14:32:10.000Z",
+    });
+  });
+
+  it("leaves a known emulator alone when a scan only sees it again within the same minute", () => {
+    const { setKnownEmulator } = useAppStore.getState();
+    setKnownEmulator(emulator);
+    expect(
+      writes(() =>
+        setKnownEmulator({
+          ...emulator,
+          firstSeenAt: "2026-12-06T14:31:50.000Z",
+          lastSeenAt: "2026-12-06T14:31:50.000Z",
+        }),
+      ),
+    ).toBe(0);
+  });
+
+  it("notes a known emulator's new minute and a new program file", () => {
+    const { setKnownEmulator } = useAppStore.getState();
+    setKnownEmulator(emulator);
+    setKnownEmulator({ ...emulator, lastSeenAt: "2026-12-06T14:32:00.000Z" });
+    expect(useAppStore.getState().knownEmulators.get("dolphin")).toMatchObject({
+      lastSeenAt: "2026-12-06T14:32:00.000Z",
+      firstSeenAt: emulator.firstSeenAt,
+    });
+    setKnownEmulator({
+      ...emulator,
+      lastSeenAt: "2026-12-06T14:32:01.000Z",
+      hostExeNames: ["DolphinQt.exe"],
+    });
+    expect(
+      useAppStore.getState().knownEmulators.get("dolphin")?.hostExeNames,
+    ).toEqual(["Dolphin.exe", "DolphinQt.exe"]);
+  });
+
+  it("removing an ambiguous match that is not there changes nothing", () => {
+    expect(
+      writes(() => useAppStore.getState().removeAmbiguousMatch("game.exe")),
+    ).toBe(0);
+  });
+});
+
+describe("the program list as the library reads it", () => {
+  const matched: ExeCacheEntry = {
+    exeName: "hades.exe",
+    state: "matched",
+    gameId: 7,
+    source: "igdb",
+    gameName: "Hades",
+    coverUrl: "cover-a",
+    lastCheckedAt: "2026-12-01T10:00:00.000Z",
+  };
+  // A program in Discovered: seen, but no game yet.
+  const discovered: ExeCacheEntry = {
+    exeName: "notepad.exe",
+    state: "unmatched",
+    lastCheckedAt: "2026-12-06T09:00:00.000Z",
+  };
+  const list = (...entries: ExeCacheEntry[]) =>
+    new Map(entries.map((entry) => [entry.exeName, entry]));
+  const stateOf = (exeCache: Map<string, ExeCacheEntry>) => ({ exeCache });
+
+  it("stays the same list while a Discovered program starts counting, saves its time and stops", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    expect(read(stateOf(first))).toBe(first);
+
+    const started = list(matched, {
+      ...discovered,
+      runningSince: "2026-12-06T15:00:00.000Z",
+    });
+    expect(read(stateOf(started))).toBe(first);
+
+    const saved = list(matched, {
+      ...discovered,
+      trackedSeconds: 60,
+      runningSince: "2026-12-06T15:01:00.000Z",
+    });
+    expect(read(stateOf(saved))).toBe(first);
+
+    const stopped = list(matched, { ...discovered, trackedSeconds: 95 });
+    expect(read(stateOf(stopped))).toBe(first);
+  });
+
+  it.each<[string, ExeCacheEntry[], ExeCacheEntry[]]>([
+    [
+      "a file is matched",
+      [matched, discovered],
+      [
+        matched,
+        {
+          ...discovered,
+          state: "matched",
+          gameId: 9,
+          source: "igdb",
+          gameName: "Notepad Quest",
+        },
+      ],
+    ],
+    [
+      "a program is added",
+      [matched, discovered],
+      [matched, discovered, { ...discovered, exeName: "paint.exe" }],
+    ],
+    ["a program is removed", [matched, discovered], [matched]],
+    [
+      "a matched file's cover changes",
+      [matched, discovered],
+      [{ ...matched, coverUrl: "cover-b" }, discovered],
+    ],
+    [
+      "the folder of a Discovered program is learned",
+      [matched, discovered],
+      [matched, { ...discovered, exePath: "C:/Apps/notepad.exe" }],
+    ],
+    [
+      "a Discovered program from a backup runs on this PC",
+      [matched, { ...discovered, fromBackup: true }],
+      [matched, discovered],
+    ],
+    [
+      "a Discovered program is checked again",
+      [matched, discovered],
+      [matched, { ...discovered, lastCheckedAt: "2026-12-06T15:00:00.000Z" }],
+    ],
+    [
+      "a Discovered program gets a pending suggestion",
+      [matched, discovered],
+      [
+        matched,
+        {
+          ...discovered,
+          pendingCommunityGame: {
+            id: 3,
+            name: "Notepad Quest",
+            coverUrl: "",
+            source: "community",
+          },
+        },
+      ],
+    ],
+  ])("is a new list when %s", (_change, before, after) => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(...before);
+    const next = list(...after);
+    expect(read(stateOf(first))).toBe(first);
+    expect(read(stateOf(next))).toBe(next);
+  });
+
+  it("hands out the store's current list at the next real change after keeping the earlier one", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    read(stateOf(first));
+    for (const minute of [1, 2, 3]) {
+      const saved = list(matched, {
+        ...discovered,
+        trackedSeconds: minute * 60,
+        runningSince: `2026-12-06T15:0${minute}:00.000Z`,
+      });
+      expect(read(stateOf(saved))).toBe(first);
+    }
+    const changed = list(
+      { ...matched, coverUrl: "cover-b" },
+      {
+        ...discovered,
+        trackedSeconds: 240,
+        runningSince: "2026-12-06T15:04:00.000Z",
+      },
+    );
+    expect(read(stateOf(changed))).toBe(changed);
+    // Time saved after that is again no reason for a new list.
+    const savedAgain = list(changed.get("hades.exe")!, {
+      ...discovered,
+      trackedSeconds: 300,
+      runningSince: "2026-12-06T15:05:00.000Z",
+    });
+    expect(read(stateOf(savedAgain))).toBe(changed);
+  });
+
+  it("is a new list when the same entries come in another order", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    const reordered = list(discovered, matched);
+    expect(read(stateOf(first))).toBe(first);
+    expect(read(stateOf(reordered))).toBe(reordered);
+  });
+
+  it("gives the same answer when asked twice about the same list", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    const saved = list(matched, { ...discovered, trackedSeconds: 60 });
+    read(stateOf(first));
+    expect(read(stateOf(saved))).toBe(first);
+    expect(read(stateOf(saved))).toBe(first);
+  });
+});
+
+describe("the runtime log", () => {
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    useRuntimeLog.setState({ entries: [] });
+  });
+
+  const log = (message: string) =>
+    useAppStore.getState().addRuntimeLogEntry(message);
+  const messages = () =>
+    useRuntimeLog.getState().entries.map((entry) => entry.message);
+
+  it("takes a line without a write to the app's store", () => {
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    log("process scan found 212 programs");
+    log("no change");
+    unsubscribe();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(messages()).toEqual([
+      "no change",
+      "process scan found 212 programs",
+    ]);
+  });
+
+  it("gives every line its own id and the time it was written", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-06T20:15:00.000Z"));
+      log("first");
+      vi.setSystemTime(new Date("2026-12-06T20:15:05.000Z"));
+      log("second");
+    } finally {
+      vi.useRealTimers();
+    }
+    const [second, first] = useRuntimeLog.getState().entries;
+    expect(first).toMatchObject({
+      message: "first",
+      at: "2026-12-06T20:15:00.000Z",
+    });
+    expect(second).toMatchObject({
+      message: "second",
+      at: "2026-12-06T20:15:05.000Z",
+    });
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("keeps the newest 300 lines", () => {
+    for (let line = 1; line <= 305; line += 1) log(`line ${line}`);
+    expect(messages()).toHaveLength(300);
+    expect(messages()[0]).toBe("line 305");
+    expect(messages().at(-1)).toBe("line 6");
   });
 });
