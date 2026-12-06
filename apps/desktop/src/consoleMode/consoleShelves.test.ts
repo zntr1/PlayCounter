@@ -148,6 +148,31 @@ describe("console mode shelves", () => {
     ]);
   });
 
+  it("shows no tab for a shelf the player took out of console mode, hand-filled or from filters; its games stay on the other tabs", () => {
+    const shelves = consoleShelves(
+      [eldenRing, hades],
+      journals({ 1: { shelfIds: ["rpg"] } }),
+      [
+        { ...rpgShelf, hideConsoleTab: true },
+        {
+          id: "played",
+          name: "Played",
+          filters: { played: "played" },
+          hideConsoleTab: true,
+        },
+        couchShelf,
+      ],
+    );
+
+    expect(shelves.map((shelf) => shelf.id)).toEqual([
+      "recent",
+      "added",
+      "all",
+    ]);
+    expect(ids(shelves.find((s) => s.id === "all")!.games)).toEqual([1, 2]);
+    expect(ids(shelves.find((s) => s.id === "recent")!.games)).toEqual([1, 2]);
+  });
+
   it("puts a running game first in Recently played, then the rest by last played", () => {
     const running = game(3, "Balatro", {
       lastPlayedAt: "2026-08-01T20:00:00.000Z",

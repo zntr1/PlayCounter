@@ -98,6 +98,8 @@ export type PersonalShelf = {
   /** Places this shelf keeps its games out of. Absent hides nothing. Paused
    *  while the shelf fills itself from saved filters. */
   hiddenIn?: ShelfHidePlace[];
+  /** No tab in console mode's top bar; its games stay on the other tabs. */
+  hideConsoleTab?: boolean;
 };
 
 /** Where a shelf can hide its games (docs/hidden-shelves-plan.md). */

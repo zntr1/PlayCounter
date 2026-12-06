@@ -736,5 +736,7 @@
   "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "通过 {{launcher}} 启动时，游戏使用在 {{launcher}} 中设置的启动选项。",
   "Arguments": "参数",
   "Save": "保存",
-  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter 从文件或通过 Steam 启动 {{name}} 时会附加这些参数。"
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter 从文件或通过 Steam 启动 {{name}} 时会附加这些参数。",
+  "Show in console mode": "在主机模式中显示",
+  "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。"
 }

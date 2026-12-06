@@ -543,6 +543,7 @@ const validateBackupShape: Validator = object(
         {
           featuredGame: nullable(featuredGame),
           hiddenIn: array(oneOf(...SHELF_HIDE_PLACES)),
+          hideConsoleTab: boolean,
           filters: object(
             {},
             {

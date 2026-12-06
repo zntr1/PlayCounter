@@ -835,5 +835,7 @@
   "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.": "Uruchomiona przez {{launcher}} gra dostaje opcje uruchamiania ustawione w {{launcher}}.",
   "Arguments": "Argumenty",
   "Save": "Zapisz",
-  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter przekazuje je, gdy uruchamia {{name}} z jego pliku lub przez Steam."
+  "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter przekazuje je, gdy uruchamia {{name}} z jego pliku lub przez Steam.",
+  "Show in console mode": "Pokazuj w trybie konsoli",
+  "As a tab in the top bar. Its games stay on the other tabs.": "Jako karta na górnym pasku. Gry zostają na pozostałych kartach."
 }

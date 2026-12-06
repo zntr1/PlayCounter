@@ -87,13 +87,15 @@ export function consoleShelves(
         "added",
       ).slice(0, RECENTLY_ADDED_LIMIT),
     },
-    ...shelves.map((shelf) => ({
-      id: `shelf:${shelf.id}` as const,
-      name: shelf.name,
-      games: pick((entry) =>
-        matchesShelf(entry.game, entry.journal, shelf.id, shelves),
-      ),
-    })),
+    ...shelves
+      .filter((shelf) => !shelf.hideConsoleTab)
+      .map((shelf) => ({
+        id: `shelf:${shelf.id}` as const,
+        name: shelf.name,
+        games: pick((entry) =>
+          matchesShelf(entry.game, entry.journal, shelf.id, shelves),
+        ),
+      })),
     { id: "all", games: pick(inAll, "name") },
   ];
   return list.filter((shelf) => shelf.games.length > 0);
