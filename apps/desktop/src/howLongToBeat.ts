@@ -281,6 +281,7 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
   azahar: "Nintendo 3DS",
   melonds: "Nintendo DS",
   xenia: "Xbox 360",
+  shadps4: "PlayStation 4",
   bluestacks: "Mobile",
 };
 

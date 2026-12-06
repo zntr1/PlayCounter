@@ -35,6 +35,8 @@ const AZAHAR_EXTENSIONS: &[&str] = &[
 // NdsRomExtensions in melonDS's Window.cpp, also as .zst.
 const MELONDS_EXTENSIONS: &[&str] = &["nds", "srl", "dsi", "ids", "zst"];
 const XENIA_EXTENSIONS: &[&str] = &["iso", "xex", "zar"];
+// eboot.bin, a homebrew ELF, or a .zar archive (src/emulator.cpp).
+const SHADPS4_EXTENSIONS: &[&str] = &["bin", "elf", "zar"];
 const DOSBOX_EXTENSIONS: &[&str] = &["conf", "exe", "com", "bat"];
 
 struct EmulatorLaunchAdapter {
@@ -230,6 +232,15 @@ fn is_xenia_idle(process: &ProcessSnapshot) -> bool {
         })
 }
 
+/// "shadPS4 Big Picture Mode", or the old Qt main window "shadPS4 v<version>";
+/// a game window adds " | <serial> - <name> <<version>>".
+fn is_shadps4_idle(process: &ProcessSnapshot) -> bool {
+    !started_with_content(process, SHADPS4_EXTENSIONS)
+        && trimmed_title(process).is_some_and(|title| {
+            title.to_ascii_lowercase().starts_with("shadps4 ") && !title.contains(" | ")
+        })
+}
+
 /// "Cemu <version>" is Cemu's title without a game. It is also the title right
 /// after start-up, so an instance started with a game is never closed.
 fn is_cemu_idle(process: &ProcessSnapshot) -> bool {
@@ -350,6 +361,13 @@ static EMULATOR_LAUNCH_ADAPTERS: &[EmulatorLaunchAdapter] = &[
         extensions: XENIA_EXTENSIONS,
         arguments: |path| vec![path.as_os_str().to_os_string()],
         is_idle: is_xenia_idle,
+    },
+    EmulatorLaunchAdapter {
+        id: "shadps4",
+        label: "shadPS4",
+        extensions: SHADPS4_EXTENSIONS,
+        arguments: |path| vec![OsString::from("-g"), path.as_os_str().to_os_string()],
+        is_idle: is_shadps4_idle,
     },
 ];
 
@@ -996,6 +1014,8 @@ mod tests {
             ("melonds", r"D:\DS\Mario Kart DS.nds.zst", vec![]),
             ("xenia", r"D:\X360\Halo 3.iso", vec![]),
             ("xenia", r"D:\X360\Halo 3\default.xex", vec![]),
+            ("shadps4", r"D:\PS4\games\CUSA00900\eboot.bin", vec!["-g"]),
+            ("shadps4", r"D:\PS4\CUSA00900.zar", vec!["-g"]),
         ] {
             let adapter = launch_adapter_for(id).unwrap();
             assert!(has_supported_extension(adapter, path), "{id}");
@@ -1015,6 +1035,7 @@ mod tests {
             ("azahar", r"D:\3DS\Pokemon X.cia"),
             ("melonds", r"D:\DS\Mario Kart DS.sav"),
             ("xenia", r"D:\X360\Halo 3.zip"),
+            ("shadps4", r"D:\PS4\games\CUSA00900\sce_sys\param.sfo"),
         ] {
             assert!(
                 !has_supported_extension(launch_adapter_for(id).unwrap(), path),
@@ -1061,6 +1082,16 @@ mod tests {
                 "xenia",
                 "Xenia (master@95a5c3e on 2026-02-18)",
                 "Xenia (master@95a5c3e on 2026-02-18) | [4D5307E6] <D3D12>",
+            ),
+            (
+                "shadps4",
+                "shadPS4 Big Picture Mode",
+                "shadPS4 v0.12.5 | CUSA00900 - Bloodborne™ <01.09>",
+            ),
+            (
+                "shadps4",
+                "shadPS4 v0.4.0",
+                "shadPS4 v0.12.5 |  -  <>",
             ),
         ] {
             let adapter = launch_adapter_for(id).unwrap();

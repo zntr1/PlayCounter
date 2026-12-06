@@ -1210,3 +1210,7 @@ hd-hvutl.exe
 hd-logcollector.exe
 hd-multiinstancemanager.exe
 hd-vnc.exe
+
+# shadPS4's Qt launcher (2026-12-06). It only starts shadPS4.exe, the emulator
+# PlayCounter tracks.
+shadps4qtlauncher.exe

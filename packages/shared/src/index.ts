@@ -815,6 +815,7 @@ export type EmulatorId =
   | "azahar"
   | "melonds"
   | "xenia"
+  | "shadps4"
   | "bluestacks";
 
 export type DesktopViewId =

@@ -12,6 +12,7 @@ import { pcsx2Adapter } from "./pcsx2";
 import { ppssppAdapter } from "./ppsspp";
 import { rpcs3Adapter } from "./rpcs3";
 import { ryujinxAdapter } from "./ryujinx";
+import { shadps4Adapter } from "./shadps4";
 import type { EmulatorAdapter } from "./types";
 import { xeniaAdapter } from "./xenia";
 import { appLocale } from "../i18n";
@@ -32,6 +33,7 @@ const adapters = {
   azahar: azaharAdapter,
   melonds: melondsAdapter,
   xenia: xeniaAdapter,
+  shadps4: shadps4Adapter,
   bluestacks: bluestacksAdapter,
 } satisfies Record<EmulatorId, EmulatorAdapter>;
 

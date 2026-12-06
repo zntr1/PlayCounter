@@ -145,6 +145,16 @@ pub static EMULATOR_HOSTS: &[EmulatorHost] = &[
         content_extensions: &[],
     },
     EmulatorHost {
+        id: "shadps4",
+        // One game per process. shadPS4QtLauncher.exe is only a front end
+        // that starts shadPS4.exe.
+        exe_names: &["shadps4.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        // The game window's title carries the serial.
+        content_extensions: &[],
+    },
+    EmulatorHost {
         id: "bluestacks",
         // One HD-Player.exe per Android instance. Neither its command line
         // nor its title names the game; bluestacks::foreground_apps does.
@@ -540,6 +550,7 @@ mod tests {
             ("melonDS.exe", "melonds"),
             ("xenia_canary.exe", "xenia"),
             ("xenia.exe", "xenia"),
+            ("shadPS4.exe", "shadps4"),
             ("HD-Player.exe", "bluestacks"),
         ] {
             assert_eq!(host_for(name).map(|host| host.id), Some(id));
@@ -557,6 +568,7 @@ mod tests {
             "melonDS-x64.exe",
             "xenia-canary.exe",
             "xenia_canary_netplay.exe",
+            "shadPS4QtLauncher.exe",
             "HD-Adb.exe",
             "HD-MultiInstanceManager.exe",
             "BlueStacksAppplayerWeb.exe",
