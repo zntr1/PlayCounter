@@ -28,8 +28,8 @@ let root: Root;
 let container: HTMLDivElement;
 let selection: ReturnType<typeof useLibrarySelection>;
 
-function Probe({ games }: { games: Game[] }) {
-  selection = useLibrarySelection(games, "all", true);
+function Probe({ games, list }: { games: Game[]; list: string }) {
+  selection = useLibrarySelection(games, list, true);
   return <div ref={selection.rootRef} />;
 }
 
@@ -47,7 +47,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const show = (games: Game[]) => act(() => root.render(<Probe games={games} />));
+/** `list`: which list of My Games is shown (a tab, a search, a shelf). */
+const show = (games: Game[], list = "all") =>
+  act(() => root.render(<Probe games={games} list={list} />));
 const selected = () => [...selection.selected].sort();
 
 it("keeps the function a card selects with when the list is built again with the same games", async () => {
@@ -87,4 +89,34 @@ it("selects a range in the list's new order after the same games were sorted aga
   await act(() => selection.toggleGame(key(a), true));
   // From C to A in the new order: B lies after them.
   expect(selected()).toEqual([key(a), key(c)].sort());
+});
+
+it("keeps the function a card selects with when the same games come in another order", async () => {
+  await show([a, b, c]);
+  const first = selection.toggleGame;
+
+  await show([c, a, b]);
+  expect(selection.toggleGame).toBe(first);
+});
+
+it("keeps that function when a game leaves, another comes or another list is shown", async () => {
+  await show([a, b, c]);
+  const first = selection.toggleGame;
+
+  await show([a, b, d]);
+  expect(selection.toggleGame).toBe(first);
+  await show([a, b, d], "favorites");
+  expect(selection.toggleGame).toBe(first);
+});
+
+it("starts a new selection when another list is shown", async () => {
+  await show([a, b, c]);
+  await act(() => selection.toggleMode());
+  await act(() => selection.toggleGame(key(a), false));
+  expect(selected()).toEqual([key(a)]);
+
+  await show([a, b, c], "favorites");
+  expect(selected()).toEqual([]);
+  await act(() => selection.toggleGame(key(b), false));
+  expect(selected()).toEqual([key(b)]);
 });

@@ -518,3 +518,31 @@ it("reads no journal again when another game's details arrive", async () => {
   ).toEqual([]);
   expect(badge("Game 1", "Favorite")).not.toBeNull();
 });
+
+it("draws no card again when the same games are only sorted anew", async () => {
+  await openMyGames();
+  // Last played first: Game 1 was played last.
+  expect(cardNames()).toEqual(["Game 1", "Game 2", "Game 3"]);
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.setState({
+        recentSessions: [
+          ...useAppStore.getState().recentSessions,
+          {
+            ...games[2],
+            id: 500,
+            exeName: exeOf(games[2]),
+            coverUrl: "",
+            startedAt: at(NOW - 3_600_000),
+            endedAt: at(NOW - 1_800_000),
+            durationSeconds: 1800,
+          },
+        ],
+      }),
+    ),
+  ).toEqual(["Game 3"]);
+  // Game 3 was played since and moved to the front; the other two cards
+  // only moved.
+  expect(cardNames()).toEqual(["Game 3", "Game 1", "Game 2"]);
+});
