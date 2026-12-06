@@ -9,6 +9,7 @@ import {
   findPendingCommunitySuggestionEntry,
   resolvedCanonicalGameKey,
   useAppStore,
+  useRuntimeLog,
   withAddedAt,
   type ExeCacheEntry,
 } from "./store";
@@ -1458,5 +1459,60 @@ describe("the program list as the library reads it", () => {
     read(stateOf(first));
     expect(read(stateOf(saved))).toBe(first);
     expect(read(stateOf(saved))).toBe(first);
+  });
+});
+
+describe("the runtime log", () => {
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    useRuntimeLog.setState({ entries: [] });
+  });
+
+  const log = (message: string) =>
+    useAppStore.getState().addRuntimeLogEntry(message);
+  const messages = () =>
+    useRuntimeLog.getState().entries.map((entry) => entry.message);
+
+  it("takes a line without a write to the app's store", () => {
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    log("process scan found 212 programs");
+    log("no change");
+    unsubscribe();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(messages()).toEqual([
+      "no change",
+      "process scan found 212 programs",
+    ]);
+  });
+
+  it("gives every line its own id and the time it was written", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-06T20:15:00.000Z"));
+      log("first");
+      vi.setSystemTime(new Date("2026-12-06T20:15:05.000Z"));
+      log("second");
+    } finally {
+      vi.useRealTimers();
+    }
+    const [second, first] = useRuntimeLog.getState().entries;
+    expect(first).toMatchObject({
+      message: "first",
+      at: "2026-12-06T20:15:00.000Z",
+    });
+    expect(second).toMatchObject({
+      message: "second",
+      at: "2026-12-06T20:15:05.000Z",
+    });
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("keeps the newest 300 lines", () => {
+    for (let line = 1; line <= 305; line += 1) log(`line ${line}`);
+    expect(messages()).toHaveLength(300);
+    expect(messages()[0]).toBe("line 305");
+    expect(messages().at(-1)).toBe("line 6");
   });
 });

@@ -62,7 +62,7 @@ import {
   STORAGE_KEY,
 } from "../persistence";
 import { applyLanguage } from "../i18n";
-import { useAppStore } from "../store";
+import { useAppStore, useRuntimeLog } from "../store";
 import { hydrate, loadSavedDataWhileRunning } from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
@@ -216,6 +216,7 @@ function thisPc(installUuid: string, sessions: Session[]) {
   // under it, which never happens while it runs.
   restorePersistedText(null);
   useAppStore.setState(useAppStore.getInitialState(), true);
+  useRuntimeLog.setState({ entries: [] });
   useAppStore.setState({ installUuid, recentSessions: sessions });
   persistAppState(useAppStore.getState());
 }
@@ -2276,9 +2277,9 @@ describe("a PC with the install id of another PC of the account signs in", () =>
 // with every sync.
 describe("a record the account cannot store is written to the log", () => {
   const logged = () =>
-    useAppStore
+    useRuntimeLog
       .getState()
-      .runtimeLog.map((entry) => entry.message)
+      .entries.map((entry) => entry.message)
       .filter((message) => message.includes("cannot store"));
 
   it("names the record once, however often the PC syncs, and again when it changes", async () => {
@@ -2354,9 +2355,9 @@ describe("the server's data was set back", () => {
     expect(invoked("backup_local_data")).toEqual([]);
     expect(readPersistedRecord().sessions).toHaveLength(2);
     const logged = () =>
-      useAppStore
+      useRuntimeLog
         .getState()
-        .runtimeLog.map((entry) => entry.message)
+        .entries.map((entry) => entry.message)
         .filter((message) => message.includes("set back"));
     expect(logged()).toEqual([
       "account sync: the server's data had been set back; this PC sent again what it knew",

@@ -1,6 +1,6 @@
 import { Database, Library, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useAppStore } from "../../store";
+import { useAppStore, useRuntimeLog } from "../../store";
 import {
   clearFakeHistory,
   clearLocalLibrary,
@@ -29,7 +29,7 @@ export function DevToolsView() {
       Object.keys(state.playtimeAdjustments).length > 0 ||
       state.autoDetectedGameKeys.length > 0,
   );
-  const runtimeLog = useAppStore((state) => state.runtimeLog);
+  const runtimeLog = useRuntimeLog((log) => log.entries);
   const setDevNumber = useAppStore((state) => state.setDevNumber);
   const setApiEndpoint = useAppStore((state) => state.setApiEndpoint);
   const toggleVerboseLogs = useAppStore((state) => state.toggleVerboseLogs);

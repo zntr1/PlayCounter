@@ -28,6 +28,7 @@ import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
   useAppStore,
+  useRuntimeLog,
   type ExeCacheEntry,
 } from "./store";
 import {
@@ -312,6 +313,7 @@ beforeEach(() => {
   invokeMock.mockReset();
   openMock.mockReset();
   resetEmulatorLaunchGuardForTests();
+  useRuntimeLog.setState({ entries: [] });
   invokeMock.mockImplementation(async (command: string) => {
     if (command === "set_user_ignored_process") {
       return {
@@ -373,7 +375,6 @@ beforeEach(() => {
     },
     notifications: [],
     toasts: [],
-    runtimeLog: [],
     awardedMilestones: [],
     milestonesInitializedAt: null,
     suppressStartupNotificationsOnce: false,
@@ -389,6 +390,38 @@ beforeEach(() => {
       gameLaunchingEnabled: true,
       controllerNavigationEnabled: false,
     },
+  });
+});
+
+describe("a scan with nothing new", () => {
+  it("writes the process list to the app's store once and its lines to the runtime log", async () => {
+    useAppStore.getState().setExeCacheEntry(entry());
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "scan_processes"
+        ? [
+            { exeName: "Game.exe", exePath: "C:/Games/Game.exe", pid: 9871 },
+            { exeName: "chrome.exe", exePath: "C:/Apps/chrome.exe", pid: 9873 },
+          ]
+        : undefined,
+    );
+    await scanProcessesNow();
+    await scanProcessesNow();
+    const linesBefore = useRuntimeLog.getState().entries.length;
+
+    // Every write to the app's store runs every selector of every card.
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    await scanProcessesNow();
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().processes).toHaveLength(2);
+    expect(useRuntimeLog.getState().entries.length).toBeGreaterThan(
+      linesBefore,
+    );
+    expect(useAppStore.getState().activeSessions).toEqual([
+      expect.objectContaining({ gameName: "Game" }),
+    ]);
   });
 });
 
@@ -2060,9 +2093,9 @@ describe("game launching", () => {
 
       await startEmulatorGame("dolphin");
 
-      const messages = useAppStore
+      const messages = useRuntimeLog
         .getState()
-        .runtimeLog.map((entry) => entry.message);
+        .entries.map((entry) => entry.message);
       expect(messages.some((message) => message.includes(pickedFile))).toBe(
         false,
       );
@@ -2201,9 +2234,9 @@ describe("game launching", () => {
           useAppStore.getState().emulatorManualLaunchTargets.get(key),
         ).toMatchObject({ filePath });
         expect(
-          useAppStore
+          useRuntimeLog
             .getState()
-            .runtimeLog.some((entry) => entry.message.includes(filePath)),
+            .entries.some((entry) => entry.message.includes(filePath)),
         ).toBe(false);
       },
     );

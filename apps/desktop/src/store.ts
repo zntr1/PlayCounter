@@ -492,6 +492,15 @@ export type RuntimeLogEntry = {
   message: string;
 };
 
+/* The runtime log, newest line first, in a store of its own. A scan writes
+ * about seven lines, and a write to the app's store runs every selector of
+ * every card in My Games: with 400 cards that was 26 ms of every scan
+ * (measured on 1.8.0, 2026-12-06). Only Dev tools reads the log. Lines are
+ * written with addRuntimeLogEntry. */
+export const useRuntimeLog = create<{ entries: RuntimeLogEntry[] }>(() => ({
+  entries: [],
+}));
+
 export type BackendHealthStatus =
   | "checking"
   | "online"
@@ -660,7 +669,6 @@ export type AppState = {
   emulatorManualLaunchTargets: Map<string, EmulatorLaunchTarget>;
   emulatorLaunchCandidates: Map<string, EmulatorLaunchCandidate>;
   apiRequestLog: ApiRequestLogEntry[];
-  runtimeLog: RuntimeLogEntry[];
   blacklist: Set<string>;
   runtimeError: string | null;
   /** False for an error that must stay on screen (saved data that failed to load). */
@@ -1209,7 +1217,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   emulatorManualLaunchTargets: new Map(),
   emulatorLaunchCandidates: new Map(),
   apiRequestLog: [],
-  runtimeLog: [],
   blacklist: new Set(),
   runtimeError: null,
   runtimeErrorClosable: true,
@@ -1916,10 +1923,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       ].slice(0, 20),
     })),
   addRuntimeLogEntry: (message) =>
-    set((state) => ({
-      runtimeLog: [
+    useRuntimeLog.setState((log) => ({
+      entries: [
         { id: nextRuntimeLogId++, at: new Date().toISOString(), message },
-        ...state.runtimeLog,
+        ...log.entries,
       ].slice(0, 300),
     })),
   setRuntimeError: (runtimeError, options) =>
