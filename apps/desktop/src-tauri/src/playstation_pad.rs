@@ -244,7 +244,11 @@ mod windows_pads {
             }
         }
 
-        pub fn poll(&mut self, now_ms: u64) -> Vec<(usize, ControllerKind, Vec<ControllerAction>)> {
+        /// Per pad that fired: its source, kind, actions and right stick tilt.
+        pub fn poll(
+            &mut self,
+            now_ms: u64,
+        ) -> Vec<(usize, ControllerKind, Vec<ControllerAction>, f32)> {
             if now_ms >= self.next_probe_at {
                 self.next_probe_at = now_ms + PROBE_MS;
                 self.open_new_pads();
@@ -269,7 +273,7 @@ mod windows_pads {
                     now_ms,
                 );
                 if !actions.is_empty() {
-                    fired.push((pad.source, pad.model.kind(), actions));
+                    fired.push((pad.source, pad.model.kind(), actions, pad.machine.scroll()));
                 }
                 true
             });

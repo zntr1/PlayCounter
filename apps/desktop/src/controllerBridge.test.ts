@@ -169,14 +169,14 @@ describe("controller bridge", () => {
     await flush();
 
     controllerHandler?.({
-      payload: { action: "scrollDown", at: 1, kind: "ps5" },
+      payload: { action: "scroll", at: 1, kind: "ps5", scroll: 0 },
     });
     expect(getControllerKind()).toBe("ps5");
     controllerHandler?.({
-      payload: { action: "scrollDown", at: 2, kind: "ps4" },
+      payload: { action: "scroll", at: 2, kind: "ps4", scroll: 0 },
     });
     expect(getControllerKind()).toBe("ps4");
-    controllerHandler?.({ payload: { action: "scrollDown", at: 3 } });
+    controllerHandler?.({ payload: { action: "scroll", at: 3, scroll: 0 } });
     expect(getControllerKind()).toBe("xbox");
   });
 });
