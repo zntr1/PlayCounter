@@ -43,6 +43,10 @@
         "text": "The heart at the top opens PlayCounter's page on Ko-fi, if you'd like to support the app."
       },
       {
+        "title": "Smoother My Games",
+        "text": "PlayCounter used to draw all of My Games again about once a minute while a game or another program was running, and several times right after it started. It no longer does, so scrolling stays smooth."
+      },
+      {
         "title": "Fixes",
         "text": "The quick session note shows a paused session as paused, and a closed “No game detected” card of an emulator comes back on its next run."
       }
@@ -83,6 +87,10 @@
           {
             "title": "PlayCounter unterstützen",
             "text": "Das Herz oben öffnet die Seite von PlayCounter auf Ko-fi, wenn du die App unterstützen möchtest."
+          },
+          {
+            "title": "„Meine Spiele“ läuft flüssiger",
+            "text": "Bisher hat PlayCounter „Meine Spiele“ etwa einmal pro Minute komplett neu gezeichnet, solange ein Spiel oder ein anderes Programm lief, und direkt nach dem Start gleich mehrmals. Das ist vorbei, und das Scrollen bleibt flüssig."
           },
           {
             "title": "Behoben",
@@ -127,6 +135,10 @@
             "text": "El corazón de arriba abre la página de PlayCounter en Ko-fi, por si quieres apoyar la app."
           },
           {
+            "title": "Mis juegos, más fluido",
+            "text": "Antes, PlayCounter volvía a dibujar todo Mis juegos más o menos una vez por minuto mientras había un juego u otro programa abierto, y varias veces justo después de iniciarse. Ya no lo hace, así que el desplazamiento se mantiene fluido."
+          },
+          {
             "title": "Correcciones",
             "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, y una tarjeta «Ningún juego detectado» cerrada de un emulador vuelve en su siguiente inicio."
           }
@@ -167,6 +179,10 @@
           {
             "title": "Soutenir PlayCounter",
             "text": "Le cœur en haut ouvre la page de PlayCounter sur Ko-fi, si tu veux soutenir l’app."
+          },
+          {
+            "title": "Mes jeux, plus fluide",
+            "text": "Jusqu’ici, PlayCounter redessinait tout Mes jeux environ une fois par minute tant qu’un jeu ou un autre programme tournait, et plusieurs fois juste après son démarrage. C’est terminé : le défilement reste fluide."
           },
           {
             "title": "Corrections",
@@ -211,6 +227,10 @@
             "text": "Serce na górze otwiera stronę PlayCounter na Ko-fi, jeśli chcesz wesprzeć aplikację."
           },
           {
+            "title": "Płynniejsze Moje gry",
+            "text": "Do tej pory PlayCounter rysował całe Moje gry od nowa mniej więcej raz na minutę, gdy działała gra lub inny program, a tuż po uruchomieniu nawet kilka razy. Już tego nie robi, więc przewijanie pozostaje płynne."
+          },
+          {
             "title": "Poprawki",
             "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, a zamknięta karta „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu."
           }
@@ -251,6 +271,10 @@
           {
             "title": "Apoie o PlayCounter",
             "text": "O coração no topo abre a página do PlayCounter no Ko-fi, se você quiser apoiar o app."
+          },
+          {
+            "title": "Meus jogos mais fluido",
+            "text": "Antes, o PlayCounter redesenhava Meus jogos inteiro mais ou menos uma vez por minuto enquanto um jogo ou outro programa estava aberto, e várias vezes logo depois de iniciar. Isso acabou, e a rolagem continua fluida."
           },
           {
             "title": "Correções",
@@ -295,6 +319,10 @@
             "text": "Сердечко вверху открывает страницу PlayCounter на Ko-fi, если вы хотите поддержать приложение."
           },
           {
+            "title": "«Мои игры» работают плавнее",
+            "text": "Раньше PlayCounter заново отрисовывал весь раздел «Мои игры» примерно раз в минуту, пока была запущена игра или другая программа, и несколько раз сразу после запуска. Теперь этого нет, и прокрутка остаётся плавной."
+          },
+          {
             "title": "Исправления",
             "text": "Быстрая заметка о сессии показывает приостановленную сессию как приостановленную, а закрытая карточка «Игра не обнаружена» эмулятора снова появляется при его следующем запуске."
           }
@@ -335,6 +363,10 @@
           {
             "title": "支持 PlayCounter",
             "text": "顶部的爱心会打开 PlayCounter 在 Ko-fi 上的页面，如果你想支持这个应用的话。"
+          },
+          {
+            "title": "“我的游戏”更流畅",
+            "text": "以前，只要有游戏或其他程序在运行，PlayCounter 大约每分钟就会把“我的游戏”整个重新绘制一遍，刚启动时还会连续重绘好几次。现在不会了，滚动会保持流畅。"
           },
           {
             "title": "修复",

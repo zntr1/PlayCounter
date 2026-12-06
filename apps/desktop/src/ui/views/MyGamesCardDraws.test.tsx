@@ -27,6 +27,20 @@ vi.mock("../newGamesRow", async (importOriginal) => {
   };
 });
 
+/* And whose journal is read again: every badge, menu and dialog that shows
+ * a game's journal asks useGameJournal once per draw. */
+const journalReads = vi.hoisted(() => ({ games: [] as string[] }));
+vi.mock("../useGameJournal", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../useGameJournal")>();
+  return {
+    ...real,
+    useGameJournal: (game: Parameters<typeof real.useGameJournal>[0]) => {
+      journalReads.games.push(game.gameName ?? "");
+      return real.useGameJournal(game);
+    },
+  };
+});
+
 const NOW = Date.parse("2026-12-06T15:00:00.000Z");
 const at = (ms: number) => new Date(ms).toISOString();
 const DAY = 86_400_000;
@@ -297,4 +311,210 @@ it("still selects a card after the running game's progress was saved", async () 
         ?.getAttribute("aria-checked"),
     ).toBe("true");
   }
+});
+
+// Game 1 is also known from PCSX2.
+const emulatorGame = {
+  contentKey: "pcsx2:rom:game one.iso",
+  emulatorId: "pcsx2",
+  label: "PCSX2",
+  contentKind: "rom" as const,
+  contentValue: "game one.iso",
+  display: "Game One.iso",
+  trust: "recognized" as const,
+  decision: "game" as const,
+  gameId: games[0].gameId,
+  gameName: games[0].gameName,
+  source: games[0].source,
+  confidence: "user" as const,
+  decidedAt: at(NOW - DAY),
+  lastSeenAt: at(NOW),
+};
+const emulatorFile = {
+  contentKey: emulatorGame.contentKey,
+  emulatorId: "pcsx2",
+  filePath: "D:/PS2/Game One.iso",
+  setAt: at(NOW),
+};
+
+function knowEmulatorGame(withFile: boolean) {
+  useAppStore.setState({
+    settings: {
+      ...useAppStore.getState().settings,
+      gameLaunchingEnabled: true,
+    },
+    emulatorMappings: new Map([[emulatorGame.contentKey, emulatorGame]]),
+    emulatorAutoLaunchTargets: new Map(
+      withFile ? [[emulatorFile.contentKey, emulatorFile]] : [],
+    ),
+  });
+}
+
+const offersPlay = (name: string) =>
+  cardOf(name).querySelector(`button[aria-label="Play ${name}"]`) !== null;
+
+it("draws only the emulator game's card again when it is seen in a new minute", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(true);
+
+  // What the tracker writes once a minute while the emulator game runs.
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.getState().setEmulatorMapping({
+        ...emulatorGame,
+        lastSeenAt: at(NOW + 60_000),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+});
+
+it("offers to start an emulator game as soon as its file is learned, and draws no other card for it", async () => {
+  knowEmulatorGame(false);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(false);
+  expect(offersPlay("Game 2")).toBe(false);
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.setState({
+        emulatorAutoLaunchTargets: new Map([
+          [emulatorFile.contentKey, emulatorFile],
+        ]),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+  expect(offersPlay("Game 2")).toBe(false);
+});
+
+it("stops offering to start an emulator game as soon as it is ignored", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(true);
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.getState().setEmulatorMapping({
+        ...emulatorGame,
+        decision: "ignored",
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(false);
+});
+
+it("offers the file the player picked for an emulator game over the learned one, on that card only", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.setState({
+        emulatorManualLaunchTargets: new Map([
+          [
+            emulatorFile.contentKey,
+            { ...emulatorFile, filePath: "E:/Picked/Game One.iso" },
+          ],
+        ]),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+});
+
+/** The games whose journal was read again by one change, each named once.
+ *  Without the banner, the badges on the cards are the only readers. */
+async function journalsReadBy(change: () => void) {
+  journalReads.games = [];
+  await act(() => change());
+  await settle();
+  return [...new Set(journalReads.games)].sort();
+}
+
+function openWithoutBanner() {
+  useAppStore.setState({
+    settings: { ...useAppStore.getState().settings, libraryShowHero: false },
+  });
+  return openMyGames();
+}
+
+const badge = (name: string, label: string) =>
+  cardOf(name).querySelector(`[aria-label="${label}"]`);
+
+it("draws only the favorite game's badges again, and shows its star", async () => {
+  await openWithoutBanner();
+  expect(badge("Game 2", "Favorite")).toBeNull();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.getState().updateGameJournal(games[1], { favorite: true }),
+    ),
+  ).toEqual(["Game 2"]);
+  expect(badge("Game 2", "Favorite")).not.toBeNull();
+  expect(badge("Game 1", "Favorite")).toBeNull();
+  expect(badge("Game 3", "Favorite")).toBeNull();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.getState().updateGameJournal(games[1], { favorite: false }),
+    ),
+  ).toEqual(["Game 2"]);
+  expect(badge("Game 2", "Favorite")).toBeNull();
+});
+
+it("shows a status, a tier and a note on their game's card and reads no other game's journal for them", async () => {
+  await openWithoutBanner();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.getState().setGameStatuses([games[2]], "finished"),
+    ),
+  ).toEqual(["Game 3"]);
+  expect(badge("Game 3", "Status: Finished")).not.toBeNull();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.getState().setGameTier(games[2], "S"),
+    ),
+  ).toEqual(["Game 3"]);
+  expect(badge("Game 3", "Tier: S")).not.toBeNull();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.getState().updateGameJournal(games[0], {
+        note: "Use the bow",
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(badge("Game 1", "Read note for Game 1")).not.toBeNull();
+  expect(badge("Game 3", "Status: Finished")).not.toBeNull();
+  expect(badge("Game 2", "Status: Finished")).toBeNull();
+});
+
+it("reads no journal again when another game's details arrive", async () => {
+  useAppStore.getState().updateGameJournal(games[0], { favorite: true });
+  await openWithoutBanner();
+
+  expect(
+    await journalsReadBy(() =>
+      useAppStore.setState({
+        gameMetadata: new Map([
+          ...useAppStore.getState().gameMetadata,
+          [
+            "igdb:900",
+            {
+              id: 900,
+              source: "igdb",
+              igdbId: 900,
+              name: "Other",
+              coverUrl: "",
+            },
+          ],
+        ]),
+      }),
+    ),
+  ).toEqual([]);
+  expect(badge("Game 1", "Favorite")).not.toBeNull();
 });
