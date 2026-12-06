@@ -156,6 +156,29 @@ function saveDiscoveredTime(trackedSeconds: number, runningSince: number) {
   useAppStore.setState({ exeCache });
 }
 
+const cardOf = (name: string) =>
+  [...container.querySelectorAll<HTMLElement>(".game-library-card")].find(
+    (card) => card.textContent?.includes(name),
+  )!;
+
+// Game 1 is running.
+const runningSession = {
+  ...games[0],
+  id: 7,
+  exeName: exeOf(games[0]),
+  coverUrl: "",
+  startedAt: at(NOW - 600_000),
+  checkpointedAt: at(NOW),
+};
+
+/** What the tracker does once a minute for a running game
+ *  (checkpointActiveSessionIfDue). */
+function saveProgress(checkpointedAt: number) {
+  useAppStore.setState({
+    activeSessions: [{ ...runningSession, checkpointedAt: at(checkpointedAt) }],
+  });
+}
+
 it("draws no card and not the page again when a Discovered program's time is saved", async () => {
   await openMyGames();
   expect(cardNames()).toEqual(["Game 1", "Game 2", "Game 3"]);
@@ -233,4 +256,27 @@ it("draws only the offered game's card again when a match offer arrives", async 
       }),
     ),
   ).toEqual(["Steam one"]);
+});
+it("still selects a card after the running game's progress was saved", async () => {
+  useAppStore.setState({ activeSessions: [runningSession] });
+  await openMyGames();
+  await act(() =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="Select games"]')!
+      .click(),
+  );
+  await cardsDrawnBy(() => saveProgress(NOW + 60_000));
+
+  for (const name of ["Game 2", "Game 1"]) {
+    await act(() =>
+      cardOf(name)
+        .querySelector<HTMLButtonElement>('[role="checkbox"]')!
+        .click(),
+    );
+    expect(
+      cardOf(name)
+        .querySelector('[role="checkbox"]')
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
+  }
 });

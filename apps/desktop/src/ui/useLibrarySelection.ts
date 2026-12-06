@@ -44,7 +44,22 @@ export function useLibrarySelection(
     keys: new Set<string>(),
     anchor: null as string | null,
   }));
-  const keys = useMemo(() => games.map(librarySelectionKey), [games]);
+  // My Games builds its list again whenever one game in it changes. With the
+  // same games in the same order the keys stay the same array, so toggleGame
+  // stays the same function and no card is drawn again because of it.
+  const lastKeys = useRef<string[]>([]);
+  const keys = useMemo(() => {
+    const next = games.map(librarySelectionKey);
+    const last = lastKeys.current;
+    if (
+      last.length === next.length &&
+      last.every((key, index) => key === next[index])
+    ) {
+      return last;
+    }
+    lastKeys.current = next;
+    return next;
+  }, [games]);
   const available = useMemo(() => new Set(keys), [keys]);
   const selected = useMemo(
     () =>
