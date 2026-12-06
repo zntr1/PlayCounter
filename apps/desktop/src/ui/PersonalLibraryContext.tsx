@@ -23,15 +23,19 @@ export function usePersonalLibraryState<T>(
 const practiceExeCache = (state: PersonalLibraryState): LibraryExeCache =>
   state.exeCache;
 
-/** The program list as the pages that show games read it (see
+/** How a library's program list is read by the pages that show games (see
  *  selectLibraryExeCache). A guide's practice library counts no Discovered
  *  time: its list as it is. */
+export function libraryExeCacheSelector(
+  api: ReturnType<typeof usePersonalLibraryApi>,
+): (state: PersonalLibraryState) => LibraryExeCache {
+  return api === useAppStore ? selectLibraryExeCache : practiceExeCache;
+}
+
+/** The program list, read that way. */
 export function useLibraryExeCache() {
   const api = usePersonalLibraryApi();
-  return useStore(
-    api,
-    api === useAppStore ? selectLibraryExeCache : practiceExeCache,
-  );
+  return useStore(api, libraryExeCacheSelector(api));
 }
 
 export function useLibraryPractice() {

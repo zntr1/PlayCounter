@@ -18,6 +18,7 @@ import {
   effectiveTotalSeconds,
 } from "../playtimeAdjustments";
 import { isRejectedGameFile } from "../rejectedGameFiles";
+import { sameData } from "../sameData";
 import { playedMs } from "../sessionTime";
 import {
   canonicalGameKey,
@@ -882,42 +883,6 @@ export function buildOwnGames({
   return [...summaries.values()].sort((left, right) =>
     compareMyGames(left, right, "recent"),
   );
-}
-
-/** The same plain data: values, arrays and plain objects, field by field.
- *  Anything else (a Date, a Map) is the same only as the same object, so a
- *  doubt counts as a change. */
-function sameData(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (
-    typeof left !== "object" ||
-    typeof right !== "object" ||
-    left === null ||
-    right === null
-  ) {
-    return false;
-  }
-  if (Array.isArray(left) || Array.isArray(right)) {
-    return (
-      Array.isArray(left) &&
-      Array.isArray(right) &&
-      left.length === right.length &&
-      left.every((value, index) => sameData(value, right[index]))
-    );
-  }
-  if (!isPlainObject(left) || !isPlainObject(right)) return false;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every(
-      (key) => Object.hasOwn(right, key) && sameData(left[key], right[key]),
-    )
-  );
-}
-
-function isPlainObject(value: object): value is Record<string, unknown> {
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 /** The list built again (buildOwnGames makes every game anew), with every
