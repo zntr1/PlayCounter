@@ -113,12 +113,14 @@ import {
 } from "./counters";
 import {
   archivePlaythroughSeconds,
+  journalKeysByGame,
   readJournal,
   rekeyJournal,
   type GameJournal,
   type GameStatus,
   type GameStatusChange,
   type GameTier,
+  type JournalKeysByGame,
   type JournalTarget,
   type PersonalShelf,
   type Playthrough,
@@ -2726,7 +2728,40 @@ export function getGameJournal(
     ReadExeCache,
   game: GameIdentityRef,
 ) {
-  return readJournal(state.gameJournals, game, personalGameIdentity(state));
+  const identity = personalGameIdentity(state);
+  return readJournal(
+    state.gameJournals,
+    game,
+    identity,
+    storedJournalKeysByGame(state.gameJournals, identity),
+  );
+}
+
+// Every card asks for its journal with the same journals and the same
+// identity: the journals are sorted under their games once for all of them.
+let lastJournalKeysByGame:
+  | {
+      gameJournals: AppState["gameJournals"];
+      identity: (game: GameIdentityRef) => string;
+      keysByGame: JournalKeysByGame;
+    }
+  | undefined;
+
+function storedJournalKeysByGame(
+  gameJournals: AppState["gameJournals"],
+  identity: (game: GameIdentityRef) => string,
+) {
+  if (
+    lastJournalKeysByGame?.gameJournals !== gameJournals ||
+    lastJournalKeysByGame.identity !== identity
+  ) {
+    lastJournalKeysByGame = {
+      gameJournals,
+      identity,
+      keysByGame: journalKeysByGame(gameJournals, identity),
+    };
+  }
+  return lastJournalKeysByGame.keysByGame;
 }
 
 /** A partial game correction must not leave sessions assigned to another game. */

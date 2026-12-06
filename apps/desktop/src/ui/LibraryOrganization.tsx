@@ -33,6 +33,7 @@ import {
   NAME_LIMIT,
   SHELF_HIDE_PLACES,
   journalHiddenIn,
+  journalKeysByGame,
   matchesLibraryFilters,
   normalizeLibraryFilters,
   readJournal,
@@ -82,12 +83,13 @@ export function useLibraryJournalLookup() {
       exeCache,
       libraryImports,
     });
+    const keysByGame = journalKeysByGame(gameJournals, identity);
     const cache = new Map<string, GameJournal>();
     return (game: GameIdentityRef) => {
       const key = identity(game);
       let journal = cache.get(key);
       if (!journal) {
-        journal = readJournal(gameJournals, game, identity);
+        journal = readJournal(gameJournals, game, identity, keysByGame);
         cache.set(key, journal);
       }
       return journal;
