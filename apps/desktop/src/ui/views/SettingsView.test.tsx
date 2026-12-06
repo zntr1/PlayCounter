@@ -434,6 +434,7 @@ describe("hotkeys save as soon as you press them", () => {
       "screenshotFolder",
       "screenshotHotkey",
       "screenshotMarkUpHotkey",
+      "controllerScreenshot",
       "screenshotViewerHotkey",
     ]);
   });
@@ -643,6 +644,22 @@ describe("visible choices", () => {
     mocks.platform.value = "linux";
     await act(async () => root.render(createElement(SettingsView)));
     expect(container.querySelector('[data-row="autoPause"]')).toBeNull();
+  });
+
+  // docs/controller-screenshot-plan.md, "What the player sees" 1.
+  it("Screenshot with controller is a switch, off until you turn it on, with the buttons it takes", async () => {
+    await renderSettings("play");
+    const toggle = byLabel<HTMLInputElement>("Screenshot with controller");
+    expect(toggle.checked).toBe(false);
+    const row = container.querySelector('[data-row="controllerScreenshot"]')!;
+    expect(row.textContent).toContain(
+      "Press the right stick and D-pad right together.",
+    );
+    expect(row.querySelectorAll("img").length).toBeGreaterThanOrEqual(2);
+    await click(toggle);
+    expect(useAppStore.getState().settings.controllerScreenshotEnabled).toBe(
+      true,
+    );
   });
 
   it("shows the controller buttons that count", async () => {

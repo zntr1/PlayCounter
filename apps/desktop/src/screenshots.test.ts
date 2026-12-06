@@ -299,6 +299,31 @@ describe("the screenshot key", () => {
     );
   });
 
+  // docs/controller-screenshot-plan.md, "What the player sees" 2.
+  it("takes the picture like the screenshot key when the controller combo comes in", async () => {
+    useAppStore.setState({
+      activeSessions: [active(1, "2026-11-07T18:00:00.000Z")],
+    });
+    const saved = file("Game 1 2026-11-07 19-14-03.jpg", "Game 1", 5);
+    invokeMock.mockResolvedValueOnce({
+      status: "saved",
+      sessionId: 1,
+      file: saved,
+    });
+    const combo = listenMock.mock.calls.find(
+      ([event]) => event === "playcounter:controller-screenshot",
+    );
+    expect(combo, "no controller screenshot listener").toBeDefined();
+    (combo![1] as (event: { payload: unknown }) => void)({ payload: null });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(invokeMock).toHaveBeenCalledWith("screenshot_take", {
+      candidates: [{ sessionId: 1, pids: [100], gameName: "Game 1" }],
+    });
+    expect(showScreenshotOverlay).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "saved", gameName: "Game 1" }),
+    );
+  });
+
   it("tells the player about a black picture in the bell", async () => {
     useAppStore.setState({
       activeSessions: [active(1, "2026-11-07T18:00:00.000Z")],

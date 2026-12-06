@@ -311,7 +311,13 @@ it("right-click in the list opens the shelf's own menu", async () => {
   const rows = [...menu.querySelectorAll("[data-context-menu-item]")].map(
     (row) => row.textContent,
   );
-  expect(rows).toEqual(["Edit filters", "Edit", "Hide in", "Delete"]);
+  expect(rows).toEqual([
+    "Edit filters",
+    "Edit",
+    "Hide in",
+    "Show in console mode",
+    "Delete",
+  ]);
   await act(() =>
     [...menu.querySelectorAll<HTMLButtonElement>("[data-context-menu-item]")]
       .find((row) => row.textContent === "Edit")!

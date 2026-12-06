@@ -528,6 +528,39 @@ it("saves the dialog's ticks with Save shelf, also for a new shelf; a filter she
   );
 });
 
+// Phil, 2026-12-06: a shelf can stay out of console mode's tabs.
+it("takes a shelf out of console mode from its menu and from the dialog, also one that fills itself from filters", async () => {
+  useAppStore
+    .getState()
+    .savePersonalShelf({ name: "Played", filters: { played: "played" } });
+  await render();
+  await openShelfMenu("Played");
+  expect(menuRow("Show in console mode").getAttribute("aria-checked")).toBe(
+    "true",
+  );
+  expect(menuRow("Show in console mode").disabled).toBe(false);
+  await act(() => menuRow("Show in console mode").click());
+  const played = useAppStore
+    .getState()
+    .personalShelves.find((s) => s.name === "Played")!;
+  expect(played.hideConsoleTab).toBe(true);
+
+  await openShelfMenu("Co-op");
+  await act(() => menuRow("Edit").click());
+  expect(checkbox("Show in console mode").checked).toBe(true);
+  await act(() => checkbox("Show in console mode").click());
+  expect(shelf(coop).hideConsoleTab).toBeUndefined();
+  await click("Save shelf");
+  expect(shelf(coop).hideConsoleTab).toBe(true);
+
+  await openShelfMenu("Co-op");
+  expect(menuRow("Show in console mode").getAttribute("aria-checked")).toBe(
+    "false",
+  );
+  await act(() => menuRow("Edit").click());
+  expect(checkbox("Show in console mode").checked).toBe(false);
+});
+
 // "Putting a game on a hiding shelf": the card menu.
 it("marks hiding shelves in the card menu and says when a game leaves All games, with Undo", async () => {
   await render();

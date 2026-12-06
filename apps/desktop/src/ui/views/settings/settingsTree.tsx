@@ -83,6 +83,7 @@ import {
   ActionRequiredRow,
   AutoPauseRow,
   ControllerCountingRow,
+  ControllerScreenshotRow,
   DesktopPopupsRow,
   DiscoveriesRow,
   FirstDetectionsRow,
@@ -545,6 +546,16 @@ const GROUPS: SettingsGroupDef[] = [
           },
           screenshotKey,
           screenshotMarkUpKey,
+          {
+            id: "controllerScreenshot",
+            title: () => t("Screenshot with controller"),
+            description: () =>
+              t(
+                "Saves a picture like the screenshot key. The game gets these buttons too.",
+              ),
+            available: onWindows,
+            Row: ControllerScreenshotRow,
+          },
           screenshotViewerKey,
         ],
       },

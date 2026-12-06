@@ -65,6 +65,7 @@ describe("controller bridge", () => {
     expect(invokeMock).toHaveBeenCalledWith("controller_watch_start", {
       navigation: true,
       counting: false,
+      screenshot: false,
     });
 
     useAppStore.getState().setLauncherSetting("gameLaunchingEnabled", false);
@@ -100,6 +101,7 @@ describe("controller bridge", () => {
     expect(invokeMock).toHaveBeenLastCalledWith("controller_watch_start", {
       navigation: false,
       counting: false,
+      screenshot: false,
     });
 
     // A console timer has no PC input to read.
@@ -110,6 +112,30 @@ describe("controller bridge", () => {
     useAppStore.setState({ activeSessions: [game] });
     await flush();
     useAppStore.getState().setDesktopOverlaySetting("autoPauseEnabled", false);
+    await flush();
+    expect(invokeMock).toHaveBeenLastCalledWith("controller_watch_stop");
+  });
+
+  // docs/controller-screenshot-plan.md, "What the player sees" 2 and 5.
+  it("reads the screenshot combo while its switch is on, without navigation or counting", async () => {
+    initializeControllerBridge();
+    armControllerBridge();
+    await flush();
+    expect(invokeMock).not.toHaveBeenCalled();
+
+    useAppStore
+      .getState()
+      .setDesktopOverlaySetting("controllerScreenshotEnabled", true);
+    await flush();
+    expect(invokeMock).toHaveBeenLastCalledWith("controller_watch_start", {
+      navigation: false,
+      counting: false,
+      screenshot: true,
+    });
+
+    useAppStore
+      .getState()
+      .setDesktopOverlaySetting("controllerScreenshotEnabled", false);
     await flush();
     expect(invokeMock).toHaveBeenLastCalledWith("controller_watch_stop");
   });

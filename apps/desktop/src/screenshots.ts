@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { Session } from "@playcounter/shared";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -331,7 +332,11 @@ export function gamePictures(gameKey: string | null, gameName: string) {
 }
 
 let pidsOf: ((session: ActiveSession) => number[]) | null = null;
-let lifecycle: { disposed: boolean } | null = null;
+type Lifecycle = { disposed: boolean; unlisten?: () => void };
+let lifecycle: Lifecycle | null = null;
+/** controller.rs: R3 + D-pad right was pressed
+ *  (docs/controller-screenshot-plan.md). */
+const CONTROLLER_EVENT = "playcounter:controller-screenshot";
 
 /** A game on this PC. Console and hand-timed sessions have no window here. */
 export function onThisPc(session: ActiveSession) {
@@ -344,12 +349,27 @@ export function initializeScreenshots(
 ) {
   pidsOf = pids;
   if (lifecycle) return;
-  lifecycle = { disposed: false };
+  const current: Lifecycle = { disposed: false };
+  lifecycle = current;
   void loadScreenshots();
+  // The controller saves like the screenshot key: no mark up.
+  void listen(CONTROLLER_EVENT, () => {
+    if (!current.disposed) void takeScreenshot();
+  })
+    .then((unlisten) => {
+      if (current.disposed) unlisten();
+      else current.unlisten = unlisten;
+    })
+    .catch((error) =>
+      console.warn("controller screenshot listener failed", error),
+    );
 }
 
 export function disposeScreenshots() {
-  if (lifecycle) lifecycle.disposed = true;
+  if (lifecycle) {
+    lifecycle.disposed = true;
+    lifecycle.unlisten?.();
+  }
   lifecycle = null;
   pidsOf = null;
 }

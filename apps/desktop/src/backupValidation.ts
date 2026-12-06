@@ -467,6 +467,7 @@ const settings = object({}, {
   gameLaunchingEnabled: boolean,
   controllerNavigationEnabled: boolean,
   controllerCountingEnabled: boolean,
+  controllerScreenshotEnabled: boolean,
   hideToTrayOnGameStart: boolean,
   autoAddInstalledGames: boolean,
   loginWarningsOff: array(nonempty),
@@ -543,6 +544,7 @@ const validateBackupShape: Validator = object(
         {
           featuredGame: nullable(featuredGame),
           hiddenIn: array(oneOf(...SHELF_HIDE_PLACES)),
+          hideConsoleTab: boolean,
           filters: object(
             {},
             {

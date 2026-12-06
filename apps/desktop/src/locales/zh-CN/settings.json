@@ -426,5 +426,8 @@
   "Mouse 5": "鼠标 5",
   "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "鼠标 4、鼠标 5 和鼠标中键也可以用，前提是游戏在前台。",
   "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "将备份文件添加到你的游戏库。不会替换任何内容，当前数据会先自动备份。",
-  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "这会把备份文件中有而你的游戏库缺少的内容添加到这里和你的账户。不会替换或删除任何内容。在任何更改之前，你会看到将添加的内容。"
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "这会把备份文件中有而你的游戏库缺少的内容添加到这里和你的账户。不会替换或删除任何内容。在任何更改之前，你会看到将添加的内容。",
+  "Screenshot with controller": "用手柄截图",
+  "Saves a picture like the screenshot key. The game gets these buttons too.": "像截图快捷键一样保存一张图片。游戏也会收到这些按键。",
+  "Press the right stick and D-pad right together.": "同时按下右摇杆和方向键右。"
 }

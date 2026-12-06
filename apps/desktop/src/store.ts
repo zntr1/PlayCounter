@@ -537,7 +537,8 @@ export type DesktopOverlaySettingKey =
   | "overlayShowClock"
   | "liveTimerEnabled"
   | "autoPauseEnabled"
-  | "controllerCountingEnabled";
+  | "controllerCountingEnabled"
+  | "controllerScreenshotEnabled";
 
 export type ActiveTour = {
   tourId: string;

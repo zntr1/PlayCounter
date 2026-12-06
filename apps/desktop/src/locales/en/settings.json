@@ -435,5 +435,8 @@
   "Mouse 5": "Mouse 5",
   "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.": "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.",
   "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.": "Add a backup file to your library. Nothing is replaced, and your current data is backed up automatically first.",
-  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes."
+  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.": "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.",
+  "Screenshot with controller": "Screenshot with controller",
+  "Saves a picture like the screenshot key. The game gets these buttons too.": "Saves a picture like the screenshot key. The game gets these buttons too.",
+  "Press the right stick and D-pad right together.": "Press the right stick and D-pad right together."
 }

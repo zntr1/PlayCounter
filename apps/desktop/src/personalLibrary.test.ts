@@ -1094,6 +1094,32 @@ describe("hidden shelves", () => {
     ).toThrow();
   });
 
+  it("keeps a shelf out of console mode through edits and backups; shown again it stores nothing", () => {
+    const state = useAppStore.getState();
+    const id = state.savePersonalShelf({ name: "Work", hideConsoleTab: true })!;
+    expect(shelf(id).hideConsoleTab).toBe(true);
+
+    // A rename or a banner pin leaves it alone.
+    state.savePersonalShelf({ id, name: "Office" });
+    state.savePersonalShelf({
+      ...shelf(id),
+      featuredGame: { gameId: 42, source: "igdb" },
+    });
+    expect(shelf(id).hideConsoleTab).toBe(true);
+
+    const data = createTransferData(
+      createPersistedPayload(useAppStore.getState()),
+    );
+    expect(() => validateBackupData(data, "data")).not.toThrow();
+    expect(
+      (data.personalShelves as Array<{ hideConsoleTab?: boolean }>)[0]
+        .hideConsoleTab,
+    ).toBe(true);
+
+    state.savePersonalShelf({ ...shelf(id), hideConsoleTab: false });
+    expect(shelf(id)).not.toHaveProperty("hideConsoleTab");
+  });
+
   it("hides a game wherever any of its shelves hides it, under the key History uses, and not while that shelf fills itself from filters", () => {
     const state = useAppStore.getState();
     const coop = state.savePersonalShelf({ name: "Co-op" })!;

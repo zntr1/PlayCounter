@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
+  Tv,
   X,
 } from "lucide-react";
 import {
@@ -467,6 +468,7 @@ export function LibraryOrganizationToolbar({
   const [editor, setEditor] = useState<PersonalShelf | "new" | null>(null);
   const [name, setName] = useState("");
   const [hiddenDraft, setHiddenDraft] = useState<ShelfHidePlace[]>([]);
+  const [consoleTabDraft, setConsoleTabDraft] = useState(true);
   const [deleting, setDeleting] = useState<PersonalShelf | null>(null);
   const [menuShelfId, setMenuShelfId] = useState<string | null>(null);
   const shelfMenu = useContextMenu();
@@ -508,6 +510,9 @@ export function LibraryOrganizationToolbar({
     setName(typeof value === "object" && value ? value.name : "");
     setHiddenDraft(
       typeof value === "object" && value ? (value.hiddenIn ?? []) : [],
+    );
+    setConsoleTabDraft(
+      !(typeof value === "object" && value && value.hideConsoleTab),
     );
   }
   // New shelf in a game's card menu or the selection bar: this dialog, and
@@ -1146,6 +1151,16 @@ export function LibraryOrganizationToolbar({
             ))}
           </ContextMenuSubmenu>
           <ContextMenuItem
+            icon={Tv}
+            selected={!menuShelf.hideConsoleTab}
+            onClick={() => {
+              closeShelfMenu();
+              save({ ...menuShelf, hideConsoleTab: !menuShelf.hideConsoleTab });
+            }}
+          >
+            {t("Show in console mode")}
+          </ContextMenuItem>
+          <ContextMenuItem
             icon={Trash2}
             danger
             onClick={() => {
@@ -1191,6 +1206,7 @@ export function LibraryOrganizationToolbar({
                 filters:
                   typeof editor === "object" ? editor.filters : undefined,
                 hiddenIn: hiddenDraft,
+                hideConsoleTab: !consoleTabDraft,
               });
               if (id) {
                 if (typeof editor !== "object") {
@@ -1242,6 +1258,24 @@ export function LibraryOrganizationToolbar({
               places={hiddenDraft}
               onChange={setHiddenDraft}
             />
+            <label className="flex cursor-pointer items-start gap-3 border-t border-border pt-4">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0 accent-[rgb(var(--color-accent))]"
+                checked={consoleTabDraft}
+                onChange={() => setConsoleTabDraft((shown) => !shown)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-text">
+                  {t("Show in console mode")}
+                </span>
+                <span className="block text-xs text-text-muted">
+                  {t(
+                    "As a tab in the top bar. Its games stay on the other tabs.",
+                  )}
+                </span>
+              </span>
+            </label>
           </form>
         </Modal>
       ) : null}
