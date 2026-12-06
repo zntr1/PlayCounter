@@ -6,7 +6,7 @@
     "highlights": [
       {
         "title": "Console mode for your TV",
-        "text": "PlayCounter goes full screen with big covers, made for the couch: switch shelves with LB and RB, start a game with A. It shows every game PlayCounter can start.",
+        "text": "PlayCounter goes full screen with big covers, made for the couch: switch shelves with LB and RB, start a game with A. It shows every game PlayCounter can start. Right-click a shelf to leave it out.",
         "hint": "The TV button at the top right",
         "image": "console"
       },
@@ -43,12 +43,21 @@
         "text": "The heart at the top opens PlayCounter's page on Ko-fi, if you'd like to support the app."
       },
       {
-        "title": "Smoother My Games",
-        "text": "PlayCounter used to draw all of My Games again about once a minute while a game or another program was running, and several times right after it started. It no longer does, so scrolling stays smooth."
+        "title": "shadPS4",
+        "text": "PlayCounter now tracks the PlayStation 4 games you play in shadPS4."
+      },
+      {
+        "title": "Screenshot with controller",
+        "text": "Press the right stick and D-pad right together to save a picture of the running game.",
+        "hint": "Settings → While you play → Screenshot with controller"
+      },
+      {
+        "title": "Smoother scrolling",
+        "text": "My Games stutters far less while games, emulators or other programs are running, and with a controller the right stick now scrolls smoothly, as fast as you tilt it."
       },
       {
         "title": "Fixes",
-        "text": "The quick session note shows a paused session as paused, and a closed “No game detected” card of an emulator comes back on its next run."
+        "text": "The quick session note shows a paused session as paused, a closed “No game detected” card of an emulator comes back on its next run, and My Games starts at the top again after a new search, filter or sort."
       }
     ],
     "translations": {
@@ -57,7 +66,7 @@
         "highlights": [
           {
             "title": "Konsolenmodus für den Fernseher",
-            "text": "PlayCounter geht in den Vollbildmodus, mit großen Covern, gemacht fürs Sofa: Regale wechselst du mit LB und RB, ein Spiel startest du mit A. Du siehst jedes Spiel, das PlayCounter starten kann.",
+            "text": "PlayCounter geht in den Vollbildmodus, mit großen Covern, gemacht fürs Sofa: Regale wechselst du mit LB und RB, ein Spiel startest du mit A. Du siehst jedes Spiel, das PlayCounter starten kann. Per Rechtsklick lässt du ein Regal weg.",
             "hint": "Der TV-Knopf oben rechts"
           },
           {
@@ -89,12 +98,21 @@
             "text": "Das Herz oben öffnet die Seite von PlayCounter auf Ko-fi, wenn du die App unterstützen möchtest."
           },
           {
-            "title": "„Meine Spiele“ läuft flüssiger",
-            "text": "Bisher hat PlayCounter „Meine Spiele“ etwa einmal pro Minute komplett neu gezeichnet, solange ein Spiel oder ein anderes Programm lief, und direkt nach dem Start gleich mehrmals. Das ist vorbei, und das Scrollen bleibt flüssig."
+            "title": "shadPS4",
+            "text": "PlayCounter erfasst jetzt die PlayStation-4-Spiele, die du in shadPS4 spielst."
+          },
+          {
+            "title": "Screenshot mit Controller",
+            "text": "Drück den rechten Stick und das Steuerkreuz nach rechts gleichzeitig, und PlayCounter speichert ein Bild des laufenden Spiels.",
+            "hint": "„Einstellungen“ → „Während du spielst“ → „Screenshot mit Controller“"
+          },
+          {
+            "title": "Flüssigeres Scrollen",
+            "text": "„Meine Spiele“ ruckelt deutlich weniger, während Spiele, Emulatoren oder andere Programme laufen, und mit dem Controller scrollt der rechte Stick jetzt flüssig, so schnell, wie du ihn neigst."
           },
           {
             "title": "Behoben",
-            "text": "Die schnelle Sitzungsnotiz zeigt eine pausierte Sitzung als pausiert, und eine geschlossene Karte „Kein Spiel erkannt“ eines Emulators kommt beim nächsten Start wieder."
+            "text": "Die schnelle Sitzungsnotiz zeigt eine pausierte Sitzung als pausiert, eine geschlossene Karte „Kein Spiel erkannt“ eines Emulators kommt beim nächsten Start wieder, und „Meine Spiele“ beginnt nach einer neuen Suche, einem Filter oder einer Sortierung wieder oben."
           }
         ]
       },
@@ -103,7 +121,7 @@
         "highlights": [
           {
             "title": "Modo consola para tu tele",
-            "text": "PlayCounter pasa a pantalla completa con portadas grandes, pensado para el sofá: cambia de estante con LB y RB e inicia un juego con A. Muestra todos los juegos que PlayCounter puede iniciar.",
+            "text": "PlayCounter pasa a pantalla completa con portadas grandes, pensado para el sofá: cambia de estante con LB y RB e inicia un juego con A. Muestra todos los juegos que PlayCounter puede iniciar. Con clic derecho dejas fuera un estante.",
             "hint": "El botón de TV arriba a la derecha"
           },
           {
@@ -135,12 +153,21 @@
             "text": "El corazón de arriba abre la página de PlayCounter en Ko-fi, por si quieres apoyar la app."
           },
           {
-            "title": "Mis juegos, más fluido",
-            "text": "Antes, PlayCounter volvía a dibujar todo Mis juegos más o menos una vez por minuto mientras había un juego u otro programa abierto, y varias veces justo después de iniciarse. Ya no lo hace, así que el desplazamiento se mantiene fluido."
+            "title": "shadPS4",
+            "text": "PlayCounter ahora registra los juegos de PlayStation 4 que juegas en shadPS4."
+          },
+          {
+            "title": "Captura con el mando",
+            "text": "Pulsa a la vez el stick derecho y la cruceta a la derecha para guardar una imagen del juego en marcha.",
+            "hint": "Configuración → Mientras juegas → Captura con el mando"
+          },
+          {
+            "title": "Desplazamiento más fluido",
+            "text": "Mis juegos da muchos menos tirones mientras hay juegos, emuladores u otros programas abiertos, y con el mando el stick derecho ahora desplaza con fluidez, tan rápido como lo inclines."
           },
           {
             "title": "Correcciones",
-            "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, y una tarjeta «Ningún juego detectado» cerrada de un emulador vuelve en su siguiente inicio."
+            "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, una tarjeta «Ningún juego detectado» cerrada de un emulador vuelve en su siguiente inicio, y Mis juegos vuelve a empezar arriba tras una nueva búsqueda, filtro u orden."
           }
         ]
       },
@@ -149,7 +176,7 @@
         "highlights": [
           {
             "title": "Le mode console pour ta télé",
-            "text": "PlayCounter passe en plein écran avec de grandes jaquettes, pensé pour le canapé : change d’étagère avec LB et RB, lance un jeu avec A. Il montre tous les jeux que PlayCounter peut lancer.",
+            "text": "PlayCounter passe en plein écran avec de grandes jaquettes, pensé pour le canapé : change d’étagère avec LB et RB, lance un jeu avec A. Il montre tous les jeux que PlayCounter peut lancer. Un clic droit écarte une étagère.",
             "hint": "Le bouton TV en haut à droite"
           },
           {
@@ -181,12 +208,21 @@
             "text": "Le cœur en haut ouvre la page de PlayCounter sur Ko-fi, si tu veux soutenir l’app."
           },
           {
-            "title": "Mes jeux, plus fluide",
-            "text": "Jusqu’ici, PlayCounter redessinait tout Mes jeux environ une fois par minute tant qu’un jeu ou un autre programme tournait, et plusieurs fois juste après son démarrage. C’est terminé : le défilement reste fluide."
+            "title": "shadPS4",
+            "text": "PlayCounter suit désormais les jeux PlayStation 4 auxquels vous jouez dans shadPS4."
+          },
+          {
+            "title": "Capture avec la manette",
+            "text": "Appuyez en même temps sur le stick droit et sur la croix directionnelle vers la droite pour enregistrer une image du jeu en cours.",
+            "hint": "Paramètres → Pendant que vous jouez → Capture avec la manette"
+          },
+          {
+            "title": "Défilement plus fluide",
+            "text": "Mes jeux saccade beaucoup moins pendant que des jeux, des émulateurs ou d’autres programmes tournent, et à la manette le stick droit fait maintenant défiler en douceur, aussi vite que vous l’inclinez."
           },
           {
             "title": "Corrections",
-            "text": "La note de session rapide montre une session en pause comme en pause, et une carte « Aucun jeu détecté » fermée d’un émulateur revient à son prochain lancement."
+            "text": "La note de session rapide montre une session en pause comme en pause, une carte « Aucun jeu détecté » fermée d’un émulateur revient à son prochain lancement, et Mes jeux repart du haut après une nouvelle recherche, un filtre ou un tri."
           }
         ]
       },
@@ -195,7 +231,7 @@
         "highlights": [
           {
             "title": "Tryb konsoli na telewizor",
-            "text": "PlayCounter przechodzi na pełny ekran z dużymi okładkami, stworzony z myślą o kanapie: półki zmieniasz przez LB i RB, grę uruchamiasz przez A. Pokazuje każdą grę, którą PlayCounter może uruchomić.",
+            "text": "PlayCounter przechodzi na pełny ekran z dużymi okładkami, stworzony z myślą o kanapie: półki zmieniasz przez LB i RB, grę uruchamiasz przez A. Pokazuje każdą grę, którą PlayCounter może uruchomić. Prawy klik pomija półkę.",
             "hint": "Przycisk TV w prawym górnym rogu"
           },
           {
@@ -227,12 +263,21 @@
             "text": "Serce na górze otwiera stronę PlayCounter na Ko-fi, jeśli chcesz wesprzeć aplikację."
           },
           {
-            "title": "Płynniejsze Moje gry",
-            "text": "Do tej pory PlayCounter rysował całe Moje gry od nowa mniej więcej raz na minutę, gdy działała gra lub inny program, a tuż po uruchomieniu nawet kilka razy. Już tego nie robi, więc przewijanie pozostaje płynne."
+            "title": "shadPS4",
+            "text": "PlayCounter śledzi teraz gry z PlayStation 4, w które grasz w shadPS4."
+          },
+          {
+            "title": "Zrzut ekranu kontrolerem",
+            "text": "Wciśnij jednocześnie prawą gałkę i krzyżak w prawo, aby zapisać obraz uruchomionej gry.",
+            "hint": "Ustawienia → Podczas gry → Zrzut ekranu kontrolerem"
+          },
+          {
+            "title": "Płynniejsze przewijanie",
+            "text": "Moje gry zacinają się dużo rzadziej, gdy działają gry, emulatory lub inne programy, a na kontrolerze prawa gałka przewija teraz płynnie, tak szybko, jak ją wychylisz."
           },
           {
             "title": "Poprawki",
-            "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, a zamknięta karta „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu."
+            "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, zamknięta karta „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu, a Moje gry po nowym wyszukiwaniu, filtrze lub sortowaniu znów zaczynają się od góry."
           }
         ]
       },
@@ -241,7 +286,7 @@
         "highlights": [
           {
             "title": "Modo console para a sua TV",
-            "text": "O PlayCounter vai para a tela cheia com capas grandes, feito para o sofá: troque de prateleira com LB e RB e inicie um jogo com A. Ele mostra todos os jogos que o PlayCounter consegue iniciar.",
+            "text": "O PlayCounter vai para a tela cheia com capas grandes, feito para o sofá: troque de prateleira com LB e RB e inicie um jogo com A. Ele mostra todos os jogos que o PlayCounter consegue iniciar. O botão direito tira uma prateleira.",
             "hint": "O botão de TV no canto superior direito"
           },
           {
@@ -273,12 +318,21 @@
             "text": "O coração no topo abre a página do PlayCounter no Ko-fi, se você quiser apoiar o app."
           },
           {
-            "title": "Meus jogos mais fluido",
-            "text": "Antes, o PlayCounter redesenhava Meus jogos inteiro mais ou menos uma vez por minuto enquanto um jogo ou outro programa estava aberto, e várias vezes logo depois de iniciar. Isso acabou, e a rolagem continua fluida."
+            "title": "shadPS4",
+            "text": "O PlayCounter agora registra os jogos de PlayStation 4 que você joga no shadPS4."
+          },
+          {
+            "title": "Captura com o controle",
+            "text": "Aperte ao mesmo tempo o analógico direito e o direcional para a direita para salvar uma imagem do jogo em execução.",
+            "hint": "Configurações → Enquanto você joga → Captura com o controle"
+          },
+          {
+            "title": "Rolagem mais fluida",
+            "text": "Meus jogos engasga bem menos enquanto jogos, emuladores ou outros programas estão abertos, e no controle o analógico direito agora rola com suavidade, tão rápido quanto você o inclina."
           },
           {
             "title": "Correções",
-            "text": "A nota rápida da sessão mostra uma sessão pausada como pausada, e um cartão “Nenhum jogo detectado” fechado de um emulador volta na próxima vez que ele abrir."
+            "text": "A nota rápida da sessão mostra uma sessão pausada como pausada, um cartão “Nenhum jogo detectado” fechado de um emulador volta na próxima vez que ele abrir, e Meus jogos volta a começar do topo depois de uma nova busca, filtro ou ordenação."
           }
         ]
       },
@@ -287,7 +341,7 @@
         "highlights": [
           {
             "title": "Режим консоли для телевизора",
-            "text": "PlayCounter переходит в полноэкранный режим с большими обложками, сделанный для дивана: полки переключаются на LB и RB, игра запускается на A. В нём видны все игры, которые PlayCounter может запустить.",
+            "text": "PlayCounter переходит на весь экран с большими обложками, для дивана: полки переключаются на LB и RB, игра запускается на A. Там все игры, которые он может запустить. Правый клик убирает полку.",
             "hint": "Кнопка с телевизором справа вверху"
           },
           {
@@ -319,12 +373,21 @@
             "text": "Сердечко вверху открывает страницу PlayCounter на Ko-fi, если вы хотите поддержать приложение."
           },
           {
-            "title": "«Мои игры» работают плавнее",
-            "text": "Раньше PlayCounter заново отрисовывал весь раздел «Мои игры» примерно раз в минуту, пока была запущена игра или другая программа, и несколько раз сразу после запуска. Теперь этого нет, и прокрутка остаётся плавной."
+            "title": "shadPS4",
+            "text": "PlayCounter теперь учитывает игры для PlayStation 4, в которые вы играете в shadPS4."
+          },
+          {
+            "title": "Скриншот геймпадом",
+            "text": "Нажмите одновременно правый стик и крестовину вправо, чтобы сохранить снимок запущенной игры.",
+            "hint": "Настройки → Во время игры → Скриншот геймпадом"
+          },
+          {
+            "title": "Более плавная прокрутка",
+            "text": "«Мои игры» подтормаживают намного реже, пока запущены игры, эмуляторы или другие программы, а на геймпаде правый стик теперь прокручивает плавно, так быстро, как вы его наклоняете."
           },
           {
             "title": "Исправления",
-            "text": "Быстрая заметка о сессии показывает приостановленную сессию как приостановленную, а закрытая карточка «Игра не обнаружена» эмулятора снова появляется при его следующем запуске."
+            "text": "Быстрая заметка о сессии показывает приостановленную сессию как приостановленную, закрытая карточка «Игра не обнаружена» эмулятора снова появляется при его следующем запуске, а «Мои игры» после нового поиска, фильтра или сортировки снова начинаются сверху."
           }
         ]
       },
@@ -333,7 +396,7 @@
         "highlights": [
           {
             "title": "为电视打造的主机模式",
-            "text": "PlayCounter 进入全屏，大封面，专为沙发打造：用 LB 和 RB 切换分类架，按 A 开始游戏。这里会显示 PlayCounter 能启动的所有游戏。",
+            "text": "PlayCounter 进入全屏，大封面，专为沙发打造：用 LB 和 RB 切换分类架，按 A 开始游戏。这里会显示 PlayCounter 能启动的所有游戏。右键点击分类架可将其排除。",
             "hint": "右上角的电视按钮"
           },
           {
@@ -365,12 +428,21 @@
             "text": "顶部的爱心会打开 PlayCounter 在 Ko-fi 上的页面，如果你想支持这个应用的话。"
           },
           {
-            "title": "“我的游戏”更流畅",
-            "text": "以前，只要有游戏或其他程序在运行，PlayCounter 大约每分钟就会把“我的游戏”整个重新绘制一遍，刚启动时还会连续重绘好几次。现在不会了，滚动会保持流畅。"
+            "title": "shadPS4",
+            "text": "PlayCounter 现在会记录你在 shadPS4 中玩的 PlayStation 4 游戏。"
+          },
+          {
+            "title": "用手柄截图",
+            "text": "同时按下右摇杆和方向键右，即可保存正在运行的游戏的画面。",
+            "hint": "设置 → 游戏时 → 用手柄截图"
+          },
+          {
+            "title": "滚动更流畅",
+            "text": "有游戏、模拟器或其他程序运行时，“我的游戏”的卡顿少了很多；用手柄时，右摇杆现在滚动得很顺，推得越多滚得越快。"
           },
           {
             "title": "修复",
-            "text": "快速游玩记录笔记会把已暂停的会话显示为已暂停；模拟器的“未检测到游戏”卡片被关闭后，下次启动时会再次出现。"
+            "text": "快速游玩记录笔记会把已暂停的会话显示为已暂停；模拟器的“未检测到游戏”卡片被关闭后，下次启动时会再次出现；重新搜索、筛选或排序后，“我的游戏”会回到列表顶部。"
           }
         ]
       }
