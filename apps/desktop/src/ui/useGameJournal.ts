@@ -1,11 +1,14 @@
-import { usePersonalLibraryState } from "./PersonalLibraryContext";
+import {
+  useLibraryExeCache,
+  usePersonalLibraryState,
+} from "./PersonalLibraryContext";
 import { useMemo } from "react";
 import { getGameJournal, type GameIdentityRef } from "../store";
 
 export function useGameJournal(game: GameIdentityRef) {
   const gameJournals = usePersonalLibraryState((s) => s.gameJournals);
   const gameMetadata = usePersonalLibraryState((s) => s.gameMetadata);
-  const exeCache = usePersonalLibraryState((s) => s.exeCache);
+  const exeCache = useLibraryExeCache();
   const libraryImports = usePersonalLibraryState((s) => s.libraryImports);
   return useMemo(
     () =>

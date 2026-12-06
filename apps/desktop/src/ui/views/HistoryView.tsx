@@ -58,6 +58,7 @@ import { hasOpenContextMenu } from "../ContextMenu";
 import { Button, Modal, Select } from "../primitives";
 import {
   useLibraryPractice,
+  useLibraryExeCache,
   usePersonalLibraryApi,
   usePersonalLibraryState,
 } from "../PersonalLibraryContext";
@@ -197,7 +198,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
     (state) => state.recentSessions,
   );
   const hiddenKeys = useHiddenGameKeys("history");
-  const exeCache = usePersonalLibraryState((state) => state.exeCache);
+  const exeCache = useLibraryExeCache();
   const hydratedGameMetadata = usePersonalLibraryState(
     (state) => state.gameMetadata,
   );

@@ -1,4 +1,5 @@
 import {
+  useLibraryExeCache,
   usePersonalLibraryApi,
   usePersonalLibraryState,
   useLibraryPractice,
@@ -73,7 +74,7 @@ export type OrganizedGame = FilterableLibraryGame & GameIdentityRef;
 export function useLibraryJournalLookup() {
   const gameJournals = usePersonalLibraryState((s) => s.gameJournals);
   const gameMetadata = usePersonalLibraryState((s) => s.gameMetadata);
-  const exeCache = usePersonalLibraryState((s) => s.exeCache);
+  const exeCache = useLibraryExeCache();
   const libraryImports = usePersonalLibraryState((s) => s.libraryImports);
   return useMemo(() => {
     const identity = personalGameIdentity({

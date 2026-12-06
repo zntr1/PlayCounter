@@ -137,6 +137,7 @@ import {
   createGameIdentityResolver,
   customHeroArtKey,
   findPendingCommunitySuggestionEntry,
+  selectLibraryExeCache,
   useAppStore,
   useIsOffline,
   type ActiveSession,
@@ -811,7 +812,7 @@ export function MyGamesView({
   );
   const setActiveView = useAppStore((state) => state.setActiveView);
   const playtimeAdjustments = useAppStore((state) => state.playtimeAdjustments);
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const rejectedGameFiles = useAppStore((state) => state.rejectedGameFiles);
   const libraryImports = useAppStore((state) => state.libraryImports);
@@ -3510,7 +3511,7 @@ export function GameLibraryCard({
   const emulatorLaunchCandidates = useAppStore(
     (state) => state.emulatorLaunchCandidates,
   );
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const launcherEnabled = useAppStore(
     (state) => state.settings.gameLaunchingEnabled === true,

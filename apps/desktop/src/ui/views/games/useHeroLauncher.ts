@@ -23,7 +23,7 @@ import {
   shouldForgetLibraryInstallOnLaunchError,
 } from "../../../library/launchErrors";
 import { currentPlatform } from "../../../platform";
-import { useAppStore } from "../../../store";
+import { selectLibraryExeCache, useAppStore } from "../../../store";
 import { markLaunchedGameSeen } from "../../newGamesRow";
 import {
   launchEmulatorGame,
@@ -66,7 +66,7 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
   const emulatorManualLaunchTargets = useAppStore(
     (state) => state.emulatorManualLaunchTargets,
   );
-  const exeCache = useAppStore((state) => state.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const launcherEnabled = useAppStore(
     (state) => state.settings.gameLaunchingEnabled === true,

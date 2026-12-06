@@ -28,6 +28,7 @@ import {
   type ActiveSession,
   type AppState,
   type ExeCacheEntry,
+  type ReadExeCache,
 } from "../store";
 import type { GameAliasRef } from "../tracker";
 import type { LibraryGameKind } from "../ui/libraryGameKind";
@@ -115,7 +116,7 @@ export type OwnGamesInput = {
   archivedGameSeconds: AppState["archivedGameSeconds"];
   blacklist: AppState["blacklist"];
   userIgnoredProcesses: AppState["userIgnoredProcesses"];
-  exeCache: AppState["exeCache"];
+  exeCache: ReadExeCache["exeCache"];
   scopedExeLinks: AppState["scopedExeLinks"];
   rejectedGameFiles: AppState["rejectedGameFiles"];
   hydratedGameMetadata: AppState["gameMetadata"];

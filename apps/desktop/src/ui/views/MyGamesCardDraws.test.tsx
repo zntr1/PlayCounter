@@ -1,0 +1,236 @@
+// @vitest-environment happy-dom
+import { act, Profiler } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useLibraryMatchOffers } from "../../library/matchOffers";
+import type { LibraryImportEntry } from "../../library/types";
+import { useAppStore, type ExeCacheEntry } from "../../store";
+import { GlobalSearch } from "../shell/GlobalSearch";
+import { SidebarSources } from "../shell/SidebarSources";
+import { MyGamesView } from "./MyGamesView";
+
+/* Which cards My Games draws again when the tracker saves something. Every
+ * card asks isShownAsNew once per draw, so the names it is asked about are
+ * the cards that were drawn. */
+const drawn = vi.hoisted(() => ({ cards: [] as string[] }));
+
+vi.mock("../../tracker");
+vi.mock("../../platform", () => ({ currentPlatform: () => "windows" }));
+vi.mock("../newGamesRow", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../newGamesRow")>();
+  return {
+    ...real,
+    isShownAsNew: (...args: Parameters<typeof real.isShownAsNew>) => {
+      drawn.cards.push(args[0].name);
+      return real.isShownAsNew(...args);
+    },
+  };
+});
+
+const NOW = Date.parse("2026-12-06T15:00:00.000Z");
+const at = (ms: number) => new Date(ms).toISOString();
+const DAY = 86_400_000;
+
+const games = [1, 2, 3].map((n) => ({
+  gameId: -n,
+  source: "custom" as const,
+  gameName: `Game ${n}`,
+}));
+const exeOf = (game: (typeof games)[number]) => `game${game.gameId}.exe`;
+const matchedEntry = (game: (typeof games)[number]): ExeCacheEntry => ({
+  ...game,
+  exeName: exeOf(game),
+  state: "matched",
+  lastCheckedAt: at(NOW - DAY),
+});
+// A program in Discovered that is running: its time is counted in its entry.
+const discovered: ExeCacheEntry = {
+  exeName: "notepad.exe",
+  state: "unmatched",
+  lastCheckedAt: at(NOW - 3_600_000),
+  runningSince: at(NOW - 60_000),
+};
+const steam: LibraryImportEntry = {
+  provider: "steam",
+  externalId: "100",
+  gameId: 1,
+  igdbId: 100,
+  source: "igdb",
+  name: "Steam one",
+  coverUrl: "",
+  importedAt: "2026-09-13T12:00:00Z",
+  lastReadAt: "2026-09-13T12:00:00Z",
+  providerSeconds: 0,
+  linkedExeNames: [],
+  linkedExeSources: [],
+};
+
+let root: Root;
+let container: HTMLDivElement;
+const pageDrawn = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(document, "elementFromPoint").mockReturnValue(null);
+  localStorage.clear();
+  useLibraryMatchOffers.setState({ offers: new Map() });
+  useAppStore.setState(useAppStore.getInitialState(), true);
+  useAppStore.setState({
+    activeView: "games",
+    backendHealth: { status: "online", checkedAt: null, detail: null },
+    settings: {
+      ...useAppStore.getState().settings,
+      gameLaunchingEnabled: false,
+      // Its cards would be drawn on top of the grid's.
+      libraryShowNewRow: false,
+    },
+    exeCache: new Map([
+      ...games.map((game) => [exeOf(game), matchedEntry(game)] as const),
+      [discovered.exeName, discovered],
+    ]),
+    recentSessions: games.map((game, index) => ({
+      ...game,
+      id: 100 + index,
+      exeName: exeOf(game),
+      coverUrl: "",
+      startedAt: at(NOW - DAY - index * 3_600_000),
+      endedAt: at(NOW - DAY - index * 3_600_000 + 1_800_000),
+      durationSeconds: 1800,
+    })),
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** My Games as App.tsx composes it, settled after its first draw. */
+async function openMyGames() {
+  await act(() =>
+    root.render(
+      <>
+        <GlobalSearch />
+        <SidebarSources />
+        <Profiler id="my-games" onRender={pageDrawn}>
+          <MyGamesView />
+        </Profiler>
+      </>,
+    ),
+  );
+  await settle();
+}
+
+const settle = () =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+
+/** The cards drawn by one change, each named once, in A–Z order. */
+async function cardsDrawnBy(change: () => void) {
+  drawn.cards = [];
+  pageDrawn.mockClear();
+  await act(() => change());
+  await settle();
+  return [...new Set(drawn.cards)].sort();
+}
+
+const cardNames = () =>
+  [...container.querySelectorAll<HTMLElement>(".game-library-card")].map(
+    (card) =>
+      games.find((game) => card.textContent?.includes(game.gameName))?.gameName,
+  );
+
+/** What the tracker does about once a minute for a running Discovered
+ *  program (accumulateUnmatchedRuntime). */
+function saveDiscoveredTime(trackedSeconds: number, runningSince: number) {
+  const exeCache = new Map(useAppStore.getState().exeCache);
+  exeCache.set(discovered.exeName, {
+    ...exeCache.get(discovered.exeName)!,
+    trackedSeconds,
+    runningSince: at(runningSince),
+  });
+  useAppStore.setState({ exeCache });
+}
+
+it("draws no card and not the page again when a Discovered program's time is saved", async () => {
+  await openMyGames();
+  expect(cardNames()).toEqual(["Game 1", "Game 2", "Game 3"]);
+
+  expect(await cardsDrawnBy(() => saveDiscoveredTime(60, NOW))).toEqual([]);
+  expect(pageDrawn).not.toHaveBeenCalled();
+  expect(
+    await cardsDrawnBy(() => saveDiscoveredTime(120, NOW + 60_000)),
+  ).toEqual([]);
+  expect(pageDrawn).not.toHaveBeenCalled();
+
+  // The time itself is in the store, for Discovered and for the save.
+  expect(
+    useAppStore.getState().exeCache.get(discovered.exeName)?.trackedSeconds,
+  ).toBe(120);
+  expect(cardNames()).toEqual(["Game 1", "Game 2", "Game 3"]);
+});
+
+it("shows a Discovered program as a card at once when it becomes a game", async () => {
+  await openMyGames();
+  await cardsDrawnBy(() => saveDiscoveredTime(60, NOW));
+  await cardsDrawnBy(() => saveDiscoveredTime(120, NOW + 60_000));
+
+  await act(() => {
+    const exeCache = new Map(useAppStore.getState().exeCache);
+    exeCache.set(discovered.exeName, {
+      exeName: discovered.exeName,
+      state: "matched",
+      gameId: -9,
+      source: "custom",
+      gameName: "Notepad Quest",
+      lastCheckedAt: at(NOW + 120_000),
+    });
+    useAppStore.setState({ exeCache });
+  });
+  await settle();
+
+  expect(
+    [...container.querySelectorAll<HTMLElement>(".game-library-card")].some(
+      (card) => card.textContent?.includes("Notepad Quest"),
+    ),
+  ).toBe(true);
+});
+
+it("draws only the offered game's card again when a match offer arrives", async () => {
+  useAppStore.setState({
+    libraryImports: new Map([
+      ["steam:100", steam],
+      [
+        "steam:200",
+        {
+          ...steam,
+          externalId: "200",
+          gameId: 2,
+          igdbId: 200,
+          name: "Steam two",
+        },
+      ],
+    ]),
+  });
+  await openMyGames();
+
+  expect(
+    await cardsDrawnBy(() =>
+      useLibraryMatchOffers.setState({
+        offers: new Map([
+          [
+            "steam:100",
+            {
+              entry: steam,
+              executableMatches: [{ name: "one.exe", sources: ["igdb"] }],
+            },
+          ],
+        ]),
+      }),
+    ),
+  ).toEqual(["Steam one"]);
+});

@@ -24,6 +24,7 @@ import {
   useAppStore,
   type ActiveSession,
   type AppState,
+  type ReadExeCache,
 } from "./store";
 
 /* Counting from outside the app: a counter's own key, "Take one back" and the
@@ -56,9 +57,9 @@ type TallyState = Pick<
   | "archivedCounts"
   | "gameJournals"
   | "gameMetadata"
-  | "exeCache"
   | "libraryImports"
->;
+> &
+  ReadExeCache;
 
 /** Every counter's numbers for a running session's game: this session, its
  *  playthrough, all playthroughs. */

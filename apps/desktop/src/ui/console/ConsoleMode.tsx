@@ -60,7 +60,12 @@ import {
 import { currentPlatform } from "../../platform";
 import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
 import { playedSeconds } from "../../sessionTime";
-import { customHeroArtKey, useAppStore, type ActiveSession } from "../../store";
+import {
+  customHeroArtKey,
+  selectLibraryExeCache,
+  useAppStore,
+  type ActiveSession,
+} from "../../store";
 import { stopGameTimer } from "../../tracker";
 import { cn } from "../cn";
 import { formatDuration } from "../components";
@@ -192,7 +197,7 @@ function useConsoleGames() {
       state.archivedGameSeconds,
       state.blacklist,
       state.userIgnoredProcesses,
-      state.exeCache,
+      selectLibraryExeCache(state),
       state.scopedExeLinks,
       state.rejectedGameFiles,
       state.gameMetadata,

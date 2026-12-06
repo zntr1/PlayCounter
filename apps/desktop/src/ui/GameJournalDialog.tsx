@@ -32,6 +32,7 @@ import {
 import {
   createGameIdentityResolver,
   personalGameIdentity,
+  selectLibraryExeCache,
   useAppStore,
   type ActiveSession,
 } from "../store";
@@ -911,7 +912,7 @@ function ShowHistoryLink({
   onNavigate: () => void;
 }) {
   const hydratedGameMetadata = useAppStore((s) => s.gameMetadata);
-  const exeCache = useAppStore((s) => s.exeCache);
+  const exeCache = useAppStore(selectLibraryExeCache);
   const setActiveView = useAppStore((s) => s.setActiveView);
   const setHistoryQuery = useAppStore((s) => s.setHistoryQuery);
   const setHistoryGameKey = useAppStore((s) => s.setHistoryGameKey);

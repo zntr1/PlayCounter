@@ -262,6 +262,71 @@ export type ExeCacheEntry = {
   fromBackup?: boolean;
 };
 
+/** An entry as the pages that show games read it: without the time
+ *  Discovered counts for a program that has no game yet. */
+export type LibraryExeEntry = Omit<
+  ExeCacheEntry,
+  "trackedSeconds" | "runningSince"
+>;
+export type LibraryExeCache = ReadonlyMap<string, LibraryExeEntry>;
+
+const DISCOVERED_TIME: ReadonlySet<string> = new Set<keyof ExeCacheEntry>([
+  "trackedSeconds",
+  "runningSince",
+]);
+
+function sameButDiscoveredTime(before: ExeCacheEntry, after: ExeCacheEntry) {
+  if (before === after) return true;
+  const left: Record<string, unknown> = before;
+  const right: Record<string, unknown> = after;
+  for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+    if (!DISCOVERED_TIME.has(key) && left[key] !== right[key]) return false;
+  }
+  return true;
+}
+
+function sameListButDiscoveredTime(
+  before: ReadonlyMap<string, ExeCacheEntry>,
+  after: ReadonlyMap<string, ExeCacheEntry>,
+) {
+  if (before.size !== after.size) return false;
+  const earlier = before.entries();
+  for (const [key, entry] of after) {
+    const [earlierKey, earlierEntry] = earlier.next().value!;
+    if (earlierKey !== key || !sameButDiscoveredTime(earlierEntry, entry)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* The program list for every page that shows games. A running program in
+ * Discovered saves its counted time into its entry about once a minute
+ * (accumulateUnmatchedRuntime in tracker.ts). No page that shows games reads
+ * that time. So a list that differs from the one handed out last only in it
+ * is handed out as that earlier list, and My Games and its cards are not
+ * drawn again. Any other difference hands out the store's list as it is.
+ * Discovered and Software read state.exeCache itself. */
+export function createLibraryExeCacheSelector() {
+  let asked: ReadonlyMap<string, ExeCacheEntry> | undefined;
+  let handedOut: ReadonlyMap<string, ExeCacheEntry> | undefined;
+  return (state: {
+    exeCache: ReadonlyMap<string, ExeCacheEntry>;
+  }): LibraryExeCache => {
+    if (state.exeCache !== asked) {
+      asked = state.exeCache;
+      if (!handedOut || !sameListButDiscoveredTime(handedOut, asked)) {
+        handedOut = asked;
+      }
+    }
+    return handedOut!;
+  };
+}
+
+/** The app's own program list, read that way. Hooks that also run on a
+ *  guide's practice library use useLibraryExeCache instead. */
+export const selectLibraryExeCache = createLibraryExeCacheSelector();
+
 export type LaunchTargetOwner = {
   gameId: number;
   source: GameSource | null;
@@ -2621,14 +2686,18 @@ export function customHeroArtKey(game: {
 let lastPersonalIdentity:
   | {
       gameMetadata: AppState["gameMetadata"];
-      exeCache: AppState["exeCache"];
+      exeCache: ReadExeCache["exeCache"];
       libraryImports: AppState["libraryImports"];
       identity: (game: GameIdentityRef) => string;
     }
   | undefined;
 
+/** The program list a reader is handed: the store's own, or the one the
+ *  pages that show games get (LibraryExeCache). Never written to. */
+export type ReadExeCache = { exeCache: ReadonlyMap<string, ExeCacheEntry> };
+
 export function personalGameIdentity(
-  state: Pick<AppState, "gameMetadata" | "exeCache" | "libraryImports">,
+  state: Pick<AppState, "gameMetadata" | "libraryImports"> & ReadExeCache,
 ) {
   if (
     lastPersonalIdentity?.gameMetadata === state.gameMetadata &&
@@ -2653,10 +2722,8 @@ export function personalGameIdentity(
 }
 
 export function getGameJournal(
-  state: Pick<
-    AppState,
-    "gameJournals" | "gameMetadata" | "exeCache" | "libraryImports"
-  >,
+  state: Pick<AppState, "gameJournals" | "gameMetadata" | "libraryImports"> &
+    ReadExeCache,
   game: GameIdentityRef,
 ) {
   return readJournal(state.gameJournals, game, personalGameIdentity(state));

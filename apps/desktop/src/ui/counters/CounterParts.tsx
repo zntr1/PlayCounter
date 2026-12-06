@@ -37,6 +37,7 @@ import {
 } from "../../store";
 import {
   PersonalLibraryContext,
+  useLibraryExeCache,
   usePersonalLibraryApi,
   usePersonalLibraryState,
 } from "../PersonalLibraryContext";
@@ -380,7 +381,7 @@ export function useSessionCounters(session: ActiveSession) {
   const archivedCounts = usePersonalLibraryState((s) => s.archivedCounts);
   const gameJournals = usePersonalLibraryState((s) => s.gameJournals);
   const gameMetadata = usePersonalLibraryState((s) => s.gameMetadata);
-  const exeCache = usePersonalLibraryState((s) => s.exeCache);
+  const exeCache = useLibraryExeCache();
   const libraryImports = usePersonalLibraryState((s) => s.libraryImports);
   const current =
     activeSessions.find((entry) => entry.id === session.id) ?? session;

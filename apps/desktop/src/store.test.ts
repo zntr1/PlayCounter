@@ -5,6 +5,7 @@ import {
   canSwitchApprovedSuggestionToCommunity,
   canonicalGameKey,
   createGameIdentityResolver,
+  createLibraryExeCacheSelector,
   findPendingCommunitySuggestionEntry,
   resolvedCanonicalGameKey,
   useAppStore,
@@ -1302,5 +1303,160 @@ describe("store writes that change nothing", () => {
     expect(
       writes(() => useAppStore.getState().removeAmbiguousMatch("game.exe")),
     ).toBe(0);
+  });
+});
+
+describe("the program list as the library reads it", () => {
+  const matched: ExeCacheEntry = {
+    exeName: "hades.exe",
+    state: "matched",
+    gameId: 7,
+    source: "igdb",
+    gameName: "Hades",
+    coverUrl: "cover-a",
+    lastCheckedAt: "2026-12-01T10:00:00.000Z",
+  };
+  // A program in Discovered: seen, but no game yet.
+  const discovered: ExeCacheEntry = {
+    exeName: "notepad.exe",
+    state: "unmatched",
+    lastCheckedAt: "2026-12-06T09:00:00.000Z",
+  };
+  const list = (...entries: ExeCacheEntry[]) =>
+    new Map(entries.map((entry) => [entry.exeName, entry]));
+  const stateOf = (exeCache: Map<string, ExeCacheEntry>) => ({ exeCache });
+
+  it("stays the same list while a Discovered program starts counting, saves its time and stops", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    expect(read(stateOf(first))).toBe(first);
+
+    const started = list(matched, {
+      ...discovered,
+      runningSince: "2026-12-06T15:00:00.000Z",
+    });
+    expect(read(stateOf(started))).toBe(first);
+
+    const saved = list(matched, {
+      ...discovered,
+      trackedSeconds: 60,
+      runningSince: "2026-12-06T15:01:00.000Z",
+    });
+    expect(read(stateOf(saved))).toBe(first);
+
+    const stopped = list(matched, { ...discovered, trackedSeconds: 95 });
+    expect(read(stateOf(stopped))).toBe(first);
+  });
+
+  it.each<[string, ExeCacheEntry[], ExeCacheEntry[]]>([
+    [
+      "a file is matched",
+      [matched, discovered],
+      [
+        matched,
+        {
+          ...discovered,
+          state: "matched",
+          gameId: 9,
+          source: "igdb",
+          gameName: "Notepad Quest",
+        },
+      ],
+    ],
+    [
+      "a program is added",
+      [matched, discovered],
+      [matched, discovered, { ...discovered, exeName: "paint.exe" }],
+    ],
+    ["a program is removed", [matched, discovered], [matched]],
+    [
+      "a matched file's cover changes",
+      [matched, discovered],
+      [{ ...matched, coverUrl: "cover-b" }, discovered],
+    ],
+    [
+      "the folder of a Discovered program is learned",
+      [matched, discovered],
+      [matched, { ...discovered, exePath: "C:/Apps/notepad.exe" }],
+    ],
+    [
+      "a Discovered program from a backup runs on this PC",
+      [matched, { ...discovered, fromBackup: true }],
+      [matched, discovered],
+    ],
+    [
+      "a Discovered program is checked again",
+      [matched, discovered],
+      [matched, { ...discovered, lastCheckedAt: "2026-12-06T15:00:00.000Z" }],
+    ],
+    [
+      "a Discovered program gets a pending suggestion",
+      [matched, discovered],
+      [
+        matched,
+        {
+          ...discovered,
+          pendingCommunityGame: {
+            id: 3,
+            name: "Notepad Quest",
+            coverUrl: "",
+            source: "community",
+          },
+        },
+      ],
+    ],
+  ])("is a new list when %s", (_change, before, after) => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(...before);
+    const next = list(...after);
+    expect(read(stateOf(first))).toBe(first);
+    expect(read(stateOf(next))).toBe(next);
+  });
+
+  it("hands out the store's current list at the next real change after keeping the earlier one", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    read(stateOf(first));
+    for (const minute of [1, 2, 3]) {
+      const saved = list(matched, {
+        ...discovered,
+        trackedSeconds: minute * 60,
+        runningSince: `2026-12-06T15:0${minute}:00.000Z`,
+      });
+      expect(read(stateOf(saved))).toBe(first);
+    }
+    const changed = list(
+      { ...matched, coverUrl: "cover-b" },
+      {
+        ...discovered,
+        trackedSeconds: 240,
+        runningSince: "2026-12-06T15:04:00.000Z",
+      },
+    );
+    expect(read(stateOf(changed))).toBe(changed);
+    // Time saved after that is again no reason for a new list.
+    const savedAgain = list(changed.get("hades.exe")!, {
+      ...discovered,
+      trackedSeconds: 300,
+      runningSince: "2026-12-06T15:05:00.000Z",
+    });
+    expect(read(stateOf(savedAgain))).toBe(changed);
+  });
+
+  it("is a new list when the same entries come in another order", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    const reordered = list(discovered, matched);
+    expect(read(stateOf(first))).toBe(first);
+    expect(read(stateOf(reordered))).toBe(reordered);
+  });
+
+  it("gives the same answer when asked twice about the same list", () => {
+    const read = createLibraryExeCacheSelector();
+    const first = list(matched, discovered);
+    const saved = list(matched, { ...discovered, trackedSeconds: 60 });
+    read(stateOf(first));
+    expect(read(stateOf(saved))).toBe(first);
+    expect(read(stateOf(saved))).toBe(first);
   });
 });
