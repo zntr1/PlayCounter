@@ -774,9 +774,13 @@ function Round({
         }
         return;
       }
-      if (event.key === "ArrowRight") answer("played");
-      else if (event.key === "ArrowLeft") answer("notPlayed");
-      else if (event.key === " ") {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        answer("played");
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        answer("notPlayed");
+      } else if (event.key === " ") {
         event.preventDefault();
         answer("skip");
       } else if (event.key === "ArrowDown") {
@@ -786,8 +790,11 @@ function Round({
         setTrailer(0);
       else return;
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // Caught before the app's keyboard navigation (controllerBridge), which
+    // skips handled keys: else ← takes the focus into the sidebar and Enter
+    // on "Keep going?" clicks what it landed on there, like Settings.
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [answer, undo, checkpoint, onDone, showScreenshots, trailer, game]);
 
   let stage: ReactNode;
