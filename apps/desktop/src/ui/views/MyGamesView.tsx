@@ -141,6 +141,7 @@ import {
   useAppStore,
   useIsOffline,
   type ActiveSession,
+  type AppState,
   type GameMetadata,
   type LaunchTarget,
   type PendingCommunitySuggestionTarget,
@@ -2965,6 +2966,30 @@ function LaunchStartingOverlay({
   );
 }
 
+/** The entries of one of the store's maps that belong to these keys, as a
+ *  map of their own. It is a new map only when one of those entries is
+ *  another object, so a card that reads its game's entries this way is not
+ *  drawn again for another game's. */
+function useOwnEntries<Value>(
+  collection: (state: AppState) => ReadonlyMap<string, Value>,
+  keys: readonly string[],
+): ReadonlyMap<string, Value> {
+  const values = useAppStore(
+    useShallow((state) => {
+      const all = collection(state);
+      return keys.map((key) => all.get(key));
+    }),
+  );
+  return useMemo(() => {
+    const own = new Map<string, Value>();
+    keys.forEach((key, index) => {
+      const value = values[index];
+      if (value !== undefined) own.set(key, value);
+    });
+    return own;
+  }, [keys, values]);
+}
+
 export function GameLibraryCard({
   game: originalGame,
   bannerShelf,
@@ -3517,15 +3542,23 @@ export function GameLibraryCard({
   const setLaunchWayChoice = useAppStore((state) => state.setLaunchWayChoice);
   const launchArgumentsByGame = useAppStore((state) => state.launchArguments);
   const setLaunchArguments = useAppStore((state) => state.setLaunchArguments);
-  const emulatorMappings = useAppStore((state) => state.emulatorMappings);
-  const emulatorAutoLaunchTargets = useAppStore(
+  // Only this game's own entries: an open emulator notes "last seen" for its
+  // game once a minute, and that must not draw every other card again.
+  const emulatorMappings = useOwnEntries(
+    (state) => state.emulatorMappings,
+    game.emulatorContentKeys,
+  );
+  const emulatorAutoLaunchTargets = useOwnEntries(
     (state) => state.emulatorAutoLaunchTargets,
+    game.emulatorContentKeys,
   );
-  const emulatorManualLaunchTargets = useAppStore(
+  const emulatorManualLaunchTargets = useOwnEntries(
     (state) => state.emulatorManualLaunchTargets,
+    game.emulatorContentKeys,
   );
-  const emulatorLaunchCandidates = useAppStore(
+  const emulatorLaunchCandidates = useOwnEntries(
     (state) => state.emulatorLaunchCandidates,
+    game.emulatorContentKeys,
   );
   const exeCache = useAppStore(selectLibraryExeCache);
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);

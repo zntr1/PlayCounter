@@ -298,3 +298,114 @@ it("still selects a card after the running game's progress was saved", async () 
     ).toBe("true");
   }
 });
+
+// Game 1 is also known from PCSX2.
+const emulatorGame = {
+  contentKey: "pcsx2:rom:game one.iso",
+  emulatorId: "pcsx2",
+  label: "PCSX2",
+  contentKind: "rom" as const,
+  contentValue: "game one.iso",
+  display: "Game One.iso",
+  trust: "recognized" as const,
+  decision: "game" as const,
+  gameId: games[0].gameId,
+  gameName: games[0].gameName,
+  source: games[0].source,
+  confidence: "user" as const,
+  decidedAt: at(NOW - DAY),
+  lastSeenAt: at(NOW),
+};
+const emulatorFile = {
+  contentKey: emulatorGame.contentKey,
+  emulatorId: "pcsx2",
+  filePath: "D:/PS2/Game One.iso",
+  setAt: at(NOW),
+};
+
+function knowEmulatorGame(withFile: boolean) {
+  useAppStore.setState({
+    settings: {
+      ...useAppStore.getState().settings,
+      gameLaunchingEnabled: true,
+    },
+    emulatorMappings: new Map([[emulatorGame.contentKey, emulatorGame]]),
+    emulatorAutoLaunchTargets: new Map(
+      withFile ? [[emulatorFile.contentKey, emulatorFile]] : [],
+    ),
+  });
+}
+
+const offersPlay = (name: string) =>
+  cardOf(name).querySelector(`button[aria-label="Play ${name}"]`) !== null;
+
+it("draws only the emulator game's card again when it is seen in a new minute", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(true);
+
+  // What the tracker writes once a minute while the emulator game runs.
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.getState().setEmulatorMapping({
+        ...emulatorGame,
+        lastSeenAt: at(NOW + 60_000),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+});
+
+it("offers to start an emulator game as soon as its file is learned, and draws no other card for it", async () => {
+  knowEmulatorGame(false);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(false);
+  expect(offersPlay("Game 2")).toBe(false);
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.setState({
+        emulatorAutoLaunchTargets: new Map([
+          [emulatorFile.contentKey, emulatorFile],
+        ]),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+  expect(offersPlay("Game 2")).toBe(false);
+});
+
+it("stops offering to start an emulator game as soon as it is ignored", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+  expect(offersPlay("Game 1")).toBe(true);
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.getState().setEmulatorMapping({
+        ...emulatorGame,
+        decision: "ignored",
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(false);
+});
+
+it("offers the file the player picked for an emulator game over the learned one, on that card only", async () => {
+  knowEmulatorGame(true);
+  await openMyGames();
+
+  expect(
+    await cardsDrawnBy(() =>
+      useAppStore.setState({
+        emulatorManualLaunchTargets: new Map([
+          [
+            emulatorFile.contentKey,
+            { ...emulatorFile, filePath: "E:/Picked/Game One.iso" },
+          ],
+        ]),
+      }),
+    ),
+  ).toEqual(["Game 1"]);
+  expect(offersPlay("Game 1")).toBe(true);
+});
