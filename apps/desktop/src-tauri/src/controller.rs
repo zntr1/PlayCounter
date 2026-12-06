@@ -14,7 +14,6 @@ const COUNT_EVENT: &str = "playcounter:controller-count";
 const REVEAL_COOLDOWN_MS: u64 = 3_000;
 const DIRECTION_INITIAL_REPEAT_MS: u64 = 350;
 const DIRECTION_REPEAT_MS: u64 = 120;
-const SCROLL_REPEAT_MS: u64 = 16;
 const REVEAL_FOCUS_GRACE_MS: u64 = 3_000;
 const KNOWN_CONTROLLER_RETRY_MS: u64 = 100;
 const NEW_CONTROLLER_PROBE_MS: u64 = 2_000;
@@ -55,8 +54,8 @@ pub enum ControllerAction {
     Down,
     Left,
     Right,
-    ScrollUp,
-    ScrollDown,
+    /// The right stick: its tilt goes along (ControllerEvent::scroll).
+    Scroll,
     Confirm,
     Back,
     ToggleFullscreen,
@@ -104,6 +103,9 @@ struct ControllerEvent {
     action: ControllerAction,
     at: u64,
     kind: ControllerKind,
+    /// With Scroll: the right stick's tilt, -1 (up) to 1 (down), 0 let go.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scroll: Option<f32>,
 }
 
 // The pad that fired last owns input until it has been quiet for
@@ -136,8 +138,8 @@ pub struct ControllerMachine {
     reveal_cooldown_until: u64,
     held_direction: Option<ControllerAction>,
     direction_repeat_at: u64,
-    held_scroll: Option<ControllerAction>,
-    scroll_repeat_at: u64,
+    /// The right stick's tilt at the last read (see stick_scroll).
+    scroll: f32,
     /// The counting combo held, and since when.
     count_chord: Option<(ControllerAction, u64)>,
     count_fired: bool,
@@ -146,6 +148,11 @@ pub struct ControllerMachine {
 impl ControllerMachine {
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// The right stick's tilt at the last read: -1 (up) to 1 (down).
+    pub fn scroll(&self) -> f32 {
+        self.scroll
     }
 
     pub fn update(
@@ -283,32 +290,33 @@ impl ControllerMachine {
             _ => {}
         }
 
-        let scroll = if right_stick_y > SCROLL_DEAD_ZONE {
-            Some(ControllerAction::ScrollUp)
-        } else if right_stick_y < -SCROLL_DEAD_ZONE {
-            Some(ControllerAction::ScrollDown)
-        } else {
-            None
-        };
-        match (self.held_scroll, scroll) {
-            (_, None) => {
-                self.held_scroll = None;
-                self.scroll_repeat_at = 0;
-            }
-            (held, Some(next)) if held != Some(next) => {
-                actions.push(next);
-                self.held_scroll = Some(next);
-                self.scroll_repeat_at = now_ms + SCROLL_REPEAT_MS;
-            }
-            (Some(next), Some(_)) if now_ms >= self.scroll_repeat_at => {
-                actions.push(next);
-                self.scroll_repeat_at = now_ms + SCROLL_REPEAT_MS;
-            }
-            _ => {}
+        // The window scrolls a little every frame by the tilt, so every read
+        // while the stick is tilted sends it, and letting go sends 0 once.
+        let scroll = stick_scroll(right_stick_y);
+        if scroll != 0.0 || self.scroll != 0.0 {
+            actions.push(ControllerAction::Scroll);
         }
+        self.scroll = scroll;
 
         self.previous_buttons = buttons;
         actions
+    }
+}
+
+/// The right stick as a scroll tilt: 0 inside the dead zone, then up to 1 at
+/// full tilt. The stick's Y axis points up; scrolling down is positive.
+fn stick_scroll(right_stick_y: i16) -> f32 {
+    let y = i32::from(right_stick_y);
+    let past = y.abs() - i32::from(SCROLL_DEAD_ZONE);
+    if past <= 0 {
+        return 0.0;
+    }
+    let range = i32::from(i16::MAX) - i32::from(SCROLL_DEAD_ZONE);
+    let tilt = (past as f32 / range as f32).min(1.0);
+    if y > 0 {
+        -tilt
+    } else {
+        tilt
     }
 }
 
@@ -431,7 +439,7 @@ async fn watch_controllers(
     let mut focus_grace_until = 0_u64;
     while current_generation.load(Ordering::SeqCst) == generation {
         let now_ms = started.elapsed().as_millis() as u64;
-        let mut selected: Option<(ControllerKind, Vec<ControllerAction>)> = None;
+        let mut selected: Option<(ControllerKind, Vec<ControllerAction>, f32)> = None;
         for slot in 0..4 {
             if now_ms < next_probe_at[slot] {
                 continue;
@@ -473,25 +481,27 @@ async fn watch_controllers(
             );
             actions.retain(|action| allowed(*action, navigation, counting));
             if selected.is_none() && !actions.is_empty() && owner.accepts(slot, now_ms) {
-                selected = Some((ControllerKind::Xbox, actions));
+                selected = Some((ControllerKind::Xbox, actions, machines[slot].scroll()));
             }
         }
-        for (source, kind, mut actions) in playstation_pads.poll(now_ms) {
+        for (source, kind, mut actions, scroll) in playstation_pads.poll(now_ms) {
             actions.retain(|action| allowed(*action, navigation, counting));
             if actions.is_empty() {
                 continue;
             }
             if selected.is_none() && owner.accepts(source, now_ms) {
-                selected = Some((kind, actions));
+                selected = Some((kind, actions, scroll));
             }
         }
-        let (kind, selected_actions) = selected.unwrap_or((ControllerKind::Xbox, Vec::new()));
+        let (kind, selected_actions, scroll) =
+            selected.unwrap_or((ControllerKind::Xbox, Vec::new(), 0.0));
         for action in selected_actions {
             if action == ControllerAction::Reveal {
                 focus_grace_until = now_ms + REVEAL_FOCUS_GRACE_MS;
             }
             let allow_focus_grace = now_ms <= focus_grace_until;
-            emit_action(&app, action, kind, now_ms, allow_focus_grace);
+            let scroll = (action == ControllerAction::Scroll).then_some(scroll);
+            emit_action(&app, action, kind, now_ms, allow_focus_grace, scroll);
             if action != ControllerAction::Reveal && allow_focus_grace {
                 focus_grace_until = 0;
             }
@@ -516,6 +526,7 @@ fn emit_action(
     kind: ControllerKind,
     at: u64,
     allow_focus_grace: bool,
+    scroll: Option<f32>,
 ) {
     // A count goes to the main window whether it is shown or not, and
     // never brings it to the front: the player is in a game.
@@ -552,7 +563,12 @@ fn emit_action(
     let _ = app.emit_to(
         "main",
         "controller-input",
-        ControllerEvent { action, at, kind },
+        ControllerEvent {
+            action,
+            at,
+            kind,
+            scroll,
+        },
     );
 }
 
@@ -841,22 +857,37 @@ mod tests {
     }
 
     #[test]
-    fn right_stick_scrolls_continuously_after_its_dead_zone() {
+    fn the_right_stick_sends_its_tilt_with_every_read_and_zero_once_when_let_go() {
         let mut machine = ControllerMachine::default();
+        // Inside the dead zone: nothing.
+        assert!(machine.update(0, (0, 0), -SCROLL_DEAD_ZONE, 0).is_empty());
+        assert_eq!(machine.scroll(), 0.0);
+        // Tilted down: every read sends the tilt, positive means down.
+        for now in [16, 32, 48] {
+            assert_eq!(
+                machine.update(0, (0, 0), -32_767, now),
+                vec![ControllerAction::Scroll]
+            );
+            assert_eq!(machine.scroll(), 1.0);
+        }
+        // Half way past the dead zone up: a smaller tilt, negative.
+        let half_up = SCROLL_DEAD_ZONE + (32_767 - SCROLL_DEAD_ZONE) / 2;
         assert_eq!(
-            machine.update(0, (0, 0), -20_000, 0),
-            vec![ControllerAction::ScrollDown]
+            machine.update(0, (0, 0), half_up, 64),
+            vec![ControllerAction::Scroll]
         );
-        assert!(machine.update(0, (0, 0), -20_000, 15).is_empty());
+        let tilt = machine.scroll();
+        assert!((tilt + 0.5).abs() < 0.01, "{tilt}");
+        // Let go: one read with 0, then quiet.
         assert_eq!(
-            machine.update(0, (0, 0), -20_000, 16),
-            vec![ControllerAction::ScrollDown]
+            machine.update(0, (0, 0), 0, 80),
+            vec![ControllerAction::Scroll]
         );
-        machine.update(0, (0, 0), 0, 32);
-        assert_eq!(
-            machine.update(0, (0, 0), 20_000, 48),
-            vec![ControllerAction::ScrollUp]
-        );
+        assert_eq!(machine.scroll(), 0.0);
+        assert!(machine.update(0, (0, 0), 0, 96).is_empty());
+        // The full negative range does not go past 1.
+        machine.update(0, (0, 0), i16::MIN, 112);
+        assert_eq!(machine.scroll(), 1.0);
     }
 
     #[test]
