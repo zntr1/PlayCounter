@@ -1191,3 +1191,116 @@ describe("emulator observations", () => {
     expect(useAppStore.getState().emulatorObservations).toEqual([]);
   });
 });
+
+describe("store writes that change nothing", () => {
+  const mapping = {
+    contentKey: "dolphin:game-id:GALE01",
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    contentKind: "title_id" as const,
+    contentValue: "GALE01",
+    display: "Super Smash Bros. Melee",
+    trust: "recognized" as const,
+    decision: "game" as const,
+    gameId: 1,
+    gameName: "Super Smash Bros. Melee",
+    confidence: "curated" as const,
+    decidedAt: "2026-12-06T14:00:00.000Z",
+    lastSeenAt: "2026-12-06T14:31:05.000Z",
+  };
+  const emulator = {
+    emulatorId: "dolphin",
+    label: "Dolphin",
+    firstSeenAt: "2026-12-06T14:00:00.000Z",
+    lastSeenAt: "2026-12-06T14:31:05.000Z",
+    hostExeNames: ["Dolphin.exe"],
+  };
+
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+  });
+
+  function writes(action: () => void) {
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    action();
+    unsubscribe();
+    return listener.mock.calls.length;
+  }
+
+  it("leaves an emulator game alone when a scan only sees it again within the same minute", () => {
+    const { setEmulatorMapping } = useAppStore.getState();
+    setEmulatorMapping(mapping);
+    expect(
+      writes(() =>
+        setEmulatorMapping({
+          ...mapping,
+          lastSeenAt: "2026-12-06T14:31:55.000Z",
+        }),
+      ),
+    ).toBe(0);
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey)
+        ?.lastSeenAt,
+    ).toBe(mapping.lastSeenAt);
+  });
+
+  it("notes when an emulator game was seen in a new minute, and any other change at once", () => {
+    const { setEmulatorMapping } = useAppStore.getState();
+    setEmulatorMapping(mapping);
+    setEmulatorMapping({ ...mapping, lastSeenAt: "2026-12-06T14:32:00.000Z" });
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey)
+        ?.lastSeenAt,
+    ).toBe("2026-12-06T14:32:00.000Z");
+    setEmulatorMapping({
+      ...mapping,
+      lastSeenAt: "2026-12-06T14:32:10.000Z",
+      decision: "ignored",
+    });
+    expect(
+      useAppStore.getState().emulatorMappings.get(mapping.contentKey),
+    ).toMatchObject({
+      decision: "ignored",
+      lastSeenAt: "2026-12-06T14:32:10.000Z",
+    });
+  });
+
+  it("leaves a known emulator alone when a scan only sees it again within the same minute", () => {
+    const { setKnownEmulator } = useAppStore.getState();
+    setKnownEmulator(emulator);
+    expect(
+      writes(() =>
+        setKnownEmulator({
+          ...emulator,
+          firstSeenAt: "2026-12-06T14:31:50.000Z",
+          lastSeenAt: "2026-12-06T14:31:50.000Z",
+        }),
+      ),
+    ).toBe(0);
+  });
+
+  it("notes a known emulator's new minute and a new program file", () => {
+    const { setKnownEmulator } = useAppStore.getState();
+    setKnownEmulator(emulator);
+    setKnownEmulator({ ...emulator, lastSeenAt: "2026-12-06T14:32:00.000Z" });
+    expect(useAppStore.getState().knownEmulators.get("dolphin")).toMatchObject({
+      lastSeenAt: "2026-12-06T14:32:00.000Z",
+      firstSeenAt: emulator.firstSeenAt,
+    });
+    setKnownEmulator({
+      ...emulator,
+      lastSeenAt: "2026-12-06T14:32:01.000Z",
+      hostExeNames: ["DolphinQt.exe"],
+    });
+    expect(
+      useAppStore.getState().knownEmulators.get("dolphin")?.hostExeNames,
+    ).toEqual(["Dolphin.exe", "DolphinQt.exe"]);
+  });
+
+  it("removing an ambiguous match that is not there changes nothing", () => {
+    expect(
+      writes(() => useAppStore.getState().removeAmbiguousMatch("game.exe")),
+    ).toBe(0);
+  });
+});

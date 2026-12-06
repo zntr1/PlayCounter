@@ -525,6 +525,67 @@ describe("PCSX2 tracking integration", () => {
     }
   });
 
+  it("keeps tracking a running emulator game while scans in the same minute leave its records alone", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-09-12T10:00:05Z"));
+      const setFiles = configure();
+      await scanProcessesNow();
+      const first = useAppStore.getState();
+      expect(first.activeSessions).toEqual([
+        expect.objectContaining({ gameId: 42 }),
+      ]);
+      const sessionId = first.activeSessions[0].id;
+      expect(first.emulatorMappings.get(firstKey)?.lastSeenAt).toBe(
+        "2026-09-12T10:00:05.000Z",
+      );
+
+      // The next scans in the same minute: still tracked, nothing replaced.
+      for (const second of ["10", "15", "55"]) {
+        vi.setSystemTime(new Date(`2026-09-12T10:00:${second}Z`));
+        await scanProcessesNow();
+        const state = useAppStore.getState();
+        expect(state.activeSessions.map((session) => session.id)).toEqual([
+          sessionId,
+        ]);
+        expect(state.emulatorMappings).toBe(first.emulatorMappings);
+        expect(state.knownEmulators).toBe(first.knownEmulators);
+      }
+
+      // A scan in the next minute moves "last seen" on.
+      vi.setSystemTime(new Date("2026-09-12T10:01:00Z"));
+      await scanProcessesNow();
+      const later = useAppStore.getState();
+      expect(later.activeSessions.map((session) => session.id)).toEqual([
+        sessionId,
+      ]);
+      expect(later.emulatorMappings.get(firstKey)?.lastSeenAt).toBe(
+        "2026-09-12T10:01:00.000Z",
+      );
+      expect(later.knownEmulators.get("pcsx2")?.lastSeenAt).toBe(
+        "2026-09-12T10:01:00.000Z",
+      );
+
+      // The game closes: its session ends with the whole time it ran.
+      vi.setSystemTime(new Date("2026-09-12T10:01:30Z"));
+      setFiles([]);
+      await scanProcessesNow();
+      await scanProcessesNow();
+      await scanProcessesNow();
+      expect(useAppStore.getState().activeSessions).toEqual([]);
+      const ended = useAppStore
+        .getState()
+        .recentSessions.find((session) => session.id === sessionId);
+      expect(ended).toMatchObject({
+        gameId: 42,
+        startedAt: "2026-09-12T10:00:05.000Z",
+      });
+      expect(ended?.durationSeconds).toBeGreaterThanOrEqual(55);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("tracks with path storage disabled and stops when PCSX2 is ignored", async () => {
     configure(false);
     await scanProcessesNow();

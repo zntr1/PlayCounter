@@ -1080,6 +1080,20 @@ function persistSoon() {
   });
 }
 
+/** The same record, seen again within the minute it was last seen in. Last
+ *  seen is shown no finer than to the minute. */
+function sameExceptSeenThisMinute<T extends { lastSeenAt: string }>(
+  before: T,
+  after: T,
+) {
+  const minute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
+  return (
+    minute(before.lastSeenAt) === minute(after.lastSeenAt) &&
+    JSON.stringify({ ...after, lastSeenAt: before.lastSeenAt }) ===
+      JSON.stringify(before)
+  );
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   gameJournals: {},
   personalShelves: [],
@@ -1383,12 +1397,16 @@ export const useAppStore = create<AppState>((set, get) => ({
           : [...state.ambiguousMatches, match],
       };
     }),
+  // Every scan asks this for each running game; usually nothing is there.
   removeAmbiguousMatch: (exeName) =>
-    set((state) => ({
-      ambiguousMatches: state.ambiguousMatches.filter(
+    set((state) => {
+      const ambiguousMatches = state.ambiguousMatches.filter(
         (match) => match.exeName.toLowerCase() !== exeName.toLowerCase(),
-      ),
-    })),
+      );
+      return ambiguousMatches.length === state.ambiguousMatches.length
+        ? state
+        : { ambiguousMatches };
+    }),
   // Every process scan rebuilds the observations. One that did not change
   // stays the same object, and an unchanged list leaves the store alone, so
   // the shell does not render again every five seconds.
@@ -1436,6 +1454,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     })),
   setEmulatorMapping: (mapping) =>
     set((state) => {
+      // Every scan sees a running emulator game again. Within the same
+      // minute that changes nothing anyone shows, so the library and the
+      // shell are not rendered again every five seconds.
+      const existing = state.emulatorMappings.get(mapping.contentKey);
+      if (existing && sameExceptSeenThisMinute(existing, mapping)) return state;
       const emulatorMappings = new Map(state.emulatorMappings);
       emulatorMappings.set(mapping.contentKey, mapping);
       return { emulatorMappings };
@@ -1448,9 +1471,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }),
   setKnownEmulator: (emulator) =>
     set((state) => {
-      const knownEmulators = new Map(state.knownEmulators);
-      const existing = knownEmulators.get(emulator.emulatorId);
-      knownEmulators.set(emulator.emulatorId, {
+      const existing = state.knownEmulators.get(emulator.emulatorId);
+      const next = {
         ...emulator,
         firstSeenAt: existing?.firstSeenAt ?? emulator.firstSeenAt,
         hostExeNames: [
@@ -1459,7 +1481,11 @@ export const useAppStore = create<AppState>((set, get) => ({
             ...emulator.hostExeNames,
           ]),
         ],
-      });
+      };
+      // Every scan sees an open emulator again (see setEmulatorMapping).
+      if (existing && sameExceptSeenThisMinute(existing, next)) return state;
+      const knownEmulators = new Map(state.knownEmulators);
+      knownEmulators.set(emulator.emulatorId, next);
       return { knownEmulators };
     }),
   addSession: (session) =>
