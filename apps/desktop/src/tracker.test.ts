@@ -2162,6 +2162,13 @@ describe("game launching", () => {
         "xenia:title_id:4d5307e6",
       ],
       [
+        "shadps4",
+        "shadPS4.exe",
+        "zar",
+        "shadPS4 v0.12.5 | CUSA00900 - Bloodborne™ <01.09>",
+        "shadps4:title_id:cusa00900",
+      ],
+      [
         "mgba",
         "mGBA.exe",
         "gba",

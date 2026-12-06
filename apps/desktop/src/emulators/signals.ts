@@ -26,6 +26,7 @@ export const GENERIC_IDENTITY_DENYLIST = new Set([
   "melonds",
   "xenia",
   "xenia_canary",
+  "shadps4",
   "bluestacks",
   "hd-player",
   "eboot",
