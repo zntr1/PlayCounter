@@ -79,6 +79,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1710,6 +1711,23 @@ export function MyGamesView({
     visibleGames.length,
   );
   const renderedGames = visibleGames.slice(0, renderWindow.limit);
+  // Another search, source, shelf, filter or sort starts the list over. When
+  // the start of the list is scrolled out of view, the page goes back to the
+  // top: otherwise the first results sit above an empty, scrolled-down page.
+  const resultsTopRef = useRef<HTMLDivElement>(null);
+  const resultsKey = `${activeLibraryTab}\u0000${query}\u0000${sortKey}\u0000${shelfSelection}\u0000${JSON.stringify(libraryFilters)}`;
+  const lastResultsKey = useRef(resultsKey);
+  useLayoutEffect(() => {
+    if (lastResultsKey.current === resultsKey) return;
+    lastResultsKey.current = resultsKey;
+    const marker = resultsTopRef.current;
+    const content = marker?.closest<HTMLElement>("[data-controller-content]");
+    if (!marker || !content) return;
+    if (
+      marker.getBoundingClientRect().top < content.getBoundingClientRect().top
+    )
+      content.scrollTop = 0;
+  }, [resultsKey]);
 
   const demoNotice = useCallback(
     () =>
@@ -2404,6 +2422,7 @@ export function MyGamesView({
             </div>
 
             <div
+              ref={resultsTopRef}
               id="library-tabpanel"
               role={layout.showTabs ? "tabpanel" : undefined}
               aria-labelledby={
