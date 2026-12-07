@@ -38,7 +38,9 @@ export function GlobalSearch() {
   const activeView = useAppStore((state) => state.activeView);
   const onLibrary = activeView === "games";
   const onHistory = activeView === "history";
-  const pageOwnsCtrlF = activeView === "discovered";
+  // These pages have their own search field, which Ctrl+F finds instead.
+  const pageOwnsCtrlF =
+    activeView === "discovered" || activeView === "settings";
   const query = useAppStore((state) =>
     onHistory ? state.historyQuery : state.libraryQuery,
   );
@@ -47,7 +49,7 @@ export function GlobalSearch() {
   const setQuery = onHistory ? setHistoryQuery : setLibraryQuery;
   const setActiveView = useAppStore((state) => state.setActiveView);
   const searchWholeLibrary = useAppStore((state) => state.searchWholeLibrary);
-  const pageOwnsEscape = onLibrary || onHistory || pageOwnsCtrlF;
+  const pageOwnsEscape = onLibrary || onHistory || activeView === "discovered";
   const clearQuery = useCallback(() => setQuery(""), [setQuery]);
   const gameKey = useAppStore((state) =>
     onHistory ? state.historyGameKey : null,
@@ -70,11 +72,12 @@ export function GlobalSearch() {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (
+        event.defaultPrevented ||
         !(event.ctrlKey || event.metaKey) ||
         event.altKey ||
         event.shiftKey ||
         event.key.toLowerCase() !== "f" ||
-        useAppStore.getState().activeView === "discovered"
+        ["discovered", "settings"].includes(useAppStore.getState().activeView)
       ) {
         return;
       }

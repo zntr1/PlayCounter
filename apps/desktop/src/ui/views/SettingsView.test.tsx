@@ -234,6 +234,32 @@ describe("search over every setting", () => {
     expect(menuItem("Appearance").textContent).toBe("Appearance");
   });
 
+  it("Ctrl+F finds the settings search", async () => {
+    await renderSettings();
+    await press(document.body, { key: "f", code: "KeyF", ctrlKey: true });
+    expect(document.activeElement).toBe(
+      menu().querySelector('input[type="search"]'),
+    );
+  });
+
+  it("Ctrl+F while a hotkey records is the hotkey, not a search", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Quick add game hotkey");
+    await click(key);
+    key.focus();
+    await press(key, {
+      key: "f",
+      code: "KeyF",
+      ctrlKey: true,
+      cancelable: true,
+    });
+    expect(document.activeElement).toBe(key);
+    expect(mocks.saveHotkey).toHaveBeenCalledWith(
+      "quickAddHotkey",
+      "Control+KeyF",
+    );
+  });
+
   it("lets you change a setting right in the results", async () => {
     await renderSettings();
     await search("game start");

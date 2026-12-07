@@ -234,7 +234,13 @@ export const Pill = forwardRef<HTMLButtonElement, PillProps>(function Pill(
     <button
       ref={ref}
       type="button"
-      aria-pressed={ariaPressed ?? selected}
+      // A tab says it is open with aria-selected, a menu button opens a menu:
+      // neither is a toggle.
+      aria-pressed={
+        rest.role === "tab" || rest["aria-haspopup"]
+          ? undefined
+          : (ariaPressed ?? selected)
+      }
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50",
         selected

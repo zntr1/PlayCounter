@@ -388,6 +388,7 @@ export function DiscoveredView() {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (
+        event.defaultPrevented ||
         !(event.ctrlKey || event.metaKey) ||
         event.altKey ||
         event.shiftKey ||
@@ -1413,6 +1414,9 @@ export function TriageWizardCard({
           </form>
         ) : null}
 
+        {isGenericExeName(executable.exeName) ? (
+          <p className="mb-3 text-sm text-text-muted">{genericSearchTitle()}</p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Button
             data-tour="discovered-add-share"
@@ -1422,11 +1426,7 @@ export function TriageWizardCard({
               isOffline || isPending || isRetrying || isCustomGameEntryOpen
             }
             title={
-              isOffline
-                ? t("Database search unavailable offline")
-                : isGenericExeName(executable.exeName)
-                  ? genericSearchTitle()
-                  : undefined
+              isOffline ? t("Database search unavailable offline") : undefined
             }
             onClick={onSuggest}
             className="h-12 w-full text-sm font-semibold shadow-sm"
@@ -1909,6 +1909,12 @@ function DiscoveredExecutableRow({
               {t("Found in {{foundIn}}", { foundIn: executable.foundIn })}
             </div>
           ) : null}
+          {executable.status === "unmatched" &&
+          isGenericExeName(executable.exeName) ? (
+            <div className="mt-1 text-xs text-text-muted">
+              {genericSearchTitle()}
+            </div>
+          ) : null}
           {trackedSecondsFor(executable.cacheEntry) >= 60 ? (
             <div className="mt-1 text-xs text-text-faint">
               <Trans
@@ -1954,9 +1960,7 @@ function DiscoveredExecutableRow({
                 title={
                   isOffline
                     ? t("Database search requires a connection")
-                    : isGenericExeName(executable.exeName)
-                      ? genericSearchTitle()
-                      : undefined
+                    : undefined
                 }
                 onClick={onSuggest}
                 className="py-1.5 text-xs font-semibold"

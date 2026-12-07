@@ -88,6 +88,34 @@ it.each(Object.entries(escapeOwner))(
   },
 );
 
+// Discovered and Settings have their own search field, which takes Ctrl+F.
+it.each([
+  ["games", true],
+  ["discovered", false],
+  ["settings", false],
+] as const)(
+  "Ctrl+F on %s finds the title bar's field: %s",
+  async (view, own) => {
+    useAppStore.setState({ activeView: view });
+    await act(() => root.render(<GlobalSearch />));
+    const input = container.querySelector<HTMLInputElement>(
+      '[role="search"] input',
+    )!;
+    await act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "f",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(document.activeElement === input).toBe(own);
+    expect(container.querySelector("kbd") !== null).toBe(own);
+  },
+);
+
 // docs/history-ranges-plan.md 33–36: a game filter is a chip in the box.
 describe("game filter chip on My History", () => {
   const input = () =>
