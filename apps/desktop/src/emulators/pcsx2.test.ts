@@ -172,7 +172,7 @@ describe("PCSX2 detection", () => {
     );
   });
 
-  it("ignores PCSX2 renderer caches beside the live game disc", () => {
+  it("ignores PCSX2 renderer caches and GPU driver shader caches beside the live game disc", () => {
     expect(
       read({
         openFiles: [
@@ -190,7 +190,30 @@ describe("PCSX2 detection", () => {
     });
     expect(
       read({
-        openFiles: ["d3d12_pipelines_sm51.bin", "d3d12_shaders_sm51.bin"],
+        openFiles: [
+          String.raw`C:\PCSX2\cache\vulkan_shaders.bin`,
+          String.raw`C:\Users\River\AppData\Local\NVIDIA\GLCache\be6a607e7a9c8f8f9917daf3807f0576\81bf38a1.bin`,
+          String.raw`C:\Users\River\AppData\Local\AMD\VkCache\deadbeef.bin`,
+          String.raw`C:\Users\River\AppData\LocalLow\Intel\ShaderCache\12345.bin`,
+          String.raw`C:\Users\River\AppData\Local\D3DSCache\abcdef.bin`,
+          String.raw`C:\Emulation\roms\ps2\Onimusha 3 - Demon Siege (USA).iso`,
+        ],
+        windowTitle: "Onimusha 3 - Demon Siege",
+      }),
+    ).toMatchObject({
+      state: "content",
+      content: {
+        value: "onimusha 3 - demon siege (usa).iso",
+        detectionSource: "open_file_handle",
+      },
+    });
+    expect(
+      read({
+        openFiles: [
+          "d3d12_pipelines_sm51.bin",
+          "d3d12_shaders_sm51.bin",
+          String.raw`C:\Users\River\AppData\Local\NVIDIA\GLCache\abc\def.bin`,
+        ],
       }).state,
     ).toBe("unidentified");
   });
