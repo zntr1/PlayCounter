@@ -599,3 +599,64 @@ it("labels Stop for a running game with the key that presses it, like Play, not 
   expect(button.querySelector("kbd")?.textContent).toBe("Enter");
   expect(button.querySelector(".console-stop-icon")).toBeNull();
 });
+
+it("takes the focus when it opens, so the keys don't stay on the app behind it", () => {
+  expect(
+    container.querySelector(".console-mode")!.contains(document.activeElement),
+  ).toBe(true);
+});
+
+it("leaves Enter and Space to a button the keyboard is on: Enter on Leave doesn't stop the running game", async () => {
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  const leave = container.querySelector<HTMLButtonElement>(".console-leave")!;
+  leave.focus();
+  for (const name of ["Enter", " "]) {
+    const event = new KeyboardEvent("keydown", {
+      key: name,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      leave.dispatchEvent(event);
+    });
+    // Not taken: the button's own click runs.
+    expect(event.defaultPrevented).toBe(false);
+  }
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("gives the focus back to what had it when console mode closes", async () => {
+  await act(() => root.unmount());
+  const opener = document.createElement("button");
+  document.body.append(opener);
+  opener.focus();
+  // Frames run when the test says so, after the DOM changed, as in a browser.
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    frames.push(callback),
+  );
+  root = createRoot(container);
+  await act(async () => root.render(<ConsoleMode />));
+  expect(document.activeElement).not.toBe(opener);
+
+  await act(() => root.unmount());
+  for (const frame of frames.splice(0)) frame(0);
+  expect(document.activeElement).toBe(opener);
+  // For afterEach.
+  root = createRoot(container);
+});

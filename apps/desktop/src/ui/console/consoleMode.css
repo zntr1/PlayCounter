@@ -16,6 +16,8 @@
   color: rgb(var(--color-text));
   font-size: clamp(11px, 1.48vh, 30px);
   user-select: none;
+  /* It holds the focus when it opens; no ring around the whole screen. */
+  outline: none;
 }
 
 /* Background art ───────────────────────────── */

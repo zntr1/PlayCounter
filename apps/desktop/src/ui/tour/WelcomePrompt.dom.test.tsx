@@ -110,3 +110,36 @@ it("saves both choices and starts the quick tour from Take the tour", async () =
   // Seen: the welcome does not come back.
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
+
+it("is a labelled dialog that takes the focus and keeps Tab inside", async () => {
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+    configurable: true,
+    get: () => document.body,
+  });
+  try {
+    await openWelcome();
+    const dialog = document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-modal="true"]',
+    )!;
+    const title = document.getElementById(
+      dialog.getAttribute("aria-labelledby") ?? "",
+    );
+    expect(title?.textContent).toBe("Welcome to PlayCounter");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    button("Maybe later").focus();
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      button("Maybe later").dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(button("Maybe later"));
+  } finally {
+    delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+  }
+});

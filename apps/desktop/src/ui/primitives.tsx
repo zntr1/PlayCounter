@@ -313,8 +313,9 @@ export function useDialogFocus(containerRef: RefObject<HTMLElement | null>) {
     if (!container) return;
     const active = document.activeElement as HTMLElement | null;
     if (!container.contains(active)) returnTo.current = active;
+    // iframe: a video player in a dialog is one stop of Tab too.
     const focusableSelector =
-      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])';
     const preferred = container.querySelector<HTMLElement>("[data-autofocus]");
     (preferred ?? container).focus();
 

@@ -1,4 +1,5 @@
 import { CheckCheck, Trash2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import {
   displayNotificationTitle,
   notificationsForDisplay,
@@ -14,12 +15,19 @@ const t = getT("shell");
 const dialogsT = getT("dialogs");
 
 export function NotificationsPanel({
+  id,
   onClose,
   demo = false,
 }: {
+  id?: string;
   onClose: () => void;
   demo?: boolean;
 }) {
+  const panelRef = useRef<HTMLElement>(null);
+  // The keyboard goes in; the guide's sample panel leaves it on the guide.
+  useEffect(() => {
+    if (!demo) panelRef.current?.focus({ preventScroll: true });
+  }, [demo]);
   const notifications = useAppStore((state) => state.notifications);
   const storedCounts = useAppStore((state) => state.contributionCounts);
   const emulatorCounts = useAppStore(
@@ -57,12 +65,22 @@ export function NotificationsPanel({
 
   return (
     <Panel
+      ref={panelRef}
+      id={id}
+      role="dialog"
+      aria-labelledby={id ? `${id}-title` : undefined}
+      tabIndex={-1}
       dataTour={demo ? "demo-feedback-panel" : undefined}
-      className="absolute right-0 top-10 z-40 flex max-h-[min(620px,calc(100vh-90px))] w-[390px] flex-col overflow-hidden rounded-xl"
+      className="absolute right-0 top-10 z-40 flex max-h-[min(620px,calc(100vh-90px))] w-[390px] flex-col overflow-hidden rounded-xl outline-none"
     >
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
-          <h2 className="font-semibold text-text">{t("Notifications")}</h2>
+          <h2
+            id={id ? `${id}-title` : undefined}
+            className="font-semibold text-text"
+          >
+            {t("Notifications")}
+          </h2>
           <p className="text-xs text-text-muted">
             {demo
               ? t("Sample reply · practice only")

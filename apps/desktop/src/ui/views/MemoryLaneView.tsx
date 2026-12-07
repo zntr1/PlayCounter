@@ -55,7 +55,7 @@ import {
 } from "../../screenshots";
 import { useAppStore } from "../../store";
 import { useFocusModeWhileMounted } from "../focusMode";
-import { Button, Modal } from "../primitives";
+import { Button, Modal, useDialogFocus } from "../primitives";
 
 const t = getT("memoryLane");
 
@@ -1177,6 +1177,8 @@ function Trailer({
 }) {
   const videos = game.videos ?? [];
   const video = videos[index] ?? videos[0];
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -1189,9 +1191,12 @@ function Trailer({
   }, [onClose]);
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
+      aria-modal="true"
       aria-label={t("Trailer of {{game}}", { game: game.name })}
-      className="fixed inset-0 z-[60] grid place-items-center bg-black/90 p-10 backdrop-blur-sm"
+      tabIndex={-1}
+      className="fixed inset-0 z-[60] grid place-items-center bg-black/90 p-10 outline-none backdrop-blur-sm"
     >
       {videos.length > 1 ? (
         <div className="absolute left-1/2 top-4 flex -translate-x-1/2 gap-1.5">
@@ -1234,7 +1239,7 @@ function Trailer({
         >
           {t("Open on YouTube")}
         </Button>
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" data-autofocus onClick={onClose}>
           {t("Close")} <Kbd>{t("Esc")}</Kbd>
         </Button>
       </div>

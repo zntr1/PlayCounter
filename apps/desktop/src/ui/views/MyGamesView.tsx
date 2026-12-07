@@ -2163,7 +2163,7 @@ export function MyGamesView({
                       icon={Settings2}
                       aria-label={t("Customize library view")}
                       title={t("Customize")}
-                      aria-haspopup="true"
+                      aria-haspopup="dialog"
                       aria-expanded={customizeMenu.open}
                       aria-controls="library-customize"
                       data-controller-item="library-customize"
@@ -2183,11 +2183,11 @@ export function MyGamesView({
                 }}
                 onClose={customizeMenu.close}
                 anchorRef={customizeMenu.anchorRef}
+                role="dialog"
+                ariaLabel={t("Customize library view")}
               >
                 <div
                   id="library-customize"
-                  role="group"
-                  aria-label={t("Customize library view")}
                   className="w-[400px] max-w-[calc(100vw-2rem)]"
                 >
                   <header className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-3.5">

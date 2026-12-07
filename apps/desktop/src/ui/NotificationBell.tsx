@@ -1,5 +1,5 @@
 import { Bell } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAppStore } from "../store";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { IconButton } from "./primitives";
@@ -20,6 +20,9 @@ export function NotificationBell() {
   const demo = feedbackStep !== null;
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const shown = demo ? feedbackStep !== "send" : open;
   const unread = useAppStore(
     (state) =>
       state.notifications.filter((notification) => !notification.readAt).length,
@@ -51,9 +54,13 @@ export function NotificationBell() {
   return (
     <div data-tour="notifications-bell" ref={containerRef} className="relative">
       <IconButton
+        ref={bellRef}
         aria-label={t("Open notifications")}
         title={t("Notifications")}
         icon={Bell}
+        aria-haspopup="dialog"
+        aria-expanded={shown}
+        aria-controls={shown ? panelId : undefined}
         onClick={toggle}
       />
       {unread > 0 ? (
@@ -61,11 +68,16 @@ export function NotificationBell() {
           {unread > 99 ? "99+" : unread}
         </span>
       ) : null}
-      {(demo ? feedbackStep !== "send" : open) ? (
+      {shown ? (
         <NotificationsPanel
+          id={panelId}
           demo={demo}
+          // Esc and X: the keyboard goes back to the bell. A click outside
+          // leaves the focus where it went.
           onClose={() => {
-            if (!demo) setOpen(false);
+            if (demo) return;
+            setOpen(false);
+            bellRef.current?.focus({ preventScroll: true });
           }}
         />
       ) : null}

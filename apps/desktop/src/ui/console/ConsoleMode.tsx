@@ -340,6 +340,15 @@ export function ConsoleMode() {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
       const action = keys[event.key];
       if (!action) return;
+      // A button the keyboard went to (Tab) clicks itself: Enter on Leave
+      // leaves, it doesn't start the game. After a mouse click the button
+      // shows no focus, and Enter plays again.
+      if (
+        action === "confirm" &&
+        event.target instanceof HTMLButtonElement &&
+        event.target.matches(":focus-visible")
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       handle(action);
@@ -414,8 +423,32 @@ export function ConsoleMode() {
 
   const canLaunch = currentPlatform() === "windows" && launchingEnabled;
 
+  // The app behind turns inert; the focus comes here, not to nowhere, and
+  // goes back to what had it (the title bar button) when console mode closes.
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Layout effect: read the focus before the browser drops it from the
+  // now inert title bar.
+  useLayoutEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    rootRef.current?.focus({ preventScroll: true });
+    return () => {
+      // After the frame: the app behind is not inert any more.
+      requestAnimationFrame(() => {
+        if (
+          document.activeElement === document.body &&
+          previous?.isConnected &&
+          previous !== document.body
+        )
+          previous.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+
   return (
     <div
+      ref={rootRef}
+      tabIndex={-1}
+      role="region"
       className="console-mode"
       aria-label={t("Console mode")}
       onWheel={onWheel}

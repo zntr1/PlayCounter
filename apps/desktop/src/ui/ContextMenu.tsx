@@ -69,7 +69,14 @@ type MenuProps = {
   ariaLabel?: string;
   /** Px; rows past it scroll. Keeps a long list below its trigger. */
   maxHeight?: number;
+  /** "dialog" for a panel of settings (switches, sliders) instead of
+   *  actions: the focus goes to its first control and Tab walks its
+   *  controls instead of closing it. */
+  role?: "menu" | "dialog";
 };
+
+const FOCUSABLE =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 const MenuTree = createContext<{
   id: string;
@@ -163,10 +170,16 @@ function MenuPanel({
   maxHeight,
   labelledBy,
   panelId,
+  role = "menu",
 }: Partial<
   Pick<
     MenuProps,
-    "position" | "focusFirstItem" | "className" | "ariaLabel" | "maxHeight"
+    | "position"
+    | "focusFirstItem"
+    | "className"
+    | "ariaLabel"
+    | "maxHeight"
+    | "role"
   >
 > & {
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -246,6 +259,14 @@ function MenuPanel({
   }, [position.x, position.y, triggerRef]);
 
   useLayoutEffect(() => {
+    if (role === "dialog") {
+      const panel = panelRef.current;
+      const first = [
+        ...(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
+      ].find((element) => element.offsetParent !== null);
+      (first ?? panel)?.focus({ preventScroll: true });
+      return;
+    }
     if (focusFirstItem) {
       const panel = panelRef.current;
       (
@@ -254,7 +275,7 @@ function MenuPanel({
         ) ?? panel
       )?.focus({ preventScroll: true });
     }
-  }, [focusFirstItem]);
+  }, [focusFirstItem, role]);
 
   return createPortal(
     <MenuLevel.Provider
@@ -263,7 +284,7 @@ function MenuPanel({
       <div
         ref={panelRef}
         id={panelId}
-        role="menu"
+        role={role}
         aria-label={ariaLabel}
         aria-labelledby={labelledBy}
         tabIndex={-1}
@@ -287,10 +308,35 @@ function MenuPanel({
         onKeyDown={(event) => {
           // React portal events bubble through parents; only the owning level handles them.
           if (
-            (event.target as Element).closest('[role="menu"]') !==
+            (event.target as Element).closest("[data-context-menu-tree]") !==
             event.currentTarget
           )
             return;
+          if (role === "dialog" && event.key === "Tab") {
+            // Round inside the panel, like a dialog.
+            const controls = [
+              ...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE),
+            ].filter((element) => element.offsetParent !== null);
+            const first = controls[0];
+            const last = controls.at(-1);
+            const active = document.activeElement;
+            if (!first || !last) {
+              event.preventDefault();
+            } else if (
+              event.shiftKey &&
+              (active === first || active === event.currentTarget)
+            ) {
+              event.preventDefault();
+              last.focus({ preventScroll: true });
+            } else if (
+              !event.shiftKey &&
+              (active === last || active === event.currentTarget)
+            ) {
+              event.preventDefault();
+              first.focus({ preventScroll: true });
+            }
+            return;
+          }
           if (
             (event.target as Element).closest(
               "input,textarea,select,[contenteditable=true]",

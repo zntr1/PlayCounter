@@ -88,7 +88,7 @@ export const LibraryCustomizeButton = forwardRef<
       icon={Settings2}
       aria-label={t("Customize library view")}
       title={t("Customize")}
-      aria-haspopup="true"
+      aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={panelId}
       data-controller-item="library-customize"
@@ -112,8 +112,6 @@ export function LibraryCustomizePanel({
     <div
       id={id}
       data-tour={dataTour}
-      role="group"
-      aria-label={t("Customize library view")}
       className="w-[400px] max-w-[calc(100vw-2rem)]"
     >
       <header className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-3.5">

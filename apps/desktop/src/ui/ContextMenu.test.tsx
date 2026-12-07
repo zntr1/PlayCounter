@@ -216,3 +216,66 @@ it("flips flyouts left near the right edge and keeps both panels inside the view
   expect(child.style.left).toBe("392px");
   expect(child.style.top).toBe("112px");
 });
+
+function tab(shiftKey = false) {
+  const event = new KeyboardEvent("keydown", {
+    key: "Tab",
+    shiftKey,
+    bubbles: true,
+    cancelable: true,
+  });
+  act(() => {
+    document.activeElement!.dispatchEvent(event);
+  });
+  return event;
+}
+
+it("a form popover is a dialog the keyboard works in: the focus starts on its first control, Tab stays inside and wraps, Escape closes it", async () => {
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+    configurable: true,
+    get: () => document.body,
+  });
+  function Customize() {
+    const [open, setOpen] = useState(true);
+    return (
+      <ContextMenu
+        open={open}
+        position={{ x: 40, y: 40 }}
+        role="dialog"
+        ariaLabel="Customize"
+        onClose={() => {
+          closed();
+          setOpen(false);
+        }}
+      >
+        <label>
+          <input type="checkbox" /> Show badges
+        </label>
+        <input type="range" aria-label="Columns" />
+        <button type="button">Reset</button>
+      </ContextMenu>
+    );
+  }
+  try {
+    await act(async () => root.render(<Customize />));
+    const panel = document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-label="Customize"]',
+    )!;
+    expect(panel).not.toBeNull();
+    expect(menus()).toHaveLength(0);
+    const checkbox = panel.querySelector<HTMLInputElement>("input")!;
+    const reset = panel.querySelector<HTMLButtonElement>("button")!;
+    expect(document.activeElement).toBe(checkbox);
+
+    expect(tab(true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(reset);
+    expect(tab().defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(checkbox);
+    expect(closed).not.toHaveBeenCalled();
+
+    await key("Escape");
+    expect(closed).toHaveBeenCalledTimes(1);
+  } finally {
+    delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
+  }
+});

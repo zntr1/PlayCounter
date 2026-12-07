@@ -176,6 +176,8 @@ export function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
         type="button"
         onClick={menu.toggle}
         aria-label={t("All badges")}
+        aria-haspopup="dialog"
+        aria-expanded={menu.open}
         className="rounded-full border border-border bg-bg/50 px-2.5 py-0.5 text-xs font-semibold text-text-muted hover:text-text"
       >
         +{badges.length}
@@ -186,6 +188,7 @@ export function MoreBadges({ badges }: { badges: ProfileBadge[] }) {
         onClose={menu.close}
         anchorRef={menu.anchorRef}
         ariaLabel={t("All badges")}
+        role="dialog"
       >
         <div className="grid gap-1.5 p-2">
           {badges.map((badge) => (
