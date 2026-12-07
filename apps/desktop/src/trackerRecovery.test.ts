@@ -32,7 +32,13 @@ vi.mock("./achievements/backgroundRefresh", () => ({
   disposePostGameAchievementRefresh: vi.fn(),
 }));
 
-import { useAppStore, type ActiveSession, type ProcessSnapshot } from "./store";
+import {
+  useAppStore,
+  useProcessScan,
+  useToolUsage,
+  type ActiveSession,
+  type ProcessSnapshot,
+} from "./store";
 import {
   emitOverlayEvent,
   showCurrentSessionOverlay,
@@ -355,7 +361,7 @@ describe("session recovery through startup and process scans", () => {
       if (reversed) processes.reverse();
       await restart("2026-09-06T12:00:00.000Z");
       await scanProcessesNow();
-      expect(useAppStore.getState().processes).toHaveLength(2);
+      expect(useProcessScan.getState().processes).toHaveLength(2);
       expect(useAppStore.getState().activeSessions).toMatchObject([
         { id: original.id },
       ]);
@@ -1307,7 +1313,7 @@ describe("the PC sleeps", () => {
       name: "Game Tool",
       share: false,
     });
-    const usage = useAppStore.getState().toolUsage["game.exe"];
+    const usage = useToolUsage.getState().toolUsage["game.exe"];
     const total = Object.values(usage?.days ?? {}).reduce(
       (sum, seconds) => sum + seconds,
       0,

@@ -40,7 +40,7 @@ import {
   readWatchFolders,
   writeWatchFolders,
 } from "./library/watchFolderState";
-import { useAppStore, type ProcessSnapshot } from "./store";
+import { useAppStore, useToolUsage, type ProcessSnapshot } from "./store";
 import type { EmulatorMapping } from "./emulators/types";
 import {
   initializeTracker,
@@ -362,7 +362,7 @@ describe("at app start", () => {
       name: "software's last seen file",
       oldPath: String.raw`D:\Apps\Discord\Discord.exe`,
       seed: () =>
-        useAppStore.setState({
+        useToolUsage.setState({
           toolUsage: {
             "discord.exe": {
               exePath: String.raw`D:\Apps\Discord\Discord.exe`,
@@ -370,7 +370,7 @@ describe("at app start", () => {
             },
           },
         }),
-      stored: () => useAppStore.getState().toolUsage["discord.exe"]?.exePath,
+      stored: () => useToolUsage.getState().toolUsage["discord.exe"]?.exePath,
     },
   ];
 

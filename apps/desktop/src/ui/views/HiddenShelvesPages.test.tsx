@@ -7,7 +7,7 @@ import { getSessionGameKey } from "../../historyStats";
 import type { LibraryImportEntry } from "../../library/types";
 import type { AwardedMilestone } from "../../milestones";
 import type { ShelfHidePlace } from "../../personalLibrary";
-import { useAppStore, type ActiveSession } from "../../store";
+import { useAppStore, useProcessScan, type ActiveSession } from "../../store";
 import { AchievementsView } from "./AchievementsView";
 import { HistoryView } from "./HistoryView";
 import { NowEmulatingView } from "./NowEmulatingView";
@@ -304,9 +304,13 @@ it("shows Now Playing's empty panel while only a hidden game runs", async () => 
 it("leaves a hidden game off Now Emulating and only says the emulator runs", async () => {
   useAppStore.setState({
     activeSessions: [active(1, lethal, true)],
+  });
+  useProcessScan.setState({
     processes: [
       { exeName: "Dolphin.exe", exePath: null, emulatorId: "dolphin" },
     ],
+    lastProcessScanAt: null,
+    lastProcessScanError: null,
   });
   await act(() => root.render(<NowEmulatingView />));
   expect(container.textContent).toContain("Lethal Company");

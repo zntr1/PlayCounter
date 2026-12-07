@@ -11,6 +11,7 @@ import {
   selectLibraryExeCache,
   useAppStore,
   useIsOffline,
+  useProcessScan,
   type ActiveSession,
   type ExeCacheEntry,
 } from "../../store";
@@ -410,7 +411,7 @@ export function NowPlayingView() {
             setReportTarget(null);
             void ignoreAppAsSoftware(
               reportTarget.exeName,
-              useAppStore
+              useProcessScan
                 .getState()
                 .processes.find(
                   (process) =>
@@ -427,7 +428,7 @@ export function NowPlayingView() {
           exeName={softwareTarget.exeName}
           suggestedName={exeProductName(
             peekExeDetails(
-              useAppStore
+              useProcessScan
                 .getState()
                 .processes.find(
                   (process) =>

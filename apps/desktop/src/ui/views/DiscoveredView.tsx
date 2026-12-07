@@ -22,6 +22,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Trans } from "react-i18next";
 import { createPortal } from "react-dom";
@@ -44,6 +45,7 @@ import { sentForReviewDetail } from "../sharedFileReview";
 import {
   useAppStore,
   useIsOffline,
+  useProcessScan,
   type AppState,
   type ExeCacheEntry,
   type ProcessSnapshot,
@@ -245,8 +247,28 @@ const statusToTone: Record<DiscoveryStatus, DiscoveryGroup["tone"]> = {
   ignored: "systemIgnored",
 };
 
+function subscribeNeedsReview(listener: () => void) {
+  const unsubApp = useAppStore.subscribe(listener);
+  const unsubScan = useProcessScan.subscribe(listener);
+  return () => {
+    unsubApp();
+    unsubScan();
+  };
+}
+
+function getNeedsReviewCount() {
+  return selectNeedsReviewCount(
+    useAppStore.getState(),
+    useProcessScan.getState().processes,
+  );
+}
+
 export function useNeedsReviewCount() {
-  return useAppStore(selectNeedsReviewCount);
+  return useSyncExternalStore(
+    subscribeNeedsReview,
+    getNeedsReviewCount,
+    getNeedsReviewCount,
+  );
 }
 
 // App shows this count in the sidebar. Subscribing to the process list there
@@ -255,10 +277,13 @@ export function useNeedsReviewCount() {
 let reviewInput: DiscoveryReviewInput | undefined;
 let reviewCount = 0;
 
-function selectNeedsReviewCount(state: AppState) {
+function selectNeedsReviewCount(
+  state: AppState,
+  processes: ProcessSnapshot[],
+) {
   if (
     !reviewInput ||
-    reviewInput.processes !== state.processes ||
+    reviewInput.processes !== processes ||
     reviewInput.exeCache !== state.exeCache ||
     reviewInput.ignoredProcesses !== state.ignoredProcesses ||
     reviewInput.userIgnoredProcesses !== state.userIgnoredProcesses ||
@@ -266,7 +291,7 @@ function selectNeedsReviewCount(state: AppState) {
     reviewInput.ambiguousMatches !== state.ambiguousMatches
   ) {
     reviewInput = {
-      processes: state.processes,
+      processes,
       exeCache: state.exeCache,
       ignoredProcesses: state.ignoredProcesses,
       userIgnoredProcesses: state.userIgnoredProcesses,
@@ -338,7 +363,7 @@ export function DiscoveredView() {
   // The sample's search results are bundled, so it works without a connection.
   const offline = useIsOffline();
   const isOffline = offline && !sample;
-  const processes = useAppStore((state) => state.processes);
+  const processes = useProcessScan((state) => state.processes);
   const exeCache = useAppStore((state) => state.exeCache);
   const unmatchedRetryDays = useAppStore(
     (state) => state.settings.unmatchedRetryDays,
@@ -352,7 +377,7 @@ export function DiscoveredView() {
   const scopedExeLinks = useAppStore((state) => state.scopedExeLinks);
   const ignoredExeFolders = useAppStore((state) => state.ignoredExeFolders);
   const toggleBlacklist = useAppStore((state) => state.toggleBlacklist);
-  const lastProcessScanAt = useAppStore((state) => state.lastProcessScanAt);
+  const lastProcessScanAt = useProcessScan((state) => state.lastProcessScanAt);
   const addToast = useAppStore((state) => state.addToast);
 
   useEffect(() => {

@@ -27,7 +27,7 @@ import {
   type PersistedPayload,
 } from "../persistence";
 import { savePathEnding } from "../savePath";
-import { useAppStore } from "../store";
+import { persistableState, useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
 import { addLibrary, type AddOptions } from "./addLibrary";
 import { addedSummary, rememberAddedNotice } from "./addedNotice";
@@ -162,7 +162,7 @@ export function configureAccountRuntime(options: {
 }
 
 const currentSaved = () =>
-  createPersistedPayload(useAppStore.getState()) as unknown as Saved;
+  createPersistedPayload(persistableState()) as unknown as Saved;
 /** What a visit starts from: the PC's install id and settings, nothing of
  *  its owner's library (docs/visit-mode-plan.md). */
 const visitBase = (): Saved => {

@@ -28,7 +28,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   ),
 }));
 
-import { createDefaultSettings, useAppStore } from "./store";
+import { createDefaultSettings, useAppStore, useProcessScan } from "./store";
 import { hydrate, scanProcessesNow } from "./tracker";
 
 // One release with a bug can write one bad value. The next start must still
@@ -137,7 +137,7 @@ async function expectLoadsAndTracks(
   // Tracking keeps working on what was loaded. Without the executable
   // cache, a known game needs the (here offline) API again.
   await scanProcessesNow();
-  expect(useAppStore.getState().lastProcessScanError).toBeNull();
+  expect(useProcessScan.getState().lastProcessScanError).toBeNull();
   if (field !== "exeCache") {
     expect(useAppStore.getState().activeSessions).toContainEqual(
       expect.objectContaining({ exeName: "eldenring.exe" }),

@@ -77,6 +77,10 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   useAppStore,
+  useProcessScan,
+  useToolUsage,
+  applyPersistedProjection,
+  persistableState,
   BUILD_STAGE,
   DEFAULT_API_ENDPOINT,
   canonicalGameKey,
@@ -1751,7 +1755,6 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     playtimeAdjustments,
     customHeroArt: sanitizeCustomHeroArt(persisted.customHeroArt),
     customCoverArt: sanitizeCustomCoverArt(persisted.customCoverArt),
-    toolUsage: sanitizeToolUsage(persisted.toolUsage),
     collapsedSections: normalizeCollapsedSections(persisted.collapsedSections),
     autoDetectedGameKeys,
     memoryLaneNotPlayed: Array.isArray(persisted.memoryLaneNotPlayed)
@@ -1794,6 +1797,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
         : null,
     discordInviteDone: persisted.discordInviteDone === true,
   });
+  useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
   if (
     shouldPersistAchievementMigration ||
     shouldPersistLaunchPathOptOut ||
@@ -2895,18 +2899,22 @@ function creditRunningTools(processes: ProcessSnapshot[]) {
       exePath: process.exePath,
     });
   }
+  const currentToolUsage = useToolUsage.getState().toolUsage;
   const toolUsage = creditToolUsage(
-    state.toolUsage,
+    currentToolUsage,
     running,
     previous ?? now,
     now,
   );
-  if (toolUsage !== state.toolUsage) useAppStore.setState({ toolUsage });
+  if (toolUsage !== currentToolUsage) useToolUsage.setState({ toolUsage });
 }
 
 function syncDiscoveredReviewReminder() {
   const state = useAppStore.getState();
-  const count = countNeedsReview(state);
+  const count = countNeedsReview({
+    ...state,
+    processes: useProcessScan.getState().processes,
+  });
   if (state.suppressStartupNotificationsOnce) {
     baselineDiscoveredReviewReminder(count);
     return;
@@ -2941,7 +2949,10 @@ function syncDiscoveredReviewReminder() {
 }
 
 function baselineDiscoveredReviewReminder(
-  count = countNeedsReview(useAppStore.getState()),
+  count = countNeedsReview({
+    ...useAppStore.getState(),
+    processes: useProcessScan.getState().processes,
+  }),
 ) {
   useAppStore.setState({
     discoveredReviewReminder:
@@ -5610,7 +5621,7 @@ function cacheToolResult(exeName: string, tool: Game) {
     const discoveredSeconds =
       (existing.trackedSeconds ?? 0) +
       (Number.isFinite(openSeconds) ? Math.max(0, openSeconds) : 0);
-    useAppStore.setState((current) => ({
+    useToolUsage.setState((current) => ({
       toolUsage: carryDiscoveredSeconds(
         current.toolUsage,
         key,
@@ -5759,6 +5770,8 @@ function moveGameTimeToSoftware(exeName: string) {
     recentSessions: current.recentSessions.filter(
       (session) => !isThisExe(session),
     ),
+  }));
+  useToolUsage.setState((current) => ({
     toolUsage: addToolIntervals(current.toolUsage, key, intervals),
   }));
   state.removeLaunchTarget(exeName);
@@ -5776,7 +5789,7 @@ function creditAmbiguousTimeToSoftware(ambiguous: AmbiguousProcessMatch) {
     (ambiguous.endedAt
       ? Date.parse(ambiguous.endedAt)
       : (lastToolTickAt ?? Date.now())) - (ambiguous.pausedMs ?? 0);
-  useAppStore.setState((current) => ({
+  useToolUsage.setState((current) => ({
     toolUsage: addToolIntervals(
       current.toolUsage,
       ambiguous.exeName.toLowerCase(),
@@ -5925,7 +5938,7 @@ export async function ignoreTrackedExecutableAsSoftware(
 /** Art picked on this PC for a tool, or null to go back to the shared art
  *  or the app's icon. Kept per executable, like the hours. */
 export function setToolArt(exeNames: readonly string[], artUrl: string | null) {
-  useAppStore.setState((state) => ({
+  useToolUsage.setState((state) => ({
     toolUsage: withToolArt(
       state.toolUsage,
       exeNames.map((exeName) => exeName.toLowerCase()),
@@ -6052,22 +6065,24 @@ function accumulateUnmatchedRuntime(
   const state = useAppStore.getState();
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const exeCache = new Map(state.exeCache);
-  let changed = false;
+  let exeCache: Map<string, ExeCacheEntry> | null = null;
+  const setEntry = (key: string, entry: ExeCacheEntry) => {
+    exeCache ??= new Map(state.exeCache);
+    exeCache.set(key, entry);
+  };
 
   const isIgnored = (key: string) =>
     matchesProcessPatternSet(key, state.userIgnoredProcesses) ||
     matchesProcessPatternSet(key, state.blacklist) ||
     matchesProcessPatternSet(key, state.ignoredProcesses);
 
-  for (const [key, entry] of exeCache) {
+  for (const [key, entry] of state.exeCache) {
     if (entry.state !== "unmatched") continue;
 
     if (isIgnored(key)) {
       if (entry.trackedSeconds || entry.runningSince) {
         const { trackedSeconds: _t, runningSince: _r, ...rest } = entry;
-        exeCache.set(key, rest);
-        changed = true;
+        setEntry(key, rest);
       }
       continue;
     }
@@ -6101,8 +6116,7 @@ function accumulateUnmatchedRuntime(
         }
       }
       if (next !== entry) {
-        exeCache.set(key, next);
-        changed = true;
+        setEntry(key, next);
       }
     } else if (entry.runningSince) {
       const since = Date.parse(entry.runningSince);
@@ -6110,15 +6124,14 @@ function accumulateUnmatchedRuntime(
         ? Math.max(0, (now - since) / 1000)
         : 0;
       const { runningSince: _r, ...rest } = entry;
-      exeCache.set(key, {
+      setEntry(key, {
         ...rest,
         trackedSeconds: (entry.trackedSeconds ?? 0) + delta,
       });
-      changed = true;
     }
   }
 
-  if (changed) useAppStore.setState({ exeCache });
+  if (exeCache) useAppStore.setState({ exeCache });
 }
 
 // Credits runtime accumulated while an executable was unmatched to the game it
@@ -6488,7 +6501,7 @@ function runningGenericCopy(
 ): ProcessSnapshot | undefined {
   const state = useAppStore.getState();
   const key = session.exeName.toLowerCase();
-  const copies = state.processes.filter(
+  const copies = useProcessScan.getState().processes.filter(
     (process) =>
       process.exeName.toLowerCase() === key && genericExeFolder(process),
   );
@@ -7490,65 +7503,10 @@ export function persist() {
     useAppStore.setState(reconciled);
     state = useAppStore.getState();
   }
-  const result = persistAppState(state);
+  const result = persistAppState(persistableState(state));
   if (result.status === "suspended") return;
   if (result.status !== "failed") {
-    useAppStore.setState((current) => {
-      const recentSessions = sameArrayItems(
-        current.recentSessions,
-        result.sessions,
-      )
-        ? current.recentSessions
-        : result.sessions;
-      const notifications = sameArrayItems(
-        current.notifications,
-        result.notifications,
-      )
-        ? current.notifications
-        : result.notifications;
-      const archivedGameSeconds = sameNumberRecord(
-        current.archivedGameSeconds,
-        result.archivedGameSeconds,
-      )
-        ? current.archivedGameSeconds
-        : result.archivedGameSeconds;
-      const archivedConsoleSeconds = sameNumberRecord(
-        current.archivedConsoleSeconds,
-        result.archivedConsoleSeconds,
-      )
-        ? current.archivedConsoleSeconds
-        : result.archivedConsoleSeconds;
-      // A new archive only when sessions really left History.
-      const archivedCounts =
-        result.archivedCounts === current.archivedCounts ||
-        JSON.stringify(result.archivedCounts) ===
-          JSON.stringify(current.archivedCounts)
-          ? current.archivedCounts
-          : result.archivedCounts;
-      if (
-        recentSessions === current.recentSessions &&
-        notifications === current.notifications &&
-        result.archivedSeconds === current.archivedSeconds &&
-        sameNumberRecord(
-          current.archivedPlaythroughSeconds,
-          result.archivedPlaythroughSeconds,
-        ) &&
-        archivedGameSeconds === current.archivedGameSeconds &&
-        archivedConsoleSeconds === current.archivedConsoleSeconds &&
-        archivedCounts === current.archivedCounts
-      ) {
-        return current;
-      }
-      return {
-        recentSessions,
-        notifications,
-        archivedSeconds: result.archivedSeconds,
-        archivedGameSeconds,
-        archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
-        archivedConsoleSeconds,
-        archivedCounts,
-      };
-    });
+    applyPersistedProjection(result);
   }
   if (result.status === "trimmed") {
     const oldest = result.removed.at(-1)?.startedAt;
@@ -7912,25 +7870,6 @@ export async function pollContributions(
       `contributions poll ${reason} failed: ${formatError(error)}`,
     );
   }
-}
-
-function sameArrayItems<T>(left: readonly T[], right: readonly T[]) {
-  return (
-    left.length === right.length &&
-    left.every((item, index) => item === right[index])
-  );
-}
-
-function sameNumberRecord(
-  left: Readonly<Record<string, number>>,
-  right: Readonly<Record<string, number>>,
-) {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  return (
-    leftKeys.length === rightKeys.length &&
-    leftKeys.every((key) => left[key] === right[key])
-  );
 }
 
 export function evaluateAndStoreMilestones(
@@ -9758,7 +9697,6 @@ export function clearLocalLibrary() {
     playtimeAdjustments: {},
     customHeroArt: {},
     customCoverArt: {},
-    toolUsage: {},
     autoDetectedGameKeys: [],
     memoryLaneNotPlayed: [],
     libraryImports: new Map(),
@@ -9766,6 +9704,7 @@ export function clearLocalLibrary() {
     libraryInstalls: new Map(),
     scopedExeLinks: new Map(),
   });
+  useToolUsage.setState({ toolUsage: {} });
 
   logRuntime(
     `local library cleared matches=${cleared.matches} sessions=${cleared.sessions} active=${cleared.activeSessions} emulatorMappings=${cleared.emulatorMappings}`,
