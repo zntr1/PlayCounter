@@ -673,7 +673,7 @@ pub async fn launch_emulator_content(
     request: EmulatorLaunchRequest,
     guard: tauri::State<'_, EmulatorLaunchGuard>,
 ) -> Result<EmulatorLaunchOutcome, LaunchError> {
-    let scanner = process::create_scanner();
+    let scanner = process::shared_scanner();
     launch_with_dependencies(
         request,
         guard.inner(),

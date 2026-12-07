@@ -1,6 +1,9 @@
 use async_trait::async_trait;
 use serde::Serialize;
-use std::error::Error;
+use std::{
+    error::Error,
+    sync::{Arc, OnceLock},
+};
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,3 +56,10 @@ pub use macos::create_scanner;
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::create_scanner;
+
+/// One persistent scanner for the running app so platform caches (like Windows
+/// process exe paths keyed by PID + start time) survive across 5-second polls.
+pub fn shared_scanner() -> Arc<dyn ProcessScanner> {
+    static SCANNER: OnceLock<Arc<dyn ProcessScanner>> = OnceLock::new();
+    Arc::clone(SCANNER.get_or_init(|| Arc::from(create_scanner())))
+}
