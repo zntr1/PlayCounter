@@ -1,0 +1,203 @@
+# Application command ACL permissions.
+#
+# Defining app permissions here activates Tauri v2's deny-by-default ACL for all
+# app-defined #[tauri::command] handlers: any window can invoke only the commands
+# explicitly granted by its capability file, and any command not listed here is
+# denied everywhere.
+
+[[permission]]
+identifier = "allow-main-commands"
+description = "Allows all application commands invoked by the main PlayCounter window."
+commands.allow = [
+  "main_window_ready",
+  "main_window_parked",
+  "set_main_fullscreen",
+  "set_global_hotkey",
+  "set_mouse_hotkey_games",
+  "install_uuid",
+  "adopt_install_uuid",
+  "system_date_pattern",
+  "ignored_processes",
+  "set_user_ignored_process",
+  "save_custom_cover",
+  "save_picked_cover",
+  "save_picked_banner",
+  "read_text_file",
+  "write_text_file",
+  "write_binary_file",
+  "visit_status",
+  "visit_park",
+  "visit_parked_state",
+  "visit_unpark",
+  "visit_keep_sign_out",
+  "visit_kept_sign_out",
+  "visit_forget_sign_out",
+  "backup_local_data",
+  "reset_local_data",
+  "default_backup_directory",
+  "write_automatic_backup",
+  "open_backup_directory",
+  "open_user_ignored_processes_folder",
+  "open_external_url",
+  "open_microsoft_signin_url",
+  "open_xbox_app",
+  "update_tray_now_playing",
+  "set_tray_labels",
+  "set_tray_update",
+  "show_main_window_for_update",
+  "install_source",
+  "scan_processes",
+  "privacy_context",
+  "get_exe_icon",
+  "get_exe_details",
+  "launch_executable",
+  "close_game_processes",
+  "reveal_executable",
+  "verify_launch_paths",
+  "find_moved_paths",
+  "library_detect_providers",
+  "library_list_accounts",
+  "library_scan",
+  "library_scan_xbox_local",
+  "steam_read_achievements",
+  "steam_achievement_catalog",
+  "library_battlenet_account_games",
+  "library_battlenet_sign_in",
+  "library_cancel_battlenet_account",
+  "library_epic_account_games",
+  "library_epic_sign_in",
+  "library_cancel_epic_account",
+  "epic_read_achievements",
+  "library_gog_account_games",
+  "library_gog_sign_in",
+  "library_cancel_gog_account",
+  "gog_read_achievements",
+  "library_playstation_account_games",
+  "library_playstation_sign_in",
+  "library_playstation_sign_in_with_code",
+  "library_cancel_playstation_account",
+  "library_playstation_saved_games",
+  "library_playstation_presence",
+  "library_nintendo_account_games",
+  "library_nintendo_sign_in",
+  "library_nintendo_open_sign_in_link",
+  "library_nintendo_sign_in_with_link",
+  "library_nintendo_saved_games",
+  "library_cancel_nintendo_account",
+  "playstation_read_trophies",
+  "account_token_save",
+  "account_token_load",
+  "account_token_clear",
+  "account_pc_key",
+  "account_device_name",
+  "logins_list",
+  "logins_check",
+  "logins_sign_out",
+  "xbox_login_claim_hash",
+  "xbox_login_keep",
+  "xbox_login_sync_start",
+  "library_inspect_executable",
+  "library_launch_app",
+  "library_verify_installs",
+  "library_installed_games",
+  "watch_folder_game_folders",
+  "watch_folder_scan",
+  "launch_emulator_content",
+  "verify_emulator_content_paths",
+  "controller_watch_start",
+  "controller_watch_stop",
+  "notification_overlay_monitors",
+  "notification_overlay_wait_for_game_window",
+  "notification_overlay_show",
+  "notification_overlay_hide",
+  "notification_overlay_close",
+  "quick_note_open",
+  "quick_add_reply",
+  "counter_box_update",
+  "quick_note_foreground_pid",
+  "screenshot_box_update",
+  "screenshot_take",
+  "screenshot_list",
+  "screenshot_preview",
+  "screenshot_caption",
+  "screenshot_markup",
+  "screenshot_open",
+  "screenshot_reveal",
+  "screenshot_delete",
+  "screenshot_folder",
+  "screenshot_open_folder",
+  "live_timer_show",
+  "live_timer_hide",
+  "play_activity",
+]
+
+# Live timer overlay commands (capabilities/live-timer.json)
+
+[[permission]]
+identifier = "allow-live-timer-ready"
+description = "Allows the live timer overlay to request its initial payload."
+commands.allow = ["live_timer_ready"]
+
+[[permission]]
+identifier = "allow-live-timer-fit"
+description = "Allows the live timer overlay to report its fitted width."
+commands.allow = ["live_timer_fit"]
+
+[[permission]]
+identifier = "allow-live-timer-toggle-pause"
+description = "Allows the live timer overlay to request pausing or resuming the active session."
+commands.allow = ["live_timer_toggle_pause"]
+
+# Notification overlay commands (capabilities/notification-overlay.json)
+
+[[permission]]
+identifier = "allow-notification-overlay-ready"
+description = "Allows the notification overlay to signal readiness."
+commands.allow = ["notification_overlay_ready"]
+
+[[permission]]
+identifier = "allow-notification-overlay-finished"
+description = "Allows the notification overlay to report dismissal."
+commands.allow = ["notification_overlay_finished"]
+
+[[permission]]
+identifier = "allow-notification-overlay-activate"
+description = "Allows the notification overlay to activate its notification action."
+commands.allow = ["notification_overlay_activate"]
+
+# Quick note / quick add / counter box / screenshot box commands (capabilities/quick-note.json)
+
+[[permission]]
+identifier = "allow-quick-note-ready"
+description = "Allows the quick note window to request its initial payload."
+commands.allow = ["quick_note_ready"]
+
+[[permission]]
+identifier = "allow-quick-note-close"
+description = "Allows the quick note window to submit a note and close itself."
+commands.allow = ["quick_note_close"]
+
+[[permission]]
+identifier = "allow-quick-add-search"
+description = "Allows the quick add box to forward a game search query to the main window."
+commands.allow = ["quick_add_search"]
+
+[[permission]]
+identifier = "allow-quick-add-pick"
+description = "Allows the quick add box to forward a selected game to the main window."
+commands.allow = ["quick_add_pick"]
+
+[[permission]]
+identifier = "allow-quick-add-fit"
+description = "Allows the quick add or counter box to report its fitted height."
+commands.allow = ["quick_add_fit"]
+
+[[permission]]
+identifier = "allow-counter-box-action"
+description = "Allows the counter box to forward counter actions to the main window."
+commands.allow = ["counter_box_action"]
+
+[[permission]]
+identifier = "allow-screenshot-box-action"
+description = "Allows the screenshot box to forward screenshot actions to the main window."
+commands.allow = ["screenshot_box_action"]

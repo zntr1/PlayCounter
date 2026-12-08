@@ -208,7 +208,13 @@ fn launch_blocking(_raw: &str, _args: Option<&str>) -> Result<(), LaunchError> {
 }
 
 #[tauri::command]
-pub async fn launch_executable(path: String, args: Option<String>) -> Result<(), LaunchError> {
+pub async fn launch_executable(
+    window: tauri::Window,
+    path: String,
+    args: Option<String>,
+) -> Result<(), LaunchError> {
+    crate::main_window_only(&window)
+        .map_err(|message| LaunchError::new(LaunchErrorKind::Unsupported, message))?;
     let args = startup_arguments(args);
     tauri::async_runtime::spawn_blocking(move || launch_blocking(&path, args.as_deref()))
         .await
@@ -216,7 +222,9 @@ pub async fn launch_executable(path: String, args: Option<String>) -> Result<(),
 }
 
 #[tauri::command]
-pub async fn reveal_executable(path: String) -> Result<(), LaunchError> {
+pub async fn reveal_executable(window: tauri::Window, path: String) -> Result<(), LaunchError> {
+    crate::main_window_only(&window)
+        .map_err(|message| LaunchError::new(LaunchErrorKind::Unsupported, message))?;
     tauri::async_runtime::spawn_blocking(move || reveal_blocking(&path))
         .await
         .map_err(|error| LaunchError::new(LaunchErrorKind::SpawnFailed, error.to_string()))?

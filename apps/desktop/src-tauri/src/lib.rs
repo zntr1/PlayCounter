@@ -337,17 +337,22 @@ fn write_art(
 // program on the PC with them: the main window asks, a backup is written as
 // .json, and a picture as a PNG.
 
-/// The small windows over a game (note, timer, popups) never pick files.
-fn may_use_picked_files(window_label: &str) -> bool {
+/// Only the main window may invoke privileged app commands.
+pub(crate) fn is_main_window_label(window_label: &str) -> bool {
     window_label == notification_overlay::MAIN_LABEL
 }
 
-fn picked_files_window(window: &tauri::Window) -> Result<(), String> {
-    if may_use_picked_files(window.label()) {
+pub(crate) fn main_window_only(window: &tauri::Window) -> Result<(), String> {
+    if is_main_window_label(window.label()) {
         Ok(())
     } else {
         Err("unauthorized window".into())
     }
+}
+
+/// The small windows over a game (note, timer, popups) never pick files.
+fn picked_files_window(window: &tauri::Window) -> Result<(), String> {
+    main_window_only(window)
 }
 
 /// Whether `path` names a file with this ending, whatever its case. A name
@@ -419,7 +424,12 @@ fn write_binary_file(window: tauri::Window, path: String, bytes: Vec<u8>) -> Res
 }
 
 #[tauri::command]
-fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, String> {
+fn backup_local_data(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    contents: String,
+) -> Result<String, String> {
+    main_window_only(&window)?;
     let backup_dir = app
         .path()
         .app_data_dir()
@@ -437,13 +447,18 @@ fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, 
 }
 
 #[tauri::command]
-fn open_user_ignored_processes_folder(app: tauri::AppHandle) -> Result<(), String> {
+fn open_user_ignored_processes_folder(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+) -> Result<(), String> {
+    main_window_only(&window)?;
     let folder = ignored_processes::user_file_dir(&app)?;
     open_folder(&folder)
 }
 
 #[tauri::command]
-fn open_external_url(url: String) -> Result<(), String> {
+fn open_external_url(window: tauri::Window, url: String) -> Result<(), String> {
+    main_window_only(&window)?;
     let trimmed = url.trim();
     let url = match trimmed {
         WEBSITE_URL | "https://playcounter.app" => WEBSITE_URL,
@@ -507,17 +522,49 @@ fn is_safe_url_under(url: &str, prefix: &str) -> bool {
         && !url.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
+/// Mirrors the frontend Xbox sign-in URL validation (`providers/xbox.ts`):
+/// only the Microsoft consumer OAuth2 authorize endpoint, with no userinfo,
+/// explicit port, fragment, whitespace, or control characters.
+fn is_allowed_microsoft_signin_url(url: &str) -> bool {
+    const PREFIX: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
+
+    let Some(rest) = url.strip_prefix(PREFIX) else {
+        return false;
+    };
+    if !(rest.is_empty() || rest.starts_with('?')) {
+        return false;
+    }
+    if url.len() > 2048
+        || url.contains('#')
+        || url.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    let Ok(parsed) = tauri::Url::parse(url) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host_str() == Some("login.microsoftonline.com")
+        && parsed.port().is_none()
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.path() == "/consumers/oauth2/v2.0/authorize"
+        && parsed.fragment().is_none()
+}
+
 #[tauri::command]
-fn open_microsoft_signin_url(url: String) -> Result<(), String> {
+fn open_microsoft_signin_url(window: tauri::Window, url: String) -> Result<(), String> {
+    main_window_only(&window)?;
     let url = url.trim();
-    if !url.starts_with("https://login.microsoftonline.com/") {
+    if !is_allowed_microsoft_signin_url(url) {
         return Err("Unsupported Microsoft sign-in URL.".to_string());
     }
 
     open_url(url)
 }
 #[tauri::command]
-fn open_xbox_app() -> Result<(), String> {
+fn open_xbox_app(window: tauri::Window) -> Result<(), String> {
+    main_window_only(&window)?;
     #[cfg(target_os = "windows")]
     {
         return open_url("xbox://");
@@ -1135,7 +1182,7 @@ fn open_url(url: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod picked_file_tests {
-    use super::{json_to_save, may_use_picked_files, png_to_save};
+    use super::{is_main_window_label, json_to_save, png_to_save};
     use std::path::Path;
 
     const PNG: [u8; 12] = [
@@ -1148,7 +1195,7 @@ mod picked_file_tests {
 
     #[test]
     fn only_the_main_window_reads_and_writes_picked_files() {
-        assert!(may_use_picked_files(
+        assert!(is_main_window_label(
             crate::notification_overlay::MAIN_LABEL
         ));
         for label in [
@@ -1157,7 +1204,7 @@ mod picked_file_tests {
             format!("{}0", crate::live_timer::LABEL_PREFIX),
             String::new(),
         ] {
-            assert!(!may_use_picked_files(&label), "{label}");
+            assert!(!is_main_window_label(&label), "{label}");
         }
     }
 
@@ -1308,7 +1355,7 @@ mod banner_tests {
 mod tests {
     use super::{
         is_allowed_commons_file_url, is_allowed_hltb_url, is_allowed_igdb_url,
-        is_allowed_youtube_video_url,
+        is_allowed_microsoft_signin_url, is_allowed_youtube_video_url,
     };
 
     #[test]
@@ -1404,5 +1451,243 @@ b",
     fn rejects_an_absurdly_long_url() {
         let long = format!("https://www.igdb.com/search?q={}", "a".repeat(4096));
         assert!(!is_allowed_igdb_url(&long));
+    }
+
+    #[test]
+    fn accepts_microsoft_consumer_oauth_authorize_urls() {
+        assert!(is_allowed_microsoft_signin_url(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
+        ));
+        assert!(is_allowed_microsoft_signin_url(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=abc&response_type=code&state=123"
+        ));
+    }
+
+    #[test]
+    fn rejects_unsafe_or_non_authorize_microsoft_signin_urls() {
+        let too_long = format!(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state={}",
+            "a".repeat(2048)
+        );
+        for url in [
+            "https://login.microsoftonline.com/",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize/extra",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/x/../authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize#frag",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=1#frag",
+            "http://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com:443/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com.evil.test/consumers/oauth2/v2.0/authorize",
+            "https://user@login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://user:pass@login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a b",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\nb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\rb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\tb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\0b",
+            "",
+            &too_long,
+        ] {
+            assert!(
+                !is_allowed_microsoft_signin_url(url),
+                "should reject Microsoft sign-in URL {url:?}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod command_acl_tests {
+    use serde::Deserialize;
+    use std::collections::BTreeSet;
+    use tauri::ipc::Origin;
+
+    const LIVE_TIMER_COMMANDS: &[&str] = &[
+        "live_timer_ready",
+        "live_timer_fit",
+        "live_timer_toggle_pause",
+    ];
+    const NOTIFICATION_OVERLAY_COMMANDS: &[&str] = &[
+        "notification_overlay_ready",
+        "notification_overlay_finished",
+        "notification_overlay_activate",
+    ];
+    const QUICK_NOTE_COMMANDS: &[&str] = &[
+        "quick_note_ready",
+        "quick_note_close",
+        "quick_add_search",
+        "quick_add_pick",
+        "quick_add_fit",
+        "counter_box_action",
+        "screenshot_box_action",
+    ];
+
+    fn registered_handler_commands() -> BTreeSet<String> {
+        let source = include_str!("lib.rs");
+        let start = source
+            .find("tauri::generate_handler![")
+            .expect("generate_handler! must exist in lib.rs")
+            + "tauri::generate_handler![".len();
+        let rest = &source[start..];
+        let end = rest.find("])").expect("generate_handler! must end with ])");
+        let mut commands = BTreeSet::new();
+        for raw in rest[..end].split(',') {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let name = trimmed.rsplit("::").next().unwrap().trim();
+            assert!(
+                commands.insert(name.to_string()),
+                "duplicate command in generate_handler!: {name}"
+            );
+        }
+        assert!(
+            !commands.is_empty(),
+            "failed to parse commands from generate_handler!"
+        );
+        commands
+    }
+
+    #[derive(Deserialize)]
+    struct AppCommandsToml {
+        permission: Vec<PermissionEntry>,
+    }
+
+    #[derive(Deserialize)]
+    struct PermissionEntry {
+        identifier: String,
+        commands: PermissionCommands,
+    }
+
+    #[derive(Deserialize)]
+    struct PermissionCommands {
+        allow: Vec<String>,
+    }
+
+    #[test]
+    fn every_registered_command_is_mapped_and_isolated_by_window_acl() {
+        let registered = registered_handler_commands();
+        let live_timer: BTreeSet<&str> = LIVE_TIMER_COMMANDS.iter().copied().collect();
+        let overlay: BTreeSet<&str> = NOTIFICATION_OVERLAY_COMMANDS.iter().copied().collect();
+        let quick_note: BTreeSet<&str> = QUICK_NOTE_COMMANDS.iter().copied().collect();
+
+        // Check permissions/app-commands.toml has exact parity with generate_handler!.
+        let parsed: AppCommandsToml =
+            toml::from_str(include_str!("../permissions/app-commands.toml"))
+                .expect("permissions/app-commands.toml must be valid TOML");
+        let mut manifest_commands = BTreeSet::new();
+        for entry in &parsed.permission {
+            for cmd in &entry.commands.allow {
+                assert!(
+                    manifest_commands.insert(cmd.clone()),
+                    "command `{cmd}` listed more than once in permissions/app-commands.toml (permission `{}`)",
+                    entry.identifier
+                );
+            }
+        }
+        let missing_from_manifest: Vec<_> = registered.difference(&manifest_commands).collect();
+        let stale_in_manifest: Vec<_> = manifest_commands.difference(&registered).collect();
+        assert!(
+            missing_from_manifest.is_empty(),
+            "commands registered in generate_handler! but missing from permissions/app-commands.toml: {missing_from_manifest:?}"
+        );
+        assert!(
+            stale_in_manifest.is_empty(),
+            "commands in permissions/app-commands.toml not registered in generate_handler!: {stale_in_manifest:?}"
+        );
+
+        // Verify the compiled Tauri RuntimeAuthority enforces exact per-window isolation.
+        let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let authority = context.runtime_authority_mut();
+        let local = Origin::Local;
+        let remote = Origin::Remote {
+            url: tauri::Url::parse("https://evil.test/").unwrap(),
+        };
+
+        let live_timer_window = format!("{}0", crate::live_timer::LABEL_PREFIX);
+        let overlay_window = format!("{}0", crate::notification_overlay::OVERLAY_LABEL_PREFIX);
+        let quick_note_window = crate::quick_note::LABEL;
+        let main_window = crate::notification_overlay::MAIN_LABEL;
+
+        for cmd in &registered {
+            let cmd = cmd.as_str();
+            let in_live_timer = live_timer.contains(cmd);
+            let in_overlay = overlay.contains(cmd);
+            let in_quick_note = quick_note.contains(cmd);
+            let in_main = !in_live_timer && !in_overlay && !in_quick_note;
+
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, main_window, main_window, &local)
+                    .is_some(),
+                in_main,
+                "unexpected main window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, &live_timer_window, &live_timer_window, &local)
+                    .is_some(),
+                in_live_timer,
+                "unexpected live-timer window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, &overlay_window, &overlay_window, &local)
+                    .is_some(),
+                in_overlay,
+                "unexpected notification-overlay window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, quick_note_window, quick_note_window, &local)
+                    .is_some(),
+                in_quick_note,
+                "unexpected quick-note window ACL decision for `{cmd}`"
+            );
+
+            // External sign-in and unknown windows may never invoke any app command.
+            for untrusted in [
+                "battlenet-sign-in-0",
+                "epic-sign-in-0",
+                "gog-sign-in-0",
+                "playstation-sign-in-0",
+                "nintendo-sign-in-0",
+                "unknown-window",
+                "",
+            ] {
+                assert!(
+                    authority
+                        .resolve_access(cmd, untrusted, untrusted, &local)
+                        .is_none(),
+                    "untrusted window `{untrusted}` must not be allowed `{cmd}`"
+                );
+            }
+
+            // Remote origins must never invoke any app command, even on the main window.
+            assert!(
+                authority
+                    .resolve_access(cmd, main_window, main_window, &remote)
+                    .is_none(),
+                "remote origin must not be allowed `{cmd}`"
+            );
+        }
+
+        // Deny-by-default check: an unlisted command is rejected everywhere.
+        for window in [
+            main_window,
+            live_timer_window.as_str(),
+            overlay_window.as_str(),
+            quick_note_window,
+        ] {
+            assert!(
+                authority
+                    .resolve_access("unlisted_command_must_be_denied", window, window, &local)
+                    .is_none(),
+                "unlisted command must be denied on `{window}`"
+            );
+        }
     }
 }

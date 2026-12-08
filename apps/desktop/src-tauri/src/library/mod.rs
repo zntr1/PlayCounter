@@ -112,12 +112,15 @@ pub async fn library_scan_xbox_local() -> Result<xbox::XboxLocalScan, String> {
 
 #[tauri::command]
 pub async fn library_launch_app(
+    window: tauri::Window,
     provider: String,
     external_id: String,
     mode: String,
     // The game's startup arguments. Only Steam takes them.
     args: Option<String>,
 ) -> Result<(), LaunchError> {
+    crate::main_window_only(&window)
+        .map_err(|message| LaunchError::new(LaunchErrorKind::Unsupported, message))?;
     tauri::async_runtime::spawn_blocking(move || match provider.as_str() {
         "steam" => steam::launch_app(&external_id, &mode, args.as_deref()),
         "xbox" => xbox::launch_app(&external_id, &mode),

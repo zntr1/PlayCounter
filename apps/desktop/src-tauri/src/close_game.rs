@@ -147,9 +147,11 @@ fn close_blocking(targets: &[CloseTarget], force: bool) -> CloseOutcome {
 #[cfg(windows)]
 #[tauri::command]
 pub async fn close_game_processes(
+    window: tauri::Window,
     targets: Vec<CloseTarget>,
     force: bool,
 ) -> Result<CloseOutcome, String> {
+    crate::main_window_only(&window)?;
     tauri::async_runtime::spawn_blocking(move || close_blocking(&targets, force))
         .await
         .map_err(|error| error.to_string())
@@ -158,9 +160,11 @@ pub async fn close_game_processes(
 #[cfg(not(windows))]
 #[tauri::command]
 pub async fn close_game_processes(
+    window: tauri::Window,
     _targets: Vec<CloseTarget>,
     _force: bool,
 ) -> Result<CloseOutcome, String> {
+    crate::main_window_only(&window)?;
     Err("Closing games is only supported on Windows.".to_string())
 }
 

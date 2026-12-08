@@ -19,6 +19,7 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "updater:allow-check",
-    "updater:allow-download-and-install"
+    "updater:allow-download-and-install",
+    "allow-main-commands"
   ]
 }

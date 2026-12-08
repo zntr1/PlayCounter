@@ -3,5 +3,11 @@
   "identifier": "live-timer",
   "description": "Minimal permissions for the live timer window.",
   "windows": ["live-timer-*"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-live-timer-ready",
+    "allow-live-timer-fit",
+    "allow-live-timer-toggle-pause"
+  ]
 }

@@ -670,9 +670,12 @@ async fn launch_with_dependencies(
 
 #[tauri::command]
 pub async fn launch_emulator_content(
+    window: tauri::Window,
     request: EmulatorLaunchRequest,
     guard: tauri::State<'_, EmulatorLaunchGuard>,
 ) -> Result<EmulatorLaunchOutcome, LaunchError> {
+    crate::main_window_only(&window)
+        .map_err(|message| LaunchError::new(LaunchErrorKind::Unsupported, message))?;
     let scanner = process::shared_scanner();
     launch_with_dependencies(
         request,
