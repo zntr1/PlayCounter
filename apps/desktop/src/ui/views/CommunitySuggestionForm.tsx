@@ -8,7 +8,7 @@ import {
   type CommunityMetadataSort,
 } from "../../communityMetadataSearch";
 import { getT } from "../../i18n";
-import { formatSearchPlatforms } from "../../searchPlatforms";
+import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { Button, Input, Modal, Select } from "../primitives";
 
 const t = getT("discovered");
@@ -266,7 +266,7 @@ export function CommunitySuggestionForm({
                 {candidates.map((candidate) => {
                   const selected = selection?.igdbId === candidate.igdbId;
                   const missingCover = !candidate.coverUrl;
-                  const platforms = formatSearchPlatforms(
+                  const platforms = formatLocalizedSearchPlatforms(
                     candidate.platforms,
                     2,
                   );

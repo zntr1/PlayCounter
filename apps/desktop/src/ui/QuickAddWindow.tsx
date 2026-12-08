@@ -524,7 +524,10 @@ export function QuickAddWindow({
               >
                 {state.results.map((game, index) => {
                   const marked = index === state.mark;
-                  const platforms = formatSearchPlatforms(game.platforms, 3);
+                  const platforms = formatSearchPlatforms(game.platforms, 3, {
+                    locale: payload.locale ?? undefined,
+                    translateTerm: (term) => label(term),
+                  });
                   return (
                     <button
                       key={game.igdbId}

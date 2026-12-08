@@ -3,9 +3,9 @@ import { Gamepad2, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isSearchableGameQuery } from "../../communityMetadataSearch";
 import { getT } from "../../i18n";
+import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { librarySearchQuery } from "../../library/gameLookup";
 import { formatError } from "../../library/importSession";
-import { formatSearchPlatforms } from "../../searchPlatforms";
 import type { GameMetadata } from "../../store";
 import { GameCover } from "../GameCover";
 import { Button, Input } from "../primitives";
@@ -95,7 +95,7 @@ export function GameMatchPicker({
             const selected = candidate.igdbId === selectedId;
             const platforms = practice
               ? null
-              : formatSearchPlatforms(candidate.platforms, 2);
+              : formatLocalizedSearchPlatforms(candidate.platforms, 2);
             return (
               <button
                 key={candidate.igdbId ?? candidate.id}

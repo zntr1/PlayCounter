@@ -11,7 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { formatSearchPlatforms } from "../../../searchPlatforms";
+import { formatLocalizedSearchPlatforms } from "../../../igdbTerms";
 import { useAppStore, type Toast } from "../../../store";
 import {
   dismissAmbiguousMatch,
@@ -538,7 +538,9 @@ export function CandidateTile({
 }) {
   const addToast = useAppStore((state) => state.addToast);
   const isSoftware = game.kind === "tool";
-  const platforms = isSoftware ? null : formatSearchPlatforms(game.platforms, 2);
+  const platforms = isSoftware
+    ? null
+    : formatLocalizedSearchPlatforms(game.platforms, 2);
 
   return (
     <button

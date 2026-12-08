@@ -11,8 +11,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
+import { formatLocalizedSearchPlatforms } from "../igdbTerms";
 import { searchLibraryGames } from "../library/gameLookup";
-import { formatSearchPlatforms } from "../searchPlatforms";
 import {
   addAndShareGameFile,
   addGameWithoutFile,
@@ -591,7 +591,10 @@ export function AddGameDialog({
               className="grid max-h-64 gap-1.5 overflow-y-auto pr-1"
             >
               {results.map((game) => {
-                const platforms = formatSearchPlatforms(game.platforms, 3);
+                const platforms = formatLocalizedSearchPlatforms(
+                  game.platforms,
+                  3,
+                );
                 return (
                   <button
                     key={game.igdbId}

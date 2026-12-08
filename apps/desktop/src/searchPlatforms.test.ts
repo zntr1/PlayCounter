@@ -150,6 +150,43 @@ describe("formatSearchPlatforms", () => {
     expect(formatSearchPlatforms([])).toBeNull();
     expect(formatSearchPlatforms(["  "])).toBeNull();
   });
+
+  it("localizes generic platform terms and list separators by locale", () => {
+    const de = formatSearchPlatforms(
+      ["Legacy Mobile Device", "Web browser"],
+      2,
+      {
+        locale: "de",
+        translateTerm: (term) => (term === "Mobile" ? "Handy" : "Web"),
+      },
+    );
+    expect(de).toEqual({
+      summary: "Handy, Web",
+      tooltip: "Legacy Mobile Device, Web browser",
+      hasPc: false,
+    });
+
+    const zh = formatSearchPlatforms(
+      [
+        "Xbox",
+        "PC (Microsoft Windows)",
+        "PlayStation 2",
+        "Legacy Mobile Device",
+      ],
+      2,
+      {
+        locale: "zh-CN",
+        translateTerm: (term) => (term === "Mobile" ? "手机" : "网页"),
+      },
+    );
+    expect(zh?.summary).toBe("PC、Xbox、+2");
+
+    const zhMobile = formatSearchPlatforms(["Legacy Mobile Device"], 2, {
+      locale: "zh-CN",
+      translateTerm: (term) => (term === "Mobile" ? "手机" : "网页"),
+    });
+    expect(zhMobile?.summary).toBe("手机");
+  });
 });
 
 describe("CommunitySuggestionForm platform labels", () => {

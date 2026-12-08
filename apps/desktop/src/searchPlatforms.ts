@@ -1,7 +1,9 @@
 import { isWindowsPcPlatform } from "@playcounter/shared";
 
-// i18n-exempt: IGDB platform proper names and hardware abbreviations
-const SHORT_PLATFORM_LABELS: Readonly<Record<string, string>> = {
+export type SearchPlatformTerm = "Mobile" | "Web";
+
+// Hardware and brand names stay as manufacturers/IGDB write them.
+const SHORT_PLATFORM_BRANDS: Readonly<Record<string, string>> = {
   "pc (microsoft windows)": "PC",
   mac: "Mac",
   linux: "Linux",
@@ -39,21 +41,55 @@ const SHORT_PLATFORM_LABELS: Readonly<Record<string, string>> = {
   "sega game gear": "Game Gear",
   android: "Android",
   ios: "iOS",
-  "legacy mobile device": "Mobile",
   "n-gage": "N-Gage",
   "windows phone": "Windows Phone",
-  "web browser": "Web",
   "google stadia": "Stadia",
 };
 
-export function shortPlatformLabel(platform: string): string {
+const TRANSLATED_PLATFORM_TERMS: Readonly<Record<string, SearchPlatformTerm>> =
+  {
+    "legacy mobile device": "Mobile",
+    "web browser": "Web",
+  };
+
+const listSeparators = new Map<string, string>();
+
+function listSeparator(locale: string): string {
+  const cached = listSeparators.get(locale);
+  if (cached !== undefined) return cached;
+  let separator = ", ";
+  try {
+    const parts = new Intl.ListFormat(locale, {
+      type: "conjunction",
+      style: "narrow",
+    }).formatToParts(["A", "B", "C"]);
+    separator = parts.find((part) => part.type === "literal")?.value ?? ", ";
+  } catch {
+    separator = ", ";
+  }
+  listSeparators.set(locale, separator);
+  return separator;
+}
+
+export type FormatSearchPlatformsOptions = {
+  locale?: string;
+  translateTerm?: (term: SearchPlatformTerm) => string;
+};
+
+export function shortPlatformLabel(
+  platform: string,
+  translateTerm?: (term: SearchPlatformTerm) => string,
+): string {
   const trimmed = platform.trim();
   if (!trimmed) return "";
-  return SHORT_PLATFORM_LABELS[trimmed.toLowerCase()] ?? trimmed;
+  const key = trimmed.toLowerCase();
+  const term = TRANSLATED_PLATFORM_TERMS[key];
+  if (term) return translateTerm ? translateTerm(term) : term;
+  return SHORT_PLATFORM_BRANDS[key] ?? trimmed;
 }
 
 export type FormattedSearchPlatforms = {
-  /** Compact comma-separated summary with PC first, e.g. "PC, Xbox, +2". */
+  /** Compact summary with PC first, e.g. "PC, Xbox, +2" or "PC、Xbox、+2". */
   summary: string;
   /** Full IGDB platform names in display order for tooltips. */
   tooltip: string;
@@ -69,6 +105,7 @@ export type FormattedSearchPlatforms = {
 export function formatSearchPlatforms(
   platforms: readonly string[] | undefined,
   maxVisible = 2,
+  options: FormatSearchPlatformsOptions = {},
 ): FormattedSearchPlatforms | null {
   if (!platforms || platforms.length === 0) return null;
 
@@ -91,7 +128,7 @@ export function formatSearchPlatforms(
   const shortLabels: string[] = [];
   const seenShort = new Set<string>();
   for (const raw of orderedRaw) {
-    const label = shortPlatformLabel(raw);
+    const label = shortPlatformLabel(raw, options.translateTerm);
     if (!label) continue;
     const key = label.toLowerCase();
     if (seenShort.has(key)) continue;
@@ -100,17 +137,19 @@ export function formatSearchPlatforms(
   }
   if (shortLabels.length === 0) return null;
 
+  const locale = options.locale || "en";
+  const separator = listSeparator(locale);
   const limit = Math.max(1, maxVisible);
   const visible = shortLabels.slice(0, limit);
   const hiddenCount = shortLabels.length - visible.length;
-  const summary =
+  const parts =
     hiddenCount > 0
-      ? `${visible.join(", ")}, +${hiddenCount}`
-      : visible.join(", ");
+      ? [...visible, `+${hiddenCount.toLocaleString(locale)}`]
+      : visible;
 
   return {
-    summary,
-    tooltip: orderedRaw.join(", "),
+    summary: parts.join(separator),
+    tooltip: orderedRaw.join(separator),
     hasPc: pcEntries.length > 0,
   };
 }
