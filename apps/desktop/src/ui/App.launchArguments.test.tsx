@@ -112,6 +112,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  await vi.waitFor(() => expect(useLibrarySources.getState().ready).toBe(true), {
+    timeout: 5000,
+  });
+}
+
 async function openLaunchOptions() {
   await act(async () =>
     container.querySelector(".game-library-card")!.dispatchEvent(
@@ -185,7 +192,7 @@ const cardPlay = (label: string) =>
 it("Play that starts the file sends the saved arguments", async () => {
   setUpRocketLeague("steam");
   startFromFile();
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-dx11 -nomovie");
   await click(cardPlay("Play Rocket League"));
@@ -197,7 +204,7 @@ it("Play that starts the file sends the saved arguments", async () => {
 
 it("Launch options › Play sends them too", async () => {
   setUpRocketLeague("steam");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-dx11");
   await clickMenuItem("Play");
@@ -210,7 +217,7 @@ it("Launch options › Play sends them too", async () => {
 it("the banner sends them when it starts the file", async () => {
   setUpRocketLeague("steam");
   startFromFile();
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-dx11");
   await click(
@@ -227,7 +234,7 @@ it("the banner sends them when it starts the file", async () => {
 it("the window shows the saved arguments, and emptying the field removes them", async () => {
   setUpRocketLeague("steam");
   startFromFile();
-  await act(() => root.render(<App />));
+  await renderApp();
   await setArguments("-dx11");
 
   await clickMenuItem("Startup arguments…");
@@ -250,7 +257,7 @@ const steamPlay = (args?: string) => ({
 
 it("through Steam they go along, and the window says so", async () => {
   setUpRocketLeague("steam");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await clickMenuItem("Startup arguments…");
   expect(dialog()!.textContent).toContain(
@@ -271,7 +278,7 @@ it("through Steam they go along, and the window says so", async () => {
 
 it("Launch options › Play in Steam sends them too", async () => {
   setUpRocketLeague("steam");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-dx11");
   await clickMenuItem("Play in Steam");
@@ -286,7 +293,7 @@ it("Launch options › Play in Steam sends them too", async () => {
 
 it("the banner sends them through Steam", async () => {
   setUpRocketLeague("steam");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-dx11");
   await click(
@@ -305,7 +312,7 @@ it("the banner sends them through Steam", async () => {
 
 it("a Steam game PlayCounter knows no file of offers them too, and Steam gets them", async () => {
   setUpRocketLeague("steam", { learned: false });
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await setArguments("-playcountertest");
   await click(cardPlay("Play Rocket League in Steam"));
@@ -320,7 +327,7 @@ it("a Steam game PlayCounter knows no file of offers them too, and Steam gets th
 
 it("without arguments Steam starts the game as before", async () => {
   setUpRocketLeague("steam");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await click(cardPlay("Play Rocket League in Steam"));
 
@@ -331,7 +338,7 @@ it("without arguments Steam starts the game as before", async () => {
 
 it("through Epic Games nothing is sent, and the window says to set them in Epic Games", async () => {
   setUpRocketLeague("epic");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await clickMenuItem("Startup arguments…");
   expect(dialog()!.textContent).toContain(

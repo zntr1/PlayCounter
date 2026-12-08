@@ -10,13 +10,14 @@ import {
   formatRegions,
   formattingLocale,
   getT,
+  isLanguageLoaded,
   setSystemDatePattern,
 } from "./i18n";
 
-afterEach(() => {
+afterEach(async () => {
   setSystemDatePattern(null);
   applyFormats(null, "auto");
-  applyLanguage("en");
+  await applyLanguage("en");
 });
 
 describe("language selection", () => {
@@ -60,6 +61,19 @@ describe("language selection", () => {
 });
 
 describe("registered translations", () => {
+  it("loads only requested locales on demand", () => {
+    expect(isLanguageLoaded("en")).toBe(true);
+    expect(isLanguageLoaded("ru")).toBe(false);
+  });
+
+  it("keeps the latest language when switches overlap", async () => {
+    const first = applyLanguage("pl");
+    const second = applyLanguage("fr");
+    await Promise.all([first, second]);
+    expect(appLanguage()).toBe("fr");
+    expect(getT("shell")("My Games")).toBe("Mes jeux");
+  });
+
   it.each([
     ["pt-BR", "Meus jogos"],
     ["zh-CN", "我的游戏"],
@@ -67,14 +81,14 @@ describe("registered translations", () => {
     ["fr", "Mes jeux"],
     ["pl", "Moje gry"],
     ["ru", "Мои игры"],
-  ] as const)("switches the app to %s", (language, label) => {
-    applyLanguage(language);
+  ] as const)("switches the app to %s", async (language, label) => {
+    await applyLanguage(language);
     expect(appLanguage()).toBe(language);
     expect(getT("shell")("My Games")).toBe(label);
   });
 
-  it("uses Brazilian Portuguese singular, plural and million forms", () => {
-    applyLanguage("pt-BR");
+  it("uses Brazilian Portuguese singular, plural and million forms", async () => {
+    await applyLanguage("pt-BR");
     const t = getT("common");
     expect(t("{{count}} sessions", { count: 1 })).toBe("1 sessão");
     expect(t("{{count}} sessions", { count: 2 })).toBe("2 sessões");
@@ -84,8 +98,8 @@ describe("registered translations", () => {
     expect(appLocale()).toBe("pt-BR");
   });
 
-  it("uses Spanish singular, plural and million forms", () => {
-    applyLanguage("es");
+  it("uses Spanish singular, plural and million forms", async () => {
+    await applyLanguage("es");
     const t = getT("common");
     expect(t("{{count}} sessions", { count: 1 })).toBe("1 sesión");
     expect(t("{{count}} sessions", { count: 2 })).toBe("2 sesiones");
@@ -94,8 +108,8 @@ describe("registered translations", () => {
     );
   });
 
-  it("uses the Chinese form for every count and retains interpolation", () => {
-    applyLanguage("zh-CN");
+  it("uses the Chinese form for every count and retains interpolation", async () => {
+    await applyLanguage("zh-CN");
     const t = getT("common");
     for (const count of [0, 1, 2, 1_000_000]) {
       expect(t("{{count}} sessions", { count })).toBe(`${count} 次游玩`);
@@ -111,15 +125,18 @@ describe("registered translations", () => {
   it.each([
     ["ru", ["1 сессия", "2 сессии", "5 сессий", "21 сессия", "1000000 сессий"]],
     ["pl", ["1 sesja", "2 sesje", "5 sesji", "21 sesji", "1000000 sesji"]],
-  ] as const)("uses the %s one, few and many forms", (language, expected) => {
-    applyLanguage(language);
-    const t = getT("common");
-    expect(
-      [1, 2, 5, 21, 1_000_000].map((count) =>
-        t("{{count}} sessions", { count }),
-      ),
-    ).toEqual(expected);
-  });
+  ] as const)(
+    "uses the %s one, few and many forms",
+    async (language, expected) => {
+      await applyLanguage(language);
+      const t = getT("common");
+      expect(
+        [1, 2, 5, 21, 1_000_000].map((count) =>
+          t("{{count}} sessions", { count }),
+        ),
+      ).toEqual(expected);
+    },
+  );
 });
 
 describe("format region and clock, regardless of language", () => {
@@ -139,8 +156,8 @@ describe("format region and clock, regardless of language", () => {
       (1234.5).toLocaleString(appLocale()),
     ].join(" · ");
 
-  it("writes dates and numbers the way the picked country does, in the app's language", () => {
-    applyLanguage("en");
+  it("writes dates and numbers the way the picked country does, in the app's language", async () => {
+    await applyLanguage("en");
     applyFormats("DE", "auto");
     expect(appLocale()).toBe("en-DE");
     expect(show()).toBe("Sat, 7 Nov · 21:14 · 1.234,5");
@@ -148,15 +165,15 @@ describe("format region and clock, regardless of language", () => {
     expect(show()).toMatch(/^Sat, Nov 7 · 9:14\sPM · 1,234\.5$/);
   });
 
-  it("switches between 24-hour and 12-hour times in every language", () => {
-    applyLanguage("de");
+  it("switches between 24-hour and 12-hour times in every language", async () => {
+    await applyLanguage("de");
     applyFormats(null, "12h");
     expect(show()).toMatch(/9:14\sPM/);
-    applyLanguage("en");
+    await applyLanguage("en");
     applyFormats("US", "24h");
     expect(show()).toContain("21:14");
     // Switching the language keeps the clock.
-    applyLanguage("fr");
+    await applyLanguage("fr");
     expect(show()).toContain("21:14");
     applyFormats(null, "12h");
     expect(show()).toMatch(/9:14\sPM/);
@@ -204,15 +221,15 @@ describe("dates in numbers", () => {
     ["pt-BR", "PT", "07/11/2026"],
   ] as const)(
     "writes them like the picked country, not like the app language: %s + %s = %s",
-    (language, region, expected) => {
-      applyLanguage(language);
+    async (language, region, expected) => {
+      await applyLanguage(language);
       applyFormats(region, "auto");
       expect(formatNumericDate(sample)).toBe(expected);
     },
   );
 
-  it("follows the computer's own date format when the region is automatic", () => {
-    applyLanguage("en");
+  it("follows the computer's own date format when the region is automatic", async () => {
+    await applyLanguage("en");
     setSystemDatePattern("dd.MM.yyyy");
     expect(formatNumericDate(sample)).toBe("07.11.2026");
     setSystemDatePattern("M/d/yyyy");
@@ -238,9 +255,9 @@ describe("dates in numbers", () => {
     expect(byCountry).toMatch(/^[\d./ -]+$/);
   });
 
-  it("treats a country the language can't take as automatic, like the Settings menu shows", () => {
+  it("treats a country the language can't take as automatic, like the Settings menu shows", async () => {
     setSystemDatePattern("dd.MM.yyyy");
-    applyLanguage("de");
+    await applyLanguage("de");
     applyFormats("US", "auto");
     expect(formatNumericDate(sample)).toBe("07.11.2026");
   });

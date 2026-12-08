@@ -147,7 +147,7 @@ import {
   type LaunchTarget,
   type PendingCommunitySuggestionTarget,
 } from "../../store";
-import { CommunitySuggestionForm } from "./DiscoveredView";
+import { CommunitySuggestionForm } from "./CommunitySuggestionForm";
 import { formatClock } from "./ActiveGameHero";
 import { playedSeconds } from "../../sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";

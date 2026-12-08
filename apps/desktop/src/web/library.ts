@@ -90,8 +90,8 @@ function load() {
     settings: { ...current.settings, apiEndpoint: apiEndpoint() },
   }));
   const state = useAppStore.getState();
-  applyLanguage(state.settings.language);
   applyFormats(state.settings.formatRegion ?? null, state.settings.clockFormat);
+  void applyLanguage(state.settings.language);
   // The player's card: the same games and facts My Games gives it.
   publishPlayerCard(
     buildPlayerCard(ownGamesFromState(state), (game) => {

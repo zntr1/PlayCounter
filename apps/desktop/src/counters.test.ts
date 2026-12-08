@@ -102,17 +102,17 @@ describe("a new game", () => {
     expect(controllerCounterId(journal)).toBe("deaths");
   });
 
-  it("names Deaths in the app's language until it is renamed; an own counter keeps its name", () => {
+  it("names Deaths in the app's language until it is renamed; an own counter keeps its name", async () => {
     const store = useAppStore.getState();
     const malenia = store.addGameCounter(eldenRing, "Malenia")!;
-    applyLanguage("de");
+    await applyLanguage("de");
     const counters = () =>
       orderedCounters(getGameJournal(useAppStore.getState(), eldenRing));
     const names = () =>
       Object.fromEntries(counters().map((c) => [c.id, counterName(c)]));
     expect(names()).toEqual({ deaths: "Tode", [malenia]: "Malenia" });
     store.updateGameCounter(eldenRing, "deaths", { name: "Tries" });
-    applyLanguage("en");
+    await applyLanguage("en");
     expect(names().deaths).toBe("Tries");
   });
 });

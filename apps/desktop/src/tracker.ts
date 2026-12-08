@@ -359,6 +359,7 @@ import {
   applyLanguage,
   formatNumericDate,
   getT,
+  subscribeLanguage,
 } from "./i18n";
 
 const t = getT("tracker");
@@ -646,30 +647,35 @@ export async function initializeTracker() {
   initializeControllerBridge();
   syncTrayNowPlaying();
   scheduleTraySync();
-  unsubscribeTraySync = useAppStore.subscribe((state, previousState) => {
-    if (
-      processTimer !== undefined &&
-      state.settings.pollingIntervalSeconds !==
-        previousState.settings.pollingIntervalSeconds
-    ) {
-      scheduleProcessPolling(state.settings.pollingIntervalSeconds);
-    }
-    if (state.activeSessions !== previousState.activeSessions) {
-      syncTrayNowPlaying();
-      scheduleTraySync();
-    }
-    // The tray texts are worded here, so a new language needs them again.
-    if (state.settings.language !== previousState.settings.language) {
-      syncTrayNowPlaying();
-    }
-    if (
-      state.backendHealth.status === "online" &&
-      previousState.backendHealth.status !== "online" &&
-      !canonicalBackfillDone
-    ) {
-      void backfillCanonicalGameIds();
-    }
-  });
+  const unsubscribeStoreTraySync = useAppStore.subscribe(
+    (state, previousState) => {
+      if (
+        processTimer !== undefined &&
+        state.settings.pollingIntervalSeconds !==
+          previousState.settings.pollingIntervalSeconds
+      ) {
+        scheduleProcessPolling(state.settings.pollingIntervalSeconds);
+      }
+      if (state.activeSessions !== previousState.activeSessions) {
+        syncTrayNowPlaying();
+        scheduleTraySync();
+      }
+      if (
+        state.backendHealth.status === "online" &&
+        previousState.backendHealth.status !== "online" &&
+        !canonicalBackfillDone
+      ) {
+        void backfillCanonicalGameIds();
+      }
+    },
+  );
+  // The tray texts are worded here, so send them again once a newly picked
+  // language has finished loading.
+  const unsubscribeLanguageTraySync = subscribeLanguage(syncTrayNowPlaying);
+  unsubscribeTraySync = () => {
+    unsubscribeStoreTraySync();
+    unsubscribeLanguageTraySync();
+  };
   logRuntime("tracker state hydrated");
 
   startupTimer = window.setTimeout(() => {
@@ -1838,12 +1844,12 @@ export function loadSavedDataWhileRunning(saved: Record<string, unknown>) {
     // Switch first, so whatever re-renders on the change reads the new
     // language.
     applyFormats(incoming.formatRegion, incoming.clockFormat);
-    applyLanguage(incoming.language);
+    void applyLanguage(incoming.language);
     hydrate({ whileRunning: true });
   } catch (error) {
     restorePersistedText(previous);
     applyFormats(before.formatRegion, before.clockFormat);
-    applyLanguage(before.language);
+    void applyLanguage(before.language);
     throw error;
   }
   const settings = useAppStore.getState().settings as Settings &

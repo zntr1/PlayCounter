@@ -12,10 +12,14 @@ import { WebApp } from "./WebApp";
 applyTheme("dark");
 const settings = readCopySettings();
 applyFormats(settings.formatRegion, settings.clockFormat);
-applyLanguage(settings.language);
-
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <WebApp />
-  </React.StrictMode>,
-);
+void applyLanguage(settings.language)
+  .catch((error: unknown) => {
+    console.error("Failed to load initial language bundle", error);
+  })
+  .finally(() => {
+    createRoot(document.getElementById("root")!).render(
+      <React.StrictMode>
+        <WebApp />
+      </React.StrictMode>,
+    );
+  });

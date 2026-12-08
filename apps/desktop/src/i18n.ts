@@ -1,182 +1,7 @@
 import type { ClockFormat } from "@playcounter/shared";
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
-import enAccounts from "./locales/en/accounts.json";
-import enAchievements from "./locales/en/achievements.json";
-import enCommon from "./locales/en/common.json";
-import enDialogs from "./locales/en/dialogs.json";
-import enDiscovered from "./locales/en/discovered.json";
-import enEmulators from "./locales/en/emulators.json";
-import enGames from "./locales/en/games.json";
-import enHistory from "./locales/en/history.json";
-import enIgdb from "./locales/en/igdb.json";
-import enImport from "./locales/en/import.json";
-import enMyGames from "./locales/en/myGames.json";
-import enNative from "./locales/en/native.json";
-import enNowPlaying from "./locales/en/nowPlaying.json";
-import enOverlays from "./locales/en/overlays.json";
-import enSettings from "./locales/en/settings.json";
-import enShell from "./locales/en/shell.json";
-import enSoftware from "./locales/en/software.json";
-import enMemoryLane from "./locales/en/memoryLane.json";
-import enConsole from "./locales/en/console.json";
-import enTour from "./locales/en/tour.json";
-import enTracker from "./locales/en/tracker.json";
-import enWeb from "./locales/en/web.json";
-import deAccounts from "./locales/de/accounts.json";
-import deAchievements from "./locales/de/achievements.json";
-import deCommon from "./locales/de/common.json";
-import deDialogs from "./locales/de/dialogs.json";
-import deDiscovered from "./locales/de/discovered.json";
-import deEmulators from "./locales/de/emulators.json";
-import deGames from "./locales/de/games.json";
-import deHistory from "./locales/de/history.json";
-import deIgdb from "./locales/de/igdb.json";
-import deImport from "./locales/de/import.json";
-import deMyGames from "./locales/de/myGames.json";
-import deNative from "./locales/de/native.json";
-import deNowPlaying from "./locales/de/nowPlaying.json";
-import deOverlays from "./locales/de/overlays.json";
-import deSettings from "./locales/de/settings.json";
-import deShell from "./locales/de/shell.json";
-import deSoftware from "./locales/de/software.json";
-import deMemoryLane from "./locales/de/memoryLane.json";
-import deConsole from "./locales/de/console.json";
-import deTour from "./locales/de/tour.json";
-import deTracker from "./locales/de/tracker.json";
-import deWeb from "./locales/de/web.json";
-import ptBRAccounts from "./locales/pt-BR/accounts.json";
-import ptBRAchievements from "./locales/pt-BR/achievements.json";
-import ptBRCommon from "./locales/pt-BR/common.json";
-import ptBRDialogs from "./locales/pt-BR/dialogs.json";
-import ptBRDiscovered from "./locales/pt-BR/discovered.json";
-import ptBREmulators from "./locales/pt-BR/emulators.json";
-import ptBRGames from "./locales/pt-BR/games.json";
-import ptBRHistory from "./locales/pt-BR/history.json";
-import ptBRIgdb from "./locales/pt-BR/igdb.json";
-import ptBRImport from "./locales/pt-BR/import.json";
-import ptBRMyGames from "./locales/pt-BR/myGames.json";
-import ptBRNative from "./locales/pt-BR/native.json";
-import ptBRNowPlaying from "./locales/pt-BR/nowPlaying.json";
-import ptBROverlays from "./locales/pt-BR/overlays.json";
-import ptBRSettings from "./locales/pt-BR/settings.json";
-import ptBRShell from "./locales/pt-BR/shell.json";
-import ptBRSoftware from "./locales/pt-BR/software.json";
-import ptBRMemoryLane from "./locales/pt-BR/memoryLane.json";
-import ptBRConsole from "./locales/pt-BR/console.json";
-import ptBRTour from "./locales/pt-BR/tour.json";
-import ptBRTracker from "./locales/pt-BR/tracker.json";
-import ptBRWeb from "./locales/pt-BR/web.json";
-import zhCNAccounts from "./locales/zh-CN/accounts.json";
-import zhCNAchievements from "./locales/zh-CN/achievements.json";
-import zhCNCommon from "./locales/zh-CN/common.json";
-import zhCNDialogs from "./locales/zh-CN/dialogs.json";
-import zhCNDiscovered from "./locales/zh-CN/discovered.json";
-import zhCNEmulators from "./locales/zh-CN/emulators.json";
-import zhCNGames from "./locales/zh-CN/games.json";
-import zhCNHistory from "./locales/zh-CN/history.json";
-import zhCNIgdb from "./locales/zh-CN/igdb.json";
-import zhCNImport from "./locales/zh-CN/import.json";
-import zhCNMyGames from "./locales/zh-CN/myGames.json";
-import zhCNNative from "./locales/zh-CN/native.json";
-import zhCNNowPlaying from "./locales/zh-CN/nowPlaying.json";
-import zhCNOverlays from "./locales/zh-CN/overlays.json";
-import zhCNSettings from "./locales/zh-CN/settings.json";
-import zhCNShell from "./locales/zh-CN/shell.json";
-import zhCNSoftware from "./locales/zh-CN/software.json";
-import zhCNMemoryLane from "./locales/zh-CN/memoryLane.json";
-import zhCNConsole from "./locales/zh-CN/console.json";
-import zhCNTour from "./locales/zh-CN/tour.json";
-import zhCNTracker from "./locales/zh-CN/tracker.json";
-import zhCNWeb from "./locales/zh-CN/web.json";
-import esAccounts from "./locales/es/accounts.json";
-import esAchievements from "./locales/es/achievements.json";
-import esCommon from "./locales/es/common.json";
-import esDialogs from "./locales/es/dialogs.json";
-import esDiscovered from "./locales/es/discovered.json";
-import esEmulators from "./locales/es/emulators.json";
-import esGames from "./locales/es/games.json";
-import esHistory from "./locales/es/history.json";
-import esIgdb from "./locales/es/igdb.json";
-import esImport from "./locales/es/import.json";
-import esMyGames from "./locales/es/myGames.json";
-import esNative from "./locales/es/native.json";
-import esNowPlaying from "./locales/es/nowPlaying.json";
-import esOverlays from "./locales/es/overlays.json";
-import esSettings from "./locales/es/settings.json";
-import esShell from "./locales/es/shell.json";
-import esSoftware from "./locales/es/software.json";
-import esMemoryLane from "./locales/es/memoryLane.json";
-import esConsole from "./locales/es/console.json";
-import esTour from "./locales/es/tour.json";
-import esTracker from "./locales/es/tracker.json";
-import esWeb from "./locales/es/web.json";
-import ruAccounts from "./locales/ru/accounts.json";
-import ruAchievements from "./locales/ru/achievements.json";
-import ruCommon from "./locales/ru/common.json";
-import ruDialogs from "./locales/ru/dialogs.json";
-import ruDiscovered from "./locales/ru/discovered.json";
-import ruEmulators from "./locales/ru/emulators.json";
-import ruGames from "./locales/ru/games.json";
-import ruHistory from "./locales/ru/history.json";
-import ruIgdb from "./locales/ru/igdb.json";
-import ruImport from "./locales/ru/import.json";
-import ruMyGames from "./locales/ru/myGames.json";
-import ruNative from "./locales/ru/native.json";
-import ruNowPlaying from "./locales/ru/nowPlaying.json";
-import ruOverlays from "./locales/ru/overlays.json";
-import ruSettings from "./locales/ru/settings.json";
-import ruShell from "./locales/ru/shell.json";
-import ruSoftware from "./locales/ru/software.json";
-import ruMemoryLane from "./locales/ru/memoryLane.json";
-import ruConsole from "./locales/ru/console.json";
-import ruTour from "./locales/ru/tour.json";
-import ruTracker from "./locales/ru/tracker.json";
-import ruWeb from "./locales/ru/web.json";
-import plAccounts from "./locales/pl/accounts.json";
-import plAchievements from "./locales/pl/achievements.json";
-import plCommon from "./locales/pl/common.json";
-import plDialogs from "./locales/pl/dialogs.json";
-import plDiscovered from "./locales/pl/discovered.json";
-import plEmulators from "./locales/pl/emulators.json";
-import plGames from "./locales/pl/games.json";
-import plHistory from "./locales/pl/history.json";
-import plIgdb from "./locales/pl/igdb.json";
-import plImport from "./locales/pl/import.json";
-import plMyGames from "./locales/pl/myGames.json";
-import plNative from "./locales/pl/native.json";
-import plNowPlaying from "./locales/pl/nowPlaying.json";
-import plOverlays from "./locales/pl/overlays.json";
-import plSettings from "./locales/pl/settings.json";
-import plShell from "./locales/pl/shell.json";
-import plSoftware from "./locales/pl/software.json";
-import plMemoryLane from "./locales/pl/memoryLane.json";
-import plConsole from "./locales/pl/console.json";
-import plTour from "./locales/pl/tour.json";
-import plTracker from "./locales/pl/tracker.json";
-import plWeb from "./locales/pl/web.json";
-import frAccounts from "./locales/fr/accounts.json";
-import frAchievements from "./locales/fr/achievements.json";
-import frCommon from "./locales/fr/common.json";
-import frDialogs from "./locales/fr/dialogs.json";
-import frDiscovered from "./locales/fr/discovered.json";
-import frEmulators from "./locales/fr/emulators.json";
-import frGames from "./locales/fr/games.json";
-import frHistory from "./locales/fr/history.json";
-import frIgdb from "./locales/fr/igdb.json";
-import frImport from "./locales/fr/import.json";
-import frMyGames from "./locales/fr/myGames.json";
-import frNative from "./locales/fr/native.json";
-import frNowPlaying from "./locales/fr/nowPlaying.json";
-import frOverlays from "./locales/fr/overlays.json";
-import frSettings from "./locales/fr/settings.json";
-import frShell from "./locales/fr/shell.json";
-import frSoftware from "./locales/fr/software.json";
-import frMemoryLane from "./locales/fr/memoryLane.json";
-import frConsole from "./locales/fr/console.json";
-import frTour from "./locales/fr/tour.json";
-import frTracker from "./locales/fr/tracker.json";
-import frWeb from "./locales/fr/web.json";
+import type enBundle from "./locales/en";
 import {
   isAppLanguage,
   resolveLanguage,
@@ -214,214 +39,70 @@ export const LANGUAGE_NAMES: Record<AppLanguage, string> = {
   ru: "Русский",
 };
 
-const resources = {
-  en: {
-    accounts: enAccounts,
-    achievements: enAchievements,
-    common: enCommon,
-    dialogs: enDialogs,
-    discovered: enDiscovered,
-    emulators: enEmulators,
-    games: enGames,
-    history: enHistory,
-    igdb: enIgdb,
-    import: enImport,
-    myGames: enMyGames,
-    native: enNative,
-    nowPlaying: enNowPlaying,
-    overlays: enOverlays,
-    settings: enSettings,
-    shell: enShell,
-    software: enSoftware,
-    memoryLane: enMemoryLane,
-    console: enConsole,
-    tour: enTour,
-    tracker: enTracker,
-    web: enWeb,
-  },
-  de: {
-    accounts: deAccounts,
-    achievements: deAchievements,
-    common: deCommon,
-    dialogs: deDialogs,
-    discovered: deDiscovered,
-    emulators: deEmulators,
-    games: deGames,
-    history: deHistory,
-    igdb: deIgdb,
-    import: deImport,
-    myGames: deMyGames,
-    native: deNative,
-    nowPlaying: deNowPlaying,
-    overlays: deOverlays,
-    settings: deSettings,
-    shell: deShell,
-    software: deSoftware,
-    memoryLane: deMemoryLane,
-    console: deConsole,
-    tour: deTour,
-    tracker: deTracker,
-    web: deWeb,
-  },
-  "pt-BR": {
-    accounts: ptBRAccounts,
-    achievements: ptBRAchievements,
-    common: ptBRCommon,
-    dialogs: ptBRDialogs,
-    discovered: ptBRDiscovered,
-    emulators: ptBREmulators,
-    games: ptBRGames,
-    history: ptBRHistory,
-    igdb: ptBRIgdb,
-    import: ptBRImport,
-    myGames: ptBRMyGames,
-    native: ptBRNative,
-    nowPlaying: ptBRNowPlaying,
-    overlays: ptBROverlays,
-    settings: ptBRSettings,
-    shell: ptBRShell,
-    software: ptBRSoftware,
-    memoryLane: ptBRMemoryLane,
-    console: ptBRConsole,
-    tour: ptBRTour,
-    tracker: ptBRTracker,
-    web: ptBRWeb,
-  },
-  "zh-CN": {
-    accounts: zhCNAccounts,
-    achievements: zhCNAchievements,
-    common: zhCNCommon,
-    dialogs: zhCNDialogs,
-    discovered: zhCNDiscovered,
-    emulators: zhCNEmulators,
-    games: zhCNGames,
-    history: zhCNHistory,
-    igdb: zhCNIgdb,
-    import: zhCNImport,
-    myGames: zhCNMyGames,
-    native: zhCNNative,
-    nowPlaying: zhCNNowPlaying,
-    overlays: zhCNOverlays,
-    settings: zhCNSettings,
-    shell: zhCNShell,
-    software: zhCNSoftware,
-    memoryLane: zhCNMemoryLane,
-    console: zhCNConsole,
-    tour: zhCNTour,
-    tracker: zhCNTracker,
-    web: zhCNWeb,
-  },
-  es: {
-    accounts: esAccounts,
-    achievements: esAchievements,
-    common: esCommon,
-    dialogs: esDialogs,
-    discovered: esDiscovered,
-    emulators: esEmulators,
-    games: esGames,
-    history: esHistory,
-    igdb: esIgdb,
-    import: esImport,
-    myGames: esMyGames,
-    native: esNative,
-    nowPlaying: esNowPlaying,
-    overlays: esOverlays,
-    settings: esSettings,
-    shell: esShell,
-    software: esSoftware,
-    memoryLane: esMemoryLane,
-    console: esConsole,
-    tour: esTour,
-    tracker: esTracker,
-    web: esWeb,
-  },
-  ru: {
-    accounts: ruAccounts,
-    achievements: ruAchievements,
-    common: ruCommon,
-    dialogs: ruDialogs,
-    discovered: ruDiscovered,
-    emulators: ruEmulators,
-    games: ruGames,
-    history: ruHistory,
-    igdb: ruIgdb,
-    import: ruImport,
-    myGames: ruMyGames,
-    native: ruNative,
-    nowPlaying: ruNowPlaying,
-    overlays: ruOverlays,
-    settings: ruSettings,
-    shell: ruShell,
-    software: ruSoftware,
-    memoryLane: ruMemoryLane,
-    console: ruConsole,
-    tour: ruTour,
-    tracker: ruTracker,
-    web: ruWeb,
-  },
-  pl: {
-    accounts: plAccounts,
-    achievements: plAchievements,
-    common: plCommon,
-    dialogs: plDialogs,
-    discovered: plDiscovered,
-    emulators: plEmulators,
-    games: plGames,
-    history: plHistory,
-    igdb: plIgdb,
-    import: plImport,
-    myGames: plMyGames,
-    native: plNative,
-    nowPlaying: plNowPlaying,
-    overlays: plOverlays,
-    settings: plSettings,
-    shell: plShell,
-    software: plSoftware,
-    memoryLane: plMemoryLane,
-    console: plConsole,
-    tour: plTour,
-    tracker: plTracker,
-    web: plWeb,
-  },
-  fr: {
-    accounts: frAccounts,
-    achievements: frAchievements,
-    common: frCommon,
-    dialogs: frDialogs,
-    discovered: frDiscovered,
-    emulators: frEmulators,
-    games: frGames,
-    history: frHistory,
-    igdb: frIgdb,
-    import: frImport,
-    myGames: frMyGames,
-    native: frNative,
-    nowPlaying: frNowPlaying,
-    overlays: frOverlays,
-    settings: frSettings,
-    shell: frShell,
-    software: frSoftware,
-    memoryLane: frMemoryLane,
-    console: frConsole,
-    tour: frTour,
-    tracker: frTracker,
-    web: frWeb,
-  },
+type LocaleResources = typeof enBundle;
+type Namespace = keyof LocaleResources;
+type LocaleBundle = Record<Namespace, Record<string, string>>;
+
+const localeLoaders: Record<
+  AppLanguage,
+  () => Promise<{ default: LocaleBundle }>
+> = {
+  en: () => import("./locales/en"),
+  de: () => import("./locales/de"),
+  "pt-BR": () => import("./locales/pt-BR"),
+  "zh-CN": () => import("./locales/zh-CN"),
+  es: () => import("./locales/es"),
+  fr: () => import("./locales/fr"),
+  pl: () => import("./locales/pl"),
+  ru: () => import("./locales/ru"),
 };
 
-type Namespace = keyof (typeof resources)["en"];
+const loadedLanguages = new Set<AppLanguage>();
+const pendingLoads = new Map<AppLanguage, Promise<void>>();
+
+function loadLocale(language: AppLanguage): Promise<void> {
+  if (loadedLanguages.has(language)) return Promise.resolve();
+  const inFlight = pendingLoads.get(language);
+  if (inFlight) return inFlight;
+  const promise = localeLoaders[language]()
+    .then(({ default: bundle }) => {
+      for (const [namespace, texts] of Object.entries(bundle)) {
+        i18next.addResourceBundle(language, namespace, texts, true, true);
+      }
+      loadedLanguages.add(language);
+    })
+    .finally(() => {
+      pendingLoads.delete(language);
+    });
+  pendingLoads.set(language, promise);
+  return promise;
+}
+
+/** Loads the active locale and, for non-English languages, the English
+ *  fallback bundle so missing keys still render in English. */
+export function ensureLanguageLoaded(language: AppLanguage): Promise<void> {
+  if (language === "en") return loadLocale("en");
+  return Promise.all([loadLocale("en"), loadLocale(language)]).then(
+    () => undefined,
+  );
+}
+
+/** Whether a language's bundle (and its English fallback) is loaded. */
+export function isLanguageLoaded(language: AppLanguage): boolean {
+  return loadedLanguages.has("en") && loadedLanguages.has(language);
+}
 
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "settings";
     keySeparator: false;
     nsSeparator: false;
-    resources: (typeof resources)["en"];
+    resources: LocaleResources;
   }
 }
 
 void i18next.use(initReactI18next).init({
-  resources,
+  resources: {},
   lng: "en",
   fallbackLng: "en",
   defaultNS: "settings",
@@ -430,9 +111,29 @@ void i18next.use(initReactI18next).init({
   nsSeparator: false,
   // React escapes text when it renders it.
   interpolation: { escapeValue: false },
-  // Every text ships with the app, so the first render already has them.
+  // Initialized synchronously so module-level getT() works before the active
+  // locale chunk finishes loading.
   initAsync: false,
 });
+
+// Monotonic revision bumped whenever i18next switches to a loaded language so
+// React roots that read t() outside useTranslation() re-render once the new
+// locale chunk arrives.
+let languageRevision = 0;
+i18next.on("languageChanged", () => {
+  languageRevision += 1;
+});
+
+export function subscribeLanguage(listener: () => void) {
+  i18next.on("languageChanged", listener);
+  return () => {
+    i18next.off("languageChanged", listener);
+  };
+}
+
+export function getLanguageRevision() {
+  return languageRevision;
+}
 
 // {{count, number}} in a text formats like the rest of the app.
 i18next.services.formatter?.add("number", (value, _language, options) =>
@@ -686,13 +387,34 @@ export function weekdayNames(width: "short" | "long") {
   );
 }
 
-/** Switches texts, date and number formats and <html lang> to the setting. */
-export function applyLanguage(setting: string | undefined) {
-  const locales = systemLocales();
-  const language = resolveLanguage(setting, locales);
+let languageRequestId = 0;
+
+function commitLanguage(
+  language: AppLanguage,
+  locales: readonly string[],
+  forceEmit: boolean,
+) {
   currentLocale = formattingLocale(language, locales[0], formats);
   if (typeof document !== "undefined") {
     document.documentElement.lang = language;
   }
-  if (i18next.language !== language) void i18next.changeLanguage(language);
+  if (forceEmit || i18next.language !== language) {
+    void i18next.changeLanguage(language);
+  }
+}
+
+/** Switches texts, date and number formats and <html lang> to the setting,
+ *  dynamically loading the language's translation bundle on demand. */
+export function applyLanguage(setting: string | undefined): Promise<void> {
+  const requestId = ++languageRequestId;
+  const locales = systemLocales();
+  const language = resolveLanguage(setting, locales);
+  if (isLanguageLoaded(language)) {
+    commitLanguage(language, locales, false);
+    return Promise.resolve();
+  }
+  return ensureLanguageLoaded(language).then(() => {
+    if (requestId !== languageRequestId) return;
+    commitLanguage(language, locales, true);
+  });
 }

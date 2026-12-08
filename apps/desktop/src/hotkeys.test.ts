@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import i18next from "i18next";
+import { applyLanguage } from "./i18n";
 import {
   disposeHotkeys,
   formatHotkey,
@@ -275,14 +275,14 @@ describe("shortcut recorder", () => {
     ).toBe("Control+KeyZ");
   });
   it("records the same shortcut in every language and only translates the label", async () => {
-    await i18next.changeLanguage("de");
+    await applyLanguage("de");
     try {
       expect(shortcutFromKey({ ...key, ctrlKey: true, shiftKey: true })).toBe(
         "Control+Shift+KeyP",
       );
       expect(formatHotkey("Control+Shift+KeyP")).toBe("Strg+Umschalt+P");
     } finally {
-      await i18next.changeLanguage("en");
+      await applyLanguage("en");
     }
   });
 
@@ -435,14 +435,14 @@ describe("shortcut recorder", () => {
     expect(formatHotkey("PrintScreen")).toBe("Print Screen");
     expect(formatHotkey("MediaPlayPause")).toBe("Play/Pause");
     expect(formatHotkey("AudioVolumeUp")).toBe("Volume up");
-    await i18next.changeLanguage("de");
+    await applyLanguage("de");
     try {
       expect(formatHotkey("Pause")).toBe("Pause");
       expect(formatHotkey("ScrollLock")).toBe("Rollen");
       expect(formatHotkey("PrintScreen")).toBe("Druck");
       expect(formatHotkey("AudioVolumeUp")).toBe("Lauter");
     } finally {
-      await i18next.changeLanguage("en");
+      await applyLanguage("en");
     }
   });
 });
@@ -482,14 +482,14 @@ describe("mouse buttons", () => {
   it("names mouse buttons in the app's language", async () => {
     expect(formatHotkey("Mouse4")).toBe("Mouse 4");
     expect(formatHotkey("Control+MouseMiddle")).toBe("Ctrl+Middle mouse button");
-    await i18next.changeLanguage("de");
+    await applyLanguage("de");
     try {
       expect(formatHotkey("Mouse5")).toBe("Maus 5");
       expect(formatHotkey("Shift+MouseMiddle")).toBe(
         "Umschalt+Mittlere Maustaste",
       );
     } finally {
-      await i18next.changeLanguage("en");
+      await applyLanguage("en");
     }
   });
 

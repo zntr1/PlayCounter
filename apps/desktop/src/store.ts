@@ -215,6 +215,7 @@ export type GameMetadata = {
   name: string;
   coverUrl: string;
   releaseYear?: number;
+  platforms?: string[];
   source: Exclude<GameSource, "custom">;
 };
 
@@ -2284,7 +2285,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       createPersistedPayload(persistableState({ ...get(), settings })),
     );
     applyFormats(settings.formatRegion, settings.clockFormat);
-    applyLanguage(settings.language);
+    void applyLanguage(settings.language);
     set({ settings });
     applyTheme(settings.theme, settings.accentColor);
   },
@@ -2302,7 +2303,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setLanguage: (language) => {
     // Switch first, so whatever re-renders on the change reads the new language.
-    applyLanguage(language);
+    void applyLanguage(language);
     set((state) => ({
       settings: { ...state.settings, language },
     }));

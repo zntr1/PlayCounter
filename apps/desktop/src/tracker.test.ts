@@ -6,7 +6,7 @@ import { setAccountSession } from "./account/session";
 import { rateLimitedFetch } from "./rateLimitedFetch";
 import { validateBackupData } from "./backupValidation";
 import * as overlayBridge from "./desktopOverlayBridge";
-import i18next from "i18next";
+import { applyLanguage } from "./i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { invokeMock, openMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
@@ -5891,7 +5891,7 @@ describe("start page", () => {
 
 describe("match lookup errors", () => {
   afterEach(async () => {
-    await i18next.changeLanguage("en");
+    await applyLanguage("en");
   });
 
   function failMatchLookup() {
@@ -5920,7 +5920,7 @@ describe("match lookup errors", () => {
   it.each(["en", "de", "zh-CN"])(
     "goes away once the server answers again (%s)",
     async (language) => {
-      await i18next.changeLanguage(language);
+      await applyLanguage(language);
       failMatchLookup();
       await scanProcessesNow();
       expect(useAppStore.getState().runtimeError).toContain("Failed to fetch");

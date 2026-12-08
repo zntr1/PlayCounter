@@ -190,9 +190,9 @@ describe("asking for a sign-in code", () => {
       },
     });
 
-    applyLanguage("de");
+    await applyLanguage("de");
     await requestSignInCode("phil@example.com");
-    applyLanguage("pt-BR");
+    await applyLanguage("pt-BR");
     await requestSignInCode("phil@example.com");
     expect(asked).toEqual([
       ["phil@example.com", "de"],

@@ -40,7 +40,7 @@ import { exeProductName, peekExeDetails } from "../exeDetails";
 import { TOUR_DEMO_GAME } from "../tour/tourDemoGame";
 import { findTour, type TourStep } from "../tour/tourDefinitions";
 import { emitTourEvent } from "../tour/tourEvents";
-import { CommunitySuggestionForm } from "./DiscoveredView";
+import { CommunitySuggestionForm } from "./CommunitySuggestionForm";
 import { ActiveGameHero } from "./ActiveGameHero";
 import {
   AmbiguousMatchCard,

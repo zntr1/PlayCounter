@@ -78,15 +78,39 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  const state = useAppStore.getState();
+  const view = state.activeView;
+  const needsGames =
+    view === "games" ||
+    view === "profile" ||
+    (view !== "now" &&
+      view !== "history" &&
+      state.settings.viewShowHero?.[view] === true);
+  if (needsGames) {
+    await vi.waitFor(
+      () => expect(useLibrarySources.getState().ready).toBe(true),
+      { timeout: 5000 },
+    );
+  }
+}
+
 function banner() {
   return container.querySelector('[data-banner-variant="compact"]');
 }
-function toggle(label: "Show banner" | "Hide banner") {
+async function toggle(label: "Show banner" | "Hide banner") {
   const button = [
     ...container.querySelectorAll<HTMLButtonElement>("button"),
   ].find((item) => item.textContent?.trim() === label);
   expect(button).toBeDefined();
-  return act(() => button!.click());
+  await act(() => button!.click());
+  if (label === "Show banner") {
+    await vi.waitFor(
+      () => expect(useLibrarySources.getState().ready).toBe(true),
+      { timeout: 5000 },
+    );
+  }
 }
 
 async function menuItem(label: string) {
@@ -103,7 +127,7 @@ async function menuItem(label: string) {
 }
 
 it("saves visibility separately for each view without mounting hidden library cards", async () => {
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()).toBeNull();
   await toggle("Show banner");
   expect(banner()?.querySelector("h2")?.textContent).toBe("Library favorite");
@@ -125,7 +149,7 @@ it("saves visibility separately for each view without mounting hidden library ca
 
 it("lets the banner menu switch between the compact card and full details", async () => {
   useAppStore.getState().setViewShowHero("achievements", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()).not.toBeNull();
   expect(container.querySelector("main")?.dataset.bannerLayout).toBe("compact");
   await menuItem("Show more banner details");
@@ -145,7 +169,7 @@ it("lets the banner menu switch between the compact card and full details", asyn
 it("shows no pinned-game banner or toggle on My History", async () => {
   useAppStore.getState().setViewShowHero("history", true);
   useAppStore.getState().setActiveView("history");
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()).toBeNull();
   expect(container.textContent).toContain("History content");
   expect(
@@ -162,7 +186,7 @@ it("runs the profile's own picture behind the title bar, with no pinned-game ban
   useAppStore.getState().setViewShowHero("profile", true);
   useAppStore.getState().setActiveView("profile");
   useProfileStageArt.setState({ art: { url: "/profile-wall.jpg", y: 40 } });
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()).toBeNull();
   expect(
     [...container.querySelectorAll("button")].some((button) =>
@@ -180,7 +204,7 @@ it("runs the profile's own picture behind the title bar, with no pinned-game ban
 // Phil, 2026-11-30: at the foot of the sidebar the account hid the list on a
 // small screen; it moved to the title bar, and nothing there goes away.
 it("keeps the account in the title bar, next to the website and Discord", async () => {
-  await act(() => root.render(<App />));
+  await renderApp();
   const account = container.querySelector('[data-tour="nav-profile"]')!;
   expect(account.closest("header")).not.toBeNull();
   expect(account.closest("aside")).toBeNull();
@@ -202,7 +226,7 @@ it("says on every page that this PC is visited, and keeps launcher imports off",
     visit: true,
   });
   try {
-    await act(() => root.render(<App />));
+    await renderApp();
     expect(container.textContent).toContain("You're visiting this PC");
     for (const view of ["import", "accounts"] as const) {
       await act(() => useAppStore.getState().setActiveView(view));
@@ -257,7 +281,7 @@ it("keeps Now Playing on the first running game despite a saved library banner p
     ).toBe(false);
   }
 
-  await act(() => root.render(<App />));
+  await renderApp();
   expectRunningGame("First running game", "/first-running-banner.jpg");
 
   await act(() => useAppStore.getState().setActiveView("achievements"));
@@ -292,7 +316,7 @@ it("runs the banner art on behind the notices above the page", async () => {
     ],
     runtimeError: "Could not save",
   });
-  await act(() => root.render(<App />));
+  await renderApp();
   const art = container.querySelector(".titlebar-art")!;
   const bar = container.querySelector("header")!;
   const notice = container.querySelector('[role="alert"]')!;
@@ -309,7 +333,7 @@ it("runs the banner art on behind the notices above the page", async () => {
 
 it("loads a saved banner before opening My Games and follows new play evidence", async () => {
   useAppStore.getState().setViewShowHero("achievements", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()?.querySelector("h2")?.textContent).toBe("Library favorite");
   await act(() =>
     useAppStore.setState({
@@ -351,7 +375,7 @@ it("uses the global banner on other views after visiting a shelf with its own ba
     featuredGame: { gameId: -2, source: "custom" },
   });
   useAppStore.getState().setViewShowHero("achievements", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   const shelf = [
     ...container.querySelectorAll<HTMLButtonElement>(
       '[aria-label="Library shelf"] [role="tab"]',
@@ -390,7 +414,7 @@ it("keeps a launch in progress locked when switching to another banner", async (
     ]),
   });
   useAppStore.getState().setViewShowHero("achievements", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   const play = banner()!.querySelector<HTMLButtonElement>(
     '[aria-label="Play: Library favorite"]',
   )!;
@@ -419,7 +443,7 @@ it("opens My History filtered to the banner's game, as a chip rather than search
     ],
   });
   useAppStore.getState().setViewShowHero("achievements", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(banner()?.querySelector("h2")?.textContent).toBe("Library favorite");
   await menuItem("Show history");
   const state = useAppStore.getState();
@@ -457,7 +481,7 @@ const artImages = () =>
 
 it("keeps the banner art hidden over the blurred cover until it has loaded, then fades it in", async () => {
   bannerWithArt();
-  await act(() => root.render(<App />));
+  await renderApp();
   const card = banner()!;
   const art = card.querySelector<HTMLImageElement>(
     'img[src="/library-banner.jpg"]',
@@ -476,7 +500,7 @@ it("keeps the banner art hidden over the blurred cover until it has loaded, then
 
 it("fades in the art around the banner and behind the title bar as well", async () => {
   bannerWithArt();
-  await act(() => root.render(<App />));
+  await renderApp();
   // The card, the continuation around it and the title bar strip.
   expect(artImages().length).toBeGreaterThanOrEqual(3);
   for (const img of artImages())
@@ -488,7 +512,7 @@ it("fades in the art around the banner and behind the title bar as well", async 
    blurred cover under the art is the card's placeholder. */
 it("shimmers only the banner card's art while it loads, not the decoration around it", async () => {
   bannerWithArt();
-  await act(() => root.render(<App />));
+  await renderApp();
   const card = banner()!;
   const shimmering = artImages().filter(
     (img) => !img.hasAttribute("data-no-shimmer"),
@@ -508,7 +532,7 @@ it("shows banner art the webview already has at once", async () => {
     1920,
   );
   bannerWithArt();
-  await act(() => root.render(<App />));
+  await renderApp();
   for (const img of artImages()) {
     expect(img.hasAttribute("data-img-loading")).toBe(false);
     expect(img.hasAttribute("data-img-fade-in")).toBe(false);

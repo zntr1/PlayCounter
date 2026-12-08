@@ -154,7 +154,7 @@ describe("the code step names the terms of use and the minimum age", () => {
   // The terms exist in German and English only: a player who reads the app
   // in another language is told so where the terms are accepted.
   it("says in another language that the terms are in German and English", async () => {
-    applyLanguage("fr");
+    await applyLanguage("fr");
     try {
       await open();
       await type("phil@example.com");
@@ -164,7 +164,7 @@ describe("the code step names the terms of use and the minimum age", () => {
         "Les Conditions d'utilisation sont disponibles en allemand et en anglais.",
       );
     } finally {
-      applyLanguage("en");
+      await applyLanguage("en");
     }
   });
 

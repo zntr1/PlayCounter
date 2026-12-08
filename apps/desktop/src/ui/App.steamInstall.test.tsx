@@ -69,6 +69,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  await vi.waitFor(() => expect(useLibrarySources.getState().ready).toBe(true), {
+    timeout: 5000,
+  });
+}
+
 function installButtons() {
   return container.querySelectorAll<HTMLButtonElement>(
     `button[aria-label="${installLabel}"]`,
@@ -78,7 +85,7 @@ function installButtons() {
 it("offers Steam's installer for an uninstalled import when turned on", async () => {
   useAppStore.getState().setLauncherSetting("gameLaunchingEnabled", true);
   useAppStore.getState().setShowInstallInSteam(true);
-  await act(() => root.render(<App />));
+  await renderApp();
 
   expect(installButtons().length).toBeGreaterThan(0);
   await act(async () => installButtons()[0].click());
@@ -103,13 +110,13 @@ it("offers Steam's installer for an uninstalled import when turned on", async ()
 
 it("keeps the installer hidden by default", async () => {
   useAppStore.getState().setLauncherSetting("gameLaunchingEnabled", true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(installButtons()).toHaveLength(0);
 });
 
 it("keeps the installer hidden while PlayCounter may not launch games", async () => {
   useAppStore.getState().setShowInstallInSteam(true);
   useAppStore.getState().setLauncherSetting("gameLaunchingEnabled", false);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(installButtons()).toHaveLength(0);
 });

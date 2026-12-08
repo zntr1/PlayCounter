@@ -286,7 +286,7 @@ describe("search over every setting", () => {
   });
 
   it("searches the texts in the app's language", async () => {
-    applyLanguage("de");
+    await applyLanguage("de");
     await renderSettings();
     await search("Sprache");
     expect(container.querySelector("[data-results]")).not.toBeNull();
@@ -1022,7 +1022,7 @@ describe("formats regardless of language", () => {
   });
 
   it("offers only the countries the language can write dates for", async () => {
-    applyLanguage("de");
+    await applyLanguage("de");
     await renderSettings();
     const select = byLabel<HTMLSelectElement>("Regionales Format");
     const values = [...select.options].map((option) => option.value);

@@ -103,6 +103,13 @@ function setLaunchFile(path: string) {
     .setManualLaunchTarget({ exeName: "RocketLeague.exe", path, owner });
 }
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  await vi.waitFor(() => expect(useLibrarySources.getState().ready).toBe(true), {
+    timeout: 5000,
+  });
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
@@ -216,7 +223,7 @@ const launchedPath = () =>
 
 it("nothing ticked: Automatic, Play goes through Steam", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const flyout = await openLaunchOptions();
   expect(flyout.textContent).toContain("Start with");
@@ -229,7 +236,7 @@ it("nothing ticked: Automatic, Play goes through Steam", async () => {
 
 it("Launch file ticked: Play starts RocketLeague.exe and Steam is not called", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await tick("Launch file (RocketLeague.exe)");
   await click(cardPlay("Play Rocket League"));
@@ -246,7 +253,7 @@ it("Launch file ticked: Play starts RocketLeague.exe and Steam is not called", a
 
 it("a launch file set before the first start: Play starts it, Launch file is ticked", async () => {
   setUpRocketLeague("steam", "252950", { learned: false });
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const before = await openLaunchOptions();
   // Only Steam so far: nothing to choose.
@@ -270,7 +277,7 @@ it("a launch file set before the first start: Play starts it, Launch file is tic
 it("a launch file set, then Steam ticked: Play goes through Steam", async () => {
   setUpRocketLeague("steam", "252950");
   setLaunchFile(pickedPath);
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await tick("Steam");
   await click(cardPlay("Play Rocket League in Steam"));
@@ -283,7 +290,7 @@ it("a launch file set, then Steam ticked: Play goes through Steam", async () => 
 
 it("Steam ticked, then uninstalled in Steam: Play starts the learned .exe", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
   await tick("Steam");
 
   await act(async () =>
@@ -296,7 +303,7 @@ it("Steam ticked, then uninstalled in Steam: Play starts the learned .exe", asyn
 
 it("Steam ticked, Change launch file…: Launch file is ticked and Play starts the new file", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
   await tick("Steam");
 
   await tick("Change launch file…");
@@ -313,7 +320,7 @@ it("Steam ticked, Change launch file…: Launch file is ticked and Play starts t
 
 it("Forget launch file after picking one: Automatic again, Play goes through Steam", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
   await tick("Change launch file…");
 
   await tick("Forget launch file");
@@ -331,7 +338,7 @@ it("Forget launch file after picking one: Automatic again, Play goes through Ste
 
 it("the banner follows the choice: Launch file ticked starts the .exe", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
   await tick("Launch file (RocketLeague.exe)");
 
   expect(bannerPlay("Play in Steam")).toBeNull();
@@ -347,7 +354,7 @@ it("the banner follows the choice: Launch file ticked starts the .exe", async ()
 it("the banner follows the choice: a launch file set and Steam ticked goes through Steam", async () => {
   setUpRocketLeague("steam", "252950");
   setLaunchFile(pickedPath);
-  await act(() => root.render(<App />));
+  await renderApp();
   await tick("Steam");
 
   await click(bannerPlay("Play in Steam"));
@@ -360,7 +367,7 @@ it("the banner follows the choice: a launch file set and Steam ticked goes throu
 
 it("a game with one way only has no Start with", async () => {
   setUpRocketLeague("steam", "252950", { learned: false });
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const flyout = await openLaunchOptions();
   expect(flyout.textContent).not.toContain("Start with");
@@ -369,7 +376,7 @@ it("a game with one way only has no Start with", async () => {
 
 it("an Epic game with Launch file ticked starts the .exe", async () => {
   setUpRocketLeague("epic", "Sugar");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   await tick("Launch file (RocketLeague.exe)");
   await click(cardPlay("Play Rocket League"));
