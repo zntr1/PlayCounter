@@ -17,6 +17,7 @@ import {
   type RefObject,
 } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
+import { formatSearchPlatforms } from "../searchPlatforms";
 import type { GameStatus } from "../personalLibrary";
 import type {
   QuickAddChoice,
@@ -523,6 +524,7 @@ export function QuickAddWindow({
               >
                 {state.results.map((game, index) => {
                   const marked = index === state.mark;
+                  const platforms = formatSearchPlatforms(game.platforms, 3);
                   return (
                     <button
                       key={game.igdbId}
@@ -557,9 +559,14 @@ export function QuickAddWindow({
                         >
                           {game.name}
                         </span>
-                        {game.releaseYear ? (
-                          <span className="block text-xs text-text-muted">
-                            {game.releaseYear}
+                        {game.releaseYear || platforms ? (
+                          <span
+                            className="block truncate text-xs text-text-muted"
+                            title={platforms?.tooltip}
+                          >
+                            {game.releaseYear ? String(game.releaseYear) : ""}
+                            {game.releaseYear && platforms ? " · " : ""}
+                            {platforms?.summary ?? ""}
                           </span>
                         ) : null}
                       </span>

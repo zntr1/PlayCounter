@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
 import { searchLibraryGames } from "../library/gameLookup";
+import { formatSearchPlatforms } from "../searchPlatforms";
 import {
   addAndShareGameFile,
   addGameWithoutFile,
@@ -589,47 +590,55 @@ export function AddGameDialog({
               aria-label={t("Search results")}
               className="grid max-h-64 gap-1.5 overflow-y-auto pr-1"
             >
-              {results.map((game) => (
-                <button
-                  key={game.igdbId}
-                  type="button"
-                  role="option"
-                  aria-selected={selected?.igdbId === game.igdbId}
-                  onClick={() => {
-                    setSelected(game);
-                    setMessage("");
-                  }}
-                  className={clsx(
-                    "flex items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                    selected?.igdbId === game.igdbId
-                      ? "border-accent/70 bg-accent-tint"
-                      : "border-border bg-surface hover:bg-surface-hover",
-                  )}
-                >
-                  {game.coverUrl ? (
-                    <GameCover
-                      src={game.coverUrl}
-                      alt=""
-                      className="h-[54px] w-[40px] shrink-0 rounded-md object-cover"
-                    />
-                  ) : (
-                    <span className="h-[54px] w-[40px] shrink-0 rounded-md bg-surface-hover" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-text">
-                      {game.name}
+              {results.map((game) => {
+                const platforms = formatSearchPlatforms(game.platforms, 3);
+                return (
+                  <button
+                    key={game.igdbId}
+                    type="button"
+                    role="option"
+                    aria-selected={selected?.igdbId === game.igdbId}
+                    onClick={() => {
+                      setSelected(game);
+                      setMessage("");
+                    }}
+                    className={clsx(
+                      "flex items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                      selected?.igdbId === game.igdbId
+                        ? "border-accent/70 bg-accent-tint"
+                        : "border-border bg-surface hover:bg-surface-hover",
+                    )}
+                  >
+                    {game.coverUrl ? (
+                      <GameCover
+                        src={game.coverUrl}
+                        alt=""
+                        className="h-[54px] w-[40px] shrink-0 rounded-md object-cover"
+                      />
+                    ) : (
+                      <span className="h-[54px] w-[40px] shrink-0 rounded-md bg-surface-hover" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-text">
+                        {game.name}
+                      </span>
+                      <span className="block truncate text-xs text-text-muted">
+                        {game.releaseYear ? `${game.releaseYear} · ` : ""}
+                        {platforms ? (
+                          <span title={platforms.tooltip}>
+                            {platforms.summary} ·{" "}
+                          </span>
+                        ) : null}
+                        IGDB {game.igdbId}
+                        {game.igdbId !== undefined &&
+                        libraryIgdbIds?.has(game.igdbId)
+                          ? ` · ${t("In your library")}`
+                          : ""}
+                      </span>
                     </span>
-                    <span className="block text-xs text-text-muted">
-                      {game.releaseYear ? `${game.releaseYear} · ` : ""}IGDB{" "}
-                      {game.igdbId}
-                      {game.igdbId !== undefined &&
-                      libraryIgdbIds?.has(game.igdbId)
-                        ? ` · ${t("In your library")}`
-                        : ""}
-                    </span>
-                  </span>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 

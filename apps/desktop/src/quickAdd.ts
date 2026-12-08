@@ -40,6 +40,7 @@ export type QuickAddGame = {
   name: string;
   coverUrl: string | null;
   releaseYear: number | null;
+  platforms?: string[];
   /** Already in My Games: the box says so instead of adding it. */
   inLibrary: boolean;
 };
@@ -246,6 +247,7 @@ export async function searchQuickAdd(query: string) {
         name: game.name,
         coverUrl: game.coverUrl || null,
         releaseYear: game.releaseYear ?? null,
+        ...(game.platforms?.length ? { platforms: game.platforms } : {}),
         inLibrary: inMyGames(keys, game),
       })),
     });

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type {
-  CommunityGameSuggestionResponse,
-  CommunityMetadataCandidate,
-  CommunityMetadataSearchResponse,
-  Game,
+import {
+  prioritizePcSearchResults,
+  type CommunityGameSuggestionResponse,
+  type CommunityMetadataCandidate,
+  type CommunityMetadataSearchResponse,
+  type Game,
 } from "@playcounter/shared";
 import {
   communityMetadataSearchUrl,
@@ -149,9 +150,13 @@ export function useCommunityGameCorrection({
         { signal: controller.signal },
       );
       if (request.current?.controller !== controller) return;
+      const incoming =
+        options.sort === "relevance"
+          ? prioritizePcSearchResults(body.candidates)
+          : body.candidates;
       const results = append
-        ? mergeCommunityMetadataCandidates(candidates, body.candidates)
-        : body.candidates;
+        ? mergeCommunityMetadataCandidates(candidates, incoming)
+        : incoming;
       setCandidates(results);
       setHasMore(Boolean(body.hasMore));
       setNextOffset(body.nextOffset ?? 0);

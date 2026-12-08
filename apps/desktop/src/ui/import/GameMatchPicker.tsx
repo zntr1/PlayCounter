@@ -5,6 +5,7 @@ import { isSearchableGameQuery } from "../../communityMetadataSearch";
 import { getT } from "../../i18n";
 import { librarySearchQuery } from "../../library/gameLookup";
 import { formatError } from "../../library/importSession";
+import { formatSearchPlatforms } from "../../searchPlatforms";
 import type { GameMetadata } from "../../store";
 import { GameCover } from "../GameCover";
 import { Button, Input } from "../primitives";
@@ -92,6 +93,9 @@ export function GameMatchPicker({
         >
           {candidates.map((candidate) => {
             const selected = candidate.igdbId === selectedId;
+            const platforms = practice
+              ? null
+              : formatSearchPlatforms(candidate.platforms, 2);
             return (
               <button
                 key={candidate.igdbId ?? candidate.id}
@@ -129,6 +133,14 @@ export function GameMatchPicker({
                 <span className="block text-[11px] text-text-muted">
                   {practice ? t("Sample") : (candidate.releaseYear ?? null)}
                 </span>
+                {platforms ? (
+                  <span
+                    className="block truncate text-[11px] text-text-faint"
+                    title={platforms.tooltip}
+                  >
+                    {platforms.summary}
+                  </span>
+                ) : null}
                 {matchedId !== undefined && candidate.igdbId === matchedId ? (
                   <span className="mt-1 inline-block rounded-full bg-accent-tint px-1.5 text-[10px] font-bold text-accent-ink">
                     {t("Matched")}

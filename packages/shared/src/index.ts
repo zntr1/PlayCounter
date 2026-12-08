@@ -17,6 +17,9 @@ export interface Game {
   coverUrl: string;
   source: GameSource;
   releaseYear?: number;
+  /** IGDB platform names, included by search endpoints so pickers can tell
+   *  platform-specific builds apart (e.g. PC vs. Nintendo DS or N-Gage). */
+  platforms?: string[];
   /** Absent = "game". Match results only carry tools for clients that set
    *  `supportsTools`. */
   kind?: GameKind;
@@ -78,6 +81,12 @@ export {
   isLibraryProvider,
   validLibraryExternalId,
 } from "./libraryProviders.js";
+export {
+  hasWindowsPcPlatform,
+  isWindowsPcPlatform,
+  normalizeSearchTitle,
+  prioritizePcSearchResults,
+} from "./searchPlatforms.js";
 export type {
   AchievementList,
   AchievementProvider,
@@ -335,6 +344,10 @@ export interface CommunityMetadataCandidate {
   name: string;
   coverUrl: string;
   releaseYear?: number;
+  /** IGDB platform names (e.g. "PC (Microsoft Windows)", "Nintendo DS").
+   *  Optional for compatibility with servers released before platform labels
+   *  were included in metadata search responses. */
+  platforms?: string[];
 }
 
 export interface CommunityMetadataSearchResponse {

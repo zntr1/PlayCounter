@@ -8,6 +8,7 @@ import {
   type CommunityMetadataSort,
 } from "../../communityMetadataSearch";
 import { getT } from "../../i18n";
+import { formatSearchPlatforms } from "../../searchPlatforms";
 import { Button, Input, Modal, Select } from "../primitives";
 
 const t = getT("discovered");
@@ -265,6 +266,10 @@ export function CommunitySuggestionForm({
                 {candidates.map((candidate) => {
                   const selected = selection?.igdbId === candidate.igdbId;
                   const missingCover = !candidate.coverUrl;
+                  const platforms = formatSearchPlatforms(
+                    candidate.platforms,
+                    2,
+                  );
 
                   return (
                     <button
@@ -302,6 +307,14 @@ export function CommunitySuggestionForm({
                         >
                           {candidate.name}
                         </span>
+                        {platforms && (
+                          <span
+                            className="mt-1 truncate text-xs text-text-muted"
+                            title={platforms.tooltip}
+                          >
+                            {platforms.summary}
+                          </span>
+                        )}
                         <div className="mt-auto pt-2 flex items-center justify-between text-xs text-text-faint">
                           <span>
                             {missingCover
