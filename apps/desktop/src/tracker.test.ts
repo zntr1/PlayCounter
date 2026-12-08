@@ -28,7 +28,9 @@ import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
   useAppStore,
+  useProcessScan,
   useRuntimeLog,
+  useToolUsage,
   type ExeCacheEntry,
 } from "./store";
 import {
@@ -314,6 +316,12 @@ beforeEach(() => {
   openMock.mockReset();
   resetEmulatorLaunchGuardForTests();
   useRuntimeLog.setState({ entries: [] });
+  useProcessScan.setState({
+    processes: [],
+    lastProcessScanAt: null,
+    lastProcessScanError: null,
+  });
+  useToolUsage.setState({ toolUsage: {} });
   invokeMock.mockImplementation(async (command: string) => {
     if (command === "set_user_ignored_process") {
       return {
@@ -394,7 +402,7 @@ beforeEach(() => {
 });
 
 describe("a scan with nothing new", () => {
-  it("writes the process list to the app's store once and its lines to the runtime log", async () => {
+  it("never writes to the app's store while processes and runtime log update", async () => {
     useAppStore.getState().setExeCacheEntry(entry());
     invokeMock.mockImplementation(async (command: string) =>
       command === "scan_processes"
@@ -414,14 +422,52 @@ describe("a scan with nothing new", () => {
     await scanProcessesNow();
     unsubscribe();
 
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(useAppStore.getState().processes).toHaveLength(2);
+    expect(listener).toHaveBeenCalledTimes(0);
+    expect(useProcessScan.getState().processes).toHaveLength(2);
     expect(useRuntimeLog.getState().entries.length).toBeGreaterThan(
       linesBefore,
     );
     expect(useAppStore.getState().activeSessions).toEqual([
       expect.objectContaining({ gameName: "Game" }),
     ]);
+  });
+
+  it("credits running software without writing to the app's store", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-07T10:00:00.000Z"));
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, trackTools: true },
+      });
+      useAppStore.getState().setExeCacheEntry({
+        exeName: "Discord.exe",
+        state: "tool",
+        gameId: 7,
+        gameName: "Discord",
+        coverUrl: "",
+        source: "community",
+        lastCheckedAt: "2026-12-07T09:00:00.000Z",
+      });
+      invokeMock.mockImplementation(async (command: string) =>
+        command === "scan_processes"
+          ? [{ exeName: "Discord.exe", exePath: "C:/Apps/Discord.exe", pid: 1 }]
+          : undefined,
+      );
+      await scanProcessesNow();
+
+      const listener = vi.fn();
+      const unsubscribe = useAppStore.subscribe(listener);
+      vi.setSystemTime(new Date("2026-12-07T10:00:05.000Z"));
+      await scanProcessesNow();
+      unsubscribe();
+
+      expect(listener).toHaveBeenCalledTimes(0);
+      expect(
+        useToolUsage.getState().toolUsage["discord.exe"]?.days["2026-12-07"],
+      ).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -1446,7 +1492,7 @@ describe("same-name process instances", () => {
       );
 
       await scanProcessesNow();
-      expect(useAppStore.getState().processes).toHaveLength(2);
+      expect(useProcessScan.getState().processes).toHaveLength(2);
       expect(
         useAppStore
           .getState()
@@ -1491,7 +1537,7 @@ describe("same-name process instances", () => {
 
       await scanProcessesNow();
       expect(
-        useAppStore
+        useProcessScan
           .getState()
           .processes.map((process) => process.pid)
           .sort(),

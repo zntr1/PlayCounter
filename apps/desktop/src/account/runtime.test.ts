@@ -62,7 +62,7 @@ import {
   STORAGE_KEY,
 } from "../persistence";
 import { applyLanguage } from "../i18n";
-import { useAppStore, useRuntimeLog } from "../store";
+import { persistableState, useAppStore, useRuntimeLog, useToolUsage } from "../store";
 import { hydrate, loadSavedDataWhileRunning } from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
@@ -217,8 +217,9 @@ function thisPc(installUuid: string, sessions: Session[]) {
   restorePersistedText(null);
   useAppStore.setState(useAppStore.getInitialState(), true);
   useRuntimeLog.setState({ entries: [] });
+  useToolUsage.setState({ toolUsage: {} });
   useAppStore.setState({ installUuid, recentSessions: sessions });
-  persistAppState(useAppStore.getState());
+  persistAppState(persistableState());
 }
 
 const reload = vi.fn();
@@ -923,10 +924,10 @@ describe("the player chooses what the account holds", () => {
     );
   function pcWithNotesAndSoftware() {
     thisPc(DESKTOP, [withNotes(1, 1, "Got to Elysium")]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
   }
 
   it("is asked with a new account, and nothing that was not chosen is sent", async () => {
@@ -1635,10 +1636,10 @@ describe("the Software page's time from the other PCs", () => {
       stateStore: memorySyncState,
     });
     thisPc(DESKTOP, [session(1, 1)]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
     // The player put software time into the account.
     await signInWithCode("phil@example.com", "481526", async () => ({
       holds: { notes: true, softwareTime: true },
@@ -1668,7 +1669,7 @@ describe("the Software page's time from the other PCs", () => {
     expect(elsewhere().get("discord.exe")).toEqual([
       { days: { "2026-11-22": 600 } },
     ]);
-    expect(useAppStore.getState().toolUsage).toEqual({});
+    expect(useToolUsage.getState().toolUsage).toEqual({});
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain("discord.exe");
   });
 
@@ -2204,10 +2205,10 @@ describe("a PC with the install id of another PC of the account signs in", () =>
       stateStore: memorySyncState,
     });
     thisPc(DESKTOP, [session(1, 1)]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 450 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
 
     const outcome = await signInWithCode(
       "phil@example.com",

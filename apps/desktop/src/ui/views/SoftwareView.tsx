@@ -16,7 +16,12 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { useAppStore, type ExeCacheEntry } from "../../store";
+import {
+  useAppStore,
+  useProcessScan,
+  useToolUsage,
+  type ExeCacheEntry,
+} from "../../store";
 import {
   setToolArt,
   setUserIgnoredProcess,
@@ -138,9 +143,9 @@ export function SoftwareView() {
   );
   const setSoftwareLayout = useAppStore((state) => state.setSoftwareLayout);
   const exeCache = useAppStore((state) => state.exeCache);
-  const toolUsage = useAppStore((state) => state.toolUsage);
+  const toolUsage = useToolUsage((state) => state.toolUsage);
   const elsewhere = useSoftwareTimeElsewhere((state) => state.byExe);
-  const processes = useAppStore((state) => state.processes);
+  const processes = useProcessScan((state) => state.processes);
   const userIgnoredProcesses = useAppStore(
     (state) => state.userIgnoredProcesses,
   );

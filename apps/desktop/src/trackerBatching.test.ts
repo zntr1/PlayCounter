@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
 }));
 
-import { useAppStore, type ProcessSnapshot } from "./store";
+import { useAppStore, useProcessScan, type ProcessSnapshot } from "./store";
 import { scanProcessesNow } from "./tracker";
 
 const game: Game = { id: 42, name: "Game", source: "igdb", coverUrl: "" };
@@ -224,7 +224,7 @@ describe("process lookup batching", () => {
       );
       const state = useAppStore.getState();
       expect(state.runtimeError).toBeNull();
-      expect(state.processes).toHaveLength(processes.length);
+      expect(useProcessScan.getState().processes).toHaveLength(processes.length);
       expect(state.exeCache.size).toBe(count);
       expect(state.activeSessions).toHaveLength(count === 0 ? 0 : 1);
       if (lastKey) {

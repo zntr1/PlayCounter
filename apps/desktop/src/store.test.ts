@@ -9,6 +9,7 @@ import {
   findPendingCommunitySuggestionEntry,
   resolvedCanonicalGameKey,
   useAppStore,
+  useProcessScan,
   useRuntimeLog,
   withAddedAt,
   type ExeCacheEntry,
@@ -1514,5 +1515,69 @@ describe("the runtime log", () => {
     expect(messages()).toHaveLength(300);
     expect(messages()[0]).toBe("line 305");
     expect(messages().at(-1)).toBe("line 6");
+  });
+});
+
+describe("process scan store and coalesced persistSoon", () => {
+  beforeEach(() => {
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    useProcessScan.setState({
+      processes: [],
+      lastProcessScanAt: null,
+      lastProcessScanError: null,
+    });
+  });
+
+  it("writes process snapshots and scan errors without notifying useAppStore", () => {
+    const listener = vi.fn();
+    const unsubscribe = useAppStore.subscribe(listener);
+    useAppStore
+      .getState()
+      .setProcesses([{ exeName: "Game.exe", exePath: null, pid: 1 }]);
+    useAppStore.getState().setProcessScanError("temporary error");
+    unsubscribe();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(useProcessScan.getState().processes).toHaveLength(1);
+    expect(useProcessScan.getState().lastProcessScanError).toBe(
+      "temporary error",
+    );
+  });
+
+  it("coalesces multiple persistSoon calls in one microtask and skips redundant store updates", async () => {
+    const values = new Map<string, string>();
+    const setItem = vi.fn((key: string, value: string) => {
+      values.set(key, value);
+    });
+    vi.stubGlobal("localStorage", {
+      get length() {
+        return values.size;
+      },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem,
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+      clear: () => {
+        values.clear();
+      },
+    });
+    try {
+      const listener = vi.fn();
+      const unsubscribe = useAppStore.subscribe(listener);
+      useAppStore.getState().toggleSectionCollapsed("a");
+      useAppStore.getState().toggleSectionCollapsed("b");
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      // Flush the queued microtask: one write, zero extra store notifications.
+      await Promise.resolve();
+      unsubscribe();
+
+      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

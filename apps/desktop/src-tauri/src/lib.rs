@@ -1,4 +1,4 @@
-use process::{create_scanner, ProcessSnapshot};
+use process::{shared_scanner, ProcessSnapshot};
 use serde::Serialize;
 use std::{
     fs,
@@ -151,7 +151,7 @@ fn adopt_install_uuid(app: tauri::AppHandle, value: String) -> Result<String, St
 
 #[tauri::command]
 async fn scan_processes() -> Result<Vec<ProcessSnapshot>, String> {
-    create_scanner()
+    shared_scanner()
         .scan()
         .await
         .map_err(|error| error.to_string())

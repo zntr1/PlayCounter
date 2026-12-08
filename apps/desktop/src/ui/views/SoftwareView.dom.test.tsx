@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useAppStore } from "../../store";
+import { useAppStore, useToolUsage } from "../../store";
 import { localDayKey } from "../../toolUsage";
 import { SoftwareView } from "./SoftwareView";
 
@@ -42,6 +42,8 @@ beforeEach(() => {
         },
       ],
     ]),
+  });
+  useToolUsage.setState({
     toolUsage: {
       "discord.exe": { days: { [localDayKey(Date.now())]: 3600 } },
     },

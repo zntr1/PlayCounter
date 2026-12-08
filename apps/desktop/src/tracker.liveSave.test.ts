@@ -12,7 +12,12 @@ import {
   readPersistedRecord,
   STORAGE_KEY,
 } from "./persistence";
-import { useAppStore, type ExeCacheEntry } from "./store";
+import {
+  persistableState,
+  useAppStore,
+  useToolUsage,
+  type ExeCacheEntry,
+} from "./store";
 import { resetToolTickForTests, scanProcessesNow } from "./tracker";
 import { localDayKey } from "./toolUsage";
 
@@ -162,7 +167,6 @@ beforeEach(() => {
     activeSessions: [],
     ambiguousMatches: [],
     recentSessions: [],
-    toolUsage: {},
     knownEmulators: new Map(),
     emulatorMappings: new Map([[romKey, mapping]]),
     emulatorObservations: [],
@@ -186,6 +190,7 @@ beforeEach(() => {
       ignoredEmulatorIds: [],
     },
   });
+  useToolUsage.setState({ toolUsage: {} });
 });
 
 afterEach(() => {
@@ -213,7 +218,7 @@ it("never rewrites the big save while the same things keep running", async () =>
       T0 + 120_000,
     );
   }
-  expect(state.toolUsage["discord.exe"]?.days[localDayKey(T0)]).toBe(180);
+  expect(useToolUsage.getState().toolUsage["discord.exe"]?.days[localDayKey(T0)]).toBe(180);
   expect(state.exeCache.get("helper.exe")?.trackedSeconds).toBeGreaterThan(0);
   expect(state.knownEmulators.get("pcsx2")?.lastSeenAt).toBe(lastScan);
   expect(state.emulatorMappings.get(romKey)?.lastSeenAt).toBe(lastScan);
@@ -224,7 +229,7 @@ it("never rewrites the big save while the same things keep running", async () =>
   for (const save of playSaves) expect(save.length).toBeLessThan(2_000);
   // A restart loads all of it.
   expect(readPersistedRecord()).toEqual(
-    JSON.parse(JSON.stringify(createPersistedPayload(state))),
+    JSON.parse(JSON.stringify(createPersistedPayload(persistableState(state)))),
   );
 });
 

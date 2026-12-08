@@ -132,6 +132,7 @@ import {
   BUILD_STAGE,
   useAppStore,
   useIsOffline,
+  useProcessScan,
   type Stage,
   type Toast,
   type ViewId,
@@ -602,23 +603,25 @@ export function App() {
     ignoredEmulatorIds.map((id) => id.toLowerCase()),
   );
   const trackTools = useAppStore((state) => state.settings.trackTools === true);
-  const emulatorIsRunning = useAppStore((state) => {
-    if (state.settings.emulatorDetection === false) return false;
-    const ignored = new Set(
-      (state.settings.ignoredEmulatorIds ?? []).map((id) => id.toLowerCase()),
-    );
-    return (
+  const emulatorHostRunning = useProcessScan(
+    (state) =>
+      emulatorDetectionEnabled &&
       state.processes.some(
         (process) =>
-          process.emulatorId && !ignored.has(process.emulatorId.toLowerCase()),
-      ) ||
+          process.emulatorId &&
+          !ignoredEmulatorSet.has(process.emulatorId.toLowerCase()),
+      ),
+  );
+  const emulatorSessionRunning = useAppStore(
+    (state) =>
+      emulatorDetectionEnabled &&
       state.activeSessions.some(
         (session) =>
           session.emulator &&
-          !ignored.has(session.emulator.emulatorId.toLowerCase()),
-      )
-    );
-  });
+          !ignoredEmulatorSet.has(session.emulator.emulatorId.toLowerCase()),
+      ),
+  );
+  const emulatorIsRunning = emulatorHostRunning || emulatorSessionRunning;
   const emulatorObservations = useAppStore(
     (state) => state.emulatorObservations,
   );
