@@ -1,5 +1,6 @@
 import {
   basename,
+  isNonGameCachePath,
   isShareableToken,
   normalizeToken,
   stripQuotes,
@@ -65,16 +66,12 @@ const FLAGS = new Set([
 
 function isContentFile(raw: string) {
   const name = basename(raw);
-  // BIOS, memory cards and renderer caches can also be .bin files. Renderer
-  // cache names are excluded even when users move the cache directory.
+  // BIOS, memory cards, renderer caches and GPU driver shader caches can also
+  // be .bin files. Renderer cache names are excluded even when moved.
   return (
     CONTENT_EXTENSION.test(name) &&
-    !/(?:^|[\\/])(?:bios|memcards|savestates|cache|\.cache)(?:[\\/]|$)/i.test(
-      raw,
-    ) &&
-    !/^(?:d3d\d*|vulkan|opengl|metal)[_-](?:shaders|pipelines)(?:[_.-]|$)/i.test(
-      name,
-    ) &&
+    !isNonGameCachePath(raw) &&
+    !/(?:^|[\\/])(?:bios|memcards|savestates|sstates)(?:[\\/]|$)/i.test(raw) &&
     !/^(?:scph[-_ ]?\d|ps2[-_ ]?bios|bios(?:[._ -]|$)|rom[012](?:\.|$))/i.test(
       name,
     )

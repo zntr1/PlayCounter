@@ -317,6 +317,114 @@ pub fn request_close_windows(pids: &std::collections::HashSet<u32>) -> usize {
     context.posted
 }
 
+/// GPU driver and OS binary caches (NVIDIA GLCache/DXCache/VkCache, AMD
+/// VkCache/DxCache, Intel ShaderCache, D3DSCache, Mesa/Fossilize, Windows)
+/// often hold `.bin` handles open in Vulkan/OpenGL/D3D emulators. Filtering
+/// them out here keeps them from consuming `MAX_CONTENT_PATHS` slots or
+/// looking like an active disc when the emulator is idle.
+/// Keep in sync with `isNonGameCachePath` in `src/emulators/signals.ts`.
+fn is_non_game_cache_path(path: &str) -> bool {
+    const CACHE_DIRS: &[&str] = &[
+        "cache",
+        ".cache",
+        "glcache",
+        "dxcache",
+        "dxccache",
+        "vkcache",
+        "oglcache",
+        "shadercache",
+        "shader_cache",
+        "nv_cache",
+        "computecache",
+        "d3dscache",
+        "optixcache",
+        "mesa_shader_cache",
+        "mesa_shader_cache_sf",
+        "fossilize",
+    ];
+    const SYSTEM_VENDORS: &[&str] = &["nvidia", "nvidia corporation", "amd", "intel", "microsoft"];
+
+    let segments: Vec<&str> = path
+        .split(['\\', '/'])
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    let Some((file_name, dirs)) = segments.split_last() else {
+        return false;
+    };
+
+    if dirs.len() >= 2
+        && dirs[0].len() == 2
+        && dirs[0].as_bytes()[0].is_ascii_alphabetic()
+        && dirs[0].as_bytes()[1] == b':'
+        && dirs[1].eq_ignore_ascii_case("windows")
+    {
+        return true;
+    }
+
+    for (index, dir) in dirs.iter().enumerate() {
+        if CACHE_DIRS
+            .iter()
+            .any(|candidate| dir.eq_ignore_ascii_case(candidate))
+        {
+            return true;
+        }
+        if dir.eq_ignore_ascii_case("appdata")
+            && dirs.get(index + 1).is_some_and(|scope| {
+                scope.eq_ignore_ascii_case("local")
+                    || scope.eq_ignore_ascii_case("locallow")
+                    || scope.eq_ignore_ascii_case("roaming")
+            })
+            && dirs.get(index + 2).is_some_and(|vendor| {
+                SYSTEM_VENDORS
+                    .iter()
+                    .any(|candidate| vendor.eq_ignore_ascii_case(candidate))
+            })
+        {
+            return true;
+        }
+        if dir.eq_ignore_ascii_case("programdata")
+            && dirs.get(index + 1).is_some_and(|vendor| {
+                SYSTEM_VENDORS
+                    .iter()
+                    .any(|candidate| vendor.eq_ignore_ascii_case(candidate))
+            })
+        {
+            return true;
+        }
+    }
+
+    is_renderer_cache_filename(file_name)
+}
+
+fn is_renderer_cache_filename(file_name: &str) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    let rest = if let Some(after_d3d) = lower.strip_prefix("d3d") {
+        let digits = after_d3d.bytes().take_while(u8::is_ascii_digit).count();
+        &after_d3d[digits..]
+    } else if let Some(after) = lower
+        .strip_prefix("vulkan")
+        .or_else(|| lower.strip_prefix("opengl"))
+        .or_else(|| lower.strip_prefix("metal"))
+        .or_else(|| lower.strip_prefix("vk"))
+        .or_else(|| lower.strip_prefix("gl"))
+    {
+        after
+    } else {
+        return false;
+    };
+    let Some(after_sep) = rest.strip_prefix('_').or_else(|| rest.strip_prefix('-')) else {
+        return false;
+    };
+    for kind in ["shaders", "shader", "pipelines", "pipeline"] {
+        if let Some(tail) = after_sep.strip_prefix(kind) {
+            if tail.is_empty() || matches!(tail.as_bytes()[0], b'_' | b'.' | b'-') {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 #[cfg(target_os = "windows")]
 pub fn open_content_files(pid: u32, extensions: &[&str]) -> Option<Vec<String>> {
     use std::{collections::HashSet, ffi::c_void, mem, ptr};
@@ -335,7 +443,7 @@ pub fn open_content_files(pid: u32, extensions: &[&str]) -> Option<Vec<String>> 
     const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC0000004_u32 as i32;
     const MAX_SNAPSHOT_BYTES: usize = 8 * 1024 * 1024;
     const MAX_HANDLES: usize = 16_384;
-    const MAX_CONTENT_PATHS: usize = 8;
+    const MAX_CONTENT_PATHS: usize = 64;
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -368,11 +476,12 @@ pub fn open_content_files(pid: u32, extensions: &[&str]) -> Option<Vec<String>> 
     }
 
     fn supported_content_path(path: &str, extensions: &[&str]) -> bool {
-        path.rsplit_once('.').is_some_and(|(_, ext)| {
-            extensions
-                .iter()
-                .any(|candidate| candidate.eq_ignore_ascii_case(ext))
-        })
+        !is_non_game_cache_path(path)
+            && path.rsplit_once('.').is_some_and(|(_, ext)| {
+                extensions
+                    .iter()
+                    .any(|candidate| candidate.eq_ignore_ascii_case(ext))
+            })
     }
 
     fn normalize_final_path(path: String) -> String {
@@ -689,6 +798,39 @@ JoystickID = 0
 
         drop(file);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn filters_gpu_driver_and_renderer_cache_paths() {
+        for ignored in [
+            r"C:\PCSX2\cache\vulkan_shaders.bin",
+            r"C:\Moved\vulkan_pipelines.bin",
+            r"C:\Moved\d3d12_shaders_sm51.bin",
+            r"C:\Users\River\AppData\Local\NVIDIA\GLCache\be6a607e7a9c8f8f9917daf3807f0576\81bf38a1.bin",
+            r"C:\Users\River\AppData\Local\NVIDIA Corporation\NV_Cache\abc.bin",
+            r"C:\Users\River\AppData\Local\AMD\VkCache\deadbeef.bin",
+            r"C:\Users\River\AppData\LocalLow\Intel\ShaderCache\12345.bin",
+            r"C:\Users\River\AppData\Local\D3DSCache\abcdef.bin",
+            r"C:\ProgramData\NVIDIA Corporation\Drs\nvdrsdb0.bin",
+            r"C:\Windows\System32\driverstore\something.bin",
+        ] {
+            assert!(
+                super::is_non_game_cache_path(ignored),
+                "expected cache path to be ignored: {ignored}"
+            );
+        }
+
+        for allowed in [
+            r"C:\Emulation\roms\ps2\Onimusha 3 - Demon Siege (USA).iso",
+            r"D:\PS1\Final Fantasy VII (USA) (Disc 1).bin",
+            r"C:\Users\River\AppData\Local\Temp\playcounter-pcsx2-123.CHD",
+            r"D:\Games\Cache.iso",
+        ] {
+            assert!(
+                !super::is_non_game_cache_path(allowed),
+                "expected game path to be kept: {allowed}"
+            );
+        }
     }
 
     #[cfg(target_os = "windows")]

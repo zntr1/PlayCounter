@@ -83,8 +83,34 @@ describe("DuckStation adapter", () => {
     ["no open disc", [String.raw`D:\DuckStation\memcards\shared_card_1.mcd`]],
     ["a BIOS image", [String.raw`D:\DuckStation\bios\scph5501.bin`]],
     ["a cache file", [String.raw`D:\DuckStation\cache\vulkan_pipelines.bin`]],
+    [
+      "a GPU driver shader cache",
+      [
+        String.raw`C:\Users\River\AppData\Local\NVIDIA\GLCache\be6a607e7a9c8f8f9917daf3807f0576\81bf38a1.bin`,
+        String.raw`C:\Users\River\AppData\Local\AMD\VkCache\deadbeef.bin`,
+        String.raw`C:\Users\River\AppData\LocalLow\Intel\ShaderCache\12345.bin`,
+      ],
+    ],
   ])("reads %s as idle", (_case, openFiles) => {
     expect(read({ openFiles, args: [FF7_CUE] })).toEqual({ state: "idle" });
+  });
+
+  it("ignores GPU driver shader caches beside the live disc", () => {
+    expect(
+      read({
+        openFiles: [
+          String.raw`C:\Users\River\AppData\Local\NVIDIA\GLCache\be6a607e7a9c8f8f9917daf3807f0576\81bf38a1.bin`,
+          FF7_BIN,
+        ],
+        windowTitle: "Final Fantasy VII",
+      }),
+    ).toMatchObject({
+      state: "content",
+      content: {
+        value: "final fantasy vii (usa)",
+        detectionSource: "open_file_handle",
+      },
+    });
   });
 
   it("does not guess between two different discs", () => {
