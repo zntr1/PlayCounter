@@ -589,9 +589,11 @@ export function addLibrary(
     let changed = false;
     for (const [exe, value] of Object.entries(mapOf(added.toolUsage))) {
       if (!isEntry(value)) continue;
+      // Executable paths belong to the PC that saw them; chosen SteamGridDB art is portable.
+      const { exePath: _exePath, ...portable } = value;
       const here = result[exe];
       if (!isEntry(here)) {
-        result[exe] = value;
+        result[exe] = portable;
         changed = true;
         continue;
       }

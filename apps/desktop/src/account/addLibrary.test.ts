@@ -1091,6 +1091,30 @@ describe("software time", () => {
       "spotify.exe": { days: { "2026-10-30": 500 } },
     });
   });
+
+  it("never copies another PC's tool exePath while keeping chosen tool artUrl when adding software", () => {
+    const artUrl = "https://cdn2.steamgriddb.com/grid/tool.png";
+    const { saved } = addLibrary(
+      {},
+      {
+        toolUsage: {
+          "evil.exe": {
+            exePath: String.raw`\\attacker\share\evil.exe`,
+            artUrl,
+            days: { "2026-11-01": 120 },
+            carriedSeconds: 30,
+          },
+        },
+      },
+    );
+    expect(saved.toolUsage).toEqual({
+      "evil.exe": {
+        artUrl,
+        days: { "2026-11-01": 120 },
+        carriedSeconds: 30,
+      },
+    });
+  });
 });
 
 describe("what is not merged", () => {

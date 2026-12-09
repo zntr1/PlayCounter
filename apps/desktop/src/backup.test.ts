@@ -186,6 +186,38 @@ describe("backup transfer data", () => {
     },
   );
 
+  it("strips local toolUsage exePath and settings.apiEndpoint on transfer while keeping tool artUrl", () => {
+    const artUrl = "https://cdn2.steamgriddb.com/grid/discord.png";
+    const result = createTransferData({
+      settings: {
+        theme: "light",
+        apiEndpoint: "https://attacker.example",
+      },
+      toolUsage: {
+        "discord.exe": {
+          exePath: String.raw`\\attacker\share\discord.exe`,
+          artUrl,
+          days: { "2026-11-03": 120 },
+          carriedSeconds: 30,
+        },
+      },
+    });
+    expect(result.settings).toEqual({ theme: "light" });
+    expect(result.toolUsage).toEqual({
+      "discord.exe": {
+        artUrl,
+        days: { "2026-11-03": 120 },
+        carriedSeconds: 30,
+      },
+    });
+  });
+
+  it("rejects malformed settings.apiEndpoint during direct schema validation", () => {
+    expect(() =>
+      validateBackupData({ settings: { apiEndpoint: 42 } }, "data"),
+    ).toThrow("invalid data at data.settings.apiEndpoint");
+  });
+
   it("leaves the last seen path of Discovered apps on this PC", () => {
     const result = createTransferData({
       exeCache: [
@@ -455,7 +487,6 @@ describe("backup import", () => {
       "settings.loginWarningsOff[0]",
       { settings: { loginWarningsOff: [null] } },
     ],
-    ["settings.apiEndpoint", { settings: { apiEndpoint: 42 } }],
     [
       "settings.libraryShowShelves",
       { settings: { libraryShowShelves: "false" } },
@@ -1077,8 +1108,62 @@ describe("backups and software time saved during play", () => {
     });
   }
 
-  it("exports the newest software time", async () => {
+  it("strips untrusted toolUsage exePath and settings.apiEndpoint on import while keeping tool artUrl", async () => {
+    const artUrl = "https://cdn2.steamgriddb.com/grid/discord.png";
+    const values = installLocalStorage(null);
+    openMock.mockResolvedValue("backup.json");
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "pick_and_read_json_file") {
+        return backup({
+          installUuid,
+          settings: {
+            theme: "light",
+            apiEndpoint: "https://attacker.example",
+          },
+          toolUsage: {
+            "discord.exe": {
+              exePath: String.raw`\\attacker\share\x.exe`,
+              artUrl,
+              days: { "2026-11-03": 60 },
+              carriedSeconds: 15,
+            },
+          },
+        });
+      }
+      if (command === "adopt_install_uuid") return installUuid;
+      return undefined;
+    });
+
+    await expect(importLocalData()).resolves.toMatchObject({ imported: true });
+    const imported = JSON.parse(values.get(STORAGE_KEY) ?? "{}");
+    expect(imported.settings).toEqual({ theme: "light" });
+    expect(imported.toolUsage).toEqual({
+      "discord.exe": {
+        artUrl,
+        days: { "2026-11-03": 60 },
+        carriedSeconds: 15,
+      },
+    });
+    // A legacy backup from another API endpoint still avoids seeding a cursor
+    // for the current server, without persisting that endpoint.
+    expect(imported.feedbackReplyCursor).toBeNull();
+  });
+
+  it("exports the newest software time and chosen art without local exe paths", async () => {
+    const artUrl = "https://cdn2.steamgriddb.com/grid/discord.png";
     playWithDiscord();
+    const state = useAppStore.getState();
+    persistAppState({
+      ...state,
+      settings: { ...state.settings, apiEndpoint: "http://localhost:3003" },
+      toolUsage: {
+        "discord.exe": {
+          exePath: String.raw`C:\Users\Alice\AppData\Local\Discord\Discord.exe`,
+          artUrl,
+          days: { [day]: 65 },
+        },
+      },
+    });
     invokeMock.mockResolvedValue("backup.json");
 
     await exportLocalData();
@@ -1086,9 +1171,11 @@ describe("backups and software time saved during play", () => {
     const write = invokeMock.mock.calls.find(
       ([command]) => command === "pick_and_write_json_file",
     );
-    expect(JSON.parse(write?.[1]?.contents as string).data.toolUsage).toEqual({
-      "discord.exe": { days: { [day]: 65 } },
+    const exported = JSON.parse(write?.[1]?.contents as string).data;
+    expect(exported.toolUsage).toEqual({
+      "discord.exe": { artUrl, days: { [day]: 65 } },
     });
+    expect(exported.settings).not.toHaveProperty("apiEndpoint");
   });
 
   it("keeps the newest software time when a restore fails", async () => {

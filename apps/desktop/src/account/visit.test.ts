@@ -18,11 +18,13 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.8.0" }));
 
 import { AUTOMATIC_BACKUP_STORAGE_KEY } from "../automaticBackups";
 import { LIVE_STORAGE_KEY, STORAGE_KEY } from "../persistence";
+import { DEFAULT_API_ENDPOINT } from "../store";
 import {
   checkVisitAtStart,
   endVisit,
   PARKED_KEYS,
   parkForVisit,
+  trustedVisitEndpoint,
 } from "./visit";
 import { isVisiting, visitDatabase } from "./visitFlag";
 
@@ -113,14 +115,14 @@ function ownersPc() {
 }
 
 /** The visit, as the guest's sign-in leaves it. */
-async function visiting() {
+async function visiting(apiEndpoint = "https://api.playcounter.app") {
   ownersPc();
   await parkForVisit();
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({
       sessions: ["guest's"],
-      settings: { apiEndpoint: "https://api.example" },
+      settings: { apiEndpoint },
     }),
   );
   localStorage.setItem("playcounter:account", "guest's session");
@@ -161,7 +163,10 @@ describe("ending a visit", () => {
     await endVisit();
 
     expect(signOuts).toEqual([
-      { url: "https://api.example/api/account/sign-out", token: "guest-token" },
+      {
+        url: "https://api.playcounter.app/api/account/sign-out",
+        token: "guest-token",
+      },
     ]);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       sessions: ["owner's"],
@@ -186,7 +191,7 @@ describe("ending a visit", () => {
 
     expect(JSON.parse(kept!)).toEqual({
       token: "guest-token",
-      endpoint: "https://api.example",
+      endpoint: "https://api.playcounter.app",
     });
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       sessions: ["owner's"],
@@ -226,20 +231,100 @@ describe("the next start of PlayCounter", () => {
   });
 
   it("tells the server about a visit that ended offline, and then forgets it", async () => {
-    kept = JSON.stringify({ token: "guest-token", endpoint: "https://api.example" });
+    kept = JSON.stringify({
+      token: "guest-token",
+      endpoint: "https://api.playcounter.app",
+    });
     expect(await checkVisitAtStart()).toBe("none");
     await vi.waitFor(() => expect(kept).toBeNull());
     expect(signOuts).toEqual([
-      { url: "https://api.example/api/account/sign-out", token: "guest-token" },
+      {
+        url: "https://api.playcounter.app/api/account/sign-out",
+        token: "guest-token",
+      },
     ]);
   });
 
   it("keeps it for later while the server cannot be reached", async () => {
-    kept = JSON.stringify({ token: "guest-token", endpoint: "https://api.example" });
+    kept = JSON.stringify({
+      token: "guest-token",
+      endpoint: "https://api.playcounter.app",
+    });
     serverAnswers = "offline";
     expect(await checkVisitAtStart()).toBe("none");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(kept).not.toBeNull();
+  });
+
+  it("ignores an untrusted saved apiEndpoint and never sends the bearer token there", async () => {
+    await visiting("https://attacker.example");
+
+    await endVisit();
+
+    expect(signOuts).toEqual([
+      {
+        url: `${DEFAULT_API_ENDPOINT.replace(/\/+$/, "")}/api/account/sign-out`,
+        token: "guest-token",
+      },
+    ]);
+  });
+
+  it("forgets a kept sign-out whose endpoint is untrusted without sending the token", async () => {
+    kept = JSON.stringify({
+      token: "guest-token",
+      endpoint: "https://attacker.example",
+    });
+    expect(await checkVisitAtStart()).toBe("none");
+    await vi.waitFor(() => expect(kept).toBeNull());
+    expect(signOuts).toEqual([]);
+  });
+});
+
+describe("trustedVisitEndpoint", () => {
+  it("accepts only the compiled default, production, and local loopback in local builds", () => {
+    expect(
+      trustedVisitEndpoint("https://api.playcounter.app/", {
+        defaultEndpoint: "https://api.playcounter.app",
+        stage: "prod",
+      }),
+    ).toBe("https://api.playcounter.app");
+
+    expect(
+      trustedVisitEndpoint("https://app-playcounter-api-001.azurewebsites.net", {
+        defaultEndpoint: "https://app-playcounter-api-001.azurewebsites.net",
+        stage: "test",
+      }),
+    ).toBe("https://app-playcounter-api-001.azurewebsites.net");
+
+    expect(
+      trustedVisitEndpoint("http://127.0.0.1:3003/", {
+        defaultEndpoint: "http://localhost:3003",
+        stage: "local",
+      }),
+    ).toBe("http://127.0.0.1:3003");
+
+    for (const bad of [
+      "https://attacker.example",
+      "http://api.playcounter.app",
+      "https://api.playcounter.app.evil.test",
+      "https://user@api.playcounter.app",
+      "https://api.playcounter.app/evil",
+      "https://api.playcounter.app?x=1",
+      "https://api.playcounter.app#frag",
+      "https://api.playcounter.app:444",
+      "http://localhost:3003",
+      "https://app-playcounter-api-001.azurewebsites.net",
+      "javascript:alert(1)",
+      "",
+      null,
+    ]) {
+      expect(
+        trustedVisitEndpoint(bad, {
+          defaultEndpoint: "https://api.playcounter.app",
+          stage: "prod",
+        }),
+      ).toBeNull();
+    }
   });
 });
 

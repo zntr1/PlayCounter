@@ -777,15 +777,68 @@ fn open_xbox_app(window: tauri::Window) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-async fn get_exe_icon(exe_path: String) -> Result<String, String> {
-    if !Path::new(&exe_path).is_file() {
+/// Accepts only a local drive-letter Windows `.exe` path, rejecting UNC shares,
+/// device prefixes, alternate data streams, control characters, and `..`
+/// segments before any filesystem call can trigger outbound SMB/NTLMv2 traffic.
+fn validate_local_exe_path(raw: &str) -> Result<PathBuf, String> {
+    let path = raw.trim();
+    if path.is_empty()
+        || path.chars().any(|c| c.is_control())
+        || !launch::is_local_drive_windows_path(path)
+        || path[2..].contains(':')
+        || path.ends_with(['\\', '/'])
+        || path.split(['\\', '/']).any(|part| part == "..")
+    {
+        return Err("Executable path must be a local .exe file.".to_string());
+    }
+    let file_name = path
+        .split(['\\', '/'])
+        .rfind(|part| !part.is_empty())
+        .unwrap_or_default();
+    if file_name.len() <= 4 || !file_name.to_ascii_lowercase().ends_with(".exe") {
+        return Err("Executable path must be a local .exe file.".to_string());
+    }
+    Ok(PathBuf::from(path))
+}
+
+fn verify_local_exe_file(path: &Path) -> Result<String, String> {
+    if !path.is_file() {
         return Err("Executable not found.".to_string());
     }
+    // Re-check canonical target so symlinks, junctions, or mapped network
+    // drives cannot redirect reads onto a UNC share or non-.exe file.
+    if let Ok(canonical) = fs::canonicalize(path) {
+        let canonical_str = canonical.to_string_lossy();
+        let stripped = canonical_str
+            .strip_prefix(r"\\?\")
+            .unwrap_or(canonical_str.as_ref());
+        let is_unc = stripped
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(r"UNC\"))
+            || stripped.starts_with(r"\\");
+        if is_unc {
+            return Err("Executable path must be a local .exe file.".to_string());
+        }
+        let canonical_name = canonical
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        if canonical_name.len() <= 4 || !canonical_name.to_ascii_lowercase().ends_with(".exe") {
+            return Err("Executable path must be a local .exe file.".to_string());
+        }
+    }
+    path_to_string(path.to_path_buf())
+}
+
+#[tauri::command]
+async fn get_exe_icon(window: tauri::Window, exe_path: String) -> Result<String, String> {
+    main_window_only(&window)?;
+    let validated = validate_local_exe_path(&exe_path)?;
     // Icon extraction goes through OS APIs (GDI on Windows); run it off the
     // async runtime so a slow disk cannot stall other commands.
     tauri::async_runtime::spawn_blocking(move || {
-        let png = systemicons::get_icon(&exe_path, 32)
+        let verified = verify_local_exe_file(&validated)?;
+        let png = systemicons::get_icon(&verified, 32)
             .map_err(|error| format!("Icon extraction failed: {error:?}"))?;
         use base64::Engine as _;
         Ok(base64::engine::general_purpose::STANDARD.encode(png))
@@ -796,13 +849,18 @@ async fn get_exe_icon(exe_path: String) -> Result<String, String> {
 
 /// Product name and publisher of an executable, for Discovered.
 #[tauri::command]
-async fn get_exe_details(exe_path: String) -> Result<exe_details::ExeDetails, String> {
-    if !Path::new(&exe_path).is_file() {
-        return Err("Executable not found.".to_string());
-    }
-    tauri::async_runtime::spawn_blocking(move || exe_details::read(&exe_path))
-        .await
-        .map_err(|error| error.to_string())
+async fn get_exe_details(
+    window: tauri::Window,
+    exe_path: String,
+) -> Result<exe_details::ExeDetails, String> {
+    main_window_only(&window)?;
+    let validated = validate_local_exe_path(&exe_path)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let verified = verify_local_exe_file(&validated)?;
+        Ok(exe_details::read(&verified))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// The tray status line, already worded by the main window in its language.
@@ -1703,8 +1761,54 @@ mod banner_tests {
 mod tests {
     use super::{
         is_allowed_commons_file_url, is_allowed_hltb_url, is_allowed_igdb_url,
-        is_allowed_microsoft_signin_url, is_allowed_youtube_video_url,
+        is_allowed_microsoft_signin_url, is_allowed_youtube_video_url, validate_local_exe_path,
     };
+
+    #[test]
+    fn accepts_local_drive_exe_paths_for_icon_and_details() {
+        for path in [
+            r"C:\Apps\Discord.exe",
+            r"D:/Games/Hollow Knight/hollow_knight.EXE",
+            r"c:\Program Files (x86)\Steam\steam.exe",
+            r"  C:\Tools\app.exe  ",
+        ] {
+            assert!(
+                validate_local_exe_path(path).is_ok(),
+                "should accept local exe path {path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_unc_traversal_and_non_exe_paths_for_icon_and_details() {
+        for path in [
+            r"\\attacker\share\x.exe",
+            r"//attacker/share/x.exe",
+            r"\\?\UNC\attacker\share\x.exe",
+            r"\\?\C:\Apps\x.exe",
+            r"\\.\pipe\x.exe",
+            r"C:\Apps\..\Windows\notepad.exe",
+            r"C:/Apps/../Windows/notepad.exe",
+            r"x.exe",
+            r".\x.exe",
+            r"C:x.exe",
+            r"C:\Apps\notes.txt:x.exe",
+            r"C:\Apps\.exe",
+            r"C:\Apps\x.exe\",
+            r"C:\Apps\x.exe/",
+            r"C:\Apps\x.exe.",
+            r"C:\Apps\readme.txt",
+            "C:\\Apps\\x.exe\0.txt",
+            "C:\\Apps\\x\n.exe",
+            "",
+            "   ",
+        ] {
+            assert!(
+                validate_local_exe_path(path).is_err(),
+                "should reject exe path {path:?}"
+            );
+        }
+    }
 
     #[test]
     fn accepts_a_commons_file_page_and_a_youtube_video() {

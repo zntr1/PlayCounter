@@ -106,15 +106,76 @@ export async function undoVisitStart(): Promise<void> {
   await bringOwnerBack();
 }
 
+const PRODUCTION_API_ORIGIN = "https://api.playcounter.app";
+
+function defaultVisitEndpoint(): string {
+  return (
+    import.meta.env.VITE_PLAYCOUNTER_API_URL ?? "http://localhost:3003"
+  ).replace(/\/+$/, "");
+}
+
+function parseOriginEndpoint(raw: unknown): URL | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== "/" && url.pathname !== "")
+  ) {
+    return null;
+  }
+  return url;
+}
+
+/**
+ * Validates an API endpoint before sending a visit sign-out bearer token.
+ * Accepts the build's compiled default endpoint (`DEFAULT_API_ENDPOINT`), the
+ * production API origin, and — in local builds only — loopback origins.
+ */
+export function trustedVisitEndpoint(
+  candidate: unknown,
+  options?: { defaultEndpoint?: string; stage?: string },
+): string | null {
+  const defaultEndpoint = options?.defaultEndpoint ?? defaultVisitEndpoint();
+  const stage =
+    options?.stage ?? import.meta.env.VITE_PLAYCOUNTER_STAGE ?? "local";
+  const parsed = parseOriginEndpoint(candidate);
+  if (!parsed) return null;
+  const configured = parseOriginEndpoint(defaultEndpoint)?.origin ?? null;
+  const isLocalLoopback =
+    stage === "local" &&
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "[::1]" ||
+      parsed.hostname === "::1");
+  if (
+    parsed.origin === configured ||
+    parsed.origin === PRODUCTION_API_ORIGIN ||
+    isLocalLoopback
+  ) {
+    return parsed.origin;
+  }
+  return null;
+}
+
 /** The address the visit's PlayCounter talked to; else the app's own
- *  (store.ts DEFAULT_API_ENDPOINT). */
+ *  (store.ts DEFAULT_API_ENDPOINT). Untrusted saved values are ignored. */
 function visitEndpoint(): string {
-  const fallback: string =
-    import.meta.env.VITE_PLAYCOUNTER_API_URL ?? "http://localhost:3003";
+  const fallback = defaultVisitEndpoint();
   try {
     const saved = JSON.parse(localStorage.getItem("playcounter:v1") ?? "{}");
-    const endpoint = saved?.settings?.apiEndpoint;
-    return typeof endpoint === "string" && endpoint ? endpoint : fallback;
+    return trustedVisitEndpoint(saved?.settings?.apiEndpoint) ?? fallback;
   } catch {
     return fallback;
   }
@@ -123,10 +184,12 @@ function visitEndpoint(): string {
 /** Tells the server the visit is over. True when it is: also when the
  *  server had ended it already. */
 async function signOutAtServer(token: string, endpoint: string) {
+  const trusted = trustedVisitEndpoint(endpoint);
+  if (!trusted) return true;
   const appVersion = await getVersion().catch(() => "0.0.0");
   try {
     await accountServer({
-      endpoint: () => endpoint,
+      endpoint: () => trusted,
       token: () => token,
       appVersion: () => appVersion,
     }).signOut();
@@ -183,10 +246,18 @@ async function sendKeptSignOut() {
   if (!kept) return;
   try {
     const { token, endpoint } = JSON.parse(kept) as {
-      token: string;
-      endpoint: string;
+      token: unknown;
+      endpoint: unknown;
     };
-    if (!(await signOutAtServer(token, endpoint))) return;
+    const trusted = trustedVisitEndpoint(endpoint);
+    if (
+      typeof token === "string" &&
+      token &&
+      trusted &&
+      !(await signOutAtServer(token, trusted))
+    ) {
+      return;
+    }
   } catch {
     // Unreadable: nothing could ever be sent with it.
   }

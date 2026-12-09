@@ -693,6 +693,7 @@ const RUST_ENGLISH_ON_PURPOSE = new Set([
   "Epic Games sign-in must be cancelled from PlayCounter.",
   "Epic Games/Launcher/Portal/Binaries/{arch}/EpicGamesLauncher.exe",
   "Executable not found.",
+  "Executable path must be a local .exe file.",
   "GOG sign-in must be cancelled from PlayCounter.",
   "PlayStation sign-in must be cancelled from PlayCounter.",
   "PlayStation games are read from PlayCounter.",
