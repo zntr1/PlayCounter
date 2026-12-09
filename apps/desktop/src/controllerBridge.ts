@@ -165,13 +165,14 @@ function track(
 }
 
 // The keyboard and the controller walk only the cards and the sidebar: its
-// views and the library's source tabs under My Games. The controls above the
-// cards keep their own keyboard behavior. Inside a dialog every item is
-// reachable, and so are the buttons of its footer (Modal's answers, like
-// Cancel and Reset), since that is the only way to answer it. The controller
-// also walks every control of a [data-controller-controls] region
-// (Settings); the keyboard leaves those to Tab and their own keys.
-const SIDEBAR_ROLES = new Set(["navigation", "library-tab"]);
+// views, the library's source tabs under My Games, and My Games's fold toggle.
+// The controls above the cards keep their own keyboard behavior. Inside a
+// dialog every item is reachable, and so are the buttons of its footer
+// (Modal's answers, like Cancel and Reset), since that is the only way to
+// answer it. The controller also walks every control of a
+// [data-controller-controls] region (Settings); the keyboard leaves those to
+// Tab and their own keys.
+const SIDEBAR_ROLES = new Set(["navigation", "library-tab", "sidebar-toggle"]);
 const NAVIGABLE_ROLES = new Set(["game-card", ...SIDEBAR_ROLES]);
 // My History's sessions (A filters by the game, B drops the filter) and its
 // range chips: the pad walks them. The keyboard keeps the rows' own arrow
@@ -194,6 +195,29 @@ const DIALOG_ITEM_SELECTOR = [
 
 function isSidebarItem(item: Element) {
   return SIDEBAR_ROLES.has(item.getAttribute("data-controller-item") ?? "");
+}
+
+function isSidebarToggle(item: Element) {
+  return item.getAttribute("data-controller-item") === "sidebar-toggle";
+}
+
+function sidebarToggleFor(item: HTMLElement, sidebarItems: HTMLElement[]) {
+  if (item.getAttribute("data-controller-item") !== "navigation")
+    return undefined;
+  return sidebarItems.find(
+    (candidate) =>
+      isSidebarToggle(candidate) &&
+      candidate.parentElement === item.parentElement,
+  );
+}
+
+function sidebarToggleOwner(toggle: HTMLElement, sidebarItems: HTMLElement[]) {
+  if (!isSidebarToggle(toggle)) return undefined;
+  return sidebarItems.find(
+    (candidate) =>
+      candidate.getAttribute("data-controller-item") === "navigation" &&
+      candidate.parentElement === toggle.parentElement,
+  );
 }
 
 function isControl(item: Element) {
@@ -551,6 +575,10 @@ function rememberControlPlace(control: HTMLElement) {
 function activateItem(item: HTMLElement | undefined, keyboard: boolean) {
   if (!item) return;
   const role = item.getAttribute("data-controller-item");
+  if (role === "sidebar-toggle") {
+    item.click();
+    return;
+  }
   if (isSidebarItem(item) || role === "view-link") {
     item.click();
     // The controller stays on the sidebar, except in My Games (and its source
@@ -980,9 +1008,16 @@ function handleControllerEvent(
 
   if (event.action === "back") {
     if (!topDialog()) {
-      // On the sidebar there is nothing further back: B leaves the ring
-      // where it is.
-      if (document.activeElement?.closest?.("aside")) return;
+      // On the sidebar there is nothing further back: B steps off a row's fold
+      // toggle back to its row, and otherwise leaves the ring where it is.
+      if (document.activeElement?.closest?.("aside")) {
+        const owner =
+          document.activeElement instanceof HTMLElement
+            ? sidebarToggleOwner(document.activeElement, controllerItems())
+            : undefined;
+        if (owner) focusItem(owner);
+        return;
+      }
       // The view takes B first when it has something to undo, like My
       // History's game filter; the ring stays where it is.
       const back = new CustomEvent(CONTROLLER_BACK_EVENT, { cancelable: true });
@@ -1067,6 +1102,11 @@ function navigateItems(action: ControllerAction, keyboard = false) {
 
     if (sidebarItems.includes(selected)) {
       if (action === "right") {
+        const toggle = sidebarToggleFor(selected, sidebarItems);
+        if (toggle) {
+          focusItem(toggle);
+          return;
+        }
         const preferred = preferredControllerItem(contentItems);
         // Without cards, Right enters the view itself so the right stick (or
         // the arrow keys) scroll it instead of the sidebar.
@@ -1075,8 +1115,20 @@ function navigateItems(action: ControllerAction, keyboard = false) {
           clearControllerSelection();
           contentRoot.focus({ preventScroll: true });
         }
+      } else if (action === "left") {
+        const owner = sidebarToggleOwner(selected, sidebarItems);
+        if (owner) focusItem(owner);
       } else if (action === "up" || action === "down") {
-        moveWithinItems(sidebarItems, selected, action);
+        const rows = sidebarItems.filter((item) => !isSidebarToggle(item));
+        const origin = sidebarToggleOwner(selected, rows) ?? selected;
+        const currentRow = rows.indexOf(origin);
+        if (currentRow >= 0) {
+          const rects: ControllerItemRect[] = rows.map((item) =>
+            item.getBoundingClientRect(),
+          );
+          const nextRow = nextControllerIndex(rects, currentRow, action);
+          if (nextRow !== currentRow) focusItem(rows[nextRow]);
+        }
       }
       return;
     }

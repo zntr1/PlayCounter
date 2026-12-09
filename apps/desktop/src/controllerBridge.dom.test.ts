@@ -612,6 +612,120 @@ it.each(["controller", "keyboard"])(
   },
 );
 
+it.each(["controller", "keyboard"])(
+  "reaches My Games's sources toggle with Right, toggles it in place, and continues to cards with the %s",
+  (mode) => {
+    showLibrary();
+    const aside = document.querySelector("aside")!;
+    aside.innerHTML = `
+      <div>
+        <button id="nav-now" data-controller-item="navigation">Now Playing</button>
+      </div>
+      <div>
+        <button id="nav-games" data-controller-item="navigation">My Games</button>
+        <button id="toggle-sources" data-controller-item="sidebar-toggle" aria-expanded="true">Hide sources</button>
+        <div role="tablist">
+          <button id="tab-all" data-controller-item="library-tab" aria-selected="true">All</button>
+        </div>
+      </div>
+      <div>
+        <button id="nav-history" data-controller-item="navigation">My History</button>
+      </div>
+    `;
+    const [nowNav, gamesNav, toggle, allTab, historyNav] = [
+      "#nav-now",
+      "#nav-games",
+      "#toggle-sources",
+      "#tab-all",
+      "#nav-history",
+    ].map((id) => document.querySelector<HTMLElement>(id)!);
+    [nowNav, gamesNav, allTab, historyNav].forEach((item, index) => {
+      item.scrollIntoView = vi.fn();
+      item.getBoundingClientRect = () =>
+        ({ top: index * 50, left: 0, width: 160, height: 40 }) as DOMRect;
+    });
+    toggle.scrollIntoView = vi.fn();
+    toggle.getBoundingClientRect = () =>
+      ({ top: 54, left: 124, width: 32, height: 32 }) as DOMRect;
+    const toggled = vi.fn(() => {
+      const tablist = aside.querySelector<HTMLElement>('[role="tablist"]');
+      if (tablist) tablist.hidden = !tablist.hidden;
+    });
+    toggle.addEventListener("click", toggled);
+    const move = (action: "up" | "down" | "left" | "right" | "confirm") => {
+      if (mode === "controller") input(action);
+      else
+        press(
+          {
+            up: "ArrowUp",
+            down: "ArrowDown",
+            left: "ArrowLeft",
+            right: "ArrowRight",
+            confirm: "Enter",
+          }[action],
+        );
+    };
+    if (mode === "controller")
+      useAppStore.setState((state) => ({
+        settings: { ...state.settings, controllerNavigationEnabled: true },
+      }));
+
+    // Up/Down walk past the fold toggle without landing on it.
+    nowNav.focus();
+    move("down");
+    expect(document.activeElement).toBe(gamesNav);
+    move("down");
+    expect(document.activeElement).toBe(allTab);
+    move("up");
+    expect(document.activeElement).toBe(gamesNav);
+
+    // Right from My Games selects the fold toggle; Left returns to My Games.
+    move("right");
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("data-controller-selected")).toBe("true");
+    move("left");
+    expect(document.activeElement).toBe(gamesNav);
+
+    // Confirm on the toggle folds the sources and keeps focus on the toggle.
+    move("right");
+    move("confirm");
+    frame();
+    expect(toggled).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("data-controller-selected")).toBe("true");
+
+    // Down from the toggle moves to the row below My Games (now My History).
+    move("down");
+    expect(document.activeElement).toBe(historyNav);
+
+    // Up from the toggle moves to the row above My Games (Now Playing).
+    move("up");
+    expect(document.activeElement).toBe(gamesNav);
+    move("right");
+    expect(document.activeElement).toBe(toggle);
+    move("up");
+    expect(document.activeElement).toBe(nowNav);
+
+    // A second Right from the toggle enters the cards.
+    move("down");
+    move("right");
+    expect(document.activeElement).toBe(toggle);
+    move("right");
+    expect(document.activeElement?.id).toBe("card-a");
+
+    // Controller B on the toggle steps back to My Games without leaving the sidebar.
+    if (mode === "controller") {
+      gamesNav.focus();
+      input("right");
+      expect(document.activeElement).toBe(toggle);
+      input("back");
+      expect(document.activeElement).toBe(gamesNav);
+      input("back");
+      expect(document.activeElement).toBe(gamesNav);
+    }
+  },
+);
+
 it("reaches every control inside an open dialog", () => {
   showLibrary();
   useAppStore.setState((state) => ({

@@ -66,3 +66,26 @@ it("walks the sidebar with the controller, past Discovered and Launcher accounts
     );
   }
 });
+
+it("marks My Games's sources fold button as a controller sidebar toggle", async () => {
+  useLibrarySources.setState({
+    ready: true,
+    visible: true,
+    activeTab: "all",
+    tabs: [
+      { id: "all", kind: "all", label: "All", count: 2 },
+      { id: "steam", kind: "provider", label: "Steam", count: 2 },
+    ],
+  });
+  await act(() => root.render(<App />));
+
+  const toggle = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Hide sources"]',
+  );
+  expect(toggle?.getAttribute("data-controller-item")).toBe("sidebar-toggle");
+  expect(container.querySelector("#library-tab-steam")).not.toBeNull();
+
+  await act(() => toggle!.click());
+  expect(useAppStore.getState().settings.sidebarSourcesCollapsed).toBe(true);
+  expect(container.querySelector("#library-tab-steam")).toBeNull();
+});

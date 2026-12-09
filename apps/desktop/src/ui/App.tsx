@@ -1250,6 +1250,7 @@ export function App() {
                   {canExpandSources ? (
                     <button
                       type="button"
+                      data-controller-item="sidebar-toggle"
                       aria-label={
                         sourcesCollapsed ? t("Show sources") : t("Hide sources")
                       }
