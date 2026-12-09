@@ -86,5 +86,7 @@
   "Running total: {{current}}, the period before: {{previous}}": "Total cumulé : {{current}}, période précédente : {{previous}}",
   "{{name}} is tracked from this folder. {{exeName}} was sent for review. Once it is approved, other players can pick {{name}} for it too.": "{{name}} est suivi depuis ce dossier. {{exeName}} a été envoyé pour vérification. Une fois approuvé, les autres joueurs pourront aussi choisir {{name}} pour ce fichier.",
   "Left bumper": "Gâchette haute gauche",
-  "Triangle": "Triangle"
+  "Triangle": "Triangle",
+  "Couldn't switch to {{name}}": "Impossible de revenir à {{name}}",
+  "Switch to it with Alt+Tab or from the taskbar.": "Revenez-y avec Alt+Tab ou depuis la barre des tâches."
 }

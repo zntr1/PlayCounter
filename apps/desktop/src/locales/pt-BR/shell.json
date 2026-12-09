@@ -190,5 +190,7 @@
   "Find the games you played years ago": "Encontre os jogos que você jogava anos atrás",
   "Support PlayCounter on Ko-fi": "Apoie o PlayCounter no Ko-fi",
   "Ko-fi unavailable offline": "Ko-fi indisponível offline",
-  "Console mode": "Modo console"
+  "Console mode": "Modo console",
+  "Hold 2 sec · Return to game": "Segure 2 s · Voltar ao jogo",
+  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Segure {{viewButton}} e {{bumper}} por dois segundos para voltar ao jogo em execução"
 }

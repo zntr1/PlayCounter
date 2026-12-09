@@ -1813,6 +1813,9 @@ function ViewHeading({
 function ControllerModeFooter() {
   const kind = useControllerKind();
   const activeView = useAppStore((state) => state.activeView);
+  const hasRunningPcGame = useAppStore((state) =>
+    state.activeSessions.some((session) => !session.timer && !session.console),
+  );
   return (
     <div
       aria-label={t("Controller mode controls")}
@@ -1843,19 +1846,31 @@ function ControllerModeFooter() {
         <ControllerHint button="MENU" label={t("Console mode")} />
         <div
           className="flex min-w-0 items-center gap-1.5"
-          aria-label={t(
-            "Hold {{viewButton}} plus {{bumper}} for two seconds to bring PlayCounter forward",
-            {
-              viewButton: controllerButtonName(kind, "VIEW"),
-              bumper: controllerButtonName(kind, "RB"),
-            },
-          )}
+          aria-label={
+            hasRunningPcGame
+              ? t(
+                  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game",
+                  {
+                    viewButton: controllerButtonName(kind, "VIEW"),
+                    bumper: controllerButtonName(kind, "RB"),
+                  },
+                )
+              : t(
+                  "Hold {{viewButton}} plus {{bumper}} for two seconds to bring PlayCounter forward",
+                  {
+                    viewButton: controllerButtonName(kind, "VIEW"),
+                    bumper: controllerButtonName(kind, "RB"),
+                  },
+                )
+          }
         >
           <ControllerButtonGlyph button="VIEW" />
           <span className="text-text-faint">+</span>
           <ControllerButtonGlyph button="RB" />
           <span className="truncate text-text-faint">
-            {t("Hold 2 sec · Bring PlayCounter forward")}
+            {hasRunningPcGame
+              ? t("Hold 2 sec · Return to game")
+              : t("Hold 2 sec · Bring PlayCounter forward")}
           </span>
         </div>
       </div>

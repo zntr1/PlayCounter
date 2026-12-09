@@ -837,5 +837,7 @@
   "Save": "Сохранить",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter передаёт их, когда запускает {{name}} из его файла или через Steam.",
   "Show in console mode": "Показывать в режиме консоли",
-  "As a tab in the top bar. Its games stay on the other tabs.": "Как вкладка на верхней панели. Игры остаются на других вкладках."
+  "As a tab in the top bar. Its games stay on the other tabs.": "Как вкладка на верхней панели. Игры остаются на других вкладках.",
+  "Return to game": "Вернуться в игру",
+  "Return to {{name}}": "Вернуться в {{name}}"
 }

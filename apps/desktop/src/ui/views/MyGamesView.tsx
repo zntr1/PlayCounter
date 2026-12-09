@@ -149,6 +149,7 @@ import {
 } from "../../store";
 import { CommunitySuggestionForm } from "./CommunitySuggestionForm";
 import { formatClock } from "./ActiveGameHero";
+import { returnToRunningGame } from "../../returnToGame";
 import { playedSeconds } from "../../sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
 import { effectiveTotalSeconds } from "../../playtimeAdjustments";
@@ -3844,6 +3845,11 @@ export function GameLibraryCard({
       : undefined;
   const canCloseGame = closableSessionId !== undefined;
   const coverRunning = isCovers && (canCloseGame || playButtonRunning);
+  const handleFocusRunningGame = () => {
+    if (runningSessionId !== undefined) {
+      void returnToRunningGame(runningSessionId, game.name);
+    }
+  };
   const handleCloseGame = () => {
     const session = useAppStore
       .getState()
@@ -5291,6 +5297,8 @@ export function GameLibraryCard({
     if (demo) {
       startSample("play");
       void handleLaunch();
+    } else if (runningSessionId !== undefined) {
+      handleFocusRunningGame();
     } else if (launchWay === "file") {
       void handleLaunch(primaryLaunchTarget);
     } else if (launchWay === "xbox") {
@@ -5543,7 +5551,17 @@ export function GameLibraryCard({
         // opened (see stage.flyout).
         focusFirstItem={!stage.flyout}
       >
-        {showPlayButton ? (
+        {!demo && canCloseGame ? (
+          <ContextMenuItem
+            icon={Play}
+            onClick={() => {
+              contextMenu.close();
+              handleFocusRunningGame();
+            }}
+          >
+            {t("Return to game")}
+          </ContextMenuItem>
+        ) : showPlayButton ? (
           <ContextMenuItem
             icon={Play}
             dataTour={sampleName("demo-menu-play")}
@@ -6657,14 +6675,27 @@ export function GameLibraryCard({
               ),
         )}
       >
-        <span className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-success">
-          <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+        <button
+          type="button"
+          onClick={handleFocusRunningGame}
+          aria-label={t("Return to {{name}}", { name: game.name })}
+          title={t("Return to game")}
+          className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-success hover:bg-success/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-success/60"
+        >
+          <span
+            className={clsx(
+              "relative flex h-2.5 w-2.5 shrink-0 items-center justify-center",
+              controllerNavigable &&
+                "group-data-[controller-selected=true]:hidden",
+            )}
+          >
             <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-50" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_rgb(var(--color-success)/0.8)]" />
           </span>
+          {controllerNavigable ? <LaunchKeyHint /> : null}
           <span className="min-w-0 truncate">{t("Running")}</span>
           <RunningSessionClock sessionId={closableSessionId} />
-        </span>
+        </button>
         <button
           type="button"
           data-controller-stop
@@ -7078,6 +7109,7 @@ export function GameLibraryCard({
         {...(selectionMode ? {} : contextMenu.props)}
         {...demoCardProps}
         data-controller-item={controllerNavigable ? "game-card" : undefined}
+        data-controller-running={canCloseGame ? "true" : undefined}
         aria-busy={launching}
         tabIndex={libraryPractice ? 0 : controllerNavigable ? -1 : undefined}
         aria-label={
@@ -7123,7 +7155,7 @@ export function GameLibraryCard({
             tabIndex={-1}
             aria-hidden="true"
             data-controller-launch="game"
-            disabled={launching || launchBlocked}
+            disabled={!canCloseGame && (launching || launchBlocked)}
             className="hidden"
             onClick={handlePreferredLaunch}
           />
@@ -7470,6 +7502,7 @@ export function GameLibraryCard({
       {...(selectionMode ? {} : contextMenu.props)}
       {...demoCardProps}
       data-controller-item={controllerNavigable ? "game-card" : undefined}
+      data-controller-running={canCloseGame ? "true" : undefined}
       aria-busy={launching}
       tabIndex={libraryPractice ? 0 : controllerNavigable ? -1 : undefined}
       aria-label={
@@ -7497,7 +7530,7 @@ export function GameLibraryCard({
           tabIndex={-1}
           aria-hidden="true"
           data-controller-launch="game"
-          disabled={launching || launchBlocked}
+          disabled={!canCloseGame && (launching || launchBlocked)}
           className="hidden"
           onClick={handlePreferredLaunch}
         />
@@ -7709,23 +7742,41 @@ export function GameLibraryCard({
           ) : null}
           {showPlayButton ? (
             <IconButton
-              aria-label={playState.ariaLabel}
-              title={playState.title}
+              aria-label={
+                canCloseGame
+                  ? t("Return to {{name}}", { name: game.name })
+                  : playState.ariaLabel
+              }
+              title={canCloseGame ? t("Return to game") : playState.title}
               data-tour={sampleName("demo-launch-play")}
-              disabled={playState.disabled}
-              onClick={handlePreferredLaunch}
+              disabled={canCloseGame ? false : playState.disabled}
+              onClick={
+                canCloseGame ? handleFocusRunningGame : handlePreferredLaunch
+              }
               className={clsx(
                 "shrink-0",
                 playButtonRunning
-                  ? "border-success-border bg-success-tint disabled:opacity-100"
+                  ? canCloseGame
+                    ? "border-success-border bg-success-tint text-success hover:bg-success/20"
+                    : "border-success-border bg-success-tint disabled:opacity-100"
                   : "border-accent/30 bg-accent-tint text-accent-ink hover:border-accent hover:bg-accent hover:text-accent-fg",
               )}
             >
               {playButtonRunning ? (
-                <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-50" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_rgb(var(--color-success)/0.8)]" />
-                </span>
+                canCloseGame && controllerNavigable ? (
+                  <>
+                    <span className="relative flex h-2.5 w-2.5 items-center justify-center group-data-[controller-selected=true]:hidden">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-50" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_rgb(var(--color-success)/0.8)]" />
+                    </span>
+                    <LaunchKeyHint compact />
+                  </>
+                ) : (
+                  <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-success opacity-50" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_rgb(var(--color-success)/0.8)]" />
+                  </span>
+                )
               ) : playState.loading ? (
                 <Loader2 size={15} className="animate-spin" />
               ) : controllerNavigable ? (

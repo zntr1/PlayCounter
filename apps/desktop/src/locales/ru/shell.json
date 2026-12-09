@@ -190,5 +190,7 @@
   "Find the games you played years ago": "Найдите игры, в которые вы играли много лет назад",
   "Support PlayCounter on Ko-fi": "Поддержать PlayCounter на Ko-fi",
   "Ko-fi unavailable offline": "Ko-fi недоступен без сети",
-  "Console mode": "Режим консоли"
+  "Console mode": "Режим консоли",
+  "Hold 2 sec · Return to game": "Удерживайте 2 с · Вернуться в игру",
+  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Удерживайте {{viewButton}} и {{bumper}} две секунды, чтобы вернуться в запущенную игру"
 }

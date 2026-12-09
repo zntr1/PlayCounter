@@ -136,6 +136,20 @@ it("does not move focus back after the user leaves a loading library", () => {
   expect(frames).toHaveLength(0);
 });
 
+it("prefers focusing the running game card when reveal brings My Games forward", () => {
+  content.innerHTML = `
+    <article id="card-idle" data-controller-item="game-card" tabindex="-1">Idle</article>
+    <article id="card-running" data-controller-item="game-card" data-controller-running="true" tabindex="-1">Running</article>
+  `;
+  for (const card of content.querySelectorAll<HTMLElement>("article")) {
+    card.scrollIntoView = vi.fn();
+  }
+  content.setAttribute("aria-busy", "false");
+  input("reveal");
+  frame();
+  expect(document.activeElement).toBe(document.querySelector("#card-running"));
+});
+
 function showLibrary() {
   useAppStore.setState((state) => ({
     activeView: "games",

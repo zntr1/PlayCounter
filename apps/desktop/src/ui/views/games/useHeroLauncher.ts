@@ -23,6 +23,7 @@ import {
   shouldForgetLibraryInstallOnLaunchError,
 } from "../../../library/launchErrors";
 import { currentPlatform } from "../../../platform";
+import { returnToRunningGame } from "../../../returnToGame";
 import { selectLibraryExeCache, useAppStore } from "../../../store";
 import { markLaunchedGameSeen } from "../../newGamesRow";
 import {
@@ -83,8 +84,23 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
       ),
     ),
   );
+  const runningSessionId = useAppStore(
+    (state) =>
+      state.activeSessions.find(
+        (session) =>
+          !session.timer &&
+          !session.console &&
+          game.aliases.some(
+            (alias) =>
+              session.gameId === alias.gameId &&
+              (session.source ?? null) === alias.source,
+          ),
+      )?.id,
+  );
   const canLaunchExecutables =
     currentPlatform() === "windows" && launcherEnabled;
+  const canReturnToGame =
+    canLaunchExecutables && runningSessionId !== undefined;
 
   const manualTarget = useMemo(
     () => findManualLaunchTarget(game.aliases, manualLaunchTargets),
@@ -363,9 +379,16 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
     }
   }
 
+  async function returnToGame() {
+    if (runningSessionId === undefined) return;
+    await returnToRunningGame(runningSessionId, game.name);
+  }
+
   return {
     launching,
     hasActiveSession,
+    canReturnToGame,
+    returnToGame,
     canLaunch,
     canInstall,
     install,

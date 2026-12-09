@@ -738,5 +738,7 @@
   "Save": "保存",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter 从文件或通过 Steam 启动 {{name}} 时会附加这些参数。",
   "Show in console mode": "在主机模式中显示",
-  "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。"
+  "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。",
+  "Return to game": "返回游戏",
+  "Return to {{name}}": "返回 {{name}}"
 }

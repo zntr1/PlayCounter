@@ -47,7 +47,7 @@ fn is_same_process(target: &CloseTarget, started_at_unix: u64, exe_path: Option<
 }
 
 #[cfg(windows)]
-fn running_targets(targets: &[CloseTarget]) -> Vec<u32> {
+pub(crate) fn running_targets(targets: &[CloseTarget]) -> Vec<u32> {
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
     let pids = targets

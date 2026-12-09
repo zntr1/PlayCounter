@@ -272,5 +272,6 @@
   "Press {{key}} while you play. Your pictures show up here, with the session they were taken in.": "游戏时按 {{key}}。你的图片会显示在这里，并附上拍摄时的游玩记录。",
   "{{count}} yours_other": "你的 {{count}} 张",
   "{{count}} from IGDB_other": "来自 IGDB 的 {{count}} 张",
-  "Show all {{count}}_other": "查看全部 {{count}} 张"
+  "Show all {{count}}_other": "查看全部 {{count}} 张",
+  "Return to game": "返回游戏"
 }

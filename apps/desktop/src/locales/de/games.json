@@ -279,5 +279,6 @@
   "{{count}} from IGDB_one": "{{count}} von IGDB",
   "{{count}} from IGDB_other": "{{count}} von IGDB",
   "Show all {{count}}_one": "{{count}} zeigen",
-  "Show all {{count}}_other": "Alle {{count}} zeigen"
+  "Show all {{count}}_other": "Alle {{count}} zeigen",
+  "Return to game": "Zurück zum Spiel"
 }

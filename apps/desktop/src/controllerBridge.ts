@@ -5,6 +5,7 @@ import {
   openConsoleMode,
 } from "./consoleMode/consoleModeState";
 import { currentPlatform } from "./platform";
+import { returnToRunningGame } from "./returnToGame";
 import { useAppStore } from "./store";
 import {
   isLeftmostVisualItem,
@@ -20,6 +21,8 @@ type ControllerEvent = {
   kind?: ControllerKind;
   /** With "scroll": the right stick's tilt, -1 (up) to 1 (down), 0 let go. */
   scroll?: number;
+  /** With "reveal": true when PlayCounter was already visible and focused. */
+  alreadyInFront?: boolean;
 };
 
 export const CONTROLLER_MODE_EVENT = "playcounter:controller-mode";
@@ -292,7 +295,11 @@ function focusItem(item: HTMLElement | undefined) {
   item.focus({ preventScroll: true });
 }
 
-function focusFirstItemWhenReady(state: ControllerBridgeState, attempt = 0) {
+function focusFirstItemWhenReady(
+  state: ControllerBridgeState,
+  attempt = 0,
+  preferRunning = false,
+) {
   if (
     bridge !== state ||
     state.disposed ||
@@ -306,18 +313,20 @@ function focusFirstItemWhenReady(state: ControllerBridgeState, attempt = 0) {
     typeof document !== "undefined" &&
     document.querySelector('[data-controller-content][aria-busy="true"]')
   ) {
-    globalThis.requestAnimationFrame?.(() => focusFirstItemWhenReady(state));
+    globalThis.requestAnimationFrame?.(() =>
+      focusFirstItemWhenReady(state, 0, preferRunning),
+    );
     return;
   }
   const items = controllerItems();
-  const first = preferredControllerItem(items);
+  const first = preferredControllerItem(items, preferRunning);
   if (first) {
     focusItem(first);
     return;
   }
   if (attempt >= 4 || !globalThis.requestAnimationFrame) return;
   globalThis.requestAnimationFrame(() =>
-    focusFirstItemWhenReady(state, attempt + 1),
+    focusFirstItemWhenReady(state, attempt + 1, preferRunning),
   );
 }
 
@@ -358,8 +367,18 @@ function focusViewContentWhenReady(
   });
 }
 
-function preferredControllerItem(items: HTMLElement[]) {
+function preferredControllerItem(
+  items: HTMLElement[],
+  preferRunning = false,
+) {
   return (
+    (preferRunning
+      ? items.find(
+          (item) =>
+            item.getAttribute("data-controller-item") === "game-card" &&
+            item.getAttribute("data-controller-running") === "true",
+        )
+      : undefined) ??
     items.find(
       (item) => item.getAttribute("data-controller-item") === "game-card",
     ) ??
@@ -849,6 +868,17 @@ function handleControllerEvent(
     return;
   setControllerKind(event.kind ?? "xbox");
   emitControllerMode(true);
+  // Holding View + RB while PlayCounter is already in front jumps straight back
+  // to the running PC game, whether in Console Mode or any normal view.
+  if (event.action === "reveal" && event.alreadyInFront) {
+    const running = useAppStore
+      .getState()
+      .activeSessions.find((session) => !session.timer && !session.console);
+    if (running) {
+      void returnToRunningGame(running.id, running.gameName);
+      return;
+    }
+  }
   if (consoleModeOpen() && !topDialog()) {
     window.dispatchEvent(
       new CustomEvent(CONSOLE_INPUT_EVENT, {
@@ -874,7 +904,9 @@ function handleControllerEvent(
 
   if (event.action === "reveal") {
     useAppStore.getState().setActiveView("games");
-    globalThis.requestAnimationFrame?.(() => focusFirstItemWhenReady(state));
+    globalThis.requestAnimationFrame?.(() =>
+      focusFirstItemWhenReady(state, 0, true),
+    );
     return;
   }
 

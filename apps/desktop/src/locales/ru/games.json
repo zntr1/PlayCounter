@@ -293,5 +293,6 @@
   "Show all {{count}}_one": "Показать {{count}}",
   "Show all {{count}}_few": "Показать все {{count}}",
   "Show all {{count}}_many": "Показать все {{count}}",
-  "Show all {{count}}_other": "Показать все {{count}}"
+  "Show all {{count}}_other": "Показать все {{count}}",
+  "Return to game": "Вернуться в игру"
 }

@@ -47,6 +47,7 @@ import {
 import { schedulePostGameAchievementRefresh } from "./achievements/backgroundRefresh";
 import {
   closeRunningGame,
+  focusRunningGame,
   ignoreTrackedProcessLocally,
   initializeTracker,
   markTrackedExecutableAsSoftware,
@@ -955,6 +956,97 @@ describe("close game", () => {
       ),
     ).toBe(false);
     expect(useAppStore.getState().activeSessions).toHaveLength(1);
+  });
+});
+
+describe("focusing a running game from PlayCounter", () => {
+  const client: ProcessSnapshot = {
+    exeName: "Client.exe",
+    exePath: "C:/Games/Client.exe",
+    pid: 456,
+    startedAtUnix: runningProcess.startedAtUnix,
+  };
+
+  function answerFocus(answer: () => Promise<string> | string) {
+    const scan = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) =>
+      command === "focus_game_processes" ? answer() : scan(command, args),
+    );
+  }
+
+  it("focuses the game's cached processes right away without waiting for another scan", async () => {
+    processes = [runningProcess, client];
+    await restart("2026-09-06T12:00:00.000Z");
+    await scanProcessesNow();
+    const scansBefore = invokeMock.mock.calls.filter(
+      ([command]) => command === "scan_processes",
+    ).length;
+    answerFocus(() => "focused");
+
+    expect(await focusRunningGame(original.id)).toBe("focused");
+    const focusCall = invokeMock.mock.calls.find(
+      ([command]) => command === "focus_game_processes",
+    );
+    expect(focusCall?.[1]).toEqual({
+      targets: [
+        {
+          pid: 456,
+          startedAtUnix: client.startedAtUnix,
+          exePath: client.exePath,
+        },
+        {
+          pid: 123,
+          startedAtUnix: runningProcess.startedAtUnix,
+          exePath: runningProcess.exePath,
+        },
+      ],
+    });
+    const scansAfter = invokeMock.mock.calls.filter(
+      ([command]) => command === "scan_processes",
+    ).length;
+    expect(scansAfter).toBe(scansBefore);
+  });
+
+  it("rescans once and retries if cached PIDs returned noWindow", async () => {
+    processes = [runningProcess];
+    await restart("2026-09-06T12:00:00.000Z");
+    await scanProcessesNow();
+    let calls = 0;
+    answerFocus(() => {
+      calls += 1;
+      if (calls === 1) {
+        processes = [client];
+        return "noWindow";
+      }
+      return "focused";
+    });
+
+    expect(await focusRunningGame(original.id)).toBe("focused");
+    expect(calls).toBe(2);
+    const focusCalls = invokeMock.mock.calls.filter(
+      ([command]) => command === "focus_game_processes",
+    );
+    expect(focusCalls[1]?.[1]).toEqual({
+      targets: [
+        {
+          pid: 456,
+          startedAtUnix: client.startedAtUnix,
+          exePath: client.exePath,
+        },
+      ],
+    });
+  });
+
+  it("returns notRunning for a timer without invoking Rust", async () => {
+    await restart("2026-09-06T12:00:00.000Z", {
+      activeSessions: [{ ...original, timer: true }],
+    });
+    expect(await focusRunningGame(original.id)).toBe("notRunning");
+    expect(
+      invokeMock.mock.calls.some(
+        ([command]) => command === "focus_game_processes",
+      ),
+    ).toBe(false);
   });
 });
 

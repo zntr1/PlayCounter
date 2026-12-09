@@ -133,6 +133,14 @@
   align-items: center;
   gap: 0.55em;
 }
+.console-running.is-clickable {
+  border-radius: 999px;
+  padding: 0.4em 0.9em;
+  transition: background-color 200ms;
+}
+.console-running.is-clickable:hover {
+  background: rgb(255 255 255 / 0.1);
+}
 .console-running i {
   width: 0.55em;
   height: 0.55em;
@@ -323,6 +331,7 @@
   margin-top: 2.2em;
 }
 .console-play,
+.console-stop-button,
 .console-details-button {
   display: inline-flex;
   height: 3.4em;
@@ -335,6 +344,7 @@
   transition: background-color 200ms;
 }
 .console-play img,
+.console-stop-button img,
 .console-details-button img {
   width: 1.6em !important;
   height: 1.6em !important;
@@ -376,6 +386,15 @@
 }
 .console-play.is-running:hover:not(:disabled) {
   background: rgb(var(--color-danger-solid-hover));
+}
+.console-stop-button {
+  background: rgb(var(--color-danger-solid) / 0.18);
+  color: rgb(var(--color-danger));
+  backdrop-filter: blur(12px);
+}
+.console-stop-button:hover {
+  background: rgb(var(--color-danger-solid));
+  color: #fff;
 }
 .console-details-button {
   background: rgb(255 255 255 / 0.1);

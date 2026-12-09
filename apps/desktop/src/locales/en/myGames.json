@@ -771,5 +771,7 @@
   "Save": "Save",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.",
   "Show in console mode": "Show in console mode",
-  "As a tab in the top bar. Its games stay on the other tabs.": "As a tab in the top bar. Its games stay on the other tabs."
+  "As a tab in the top bar. Its games stay on the other tabs.": "As a tab in the top bar. Its games stay on the other tabs.",
+  "Return to game": "Return to game",
+  "Return to {{name}}": "Return to {{name}}"
 }

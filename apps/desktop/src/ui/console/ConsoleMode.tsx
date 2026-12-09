@@ -1,5 +1,5 @@
 import type { GameAchievement } from "@playcounter/shared";
-import { Lock, Trophy, X } from "lucide-react";
+import { Lock, Square, Trophy, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -59,6 +59,7 @@ import {
 } from "../../pickedCovers";
 import { currentPlatform } from "../../platform";
 import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
+import { returnToRunningGame } from "../../returnToGame";
 import { playedSeconds } from "../../sessionTime";
 import {
   customHeroArtKey,
@@ -301,11 +302,28 @@ export function ConsoleMode() {
         case "toggleFullscreen":
           setLeaving(true);
           return;
+        case "reveal": {
+          const running = useAppStore
+            .getState()
+            .activeSessions.find((entry) => !entry.timer && !entry.console);
+          if (!running) return;
+          const targetShelf = shelves.find((entry) =>
+            entry.games.some((candidate) => sessionOf(candidate, [running])),
+          );
+          const targetGame = targetShelf?.games.find((candidate) =>
+            sessionOf(candidate, [running]),
+          );
+          if (targetShelf && targetGame) {
+            setShelfId(targetShelf.id);
+            setSelectedKey(gameKey(targetGame));
+          }
+          return;
+        }
         default:
           return;
       }
     },
-    [game, move, switchShelf],
+    [game, move, shelves, switchShelf],
   );
 
   useEffect(() => {
@@ -478,7 +496,13 @@ export function ConsoleMode() {
         />
       )}
       <ConsoleHints
-        running={game ? Boolean(sessionOf(game, activeSessions)) : false}
+        runningKind={(() => {
+          const active = game ? sessionOf(game, activeSessions) : undefined;
+          if (!active) return null;
+          if (active.timer) return "timer";
+          if (active.console) return "console";
+          return currentPlatform() === "windows" ? "pc" : null;
+        })()}
       />
       {detailsOpen && game ? (
         <ConsoleDetails game={game} onClose={() => setDetailsOpen(false)} />
@@ -550,18 +574,38 @@ function ConsoleTopBar({
       ) : null}
       <div className="console-top-right">
         {running && runningGame ? (
-          <div
-            className="console-running"
-            aria-label={t("{{game}} is running", { game: runningGame.name })}
-          >
-            <i className={cn(running.pausedAt !== undefined && "is-paused")} />
-            <span>{runningGame.name}</span>
-            <span className="console-running-time">
-              {sessionTimeHidden()
-                ? `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`
-                : formatLiveTimer(playedSeconds(running, now))}
-            </span>
-          </div>
+          !running.timer && currentPlatform() === "windows" ? (
+            <button
+              type="button"
+              className="console-running is-clickable"
+              aria-label={t("{{game}} is running", { game: runningGame.name })}
+              title={t("Return to game")}
+              onClick={() =>
+                void returnToRunningGame(running.id, runningGame.name)
+              }
+            >
+              <i className={cn(running.pausedAt !== undefined && "is-paused")} />
+              <span>{runningGame.name}</span>
+              <span className="console-running-time">
+                {sessionTimeHidden()
+                  ? `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`
+                  : formatLiveTimer(playedSeconds(running, now))}
+              </span>
+            </button>
+          ) : (
+            <div
+              className="console-running"
+              aria-label={t("{{game}} is running", { game: runningGame.name })}
+            >
+              <i className={cn(running.pausedAt !== undefined && "is-paused")} />
+              <span>{runningGame.name}</span>
+              <span className="console-running-time">
+                {sessionTimeHidden()
+                  ? `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`
+                  : formatLiveTimer(playedSeconds(running, now))}
+              </span>
+            </div>
+          )
         ) : null}
         <span className="console-clock">
           {new Date(now).toLocaleTimeString(appLocale(), {
@@ -647,6 +691,13 @@ function ConsoleStage({
   });
   const activeSessions = useAppStore((state) => state.activeSessions);
   const session = sessionOf(game, activeSessions);
+  const canReturn = Boolean(
+    session &&
+      !session.timer &&
+      !session.console &&
+      currentPlatform() === "windows",
+  );
+  const canStopTimer = Boolean(session?.timer);
   const [closeRequest, setCloseRequest] = useState<ActiveSession | null>(null);
 
   const stop = () => {
@@ -655,8 +706,10 @@ function ConsoleStage({
     else if (!session.console) setCloseRequest(session);
   };
   const play = () => {
-    if (session) stop();
-    else if (launcher.canLaunch && !launcher.launching) void launcher.launch();
+    if (canReturn && session) void returnToRunningGame(session.id, game.name);
+    else if (canStopTimer) stop();
+    else if (!session && launcher.canLaunch && !launcher.launching)
+      void launcher.launch();
   };
   useLayoutEffect(() => {
     playRef.current = play;
@@ -759,15 +812,26 @@ function ConsoleStage({
         <div className="console-actions">
           <button
             type="button"
-            className={cn("console-play", session && "is-running")}
+            className={cn("console-play", canStopTimer && "is-running")}
             onClick={play}
-            disabled={!session && (!launcher.canLaunch || launcher.launching)}
+            disabled={
+              !canReturn &&
+              !canStopTimer &&
+              (Boolean(session) || !launcher.canLaunch || launcher.launching)
+            }
           >
-            {session ? (
+            {canReturn ? (
+              <>
+                <KeyLabel pad="A" keyName={t("Enter")} />
+                {t("Return to game")}
+              </>
+            ) : canStopTimer ? (
               <>
                 <KeyLabel pad="A" keyName={t("Enter")} />
                 {t("Stop")}
               </>
+            ) : session ? (
+              t("Playing")
             ) : launcher.launching ? (
               t("Starting…")
             ) : (
@@ -777,6 +841,16 @@ function ConsoleStage({
               </>
             )}
           </button>
+          {canReturn ? (
+            <button
+              type="button"
+              className="console-stop-button"
+              onClick={stop}
+            >
+              <StopKeyLabel />
+              {t("Stop")}
+            </button>
+          ) : null}
           <button
             type="button"
             className="console-details-button"
@@ -932,8 +1006,18 @@ function ConsoleCover({
   );
 }
 
-function ConsoleHints({ running }: { running: boolean }) {
+function ConsoleHints({
+  runningKind,
+}: {
+  runningKind: "pc" | "timer" | "console" | null;
+}) {
   const controller = useControllerMode();
+  const primaryLabel =
+    runningKind === "pc"
+      ? t("Return to game")
+      : runningKind === "timer"
+        ? t("Stop")
+        : t("Play");
   const items: Array<[ReactNode, string]> = controller
     ? [
         [
@@ -942,8 +1026,16 @@ function ConsoleHints({ running }: { running: boolean }) {
         ],
         [
           <ControllerButtonGlyph key="a" button="A" size="small" />,
-          running ? t("Stop") : t("Play"),
+          primaryLabel,
         ],
+        ...(runningKind === "pc"
+          ? ([
+              [
+                <ControllerButtonGlyph key="x" button="X" size="small" />,
+                t("Stop"),
+              ],
+            ] as Array<[ReactNode, string]>)
+          : []),
         [
           <ControllerButtonGlyph key="y" button="Y" size="small" />,
           t("Details"),
@@ -952,7 +1044,7 @@ function ConsoleHints({ running }: { running: boolean }) {
       ]
     : [
         [<kbd key="d">← →</kbd>, t("Browse")],
-        [<kbd key="a">{t("Enter")}</kbd>, running ? t("Stop") : t("Play")],
+        [<kbd key="a">{t("Enter")}</kbd>, primaryLabel],
         [<kbd key="y">I</kbd>, t("Details")],
         [<kbd key="b">{t("Esc")}</kbd>, t("Leave")],
       ];
@@ -1174,6 +1266,18 @@ function KeyLabel({ pad, keyName }: { pad: "A" | "B" | "Y"; keyName: string }) {
     </span>
   ) : (
     <kbd className="console-key">{keyName}</kbd>
+  );
+}
+
+/** Stop in console mode: X / Square while a pad drives the app, else ■. */
+function StopKeyLabel() {
+  const controller = useControllerMode();
+  return controller ? (
+    <span className="console-key">
+      <ControllerButtonGlyph button="X" size="small" />
+    </span>
+  ) : (
+    <Square size={14} fill="currentColor" aria-hidden />
   );
 }
 

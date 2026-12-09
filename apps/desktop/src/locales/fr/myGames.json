@@ -804,5 +804,7 @@
   "Save": "Enregistrer",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter les envoie quand il lance {{name}}, depuis son fichier ou via Steam.",
   "Show in console mode": "Afficher en mode console",
-  "As a tab in the top bar. Its games stay on the other tabs.": "Comme onglet dans la barre du haut. Les jeux restent dans les autres onglets."
+  "As a tab in the top bar. Its games stay on the other tabs.": "Comme onglet dans la barre du haut. Les jeux restent dans les autres onglets.",
+  "Return to game": "Revenir au jeu",
+  "Return to {{name}}": "Revenir à {{name}}"
 }

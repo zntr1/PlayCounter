@@ -40,6 +40,7 @@ import {
   initializeAutomaticBackups,
   disposeAutomaticBackups,
 } from "./automaticBackups";
+import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
 import type {
   CommunityGameAlias,
@@ -9329,6 +9330,79 @@ export async function closeRunningGame(
   } finally {
     closingSessionIds.delete(sessionId);
   }
+}
+
+export type FocusGameOutcome =
+  | "focused"
+  | "notRunning"
+  | "noWindow"
+  | "blocked";
+
+/** Brings a running PC game's window back to the foreground. Uses the PIDs from
+ *  the latest scan right away for instant switching, and rescans once if those
+ *  PIDs have changed or are not cached yet. */
+export async function focusRunningGame(
+  sessionId: number,
+): Promise<FocusGameOutcome> {
+  const findSession = () =>
+    useAppStore
+      .getState()
+      .activeSessions.find(
+        (active) => active.id === sessionId && !active.timer && !active.console,
+      );
+  const session = findSession();
+  if (!session) return "notRunning";
+  const targetsFor = (active: ActiveSession) =>
+    (runningGameProcesses.get(sessionIdentityKey(active)) ?? []).flatMap(
+      (process) =>
+        process.pid !== undefined && process.startedAtUnix
+          ? [
+              {
+                pid: process.pid,
+                startedAtUnix: process.startedAtUnix,
+                exePath: process.exePath,
+              },
+            ]
+          : [],
+    );
+  let targets = targetsFor(session);
+  let rescanned = false;
+  if (targets.length === 0) {
+    rescanned = true;
+    await requestProcessScan("before focusing a game");
+    const current = findSession();
+    if (!current) return "notRunning";
+    targets = targetsFor(current);
+  }
+  if (targets.length === 0) {
+    logRuntime(`focus game ${session.gameName}: no process to focus`);
+    return "notRunning";
+  }
+  let outcome = await invoke<FocusGameOutcome>("focus_game_processes", {
+    targets,
+  });
+  if (!rescanned && (outcome === "notRunning" || outcome === "noWindow")) {
+    await requestProcessScan("refreshing processes before focusing a game");
+    const current = findSession();
+    if (!current) return "notRunning";
+    const freshTargets = targetsFor(current);
+    if (freshTargets.length === 0) return "notRunning";
+    targets = freshTargets;
+    outcome = await invoke<FocusGameOutcome>("focus_game_processes", {
+      targets,
+    });
+  }
+  logRuntime(
+    `focus game ${session.gameName} processes=${targets.length} outcome=${outcome}`,
+  );
+  if (outcome === "focused") {
+    if (useAppStore.getState().settings.hideToTrayOnGameStart === true) {
+      void hideMainWindowToTray();
+    }
+  } else if (outcome === "notRunning") {
+    void requestProcessScan("after focusing ended game");
+  }
+  return outcome;
 }
 
 export function setGamePlaytime(params: {

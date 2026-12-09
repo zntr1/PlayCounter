@@ -23,6 +23,7 @@ mod controller;
 mod date_format;
 mod emulator_launch;
 mod exe_details;
+mod focus_game;
 mod fullscreen;
 mod hotkeys;
 mod ignored_processes;
@@ -1080,6 +1081,7 @@ pub fn run() {
             get_exe_details,
             launch::launch_executable,
             close_game::close_game_processes,
+            focus_game::focus_game_processes,
             launch::reveal_executable,
             launch::verify_launch_paths,
             moved_drives::find_moved_paths,

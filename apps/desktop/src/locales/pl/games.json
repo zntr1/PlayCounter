@@ -293,5 +293,6 @@
   "Show all {{count}}_one": "Pokaż {{count}}",
   "Show all {{count}}_few": "Pokaż wszystkie {{count}}",
   "Show all {{count}}_many": "Pokaż wszystkie {{count}}",
-  "Show all {{count}}_other": "Pokaż wszystkie {{count}}"
+  "Show all {{count}}_other": "Pokaż wszystkie {{count}}",
+  "Return to game": "Wróć do gry"
 }

@@ -28,7 +28,8 @@ export function hideToTrayWhenGameStarts(aliases: readonly GameAliasRef[]) {
     );
     if (!started) return;
     stop();
-    if (state.settings.hideToTrayOnGameStart === true) void hideMainWindow();
+    if (state.settings.hideToTrayOnGameStart === true)
+      void hideMainWindowToTray();
   });
   const timer = window.setTimeout(stop, WAIT_FOR_GAME_MS);
   stopWatching = stop;
@@ -36,7 +37,7 @@ export function hideToTrayWhenGameStarts(aliases: readonly GameAliasRef[]) {
 
 // Closing the main window hides it to the tray (see on_window_event in
 // lib.rs). Only Tauri has a window; the dev server and tests keep theirs.
-async function hideMainWindow() {
+export async function hideMainWindowToTray() {
   if (!("__TAURI_INTERNALS__" in window)) return;
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");

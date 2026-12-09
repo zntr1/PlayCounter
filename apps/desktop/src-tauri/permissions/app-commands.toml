@@ -52,6 +52,7 @@ commands.allow = [
   "get_exe_details",
   "launch_executable",
   "close_game_processes",
+  "focus_game_processes",
   "reveal_executable",
   "verify_launch_paths",
   "find_moved_paths",
