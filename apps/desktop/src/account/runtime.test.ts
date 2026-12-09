@@ -1748,7 +1748,7 @@ describe("Import data on a signed-in PC adds the file", () => {
       data,
     });
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") return contents;
+      if (command === "pick_and_read_json_file") return contents;
       if (command === "backup_local_data") {
         sentAtBackup = pushed(server).length;
         return "C:\\backups\\before-import.json";
@@ -2027,7 +2027,7 @@ describe("Import data on a signed-in PC adds the file", () => {
     const server = await desktopSignedIn();
     fileWith(server, {});
     invokeMock.mockImplementation(async (command: string) =>
-      command === "read_text_file" ? "not json" : null,
+      command === "pick_and_read_json_file" ? "not json" : null,
     );
     await expect(addBackupToLibrary(yes)).rejects.toThrow(
       "The selected file is not valid JSON.",
@@ -2043,7 +2043,7 @@ describe("Import data on a signed-in PC adds the file", () => {
     });
     thisPc(DESKTOP, [session(1, 1)]);
     expect(await addBackupToLibrary(yes)).toBeNull();
-    expect(vi.mocked(open)).not.toHaveBeenCalled();
+    expect(invoked("pick_and_read_json_file")).toEqual([]);
   });
 });
 
@@ -2540,7 +2540,7 @@ describe("games left out, and the card after the restart", () => {
       });
       vi.mocked(open).mockReset().mockResolvedValue("C:\\old\\backup.json");
       invokeMock.mockImplementation(async (command: string) => {
-        if (command === "read_text_file") return contents;
+        if (command === "pick_and_read_json_file") return contents;
         if (command === "backup_local_data") return "C:\\backups\\x.json";
         if (command === "account_token_load") return "token-of-DESKTOP";
         return null;
@@ -2585,21 +2585,27 @@ describe("games left out, and the card after the restart", () => {
 // (src-tauri/src/lib.rs, `json_to_save`); the save window lets a player type
 // any name.
 describe("the account's data as a file", () => {
-  it.each([
-    ["D:\\Backups\\my account", "D:\\Backups\\my account.json"],
-    ["D:\\Backups\\account.txt", "D:\\Backups\\account.txt.json"],
-    ["D:\\Backups\\ACCOUNT.JSON", "D:\\Backups\\ACCOUNT.JSON"],
-  ])("is saved under %s as %s", async (typed, written) => {
+  it("saves through the dialog-paired json writer and returns false on cancel", async () => {
     configureAccountRuntime({
       server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
       stateStore: memorySyncState,
     });
-    vi.mocked(save).mockResolvedValue(typed);
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "pick_and_write_json_file"
+        ? "D:\\Backups\\my account.json"
+        : null,
+    );
 
     await expect(downloadAccountData()).resolves.toBe(true);
 
-    expect(invoked("write_text_file").map((call) => call[1].path)).toEqual([
-      written,
-    ]);
+    const calls = invoked("pick_and_write_json_file");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatchObject({
+      defaultName: expect.stringMatching(/^playcounter-account-\d{4}-\d{2}-\d{2}\.json$/),
+      filterName: "JSON",
+    });
+
+    invokeMock.mockResolvedValue(null);
+    await expect(downloadAccountData()).resolves.toBe(false);
   });
 });

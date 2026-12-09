@@ -352,13 +352,12 @@ describe("backup transfer data", () => {
         sessions: [],
       }),
     );
-    saveMock.mockResolvedValue("backup.json");
-    invokeMock.mockResolvedValue(undefined);
+    invokeMock.mockResolvedValue("backup.json");
 
     await expect(exportLocalData()).resolves.toEqual({ path: "backup.json" });
 
     const write = invokeMock.mock.calls.find(
-      ([command]) => command === "write_text_file",
+      ([command]) => command === "pick_and_write_json_file",
     );
     const envelope = JSON.parse(write?.[1]?.contents as string);
     expect(envelope.version).toBe(2);
@@ -368,24 +367,18 @@ describe("backup transfer data", () => {
     expect(envelope.data).not.toHaveProperty("blacklist");
   });
 
-  // PlayCounter writes a backup only under a .json name (src-tauri/src/lib.rs,
-  // `json_to_save`); the save window lets a player type any name.
-  it.each([
-    ["D:\\Backups\\before the new PC", "D:\\Backups\\before the new PC.json"],
-    ["D:\\Backups\\backup.txt", "D:\\Backups\\backup.txt.json"],
-    ["D:\\Backups\\BACKUP.JSON", "D:\\Backups\\BACKUP.JSON"],
-  ])("writes a backup named %s as %s", async (typed, written) => {
+  it("returns cancelled when the save dialog is closed", async () => {
     installLocalStorage(JSON.stringify({ installUuid, sessions: [] }));
-    saveMock.mockResolvedValue(typed);
-    invokeMock.mockResolvedValue(undefined);
+    invokeMock.mockResolvedValue(null);
 
-    await expect(exportLocalData()).resolves.toEqual({ path: written });
-
-    expect(
-      invokeMock.mock.calls
-        .filter(([command]) => command === "write_text_file")
-        .map(([, args]) => args?.path),
-    ).toEqual([written]);
+    await expect(exportLocalData()).resolves.toEqual({ cancelled: true });
+    expect(invokeMock).toHaveBeenCalledWith(
+      "pick_and_write_json_file",
+      expect.objectContaining({
+        defaultName: expect.stringMatching(/^playcounter-backup-\d{4}-\d{2}-\d{2}\.json$/),
+        filterName: "PlayCounter backup",
+      }),
+    );
   });
 });
 
@@ -608,7 +601,7 @@ describe("backup import", () => {
       expect(values.get(STORAGE_KEY)).toBe(existing);
       expect(localStorage.setItem).not.toHaveBeenCalled();
       expect(invokeMock.mock.calls.map(([command]) => command)).toEqual([
-        "read_text_file",
+        "pick_and_read_json_file",
       ]);
       expect(reloadMock).not.toHaveBeenCalled();
     },
@@ -768,7 +761,7 @@ describe("backup import", () => {
     );
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup({ installUuid, sessions: [] }, 1);
       }
       if (command === "backup_local_data") return "automatic-backup.json";
@@ -799,7 +792,7 @@ describe("backup import", () => {
     const values = installLocalStorage(existing);
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup(
           {
             installUuid,
@@ -936,7 +929,7 @@ describe("backup import", () => {
     );
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file")
+      if (command === "pick_and_read_json_file")
         return backup({
           installUuid,
           sessions: [],
@@ -972,7 +965,7 @@ describe("backup import", () => {
     );
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup({
           sessions: [],
           exeCache: [
@@ -1019,7 +1012,7 @@ describe("backup import", () => {
     getVersionMock.mockRejectedValue(new Error("version unavailable"));
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup({ sessions: [], lastSeenReleaseNotesVersion: "0.9.0" });
       }
       return undefined;
@@ -1037,7 +1030,7 @@ describe("backup import", () => {
     const values = installLocalStorage(existing);
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") return backup({}, 99);
+      if (command === "pick_and_read_json_file") return backup({}, 99);
       return undefined;
     });
 
@@ -1053,7 +1046,7 @@ describe("backup import", () => {
     const values = installLocalStorage(existing);
     openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup({ installUuid, sessions: [] });
       }
       if (command === "backup_local_data") return "automatic-backup.json";
@@ -1086,13 +1079,12 @@ describe("backups and software time saved during play", () => {
 
   it("exports the newest software time", async () => {
     playWithDiscord();
-    saveMock.mockResolvedValue("backup.json");
-    invokeMock.mockResolvedValue(undefined);
+    invokeMock.mockResolvedValue("backup.json");
 
     await exportLocalData();
 
     const write = invokeMock.mock.calls.find(
-      ([command]) => command === "write_text_file",
+      ([command]) => command === "pick_and_write_json_file",
     );
     expect(JSON.parse(write?.[1]?.contents as string).data.toolUsage).toEqual({
       "discord.exe": { days: { [day]: 65 } },
@@ -1105,9 +1097,8 @@ describe("backups and software time saved during play", () => {
     expect(before.toolUsage).toEqual({
       "discord.exe": { days: { [day]: 65 } },
     });
-    openMock.mockResolvedValue("backup.json");
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") {
+      if (command === "pick_and_read_json_file") {
         return backup({ installUuid, sessions: [] });
       }
       if (command === "backup_local_data") return "automatic-backup.json";

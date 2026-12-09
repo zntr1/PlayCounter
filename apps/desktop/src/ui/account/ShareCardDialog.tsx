@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import { toBlob } from "html-to-image";
 import { Award, Copy, Download, Share2, UserRound } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
@@ -8,7 +7,7 @@ import { usePlayerCard } from "../../account/playerCard";
 import { profileTitle } from "../../account/profileBadges";
 import { useAccount } from "../../account/session";
 import { appLocale, getT } from "../../i18n";
-import { savePathEnding } from "../../savePath";
+import { nativeText } from "../../nativeText";
 import { useAppStore } from "../../store";
 import { formatDuration } from "../components";
 import { Button, Modal } from "../primitives";
@@ -208,22 +207,20 @@ export function ShareCardDialog({ onClose }: { onClose: () => void }) {
         notMade();
         return;
       }
-      const picked = await save({
-        defaultPath: pictureFileName(name),
-        filters: [{ name: "PNG", extensions: ["png"] }],
-      });
-      if (!picked) return;
-      const path = savePathEnding(picked, "png");
-      await invoke("write_binary_file", {
-        path,
+      const path = await invoke<string | null>("pick_and_write_png_file", {
+        defaultName: pictureFileName(name),
+        filterName: "PNG",
         bytes: [...new Uint8Array(await blob.arrayBuffer())],
       });
+      if (!path) return;
       addToast({ tone: "success", title: t("Picture saved"), detail: path });
     } catch (error) {
       addToast({
         tone: "error",
         title: t("The picture could not be saved"),
-        detail: error instanceof Error ? error.message : String(error),
+        detail: nativeText(
+          error instanceof Error ? error.message : String(error),
+        ),
       });
     } finally {
       setBusy(null);

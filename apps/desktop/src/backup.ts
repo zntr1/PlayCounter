@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
-import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Session } from "@playcounter/shared";
 import { validateBackupData } from "./backupValidation";
 import {
@@ -16,7 +15,6 @@ import {
   suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
-import { savePathEnding } from "./savePath";
 import {
   filterPersistableSessions,
   MAX_STORED_SESSIONS,
@@ -69,7 +67,7 @@ const NOTIFICATION_STATE_KEYS = [
   "discordInviteDone",
 ];
 
-const JSON_FILTER = [{ name: "PlayCounter backup", extensions: ["json"] }];
+const BACKUP_FILTER_NAME = "PlayCounter backup";
 
 function readPersistedRaw(): Record<string, unknown> {
   return readPersistedRecord();
@@ -179,17 +177,12 @@ export function createBackupContents(
 }
 
 export async function exportLocalData(): Promise<ExportResult> {
-  const picked = await save({
-    defaultPath: defaultExportName(),
-    filters: JSON_FILTER,
-  });
-  if (!picked) return { cancelled: true };
-  const path = savePathEnding(picked, "json");
-
-  await invoke("write_text_file", {
-    path,
+  const path = await invoke<string | null>("pick_and_write_json_file", {
+    defaultName: defaultExportName(),
+    filterName: BACKUP_FILTER_NAME,
     contents: createBackupContents(),
   });
+  if (!path) return { cancelled: true };
   return { path };
 }
 
@@ -244,10 +237,10 @@ export type BackupFile = {
  * backup this version can take. Nothing on this PC changes here.
  */
 export async function chooseBackupFile(): Promise<BackupFile | null> {
-  const path = await open({ multiple: false, filters: JSON_FILTER });
-  if (!path || typeof path !== "string") return null;
-
-  const raw = await invoke<string>("read_text_file", { path });
+  const raw = await invoke<string | null>("pick_and_read_json_file", {
+    filterName: BACKUP_FILTER_NAME,
+  });
+  if (raw === null) return null;
   const envelope = parseEnvelope(raw);
   const data = createTransferData(envelope.data);
   validateBackupData(data, "data");

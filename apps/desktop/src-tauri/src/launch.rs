@@ -52,12 +52,66 @@ impl LaunchError {
     }
 }
 
-pub(crate) fn is_absolute_windows_path(path: &str) -> bool {
+/// Windows shells, script hosts, and living-off-the-land binaries that are
+/// never legitimate game launch targets.
+const BLOCKED_LAUNCH_EXECUTABLES: &[&str] = &[
+    "attrib.exe",
+    "bash.exe",
+    "bitsadmin.exe",
+    "certutil.exe",
+    "cmd.exe",
+    "cmstp.exe",
+    "conhost.exe",
+    "control.exe",
+    "cscript.exe",
+    "curl.exe",
+    "explorer.exe",
+    "forfiles.exe",
+    "ftp.exe",
+    "hh.exe",
+    "icacls.exe",
+    "installutil.exe",
+    "mavinject.exe",
+    "msbuild.exe",
+    "mshta.exe",
+    "msiexec.exe",
+    "net.exe",
+    "net1.exe",
+    "netsh.exe",
+    "odbcconf.exe",
+    "pcalua.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "reg.exe",
+    "regasm.exe",
+    "regsvcs.exe",
+    "regsvr32.exe",
+    "rundll32.exe",
+    "sc.exe",
+    "schtasks.exe",
+    "scp.exe",
+    "ssh.exe",
+    "syncappvpublishingserver.exe",
+    "takeown.exe",
+    "tar.exe",
+    "taskkill.exe",
+    "wscript.exe",
+    "wsl.exe",
+    "wt.exe",
+];
+
+const MAX_STARTUP_ARGS_LEN: usize = 4096;
+
+pub(crate) fn is_local_drive_windows_path(path: &str) -> bool {
     let bytes = path.as_bytes();
-    let drive_absolute = bytes.len() >= 3
+    bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
-        && matches!(bytes[2], b'\\' | b'/');
+        && matches!(bytes[2], b'\\' | b'/')
+}
+
+pub(crate) fn is_absolute_windows_path(path: &str) -> bool {
+    let drive_absolute = is_local_drive_windows_path(path);
     let unc_absolute = path.starts_with("\\\\")
         && path[2..]
             .split(['\\', '/'])
@@ -66,6 +120,46 @@ pub(crate) fn is_absolute_windows_path(path: &str) -> bool {
             .count()
             == 2;
     drive_absolute || unc_absolute
+}
+
+fn is_blocked_launch_executable(file_name: &str) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    BLOCKED_LAUNCH_EXECUTABLES.contains(&lower.as_str())
+}
+
+fn windows_system_roots() -> Vec<String> {
+    let mut roots = vec![r"c:\windows".to_string()];
+    for var in ["SystemRoot", "WINDIR"] {
+        if let Ok(value) = std::env::var(var) {
+            let normalized = normalize_windows_path_for_prefix(&value);
+            if !normalized.is_empty() && !roots.contains(&normalized) {
+                roots.push(normalized);
+            }
+        }
+    }
+    roots
+}
+
+fn normalize_windows_path_for_prefix(raw: &str) -> String {
+    let stripped = raw
+        .trim()
+        .strip_prefix(r"\\?\")
+        .or_else(|| raw.trim().strip_prefix("//?/"))
+        .unwrap_or(raw.trim());
+    stripped
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_ascii_lowercase()
+}
+
+fn is_under_windows_system_dir(path: &str) -> bool {
+    let normalized = normalize_windows_path_for_prefix(path);
+    windows_system_roots().iter().any(|root| {
+        normalized == *root
+            || normalized
+                .strip_prefix(root.as_str())
+                .is_some_and(|rest| rest.starts_with('\\'))
+    })
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -77,14 +171,17 @@ fn validate_launch_path(raw: &str) -> Result<PathBuf, LaunchError> {
         .unwrap_or_default();
     if path.is_empty()
         || path.contains('\0')
-        || !is_absolute_windows_path(path)
+        || !is_local_drive_windows_path(path)
+        || path[2..].contains(':')
         || path.split(['\\', '/']).any(|part| part == "..")
         || file_name.eq_ignore_ascii_case(".exe")
         || !file_name.to_ascii_lowercase().ends_with(".exe")
+        || is_blocked_launch_executable(file_name)
+        || is_under_windows_system_dir(path)
     {
         return Err(LaunchError::new(
             LaunchErrorKind::InvalidPath,
-            "PlayCounter can only start .exe files with a full Windows path.",
+            "PlayCounter can only start local game .exe files with a full Windows path.",
         ));
     }
     Ok(PathBuf::from(path))
@@ -95,6 +192,34 @@ fn resolve_launch_target(raw: &str) -> Result<(PathBuf, Option<PathBuf>), Launch
     let path = validate_launch_path(raw)?;
     match fs::metadata(&path) {
         Ok(metadata) if metadata.is_file() => {
+            // Re-check the canonical target so symlinks, junctions, or 8.3
+            // short names cannot redirect into Windows system directories,
+            // UNC shares, or blocked system binaries.
+            if let Ok(canonical) = fs::canonicalize(&path) {
+                let canonical_str = canonical.to_string_lossy();
+                let stripped = canonical_str
+                    .strip_prefix(r"\\?\")
+                    .unwrap_or(canonical_str.as_ref());
+                if stripped.starts_with(r"UNC\") || stripped.starts_with(r"\\") {
+                    return Err(LaunchError::new(
+                        LaunchErrorKind::InvalidPath,
+                        "PlayCounter cannot start executables on network shares.",
+                    ));
+                }
+                let canonical_name = canonical
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or_default();
+                if !canonical_name.to_ascii_lowercase().ends_with(".exe")
+                    || is_blocked_launch_executable(canonical_name)
+                    || is_under_windows_system_dir(stripped)
+                {
+                    return Err(LaunchError::new(
+                        LaunchErrorKind::InvalidPath,
+                        "PlayCounter cannot start this system executable.",
+                    ));
+                }
+            }
             let parent = path.parent().filter(|value| !value.as_os_str().is_empty());
             Ok((path.clone(), parent.map(PathBuf::from)))
         }
@@ -149,9 +274,22 @@ pub(crate) fn map_spawn_error(error: io::Error) -> LaunchError {
 }
 
 /// The game's startup arguments as the player typed them; blank is none.
-fn startup_arguments(args: Option<String>) -> Option<String> {
-    args.map(|args| args.trim().to_owned())
-        .filter(|args| !args.is_empty())
+/// Control characters and overly long strings are rejected.
+fn startup_arguments(args: Option<String>) -> Result<Option<String>, LaunchError> {
+    let Some(args) = args else {
+        return Ok(None);
+    };
+    let trimmed = args.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.len() > MAX_STARTUP_ARGS_LEN || trimmed.chars().any(char::is_control) {
+        return Err(LaunchError::new(
+            LaunchErrorKind::InvalidPath,
+            "Startup arguments contain invalid characters or are too long.",
+        ));
+    }
+    Ok(Some(trimmed.to_owned()))
 }
 
 #[cfg(windows)]
@@ -215,7 +353,7 @@ pub async fn launch_executable(
 ) -> Result<(), LaunchError> {
     crate::main_window_only(&window)
         .map_err(|message| LaunchError::new(LaunchErrorKind::Unsupported, message))?;
-    let args = startup_arguments(args);
+    let args = startup_arguments(args)?;
     tauri::async_runtime::spawn_blocking(move || launch_blocking(&path, args.as_deref()))
         .await
         .map_err(|error| LaunchError::new(LaunchErrorKind::SpawnFailed, error.to_string()))?
@@ -269,20 +407,35 @@ mod tests {
     fn validates_windows_executable_paths() {
         assert!(validate_launch_path(r"C:\Games\Foo\Game.exe").is_ok());
         assert!(validate_launch_path("c:/games/Game.EXE").is_ok());
-        assert!(validate_launch_path(r"\\nas\share\Game.exe").is_ok());
+        // Ambiguous game executable `sh.exe` is allowed outside Windows dirs.
+        assert!(validate_launch_path(r"D:\Games\SilentHill\sh.exe").is_ok());
         for invalid in [
             "",
             "   ",
             "Game.exe",
+            r"\\nas\share\Game.exe",
+            r"\\evil.test\share\payload.exe",
+            r"\\?\C:\Games\Game.exe",
             r"C:\Games\..\Game.exe",
             r"C:\Games\Game.bat",
             r"C:\Games\Game.exe.txt",
+            r"C:\Games\notes.txt:game.exe",
+            r"C:\Windows\System32\cmd.exe",
+            r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe",
+            r"c:/windows/notepad.exe",
+            r"C:\Games\cmd.exe",
+            r"C:\Games\PowerShell.EXE",
+            r"C:\Games\pwsh.exe",
+            r"C:\Games\mshta.exe",
+            r"C:\Games\rundll32.exe",
+            r"C:\Games\wscript.exe",
             "/usr/games/game.exe",
             "C:\\Games\\Bad\0Game.exe",
         ] {
             assert_eq!(
                 validate_launch_path(invalid).unwrap_err().kind,
-                LaunchErrorKind::InvalidPath
+                LaunchErrorKind::InvalidPath,
+                "expected InvalidPath for {invalid:?}"
             );
         }
     }
@@ -329,11 +482,26 @@ mod tests {
     #[test]
     fn startup_arguments_go_on_as_typed_and_blank_is_none() {
         assert_eq!(
-            startup_arguments(Some("  -dx11 -name \"My Save\" ".to_string())).as_deref(),
+            startup_arguments(Some("  -dx11 -name \"My Save\" ".to_string()))
+                .unwrap()
+                .as_deref(),
             Some("-dx11 -name \"My Save\"")
         );
-        assert_eq!(startup_arguments(Some("   ".to_string())), None);
-        assert_eq!(startup_arguments(None), None);
+        assert_eq!(startup_arguments(Some("   ".to_string())).unwrap(), None);
+        assert_eq!(startup_arguments(None).unwrap(), None);
+        for invalid in [
+            "-dx11\ncalc",
+            "-dx11\rcalc",
+            "-dx11\0calc",
+            &"a".repeat(MAX_STARTUP_ARGS_LEN + 1),
+        ] {
+            assert_eq!(
+                startup_arguments(Some(invalid.to_string()))
+                    .unwrap_err()
+                    .kind,
+                LaunchErrorKind::InvalidPath
+            );
+        }
     }
 
     #[test]

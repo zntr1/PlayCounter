@@ -1391,59 +1391,46 @@ describe("sharing the player card", () => {
   });
 
   it("saves the picture as a PNG where the player says", async () => {
-    saveDialog.mockResolvedValue("C:\\Pictures\\Phil - PlayCounter.png");
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === "pick_and_write_png_file"
+        ? "C:\\Pictures\\Phil - PlayCounter.png"
+        : undefined,
+    );
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).toHaveBeenCalledWith({
-      defaultPath: "Phil - PlayCounter.png",
-      filters: [{ name: "PNG", extensions: ["png"] }],
-    });
-    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
-      path: "C:\\Pictures\\Phil - PlayCounter.png",
-      bytes: [137, 80, 78, 71],
-    });
-    expect(lastToast()).toMatchObject({ tone: "success", title: "Picture saved" });
-  });
-
-  // PlayCounter writes a picture only under a .png name (src-tauri/src/lib.rs,
-  // `png_to_save`); the save window lets a player type any name.
-  it.each([
-    ["C:\\Pictures\\card", "C:\\Pictures\\card.png"],
-    ["C:\\Pictures\\card.jpg", "C:\\Pictures\\card.jpg.png"],
-    ["C:\\Pictures\\CARD.PNG", "C:\\Pictures\\CARD.PNG"],
-  ])("saves a picture named %s as %s", async (typed, written) => {
-    saveDialog.mockResolvedValue(typed);
-    await render(createElement(AccountView));
-    await click("Share");
-    await click("Save as picture");
-    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
-      path: written,
+    expect(invoke).toHaveBeenCalledWith("pick_and_write_png_file", {
+      defaultName: "Phil - PlayCounter.png",
+      filterName: "PNG",
       bytes: [137, 80, 78, 71],
     });
     expect(lastToast()).toMatchObject({
+      tone: "success",
       title: "Picture saved",
-      detail: written,
+      detail: "C:\\Pictures\\Phil - PlayCounter.png",
     });
   });
 
   it("names the file without the characters Windows does not allow in one", async () => {
     setAccountSession({ ...phil, displayName: 'Phil: "The Best"?' });
-    saveDialog.mockResolvedValue(null);
+    vi.mocked(invoke).mockResolvedValue(null);
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ defaultPath: "Phil The Best - PlayCounter.png" }),
+    expect(invoke).toHaveBeenCalledWith(
+      "pick_and_write_png_file",
+      expect.objectContaining({
+        defaultName: "Phil The Best - PlayCounter.png",
+        filterName: "PNG",
+      }),
     );
   });
 
-  it("writes nothing when the player closes the save window", async () => {
-    saveDialog.mockResolvedValue(null);
+  it("shows no saved toast when the player closes the save window", async () => {
+    vi.mocked(invoke).mockResolvedValue(null);
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(invoke).not.toHaveBeenCalledWith("write_binary_file", expect.anything());
     expect(lastToast()).toBeUndefined();
   });
 
@@ -1474,7 +1461,10 @@ describe("sharing the player card", () => {
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith(
+      "pick_and_write_png_file",
+      expect.anything(),
+    );
     expect(lastToast()).toMatchObject({
       tone: "error",
       title: "The picture could not be made",

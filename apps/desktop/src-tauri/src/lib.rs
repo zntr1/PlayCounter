@@ -331,11 +331,11 @@ fn write_art(
     path_to_string(path)
 }
 
-// The three commands below read and write where the web UI says: the place
-// the player picked in a file window. They do only what those windows are
-// for, so a script that got into one of PlayCounter's windows cannot put a
-// program on the PC with them: the main window asks, a backup is written as
-// .json, and a picture as a PNG.
+// The three commands below open a native file dialog directly in Rust and only
+// read or write the exact path returned by the OS dialog. No command accepts an
+// arbitrary filesystem path from the web UI for reading or writing files: the
+// main window asks, backups/exports read and write only .json files, and player
+// cards write only valid PNGs under .png names.
 
 /// Only the main window may invoke privileged app commands.
 pub(crate) fn is_main_window_label(window_label: &str) -> bool {
@@ -370,7 +370,15 @@ fn names_a_file_ending(path: &Path, ending: &str) -> bool {
             .is_some_and(|extension| extension.eq_ignore_ascii_case(ending))
 }
 
-/// What `write_text_file` takes: a backup or the account's data, as .json.
+/// What `pick_and_read_json_file` takes: a backup file, as .json.
+fn json_to_open(path: &Path) -> Result<(), String> {
+    if !names_a_file_ending(path, "json") {
+        return Err("not a .json file name".into());
+    }
+    Ok(())
+}
+
+/// What `pick_and_write_json_file` takes: a backup or the account's data, as .json.
 fn json_to_save(path: &Path) -> Result<(), String> {
     if !names_a_file_ending(path, "json") {
         return Err("not a .json file name".into());
@@ -378,49 +386,242 @@ fn json_to_save(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// What `write_binary_file` takes: a PNG picture under a .png name.
-fn png_to_save(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    const PNG_START: &[u8] = b"\x89PNG\r\n\x1a\n";
+/// Validates PNG payload bytes before opening a save dialog or writing to disk.
+fn png_bytes_valid(bytes: &[u8]) -> Result<(), String> {
+    const MAX_PICTURE_BYTES: usize = 32 * 1024 * 1024;
 
-    if !names_a_file_ending(path, "png") {
-        return Err("not a .png file name".into());
+    if bytes.len() > MAX_PICTURE_BYTES {
+        return Err("PNG picture is too large to save.".into());
     }
-    if !bytes.starts_with(PNG_START) {
+    if !is_png(bytes) {
         return Err("not a PNG picture".into());
     }
     Ok(())
 }
 
-#[tauri::command]
-fn read_text_file(window: tauri::Window, path: String) -> Result<String, String> {
+/// What `pick_and_write_png_file` takes: a PNG picture under a .png name.
+fn png_to_save(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if !names_a_file_ending(path, "png") {
+        return Err("not a .png file name".into());
+    }
+    png_bytes_valid(bytes)
+}
+
+/// Appends `.{ending}` when the user typed a save name without that extension.
+fn ensure_file_ending(path: PathBuf, ending: &str) -> PathBuf {
+    if path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(ending))
+    {
+        return path;
+    }
+    let mut os = path.into_os_string();
+    os.push(".");
+    os.push(ending);
+    PathBuf::from(os)
+}
+
+/// Strips directory components and unsafe characters from a suggested save
+/// file name so the frontend cannot steer the dialog to an arbitrary folder.
+fn sanitize_default_file_name(raw: &str, fallback_stem: &str, ending: &str) -> String {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or_default();
+    let cleaned: String = base
+        .chars()
+        .filter(|&c| !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.');
+    let mut name = if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        fallback_stem.to_string()
+    } else {
+        trimmed.chars().take(160).collect()
+    };
+    let suffix = format!(".{ending}");
+    if !name
+        .get(name.len().saturating_sub(suffix.len())..)
+        .is_some_and(|tail| tail.eq_ignore_ascii_case(&suffix))
+    {
+        name.push_str(&suffix);
+    }
+    name
+}
+
+fn sanitize_filter_name(raw: Option<String>, fallback: &'static str) -> String {
+    match raw {
+        Some(value) => {
+            let trimmed: String = value
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(80)
+                .collect();
+            if trimmed.is_empty() {
+                fallback.to_string()
+            } else {
+                trimmed
+            }
+        }
+        None => fallback.to_string(),
+    }
+}
+
+fn read_picked_json_file(path: &Path) -> Result<String, String> {
     const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024;
 
-    picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    let size = fs::metadata(&path)
-        .map_err(|error| error.to_string())?
-        .len();
-    if size > MAX_IMPORT_BYTES {
+    json_to_open(path)?;
+    let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() {
+        return Err("Selected path is not a file.".to_string());
+    }
+    if metadata.len() > MAX_IMPORT_BYTES {
         return Err("Backup file is too large to import.".to_string());
     }
-    fs::read_to_string(&path).map_err(|error| error.to_string())
+    fs::read_to_string(path).map_err(|error| error.to_string())
+}
+
+fn write_picked_json_file(path: PathBuf, contents: &str) -> Result<String, String> {
+    const MAX_EXPORT_BYTES: usize = 64 * 1024 * 1024;
+
+    if contents.len() > MAX_EXPORT_BYTES {
+        return Err("File is too large to save.".to_string());
+    }
+    let path = ensure_file_ending(path, "json");
+    json_to_save(&path)?;
+    fs::write(&path, contents).map_err(|error| error.to_string())?;
+    path_to_string(path)
+}
+
+fn write_picked_png_file(path: PathBuf, bytes: &[u8]) -> Result<String, String> {
+    let path = ensure_file_ending(path, "png");
+    png_to_save(&path, bytes)?;
+    fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    path_to_string(path)
+}
+
+async fn pick_open_file(
+    app: &tauri::AppHandle,
+    window: &tauri::Window,
+    filter_name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut builder = app.dialog().file().add_filter(filter_name, &[extension]);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        builder = builder.set_parent(window);
+    }
+    builder.pick_file(move |file| {
+        let _ = tx.send(file);
+    });
+    let Some(file) = rx
+        .await
+        .map_err(|_| "File dialog was interrupted.".to_string())?
+    else {
+        return Ok(None);
+    };
+    let path = file
+        .simplified()
+        .into_path()
+        .map_err(|error| error.to_string())?;
+    Ok(Some(path))
+}
+
+async fn pick_save_file(
+    app: &tauri::AppHandle,
+    window: &tauri::Window,
+    default_name: &str,
+    filter_name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut builder = app
+        .dialog()
+        .file()
+        .set_file_name(default_name)
+        .add_filter(filter_name, &[extension]);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        builder = builder.set_parent(window);
+    }
+    builder.save_file(move |file| {
+        let _ = tx.send(file);
+    });
+    let Some(file) = rx
+        .await
+        .map_err(|_| "File dialog was interrupted.".to_string())?
+    else {
+        return Ok(None);
+    };
+    let path = file
+        .simplified()
+        .into_path()
+        .map_err(|error| error.to_string())?;
+    Ok(Some(path))
 }
 
 #[tauri::command]
-fn write_text_file(window: tauri::Window, path: String, contents: String) -> Result<(), String> {
+async fn pick_and_read_json_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    filter_name: Option<String>,
+) -> Result<Option<String>, String> {
     picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    json_to_save(&path)?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    let filter_name = sanitize_filter_name(filter_name, "JSON");
+    let Some(path) = pick_open_file(&app, &window, &filter_name, "json").await? else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || read_picked_json_file(&path))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
+}
+
+#[tauri::command]
+async fn pick_and_write_json_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    default_name: String,
+    filter_name: Option<String>,
+    contents: String,
+) -> Result<Option<String>, String> {
+    picked_files_window(&window)?;
+    let default_name = sanitize_default_file_name(&default_name, "playcounter-backup", "json");
+    let filter_name = sanitize_filter_name(filter_name, "JSON");
+    let Some(path) = pick_save_file(&app, &window, &default_name, &filter_name, "json").await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || write_picked_json_file(path, &contents))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
 }
 
 /// The player card as a picture, where the player picked in the save dialog.
 #[tauri::command]
-fn write_binary_file(window: tauri::Window, path: String, bytes: Vec<u8>) -> Result<(), String> {
+async fn pick_and_write_png_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    default_name: String,
+    filter_name: Option<String>,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
     picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    png_to_save(&path, &bytes)?;
-    fs::write(path, bytes).map_err(|error| error.to_string())
+    png_bytes_valid(&bytes)?;
+    let default_name = sanitize_default_file_name(&default_name, "PlayCounter", "png");
+    let filter_name = sanitize_filter_name(filter_name, "PNG");
+    let Some(path) = pick_save_file(&app, &window, &default_name, &filter_name, "png").await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || write_picked_png_file(path, &bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
 }
 
 #[tauri::command]
@@ -791,9 +992,9 @@ pub fn run() {
             save_custom_cover,
             save_picked_cover,
             save_picked_banner,
-            read_text_file,
-            write_text_file,
-            write_binary_file,
+            pick_and_read_json_file,
+            pick_and_write_json_file,
+            pick_and_write_png_file,
             visit::visit_status,
             visit::visit_park,
             visit::visit_parked_state,
@@ -1182,8 +1383,13 @@ fn open_url(url: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod picked_file_tests {
-    use super::{is_main_window_label, json_to_save, png_to_save};
-    use std::path::Path;
+    use super::{
+        ensure_file_ending, is_main_window_label, json_to_open, json_to_save, png_to_save,
+        read_picked_json_file, sanitize_default_file_name, write_picked_json_file,
+        write_picked_png_file,
+    };
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
     const PNG: [u8; 12] = [
         0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D,
@@ -1277,6 +1483,148 @@ mod picked_file_tests {
         ] {
             let path = format!(r"{STARTUP}\{name}");
             assert!(json_to_save(Path::new(&path)).is_err(), "{path}");
+            assert!(json_to_open(Path::new(&path)).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn reads_only_json_files_and_appends_endings_on_save() {
+        let dir = std::env::temp_dir().join(format!("playcounter-picked-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+
+        let secret = dir.join("secret.txt");
+        fs::write(&secret, "not a backup").unwrap();
+        assert!(read_picked_json_file(&secret).is_err());
+
+        let written_json = write_picked_json_file(dir.join("backup"), r#"{"ok":true}"#).unwrap();
+        assert_eq!(PathBuf::from(&written_json), dir.join("backup.json"));
+        assert_eq!(
+            read_picked_json_file(Path::new(&written_json)).unwrap(),
+            r#"{"ok":true}"#
+        );
+
+        let written_png = write_picked_png_file(dir.join("card"), &PNG).unwrap();
+        assert_eq!(PathBuf::from(&written_png), dir.join("card.png"));
+        assert_eq!(fs::read(&written_png).unwrap(), PNG);
+
+        assert_eq!(
+            ensure_file_ending(PathBuf::from("a.JSON"), "json"),
+            PathBuf::from("a.JSON")
+        );
+        assert_eq!(
+            ensure_file_ending(PathBuf::from("a.txt"), "json"),
+            PathBuf::from("a.txt.json")
+        );
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn sanitizes_default_save_file_names() {
+        assert_eq!(
+            sanitize_default_file_name(r"..\..\Windows\evil.exe", "backup", "json"),
+            "evil.exe.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("../../../etc/passwd", "backup", "json"),
+            "passwd.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("run.cmd:card.png", "PlayCounter", "png"),
+            "run.cmdcard.png"
+        );
+        assert_eq!(
+            sanitize_default_file_name("..", "backup", "json"),
+            "backup.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("playcounter-backup-2026-12-09.json", "backup", "json"),
+            "playcounter-backup-2026-12-09.json"
+        );
+    }
+}
+
+#[cfg(test)]
+mod csp_policy_tests {
+    fn assert_strict_csp(csp: &str, label: &str) {
+        let directives: std::collections::HashMap<&str, &str> = csp
+            .split(';')
+            .filter_map(|part| {
+                let trimmed = part.trim();
+                if trimmed.is_empty() {
+                    return None;
+                }
+                let mut split = trimmed.splitn(2, char::is_whitespace);
+                let name = split.next()?.trim();
+                let value = split.next().unwrap_or("").trim();
+                Some((name, value))
+            })
+            .collect();
+
+        assert_eq!(directives.get("default-src"), Some(&"'self'"), "{label}");
+        assert_eq!(directives.get("script-src"), Some(&"'self'"), "{label}");
+        assert_eq!(directives.get("object-src"), Some(&"'none'"), "{label}");
+        assert_eq!(directives.get("base-uri"), Some(&"'none'"), "{label}");
+        assert_eq!(directives.get("frame-ancestors"), Some(&"'none'"), "{label}");
+        let script_src = directives["script-src"];
+        assert!(!script_src.contains("unsafe-inline"), "{label}");
+        assert!(!script_src.contains("unsafe-eval"), "{label}");
+        let connect_src = directives.get("connect-src").copied().unwrap_or("");
+        assert!(connect_src.contains("ipc:"), "{label}");
+        assert!(connect_src.contains("http://ipc.localhost"), "{label}");
+        assert!(!connect_src.contains("localhost:3003"), "{label}");
+        assert!(!connect_src.contains("127.0.0.1"), "{label}");
+    }
+
+    #[test]
+    fn production_and_test_configs_enable_strict_csp() {
+        let prod: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let prod_csp = prod["app"]["security"]["csp"]
+            .as_str()
+            .expect("tauri.conf.json must set a non-null CSP string");
+        assert_strict_csp(prod_csp, "tauri.conf.json");
+        assert!(prod_csp.contains("https://api.playcounter.app"));
+        assert!(!prod_csp.contains("azurewebsites.net"));
+
+        let dev_csp = prod["app"]["security"]["devCsp"]
+            .as_str()
+            .expect("tauri.conf.json must set devCsp for local dev");
+        assert!(dev_csp.contains("http://localhost:3003"));
+
+        let test: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.test.conf.json")).unwrap();
+        let test_csp = test["app"]["security"]["csp"]
+            .as_str()
+            .expect("tauri.test.conf.json must set a non-null CSP string");
+        assert_strict_csp(test_csp, "tauri.test.conf.json");
+        assert!(test_csp.contains("https://app-playcounter-api-001.azurewebsites.net"));
+    }
+
+    #[test]
+    fn desktop_html_entrypoints_have_no_inline_scripts_or_styles() {
+        for (name, html) in [
+            ("index.html", include_str!("../../index.html")),
+            ("overlay.html", include_str!("../../overlay.html")),
+            ("quick-note.html", include_str!("../../quick-note.html")),
+            ("live-timer.html", include_str!("../../live-timer.html")),
+        ] {
+            let lower = html.to_ascii_lowercase();
+            assert!(
+                !lower.contains("<style"),
+                "{name} must not contain inline <style> tags (hashes disable style-src unsafe-inline)"
+            );
+            let mut rest = lower.as_str();
+            while let Some(idx) = rest.find("<script") {
+                let after = &rest[idx..];
+                let tag_end = after.find('>').expect("unclosed <script tag");
+                let tag = &after[..=tag_end];
+                assert!(
+                    tag.contains("src="),
+                    "{name} contains an inline <script> without src=: {tag}"
+                );
+                rest = &after[tag_end + 1..];
+            }
         }
     }
 }
