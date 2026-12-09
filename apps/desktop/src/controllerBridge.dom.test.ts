@@ -1446,3 +1446,157 @@ it("leaves the Menu button alone while a dialog is open: B closes the dialog fir
 
   expect(consoleModeOpen()).toBe(false);
 });
+
+/** Four rows of two game cards inside a scrollable viewport whose card rects
+ *  follow `scrollTop`, just like a real My Games grid. */
+function scrollableLibrary() {
+  enableController();
+  useAppStore.getState().setActiveView("games");
+  content.setAttribute("aria-busy", "false");
+  const ids = [
+    "r1-c1",
+    "r1-c2",
+    "r2-c1",
+    "r2-c2",
+    "r3-c1",
+    "r3-c2",
+    "r4-c1",
+    "r4-c2",
+  ];
+  content.innerHTML = ids
+    .map(
+      (id) =>
+        `<article id="${id}" data-controller-item="game-card" tabindex="-1">${id}</article>`,
+    )
+    .join("");
+  const viewportTop = 60;
+  const viewportHeight = 520;
+  content.getBoundingClientRect = () =>
+    ({
+      left: 200,
+      top: viewportTop,
+      width: 800,
+      height: viewportHeight,
+    }) as DOMRect;
+  let scrollTop = 0;
+  content.scrollBy = (options?: ScrollToOptions | number) => {
+    const delta = typeof options === "number" ? 0 : (options?.top ?? 0);
+    scrollTop = Math.max(0, scrollTop + delta);
+  };
+  ids.forEach((id, index) => {
+    const row = Math.floor(index / 2);
+    const col = index % 2;
+    const card = document.getElementById(id)!;
+    card.scrollIntoView = vi.fn();
+    card.getBoundingClientRect = () =>
+      ({
+        left: 220 + col * 220,
+        top: viewportTop + 40 + row * 260 - scrollTop,
+        width: 180,
+        height: 240,
+      }) as DOMRect;
+  });
+  return {
+    byId: (id: string) => document.getElementById(id)!,
+    setScrollTop: (value: number) => {
+      scrollTop = value;
+    },
+  };
+}
+
+it("selects the visible scrolled row in My Games when pressing Right from the sidebar or nothing", () => {
+  const { byId, setScrollTop } = scrollableLibrary();
+  const gamesNav = document.querySelector<HTMLElement>("#nav-games")!;
+  gamesNav.setAttribute("data-controller-active-view", "true");
+  gamesNav.focus();
+
+  // Scroll down so Row 1 and Row 2 are above the viewport and Row 3 is on screen.
+  setScrollTop(520);
+  input("right");
+  expect(document.activeElement).toBe(byId("r3-c1"));
+  expect(byId("r3-c1").getAttribute("data-controller-selected")).toBe("true");
+  expect(byId("r1-c1").scrollIntoView).not.toHaveBeenCalled();
+
+  // With nothing focused after scrolling down further, Right lands on Row 4.
+  byId("r3-c1").blur();
+  setScrollTop(780);
+  input("right");
+  expect(document.activeElement).toBe(byId("r4-c1"));
+
+  // Keyboard ArrowRight from nothing focused also lands on the visible row.
+  byId("r4-c1").blur();
+  setScrollTop(520);
+  press("ArrowRight");
+  expect(document.activeElement).toBe(byId("r3-c1"));
+});
+
+it("selects the visible scrolled row instead of jumping back to row 1 when the focused card scrolled off-screen", () => {
+  const { byId, setScrollTop } = scrollableLibrary();
+  // Start focused on the first card in Row 1, as when entering My Games.
+  byId("r1-c1").focus();
+
+  // Scroll down 520 px with the right stick (260 ms at 2000 px/s) until Row 1
+  // and Row 2 are above the viewport and Row 3 is the top visible row.
+  tilt(1);
+  frameAt(0);
+  for (let time = 20; time <= 260; time += 20) {
+    tilt(1);
+    frameAt(time);
+  }
+  tilt(0);
+  input("right");
+  expect(document.activeElement).toBe(byId("r3-c1"));
+  expect(byId("r1-c2").scrollIntoView).not.toHaveBeenCalled();
+
+  // Once on the visible row, Right moves normally to the next card in Row 3.
+  input("right");
+  expect(document.activeElement).toBe(byId("r3-c2"));
+
+  // Scrolling back up so Row 3 is off-screen below and Row 1 is visible again.
+  setScrollTop(0);
+  input("down");
+  expect(document.activeElement).toBe(byId("r1-c1"));
+
+  // Scrolling only slightly so the focused card is still visible keeps normal movement.
+  setScrollTop(60);
+  input("right");
+  expect(document.activeElement).toBe(byId("r1-c2"));
+});
+
+it("selects the visible session in My History after scrolling down", () => {
+  enableController();
+  useAppStore.getState().setActiveView("history");
+  const nav = document.querySelector<HTMLElement>("#nav-now")!;
+  nav.setAttribute("data-controller-active-view", "true");
+  content.setAttribute("aria-busy", "false");
+  content.innerHTML = ["s1", "s2", "s3", "s4"]
+    .map(
+      (id) =>
+        `<article id="${id}" data-controller-item="history-session" tabindex="0">${id}</article>`,
+    )
+    .join("");
+  content.getBoundingClientRect = () =>
+    ({ left: 200, top: 60, width: 800, height: 200 }) as DOMRect;
+  let scrollTop = 240;
+  ["s1", "s2", "s3", "s4"].forEach((id, index) => {
+    const row = document.getElementById(id)!;
+    row.scrollIntoView = vi.fn();
+    row.getBoundingClientRect = () =>
+      ({
+        left: 200,
+        top: 60 + index * 120 - scrollTop,
+        width: 600,
+        height: 100,
+      }) as DOMRect;
+  });
+
+  nav.focus();
+  input("right");
+  expect(document.activeElement?.id).toBe("s3");
+
+  // Focused on s1, then scrolled down past s1 and s2: Down lands on s3.
+  document.getElementById("s1")!.focus();
+  scrollTop = 240;
+  input("down");
+  expect(document.activeElement?.id).toBe("s3");
+});

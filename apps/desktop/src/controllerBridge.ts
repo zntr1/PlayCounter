@@ -8,6 +8,8 @@ import { currentPlatform } from "./platform";
 import { returnToRunningGame } from "./returnToGame";
 import { useAppStore } from "./store";
 import {
+  firstVisibleControllerIndex,
+  isControllerItemVisible,
   isLeftmostVisualItem,
   nextControllerIndex,
   type ControllerAction,
@@ -367,28 +369,58 @@ function focusViewContentWhenReady(
   });
 }
 
-function preferredControllerItem(
-  items: HTMLElement[],
-  preferRunning = false,
-) {
-  return (
-    (preferRunning
-      ? items.find(
-          (item) =>
-            item.getAttribute("data-controller-item") === "game-card" &&
-            item.getAttribute("data-controller-running") === "true",
-        )
-      : undefined) ??
-    items.find(
-      (item) => item.getAttribute("data-controller-item") === "game-card",
-    ) ??
-    // Settings: the menu item of the page that is open.
-    items.find(
-      (item) => isControl(item) && item.getAttribute("aria-current") === "page",
-    ) ??
-    items.find((item) => item.closest('[data-tour="content"]')) ??
-    items[0]
+function scrollContainerFor(item: HTMLElement | undefined) {
+  if (!item) return null;
+  const container = item.closest<HTMLElement>(
+    "[data-controller-scroll], [data-controller-content]",
   );
+  if (!container || container.closest("aside")) return null;
+  return container;
+}
+
+function isItemVisibleInScrollContainer(item: HTMLElement) {
+  const container = scrollContainerFor(item);
+  if (!container) return true;
+  return isControllerItemVisible(
+    item.getBoundingClientRect(),
+    container.getBoundingClientRect(),
+  );
+}
+
+function firstVisibleItem(items: HTMLElement[]) {
+  if (items.length === 0) return undefined;
+  const container = scrollContainerFor(items[0]);
+  if (!container) return items[0];
+  const index = firstVisibleControllerIndex(
+    items.map((item) => item.getBoundingClientRect()),
+    container.getBoundingClientRect(),
+  );
+  return items[index] ?? items[0];
+}
+
+function preferredControllerItem(items: HTMLElement[], preferRunning = false) {
+  if (preferRunning) {
+    const running = items.find(
+      (item) =>
+        item.getAttribute("data-controller-item") === "game-card" &&
+        item.getAttribute("data-controller-running") === "true",
+    );
+    if (running) return running;
+  }
+  const gameCards = items.filter(
+    (item) => item.getAttribute("data-controller-item") === "game-card",
+  );
+  if (gameCards.length > 0) return firstVisibleItem(gameCards);
+  // Settings: the menu item of the page that is open.
+  const openSettingsPage = items.find(
+    (item) => isControl(item) && item.getAttribute("aria-current") === "page",
+  );
+  if (openSettingsPage) return openSettingsPage;
+  const contentItems = items.filter((item) =>
+    item.closest('[data-tour="content"]'),
+  );
+  if (contentItems.length > 0) return firstVisibleItem(contentItems);
+  return items[0];
 }
 
 function activeNavigationItem() {
@@ -1054,6 +1086,12 @@ function navigateItems(action: ControllerAction, keyboard = false) {
         (item) => item.getAttribute("data-controller-item") === "game-card",
       );
       if (gameCards.includes(selected)) {
+        // After scrolling away (right stick or mouse wheel), land on the row
+        // currently on screen instead of jumping back up to the off-screen card.
+        if (!isItemVisibleInScrollContainer(selected)) {
+          focusItem(firstVisibleItem(gameCards));
+          return;
+        }
         const cardIndex = gameCards.indexOf(selected);
         const cardRects: ControllerItemRect[] = gameCards.map((item) =>
           item.getBoundingClientRect(),
@@ -1069,6 +1107,10 @@ function navigateItems(action: ControllerAction, keyboard = false) {
       }
       if (isControl(selected)) {
         moveAmongControls(contentItems, selected, action);
+        return;
+      }
+      if (!isItemVisibleInScrollContainer(selected)) {
+        focusItem(firstVisibleItem(contentItems));
         return;
       }
       // A list (My History's sessions): Left and Right stay on the row.
