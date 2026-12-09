@@ -72,8 +72,11 @@ export function SidebarSources() {
                       sourceMenu.props.onContextMenu(event);
                     }
               }
+              // No transition-colors: WebView2 paints the old accent fill for one
+              // frame at the end of a background fade-out, so the previous
+              // launcher tab flashes briefly after controller focus moves on.
               className={clsx(
-                "library-tab group flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                "library-tab group flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                 selected
                   ? "bg-surface-hover text-text"
                   : "text-text-muted hover:bg-surface-hover/60 hover:text-text",
