@@ -188,6 +188,8 @@
   "Completionist": "全收集",
   "{{hours}}h": "{{hours}}小时",
   "Finished · average {{average}}": "已完成 · 平均 {{average}}",
+  "100% completed · average {{average}}": "100% 完成 · 平均 {{average}}",
+  "100% completed": "100% 完成",
   "Past every average": "超过所有平均时长",
   "About {{left}} to Main story": "距主线剧情约还差 {{left}}",
   "About {{left}} to Main + extras": "距主线 + 支线约还差 {{left}}",

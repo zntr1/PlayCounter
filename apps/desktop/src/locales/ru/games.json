@@ -191,6 +191,8 @@
   "Completionist": "На 100%",
   "{{hours}}h": "{{hours}} ч",
   "Finished · average {{average}}": "Пройдено · в среднем {{average}}",
+  "100% completed · average {{average}}": "Пройдено на 100% · в среднем {{average}}",
+  "100% completed": "Пройдено на 100%",
   "Past every average": "Больше любого среднего",
   "About {{left}} to Main story": "Ещё около {{left}} до конца основного сюжета",
   "About {{left}} to Main + extras": "Ещё около {{left}} до сюжета с доп. заданиями",

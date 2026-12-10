@@ -69,18 +69,23 @@
   --scrollbar-thumb-hover: #3a3a40;
 }
 
-/* Game status colours (journalStyles.ts): purple in progress, orange on hold,
-   green finished, white want to play, blue want to replay, grey not planned.
-   Green stays away from In progress because a running game's card is green.
-   The cover badge is black in both themes, so it keeps these dark values in
-   the light theme too (.status-on-dark). */
+/* Game status colours (journalStyles.ts): purple in progress, teal endless,
+   orange on hold, green finished, gold 100% completed, pink DLC / Updates
+   left, white want to play, blue want to replay, red dropped, grey not
+   planned. Green stays away from In progress because a running game's card is
+   green. The cover badge is black in both themes, so it keeps these dark
+   values in the light theme too (.status-on-dark). */
 :root,
 .status-on-dark {
   --color-status-playing: 192 132 252;
+  --color-status-endless: 45 212 191;
   --color-status-on-hold: 251 146 60;
   --color-status-finished: 74 222 128;
+  --color-status-completed: 245 184 46;
+  --color-status-more-content: 244 114 182;
   --color-status-want-to-play: 244 244 245;
   --color-status-want-to-replay: 96 165 250;
+  --color-status-dropped: 248 113 113;
   --color-status-not-planned: 113 113 122;
 }
 
@@ -164,10 +169,14 @@
   /* Status colours dark enough to read on the paper surfaces; white would
      vanish there, so Want to play turns near-black. */
   --color-status-playing: 126 34 206;
+  --color-status-endless: 15 118 110;
   --color-status-on-hold: 194 65 12;
   --color-status-finished: 21 128 61;
+  --color-status-completed: 185 133 18;
+  --color-status-more-content: 190 24 93;
   --color-status-want-to-play: 39 39 42;
   --color-status-want-to-replay: 29 78 216;
+  --color-status-dropped: 185 28 28;
   --color-status-not-planned: 113 113 122;
   /* Tier and favourite colours dark enough to stand out on the paper menus;
      the cover badge's light ones would fade there. */

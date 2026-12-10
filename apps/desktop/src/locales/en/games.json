@@ -189,6 +189,8 @@
   "Completionist": "Completionist",
   "{{hours}}h": "{{hours}}h",
   "Finished · average {{average}}": "Finished · average {{average}}",
+  "100% completed · average {{average}}": "100% completed · average {{average}}",
+  "100% completed": "100% completed",
   "Past every average": "Past every average",
   "About {{left}} to Main story": "About {{left}} to Main story",
   "About {{left}} to Main + extras": "About {{left}} to Main + extras",

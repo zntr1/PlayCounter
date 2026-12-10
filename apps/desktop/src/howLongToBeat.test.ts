@@ -161,6 +161,33 @@ describe("time left: the next of the three marks", () => {
     });
   });
 
+  it("compares a 100% completed run against IGDB's Completionist average", () => {
+    const full = {
+      hastilySeconds: 52 * HOUR,
+      normallySeconds: 85 * HOUR,
+      completelySeconds: 133 * HOUR,
+      count: 10,
+    };
+    expect(timeToBeatProgress(full, 120 * HOUR, true, true)).toEqual({
+      state: "finished",
+      playedSeconds: 120 * HOUR,
+      averageSeconds: 133 * HOUR,
+      pace: "completely",
+    });
+    expect(
+      timeToBeatProgress(
+        { hastilySeconds: 52 * HOUR, normallySeconds: 85 * HOUR, count: 10 },
+        120 * HOUR,
+        true,
+        true,
+      ),
+    ).toEqual({
+      state: "finished",
+      playedSeconds: 120 * HOUR,
+      pace: "completely",
+    });
+  });
+
   it("has nothing to measure without numbers", () => {
     expect(timeToBeatProgress(undefined, 12 * HOUR, false)).toBeNull();
     expect(timeToBeatProgress({ count: 0 }, 12 * HOUR, false)).toBeNull();
@@ -241,6 +268,40 @@ describe("the playthroughs to pick from", () => {
         active: true,
       },
     ]);
+  });
+
+  it("marks a 100% completed default run as completed and DLC / Updates left as finished", () => {
+    const played = session(1, { hours: 5 });
+    const [completedRun] = hltbRuns({
+      journal: journal({ status: "completed" }),
+      gameSessions: [played],
+      archivedPlaythroughSeconds: {},
+      gameTotalSeconds: 120 * HOUR,
+    });
+    expect(completedRun).toMatchObject({
+      id: null,
+      finished: true,
+      completed: true,
+      finishedAt: played.endedAt,
+    });
+
+    const [moreContentRun] = hltbRuns({
+      journal: journal({ status: "more-content" }),
+      gameSessions: [played],
+      archivedPlaythroughSeconds: {},
+      gameTotalSeconds: 60 * HOUR,
+    });
+    expect(moreContentRun.finished).toBe(true);
+    expect(moreContentRun.completed).toBeUndefined();
+    expect(moreContentRun.finishedAt).toBe(played.endedAt);
+
+    const [endlessRun] = hltbRuns({
+      journal: journal({ status: "endless" }),
+      gameSessions: [played],
+      archivedPlaythroughSeconds: {},
+      gameTotalSeconds: 60 * HOUR,
+    });
+    expect(endlessRun.finished).toBe(false);
   });
 
   it("leaves out an empty default playthrough nobody plays", () => {

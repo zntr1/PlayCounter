@@ -4,7 +4,11 @@ import type {
   LibraryProviderId,
   Session,
 } from "@playcounter/shared";
-import { playthroughSeconds, type GameJournal } from "./personalLibrary";
+import {
+  isFinishedGameStatus,
+  playthroughSeconds,
+  type GameJournal,
+} from "./personalLibrary";
 
 /* HowLongToBeat ──────────────────────────────────────────────────────────────
    HowLongToBeat has no public API, so PlayCounter never talks to it. The
@@ -105,19 +109,37 @@ export type TimeToBeatProgress =
       leftSeconds: number;
     }
   | { state: "past-all"; playedSeconds: number }
-  | { state: "finished"; playedSeconds: number; averageSeconds?: number };
+  | {
+      state: "finished";
+      playedSeconds: number;
+      averageSeconds?: number;
+      pace?: "completely";
+    };
 
 /** A run against the three marks: how far to the next one, or how it ended
- *  against the middle one. Null without any numbers. */
+ *  against the middle one (or Completionist for 100% completed). Null without
+ *  any numbers. */
 export function timeToBeatProgress(
   time: GameTimeToBeat | undefined,
   playedSeconds: number,
   finished: boolean,
+  completed = false,
 ): TimeToBeatProgress | null {
   const marks = timeToBeatMarks(time);
   if (marks.length === 0) return null;
   const played = Math.max(0, playedSeconds);
   if (finished) {
+    if (completed) {
+      const average = time?.completelySeconds;
+      return average && average > 0
+        ? {
+            state: "finished",
+            playedSeconds: played,
+            averageSeconds: average,
+            pace: "completely",
+          }
+        : { state: "finished", playedSeconds: played, pace: "completely" };
+    }
     const average = time?.normallySeconds;
     return average && average > 0
       ? { state: "finished", playedSeconds: played, averageSeconds: average }
@@ -141,6 +163,9 @@ export type HltbRun = {
   name: string | null;
   seconds: number;
   finished: boolean;
+  /** True when the default run has status "100% completed", so HLTB compares
+   *  against IGDB's Completionist (100%) marker. */
+  completed?: boolean;
   /** A named playthrough's finish date; the default one's last session. */
   finishedAt?: string;
   /** New sessions count towards this playthrough. */
@@ -188,12 +213,14 @@ export function hltbRuns({
     archivedPlaythroughSeconds,
     gameTotalSeconds,
   });
-  const finished = journal.status === "finished" && seconds > 0;
+  const finished = isFinishedGameStatus(journal.status) && seconds > 0;
+  const completed = journal.status === "completed" && seconds > 0;
   const defaultRun: HltbRun = {
     id: null,
     name: null,
     seconds,
     finished,
+    ...(completed ? { completed: true } : {}),
     finishedAt: finished ? runDates(sessions).lastPlayedAt : undefined,
     active: journal.activePlaythroughId === null,
     sessions,

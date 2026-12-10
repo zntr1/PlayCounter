@@ -190,6 +190,8 @@
   "Completionist": "Completista",
   "{{hours}}h": "{{hours}}h",
   "Finished · average {{average}}": "Terminada · media {{average}}",
+  "100% completed · average {{average}}": "Completado al 100 % · media {{average}}",
+  "100% completed": "Completado al 100 %",
   "Past every average": "Por encima de todas las medias",
   "About {{left}} to Main story": "Faltan unas {{left}} para la historia principal",
   "About {{left}} to Main + extras": "Faltan unas {{left}} para principal + extras",
