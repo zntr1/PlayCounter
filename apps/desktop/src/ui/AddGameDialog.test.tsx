@@ -410,3 +410,24 @@ it("links a launch file the server knows for the library game directly", async (
   expect(suggestionRequests()).toEqual([]);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it("focuses the search bar when opened and returns focus on close", async () => {
+  const trigger = document.createElement("button");
+  trigger.textContent = "Add game";
+  document.body.append(trigger);
+  trigger.focus();
+
+  try {
+    await render();
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Game title"]',
+    );
+    expect(document.activeElement).toBe(input);
+
+    await act(() => root.render(null));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    trigger.remove();
+  }
+});

@@ -564,7 +564,7 @@ export function AddGameDialog({
             }}
           >
             <Input
-              autoFocus
+              data-autofocus
               data-tour="demo-add-game-search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
