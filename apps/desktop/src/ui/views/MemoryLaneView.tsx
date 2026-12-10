@@ -22,6 +22,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
+import { loadGameDetails, useGameDetails } from "../../gameDetails";
+import type { Pace } from "../../howLongToBeat";
 import { appLocale, getT } from "../../i18n";
 import {
   answerNotPlayed,
@@ -49,11 +51,16 @@ import {
   type LanePlatform,
 } from "../../memoryLane/platforms";
 import {
+  timeToBeatSuggestions,
+  type TimeSuggestion,
+} from "../../memoryLane/timeSuggestions";
+import {
   closeScreenshotViewer,
   openScreenshotViewer,
   useScreenshotViewer,
 } from "../../screenshots";
-import { useAppStore } from "../../store";
+import { isOfflineStatus, useAppStore } from "../../store";
+import { formatAnyDuration } from "../components";
 import { useFocusModeWhileMounted } from "../focusMode";
 import { Button, Modal, useDialogFocus } from "../primitives";
 
@@ -690,6 +697,7 @@ function Round({
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [checkpoint, setCheckpoint] = useState(false);
   const [trailer, setTrailer] = useState<number | null>(null);
+  const endpoint = useAppStore((state) => state.settings.apiEndpoint);
   const addToast = useAppStore((state) => state.addToast);
   const game = deck.cards[deck.index] as DiscoverGame | undefined;
   const moreLeft = deck.index < deck.cards.length || deck.nextOffset !== null;
@@ -701,6 +709,13 @@ function Round({
       if (kind === "played") {
         answerPlayed(game);
         onFound([...found, { game, hours: null }]);
+        if (
+          game.igdbId &&
+          game.igdbId > 0 &&
+          !isOfflineStatus(useAppStore.getState().backendHealth.status)
+        ) {
+          void loadGameDetails(game.igdbId, endpoint).catch(() => {});
+        }
       } else if (kind === "notPlayed") answerNotPlayed(game);
       const next = [...answers, { game, kind }];
       setAnswers(next);
@@ -709,7 +724,7 @@ function Round({
       const stillMore = index < deck.cards.length || deck.nextOffset !== null;
       if (checkpointDue(next.length, stillMore)) setCheckpoint(true);
     },
-    [game, checkpoint, answers, deck, found, onFound, goTo],
+    [game, checkpoint, answers, deck, found, onFound, goTo, endpoint],
   );
 
   const undo = useCallback(() => {
@@ -1252,6 +1267,21 @@ function Trailer({
 
 const HOUR_PICKS = [5, 20, 50, 100, 200];
 
+function paceLabel(pace: Pace) {
+  return pace === "hastily"
+    ? t("Main story")
+    : pace === "normally"
+      ? t("Main + extras")
+      : t("Completionist");
+}
+
+function formatHoursLabel(hours: number) {
+  const rounded = Math.round(hours * 100) / 100;
+  if (Number.isInteger(rounded) || rounded >= 2)
+    return t("{{hours}} h", { hours: number(rounded) });
+  return formatAnyDuration(Math.round(rounded * 3_600), false);
+}
+
 function RoundEnd({
   source,
   found,
@@ -1266,6 +1296,22 @@ function RoundEnd({
   onKeepGoing: () => void;
 }) {
   const setActiveView = useAppStore((state) => state.setActiveView);
+  const [suggestedIds, setSuggestedIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const reportSuggestions = useCallback(
+    (igdbId: number | undefined, hasSuggestions: boolean) => {
+      if (igdbId === undefined) return;
+      setSuggestedIds((current) => {
+        if (current.has(igdbId) === hasSuggestions) return current;
+        const next = new Set(current);
+        if (hasSuggestions) next.add(igdbId);
+        else next.delete(igdbId);
+        return next;
+      });
+    },
+    [],
+  );
   function setHours(entry: Found, hours: number | null) {
     setFoundHours(entry.game, hours);
     onFound(
@@ -1278,62 +1324,53 @@ function RoundEnd({
     takeBackPlayed(entry.game);
     onFound(found.filter((item) => item.game.igdbId !== entry.game.igdbId));
   }
+  const hasIgdbSuggestions = found.some(
+    (item) =>
+      item.game.igdbId !== undefined && suggestedIds.has(item.game.igdbId),
+  );
+  const totalHours = found.reduce((sum, item) => sum + (item.hours ?? 0), 0);
+  const hasHours = totalHours > 0;
   return (
-    <div className="mx-auto max-w-[880px] pb-10">
-      <h2 className="text-[28px] font-bold tracking-tight text-text">
-        {found.length
-          ? t("{{count}} games back in My Games", { count: found.length })
-          : t("No games added this round.")}
-      </h2>
+    <div className="mx-auto max-w-[900px] pb-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <h2 className="text-[28px] font-bold tracking-tight text-text">
+            {found.length
+              ? t("{{count}} games back in My Games", { count: found.length })
+              : t("No games added this round.")}
+          </h2>
+          {found.length ? (
+            <p className="mt-1 text-sm text-text-muted">
+              {t(
+                "Add how long you played them, if you remember. It counts toward each game's total.",
+              )}
+            </p>
+          ) : null}
+        </div>
+        {found.length && hasHours ? (
+          <span className="inline-flex items-center rounded-full border border-accent/35 bg-accent-tint px-3 py-1 text-xs font-semibold tabular-nums text-accent">
+            {t("Total: {{time}}", { time: formatHoursLabel(totalHours) })}
+          </span>
+        ) : null}
+      </div>
       {found.length ? (
-        <p className="mb-5 mt-1 text-sm text-text-muted">
-          {t(
-            "Add how long you played them, if you remember. It counts toward each game's total.",
-          )}
+        <ul className="mt-5 flex flex-col gap-2.5">
+          {found.map((entry) => (
+            <FoundGameRow
+              key={entry.game.igdbId}
+              entry={entry}
+              onSetHours={setHours}
+              onRemove={remove}
+              onHasSuggestions={reportSuggestions}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {found.length && hasIgdbSuggestions ? (
+        <p className="mt-3 text-xs text-text-faint">
+          {t("Typical finish times from IGDB")}
         </p>
       ) : null}
-      <ul>
-        {found.map((entry) => (
-          <li
-            key={entry.game.igdbId}
-            className="grid grid-cols-[52px_1fr_auto] items-center gap-4 border-t border-border/55 py-3 last:border-b"
-          >
-            <img
-              src={entry.game.coverUrl}
-              alt=""
-              className="h-[70px] w-[52px] rounded-md object-cover shadow-[0_3px_10px_rgba(0,0,0,0.45)]"
-            />
-            <div className="min-w-0">
-              <div className="truncate text-[14.5px] font-semibold text-text">
-                {entry.game.name}
-                {entry.game.releaseYear ? (
-                  <small className="ml-2 text-[12.5px] font-medium text-text-faint">
-                    {number(entry.game.releaseYear)}
-                  </small>
-                ) : null}
-              </div>
-              <HourPicker
-                hours={entry.hours}
-                label={entry.game.name}
-                onChange={(hours) => setHours(entry, hours)}
-              />
-            </div>
-            <button
-              type="button"
-              aria-label={t("Take {{game}} out of My Games", {
-                game: entry.game.name,
-              })}
-              title={t("Take {{game}} out of My Games", {
-                game: entry.game.name,
-              })}
-              onClick={() => remove(entry)}
-              className="grid h-8 w-8 place-items-center rounded-lg text-text-faint hover:bg-surface-hover hover:text-danger"
-            >
-              <X size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
       <div className="mt-6 flex flex-wrap gap-2.5">
         {found.length ? (
           <Button variant="primary" onClick={() => setActiveView("games")}>
@@ -1353,62 +1390,259 @@ function RoundEnd({
   );
 }
 
+function FoundGameRow({
+  entry,
+  onSetHours,
+  onRemove,
+  onHasSuggestions,
+}: {
+  entry: Found;
+  onSetHours: (entry: Found, hours: number | null) => void;
+  onRemove: (entry: Found) => void;
+  onHasSuggestions: (
+    igdbId: number | undefined,
+    hasSuggestions: boolean,
+  ) => void;
+}) {
+  const details = useGameDetails(entry.game.igdbId);
+  const hasIgdbId = entry.game.igdbId !== undefined && entry.game.igdbId > 0;
+  const loading =
+    hasIgdbId && (details.status === "idle" || details.status === "loading");
+  const timeToBeat =
+    details.status === "ready" ? details.details.timeToBeat : undefined;
+  const suggestions = timeToBeatSuggestions(timeToBeat);
+
+  useEffect(() => {
+    onHasSuggestions(entry.game.igdbId, suggestions.length > 0);
+  }, [entry.game.igdbId, suggestions.length, onHasSuggestions]);
+
+  return (
+    <li
+      className={clsx(
+        "flex flex-wrap items-center gap-3.5 rounded-[15px] border bg-surface px-3.5 py-3 transition-colors",
+        entry.hours !== null
+          ? "border-accent/40 bg-[linear-gradient(90deg,rgb(var(--color-accent)/0.06),transparent_45%)]"
+          : "border-border/75",
+      )}
+    >
+      <img
+        src={entry.game.coverUrl}
+        alt=""
+        className="h-[60px] w-[44px] flex-none rounded-[7px] object-cover shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
+      />
+      <div className="min-w-[140px] flex-1">
+        <div className="truncate text-[14.5px] font-semibold text-text">
+          {entry.game.name}
+        </div>
+        {entry.game.releaseYear ? (
+          <div className="mt-0.5 text-xs tabular-nums text-text-faint">
+            {number(entry.game.releaseYear)}
+          </div>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <HourPicker
+          hours={entry.hours}
+          label={entry.game.name}
+          suggestions={suggestions}
+          playerCount={timeToBeat?.count}
+          loading={loading}
+          onChange={(hours) => onSetHours(entry, hours)}
+        />
+        <button
+          type="button"
+          aria-label={t("Take {{game}} out of My Games", {
+            game: entry.game.name,
+          })}
+          title={t("Take {{game}} out of My Games", {
+            game: entry.game.name,
+          })}
+          onClick={() => onRemove(entry)}
+          className="grid h-8 w-8 flex-none place-items-center rounded-lg text-text-faint transition-colors hover:bg-surface-hover hover:text-danger"
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </li>
+  );
+}
+
 function HourPicker({
   hours,
   label,
+  suggestions,
+  playerCount,
+  loading,
   onChange,
 }: {
   hours: number | null;
   label: string;
+  suggestions: TimeSuggestion[];
+  playerCount?: number;
+  loading: boolean;
   onChange: (hours: number | null) => void;
 }) {
   const [typed, setTyped] = useState("");
-  const picked = HOUR_PICKS.includes(hours ?? -1);
+  const hasSuggestions = suggestions.length > 0;
+  const picked = hasSuggestions
+    ? suggestions.some((suggestion) => suggestion.hours === hours)
+    : !loading && HOUR_PICKS.includes(hours ?? -1);
+  const customSelected = hours !== null && !picked;
+  const sourceTitle =
+    playerCount && playerCount > 0
+      ? t("From {{players}} players on IGDB", {
+          count: playerCount,
+          players: playerCount.toLocaleString(appLocale()),
+        })
+      : undefined;
   function commit() {
-    const value = Number(typed.replace(",", "."));
-    if (!typed.trim()) return;
-    if (Number.isFinite(value) && value > 0 && value < 100_000) onChange(value);
+    const trimmed = typed.trim();
+    if (!trimmed) return;
+    const value = Number(trimmed.replace(",", "."));
+    if (value === 0) onChange(null);
+    else if (Number.isFinite(value) && value > 0 && value < 100_000)
+      onChange(value);
     setTyped("");
   }
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {HOUR_PICKS.map((pick) => (
-        <button
-          key={pick}
-          type="button"
-          aria-pressed={hours === pick}
-          onClick={() => onChange(hours === pick ? null : pick)}
+    <div className="flex flex-wrap items-center gap-2.5">
+      {loading ? (
+        <div
+          role="status"
+          aria-label={t("Loading finish times")}
+          className="inline-grid auto-cols-[minmax(98px,1fr)] grid-flow-col gap-[3px] rounded-xl border border-border/80 bg-bg p-[3px]"
+        >
+          <span className="h-[44px] animate-pulse rounded-[9px] bg-surface-hover/80" />
+          <span className="h-[44px] animate-pulse rounded-[9px] bg-surface-hover/80" />
+          <span className="h-[44px] animate-pulse rounded-[9px] bg-surface-hover/80" />
+        </div>
+      ) : hasSuggestions ? (
+        <div
+          title={sourceTitle}
+          className="inline-grid auto-cols-[minmax(98px,1fr)] grid-flow-col gap-[3px] rounded-xl border border-border/80 bg-bg p-[3px]"
+        >
+          {suggestions.map((suggestion) => {
+            const selected = hours === suggestion.hours;
+            return (
+              <button
+                key={suggestion.pace}
+                type="button"
+                aria-pressed={selected}
+                title={sourceTitle}
+                onClick={() => onChange(selected ? null : suggestion.hours)}
+                className={clsx(
+                  "flex h-[44px] flex-col items-center justify-center rounded-[9px] px-2.5 transition-colors",
+                  selected
+                    ? "bg-accent-tint shadow-[inset_0_0_0_1px_rgb(var(--color-accent)/0.6)]"
+                    : "hover:bg-surface-hover",
+                )}
+              >
+                <span
+                  className={clsx(
+                    "whitespace-nowrap text-[10.5px] font-medium leading-tight",
+                    selected ? "text-accent/85" : "text-text-faint",
+                  )}
+                >
+                  {paceLabel(suggestion.pace)}
+                </span>
+                <span
+                  className={clsx(
+                    "mt-0.5 text-[13.5px] font-bold leading-tight tabular-nums",
+                    selected ? "text-accent" : "text-text",
+                  )}
+                >
+                  {formatHoursLabel(suggestion.hours)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="inline-grid auto-cols-[minmax(58px,1fr)] grid-flow-col gap-[3px] rounded-xl border border-border/80 bg-bg p-[3px]">
+          {HOUR_PICKS.map((pick) => {
+            const selected = hours === pick;
+            return (
+              <button
+                key={pick}
+                type="button"
+                aria-pressed={selected}
+                title={
+                  pick >= 200
+                    ? t("{{hours}} h+", { hours: number(pick) })
+                    : t("about {{hours}} h", { hours: number(pick) })
+                }
+                onClick={() => onChange(selected ? null : pick)}
+                className={clsx(
+                  "flex h-[44px] items-center justify-center rounded-[9px] px-2 text-[13px] font-bold tabular-nums transition-colors",
+                  selected
+                    ? "bg-accent-tint text-accent shadow-[inset_0_0_0_1px_rgb(var(--color-accent)/0.6)]"
+                    : "text-text-muted hover:bg-surface-hover hover:text-text",
+                )}
+              >
+                {pick >= 200
+                  ? t("{{hours}} h+", { hours: number(pick) })
+                  : t("{{hours}} h", { hours: number(pick) })}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <span
+        aria-hidden
+        className="flex h-[44px] select-none flex-col items-center justify-center gap-0.5 text-[11px] font-medium leading-none text-text-faint"
+      >
+        <span className="h-2.5 w-px bg-border/60" />
+        <span>{t("or")}</span>
+        <span className="h-2.5 w-px bg-border/60" />
+      </span>
+      <div
+        title={t("Hours")}
+        className={clsx(
+          "inline-flex h-[44px] w-[88px] items-center gap-1 rounded-[11px] border px-2.5 transition-colors focus-within:border-accent",
+          customSelected
+            ? "border-accent/60 bg-accent-tint"
+            : "border-border/85 bg-bg",
+        )}
+      >
+        {customSelected && !typed ? (
+          <button
+            type="button"
+            aria-label={t("Clear hours for {{game}}", { game: label })}
+            onClick={() => onChange(null)}
+            className="-ml-1 grid h-5 w-5 flex-none place-items-center rounded text-accent/70 hover:text-accent"
+          >
+            <X size={12} />
+          </button>
+        ) : null}
+        <input
+          inputMode="decimal"
+          aria-label={t("Hours for {{game}}", { game: label })}
+          placeholder={
+            customSelected ? number(Math.round(hours * 100) / 100) : "—"
+          }
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commit();
+          }}
           className={clsx(
-            "h-[30px] rounded-[9px] border px-2.5 text-[12.5px] font-semibold tabular-nums",
-            hours === pick
-              ? "border-accent/60 bg-accent-tint text-accent"
-              : "border-border text-text-muted hover:bg-surface-hover hover:text-text",
+            "h-full min-w-0 flex-1 bg-transparent text-right text-[13.5px] font-semibold tabular-nums outline-none",
+            customSelected
+              ? "text-accent placeholder:font-bold placeholder:text-accent"
+              : "text-text placeholder:font-medium placeholder:text-text-faint",
+          )}
+        />
+        <span
+          aria-hidden
+          className={clsx(
+            "flex-none select-none text-xs font-medium",
+            customSelected ? "text-accent/80" : "text-text-faint",
           )}
         >
-          {pick >= 200
-            ? t("{{hours}} h+", { hours: number(pick) })
-            : t("about {{hours}} h", { hours: number(pick) })}
-        </button>
-      ))}
-      <input
-        inputMode="decimal"
-        aria-label={t("Hours for {{game}}", { game: label })}
-        placeholder={
-          hours !== null && !picked
-            ? t("{{hours}} h", { hours: number(hours) })
-            : t("Hours")
-        }
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
-        }}
-        className={clsx(
-          "h-[30px] w-[86px] rounded-[9px] border bg-bg px-2.5 text-[12.5px] text-text outline-none focus:border-accent",
-          hours !== null && !picked ? "border-accent/60" : "border-border",
-        )}
-      />
+          {t("h")}
+        </span>
+      </div>
     </div>
   );
 }

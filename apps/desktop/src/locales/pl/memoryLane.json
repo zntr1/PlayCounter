@@ -77,5 +77,18 @@
   "{{count, number}} seen_one": "{{count, number}} gra obejrzana",
   "{{count, number}} seen_few": "{{count, number}} gry obejrzane",
   "{{count, number}} seen_many": "{{count, number}} gier obejrzanych",
-  "{{count, number}} seen_other": "{{count, number}} gry obejrzanej"
+  "{{count, number}} seen_other": "{{count, number}} gry obejrzanej",
+  "Main story": "Główna fabuła",
+  "Main + extras": "Fabuła + dodatki",
+  "Completionist": "Na 100%",
+  "Typical finish times from IGDB": "Typowy czas przejścia z IGDB",
+  "Total: {{time}}": "Łącznie: {{time}}",
+  "From {{players}} players on IGDB_one": "Według {{players}} gracza na IGDB",
+  "From {{players}} players on IGDB_few": "Według {{players}} graczy na IGDB",
+  "From {{players}} players on IGDB_many": "Według {{players}} graczy na IGDB",
+  "From {{players}} players on IGDB_other": "Według {{players}} gracza na IGDB",
+  "Loading finish times": "Wczytywanie czasów przejścia",
+  "Clear hours for {{game}}": "Wyczyść godziny dla {{game}}",
+  "or": "lub",
+  "h": "h"
 }

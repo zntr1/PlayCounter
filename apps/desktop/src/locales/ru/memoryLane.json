@@ -77,5 +77,18 @@
   "{{count, number}} seen_one": "{{count, number}} игра просмотрена",
   "{{count, number}} seen_few": "{{count, number}} игры просмотрены",
   "{{count, number}} seen_many": "{{count, number}} игр просмотрено",
-  "{{count, number}} seen_other": "{{count, number}} игры просмотрено"
+  "{{count, number}} seen_other": "{{count, number}} игры просмотрено",
+  "Main story": "Основной сюжет",
+  "Main + extras": "Сюжет + доп. задания",
+  "Completionist": "На 100%",
+  "Typical finish times from IGDB": "Среднее время прохождения по IGDB",
+  "Total: {{time}}": "Всего: {{time}}",
+  "From {{players}} players on IGDB_one": "По данным {{players}} игрока на IGDB",
+  "From {{players}} players on IGDB_few": "По данным {{players}} игроков на IGDB",
+  "From {{players}} players on IGDB_many": "По данным {{players}} игроков на IGDB",
+  "From {{players}} players on IGDB_other": "По данным {{players}} игрока на IGDB",
+  "Loading finish times": "Загрузка времени прохождения",
+  "Clear hours for {{game}}": "Очистить часы для {{game}}",
+  "or": "или",
+  "h": "ч"
 }

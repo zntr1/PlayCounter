@@ -74,5 +74,17 @@
   "{{count, number}} added to My Games_other": "{{count, number}} jogos adicionados a Meus jogos",
   "{{count, number}} seen_one": "{{count, number}} jogo visto",
   "{{count, number}} seen_many": "{{count, number}} de jogos vistos",
-  "{{count, number}} seen_other": "{{count, number}} jogos vistos"
+  "{{count, number}} seen_other": "{{count, number}} jogos vistos",
+  "Main story": "História principal",
+  "Main + extras": "Principal + extras",
+  "Completionist": "Completista",
+  "Typical finish times from IGDB": "Tempos típicos de conclusão do IGDB",
+  "Total: {{time}}": "Total: {{time}}",
+  "From {{players}} players on IGDB_one": "De {{players}} jogador no IGDB",
+  "From {{players}} players on IGDB_many": "De {{players}} jogadores no IGDB",
+  "From {{players}} players on IGDB_other": "De {{players}} jogadores no IGDB",
+  "Loading finish times": "Carregando tempos de conclusão",
+  "Clear hours for {{game}}": "Limpar horas de {{game}}",
+  "or": "ou",
+  "h": "h"
 }

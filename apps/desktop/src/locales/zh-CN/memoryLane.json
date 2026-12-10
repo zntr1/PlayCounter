@@ -68,5 +68,15 @@
   "Finish round": "结束本轮",
   "Nothing added yet": "还没有添加",
   "{{count, number}} added to My Games_other": "已添加 {{count, number}} 款到“我的游戏”",
-  "{{count, number}} seen_other": "已看 {{count, number}} 款"
+  "{{count, number}} seen_other": "已看 {{count, number}} 款",
+  "Main story": "主线剧情",
+  "Main + extras": "主线 + 支线",
+  "Completionist": "全收集",
+  "Typical finish times from IGDB": "来自 IGDB 的常见通关时长",
+  "Total: {{time}}": "合计：{{time}}",
+  "From {{players}} players on IGDB_other": "来自 IGDB 上的 {{players}} 名玩家",
+  "Loading finish times": "正在加载通关时长",
+  "Clear hours for {{game}}": "清除 {{game}} 的小时数",
+  "or": "或",
+  "h": "小时"
 }
