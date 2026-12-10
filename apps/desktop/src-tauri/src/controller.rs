@@ -113,6 +113,10 @@ struct ControllerEvent {
     /// With Scroll: the right stick's tilt, -1 (up) to 1 (down), 0 let go.
     #[serde(skip_serializing_if = "Option::is_none")]
     scroll: Option<f32>,
+    /// With Reveal: true when PlayCounter was already visible and focused, so
+    /// the frontend can jump back to a running game instead of revealing again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    already_in_front: Option<bool>,
 }
 
 // The pad that fired last owns input until it has been quiet for
@@ -517,13 +521,12 @@ async fn watch_controllers(
         let (kind, selected_actions, scroll) =
             selected.unwrap_or((ControllerKind::Xbox, Vec::new(), 0.0));
         for action in selected_actions {
-            if action == ControllerAction::Reveal {
-                focus_grace_until = now_ms + REVEAL_FOCUS_GRACE_MS;
-            }
             let allow_focus_grace = now_ms <= focus_grace_until;
             let scroll = (action == ControllerAction::Scroll).then_some(scroll);
-            emit_action(&app, action, kind, now_ms, allow_focus_grace, scroll);
-            if action != ControllerAction::Reveal && allow_focus_grace {
+            let revealed = emit_action(&app, action, kind, now_ms, allow_focus_grace, scroll);
+            if revealed {
+                focus_grace_until = now_ms + REVEAL_FOCUS_GRACE_MS;
+            } else if action == ControllerAction::Reveal || allow_focus_grace {
                 focus_grace_until = 0;
             }
         }
@@ -542,6 +545,9 @@ async fn watch_controllers(
 ) {
 }
 
+/// Emits a controller action to the main window. Returns `true` only when a
+/// `Reveal` actually brought PlayCounter forward from behind another window or
+/// the tray (so the watcher grants a short focus grace window).
 fn emit_action(
     app: &tauri::AppHandle,
     action: ControllerAction,
@@ -549,7 +555,7 @@ fn emit_action(
     at: u64,
     allow_focus_grace: bool,
     scroll: Option<f32>,
-) {
+) -> bool {
     // A count goes to the main window whether it is shown or not, and
     // never brings it to the front: the player is in a game.
     if action.is_count() {
@@ -558,30 +564,39 @@ fn emit_action(
             COUNT_EVENT,
             if action == ControllerAction::CountAdd { "add" } else { "undo" },
         );
-        return;
+        return false;
     }
     if action == ControllerAction::Screenshot {
         let _ = app.emit_to("main", SCREENSHOT_EVENT, ());
-        return;
+        return false;
     }
     let Some(window) = app.get_webview_window("main") else {
-        return;
+        return false;
     };
+    let mut revealed = false;
+    let mut already_in_front = None;
     if action == ControllerAction::Reveal {
-        let _ = window.set_always_on_top(true);
-        super::show_main_window(app);
-        let window_for_reset = window.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-            let _ = window_for_reset.set_always_on_top(false);
-        });
+        let in_front =
+            window.is_visible().ok() == Some(true) && window.is_focused().ok() == Some(true);
+        if in_front {
+            already_in_front = Some(true);
+        } else {
+            revealed = true;
+            let _ = window.set_always_on_top(true);
+            super::show_main_window(app);
+            let window_for_reset = window.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                let _ = window_for_reset.set_always_on_top(false);
+            });
+        }
     } else {
         if window.is_visible().ok() != Some(true) {
-            return;
+            return false;
         }
         if window.is_focused().ok() != Some(true) {
             if !allow_focus_grace {
-                return;
+                return false;
             }
             let _ = window.set_focus();
         }
@@ -594,8 +609,10 @@ fn emit_action(
             at,
             kind,
             scroll,
+            already_in_front,
         },
     );
+    revealed
 }
 
 #[cfg(test)]

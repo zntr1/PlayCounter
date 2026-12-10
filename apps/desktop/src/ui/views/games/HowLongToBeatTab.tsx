@@ -90,12 +90,19 @@ function roughDuration(seconds: number, showDays: boolean) {
 /** The line above the bar. The bar's bubble has the played time, so the
  *  line only says what the bubble does not (Phil, 2026-11-07). */
 function progressLine(progress: TimeToBeatProgress, showDays: boolean) {
-  if (progress.state === "finished")
+  if (progress.state === "finished") {
+    if (progress.pace === "completely")
+      return progress.averageSeconds
+        ? t("100% completed · average {{average}}", {
+            average: roughDuration(progress.averageSeconds, showDays),
+          })
+        : t("100% completed");
     return progress.averageSeconds
       ? t("Finished · average {{average}}", {
           average: roughDuration(progress.averageSeconds, showDays),
         })
       : t("Finished");
+  }
   if (progress.state === "past-all") return t("Past every average");
   const left = roughDuration(progress.leftSeconds, showDays);
   return progress.nextPace === "hastily"
@@ -150,7 +157,7 @@ export function HowLongToBeatTab({
   const time = resolved?.timeToBeat;
   const marks = timeToBeatMarks(time);
   const progress = run
-    ? timeToBeatProgress(time, run.seconds, run.finished)
+    ? timeToBeatProgress(time, run.seconds, run.finished, run.completed)
     : null;
 
   // The status before "Mark finished" on the default playthrough, which its

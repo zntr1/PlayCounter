@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { launchErrorKind } from "../gameLaunch";
 import { currentPlatform } from "../platform";
-import { useAppStore, type AppState, type ProcessSnapshot } from "../store";
+import {
+  useAppStore,
+  useToolUsage,
+  type AppState,
+  type ProcessSnapshot,
+} from "../store";
+import type { ToolUsage } from "../toolUsage";
 import { persist } from "../tracker";
 import { isInIgnoredFolder } from "./genericExeLinks";
 import {
@@ -43,8 +49,7 @@ type PathState = Pick<
   | "scopedExeLinks"
   | "ignoredExeFolders"
   | "exeCache"
-  | "toolUsage"
->;
+> & { toolUsage: ToolUsage };
 
 const DRIVE_PATH = /^[a-z]:[\\/]/i;
 
@@ -266,7 +271,10 @@ function log(message: string) {
 async function lookUp(reason: string, extra: readonly string[]) {
   const moves = new Map<string, string>();
   try {
-    const paths = storedPaths(useAppStore.getState(), readWatchFolders());
+    const paths = storedPaths(
+      { ...useAppStore.getState(), toolUsage: useToolUsage.getState().toolUsage },
+      readWatchFolders(),
+    );
     const known = new Set(paths.map((path) => path.toLowerCase()));
     for (const path of extra) {
       if (DRIVE_PATH.test(path) && !known.has(path.toLowerCase())) {
@@ -285,7 +293,15 @@ async function lookUp(reason: string, extra: readonly string[]) {
     }
     if (moves.size > 0) {
       // Read again: a scan may have changed the store while Rust looked.
-      useAppStore.setState(movedState(useAppStore.getState(), moves));
+      const { toolUsage, ...appPatch } = movedState(
+        {
+          ...useAppStore.getState(),
+          toolUsage: useToolUsage.getState().toolUsage,
+        },
+        moves,
+      );
+      if (Object.keys(appPatch).length > 0) useAppStore.setState(appPatch);
+      if (toolUsage) useToolUsage.setState({ toolUsage });
       persist();
       const watch = movedWatchFolders(readWatchFolders(), moves);
       if (watch) writeWatchFolders(watch);

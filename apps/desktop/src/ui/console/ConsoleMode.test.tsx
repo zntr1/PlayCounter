@@ -204,7 +204,9 @@ it("switches the shelf with Q and E, round", () => {
   expect(openShelf()).toBe("All games");
 });
 
-it("offers Stop for a running game; Enter asks to close it", async () => {
+it("offers Return to game and Stop for a running PC game; Enter returns to it, Stop asks to close it", async () => {
+  const { focusRunningGame } = await import("../../tracker");
+  vi.mocked(focusRunningGame).mockResolvedValue("focused");
   await act(async () =>
     useAppStore.setState({
       activeSessions: [
@@ -222,10 +224,46 @@ it("offers Stop for a running game; Enter asks to close it", async () => {
     }),
   );
   expect(container.querySelector(".console-play")?.textContent).toContain(
+    "Return to game",
+  );
+  expect(container.querySelector(".console-stop-button")?.textContent).toContain(
     "Stop",
   );
   key("Enter");
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>(".console-stop-button")!.click();
+  });
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+});
+
+it("clicking the top-bar running pill returns to the running game", async () => {
+  const { focusRunningGame } = await import("../../tracker");
+  vi.mocked(focusRunningGame).mockResolvedValue("focused");
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  key("ArrowRight");
+  expect(shownGame()).toBe("Hades II");
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>("button.console-running")!.click();
+  });
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
 });
 
 it("opens Details with I and closes them with Esc", () => {
@@ -458,7 +496,9 @@ it("asks before stopping a running game in console mode's own look: A stops it, 
       ] as never,
     }),
   );
-  key("Enter");
+  await act(async () => {
+    container.querySelector<HTMLButtonElement>(".console-stop-button")!.click();
+  });
 
   const question = document.querySelector<HTMLElement>(
     '.console-question[role="dialog"]',
@@ -528,9 +568,10 @@ it("with the pad: B in the question stays in console mode", async () => {
   expect(consoleModeOpen()).toBe(true);
 });
 
-it("with the pad: A on a running game asks, A again stops it", async () => {
-  const { closeRunningGame } = await import("../../tracker");
+it("with the pad: A on a running PC game returns to it; X asks, A stops it", async () => {
+  const { closeRunningGame, focusRunningGame } = await import("../../tracker");
   vi.mocked(closeRunningGame).mockResolvedValue("closed");
+  vi.mocked(focusRunningGame).mockResolvedValue("focused");
   await act(async () =>
     useAppStore.setState({
       activeSessions: [
@@ -549,6 +590,10 @@ it("with the pad: A on a running game asks, A again stops it", async () => {
   );
   const pad = await withPad();
   pad("confirm");
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
+  expect(document.querySelector(".console-question")).toBeNull();
+
+  pad("stopGame");
   expect(document.querySelector(".console-question h2")?.textContent).toBe(
     "Stop Elden Ring?",
   );
@@ -556,6 +601,31 @@ it("with the pad: A on a running game asks, A again stops it", async () => {
   pad("confirm");
   await act(async () => {});
   expect(closeRunningGame).toHaveBeenCalledWith(7, false);
+});
+
+it("with the pad: reveal selects the running game in console mode", async () => {
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  const pad = await withPad();
+  pad("right");
+  expect(shownGame()).toBe("Hades II");
+
+  pad("reveal");
+  expect(shownGame()).toBe("Elden Ring");
 });
 
 it("with the pad: Y opens Details, A on its close button closes them", async () => {
@@ -577,7 +647,7 @@ it("keeps the Details close button in its corner when the pad rings it", () => {
   expect(close.classList.contains("absolute")).toBe(true);
 });
 
-it("labels Stop for a running game with the key that presses it, like Play, not with a stop square", async () => {
+it("labels Return to game with the key that presses it, and Stop for a manual timer", async () => {
   await act(async () =>
     useAppStore.setState({
       activeSessions: [
@@ -595,7 +665,87 @@ it("labels Stop for a running game with the key that presses it, like Play, not 
     }),
   );
   const button = container.querySelector<HTMLButtonElement>(".console-play")!;
-  expect(button.textContent).toBe("EnterStop");
+  expect(button.textContent).toBe("EnterReturn to game");
   expect(button.querySelector("kbd")?.textContent).toBe("Enter");
-  expect(button.querySelector(".console-stop-icon")).toBeNull();
+
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 8,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+          timer: true,
+        },
+      ] as never,
+    }),
+  );
+  expect(button.textContent).toBe("EnterStop");
+  expect(container.querySelector(".console-stop-button")).toBeNull();
+});
+
+it("takes the focus when it opens, so the keys don't stay on the app behind it", () => {
+  expect(
+    container.querySelector(".console-mode")!.contains(document.activeElement),
+  ).toBe(true);
+});
+
+it("leaves Enter and Space to a button the keyboard is on: Enter on Leave doesn't stop the running game", async () => {
+  await act(async () =>
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 7,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-05T10:00:00Z",
+          checkpointedAt: "2026-12-05T10:00:00Z",
+        },
+      ] as never,
+    }),
+  );
+  const leave = container.querySelector<HTMLButtonElement>(".console-leave")!;
+  leave.focus();
+  for (const name of ["Enter", " "]) {
+    const event = new KeyboardEvent("keydown", {
+      key: name,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      leave.dispatchEvent(event);
+    });
+    // Not taken: the button's own click runs.
+    expect(event.defaultPrevented).toBe(false);
+  }
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("gives the focus back to what had it when console mode closes", async () => {
+  await act(() => root.unmount());
+  const opener = document.createElement("button");
+  document.body.append(opener);
+  opener.focus();
+  // Frames run when the test says so, after the DOM changed, as in a browser.
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    frames.push(callback),
+  );
+  root = createRoot(container);
+  await act(async () => root.render(<ConsoleMode />));
+  expect(document.activeElement).not.toBe(opener);
+
+  await act(() => root.unmount());
+  for (const frame of frames.splice(0)) frame(0);
+  expect(document.activeElement).toBe(opener);
+  // For afterEach.
+  root = createRoot(container);
 });

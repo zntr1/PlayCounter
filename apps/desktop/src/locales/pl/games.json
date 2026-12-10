@@ -191,6 +191,8 @@
   "Completionist": "Na 100%",
   "{{hours}}h": "{{hours}} h",
   "Finished · average {{average}}": "Ukończone · średnio {{average}}",
+  "100% completed · average {{average}}": "Ukończone w 100% · średnio {{average}}",
+  "100% completed": "Ukończone w 100%",
   "Past every average": "Powyżej każdej średniej",
   "About {{left}} to Main story": "Jeszcze ok. {{left}} do głównej fabuły",
   "About {{left}} to Main + extras": "Jeszcze ok. {{left}} do fabuły z dodatkami",
@@ -293,5 +295,6 @@
   "Show all {{count}}_one": "Pokaż {{count}}",
   "Show all {{count}}_few": "Pokaż wszystkie {{count}}",
   "Show all {{count}}_many": "Pokaż wszystkie {{count}}",
-  "Show all {{count}}_other": "Pokaż wszystkie {{count}}"
+  "Show all {{count}}_other": "Pokaż wszystkie {{count}}",
+  "Return to game": "Wróć do gry"
 }

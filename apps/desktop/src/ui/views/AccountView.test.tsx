@@ -25,13 +25,20 @@ const { runtime, resetMock } = vi.hoisted(() => ({
 }));
 vi.mock("../../account/runtime", () => runtime);
 vi.mock("../../resetLocalData", () => ({ resetLocalData: resetMock }));
-const { toBlob, saveDialog, buildCoverWall } = vi.hoisted(() => ({
-  toBlob: vi.fn(),
-  saveDialog: vi.fn(),
-  buildCoverWall: vi.fn(),
-}));
+const { toBlob, saveDialog, buildCoverWall, downloadArtImage } = vi.hoisted(
+  () => ({
+    toBlob: vi.fn(),
+    saveDialog: vi.fn(),
+    buildCoverWall: vi.fn(),
+    downloadArtImage: vi.fn(),
+  }),
+);
 vi.mock("html-to-image", () => ({ toBlob }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: saveDialog, open: vi.fn() }));
+vi.mock("../../gameArt", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../gameArt")>()),
+  downloadArtImage,
+}));
 vi.mock("../../account/coverWall", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../account/coverWall")>()),
   buildCoverWall,
@@ -66,6 +73,7 @@ import { clearGameDetailsCache } from "../../gameDetails";
 import { customHeroArtKey, useAppStore } from "../../store";
 import { AccountButton } from "../account/AccountButton";
 import { forgetCoverWall } from "../account/profileArt";
+import { forgetInlinedCardArt } from "../account/ShareCardDialog";
 import { useProfileStageArt } from "../account/stageArt";
 import AccountView from "./AccountView";
 import { SettingsView } from "./SettingsView";
@@ -1370,6 +1378,8 @@ describe("sharing the player card", () => {
   const png = new Uint8Array([137, 80, 78, 71]);
   beforeEach(() => {
     setAccountSession(phil);
+    forgetInlinedCardArt();
+    downloadArtImage.mockReset();
     toBlob.mockResolvedValue(new Blob([png], { type: "image/png" }));
   });
   const lastToast = () => useAppStore.getState().toasts.at(-1);
@@ -1391,59 +1401,46 @@ describe("sharing the player card", () => {
   });
 
   it("saves the picture as a PNG where the player says", async () => {
-    saveDialog.mockResolvedValue("C:\\Pictures\\Phil - PlayCounter.png");
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === "pick_and_write_png_file"
+        ? "C:\\Pictures\\Phil - PlayCounter.png"
+        : undefined,
+    );
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).toHaveBeenCalledWith({
-      defaultPath: "Phil - PlayCounter.png",
-      filters: [{ name: "PNG", extensions: ["png"] }],
-    });
-    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
-      path: "C:\\Pictures\\Phil - PlayCounter.png",
-      bytes: [137, 80, 78, 71],
-    });
-    expect(lastToast()).toMatchObject({ tone: "success", title: "Picture saved" });
-  });
-
-  // PlayCounter writes a picture only under a .png name (src-tauri/src/lib.rs,
-  // `png_to_save`); the save window lets a player type any name.
-  it.each([
-    ["C:\\Pictures\\card", "C:\\Pictures\\card.png"],
-    ["C:\\Pictures\\card.jpg", "C:\\Pictures\\card.jpg.png"],
-    ["C:\\Pictures\\CARD.PNG", "C:\\Pictures\\CARD.PNG"],
-  ])("saves a picture named %s as %s", async (typed, written) => {
-    saveDialog.mockResolvedValue(typed);
-    await render(createElement(AccountView));
-    await click("Share");
-    await click("Save as picture");
-    expect(invoke).toHaveBeenCalledWith("write_binary_file", {
-      path: written,
+    expect(invoke).toHaveBeenCalledWith("pick_and_write_png_file", {
+      defaultName: "Phil - PlayCounter.png",
+      filterName: "PNG",
       bytes: [137, 80, 78, 71],
     });
     expect(lastToast()).toMatchObject({
+      tone: "success",
       title: "Picture saved",
-      detail: written,
+      detail: "C:\\Pictures\\Phil - PlayCounter.png",
     });
   });
 
   it("names the file without the characters Windows does not allow in one", async () => {
     setAccountSession({ ...phil, displayName: 'Phil: "The Best"?' });
-    saveDialog.mockResolvedValue(null);
+    vi.mocked(invoke).mockResolvedValue(null);
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ defaultPath: "Phil The Best - PlayCounter.png" }),
+    expect(invoke).toHaveBeenCalledWith(
+      "pick_and_write_png_file",
+      expect.objectContaining({
+        defaultName: "Phil The Best - PlayCounter.png",
+        filterName: "PNG",
+      }),
     );
   });
 
-  it("writes nothing when the player closes the save window", async () => {
-    saveDialog.mockResolvedValue(null);
+  it("shows no saved toast when the player closes the save window", async () => {
+    vi.mocked(invoke).mockResolvedValue(null);
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(invoke).not.toHaveBeenCalledWith("write_binary_file", expect.anything());
     expect(lastToast()).toBeUndefined();
   });
 
@@ -1474,11 +1471,59 @@ describe("sharing the player card", () => {
     await render(createElement(AccountView));
     await click("Share");
     await click("Save as picture");
-    expect(saveDialog).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith(
+      "pick_and_write_png_file",
+      expect.anything(),
+    );
     expect(lastToast()).toMatchObject({
       tone: "error",
       title: "The picture could not be made",
     });
+  });
+
+  it("proxies SteamGridDB banner images into data URLs before rendering the card", async () => {
+    const heroUrl = "https://cdn2.steamgriddb.com/hero/test-banner.jpg";
+    useAppStore.setState({
+      playerProfile: {
+        banner: {
+          game: {
+            gameId: 1,
+            name: "Hades",
+            igdbId: 1,
+            source: "igdb",
+            coverUrl: "https://images.example/hades.jpg",
+          },
+          y: 40,
+        },
+      },
+      customHeroArt: { "igdb:1": heroUrl },
+    });
+    downloadArtImage.mockResolvedValue(
+      new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
+    );
+    let srcDuringExport: string | null = null;
+    toBlob.mockImplementation(async (node: HTMLElement) => {
+      srcDuringExport =
+        node.querySelector<HTMLImageElement>("img")?.getAttribute("src") ?? null;
+      return new Blob([png], { type: "image/png" });
+    });
+    vi.mocked(invoke).mockImplementation(async (command: string) =>
+      command === "pick_and_write_png_file"
+        ? "C:\\Pictures\\Phil - PlayCounter.png"
+        : undefined,
+    );
+
+    await render(createElement(AccountView));
+    await click("Share");
+    await click("Save as picture");
+
+    expect(downloadArtImage).toHaveBeenCalledTimes(1);
+    expect(downloadArtImage).toHaveBeenCalledWith(heroUrl);
+    expect(srcDuringExport).toMatch(/^data:image\/jpeg;base64,/);
+    // Original SteamGridDB URL is restored after export.
+    const card = document.querySelector("[data-player-card-picture]")!;
+    expect(card.querySelector("img")?.getAttribute("src")).toBe(heroUrl);
+    expect(lastToast()).toMatchObject({ tone: "success", title: "Picture saved" });
   });
 });
 

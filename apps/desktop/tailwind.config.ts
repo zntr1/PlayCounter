@@ -57,10 +57,14 @@ export default {
         },
         status: {
           playing: rgb("--color-status-playing"),
+          endless: rgb("--color-status-endless"),
           "on-hold": rgb("--color-status-on-hold"),
           finished: rgb("--color-status-finished"),
+          completed: rgb("--color-status-completed"),
+          "more-content": rgb("--color-status-more-content"),
           "want-to-play": rgb("--color-status-want-to-play"),
           "want-to-replay": rgb("--color-status-want-to-replay"),
+          dropped: rgb("--color-status-dropped"),
           "not-planned": rgb("--color-status-not-planned"),
         },
         tier: {

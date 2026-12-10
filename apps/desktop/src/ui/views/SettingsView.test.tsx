@@ -234,6 +234,32 @@ describe("search over every setting", () => {
     expect(menuItem("Appearance").textContent).toBe("Appearance");
   });
 
+  it("Ctrl+F finds the settings search", async () => {
+    await renderSettings();
+    await press(document.body, { key: "f", code: "KeyF", ctrlKey: true });
+    expect(document.activeElement).toBe(
+      menu().querySelector('input[type="search"]'),
+    );
+  });
+
+  it("Ctrl+F while a hotkey records is the hotkey, not a search", async () => {
+    await renderSettings("shortcuts");
+    const key = byLabel<HTMLButtonElement>("Quick add game hotkey");
+    await click(key);
+    key.focus();
+    await press(key, {
+      key: "f",
+      code: "KeyF",
+      ctrlKey: true,
+      cancelable: true,
+    });
+    expect(document.activeElement).toBe(key);
+    expect(mocks.saveHotkey).toHaveBeenCalledWith(
+      "quickAddHotkey",
+      "Control+KeyF",
+    );
+  });
+
   it("lets you change a setting right in the results", async () => {
     await renderSettings();
     await search("game start");
@@ -260,7 +286,7 @@ describe("search over every setting", () => {
   });
 
   it("searches the texts in the app's language", async () => {
-    applyLanguage("de");
+    await applyLanguage("de");
     await renderSettings();
     await search("Sprache");
     expect(container.querySelector("[data-results]")).not.toBeNull();
@@ -760,6 +786,10 @@ describe("About, Reset and the menu dots", () => {
     });
     await renderSettings("about");
     expect(text()).toContain("1.6.0");
+    expect(
+      container.querySelector('[data-install-source="standalone"]')
+        ?.textContent,
+    ).toBe("Standalone");
     expect(buttonByText("Check")).toBeDefined();
     expect(buttonByText("Release notes")).toBeDefined();
     expect(buttonByText("Open Help menu")).toBeDefined();
@@ -771,6 +801,9 @@ describe("About, Reset and the menu dots", () => {
   it("says Steam keeps the Steam copy up to date, with no Check button", async () => {
     useAppStore.setState({ installSource: "steam" });
     await renderSettings("about");
+    expect(
+      container.querySelector('[data-install-source="steam"]')?.textContent,
+    ).toBe("Steam");
     expect(text()).toContain("Steam keeps PlayCounter up to date.");
     const check = [...container.querySelectorAll("button")].find(
       (button) => button.textContent?.trim() === "Check",
@@ -996,7 +1029,7 @@ describe("formats regardless of language", () => {
   });
 
   it("offers only the countries the language can write dates for", async () => {
-    applyLanguage("de");
+    await applyLanguage("de");
     await renderSettings();
     const select = byLabel<HTMLSelectElement>("Regionales Format");
     const values = [...select.options].map((option) => option.value);

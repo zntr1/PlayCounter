@@ -21,10 +21,14 @@ const game = { gameId: -1, source: "custom" as const, gameName: "Campaign" };
  *  the filter pills. */
 const STATUS_ICONS: Record<GameStatus, string> = {
   playing: "lucide-play",
+  endless: "lucide-infinity",
   "on-hold": "lucide-pause",
   finished: "lucide-check",
+  completed: "lucide-trophy",
+  "more-content": "lucide-puzzle",
   "want-to-play": "lucide-bookmark",
   "want-to-replay": "lucide-rotate-ccw",
+  dropped: "lucide-flag-off",
   "not-planned": "lucide-ban",
 };
 let root: Root;
@@ -285,10 +289,14 @@ it("sets the status from the card menu in one click, ticks the current one, and 
   await click("Status");
   expect(statusItems().map((item) => item.textContent?.trim())).toEqual([
     "In progress",
+    "Endless",
     "On hold",
     "Finished",
+    "100% completed",
+    "DLC / Updates left",
     "Want to play",
     "Want to replay",
+    "Dropped",
     "Not planned",
   ]);
   // Each status shows the icon it has on covers and filter pills.
@@ -670,6 +678,19 @@ function contrast(a: number[], b: number[]) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
+
+it("keeps each status's cover colour on the black cover badge in both themes, and gives the light theme darker ones that read on its menus", () => {
+  for (const status of GAME_STATUS_LIST) {
+    const colours = journalColours(`--color-status-${status}`);
+    expect(colours.onBadge, status).toBeDefined();
+    expect(colours.onPaper, status).toBeDefined();
+    // An icon, not text: WCAG asks 3:1 against what is next to it.
+    expect(
+      contrast(colours.onPaper!, colours.paper),
+      status,
+    ).toBeGreaterThanOrEqual(3);
+  }
+});
 
 it("keeps each tier's cover colour on the black cover badge in both themes, and gives the light theme darker ones that read on its menus", () => {
   for (const tier of GAME_TIERS) {

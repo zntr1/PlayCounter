@@ -1,5 +1,6 @@
 import {
   basename,
+  isNonGameCachePath,
   isShareableToken,
   normalizeToken,
   stripQuotes,
@@ -25,10 +26,11 @@ const VALUE_OPTIONS = new Set(["-state", "-statefile", "-exe"]);
 
 function isDiscFile(raw: string, extension: RegExp) {
   const name = basename(raw);
-  // BIOS images, caches and other files in the user directory can be .bin.
+  // BIOS images, emulator caches and GPU driver shader caches can be .bin.
   return (
     extension.test(name) &&
-    !/(?:^|[\\/])(?:bios|memcards|savestates|cache|shaders|textures|dump)(?:[\\/]|$)/i.test(
+    !isNonGameCachePath(raw) &&
+    !/(?:^|[\\/])(?:bios|memcards|savestates|shaders|textures|dump)(?:[\\/]|$)/i.test(
       raw,
     ) &&
     !/^(?:scph[-_ ]?\d|ps[x1]?[-_ ]?bios|bios(?:[._ -]|$)|ps-\d)/i.test(name) &&

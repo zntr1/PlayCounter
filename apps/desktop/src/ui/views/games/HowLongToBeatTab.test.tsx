@@ -311,6 +311,30 @@ describe("adding your time", () => {
     expect(value("finished")).toContain(day(last.endedAt!));
     expect(value("finished")).toContain("Your last session");
   });
+
+  it("compares a 100% completed game against IGDB's Completionist average", async () => {
+    importFromSteam();
+    details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
+    const last = played("2026-09-20T18:00:00.000Z", 120 * H);
+    useAppStore.setState({ recentSessions: [last] });
+    useAppStore.getState().updateGameJournal(GAME, { status: "completed" });
+    await openTab();
+
+    expect(panelText()).toContain("100% completed · average 133h");
+    expect(value("finished")).toContain(day(last.endedAt!));
+  });
+
+  it("treats DLC / Updates left as finished against Main + extras for now", async () => {
+    importFromSteam();
+    details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
+    const last = played("2026-09-20T18:00:00.000Z", 60 * H);
+    useAppStore.setState({ recentSessions: [last] });
+    useAppStore.getState().updateGameJournal(GAME, { status: "more-content" });
+    await openTab();
+
+    expect(panelText()).toContain("Finished · average 85h");
+    expect(value("finished")).toContain(day(last.endedAt!));
+  });
 });
 
 /* Phil's pick 2026-11-07 (docs/howlongtobeat-finish-mockups.html, A): a

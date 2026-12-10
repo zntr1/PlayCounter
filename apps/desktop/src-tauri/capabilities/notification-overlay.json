@@ -3,5 +3,11 @@
   "identifier": "notification-overlay",
   "description": "Minimal permissions for the transient notification overlay window.",
   "windows": ["notification-overlay-*"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-notification-overlay-ready",
+    "allow-notification-overlay-finished",
+    "allow-notification-overlay-activate"
+  ]
 }

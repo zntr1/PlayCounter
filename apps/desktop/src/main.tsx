@@ -8,12 +8,17 @@ import { applyTheme, normalizeAccentColor } from "./theme";
 import { applyFormats, applyLanguage, setSystemDatePattern } from "./i18n";
 import "./styles.css";
 
-// Apply the persisted theme, language and formats before the first paint so
+// Apply the persisted theme and formats immediately, and start loading the
+// active locale (+ English fallback when non-English) before the first paint so
 // the app never flashes the wrong theme or language while the store hydrates.
 const persistedAppearance = readPersistedAppearance();
 applyTheme(persistedAppearance.theme, persistedAppearance.accentColor);
 applyFormats(persistedAppearance.formatRegion, persistedAppearance.clockFormat);
-applyLanguage(persistedAppearance.language);
+const languageReady = applyLanguage(persistedAppearance.language).catch(
+  (error: unknown) => {
+    console.error("Failed to load initial language bundle", error);
+  },
+);
 
 function readPersistedAppearance() {
   try {
@@ -69,7 +74,7 @@ async function readSystemDatePattern() {
 // the app comes up, so a replaced cover is drawn from the start.
 void hydrateCurrentCovers();
 
-void readSystemDatePattern().finally(() => {
+void Promise.all([readSystemDatePattern(), languageReady]).finally(() => {
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <App />

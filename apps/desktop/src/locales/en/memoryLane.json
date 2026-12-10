@@ -71,5 +71,16 @@
   "{{count, number}} added to My Games_one": "{{count, number}} added to My Games",
   "{{count, number}} added to My Games_other": "{{count, number}} added to My Games",
   "{{count, number}} seen_one": "{{count, number}} seen",
-  "{{count, number}} seen_other": "{{count, number}} seen"
+  "{{count, number}} seen_other": "{{count, number}} seen",
+  "Main story": "Main story",
+  "Main + extras": "Main + extras",
+  "Completionist": "Completionist",
+  "Typical finish times from IGDB": "Typical finish times from IGDB",
+  "Total: {{time}}": "Total: {{time}}",
+  "From {{players}} players on IGDB_one": "From {{players}} player on IGDB",
+  "From {{players}} players on IGDB_other": "From {{players}} players on IGDB",
+  "Loading finish times": "Loading finish times",
+  "Clear hours for {{game}}": "Clear hours for {{game}}",
+  "or": "or",
+  "h": "h"
 }

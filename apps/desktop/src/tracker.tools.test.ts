@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
 }));
 import { validateBackupData } from "./backupValidation";
-import { useAppStore, type ExeCacheEntry } from "./store";
+import { useAppStore, useToolUsage, type ExeCacheEntry } from "./store";
 import {
   markExecutableAsSoftware,
   pollContributions,
@@ -98,7 +98,6 @@ beforeEach(() => {
     activeSessions: [],
     ambiguousMatches: [],
     recentSessions: [],
-    toolUsage: {},
     blacklist: new Set(),
     ignoredProcesses: new Set(),
     userIgnoredProcesses: new Set(),
@@ -113,6 +112,7 @@ beforeEach(() => {
     },
     settings: { ...useAppStore.getState().settings, trackTools: true },
   });
+  useToolUsage.setState({ toolUsage: {} });
 });
 
 afterEach(() => {
@@ -139,7 +139,7 @@ describe("tools from the match API", () => {
       gameId: 7,
       gameName: "Discord",
     });
-    expect(state.toolUsage["discord.exe"]).toEqual({
+    expect(useToolUsage.getState().toolUsage["discord.exe"]).toEqual({
       exePath: "C:\\D\\Discord.exe",
       days: { [localDayKey(T0)]: 5 },
     });
@@ -155,7 +155,7 @@ describe("tools from the match API", () => {
     await scanAt(T0);
     await scanAt(T0 + 5_000);
 
-    expect(useAppStore.getState().toolUsage).toEqual({});
+    expect(useToolUsage.getState().toolUsage).toEqual({});
     expect(useAppStore.getState().activeSessions).toEqual([]);
   });
 
@@ -168,7 +168,7 @@ describe("tools from the match API", () => {
 
     expect(matchRequests()).toHaveLength(0);
     expect(
-      useAppStore.getState().toolUsage["discord.exe"].days[localDayKey(T0)],
+      useToolUsage.getState().toolUsage["discord.exe"].days[localDayKey(T0)],
     ).toBe(5);
   });
 
@@ -179,9 +179,9 @@ describe("tools from the match API", () => {
     await scanAt(T0);
     await scanAt(T0 + 9 * 60 * 60 * 1000);
 
-    expect(useAppStore.getState().toolUsage["discord.exe"]?.days ?? {}).toEqual(
-      {},
-    );
+    expect(
+      useToolUsage.getState().toolUsage["discord.exe"]?.days ?? {},
+    ).toEqual({});
   });
 
   it("keeps someone else's pending tool out of an unmatched exe", async () => {
@@ -272,7 +272,7 @@ describe("Track as software", () => {
       source: "custom",
       gameName: "Voicemeeter",
     });
-    expect(useAppStore.getState().toolUsage["voicemeeter.exe"]).toEqual({
+    expect(useToolUsage.getState().toolUsage["voicemeeter.exe"]).toEqual({
       days: {},
       carriedSeconds: 120,
     });

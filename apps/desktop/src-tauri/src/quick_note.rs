@@ -266,6 +266,8 @@ pub struct QuickAddGame {
     name: String,
     cover_url: Option<String>,
     release_year: Option<i32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    platforms: Vec<String>,
     /// Already in My Games: the box says so instead of adding it.
     in_library: bool,
 }
@@ -506,6 +508,12 @@ fn sanitize_reply(reply: QuickAddReply) -> QuickAddReply {
                 .map(|game| QuickAddGame {
                     name: truncate(game.name, 200),
                     cover_url: game.cover_url.map(|url| truncate(url, 2048)),
+                    platforms: game
+                        .platforms
+                        .into_iter()
+                        .take(20)
+                        .map(|platform| truncate(platform, 80))
+                        .collect(),
                     ..game
                 })
                 .collect(),
@@ -1306,6 +1314,7 @@ mod tests {
             name: "n".repeat(300),
             cover_url: Some("u".repeat(3000)),
             release_year: Some(2020),
+            platforms: (0..30).map(|_| "p".repeat(120)).collect(),
             in_library: false,
         }
     }
@@ -1353,7 +1362,9 @@ mod tests {
         assert_eq!(query.chars().count(), QUERY_LIMIT);
         assert_eq!(games.len(), RESULT_LIMIT);
         assert!(games.iter().all(|game| game.name.chars().count() == 200
-            && game.cover_url.as_ref().map(|url| url.chars().count()) == Some(2048)));
+            && game.cover_url.as_ref().map(|url| url.chars().count()) == Some(2048)
+            && game.platforms.len() == 20
+            && game.platforms.iter().all(|p| p.chars().count() == 80)));
         let QuickAddReply::Error { message, .. } = sanitize_reply(QuickAddReply::Error {
             query: String::new(),
             message: "m".repeat(2000),

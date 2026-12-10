@@ -28,7 +28,13 @@ import {
   useAppStore,
   type ExeCacheEntry,
 } from "./store";
-import { hydrate, loadSavedDataWhileRunning } from "./tracker";
+import { applyLanguage } from "./i18n";
+import {
+  hydrate,
+  initializeTracker,
+  loadSavedDataWhileRunning,
+  stopTrackerForReset,
+} from "./tracker";
 
 // docs/accounts-plan.md, "Step 2". Another PC's changes are put into the
 // saved data, and the app loads it with the function that loads it at a
@@ -160,7 +166,7 @@ describe("saved data is loaded into the app while it runs", () => {
       theme: "light",
       quickNoteHotkey: "Ctrl+Alt+N",
     });
-    expect(document.documentElement.lang).toBe("de");
+    await vi.waitFor(() => expect(document.documentElement.lang).toBe("de"));
     expect(document.documentElement.dataset.theme).toBe("light");
     await vi.waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith(
@@ -229,5 +235,26 @@ describe("saved data is loaded into the app while it runs", () => {
       { id: "s1", name: "Roguelikes" },
     ]);
     expect(document.documentElement.lang).not.toBe("de");
+  });
+
+  it("updates tray labels and status after a newly picked language finishes loading", async () => {
+    invokeMock.mockResolvedValue(null);
+    await initializeTracker();
+    try {
+      invokeMock.mockClear();
+      useAppStore.getState().setLanguage("fr");
+      await vi.waitFor(() => {
+        expect(invokeMock).toHaveBeenCalledWith("set_tray_labels", {
+          open: "Ouvrir PlayCounter",
+          quit: "Quitter PlayCounter",
+        });
+        expect(invokeMock).toHaveBeenCalledWith("update_tray_now_playing", {
+          status: "Aucun jeu actif",
+        });
+      });
+    } finally {
+      await stopTrackerForReset();
+      await applyLanguage("en");
+    }
   });
 });

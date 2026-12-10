@@ -101,23 +101,31 @@ pub(crate) fn clear(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn account_token_save(app: AppHandle, token: String) -> Result<(), String> {
+pub fn account_token_save(
+    app: AppHandle,
+    window: tauri::Window,
+    token: String,
+) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     save_at(&path(&app)?, &token)
 }
 
 #[tauri::command]
-pub fn account_token_load(app: AppHandle) -> Result<Option<String>, String> {
+pub fn account_token_load(app: AppHandle, window: tauri::Window) -> Result<Option<String>, String> {
+    crate::main_window_only(&window)?;
     load_at(&path(&app)?)
 }
 
 #[tauri::command]
-pub fn account_token_clear(app: AppHandle) -> Result<(), String> {
+pub fn account_token_clear(app: AppHandle, window: tauri::Window) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     clear(&app)
 }
 
 /// The key the account knows this PC by; null when it cannot be kept.
 #[tauri::command]
-pub fn account_pc_key(app: AppHandle) -> Result<Option<String>, String> {
+pub fn account_pc_key(app: AppHandle, window: tauri::Window) -> Result<Option<String>, String> {
+    crate::main_window_only(&window)?;
     Ok(pc_key_at(&key_path(&app)?))
 }
 

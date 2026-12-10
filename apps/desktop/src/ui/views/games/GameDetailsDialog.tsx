@@ -333,6 +333,7 @@ export function GameDetailsDialog({
         ...realLauncher,
         canLaunch: false,
         canInstall: false,
+        canReturnToGame: false,
         launchTargets: [],
       }
     : realLauncher;
@@ -560,13 +561,15 @@ export function GameDetailsDialog({
     selectTab(tabs[(index + step + tabs.length) % tabs.length].id);
   }
 
-  const launchTitle = launcher.hasActiveSession
-    ? t("Already running")
-    : launcher.launching
-      ? t("Starting…")
-      : launchBlocked
-        ? t("Another game is starting")
-        : launcher.launchLabel;
+  const launchTitle = launcher.canReturnToGame
+    ? t("Return to game")
+    : launcher.hasActiveSession
+      ? t("Already running")
+      : launcher.launching
+        ? t("Starting…")
+        : launchBlocked
+          ? t("Another game is starting")
+          : launcher.launchLabel;
 
   const tabs: Array<{ id: DetailsTab; label: string; icon: LucideIcon }> = [
     { id: "general", label: t("General"), icon: Info },
@@ -900,18 +903,30 @@ export function GameDetailsDialog({
               variant="primary"
               icon={launcher.launching ? Loader2 : Play}
               disabled={
-                launcher.launching || launcher.hasActiveSession || launchBlocked
+                launcher.launching ||
+                (!launcher.canReturnToGame &&
+                  (launcher.hasActiveSession || launchBlocked))
               }
               title={launchTitle}
-              aria-label={`${launcher.launchLabel}: ${game.name}`}
-              onClick={() => void launcher.launch()}
+              aria-label={
+                launcher.canReturnToGame
+                  ? `${t("Return to game")}: ${game.name}`
+                  : `${launcher.launchLabel}: ${game.name}`
+              }
+              onClick={() =>
+                void (launcher.canReturnToGame
+                  ? launcher.returnToGame()
+                  : launcher.launch())
+              }
               className="library-hero-play h-12 rounded-lg px-7 text-[15px] font-semibold shadow-[0_8px_24px_rgb(var(--color-accent)/0.35)]"
             >
-              {launcher.hasActiveSession
-                ? t("Running")
-                : launcher.launching
-                  ? t("Starting…")
-                  : launcher.launchLabel}
+              {launcher.canReturnToGame
+                ? t("Return to game")
+                : launcher.hasActiveSession
+                  ? t("Running")
+                  : launcher.launching
+                    ? t("Starting…")
+                    : launcher.launchLabel}
             </Button>
           ) : launcher.canInstall ? (
             <Button

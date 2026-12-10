@@ -12,3 +12,17 @@ export async function readInstallSource(): Promise<InstallSource> {
     return "direct";
   }
 }
+
+/** Appends `-steam` or `-standalone` to a semver app version for install
+ *  presence and feedback reporting, keeping a single shared binary while
+ *  staying within the API's semver-with-prerelease format. */
+export function formatReportedAppVersion(
+  version: string | null | undefined,
+  installSource: InstallSource,
+): string | null {
+  const trimmed = version?.trim();
+  if (!trimmed) return null;
+  const suffix = installSource === "steam" ? "steam" : "standalone";
+  if (trimmed.endsWith(`-${suffix}`)) return trimmed;
+  return `${trimmed}-${suffix}`;
+}

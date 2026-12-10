@@ -77,5 +77,9 @@ afterEach(async () => {
 
 it("shows where a watched folder found a file in Discovered", async () => {
   await act(() => root.render(<App />));
-  expect(container.textContent).toContain("Found in D:\\Games\\Unknown");
+  await vi.waitFor(
+    () =>
+      expect(container.textContent).toContain("Found in D:\\Games\\Unknown"),
+    { timeout: 5000 },
+  );
 });

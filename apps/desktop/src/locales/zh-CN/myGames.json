@@ -533,10 +533,14 @@
   "{{source}} is already imported, but PlayCounter does not know this game's file name yet. Install the game and run it once so PlayCounter can find it.": "{{source}} 已导入，但 PlayCounter 还不知道这个游戏的文件名。请安装游戏并运行一次，让 PlayCounter 找到它。",
   "Default playthrough": "默认周目",
   "In progress": "进行中",
+  "Endless": "无尽游玩",
   "On hold": "已暂停",
   "Finished": "已通关",
+  "100% completed": "100% 完成",
+  "DLC / Updates left": "还有 DLC / 更新",
   "Want to play": "想玩",
   "Want to replay": "想重玩",
+  "Dropped": "已弃坑",
   "Not planned": "暂无计划",
   "Shelf banner": "分类架横幅",
   "Library banner": "游戏库横幅",
@@ -738,5 +742,7 @@
   "Save": "保存",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter 从文件或通过 Steam 启动 {{name}} 时会附加这些参数。",
   "Show in console mode": "在主机模式中显示",
-  "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。"
+  "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。",
+  "Return to game": "返回游戏",
+  "Return to {{name}}": "返回 {{name}}"
 }

@@ -589,7 +589,7 @@ describe("game award names", () => {
 describe("award titles", () => {
   afterEach(() => applyLanguage("en"));
 
-  it("follow a language switch, also for awards already saved", () => {
+  it("follow a language switch, also for awards already saved", async () => {
     const input = {
       sessions: [session(30)],
       archivedSeconds: 0,
@@ -605,7 +605,7 @@ describe("award titles", () => {
       english.awardedMilestones.find((item) => item.id === id)?.title,
     ).toBe("25 hours played in Test Game");
 
-    applyLanguage("de");
+    await applyLanguage("de");
     const german = evaluateMilestones({
       ...input,
       awardedMilestones: english.awardedMilestones,

@@ -51,27 +51,47 @@ pub fn set_user_ignored(
     exe_name: &str,
     ignored: bool,
 ) -> Result<IgnoredProcesses, String> {
+    set_user_ignored_batch(app, &[exe_name.to_string()], ignored)
+}
+
+pub fn set_user_ignored_batch(
+    app: &AppHandle,
+    exe_names: &[String],
+    ignored: bool,
+) -> Result<IgnoredProcesses, String> {
     let user_file_path = user_file_path(app)?;
     ensure_user_file(&user_file_path)?;
 
     let user_ignored = fs::read_to_string(&user_file_path).map_err(|error| error.to_string())?;
     let mut user_processes = parse_user_process_list(&user_ignored);
-    let exe_name = normalize_process_name(exe_name)?;
-
-    if ignored {
-        if !user_processes.contains(&exe_name) {
-            user_processes.push(exe_name);
-        }
-    } else {
-        user_processes.retain(|process| {
-            process != &exe_name && !(has_wildcard(process) && wildcard_matches(process, &exe_name))
-        });
-    }
+    apply_user_ignored_changes(&mut user_processes, exe_names, ignored)?;
 
     fs::write(&user_file_path, format_user_file(&user_processes))
         .map_err(|error| error.to_string())?;
 
     load(app)
+}
+
+fn apply_user_ignored_changes(
+    user_processes: &mut Vec<String>,
+    exe_names: &[String],
+    ignored: bool,
+) -> Result<(), String> {
+    for raw in exe_names {
+        let exe_name = normalize_process_name(raw)?;
+        if ignored {
+            if !user_processes.contains(&exe_name) {
+                user_processes.push(exe_name);
+            }
+        } else {
+            user_processes.retain(|process| {
+                process != &exe_name
+                    && !(has_wildcard(process) && wildcard_matches(process, &exe_name))
+            });
+        }
+    }
+
+    Ok(())
 }
 
 pub fn user_file_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -200,7 +220,7 @@ fn default_user_file() -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_user_process_list;
+    use super::{apply_user_ignored_changes, parse_user_process_list};
 
     #[test]
     fn user_processes_keep_the_order_they_were_added() {
@@ -214,5 +234,22 @@ mod tests {
         let processes = parse_user_process_list("beta.exe\nalpha.exe\nbeta.exe\n");
 
         assert_eq!(processes, vec!["beta.exe", "alpha.exe"]);
+    }
+
+    #[test]
+    fn batch_updates_add_and_remove_multiple_processes_in_order() {
+        let mut processes = vec!["alpha.exe".to_string()];
+        let names = vec![
+            "Beta.exe".to_string(),
+            "gamma.exe".to_string(),
+            "BETA.EXE".to_string(),
+        ];
+
+        apply_user_ignored_changes(&mut processes, &names, true).unwrap();
+        assert_eq!(processes, vec!["alpha.exe", "beta.exe", "gamma.exe"]);
+
+        let remove = vec!["alpha.exe".to_string(), "gamma.exe".to_string()];
+        apply_user_ignored_changes(&mut processes, &remove, false).unwrap();
+        assert_eq!(processes, vec!["beta.exe"]);
     }
 }

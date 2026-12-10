@@ -103,6 +103,89 @@ export function isLeftmostVisualItem(
   });
 }
 
+// A card clipped by only a few pixels at the viewport edge still counts as
+// the top visible row rather than skipping to the row below it.
+const VISIBLE_EDGE_TOLERANCE_PX = 16;
+
+export function isControllerItemVisible(
+  item: ControllerItemRect,
+  container: ControllerItemRect,
+) {
+  if (container.height <= 0 || item.height <= 0) return true;
+  const viewTop = container.top;
+  const viewBottom = container.top + container.height;
+  const itemTop = item.top;
+  const itemBottom = item.top + item.height;
+  const overlap = Math.min(itemBottom, viewBottom) - Math.max(itemTop, viewTop);
+  if (overlap <= 0) return false;
+  return overlap >= Math.min(item.height, container.height) * 0.5;
+}
+
+export function firstVisibleControllerIndex(
+  rects: readonly ControllerItemRect[],
+  container: ControllerItemRect,
+) {
+  if (rects.length === 0) return -1;
+  if (container.height <= 0) return 0;
+  if (!rects.some((rect) => rect.height > 0)) return 0;
+
+  const viewTop = container.top;
+  const viewBottom = container.top + container.height;
+
+  // 1. First item fully inside the scroll viewport (with a small edge tolerance).
+  for (let index = 0; index < rects.length; index += 1) {
+    const rect = rects[index]!;
+    if (rect.height <= 0) continue;
+    const tolerance = Math.min(VISIBLE_EDGE_TOLERANCE_PX, rect.height * 0.1);
+    const bottom = rect.top + rect.height;
+    if (rect.top >= viewTop - tolerance && bottom <= viewBottom + tolerance) {
+      return index;
+    }
+  }
+
+  // 2. First item at least half visible (e.g. a short window or mid-row scroll).
+  for (let index = 0; index < rects.length; index += 1) {
+    const rect = rects[index]!;
+    if (rect.height <= 0) continue;
+    if (isControllerItemVisible(rect, container)) {
+      return index;
+    }
+  }
+
+  // 3. Any item overlapping the viewport at all (largest overlap wins; ties
+  //    keep the first item in reading order, i.e. leftmost on that row).
+  let bestOverlapIndex = -1;
+  let bestOverlap = 0;
+  for (let index = 0; index < rects.length; index += 1) {
+    const rect = rects[index]!;
+    if (rect.height <= 0) continue;
+    const overlap =
+      Math.min(rect.top + rect.height, viewBottom) -
+      Math.max(rect.top, viewTop);
+    if (overlap > bestOverlap + 1) {
+      bestOverlap = overlap;
+      bestOverlapIndex = index;
+    }
+  }
+  if (bestOverlapIndex >= 0) return bestOverlapIndex;
+
+  // 4. Nothing overlaps the viewport: pick the first item of the closest row.
+  let nearestIndex = 0;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (let index = 0; index < rects.length; index += 1) {
+    const rect = rects[index]!;
+    if (rect.height <= 0) continue;
+    const bottom = rect.top + rect.height;
+    const distance =
+      bottom <= viewTop ? viewTop - bottom : rect.top - viewBottom;
+    if (distance < nearestDistance - 1) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  }
+  return nearestIndex;
+}
+
 function center(rect: ControllerItemRect) {
   return {
     x: rect.left + rect.width / 2,

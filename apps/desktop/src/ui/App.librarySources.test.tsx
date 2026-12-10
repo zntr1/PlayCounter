@@ -73,6 +73,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  await vi.waitFor(() => expect(useLibrarySources.getState().ready).toBe(true), {
+    timeout: 5000,
+  });
+}
+
 function sourceToggle() {
   return container.querySelector<HTMLButtonElement>(
     'button[aria-label="Show sources"], button[aria-label="Hide sources"]',
@@ -85,7 +92,7 @@ function sources() {
 
 it("keeps an empty My Games non-expandable", async () => {
   useAppStore.setState({ exeCache: new Map() });
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(sourceToggle()).toBeNull();
   expect(sources()).toBeNull();
   expect(container.querySelector('[data-tour="nav-games"]')?.textContent).toBe(
@@ -95,7 +102,7 @@ it("keeps an empty My Games non-expandable", async () => {
 
 it("offers launcher imports once a game is tracked, before any import", async () => {
   useAppStore.getState().setMyGamesHideEmptyProviderTabs(true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(sourceToggle()?.getAttribute("aria-expanded")).toBe("true");
   await act(() =>
     container.querySelector<HTMLButtonElement>("#library-tab-steam")!.click(),
@@ -105,7 +112,7 @@ it("offers launcher imports once a game is tracked, before any import", async ()
 });
 
 it("keeps launcher groups after the last import is removed", async () => {
-  await act(() => root.render(<App />));
+  await renderApp();
   await act(() =>
     useAppStore.setState({
       libraryImports: new Map([["steam:100", imported]]),
@@ -131,7 +138,7 @@ it("keeps launcher groups after the last import is removed", async () => {
 it("removes the expandable structure when launcher groups are hidden and restores the saved collapse preference", async () => {
   useAppStore.setState({ libraryImports: new Map([["steam:100", imported]]) });
   useAppStore.getState().setSidebarSourcesCollapsed(true);
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(sourceToggle()?.getAttribute("aria-expanded")).toBe("false");
 
   await act(() => useAppStore.getState().setMyGamesShowProviderTabs(false));
@@ -185,7 +192,7 @@ async function clickMenuItem(label: string) {
 
 it("right-click on My Games shows Launcher groups and Hide empty sources under Sidebar, below the importers", async () => {
   useAppStore.setState({ libraryImports: new Map([["steam:100", imported]]) });
-  await act(() => root.render(<App />));
+  await renderApp();
   await rightClickMyGames();
   const text = menu()?.textContent ?? "";
   expect(text).toContain("Import games");
@@ -200,7 +207,7 @@ it("right-click on My Games shows Launcher groups and Hide empty sources under S
 
 it("Hide empty sources in the My Games menu hides launchers without games", async () => {
   useAppStore.setState({ libraryImports: new Map([["steam:100", imported]]) });
-  await act(() => root.render(<App />));
+  await renderApp();
   expect(container.querySelector("#library-tab-xbox")).not.toBeNull();
   await rightClickMyGames();
   await clickMenuItem("Hide empty sources");
@@ -219,7 +226,7 @@ it("Hide empty sources in the My Games menu hides launchers without games", asyn
 
 it("Launcher groups in the My Games menu removes the sources and leaves Hide empty sources out", async () => {
   useAppStore.setState({ libraryImports: new Map([["steam:100", imported]]) });
-  await act(() => root.render(<App />));
+  await renderApp();
   await rightClickMyGames();
   await clickMenuItem("Launcher groups");
   expect(useAppStore.getState().settings.libraryShowProviderTabs).toBe(false);
@@ -233,7 +240,7 @@ it("Launcher groups in the My Games menu removes the sources and leaves Hide emp
 });
 
 it("leaves Hide empty sources out of the My Games menu before any import", async () => {
-  await act(() => root.render(<App />));
+  await renderApp();
   await rightClickMyGames();
   expect(menuToggles()).toEqual([["Launcher groups", "true"]]);
 });

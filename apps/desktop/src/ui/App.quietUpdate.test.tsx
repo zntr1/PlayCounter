@@ -31,7 +31,8 @@ vi.mock("@tauri-apps/api/event", async (importOriginal) => ({
     },
   ),
 }));
-vi.mock("../installSource", () => ({
+vi.mock("../installSource", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../installSource")>()),
   readInstallSource: async () => "direct",
 }));
 vi.mock("../tracker");

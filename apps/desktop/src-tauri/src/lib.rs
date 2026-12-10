@@ -1,4 +1,4 @@
-use process::{create_scanner, ProcessSnapshot};
+use process::{shared_scanner, ProcessSnapshot};
 use serde::Serialize;
 use std::{
     fs,
@@ -23,6 +23,7 @@ mod controller;
 mod date_format;
 mod emulator_launch;
 mod exe_details;
+mod focus_game;
 mod fullscreen;
 mod hotkeys;
 mod ignored_processes;
@@ -151,7 +152,7 @@ fn adopt_install_uuid(app: tauri::AppHandle, value: String) -> Result<String, St
 
 #[tauri::command]
 async fn scan_processes() -> Result<Vec<ProcessSnapshot>, String> {
-    create_scanner()
+    shared_scanner()
         .scan()
         .await
         .map_err(|error| error.to_string())
@@ -186,6 +187,15 @@ fn set_user_ignored_process(
     ignored: bool,
 ) -> Result<ignored_processes::IgnoredProcesses, String> {
     ignored_processes::set_user_ignored(&app, &exe_name, ignored)
+}
+
+#[tauri::command]
+fn set_user_ignored_processes(
+    app: tauri::AppHandle,
+    exe_names: Vec<String>,
+    ignored: bool,
+) -> Result<ignored_processes::IgnoredProcesses, String> {
+    ignored_processes::set_user_ignored_batch(&app, &exe_names, ignored)
 }
 
 #[tauri::command]
@@ -331,23 +341,28 @@ fn write_art(
     path_to_string(path)
 }
 
-// The three commands below read and write where the web UI says: the place
-// the player picked in a file window. They do only what those windows are
-// for, so a script that got into one of PlayCounter's windows cannot put a
-// program on the PC with them: the main window asks, a backup is written as
-// .json, and a picture as a PNG.
+// The three commands below open a native file dialog directly in Rust and only
+// read or write the exact path returned by the OS dialog. No command accepts an
+// arbitrary filesystem path from the web UI for reading or writing files: the
+// main window asks, backups/exports read and write only .json files, and player
+// cards write only valid PNGs under .png names.
 
-/// The small windows over a game (note, timer, popups) never pick files.
-fn may_use_picked_files(window_label: &str) -> bool {
+/// Only the main window may invoke privileged app commands.
+pub(crate) fn is_main_window_label(window_label: &str) -> bool {
     window_label == notification_overlay::MAIN_LABEL
 }
 
-fn picked_files_window(window: &tauri::Window) -> Result<(), String> {
-    if may_use_picked_files(window.label()) {
+pub(crate) fn main_window_only(window: &tauri::Window) -> Result<(), String> {
+    if is_main_window_label(window.label()) {
         Ok(())
     } else {
         Err("unauthorized window".into())
     }
+}
+
+/// The small windows over a game (note, timer, popups) never pick files.
+fn picked_files_window(window: &tauri::Window) -> Result<(), String> {
+    main_window_only(window)
 }
 
 /// Whether `path` names a file with this ending, whatever its case. A name
@@ -365,7 +380,15 @@ fn names_a_file_ending(path: &Path, ending: &str) -> bool {
             .is_some_and(|extension| extension.eq_ignore_ascii_case(ending))
 }
 
-/// What `write_text_file` takes: a backup or the account's data, as .json.
+/// What `pick_and_read_json_file` takes: a backup file, as .json.
+fn json_to_open(path: &Path) -> Result<(), String> {
+    if !names_a_file_ending(path, "json") {
+        return Err("not a .json file name".into());
+    }
+    Ok(())
+}
+
+/// What `pick_and_write_json_file` takes: a backup or the account's data, as .json.
 fn json_to_save(path: &Path) -> Result<(), String> {
     if !names_a_file_ending(path, "json") {
         return Err("not a .json file name".into());
@@ -373,53 +396,251 @@ fn json_to_save(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// What `write_binary_file` takes: a PNG picture under a .png name.
-fn png_to_save(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    const PNG_START: &[u8] = b"\x89PNG\r\n\x1a\n";
+/// Validates PNG payload bytes before opening a save dialog or writing to disk.
+fn png_bytes_valid(bytes: &[u8]) -> Result<(), String> {
+    const MAX_PICTURE_BYTES: usize = 32 * 1024 * 1024;
 
-    if !names_a_file_ending(path, "png") {
-        return Err("not a .png file name".into());
+    if bytes.len() > MAX_PICTURE_BYTES {
+        return Err("PNG picture is too large to save.".into());
     }
-    if !bytes.starts_with(PNG_START) {
+    if !is_png(bytes) {
         return Err("not a PNG picture".into());
     }
     Ok(())
 }
 
-#[tauri::command]
-fn read_text_file(window: tauri::Window, path: String) -> Result<String, String> {
+/// What `pick_and_write_png_file` takes: a PNG picture under a .png name.
+fn png_to_save(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if !names_a_file_ending(path, "png") {
+        return Err("not a .png file name".into());
+    }
+    png_bytes_valid(bytes)
+}
+
+/// Appends `.{ending}` when the user typed a save name without that extension.
+fn ensure_file_ending(path: PathBuf, ending: &str) -> PathBuf {
+    if path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(ending))
+    {
+        return path;
+    }
+    let mut os = path.into_os_string();
+    os.push(".");
+    os.push(ending);
+    PathBuf::from(os)
+}
+
+/// Strips directory components and unsafe characters from a suggested save
+/// file name so the frontend cannot steer the dialog to an arbitrary folder.
+fn sanitize_default_file_name(raw: &str, fallback_stem: &str, ending: &str) -> String {
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or_default();
+    let cleaned: String = base
+        .chars()
+        .filter(|&c| !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'))
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches('.');
+    let mut name = if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
+        fallback_stem.to_string()
+    } else {
+        trimmed.chars().take(160).collect()
+    };
+    let suffix = format!(".{ending}");
+    if !name
+        .get(name.len().saturating_sub(suffix.len())..)
+        .is_some_and(|tail| tail.eq_ignore_ascii_case(&suffix))
+    {
+        name.push_str(&suffix);
+    }
+    name
+}
+
+fn sanitize_filter_name(raw: Option<String>, fallback: &'static str) -> String {
+    match raw {
+        Some(value) => {
+            let trimmed: String = value
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(80)
+                .collect();
+            if trimmed.is_empty() {
+                fallback.to_string()
+            } else {
+                trimmed
+            }
+        }
+        None => fallback.to_string(),
+    }
+}
+
+fn read_picked_json_file(path: &Path) -> Result<String, String> {
     const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024;
 
-    picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    let size = fs::metadata(&path)
-        .map_err(|error| error.to_string())?
-        .len();
-    if size > MAX_IMPORT_BYTES {
+    json_to_open(path)?;
+    let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
+    if !metadata.is_file() {
+        return Err("Selected path is not a file.".to_string());
+    }
+    if metadata.len() > MAX_IMPORT_BYTES {
         return Err("Backup file is too large to import.".to_string());
     }
-    fs::read_to_string(&path).map_err(|error| error.to_string())
+    fs::read_to_string(path).map_err(|error| error.to_string())
+}
+
+fn write_picked_json_file(path: PathBuf, contents: &str) -> Result<String, String> {
+    const MAX_EXPORT_BYTES: usize = 64 * 1024 * 1024;
+
+    if contents.len() > MAX_EXPORT_BYTES {
+        return Err("File is too large to save.".to_string());
+    }
+    let path = ensure_file_ending(path, "json");
+    json_to_save(&path)?;
+    fs::write(&path, contents).map_err(|error| error.to_string())?;
+    path_to_string(path)
+}
+
+fn write_picked_png_file(path: PathBuf, bytes: &[u8]) -> Result<String, String> {
+    let path = ensure_file_ending(path, "png");
+    png_to_save(&path, bytes)?;
+    fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    path_to_string(path)
+}
+
+async fn pick_open_file(
+    app: &tauri::AppHandle,
+    window: &tauri::Window,
+    filter_name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut builder = app.dialog().file().add_filter(filter_name, &[extension]);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        builder = builder.set_parent(window);
+    }
+    builder.pick_file(move |file| {
+        let _ = tx.send(file);
+    });
+    let Some(file) = rx
+        .await
+        .map_err(|_| "File dialog was interrupted.".to_string())?
+    else {
+        return Ok(None);
+    };
+    let path = file
+        .simplified()
+        .into_path()
+        .map_err(|error| error.to_string())?;
+    Ok(Some(path))
+}
+
+async fn pick_save_file(
+    app: &tauri::AppHandle,
+    window: &tauri::Window,
+    default_name: &str,
+    filter_name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut builder = app
+        .dialog()
+        .file()
+        .set_file_name(default_name)
+        .add_filter(filter_name, &[extension]);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        builder = builder.set_parent(window);
+    }
+    builder.save_file(move |file| {
+        let _ = tx.send(file);
+    });
+    let Some(file) = rx
+        .await
+        .map_err(|_| "File dialog was interrupted.".to_string())?
+    else {
+        return Ok(None);
+    };
+    let path = file
+        .simplified()
+        .into_path()
+        .map_err(|error| error.to_string())?;
+    Ok(Some(path))
 }
 
 #[tauri::command]
-fn write_text_file(window: tauri::Window, path: String, contents: String) -> Result<(), String> {
+async fn pick_and_read_json_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    filter_name: Option<String>,
+) -> Result<Option<String>, String> {
     picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    json_to_save(&path)?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    let filter_name = sanitize_filter_name(filter_name, "JSON");
+    let Some(path) = pick_open_file(&app, &window, &filter_name, "json").await? else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || read_picked_json_file(&path))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
+}
+
+#[tauri::command]
+async fn pick_and_write_json_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    default_name: String,
+    filter_name: Option<String>,
+    contents: String,
+) -> Result<Option<String>, String> {
+    picked_files_window(&window)?;
+    let default_name = sanitize_default_file_name(&default_name, "playcounter-backup", "json");
+    let filter_name = sanitize_filter_name(filter_name, "JSON");
+    let Some(path) = pick_save_file(&app, &window, &default_name, &filter_name, "json").await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || write_picked_json_file(path, &contents))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
 }
 
 /// The player card as a picture, where the player picked in the save dialog.
 #[tauri::command]
-fn write_binary_file(window: tauri::Window, path: String, bytes: Vec<u8>) -> Result<(), String> {
+async fn pick_and_write_png_file(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    default_name: String,
+    filter_name: Option<String>,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
     picked_files_window(&window)?;
-    let path = PathBuf::from(path);
-    png_to_save(&path, &bytes)?;
-    fs::write(path, bytes).map_err(|error| error.to_string())
+    png_bytes_valid(&bytes)?;
+    let default_name = sanitize_default_file_name(&default_name, "PlayCounter", "png");
+    let filter_name = sanitize_filter_name(filter_name, "PNG");
+    let Some(path) = pick_save_file(&app, &window, &default_name, &filter_name, "png").await?
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || write_picked_png_file(path, &bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(Some)
 }
 
 #[tauri::command]
-fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, String> {
+fn backup_local_data(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    contents: String,
+) -> Result<String, String> {
+    main_window_only(&window)?;
     let backup_dir = app
         .path()
         .app_data_dir()
@@ -437,13 +658,18 @@ fn backup_local_data(app: tauri::AppHandle, contents: String) -> Result<String, 
 }
 
 #[tauri::command]
-fn open_user_ignored_processes_folder(app: tauri::AppHandle) -> Result<(), String> {
+fn open_user_ignored_processes_folder(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+) -> Result<(), String> {
+    main_window_only(&window)?;
     let folder = ignored_processes::user_file_dir(&app)?;
     open_folder(&folder)
 }
 
 #[tauri::command]
-fn open_external_url(url: String) -> Result<(), String> {
+fn open_external_url(window: tauri::Window, url: String) -> Result<(), String> {
+    main_window_only(&window)?;
     let trimmed = url.trim();
     let url = match trimmed {
         WEBSITE_URL | "https://playcounter.app" => WEBSITE_URL,
@@ -507,17 +733,49 @@ fn is_safe_url_under(url: &str, prefix: &str) -> bool {
         && !url.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
+/// Mirrors the frontend Xbox sign-in URL validation (`providers/xbox.ts`):
+/// only the Microsoft consumer OAuth2 authorize endpoint, with no userinfo,
+/// explicit port, fragment, whitespace, or control characters.
+fn is_allowed_microsoft_signin_url(url: &str) -> bool {
+    const PREFIX: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
+
+    let Some(rest) = url.strip_prefix(PREFIX) else {
+        return false;
+    };
+    if !(rest.is_empty() || rest.starts_with('?')) {
+        return false;
+    }
+    if url.len() > 2048
+        || url.contains('#')
+        || url.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    let Ok(parsed) = tauri::Url::parse(url) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host_str() == Some("login.microsoftonline.com")
+        && parsed.port().is_none()
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.path() == "/consumers/oauth2/v2.0/authorize"
+        && parsed.fragment().is_none()
+}
+
 #[tauri::command]
-fn open_microsoft_signin_url(url: String) -> Result<(), String> {
+fn open_microsoft_signin_url(window: tauri::Window, url: String) -> Result<(), String> {
+    main_window_only(&window)?;
     let url = url.trim();
-    if !url.starts_with("https://login.microsoftonline.com/") {
+    if !is_allowed_microsoft_signin_url(url) {
         return Err("Unsupported Microsoft sign-in URL.".to_string());
     }
 
     open_url(url)
 }
 #[tauri::command]
-fn open_xbox_app() -> Result<(), String> {
+fn open_xbox_app(window: tauri::Window) -> Result<(), String> {
+    main_window_only(&window)?;
     #[cfg(target_os = "windows")]
     {
         return open_url("xbox://");
@@ -529,15 +787,68 @@ fn open_xbox_app() -> Result<(), String> {
     }
 }
 
-#[tauri::command]
-async fn get_exe_icon(exe_path: String) -> Result<String, String> {
-    if !Path::new(&exe_path).is_file() {
+/// Accepts only a local drive-letter Windows `.exe` path, rejecting UNC shares,
+/// device prefixes, alternate data streams, control characters, and `..`
+/// segments before any filesystem call can trigger outbound SMB/NTLMv2 traffic.
+fn validate_local_exe_path(raw: &str) -> Result<PathBuf, String> {
+    let path = raw.trim();
+    if path.is_empty()
+        || path.chars().any(|c| c.is_control())
+        || !launch::is_local_drive_windows_path(path)
+        || path[2..].contains(':')
+        || path.ends_with(['\\', '/'])
+        || path.split(['\\', '/']).any(|part| part == "..")
+    {
+        return Err("Executable path must be a local .exe file.".to_string());
+    }
+    let file_name = path
+        .split(['\\', '/'])
+        .rfind(|part| !part.is_empty())
+        .unwrap_or_default();
+    if file_name.len() <= 4 || !file_name.to_ascii_lowercase().ends_with(".exe") {
+        return Err("Executable path must be a local .exe file.".to_string());
+    }
+    Ok(PathBuf::from(path))
+}
+
+fn verify_local_exe_file(path: &Path) -> Result<String, String> {
+    if !path.is_file() {
         return Err("Executable not found.".to_string());
     }
+    // Re-check canonical target so symlinks, junctions, or mapped network
+    // drives cannot redirect reads onto a UNC share or non-.exe file.
+    if let Ok(canonical) = fs::canonicalize(path) {
+        let canonical_str = canonical.to_string_lossy();
+        let stripped = canonical_str
+            .strip_prefix(r"\\?\")
+            .unwrap_or(canonical_str.as_ref());
+        let is_unc = stripped
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(r"UNC\"))
+            || stripped.starts_with(r"\\");
+        if is_unc {
+            return Err("Executable path must be a local .exe file.".to_string());
+        }
+        let canonical_name = canonical
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        if canonical_name.len() <= 4 || !canonical_name.to_ascii_lowercase().ends_with(".exe") {
+            return Err("Executable path must be a local .exe file.".to_string());
+        }
+    }
+    path_to_string(path.to_path_buf())
+}
+
+#[tauri::command]
+async fn get_exe_icon(window: tauri::Window, exe_path: String) -> Result<String, String> {
+    main_window_only(&window)?;
+    let validated = validate_local_exe_path(&exe_path)?;
     // Icon extraction goes through OS APIs (GDI on Windows); run it off the
     // async runtime so a slow disk cannot stall other commands.
     tauri::async_runtime::spawn_blocking(move || {
-        let png = systemicons::get_icon(&exe_path, 32)
+        let verified = verify_local_exe_file(&validated)?;
+        let png = systemicons::get_icon(&verified, 32)
             .map_err(|error| format!("Icon extraction failed: {error:?}"))?;
         use base64::Engine as _;
         Ok(base64::engine::general_purpose::STANDARD.encode(png))
@@ -548,13 +859,18 @@ async fn get_exe_icon(exe_path: String) -> Result<String, String> {
 
 /// Product name and publisher of an executable, for Discovered.
 #[tauri::command]
-async fn get_exe_details(exe_path: String) -> Result<exe_details::ExeDetails, String> {
-    if !Path::new(&exe_path).is_file() {
-        return Err("Executable not found.".to_string());
-    }
-    tauri::async_runtime::spawn_blocking(move || exe_details::read(&exe_path))
-        .await
-        .map_err(|error| error.to_string())
+async fn get_exe_details(
+    window: tauri::Window,
+    exe_path: String,
+) -> Result<exe_details::ExeDetails, String> {
+    main_window_only(&window)?;
+    let validated = validate_local_exe_path(&exe_path)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let verified = verify_local_exe_file(&validated)?;
+        Ok(exe_details::read(&verified))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// The tray status line, already worded by the main window in its language.
@@ -741,12 +1057,13 @@ pub fn run() {
             date_format::system_date_pattern,
             ignored_processes,
             set_user_ignored_process,
+            set_user_ignored_processes,
             save_custom_cover,
             save_picked_cover,
             save_picked_banner,
-            read_text_file,
-            write_text_file,
-            write_binary_file,
+            pick_and_read_json_file,
+            pick_and_write_json_file,
+            pick_and_write_png_file,
             visit::visit_status,
             visit::visit_park,
             visit::visit_parked_state,
@@ -774,6 +1091,7 @@ pub fn run() {
             get_exe_details,
             launch::launch_executable,
             close_game::close_game_processes,
+            focus_game::focus_game_processes,
             launch::reveal_executable,
             launch::verify_launch_paths,
             moved_drives::find_moved_paths,
@@ -1135,8 +1453,13 @@ fn open_url(url: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod picked_file_tests {
-    use super::{json_to_save, may_use_picked_files, png_to_save};
-    use std::path::Path;
+    use super::{
+        ensure_file_ending, is_main_window_label, json_to_open, json_to_save, png_to_save,
+        read_picked_json_file, sanitize_default_file_name, write_picked_json_file,
+        write_picked_png_file,
+    };
+    use std::fs;
+    use std::path::{Path, PathBuf};
 
     const PNG: [u8; 12] = [
         0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D,
@@ -1148,7 +1471,7 @@ mod picked_file_tests {
 
     #[test]
     fn only_the_main_window_reads_and_writes_picked_files() {
-        assert!(may_use_picked_files(
+        assert!(is_main_window_label(
             crate::notification_overlay::MAIN_LABEL
         ));
         for label in [
@@ -1157,7 +1480,7 @@ mod picked_file_tests {
             format!("{}0", crate::live_timer::LABEL_PREFIX),
             String::new(),
         ] {
-            assert!(!may_use_picked_files(&label), "{label}");
+            assert!(!is_main_window_label(&label), "{label}");
         }
     }
 
@@ -1230,6 +1553,148 @@ mod picked_file_tests {
         ] {
             let path = format!(r"{STARTUP}\{name}");
             assert!(json_to_save(Path::new(&path)).is_err(), "{path}");
+            assert!(json_to_open(Path::new(&path)).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn reads_only_json_files_and_appends_endings_on_save() {
+        let dir = std::env::temp_dir().join(format!("playcounter-picked-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+
+        let secret = dir.join("secret.txt");
+        fs::write(&secret, "not a backup").unwrap();
+        assert!(read_picked_json_file(&secret).is_err());
+
+        let written_json = write_picked_json_file(dir.join("backup"), r#"{"ok":true}"#).unwrap();
+        assert_eq!(PathBuf::from(&written_json), dir.join("backup.json"));
+        assert_eq!(
+            read_picked_json_file(Path::new(&written_json)).unwrap(),
+            r#"{"ok":true}"#
+        );
+
+        let written_png = write_picked_png_file(dir.join("card"), &PNG).unwrap();
+        assert_eq!(PathBuf::from(&written_png), dir.join("card.png"));
+        assert_eq!(fs::read(&written_png).unwrap(), PNG);
+
+        assert_eq!(
+            ensure_file_ending(PathBuf::from("a.JSON"), "json"),
+            PathBuf::from("a.JSON")
+        );
+        assert_eq!(
+            ensure_file_ending(PathBuf::from("a.txt"), "json"),
+            PathBuf::from("a.txt.json")
+        );
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn sanitizes_default_save_file_names() {
+        assert_eq!(
+            sanitize_default_file_name(r"..\..\Windows\evil.exe", "backup", "json"),
+            "evil.exe.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("../../../etc/passwd", "backup", "json"),
+            "passwd.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("run.cmd:card.png", "PlayCounter", "png"),
+            "run.cmdcard.png"
+        );
+        assert_eq!(
+            sanitize_default_file_name("..", "backup", "json"),
+            "backup.json"
+        );
+        assert_eq!(
+            sanitize_default_file_name("playcounter-backup-2026-12-09.json", "backup", "json"),
+            "playcounter-backup-2026-12-09.json"
+        );
+    }
+}
+
+#[cfg(test)]
+mod csp_policy_tests {
+    fn assert_strict_csp(csp: &str, label: &str) {
+        let directives: std::collections::HashMap<&str, &str> = csp
+            .split(';')
+            .filter_map(|part| {
+                let trimmed = part.trim();
+                if trimmed.is_empty() {
+                    return None;
+                }
+                let mut split = trimmed.splitn(2, char::is_whitespace);
+                let name = split.next()?.trim();
+                let value = split.next().unwrap_or("").trim();
+                Some((name, value))
+            })
+            .collect();
+
+        assert_eq!(directives.get("default-src"), Some(&"'self'"), "{label}");
+        assert_eq!(directives.get("script-src"), Some(&"'self'"), "{label}");
+        assert_eq!(directives.get("object-src"), Some(&"'none'"), "{label}");
+        assert_eq!(directives.get("base-uri"), Some(&"'none'"), "{label}");
+        assert_eq!(directives.get("frame-ancestors"), Some(&"'none'"), "{label}");
+        let script_src = directives["script-src"];
+        assert!(!script_src.contains("unsafe-inline"), "{label}");
+        assert!(!script_src.contains("unsafe-eval"), "{label}");
+        let connect_src = directives.get("connect-src").copied().unwrap_or("");
+        assert!(connect_src.contains("ipc:"), "{label}");
+        assert!(connect_src.contains("http://ipc.localhost"), "{label}");
+        assert!(!connect_src.contains("localhost:3003"), "{label}");
+        assert!(!connect_src.contains("127.0.0.1"), "{label}");
+    }
+
+    #[test]
+    fn production_and_test_configs_enable_strict_csp() {
+        let prod: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let prod_csp = prod["app"]["security"]["csp"]
+            .as_str()
+            .expect("tauri.conf.json must set a non-null CSP string");
+        assert_strict_csp(prod_csp, "tauri.conf.json");
+        assert!(prod_csp.contains("https://api.playcounter.app"));
+        assert!(!prod_csp.contains("azurewebsites.net"));
+
+        let dev_csp = prod["app"]["security"]["devCsp"]
+            .as_str()
+            .expect("tauri.conf.json must set devCsp for local dev");
+        assert!(dev_csp.contains("http://localhost:3003"));
+
+        let test: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.test.conf.json")).unwrap();
+        let test_csp = test["app"]["security"]["csp"]
+            .as_str()
+            .expect("tauri.test.conf.json must set a non-null CSP string");
+        assert_strict_csp(test_csp, "tauri.test.conf.json");
+        assert!(test_csp.contains("https://app-playcounter-api-001.azurewebsites.net"));
+    }
+
+    #[test]
+    fn desktop_html_entrypoints_have_no_inline_scripts_or_styles() {
+        for (name, html) in [
+            ("index.html", include_str!("../../index.html")),
+            ("overlay.html", include_str!("../../overlay.html")),
+            ("quick-note.html", include_str!("../../quick-note.html")),
+            ("live-timer.html", include_str!("../../live-timer.html")),
+        ] {
+            let lower = html.to_ascii_lowercase();
+            assert!(
+                !lower.contains("<style"),
+                "{name} must not contain inline <style> tags (hashes disable style-src unsafe-inline)"
+            );
+            let mut rest = lower.as_str();
+            while let Some(idx) = rest.find("<script") {
+                let after = &rest[idx..];
+                let tag_end = after.find('>').expect("unclosed <script tag");
+                let tag = &after[..=tag_end];
+                assert!(
+                    tag.contains("src="),
+                    "{name} contains an inline <script> without src=: {tag}"
+                );
+                rest = &after[tag_end + 1..];
+            }
         }
     }
 }
@@ -1308,8 +1773,54 @@ mod banner_tests {
 mod tests {
     use super::{
         is_allowed_commons_file_url, is_allowed_hltb_url, is_allowed_igdb_url,
-        is_allowed_youtube_video_url,
+        is_allowed_microsoft_signin_url, is_allowed_youtube_video_url, validate_local_exe_path,
     };
+
+    #[test]
+    fn accepts_local_drive_exe_paths_for_icon_and_details() {
+        for path in [
+            r"C:\Apps\Discord.exe",
+            r"D:/Games/Hollow Knight/hollow_knight.EXE",
+            r"c:\Program Files (x86)\Steam\steam.exe",
+            r"  C:\Tools\app.exe  ",
+        ] {
+            assert!(
+                validate_local_exe_path(path).is_ok(),
+                "should accept local exe path {path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_unc_traversal_and_non_exe_paths_for_icon_and_details() {
+        for path in [
+            r"\\attacker\share\x.exe",
+            r"//attacker/share/x.exe",
+            r"\\?\UNC\attacker\share\x.exe",
+            r"\\?\C:\Apps\x.exe",
+            r"\\.\pipe\x.exe",
+            r"C:\Apps\..\Windows\notepad.exe",
+            r"C:/Apps/../Windows/notepad.exe",
+            r"x.exe",
+            r".\x.exe",
+            r"C:x.exe",
+            r"C:\Apps\notes.txt:x.exe",
+            r"C:\Apps\.exe",
+            r"C:\Apps\x.exe\",
+            r"C:\Apps\x.exe/",
+            r"C:\Apps\x.exe.",
+            r"C:\Apps\readme.txt",
+            "C:\\Apps\\x.exe\0.txt",
+            "C:\\Apps\\x\n.exe",
+            "",
+            "   ",
+        ] {
+            assert!(
+                validate_local_exe_path(path).is_err(),
+                "should reject exe path {path:?}"
+            );
+        }
+    }
 
     #[test]
     fn accepts_a_commons_file_page_and_a_youtube_video() {
@@ -1404,5 +1915,243 @@ b",
     fn rejects_an_absurdly_long_url() {
         let long = format!("https://www.igdb.com/search?q={}", "a".repeat(4096));
         assert!(!is_allowed_igdb_url(&long));
+    }
+
+    #[test]
+    fn accepts_microsoft_consumer_oauth_authorize_urls() {
+        assert!(is_allowed_microsoft_signin_url(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
+        ));
+        assert!(is_allowed_microsoft_signin_url(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=abc&response_type=code&state=123"
+        ));
+    }
+
+    #[test]
+    fn rejects_unsafe_or_non_authorize_microsoft_signin_urls() {
+        let too_long = format!(
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state={}",
+            "a".repeat(2048)
+        );
+        for url in [
+            "https://login.microsoftonline.com/",
+            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize/extra",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/x/../authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize#frag",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=1#frag",
+            "http://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com:443/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com.evil.test/consumers/oauth2/v2.0/authorize",
+            "https://user@login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://user:pass@login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a b",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\nb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\rb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\tb",
+            "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?state=a\0b",
+            "",
+            &too_long,
+        ] {
+            assert!(
+                !is_allowed_microsoft_signin_url(url),
+                "should reject Microsoft sign-in URL {url:?}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod command_acl_tests {
+    use serde::Deserialize;
+    use std::collections::BTreeSet;
+    use tauri::ipc::Origin;
+
+    const LIVE_TIMER_COMMANDS: &[&str] = &[
+        "live_timer_ready",
+        "live_timer_fit",
+        "live_timer_toggle_pause",
+    ];
+    const NOTIFICATION_OVERLAY_COMMANDS: &[&str] = &[
+        "notification_overlay_ready",
+        "notification_overlay_finished",
+        "notification_overlay_activate",
+    ];
+    const QUICK_NOTE_COMMANDS: &[&str] = &[
+        "quick_note_ready",
+        "quick_note_close",
+        "quick_add_search",
+        "quick_add_pick",
+        "quick_add_fit",
+        "counter_box_action",
+        "screenshot_box_action",
+    ];
+
+    fn registered_handler_commands() -> BTreeSet<String> {
+        let source = include_str!("lib.rs");
+        let start = source
+            .find("tauri::generate_handler![")
+            .expect("generate_handler! must exist in lib.rs")
+            + "tauri::generate_handler![".len();
+        let rest = &source[start..];
+        let end = rest.find("])").expect("generate_handler! must end with ])");
+        let mut commands = BTreeSet::new();
+        for raw in rest[..end].split(',') {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let name = trimmed.rsplit("::").next().unwrap().trim();
+            assert!(
+                commands.insert(name.to_string()),
+                "duplicate command in generate_handler!: {name}"
+            );
+        }
+        assert!(
+            !commands.is_empty(),
+            "failed to parse commands from generate_handler!"
+        );
+        commands
+    }
+
+    #[derive(Deserialize)]
+    struct AppCommandsToml {
+        permission: Vec<PermissionEntry>,
+    }
+
+    #[derive(Deserialize)]
+    struct PermissionEntry {
+        identifier: String,
+        commands: PermissionCommands,
+    }
+
+    #[derive(Deserialize)]
+    struct PermissionCommands {
+        allow: Vec<String>,
+    }
+
+    #[test]
+    fn every_registered_command_is_mapped_and_isolated_by_window_acl() {
+        let registered = registered_handler_commands();
+        let live_timer: BTreeSet<&str> = LIVE_TIMER_COMMANDS.iter().copied().collect();
+        let overlay: BTreeSet<&str> = NOTIFICATION_OVERLAY_COMMANDS.iter().copied().collect();
+        let quick_note: BTreeSet<&str> = QUICK_NOTE_COMMANDS.iter().copied().collect();
+
+        // Check permissions/app-commands.toml has exact parity with generate_handler!.
+        let parsed: AppCommandsToml =
+            toml::from_str(include_str!("../permissions/app-commands.toml"))
+                .expect("permissions/app-commands.toml must be valid TOML");
+        let mut manifest_commands = BTreeSet::new();
+        for entry in &parsed.permission {
+            for cmd in &entry.commands.allow {
+                assert!(
+                    manifest_commands.insert(cmd.clone()),
+                    "command `{cmd}` listed more than once in permissions/app-commands.toml (permission `{}`)",
+                    entry.identifier
+                );
+            }
+        }
+        let missing_from_manifest: Vec<_> = registered.difference(&manifest_commands).collect();
+        let stale_in_manifest: Vec<_> = manifest_commands.difference(&registered).collect();
+        assert!(
+            missing_from_manifest.is_empty(),
+            "commands registered in generate_handler! but missing from permissions/app-commands.toml: {missing_from_manifest:?}"
+        );
+        assert!(
+            stale_in_manifest.is_empty(),
+            "commands in permissions/app-commands.toml not registered in generate_handler!: {stale_in_manifest:?}"
+        );
+
+        // Verify the compiled Tauri RuntimeAuthority enforces exact per-window isolation.
+        let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let authority = context.runtime_authority_mut();
+        let local = Origin::Local;
+        let remote = Origin::Remote {
+            url: tauri::Url::parse("https://evil.test/").unwrap(),
+        };
+
+        let live_timer_window = format!("{}0", crate::live_timer::LABEL_PREFIX);
+        let overlay_window = format!("{}0", crate::notification_overlay::OVERLAY_LABEL_PREFIX);
+        let quick_note_window = crate::quick_note::LABEL;
+        let main_window = crate::notification_overlay::MAIN_LABEL;
+
+        for cmd in &registered {
+            let cmd = cmd.as_str();
+            let in_live_timer = live_timer.contains(cmd);
+            let in_overlay = overlay.contains(cmd);
+            let in_quick_note = quick_note.contains(cmd);
+            let in_main = !in_live_timer && !in_overlay && !in_quick_note;
+
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, main_window, main_window, &local)
+                    .is_some(),
+                in_main,
+                "unexpected main window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, &live_timer_window, &live_timer_window, &local)
+                    .is_some(),
+                in_live_timer,
+                "unexpected live-timer window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, &overlay_window, &overlay_window, &local)
+                    .is_some(),
+                in_overlay,
+                "unexpected notification-overlay window ACL decision for `{cmd}`"
+            );
+            assert_eq!(
+                authority
+                    .resolve_access(cmd, quick_note_window, quick_note_window, &local)
+                    .is_some(),
+                in_quick_note,
+                "unexpected quick-note window ACL decision for `{cmd}`"
+            );
+
+            // External sign-in and unknown windows may never invoke any app command.
+            for untrusted in [
+                "battlenet-sign-in-0",
+                "epic-sign-in-0",
+                "gog-sign-in-0",
+                "playstation-sign-in-0",
+                "nintendo-sign-in-0",
+                "unknown-window",
+                "",
+            ] {
+                assert!(
+                    authority
+                        .resolve_access(cmd, untrusted, untrusted, &local)
+                        .is_none(),
+                    "untrusted window `{untrusted}` must not be allowed `{cmd}`"
+                );
+            }
+
+            // Remote origins must never invoke any app command, even on the main window.
+            assert!(
+                authority
+                    .resolve_access(cmd, main_window, main_window, &remote)
+                    .is_none(),
+                "remote origin must not be allowed `{cmd}`"
+            );
+        }
+
+        // Deny-by-default check: an unlisted command is rejected everywhere.
+        for window in [
+            main_window,
+            live_timer_window.as_str(),
+            overlay_window.as_str(),
+            quick_note_window,
+        ] {
+            assert!(
+                authority
+                    .resolve_access("unlisted_command_must_be_denied", window, window, &local)
+                    .is_none(),
+                "unlisted command must be denied on `{window}`"
+            );
+        }
     }
 }

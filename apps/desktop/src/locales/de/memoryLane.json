@@ -71,5 +71,16 @@
   "{{count, number}} added to My Games_one": "{{count, number}} zu „Meine Spiele“ hinzugefügt",
   "{{count, number}} added to My Games_other": "{{count, number}} zu „Meine Spiele“ hinzugefügt",
   "{{count, number}} seen_one": "{{count, number}} gesehen",
-  "{{count, number}} seen_other": "{{count, number}} gesehen"
+  "{{count, number}} seen_other": "{{count, number}} gesehen",
+  "Main story": "Hauptstory",
+  "Main + extras": "Hauptstory + Extras",
+  "Completionist": "Komplettist",
+  "Typical finish times from IGDB": "Typische Durchspielzeiten von IGDB",
+  "Total: {{time}}": "Gesamt: {{time}}",
+  "From {{players}} players on IGDB_one": "Von {{players}} Person auf IGDB",
+  "From {{players}} players on IGDB_other": "Von {{players}} Personen auf IGDB",
+  "Loading finish times": "Durchspielzeiten werden geladen",
+  "Clear hours for {{game}}": "Stunden für {{game}} löschen",
+  "or": "oder",
+  "h": "h"
 }

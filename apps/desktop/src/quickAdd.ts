@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getT } from "./i18n";
+import { igdbTerm } from "./igdbTerms";
 import { searchLibraryGames } from "./library/gameLookup";
 import { addGameWithoutFile } from "./library/manualAdd";
 import { inMyGames, myGamesKeys } from "./library/myGamesKeys";
@@ -40,6 +41,7 @@ export type QuickAddGame = {
   name: string;
   coverUrl: string | null;
   releaseYear: number | null;
+  platforms?: string[];
   /** Already in My Games: the box says so instead of adding it. */
   inLibrary: boolean;
 };
@@ -88,6 +90,8 @@ export type QuickAddLabel =
   | "search, then add"
   | "pick"
   | "close"
+  | "Mobile"
+  | "Web"
   | (typeof GAME_STATUSES)[GameStatus];
 
 /** What the box gets. It has no i18n of its own: its texts come along, keyed
@@ -138,6 +142,8 @@ function quickAddLabels(): Record<QuickAddLabel, string> {
     "search, then add": t("search, then add"),
     pick: t("pick"),
     close: t("close"),
+    Mobile: igdbTerm("Mobile"),
+    Web: igdbTerm("Web"),
     ...Object.fromEntries(
       (Object.keys(GAME_STATUSES) as GameStatus[]).map((status) => [
         GAME_STATUSES[status],
@@ -246,6 +252,7 @@ export async function searchQuickAdd(query: string) {
         name: game.name,
         coverUrl: game.coverUrl || null,
         releaseYear: game.releaseYear ?? null,
+        ...(game.platforms?.length ? { platforms: game.platforms } : {}),
         inLibrary: inMyGames(keys, game),
       })),
     });

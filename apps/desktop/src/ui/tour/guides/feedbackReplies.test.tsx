@@ -92,7 +92,7 @@ describe("the sample reply", () => {
   });
 
   it("names the menu item in the app's language, whatever a translation says", async () => {
-    applyLanguage("de");
+    await applyLanguage("de");
     await start();
     await goTo("bell");
     const reply = container.querySelector(

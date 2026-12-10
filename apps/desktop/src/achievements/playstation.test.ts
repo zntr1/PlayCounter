@@ -92,7 +92,7 @@ describe("a game's trophies", () => {
         { titleIds: ["PPSA04609_00", "CUSA18638_00"], language: "en-US" },
       ],
     ]);
-    applyLanguage("de");
+    await applyLanguage("de");
     await readPlayStationTrophies("10000333");
     expect(reads()[1][1]).toEqual({
       titleIds: ["PPSA04609_00", "CUSA18638_00"],

@@ -3,6 +3,7 @@ fn main() {
     // Track the source directory so Cargo refreshes them even when no Rust or
     // Tauri configuration files changed (especially during `tauri dev`).
     println!("cargo:rerun-if-changed=icons");
+    println!("cargo:rerun-if-changed=permissions/app-commands.toml");
     tauri_build::build();
     // Native integration tests need Common Controls v6 for TaskDialogIndirect.
     // The app already embeds its own manifest through tauri_build; applying

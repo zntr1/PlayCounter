@@ -537,10 +537,14 @@
   "{{source}} is already imported, but PlayCounter does not know this game's file name yet. Install the game and run it once so PlayCounter can find it.": "{{source}} is already imported, but PlayCounter does not know this game's file name yet. Install the game and run it once so PlayCounter can find it.",
   "Default playthrough": "Default playthrough",
   "In progress": "In progress",
+  "Endless": "Endless",
   "On hold": "On hold",
   "Finished": "Finished",
+  "100% completed": "100% completed",
+  "DLC / Updates left": "DLC / Updates left",
   "Want to play": "Want to play",
   "Want to replay": "Want to replay",
+  "Dropped": "Dropped",
   "Not planned": "Not planned",
   "Shelf banner": "Shelf banner",
   "Library banner": "Library banner",
@@ -771,5 +775,7 @@
   "Save": "Save",
   "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.": "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.",
   "Show in console mode": "Show in console mode",
-  "As a tab in the top bar. Its games stay on the other tabs.": "As a tab in the top bar. Its games stay on the other tabs."
+  "As a tab in the top bar. Its games stay on the other tabs.": "As a tab in the top bar. Its games stay on the other tabs.",
+  "Return to game": "Return to game",
+  "Return to {{name}}": "Return to {{name}}"
 }

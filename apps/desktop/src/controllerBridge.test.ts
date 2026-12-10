@@ -7,10 +7,14 @@ import {
   initializeControllerBridge,
 } from "./controllerBridge";
 import { getControllerKind, setControllerKind } from "./controllerKind";
+import { returnToRunningGame } from "./returnToGame";
 import { useAppStore } from "./store";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+vi.mock("./returnToGame", () => ({
+  returnToRunningGame: vi.fn().mockResolvedValue("focused"),
+}));
 
 const invokeMock = vi.mocked(invoke);
 const listenMock = vi.mocked(listen);
@@ -204,5 +208,61 @@ describe("controller bridge", () => {
     expect(getControllerKind()).toBe("ps4");
     controllerHandler?.({ payload: { action: "scroll", at: 3, scroll: 0 } });
     expect(getControllerKind()).toBe("xbox");
+  });
+
+  it("jumps back to the running PC game when reveal fires while already in front", async () => {
+    vi.mocked(returnToRunningGame).mockClear();
+    useAppStore.setState((state) => ({
+      activeView: "history",
+      activeSessions: [
+        {
+          id: 42,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-09T10:00:00Z",
+          checkpointedAt: "2026-12-09T10:00:00Z",
+        },
+      ] as never,
+      settings: {
+        ...state.settings,
+        gameLaunchingEnabled: true,
+        controllerNavigationEnabled: true,
+      },
+    }));
+    initializeControllerBridge();
+    armControllerBridge();
+    await flush();
+
+    controllerHandler?.({
+      payload: { action: "reveal", at: 1, alreadyInFront: true },
+    });
+    expect(returnToRunningGame).toHaveBeenCalledWith(42, "Elden Ring");
+    expect(useAppStore.getState().activeView).toBe("history");
+
+    // With no PC game running (e.g. only a manual timer), reveal still opens My Games.
+    vi.mocked(returnToRunningGame).mockClear();
+    useAppStore.setState({
+      activeSessions: [
+        {
+          id: 43,
+          gameId: 1,
+          source: "igdb",
+          gameName: "Elden Ring",
+          exeName: "eldenring.exe",
+          coverUrl: "",
+          startedAt: "2026-12-09T10:00:00Z",
+          checkpointedAt: "2026-12-09T10:00:00Z",
+          timer: true,
+        },
+      ] as never,
+    });
+    controllerHandler?.({
+      payload: { action: "reveal", at: 2, alreadyInFront: true },
+    });
+    expect(returnToRunningGame).not.toHaveBeenCalled();
+    expect(useAppStore.getState().activeView).toBe("games");
   });
 });

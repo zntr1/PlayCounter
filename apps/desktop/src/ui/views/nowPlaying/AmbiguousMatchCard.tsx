@@ -11,6 +11,7 @@ import {
   Search,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { formatLocalizedSearchPlatforms } from "../../../igdbTerms";
 import { useAppStore, type Toast } from "../../../store";
 import {
   dismissAmbiguousMatch,
@@ -29,7 +30,7 @@ import { sentForReviewDetail } from "../../sharedFileReview";
 import { Panel, SourceBadge } from "../../components";
 import { GameCover } from "../../GameCover";
 import { Button, Input } from "../../primitives";
-import { CommunitySuggestionForm } from "../DiscoveredView";
+import { CommunitySuggestionForm } from "../CommunitySuggestionForm";
 import { formatClock } from "../ActiveGameHero";
 import { sortMatchCandidates } from "../matchCheckModel";
 import { ambiguousMatchCopy, formatAgo } from "./ambiguousMatchCopy";
@@ -537,6 +538,9 @@ export function CandidateTile({
 }) {
   const addToast = useAppStore((state) => state.addToast);
   const isSoftware = game.kind === "tool";
+  const platforms = isSoftware
+    ? null
+    : formatLocalizedSearchPlatforms(game.platforms, 2);
 
   return (
     <button
@@ -612,6 +616,14 @@ export function CandidateTile({
         >
           {game.name}
         </span>
+        {platforms ? (
+          <span
+            className="truncate text-xs text-text-muted"
+            title={platforms.tooltip}
+          >
+            {platforms.summary}
+          </span>
+        ) : null}
         <span className="mt-auto text-xs text-text-faint">
           {game.releaseYear ?? ""}
         </span>

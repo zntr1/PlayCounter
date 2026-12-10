@@ -48,7 +48,8 @@ export function findTourTarget(
   ]) {
     const element = findTourElement(selector);
     if (element) {
-      const menu = element.closest('[role="menu"]');
+      // Any ContextMenu panel, a menu or a settings popover (role="dialog").
+      const menu = element.closest('[role="menu"], [data-context-menu-tree]');
       const newerMenu =
         dialog &&
         menu &&

@@ -5,8 +5,11 @@ import {
   openConsoleMode,
 } from "./consoleMode/consoleModeState";
 import { currentPlatform } from "./platform";
+import { returnToRunningGame } from "./returnToGame";
 import { useAppStore } from "./store";
 import {
+  firstVisibleControllerIndex,
+  isControllerItemVisible,
   isLeftmostVisualItem,
   nextControllerIndex,
   type ControllerAction,
@@ -20,6 +23,8 @@ type ControllerEvent = {
   kind?: ControllerKind;
   /** With "scroll": the right stick's tilt, -1 (up) to 1 (down), 0 let go. */
   scroll?: number;
+  /** With "reveal": true when PlayCounter was already visible and focused. */
+  alreadyInFront?: boolean;
 };
 
 export const CONTROLLER_MODE_EVENT = "playcounter:controller-mode";
@@ -160,13 +165,14 @@ function track(
 }
 
 // The keyboard and the controller walk only the cards and the sidebar: its
-// views and the library's source tabs under My Games. The controls above the
-// cards keep their own keyboard behavior. Inside a dialog every item is
-// reachable, and so are the buttons of its footer (Modal's answers, like
-// Cancel and Reset), since that is the only way to answer it. The controller
-// also walks every control of a [data-controller-controls] region
-// (Settings); the keyboard leaves those to Tab and their own keys.
-const SIDEBAR_ROLES = new Set(["navigation", "library-tab"]);
+// views, the library's source tabs under My Games, and My Games's fold toggle.
+// The controls above the cards keep their own keyboard behavior. Inside a
+// dialog every item is reachable, and so are the buttons of its footer
+// (Modal's answers, like Cancel and Reset), since that is the only way to
+// answer it. The controller also walks every control of a
+// [data-controller-controls] region (Settings); the keyboard leaves those to
+// Tab and their own keys.
+const SIDEBAR_ROLES = new Set(["navigation", "library-tab", "sidebar-toggle"]);
 const NAVIGABLE_ROLES = new Set(["game-card", ...SIDEBAR_ROLES]);
 // My History's sessions (A filters by the game, B drops the filter) and its
 // range chips: the pad walks them. The keyboard keeps the rows' own arrow
@@ -189,6 +195,29 @@ const DIALOG_ITEM_SELECTOR = [
 
 function isSidebarItem(item: Element) {
   return SIDEBAR_ROLES.has(item.getAttribute("data-controller-item") ?? "");
+}
+
+function isSidebarToggle(item: Element) {
+  return item.getAttribute("data-controller-item") === "sidebar-toggle";
+}
+
+function sidebarToggleFor(item: HTMLElement, sidebarItems: HTMLElement[]) {
+  if (item.getAttribute("data-controller-item") !== "navigation")
+    return undefined;
+  return sidebarItems.find(
+    (candidate) =>
+      isSidebarToggle(candidate) &&
+      candidate.parentElement === item.parentElement,
+  );
+}
+
+function sidebarToggleOwner(toggle: HTMLElement, sidebarItems: HTMLElement[]) {
+  if (!isSidebarToggle(toggle)) return undefined;
+  return sidebarItems.find(
+    (candidate) =>
+      candidate.getAttribute("data-controller-item") === "navigation" &&
+      candidate.parentElement === toggle.parentElement,
+  );
 }
 
 function isControl(item: Element) {
@@ -292,7 +321,11 @@ function focusItem(item: HTMLElement | undefined) {
   item.focus({ preventScroll: true });
 }
 
-function focusFirstItemWhenReady(state: ControllerBridgeState, attempt = 0) {
+function focusFirstItemWhenReady(
+  state: ControllerBridgeState,
+  attempt = 0,
+  preferRunning = false,
+) {
   if (
     bridge !== state ||
     state.disposed ||
@@ -306,18 +339,20 @@ function focusFirstItemWhenReady(state: ControllerBridgeState, attempt = 0) {
     typeof document !== "undefined" &&
     document.querySelector('[data-controller-content][aria-busy="true"]')
   ) {
-    globalThis.requestAnimationFrame?.(() => focusFirstItemWhenReady(state));
+    globalThis.requestAnimationFrame?.(() =>
+      focusFirstItemWhenReady(state, 0, preferRunning),
+    );
     return;
   }
   const items = controllerItems();
-  const first = preferredControllerItem(items);
+  const first = preferredControllerItem(items, preferRunning);
   if (first) {
     focusItem(first);
     return;
   }
   if (attempt >= 4 || !globalThis.requestAnimationFrame) return;
   globalThis.requestAnimationFrame(() =>
-    focusFirstItemWhenReady(state, attempt + 1),
+    focusFirstItemWhenReady(state, attempt + 1, preferRunning),
   );
 }
 
@@ -358,18 +393,58 @@ function focusViewContentWhenReady(
   });
 }
 
-function preferredControllerItem(items: HTMLElement[]) {
-  return (
-    items.find(
-      (item) => item.getAttribute("data-controller-item") === "game-card",
-    ) ??
-    // Settings: the menu item of the page that is open.
-    items.find(
-      (item) => isControl(item) && item.getAttribute("aria-current") === "page",
-    ) ??
-    items.find((item) => item.closest('[data-tour="content"]')) ??
-    items[0]
+function scrollContainerFor(item: HTMLElement | undefined) {
+  if (!item) return null;
+  const container = item.closest<HTMLElement>(
+    "[data-controller-scroll], [data-controller-content]",
   );
+  if (!container || container.closest("aside")) return null;
+  return container;
+}
+
+function isItemVisibleInScrollContainer(item: HTMLElement) {
+  const container = scrollContainerFor(item);
+  if (!container) return true;
+  return isControllerItemVisible(
+    item.getBoundingClientRect(),
+    container.getBoundingClientRect(),
+  );
+}
+
+function firstVisibleItem(items: HTMLElement[]) {
+  if (items.length === 0) return undefined;
+  const container = scrollContainerFor(items[0]);
+  if (!container) return items[0];
+  const index = firstVisibleControllerIndex(
+    items.map((item) => item.getBoundingClientRect()),
+    container.getBoundingClientRect(),
+  );
+  return items[index] ?? items[0];
+}
+
+function preferredControllerItem(items: HTMLElement[], preferRunning = false) {
+  if (preferRunning) {
+    const running = items.find(
+      (item) =>
+        item.getAttribute("data-controller-item") === "game-card" &&
+        item.getAttribute("data-controller-running") === "true",
+    );
+    if (running) return running;
+  }
+  const gameCards = items.filter(
+    (item) => item.getAttribute("data-controller-item") === "game-card",
+  );
+  if (gameCards.length > 0) return firstVisibleItem(gameCards);
+  // Settings: the menu item of the page that is open.
+  const openSettingsPage = items.find(
+    (item) => isControl(item) && item.getAttribute("aria-current") === "page",
+  );
+  if (openSettingsPage) return openSettingsPage;
+  const contentItems = items.filter((item) =>
+    item.closest('[data-tour="content"]'),
+  );
+  if (contentItems.length > 0) return firstVisibleItem(contentItems);
+  return items[0];
 }
 
 function activeNavigationItem() {
@@ -500,6 +575,10 @@ function rememberControlPlace(control: HTMLElement) {
 function activateItem(item: HTMLElement | undefined, keyboard: boolean) {
   if (!item) return;
   const role = item.getAttribute("data-controller-item");
+  if (role === "sidebar-toggle") {
+    item.click();
+    return;
+  }
   if (isSidebarItem(item) || role === "view-link") {
     item.click();
     // The controller stays on the sidebar, except in My Games (and its source
@@ -849,6 +928,17 @@ function handleControllerEvent(
     return;
   setControllerKind(event.kind ?? "xbox");
   emitControllerMode(true);
+  // Holding View + RB while PlayCounter is already in front jumps straight back
+  // to the running PC game, whether in Console Mode or any normal view.
+  if (event.action === "reveal" && event.alreadyInFront) {
+    const running = useAppStore
+      .getState()
+      .activeSessions.find((session) => !session.timer && !session.console);
+    if (running) {
+      void returnToRunningGame(running.id, running.gameName);
+      return;
+    }
+  }
   if (consoleModeOpen() && !topDialog()) {
     window.dispatchEvent(
       new CustomEvent(CONSOLE_INPUT_EVENT, {
@@ -874,7 +964,9 @@ function handleControllerEvent(
 
   if (event.action === "reveal") {
     useAppStore.getState().setActiveView("games");
-    globalThis.requestAnimationFrame?.(() => focusFirstItemWhenReady(state));
+    globalThis.requestAnimationFrame?.(() =>
+      focusFirstItemWhenReady(state, 0, true),
+    );
     return;
   }
 
@@ -916,9 +1008,16 @@ function handleControllerEvent(
 
   if (event.action === "back") {
     if (!topDialog()) {
-      // On the sidebar there is nothing further back: B leaves the ring
-      // where it is.
-      if (document.activeElement?.closest?.("aside")) return;
+      // On the sidebar there is nothing further back: B steps off a row's fold
+      // toggle back to its row, and otherwise leaves the ring where it is.
+      if (document.activeElement?.closest?.("aside")) {
+        const owner =
+          document.activeElement instanceof HTMLElement
+            ? sidebarToggleOwner(document.activeElement, controllerItems())
+            : undefined;
+        if (owner) focusItem(owner);
+        return;
+      }
       // The view takes B first when it has something to undo, like My
       // History's game filter; the ring stays where it is.
       const back = new CustomEvent(CONTROLLER_BACK_EVENT, { cancelable: true });
@@ -1003,6 +1102,11 @@ function navigateItems(action: ControllerAction, keyboard = false) {
 
     if (sidebarItems.includes(selected)) {
       if (action === "right") {
+        const toggle = sidebarToggleFor(selected, sidebarItems);
+        if (toggle) {
+          focusItem(toggle);
+          return;
+        }
         const preferred = preferredControllerItem(contentItems);
         // Without cards, Right enters the view itself so the right stick (or
         // the arrow keys) scroll it instead of the sidebar.
@@ -1011,8 +1115,20 @@ function navigateItems(action: ControllerAction, keyboard = false) {
           clearControllerSelection();
           contentRoot.focus({ preventScroll: true });
         }
+      } else if (action === "left") {
+        const owner = sidebarToggleOwner(selected, sidebarItems);
+        if (owner) focusItem(owner);
       } else if (action === "up" || action === "down") {
-        moveWithinItems(sidebarItems, selected, action);
+        const rows = sidebarItems.filter((item) => !isSidebarToggle(item));
+        const origin = sidebarToggleOwner(selected, rows) ?? selected;
+        const currentRow = rows.indexOf(origin);
+        if (currentRow >= 0) {
+          const rects: ControllerItemRect[] = rows.map((item) =>
+            item.getBoundingClientRect(),
+          );
+          const nextRow = nextControllerIndex(rects, currentRow, action);
+          if (nextRow !== currentRow) focusItem(rows[nextRow]);
+        }
       }
       return;
     }
@@ -1022,6 +1138,12 @@ function navigateItems(action: ControllerAction, keyboard = false) {
         (item) => item.getAttribute("data-controller-item") === "game-card",
       );
       if (gameCards.includes(selected)) {
+        // After scrolling away (right stick or mouse wheel), land on the row
+        // currently on screen instead of jumping back up to the off-screen card.
+        if (!isItemVisibleInScrollContainer(selected)) {
+          focusItem(firstVisibleItem(gameCards));
+          return;
+        }
         const cardIndex = gameCards.indexOf(selected);
         const cardRects: ControllerItemRect[] = gameCards.map((item) =>
           item.getBoundingClientRect(),
@@ -1037,6 +1159,10 @@ function navigateItems(action: ControllerAction, keyboard = false) {
       }
       if (isControl(selected)) {
         moveAmongControls(contentItems, selected, action);
+        return;
+      }
+      if (!isItemVisibleInScrollContainer(selected)) {
+        focusItem(firstVisibleItem(contentItems));
         return;
       }
       // A list (My History's sessions): Left and Right stay on the row.

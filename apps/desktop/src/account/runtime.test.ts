@@ -62,7 +62,7 @@ import {
   STORAGE_KEY,
 } from "../persistence";
 import { applyLanguage } from "../i18n";
-import { useAppStore, useRuntimeLog } from "../store";
+import { persistableState, useAppStore, useRuntimeLog, useToolUsage } from "../store";
 import { hydrate, loadSavedDataWhileRunning } from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
@@ -190,9 +190,9 @@ describe("asking for a sign-in code", () => {
       },
     });
 
-    applyLanguage("de");
+    await applyLanguage("de");
     await requestSignInCode("phil@example.com");
-    applyLanguage("pt-BR");
+    await applyLanguage("pt-BR");
     await requestSignInCode("phil@example.com");
     expect(asked).toEqual([
       ["phil@example.com", "de"],
@@ -217,8 +217,9 @@ function thisPc(installUuid: string, sessions: Session[]) {
   restorePersistedText(null);
   useAppStore.setState(useAppStore.getInitialState(), true);
   useRuntimeLog.setState({ entries: [] });
+  useToolUsage.setState({ toolUsage: {} });
   useAppStore.setState({ installUuid, recentSessions: sessions });
-  persistAppState(useAppStore.getState());
+  persistAppState(persistableState());
 }
 
 const reload = vi.fn();
@@ -923,10 +924,10 @@ describe("the player chooses what the account holds", () => {
     );
   function pcWithNotesAndSoftware() {
     thisPc(DESKTOP, [withNotes(1, 1, "Got to Elysium")]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
   }
 
   it("is asked with a new account, and nothing that was not chosen is sent", async () => {
@@ -1635,10 +1636,10 @@ describe("the Software page's time from the other PCs", () => {
       stateStore: memorySyncState,
     });
     thisPc(DESKTOP, [session(1, 1)]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 600 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
     // The player put software time into the account.
     await signInWithCode("phil@example.com", "481526", async () => ({
       holds: { notes: true, softwareTime: true },
@@ -1668,7 +1669,7 @@ describe("the Software page's time from the other PCs", () => {
     expect(elsewhere().get("discord.exe")).toEqual([
       { days: { "2026-11-22": 600 } },
     ]);
-    expect(useAppStore.getState().toolUsage).toEqual({});
+    expect(useToolUsage.getState().toolUsage).toEqual({});
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain("discord.exe");
   });
 
@@ -1747,7 +1748,7 @@ describe("Import data on a signed-in PC adds the file", () => {
       data,
     });
     invokeMock.mockImplementation(async (command: string) => {
-      if (command === "read_text_file") return contents;
+      if (command === "pick_and_read_json_file") return contents;
       if (command === "backup_local_data") {
         sentAtBackup = pushed(server).length;
         return "C:\\backups\\before-import.json";
@@ -2026,7 +2027,7 @@ describe("Import data on a signed-in PC adds the file", () => {
     const server = await desktopSignedIn();
     fileWith(server, {});
     invokeMock.mockImplementation(async (command: string) =>
-      command === "read_text_file" ? "not json" : null,
+      command === "pick_and_read_json_file" ? "not json" : null,
     );
     await expect(addBackupToLibrary(yes)).rejects.toThrow(
       "The selected file is not valid JSON.",
@@ -2042,7 +2043,7 @@ describe("Import data on a signed-in PC adds the file", () => {
     });
     thisPc(DESKTOP, [session(1, 1)]);
     expect(await addBackupToLibrary(yes)).toBeNull();
-    expect(vi.mocked(open)).not.toHaveBeenCalled();
+    expect(invoked("pick_and_read_json_file")).toEqual([]);
   });
 });
 
@@ -2204,10 +2205,10 @@ describe("a PC with the install id of another PC of the account signs in", () =>
       stateStore: memorySyncState,
     });
     thisPc(DESKTOP, [session(1, 1)]);
-    useAppStore.setState({
+    useToolUsage.setState({
       toolUsage: { "discord.exe": { days: { "2026-11-22": 450 } } },
     });
-    persistAppState(useAppStore.getState());
+    persistAppState(persistableState());
 
     const outcome = await signInWithCode(
       "phil@example.com",
@@ -2539,7 +2540,7 @@ describe("games left out, and the card after the restart", () => {
       });
       vi.mocked(open).mockReset().mockResolvedValue("C:\\old\\backup.json");
       invokeMock.mockImplementation(async (command: string) => {
-        if (command === "read_text_file") return contents;
+        if (command === "pick_and_read_json_file") return contents;
         if (command === "backup_local_data") return "C:\\backups\\x.json";
         if (command === "account_token_load") return "token-of-DESKTOP";
         return null;
@@ -2584,21 +2585,27 @@ describe("games left out, and the card after the restart", () => {
 // (src-tauri/src/lib.rs, `json_to_save`); the save window lets a player type
 // any name.
 describe("the account's data as a file", () => {
-  it.each([
-    ["D:\\Backups\\my account", "D:\\Backups\\my account.json"],
-    ["D:\\Backups\\account.txt", "D:\\Backups\\account.txt.json"],
-    ["D:\\Backups\\ACCOUNT.JSON", "D:\\Backups\\ACCOUNT.JSON"],
-  ])("is saved under %s as %s", async (typed, written) => {
+  it("saves through the dialog-paired json writer and returns false on cancel", async () => {
     configureAccountRuntime({
       server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
       stateStore: memorySyncState,
     });
-    vi.mocked(save).mockResolvedValue(typed);
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "pick_and_write_json_file"
+        ? "D:\\Backups\\my account.json"
+        : null,
+    );
 
     await expect(downloadAccountData()).resolves.toBe(true);
 
-    expect(invoked("write_text_file").map((call) => call[1].path)).toEqual([
-      written,
-    ]);
+    const calls = invoked("pick_and_write_json_file");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatchObject({
+      defaultName: expect.stringMatching(/^playcounter-account-\d{4}-\d{2}-\d{2}\.json$/),
+      filterName: "JSON",
+    });
+
+    invokeMock.mockResolvedValue(null);
+    await expect(downloadAccountData()).resolves.toBe(false);
   });
 });

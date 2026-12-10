@@ -852,6 +852,8 @@ function PracticeLibrary({
           onClose={() => setCustomize(null)}
           anchorRef={customizeButton}
           dataTour="demo-library-menu"
+          role="dialog"
+          ariaLabel={tGames("Customize library view")}
         >
           <LibraryCustomizePanel
             id={CUSTOMIZE_PANEL_ID}

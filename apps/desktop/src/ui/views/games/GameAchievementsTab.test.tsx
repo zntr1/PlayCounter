@@ -1417,7 +1417,7 @@ describe("PlayStation", () => {
     saved([trophy(0, { name: "Elden Ring", trophyType: "platinum" })]);
     sony(() => new Promise(() => {}));
     await render(eldenRing);
-    applyLanguage("de");
+    await applyLanguage("de");
     await render(eldenRing);
     const de = getT("games");
     for (const text of [

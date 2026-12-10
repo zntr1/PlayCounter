@@ -2,9 +2,13 @@ import {
   Ban,
   Bookmark,
   Check,
+  FlagOff,
+  Infinity as InfinityIcon,
   Pause,
   Play,
+  Puzzle,
   RotateCcw,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import type { GameStatus } from "../personalLibrary";
@@ -20,8 +24,15 @@ export const STATUS_TONES: Record<
   { icon: LucideIcon; filled: boolean; text: string }
 > = {
   playing: { icon: Play, filled: true, text: "text-status-playing" },
+  endless: { icon: InfinityIcon, filled: false, text: "text-status-endless" },
   "on-hold": { icon: Pause, filled: true, text: "text-status-on-hold" },
   finished: { icon: Check, filled: false, text: "text-status-finished" },
+  completed: { icon: Trophy, filled: false, text: "text-status-completed" },
+  "more-content": {
+    icon: Puzzle,
+    filled: false,
+    text: "text-status-more-content",
+  },
   "want-to-play": {
     icon: Bookmark,
     filled: true,
@@ -32,6 +43,7 @@ export const STATUS_TONES: Record<
     filled: false,
     text: "text-status-want-to-replay",
   },
+  dropped: { icon: FlagOff, filled: false, text: "text-status-dropped" },
   "not-planned": {
     icon: Ban,
     filled: false,

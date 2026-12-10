@@ -1,6 +1,5 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import type {
   AccountCard,
   AccountHolds,
@@ -26,8 +25,7 @@ import {
   writePersistedRecord,
   type PersistedPayload,
 } from "../persistence";
-import { savePathEnding } from "../savePath";
-import { useAppStore } from "../store";
+import { persistableState, useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
 import { addLibrary, type AddOptions } from "./addLibrary";
 import { addedSummary, rememberAddedNotice } from "./addedNotice";
@@ -162,7 +160,7 @@ export function configureAccountRuntime(options: {
 }
 
 const currentSaved = () =>
-  createPersistedPayload(useAppStore.getState()) as unknown as Saved;
+  createPersistedPayload(persistableState()) as unknown as Saved;
 /** What a visit starts from: the PC's install id and settings, nothing of
  *  its owner's library (docs/visit-mode-plan.md). */
 const visitBase = (): Saved => {
@@ -1138,13 +1136,9 @@ export async function downloadAccountData() {
     if (last) after = last.version;
     if (!page.hasMore || !last) break;
   }
-  const picked = await save({
-    defaultPath: `playcounter-account-${new Date().toISOString().slice(0, 10)}.json`,
-    filters: [{ name: "JSON", extensions: ["json"] }],
-  });
-  if (!picked) return false;
-  await invoke("write_text_file", {
-    path: savePathEnding(picked, "json"),
+  const savedPath = await invoke<string | null>("pick_and_write_json_file", {
+    defaultName: `playcounter-account-${new Date().toISOString().slice(0, 10)}.json`,
+    filterName: "JSON",
     contents: JSON.stringify(
       {
         format: "playcounter-account",
@@ -1160,5 +1154,5 @@ export async function downloadAccountData() {
       2,
     ),
   });
-  return true;
+  return Boolean(savedPath);
 }

@@ -111,6 +111,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+async function renderApp() {
+  await act(() => root.render(<App />));
+  await vi.waitFor(() => expect(useLibrarySources.getState().ready).toBe(true), {
+    timeout: 5000,
+  });
+}
+
 function button(label: string) {
   return container.querySelector<HTMLButtonElement>(
     `button[aria-label="${label}"]`,
@@ -119,7 +126,7 @@ function button(label: string) {
 
 it("starts an installed Steam game through Steam after its .exe was learned", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const play = button("Play Rocket League in Steam");
   expect(play).not.toBeNull();
@@ -137,7 +144,7 @@ it("starts an installed Steam game through Steam after its .exe was learned", as
 
 it("starts an installed Epic game through Epic after its .exe was learned", async () => {
   setUpRocketLeague("epic", "Sugar");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const play = button("Play Rocket League in Epic Games");
   expect(play).not.toBeNull();
@@ -154,7 +161,7 @@ it("starts an installed Epic game through Epic after its .exe was learned", asyn
 
 it("the banner starts it through Steam too", async () => {
   setUpRocketLeague("steam", "252950");
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const play = container.querySelector<HTMLButtonElement>(
     'button[aria-label^="Play in Steam: Rocket League"]',
@@ -179,7 +186,7 @@ it("a launch file the player set still starts directly", async () => {
     path: exePath,
     owner: { gameId: 1, source: "igdb" },
   });
-  await act(() => root.render(<App />));
+  await renderApp();
 
   const play = button("Play Rocket League");
   expect(play).not.toBeNull();

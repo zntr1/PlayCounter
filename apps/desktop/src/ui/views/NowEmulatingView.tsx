@@ -4,6 +4,7 @@ import {
   createGameIdentityResolver,
   selectLibraryExeCache,
   useAppStore,
+  useProcessScan,
   type ExeCacheEntry,
 } from "../../store";
 import { Panel } from "../components";
@@ -71,7 +72,7 @@ export function NowEmulatingView() {
       ),
     [allSessions, hiddenKeys, ignored, resolveIgdbId],
   );
-  const processes = useAppStore((state) => state.processes);
+  const processes = useProcessScan((state) => state.processes);
   const allObservations = useAppStore((state) => state.emulatorObservations);
   const observations = useMemo(
     () =>

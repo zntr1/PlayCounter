@@ -32,7 +32,13 @@ vi.mock("./achievements/backgroundRefresh", () => ({
   disposePostGameAchievementRefresh: vi.fn(),
 }));
 
-import { useAppStore, type ActiveSession, type ProcessSnapshot } from "./store";
+import {
+  useAppStore,
+  useProcessScan,
+  useToolUsage,
+  type ActiveSession,
+  type ProcessSnapshot,
+} from "./store";
 import {
   emitOverlayEvent,
   showCurrentSessionOverlay,
@@ -41,6 +47,7 @@ import {
 import { schedulePostGameAchievementRefresh } from "./achievements/backgroundRefresh";
 import {
   closeRunningGame,
+  focusRunningGame,
   ignoreTrackedProcessLocally,
   initializeTracker,
   markTrackedExecutableAsSoftware,
@@ -355,7 +362,7 @@ describe("session recovery through startup and process scans", () => {
       if (reversed) processes.reverse();
       await restart("2026-09-06T12:00:00.000Z");
       await scanProcessesNow();
-      expect(useAppStore.getState().processes).toHaveLength(2);
+      expect(useProcessScan.getState().processes).toHaveLength(2);
       expect(useAppStore.getState().activeSessions).toMatchObject([
         { id: original.id },
       ]);
@@ -952,6 +959,97 @@ describe("close game", () => {
   });
 });
 
+describe("focusing a running game from PlayCounter", () => {
+  const client: ProcessSnapshot = {
+    exeName: "Client.exe",
+    exePath: "C:/Games/Client.exe",
+    pid: 456,
+    startedAtUnix: runningProcess.startedAtUnix,
+  };
+
+  function answerFocus(answer: () => Promise<string> | string) {
+    const scan = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string, args?: unknown) =>
+      command === "focus_game_processes" ? answer() : scan(command, args),
+    );
+  }
+
+  it("focuses the game's cached processes right away without waiting for another scan", async () => {
+    processes = [runningProcess, client];
+    await restart("2026-09-06T12:00:00.000Z");
+    await scanProcessesNow();
+    const scansBefore = invokeMock.mock.calls.filter(
+      ([command]) => command === "scan_processes",
+    ).length;
+    answerFocus(() => "focused");
+
+    expect(await focusRunningGame(original.id)).toBe("focused");
+    const focusCall = invokeMock.mock.calls.find(
+      ([command]) => command === "focus_game_processes",
+    );
+    expect(focusCall?.[1]).toEqual({
+      targets: [
+        {
+          pid: 456,
+          startedAtUnix: client.startedAtUnix,
+          exePath: client.exePath,
+        },
+        {
+          pid: 123,
+          startedAtUnix: runningProcess.startedAtUnix,
+          exePath: runningProcess.exePath,
+        },
+      ],
+    });
+    const scansAfter = invokeMock.mock.calls.filter(
+      ([command]) => command === "scan_processes",
+    ).length;
+    expect(scansAfter).toBe(scansBefore);
+  });
+
+  it("rescans once and retries if cached PIDs returned noWindow", async () => {
+    processes = [runningProcess];
+    await restart("2026-09-06T12:00:00.000Z");
+    await scanProcessesNow();
+    let calls = 0;
+    answerFocus(() => {
+      calls += 1;
+      if (calls === 1) {
+        processes = [client];
+        return "noWindow";
+      }
+      return "focused";
+    });
+
+    expect(await focusRunningGame(original.id)).toBe("focused");
+    expect(calls).toBe(2);
+    const focusCalls = invokeMock.mock.calls.filter(
+      ([command]) => command === "focus_game_processes",
+    );
+    expect(focusCalls[1]?.[1]).toEqual({
+      targets: [
+        {
+          pid: 456,
+          startedAtUnix: client.startedAtUnix,
+          exePath: client.exePath,
+        },
+      ],
+    });
+  });
+
+  it("returns notRunning for a timer without invoking Rust", async () => {
+    await restart("2026-09-06T12:00:00.000Z", {
+      activeSessions: [{ ...original, timer: true }],
+    });
+    expect(await focusRunningGame(original.id)).toBe("notRunning");
+    expect(
+      invokeMock.mock.calls.some(
+        ([command]) => command === "focus_game_processes",
+      ),
+    ).toBe(false);
+  });
+});
+
 // docs/counters-plan.md, tests 7 and 8 (the tracker part).
 describe("counts on a running session", () => {
   const at = (time: string) => `2026-09-06T${time}:00.000Z`;
@@ -1307,7 +1405,7 @@ describe("the PC sleeps", () => {
       name: "Game Tool",
       share: false,
     });
-    const usage = useAppStore.getState().toolUsage["game.exe"];
+    const usage = useToolUsage.getState().toolUsage["game.exe"];
     const total = Object.values(usage?.days ?? {}).reduce(
       (sum, seconds) => sum + seconds,
       0,

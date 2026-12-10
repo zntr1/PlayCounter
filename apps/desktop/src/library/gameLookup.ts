@@ -1,8 +1,9 @@
-import type {
-  GameMetadataResponse,
-  LibraryKnownExecutable,
-  LibraryReverseResolveRequest,
-  LibraryReverseResolveResponse,
+import {
+  prioritizePcSearchResults,
+  type GameMetadataResponse,
+  type LibraryKnownExecutable,
+  type LibraryReverseResolveRequest,
+  type LibraryReverseResolveResponse,
 } from "@playcounter/shared";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
 import { responseError } from "../rateLimitedFetch";
@@ -44,8 +45,8 @@ export async function searchLibraryGames(
   if (!record || !Array.isArray(record.games)) {
     throw new Error(t("Game search returned an invalid response."));
   }
-  return record.games.map(
-    parseLibraryGameMetadata,
+  return prioritizePcSearchResults(
+    record.games.map(parseLibraryGameMetadata),
   ) satisfies GameMetadataResponse["games"];
 }
 export async function reverseResolveLibraryGame(
@@ -155,6 +156,7 @@ export function parseLibraryGameMetadata(value: unknown): GameMetadata {
   ) {
     throw new Error(t("Game lookup returned invalid game metadata."));
   }
+  const platforms = parsePlatforms(record.platforms);
   return {
     id: record.id,
     igdbId: record.igdbId,
@@ -163,8 +165,18 @@ export function parseLibraryGameMetadata(value: unknown): GameMetadata {
     ...(typeof record.releaseYear === "number"
       ? { releaseYear: record.releaseYear }
       : {}),
+    ...(platforms ? { platforms } : {}),
     source: record.source,
   };
+}
+
+function parsePlatforms(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const platforms = value
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return platforms.length > 0 ? platforms : undefined;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

@@ -243,9 +243,27 @@ describe("Finished in 2026", () => {
       game("Hades", 212, 2, {
         facts: { completedAt: ["2024-05-01T12:00:00.000Z"] },
       }),
+      game("Celeste", 40, 4, {
+        facts: {
+          status: "completed",
+          statusAt: "2026-07-01T12:00:00.000Z",
+        },
+      }),
+      game("Elden Ring", 110, 5, {
+        facts: {
+          status: "more-content",
+          statusAt: "2026-08-01T12:00:00.000Z",
+        },
+      }),
       game("Terraria", 97, 3, { facts: { status: "playing" } }),
+      game("Balatro", 80, 6, { facts: { status: "endless" } }),
+      game("Abandoned", 4, 7, { facts: { status: "dropped" } }),
     ]);
-    expect(card.finished).toBe(2);
+    expect(card.finished).toBe(4);
+    expect(card.finishedThisYear.map((entry) => entry.name)).toEqual([
+      "Elden Ring",
+      "Celeste",
+    ]);
   });
 
   it("counts the backlog: games set to Want to play", () => {

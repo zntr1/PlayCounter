@@ -190,5 +190,7 @@
   "Find the games you played years ago": "Find the games you played years ago",
   "Support PlayCounter on Ko-fi": "Support PlayCounter on Ko-fi",
   "Ko-fi unavailable offline": "Ko-fi unavailable offline",
-  "Console mode": "Console mode"
+  "Console mode": "Console mode",
+  "Hold 2 sec · Return to game": "Hold 2 sec · Return to game",
+  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game"
 }

@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
-import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Session } from "@playcounter/shared";
 import { validateBackupData } from "./backupValidation";
 import {
@@ -16,7 +15,6 @@ import {
   suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
-import { savePathEnding } from "./savePath";
 import {
   filterPersistableSessions,
   MAX_STORED_SESSIONS,
@@ -69,7 +67,7 @@ const NOTIFICATION_STATE_KEYS = [
   "discordInviteDone",
 ];
 
-const JSON_FILTER = [{ name: "PlayCounter backup", extensions: ["json"] }];
+const BACKUP_FILTER_NAME = "PlayCounter backup";
 
 function readPersistedRaw(): Record<string, unknown> {
   return readPersistedRecord();
@@ -107,6 +105,45 @@ export function createTransferData(
       });
   }
 
+  if (
+    data.settings &&
+    typeof data.settings === "object" &&
+    !Array.isArray(data.settings) &&
+    "apiEndpoint" in data.settings
+  ) {
+    // API endpoints belong to the build stage, not to exported or imported backups.
+    const { apiEndpoint: _apiEndpoint, ...rest } = data.settings as Record<
+      string,
+      unknown
+    >;
+    data.settings = rest;
+  }
+
+  if (
+    data.toolUsage &&
+    typeof data.toolUsage === "object" &&
+    !Array.isArray(data.toolUsage)
+  ) {
+    // Executable paths belong to this PC; chosen SteamGridDB art stays portable.
+    const stripped: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(
+      data.toolUsage as Record<string, unknown>,
+    )) {
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        "exePath" in value
+      ) {
+        const { exePath: _exePath, ...rest } = value as Record<string, unknown>;
+        stripped[key] = rest;
+      } else {
+        stripped[key] = value;
+      }
+    }
+    data.toolUsage = stripped;
+  }
+
   return data;
 }
 
@@ -114,6 +151,7 @@ function restoreFeedbackReplyCursor(
   data: Record<string, unknown>,
   existing: Record<string, unknown>,
   exportedAt: string,
+  sourceApiEndpoint?: string,
 ): FeedbackReplyCursor | null {
   if (typeof data.installUuid !== "string") return null;
   const installUuid = data.installUuid.trim().toLowerCase();
@@ -142,9 +180,7 @@ function restoreFeedbackReplyCursor(
       restored.suppressThrough = cursor.suppressThrough;
   }
   if (!cursors.length) {
-    const savedEndpoint = (
-      data.settings as { apiEndpoint?: string } | undefined
-    )?.apiEndpoint?.replace(/\/+$/, "");
+    const savedEndpoint = sourceApiEndpoint?.trim().replace(/\/+$/, "");
     if (imported || (savedEndpoint && savedEndpoint !== endpoint)) return null;
     // Older exports omitted the cursor. Silence historical replies while
     // still delivering replies sent after the backup was created.
@@ -179,17 +215,12 @@ export function createBackupContents(
 }
 
 export async function exportLocalData(): Promise<ExportResult> {
-  const picked = await save({
-    defaultPath: defaultExportName(),
-    filters: JSON_FILTER,
-  });
-  if (!picked) return { cancelled: true };
-  const path = savePathEnding(picked, "json");
-
-  await invoke("write_text_file", {
-    path,
+  const path = await invoke<string | null>("pick_and_write_json_file", {
+    defaultName: defaultExportName(),
+    filterName: BACKUP_FILTER_NAME,
     contents: createBackupContents(),
   });
+  if (!path) return { cancelled: true };
   return { path };
 }
 
@@ -236,6 +267,9 @@ function parseEnvelope(raw: string): BackupEnvelope {
 export type BackupFile = {
   data: Record<string, unknown>;
   exportedAt: string;
+  /** Legacy backups carried `settings.apiEndpoint` without a feedback cursor;
+   *  kept in memory only to check cursor compatibility and never persisted. */
+  sourceApiEndpoint?: string;
 };
 
 /**
@@ -244,11 +278,19 @@ export type BackupFile = {
  * backup this version can take. Nothing on this PC changes here.
  */
 export async function chooseBackupFile(): Promise<BackupFile | null> {
-  const path = await open({ multiple: false, filters: JSON_FILTER });
-  if (!path || typeof path !== "string") return null;
-
-  const raw = await invoke<string>("read_text_file", { path });
+  const raw = await invoke<string | null>("pick_and_read_json_file", {
+    filterName: BACKUP_FILTER_NAME,
+  });
+  if (raw === null) return null;
   const envelope = parseEnvelope(raw);
+  const rawSettings = envelope.data.settings;
+  const sourceApiEndpoint =
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    !Array.isArray(rawSettings) &&
+    typeof (rawSettings as { apiEndpoint?: unknown }).apiEndpoint === "string"
+      ? (rawSettings as { apiEndpoint: string }).apiEndpoint
+      : undefined;
   const data = createTransferData(envelope.data);
   validateBackupData(data, "data");
   if (Array.isArray(data.exeCache)) {
@@ -275,7 +317,11 @@ export async function chooseBackupFile(): Promise<BackupFile | null> {
       );
     }
   }
-  return { data, exportedAt: envelope.exportedAt };
+  return {
+    data,
+    exportedAt: envelope.exportedAt,
+    ...(sourceApiEndpoint !== undefined ? { sourceApiEndpoint } : {}),
+  };
 }
 
 /**
@@ -302,6 +348,7 @@ export async function importLocalData(): Promise<ImportResult> {
     data,
     readPersistedRaw(),
     file.exportedAt,
+    file.sourceApiEndpoint,
   );
   let backupPath: string | null = null;
   if (existing) {

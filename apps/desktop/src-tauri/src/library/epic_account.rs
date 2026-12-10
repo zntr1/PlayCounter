@@ -333,6 +333,8 @@ pub(super) fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("PlayCounter")
         .timeout(Duration::from_secs(30))
+        // A token never follows a redirect.
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| "Could not connect to Epic Games.".into())
 }
@@ -1476,5 +1478,33 @@ mod tests {
         );
         assert_eq!(store.load(Service::Epic).unwrap().secret, "rotated");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn http_client_never_follows_redirects() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _ = socket.read(&mut buf).await;
+            let _ = socket
+                .write_all(
+                    b"HTTP/1.1 302 Found\r\nLocation: https://evil.example/steal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await;
+        });
+
+        let client = http_client().unwrap();
+        let response = client
+            .get(format!("http://{addr}/token"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 302);
+        server.await.unwrap();
     }
 }

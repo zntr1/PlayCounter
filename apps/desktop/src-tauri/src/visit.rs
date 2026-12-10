@@ -180,7 +180,12 @@ pub struct VisitStatus {
 }
 
 #[tauri::command]
-pub fn visit_status(app: AppHandle, mark: State<VisitMark>) -> Result<VisitStatus, String> {
+pub fn visit_status(
+    app: AppHandle,
+    window: tauri::Window,
+    mark: State<VisitMark>,
+) -> Result<VisitStatus, String> {
+    crate::main_window_only(&window)?;
     Ok(VisitStatus {
         parked: places(&app)?.parked.exists(),
         marked: mark.0.load(Ordering::SeqCst),
@@ -188,20 +193,32 @@ pub fn visit_status(app: AppHandle, mark: State<VisitMark>) -> Result<VisitStatu
 }
 
 #[tauri::command]
-pub fn visit_park(app: AppHandle, mark: State<VisitMark>, state: String) -> Result<(), String> {
+pub fn visit_park(
+    app: AppHandle,
+    window: tauri::Window,
+    mark: State<VisitMark>,
+    state: String,
+) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     park_at(&places(&app)?, &state)?;
     mark.0.store(true, Ordering::SeqCst);
     Ok(())
 }
 
 #[tauri::command]
-pub fn visit_parked_state(app: AppHandle) -> Result<Option<String>, String> {
+pub fn visit_parked_state(app: AppHandle, window: tauri::Window) -> Result<Option<String>, String> {
+    crate::main_window_only(&window)?;
     parked_state_at(&places(&app)?)
 }
 
 /// Ends the visit on this PC: its folders (above) and its sign-in.
 #[tauri::command]
-pub fn visit_unpark(app: AppHandle, mark: State<VisitMark>) -> Result<(), String> {
+pub fn visit_unpark(
+    app: AppHandle,
+    window: tauri::Window,
+    mark: State<VisitMark>,
+) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     super::account_token::clear(&app)?;
     unpark_at(&places(&app)?)?;
     mark.0.store(false, Ordering::SeqCst);
@@ -212,13 +229,22 @@ pub fn visit_unpark(app: AppHandle, mark: State<VisitMark>) -> Result<(), String
 /// address, as the app writes them), sealed, only to tell the server once it
 /// is reachable.
 #[tauri::command]
-pub fn visit_keep_sign_out(app: AppHandle, kept: String) -> Result<(), String> {
+pub fn visit_keep_sign_out(
+    app: AppHandle,
+    window: tauri::Window,
+    kept: String,
+) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     let sealed = seal(kept.as_bytes())?;
     fs::write(sign_out_path(&app)?, sealed).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn visit_kept_sign_out(app: AppHandle) -> Result<Option<String>, String> {
+pub fn visit_kept_sign_out(
+    app: AppHandle,
+    window: tauri::Window,
+) -> Result<Option<String>, String> {
+    crate::main_window_only(&window)?;
     let sealed = match fs::read(sign_out_path(&app)?) {
         Ok(sealed) => sealed,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -229,7 +255,8 @@ pub fn visit_kept_sign_out(app: AppHandle) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn visit_forget_sign_out(app: AppHandle) -> Result<(), String> {
+pub fn visit_forget_sign_out(app: AppHandle, window: tauri::Window) -> Result<(), String> {
+    crate::main_window_only(&window)?;
     match fs::remove_file(sign_out_path(&app)?) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
         _ => Ok(()),

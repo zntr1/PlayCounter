@@ -303,26 +303,41 @@ export function GameBanner({
               <Button
                 variant="primary"
                 icon={launcher.launching ? Loader2 : Play}
-                disabled={launcher.launching || launcher.hasActiveSession}
-                title={
-                  launcher.hasActiveSession
-                    ? t("Already running")
-                    : launcher.launching
-                      ? t("Starting…")
-                      : playLabel
+                disabled={
+                  launcher.launching ||
+                  (launcher.hasActiveSession && !launcher.canReturnToGame)
                 }
-                aria-label={`${playLabel}: ${game.name}`}
-                onClick={() => void launcher.launch()}
+                title={
+                  launcher.canReturnToGame
+                    ? t("Return to game")
+                    : launcher.hasActiveSession
+                      ? t("Already running")
+                      : launcher.launching
+                        ? t("Starting…")
+                        : playLabel
+                }
+                aria-label={
+                  launcher.canReturnToGame
+                    ? `${t("Return to game")}: ${game.name}`
+                    : `${playLabel}: ${game.name}`
+                }
+                onClick={() =>
+                  void (launcher.canReturnToGame
+                    ? launcher.returnToGame()
+                    : launcher.launch())
+                }
                 className={clsx(
                   "library-hero-play rounded-lg font-semibold shadow-[0_8px_24px_rgb(var(--color-accent)/0.35)]",
                   compact ? "h-9 px-4 text-sm" : "h-12 px-6 text-[15px]",
                 )}
               >
-                {launcher.hasActiveSession
-                  ? t("Running")
-                  : launcher.launching
-                    ? t("Starting…")
-                    : playLabel}
+                {launcher.canReturnToGame
+                  ? t("Return to game")
+                  : launcher.hasActiveSession
+                    ? t("Running")
+                    : launcher.launching
+                      ? t("Starting…")
+                      : playLabel}
               </Button>
             ) : launcher.canInstall ? (
               <Button

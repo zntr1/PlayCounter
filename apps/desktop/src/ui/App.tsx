@@ -1,6 +1,4 @@
 import { LIBRARY_PROVIDER_LABELS, type EmulatorId } from "@playcounter/shared";
-import { LibraryTourPractice } from "./tour/LibraryTourPractice";
-import { TourPracticeSurface } from "./tour/TourPracticeSurface";
 import { findTour } from "./tour/tourDefinitions";
 import {
   AlertTriangle,
@@ -39,11 +37,13 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import {
   Component,
   Fragment,
+  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ErrorInfo,
   type ReactNode,
@@ -84,7 +84,6 @@ import { HeaderLinks } from "./shell/HeaderLinks";
 import { MyGamesImportMenu } from "./shell/MyGamesImportMenu";
 import { SidebarSources } from "./shell/SidebarSources";
 import { WindowControls } from "./shell/WindowControls";
-import { ConsoleMode } from "./console/ConsoleMode";
 import { useConsoleModeOpen } from "../consoleMode/consoleModeState";
 import { useLibrarySources } from "./librarySources";
 import { ViewBanner } from "./ViewBanner";
@@ -109,18 +108,8 @@ import { AccountButton } from "./account/AccountButton";
 import { NotDuringVisit, useVisiting, VisitNotice } from "./account/VisitParts";
 import { useProfileStageArt } from "./account/stageArt";
 import { Button, IconButton } from "./primitives";
-import { useNeedsReviewCount } from "./views/DiscoveredView";
-import { DevToolsView } from "./views/DevToolsView";
-import { HistoryView } from "./views/HistoryView";
-import { AchievementsView } from "./views/AchievementsView";
-import { MyGamesView } from "./views/MyGamesView";
+import { useNeedsReviewCount } from "./views/discoveredReviewCount";
 import { NowPlayingView } from "./views/NowPlayingView";
-import { NowEmulatingView } from "./views/NowEmulatingView";
-import { EmulatorView } from "./views/EmulatorsView";
-import { DiscoveredView } from "./views/DiscoveredView";
-import { SettingsView } from "./views/SettingsView";
-import { SoftwareView } from "./views/SoftwareView";
-import { MemoryLaneView } from "./views/MemoryLaneView";
 import { useFocusMode } from "./focusMode";
 import { HelpButton, TourOverlay, WelcomePrompt } from "./tour/TourUI";
 import {
@@ -132,6 +121,7 @@ import {
   BUILD_STAGE,
   useAppStore,
   useIsOffline,
+  useProcessScan,
   type Stage,
   type Toast,
   type ViewId,
@@ -155,15 +145,84 @@ import {
   parseManifestNotes,
   updateDisplayNotes,
 } from "../releaseNotes";
-import { appLocale, getT } from "../i18n";
+import {
+  appLocale,
+  getLanguageRevision,
+  getT,
+  subscribeLanguage,
+} from "../i18n";
 
 const t = getT("shell");
 const accountsT = getT("accounts");
 
-
 const ImportLibraryView = lazy(() => import("./import/ImportLibraryView"));
 const LauncherAccountsView = lazy(() => import("./views/LauncherAccountsView"));
 const AccountView = lazy(() => import("./views/AccountView"));
+const MyGamesView = lazy(() =>
+  import("./views/MyGamesView").then((module) => ({
+    default: module.MyGamesView,
+  })),
+);
+const DiscoveredView = lazy(() =>
+  import("./views/DiscoveredView").then((module) => ({
+    default: module.DiscoveredView,
+  })),
+);
+const HistoryView = lazy(() =>
+  import("./views/HistoryView").then((module) => ({
+    default: module.HistoryView,
+  })),
+);
+const AchievementsView = lazy(() =>
+  import("./views/AchievementsView").then((module) => ({
+    default: module.AchievementsView,
+  })),
+);
+const SettingsView = lazy(() =>
+  import("./views/SettingsView").then((module) => ({
+    default: module.SettingsView,
+  })),
+);
+const SoftwareView = lazy(() =>
+  import("./views/SoftwareView").then((module) => ({
+    default: module.SoftwareView,
+  })),
+);
+const MemoryLaneView = lazy(() =>
+  import("./views/MemoryLaneView").then((module) => ({
+    default: module.MemoryLaneView,
+  })),
+);
+const NowEmulatingView = lazy(() =>
+  import("./views/NowEmulatingView").then((module) => ({
+    default: module.NowEmulatingView,
+  })),
+);
+const EmulatorView = lazy(() =>
+  import("./views/EmulatorsView").then((module) => ({
+    default: module.EmulatorView,
+  })),
+);
+const DevToolsView = lazy(() =>
+  import("./views/DevToolsView").then((module) => ({
+    default: module.DevToolsView,
+  })),
+);
+const ConsoleMode = lazy(() =>
+  import("./console/ConsoleMode").then((module) => ({
+    default: module.ConsoleMode,
+  })),
+);
+const LibraryTourPractice = lazy(() =>
+  import("./tour/LibraryTourPractice").then((module) => ({
+    default: module.LibraryTourPractice,
+  })),
+);
+const TourPracticeSurface = lazy(() =>
+  import("./tour/TourPracticeSurface").then((module) => ({
+    default: module.TourPracticeSurface,
+  })),
+);
 
 class ImporterErrorBoundary extends Component<
   { children: ReactNode },
@@ -306,18 +365,7 @@ function views(): Record<ViewId, ViewMeta> {
       label: accountsT("Launcher accounts"),
       subtitle: accountsT("Manage your launcher connections in one place."),
       icon: UsersRound,
-      component: (
-        <Suspense
-          fallback={
-            <PlayCounterLoader
-              label={accountsT("Launcher accounts")}
-              className="min-h-[320px] text-text-muted"
-            />
-          }
-        >
-          <LauncherAccountsView />
-        </Suspense>
-      ),
+      component: <LauncherAccountsView />,
     },
     // The player's page: their card and showcase, or what an account is for.
     // Not in the navigation lists: the row at the bottom of the sidebar opens
@@ -326,18 +374,7 @@ function views(): Record<ViewId, ViewMeta> {
       label: accountsT("Profile"),
       subtitle: accountsT("Your player card and showcase"),
       icon: CircleUserRound,
-      component: (
-        <Suspense
-          fallback={
-            <PlayCounterLoader
-              label={accountsT("Profile")}
-              className="min-h-[320px] text-text-muted"
-            />
-          }
-        >
-          <AccountView />
-        </Suspense>
-      ),
+      component: <AccountView />,
     },
     import: {
       label: t("Import library"),
@@ -470,7 +507,15 @@ export function App() {
   const activeView = useAppStore((state) => state.activeView);
   // Console mode covers the app; what lies under it takes no focus.
   const consoleOpen = useConsoleModeOpen();
-  const language = useAppStore((state) => state.settings.language);
+  const languageRevision = useSyncExternalStore(
+    subscribeLanguage,
+    getLanguageRevision,
+    getLanguageRevision,
+  );
+  const [suspenseBusyCount, setSuspenseBusyCount] = useState(0);
+  const handleViewSuspenseChange = useCallback((delta: 1 | -1) => {
+    setSuspenseBusyCount((count) => Math.max(0, count + delta));
+  }, []);
   const playtimeShown = useAppStore(
     (state) => state.settings.playtimeShown ?? "all",
   );
@@ -602,23 +647,25 @@ export function App() {
     ignoredEmulatorIds.map((id) => id.toLowerCase()),
   );
   const trackTools = useAppStore((state) => state.settings.trackTools === true);
-  const emulatorIsRunning = useAppStore((state) => {
-    if (state.settings.emulatorDetection === false) return false;
-    const ignored = new Set(
-      (state.settings.ignoredEmulatorIds ?? []).map((id) => id.toLowerCase()),
-    );
-    return (
+  const emulatorHostRunning = useProcessScan(
+    (state) =>
+      emulatorDetectionEnabled &&
       state.processes.some(
         (process) =>
-          process.emulatorId && !ignored.has(process.emulatorId.toLowerCase()),
-      ) ||
+          process.emulatorId &&
+          !ignoredEmulatorSet.has(process.emulatorId.toLowerCase()),
+      ),
+  );
+  const emulatorSessionRunning = useAppStore(
+    (state) =>
+      emulatorDetectionEnabled &&
       state.activeSessions.some(
         (session) =>
           session.emulator &&
-          !ignored.has(session.emulator.emulatorId.toLowerCase()),
-      )
-    );
-  });
+          !ignoredEmulatorSet.has(session.emulator.emulatorId.toLowerCase()),
+      ),
+  );
+  const emulatorIsRunning = emulatorHostRunning || emulatorSessionRunning;
   const emulatorObservations = useAppStore(
     (state) => state.emulatorObservations,
   );
@@ -901,7 +948,7 @@ export function App() {
         version: startupUpdate.version,
       }),
     }).catch(() => undefined);
-  }, [language, startupUpdate]);
+  }, [languageRevision, startupUpdate]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -1203,6 +1250,7 @@ export function App() {
                   {canExpandSources ? (
                     <button
                       type="button"
+                      data-controller-item="sidebar-toggle"
                       aria-label={
                         sourcesCollapsed ? t("Show sources") : t("Hide sources")
                       }
@@ -1455,7 +1503,10 @@ export function App() {
             data-controller-scroll
             data-controller-content="true"
             tabIndex={-1}
-            aria-busy={activeView === "games" && !renderGames}
+            aria-busy={
+              (activeView === "games" && !renderGames && !practiceStep) ||
+              suspenseBusyCount > 0
+            }
             aria-label={t("{{view}} content", { view: activeViewLabel })}
             style={{ zoom: contentScale }}
             onScroll={(event) => syncTitleBarFade(event.currentTarget)}
@@ -1490,9 +1541,9 @@ export function App() {
                 <div className="view-backdrop-shade absolute inset-0" />
               </div>
             ) : null}
-            {/* Pages remount in a new language or when Settings › Playtime
-                changes: their texts are read while rendering. */}
-            <Fragment key={`${language ?? "system"}:${playtimeShown}`}>
+            {/* Pages remount once a newly picked language has loaded or when
+                Settings › Playtime changes: their texts are read while rendering. */}
+            <Fragment key={`${languageRevision}:${playtimeShown}`}>
               <PageErrorBoundary view={activeView}>
                 {activeView !== "games" &&
                 showViewBanner &&
@@ -1543,11 +1594,22 @@ export function App() {
                 {!tour?.simulation &&
                 !parkedInTray &&
                 activeView !== "import" &&
-                activeView !== "games"
-                  ? visiting && activeView === "accounts"
-                    ? <NotDuringVisit />
-                    : views()[activeView].component
-                  : null}
+                activeView !== "games" ? (
+                  visiting && activeView === "accounts" ? (
+                    <NotDuringVisit />
+                  ) : (
+                    <Suspense
+                      fallback={
+                        <ViewLoadingFallback
+                          label={activeViewLabel}
+                          onBusyChange={handleViewSuspenseChange}
+                        />
+                      }
+                    >
+                      {views()[activeView].component}
+                    </Suspense>
+                  )
+                ) : null}
                 {activeView === "games" && !renderGames && !practiceStep ? (
                   <PlayCounterLoader
                     label={t("Loading your games…")}
@@ -1558,25 +1620,43 @@ export function App() {
               {renderGames ? (
                 <div hidden={activeView !== "games" || Boolean(practiceStep)}>
                   <PageErrorBoundary view={activeView}>
-                    <MyGamesView
-                      renderContent={gamesOpened || activeView === "games"}
-                      parked={parkedInTray}
-                    />
+                    <Suspense
+                      fallback={
+                        <ViewLoadingFallback
+                          active={activeView === "games" && !practiceStep}
+                          label={
+                            activeView === "games" && !practiceStep
+                              ? t("Loading your games…")
+                              : null
+                          }
+                          onBusyChange={handleViewSuspenseChange}
+                        />
+                      }
+                    >
+                      <MyGamesView
+                        renderContent={gamesOpened || activeView === "games"}
+                        parked={parkedInTray}
+                      />
+                    </Suspense>
                   </PageErrorBoundary>
                 </div>
               ) : null}
               {practiceStep && tour?.simulation ? (
-                <TourPracticeSurface
-                  key={tour.id}
-                  tour={tour}
-                  stepId={practiceStep.id}
-                />
+                <Suspense fallback={null}>
+                  <TourPracticeSurface
+                    key={tour.id}
+                    tour={tour}
+                    stepId={practiceStep.id}
+                  />
+                </Suspense>
               ) : practiceStep && activeTourId ? (
-                <LibraryTourPractice
-                  key={activeTourId}
-                  tourId={activeTourId}
-                  stepId={practiceStep.id}
-                />
+                <Suspense fallback={null}>
+                  <LibraryTourPractice
+                    key={activeTourId}
+                    tourId={activeTourId}
+                    stepId={practiceStep.id}
+                  />
+                </Suspense>
               ) : null}
               {renderImporter ? (
                 <div
@@ -1647,13 +1727,41 @@ export function App() {
           }
         />
       ) : null}
-      {consoleOpen ? <ConsoleMode /> : null}
+      {consoleOpen ? (
+        <Suspense fallback={null}>
+          <ConsoleMode />
+        </Suspense>
+      ) : null}
       <ToastViewport />
       <WelcomePrompt />
       <GameJournalHost />
       <TourOverlay />
       <GlobalTooltip />
     </main>
+  );
+}
+
+function ViewLoadingFallback({
+  active = true,
+  label,
+  onBusyChange,
+}: {
+  active?: boolean;
+  label: string | null;
+  onBusyChange: (delta: 1 | -1) => void;
+}) {
+  useLayoutEffect(() => {
+    if (!active) return;
+    onBusyChange(1);
+    return () => onBusyChange(-1);
+  }, [active, onBusyChange]);
+
+  if (!label) return null;
+  return (
+    <PlayCounterLoader
+      label={label}
+      className="min-h-[320px] text-text-muted"
+    />
   );
 }
 
@@ -1706,6 +1814,9 @@ function ViewHeading({
 function ControllerModeFooter() {
   const kind = useControllerKind();
   const activeView = useAppStore((state) => state.activeView);
+  const hasRunningPcGame = useAppStore((state) =>
+    state.activeSessions.some((session) => !session.timer && !session.console),
+  );
   return (
     <div
       aria-label={t("Controller mode controls")}
@@ -1736,19 +1847,31 @@ function ControllerModeFooter() {
         <ControllerHint button="MENU" label={t("Console mode")} />
         <div
           className="flex min-w-0 items-center gap-1.5"
-          aria-label={t(
-            "Hold {{viewButton}} plus {{bumper}} for two seconds to bring PlayCounter forward",
-            {
-              viewButton: controllerButtonName(kind, "VIEW"),
-              bumper: controllerButtonName(kind, "RB"),
-            },
-          )}
+          aria-label={
+            hasRunningPcGame
+              ? t(
+                  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game",
+                  {
+                    viewButton: controllerButtonName(kind, "VIEW"),
+                    bumper: controllerButtonName(kind, "RB"),
+                  },
+                )
+              : t(
+                  "Hold {{viewButton}} plus {{bumper}} for two seconds to bring PlayCounter forward",
+                  {
+                    viewButton: controllerButtonName(kind, "VIEW"),
+                    bumper: controllerButtonName(kind, "RB"),
+                  },
+                )
+          }
         >
           <ControllerButtonGlyph button="VIEW" />
           <span className="text-text-faint">+</span>
           <ControllerButtonGlyph button="RB" />
           <span className="truncate text-text-faint">
-            {t("Hold 2 sec · Bring PlayCounter forward")}
+            {hasRunningPcGame
+              ? t("Hold 2 sec · Return to game")
+              : t("Hold 2 sec · Bring PlayCounter forward")}
           </span>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
 import type { LibraryImportEntry } from "../library/types";
 import {
   GAME_TIERS,
+  isFinishedGameStatus,
   type GameStatus,
   type GameTier,
 } from "../personalLibrary";
@@ -154,10 +155,12 @@ export function buildPlayerCard<Game extends LibraryGame>(
     }
     const status = facts.status ?? null;
     const completed = (facts.completedAt ?? []).filter(validTime);
-    if (status === "finished" || completed.length > 0) finished += 1;
+    if (isFinishedGameStatus(status) || completed.length > 0) finished += 1;
     if (status === "want-to-play") backlog += 1;
     const finishedAt = [
-      ...(status === "finished" && facts.statusAt && validTime(facts.statusAt)
+      ...(isFinishedGameStatus(status) &&
+      facts.statusAt &&
+      validTime(facts.statusAt)
         ? [facts.statusAt]
         : []),
       ...completed,

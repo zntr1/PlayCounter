@@ -5,6 +5,11 @@
     "beforeBuildCommand": "corepack pnpm build:test",
     "features": ["test-api"]
   },
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; font-src 'self' data:; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob: https://app-playcounter-api-001.azurewebsites.net https://api.playcounter.app https://images.igdb.com https://*.steamgriddb.com https://*.steamstatic.com https://steamcommunity.com https://*.steamcommunity.com https://*.akamaihd.net https://*.xboxlive.com https://*.xbox.com https://*.xboxservices.com https://*.epicgames.com https://*.gog.com https://*.gog-statics.com https://*.playstation.com https://*.playstation.net; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost asset: http://asset.localhost https://asset.localhost blob: data: https://app-playcounter-api-001.azurewebsites.net https://api.playcounter.app https://images.igdb.com https://*.steamgriddb.com; frame-src https://www.youtube-nocookie.com"
+    }
+  },
   "plugins": {
     "updater": {
       "endpoints": [

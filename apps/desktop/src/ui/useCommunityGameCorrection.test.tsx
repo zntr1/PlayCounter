@@ -126,6 +126,32 @@ describe("community correction flow", () => {
     });
   });
 
+  it("promotes Windows PC hits for same-title results only on relevance sort", async () => {
+    const ds: CommunityMetadataCandidate = {
+      igdbId: 194234,
+      name: "Tom Clancy's Splinter Cell: Chaos Theory",
+      coverUrl: "https://images.example/ds.jpg",
+      releaseYear: 2005,
+      platforms: ["Nintendo DS"],
+    };
+    const pc: CommunityMetadataCandidate = {
+      igdbId: 911,
+      name: "Tom Clancy's Splinter Cell: Chaos Theory",
+      coverUrl: "https://images.example/pc.jpg",
+      releaseYear: 2005,
+      platforms: ["PC (Microsoft Windows)", "Xbox"],
+    };
+
+    requestMock.mockResolvedValueOnce({ candidates: [ds, pc] });
+    await act(() => current.setSearch("Splinter Cell Chaos Theory"));
+    await act(() => current.searchFirstPage({ sort: "relevance" }));
+    expect(current.candidates.map((item) => item.igdbId)).toEqual([911, 194234]);
+
+    requestMock.mockResolvedValueOnce({ candidates: [ds, pc] });
+    await act(() => current.searchFirstPage({ sort: "release-desc" }));
+    expect(current.candidates.map((item) => item.igdbId)).toEqual([194234, 911]);
+  });
+
   it("cancels and clears a closed dialog without accepting its late reply", async () => {
     const reply = deferred<unknown>();
     requestMock.mockReturnValueOnce(reply.promise);

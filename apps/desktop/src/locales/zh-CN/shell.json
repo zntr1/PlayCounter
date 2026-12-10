@@ -190,5 +190,7 @@
   "Find the games you played years ago": "找回你多年前玩过的游戏",
   "Support PlayCounter on Ko-fi": "在 Ko-fi 上支持 PlayCounter",
   "Ko-fi unavailable offline": "离线时无法打开 Ko-fi",
-  "Console mode": "主机模式"
+  "Console mode": "主机模式",
+  "Hold 2 sec · Return to game": "按住 2 秒 · 返回游戏",
+  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "按住 {{viewButton}} 和 {{bumper}} 两秒，返回正在游玩的游戏"
 }

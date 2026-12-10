@@ -3,7 +3,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAppStore, type ActiveSession } from "../../store";
-import { closeRunningGame, launchGame } from "../../tracker";
+import {
+  closeRunningGame,
+  focusRunningGame,
+  launchGame,
+} from "../../tracker";
 import { LibraryTestShell } from "./libraryTestShell";
 
 vi.mock("../../tracker");
@@ -186,4 +190,61 @@ it("starts right away when no other game runs", async () => {
   );
   expect(document.body.textContent).not.toContain("is running");
   expect(launchGame).toHaveBeenCalledOnce();
+});
+
+it("returns to a running PC game when clicking Running, pressing controller A, or clicking in list view", async () => {
+  vi.mocked(focusRunningGame).mockResolvedValue("focused");
+  useAppStore.setState({ activeSessions: [running()] });
+  await act(() => root.render(<LibraryTestShell />));
+
+  expect(card("Hades").getAttribute("data-controller-running")).toBe("true");
+  expect(card("Celeste").getAttribute("data-controller-running")).toBeNull();
+
+  // Clicking the Running half of the footer returns to the game.
+  const returnBtn = card("Hades").querySelector<HTMLButtonElement>(
+    '[aria-label="Return to Hades"]',
+  )!;
+  expect(returnBtn).not.toBeNull();
+  await act(async () => returnBtn.click());
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
+
+  // Controller A / Enter on the selected running card returns to the game.
+  vi.mocked(focusRunningGame).mockClear();
+  const launchTrigger = card("Hades").querySelector<HTMLButtonElement>(
+    '[data-controller-launch="game"]',
+  )!;
+  await act(async () => launchTrigger.click());
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
+
+  // List view running button returns to the game too.
+  vi.mocked(focusRunningGame).mockClear();
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[aria-label="List view"]')!
+      .click(),
+  );
+  const listReturn = container.querySelector<HTMLButtonElement>(
+    '[aria-label="Return to Hades"]',
+  )!;
+  expect(listReturn.disabled).toBe(false);
+  await act(async () => listReturn.click());
+  expect(focusRunningGame).toHaveBeenCalledWith(7);
+});
+
+it("shows a helpful toast if Windows refuses switching back to the game", async () => {
+  vi.mocked(focusRunningGame).mockResolvedValue("blocked");
+  useAppStore.setState({ activeSessions: [running()] });
+  await act(() => root.render(<LibraryTestShell />));
+
+  const returnBtn = card("Hades").querySelector<HTMLButtonElement>(
+    '[aria-label="Return to Hades"]',
+  )!;
+  await act(async () => returnBtn.click());
+  expect(useAppStore.getState().toasts).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        title: "Couldn't switch to Hades",
+      }),
+    ]),
+  );
 });

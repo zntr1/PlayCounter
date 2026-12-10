@@ -86,6 +86,24 @@ export function basename(value: string) {
   return stripQuotes(value).split(/[\\/]/).filter(Boolean).at(-1) ?? "";
 }
 
+/**
+ * GPU driver and OS binary caches (NVIDIA GLCache/DXCache/VkCache, AMD
+ * VkCache/DxCache, Intel ShaderCache, D3DSCache, Mesa/Fossilize, Windows)
+ * often keep `.bin` handles open inside Vulkan/OpenGL/D3D emulators.
+ * Keep in sync with `is_non_game_cache_path` in `src-tauri/src/process/emulator.rs`.
+ */
+const NON_GAME_CACHE_PATH =
+  /(?:^|[\\/])(?:cache|\.cache|glcache|dxcache|dxccache|vkcache|oglcache|shadercache|shader_cache|nv_cache|computecache|d3dscache|optixcache|mesa_shader_cache(?:_sf)?|fossilize)(?:[\\/]|$)|(?:^|[\\/])(?:appdata[\\/](?:local|locallow|roaming)|programdata)[\\/](?:nvidia(?:\s+corporation)?|amd|intel|microsoft)(?:[\\/]|$)|^[a-z]:[\\/]windows(?:[\\/]|$)/i;
+
+const RENDERER_CACHE_FILENAME =
+  /^(?:d3d\d*|vulkan|vk|opengl|gl|metal)[_-](?:shaders?|pipelines?)(?:[_.-]|$)/i;
+
+export function isNonGameCachePath(raw: string) {
+  return (
+    NON_GAME_CACHE_PATH.test(raw) || RENDERER_CACHE_FILENAME.test(basename(raw))
+  );
+}
+
 export function stripQuotes(value: string) {
   const trimmed = value.trim();
   if (

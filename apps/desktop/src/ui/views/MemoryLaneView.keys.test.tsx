@@ -32,6 +32,10 @@ const games: DiscoverGame[] = Array.from({ length: 15 }, (_, index) => ({
   coverUrl: `https://example.com/${index}.jpg`,
   source: "igdb",
   releaseYear: 2001,
+  // Game 1 has a trailer.
+  ...(index === 0
+    ? { videos: [{ name: "Launch trailer", youtubeId: "abc123" }] } // i18n-exempt: sample video name
+    : {}),
 }));
 
 vi.mock("../../memoryLane/api", () => ({
@@ -140,4 +144,31 @@ it("keeps the arrows, Space and Enter of a round out of the sidebar", async () =
   expect(useAppStore.getState().activeView).toBe("memoryLane");
   expect(content.textContent).not.toContain("Keep going?");
   expect(content.textContent).toContain("Game 11");
+});
+
+it("opens the trailer as a modal dialog that takes the focus, keeps Tab inside and closes with Esc", async () => {
+  // The YouTube frame stays empty: no request leaves the test.
+  (
+    window as unknown as {
+      happyDOM: {
+        settings: { navigation: { disableChildFrameNavigation: boolean } };
+      };
+    }
+  ).happyDOM.settings.navigation.disableChildFrameNavigation = true;
+  await startRound();
+  press("t");
+  const dialog = document.querySelector<HTMLElement>(
+    '[role="dialog"][aria-modal="true"]',
+  )!;
+  expect(dialog).not.toBeNull();
+  expect(dialog.contains(document.activeElement)).toBe(true);
+
+  const buttons = [...dialog.querySelectorAll<HTMLButtonElement>("button")];
+  buttons.at(-1)!.focus();
+  press("Tab");
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement).not.toBe(buttons.at(-1));
+
+  press("Escape");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

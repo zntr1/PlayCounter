@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   EyeOff,
   FolderHeart,
+  MoreHorizontal,
   Pencil,
   Plus,
   PinOff,
@@ -21,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -473,6 +475,9 @@ export function LibraryOrganizationToolbar({
   const [menuShelfId, setMenuShelfId] = useState<string | null>(null);
   const shelfMenu = useContextMenu();
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  /** The open shelf's ⋯: a click on it toggles the menu, so the menu's own
+   *  outside click leaves it alone. Only ever one is shown. */
+  const dotsRef = useRef<HTMLButtonElement>(null);
   const closeShelfMenu = useCallback(() => {
     shelfMenu.close();
     menuTriggerRef.current?.focus();
@@ -549,6 +554,36 @@ export function LibraryOrganizationToolbar({
     };
   }
 
+  /** Left / Right, Home / End move between the shelf tabs; Enter or Space
+   *  opens the focused one. Shelves behind "+N more" are skipped. */
+  function moveBetweenTabs(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const from =
+      event.target instanceof HTMLElement &&
+      event.target.closest('[role="tab"]');
+    if (!from) return;
+    const tabs = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        '[role="tab"]:not([data-rail-hidden])',
+      ),
+    ];
+    const index = tabs.indexOf(from as HTMLElement);
+    const next =
+      event.key === "ArrowRight"
+        ? tabs[(index + 1) % tabs.length]
+        : event.key === "ArrowLeft"
+          ? tabs[(index - 1 + tabs.length) % tabs.length]
+          : event.key === "Home"
+            ? tabs[0]
+            : event.key === "End"
+              ? tabs[tabs.length - 1]
+              : undefined;
+    if (!next || index < 0) return;
+    event.preventDefault();
+    next.focus();
+  }
+
   /** Right-click or the menu key on a shelf opens its menu. From the "+N
    *  more" list, the list closes and focus later goes back to "+N more". */
   function shelfMenuHandlers(id: string, inList = false) {
@@ -598,6 +633,7 @@ export function LibraryOrganizationToolbar({
             aria-label={t("Library shelf")}
             data-library-shelf-rail=""
             className="library-toolbar-shelves flex min-w-0 flex-wrap items-center gap-1.5"
+            onKeyDown={moveBetweenTabs}
           >
             <Pill
               {...dropProps("all", false)}
@@ -624,34 +660,61 @@ export function LibraryOrganizationToolbar({
               <LibraryGameHoverHint />
             </Pill>
             {shelves.map((shelf) => (
-              <Pill
-                key={shelf.id}
-                className="max-w-full [&>svg]:shrink-0 [&>span:last-child]:shrink-0"
-                data-tour={
-                  practice
-                    ? shelf.filters
-                      ? "demo-filtered-shelf"
-                      : "demo-personal-shelf"
-                    : undefined
-                }
-                {...dropProps(shelf.id, !shelf.filters)}
-                data-rail-hidden={
-                  railHidden.includes(shelf.id) ? "" : undefined
-                }
-                role="tab"
-                aria-selected={selection === shelf.id}
-                selected={selection === shelf.id}
-                icon={shelfIcon(shelf)}
-                count={counts[shelf.id]}
-                title={shelfTitle(shelf)}
-                onClick={() => onSelect(shelf.id)}
-                {...shelfMenuHandlers(shelf.id)}
-              >
-                <span className="min-w-0 truncate" title={shelf.name}>
-                  {shelf.name}
-                </span>
-                <LibraryGameHoverHint />
-              </Pill>
+              <Fragment key={shelf.id}>
+                <Pill
+                  className="max-w-full [&>svg]:shrink-0 [&>span:last-child]:shrink-0"
+                  data-tour={
+                    practice
+                      ? shelf.filters
+                        ? "demo-filtered-shelf"
+                        : "demo-personal-shelf"
+                      : undefined
+                  }
+                  {...dropProps(shelf.id, !shelf.filters)}
+                  data-rail-hidden={
+                    railHidden.includes(shelf.id) ? "" : undefined
+                  }
+                  role="tab"
+                  aria-selected={selection === shelf.id}
+                  selected={selection === shelf.id}
+                  icon={shelfIcon(shelf)}
+                  count={counts[shelf.id]}
+                  title={shelfTitle(shelf)}
+                  onClick={() => onSelect(shelf.id)}
+                  {...shelfMenuHandlers(shelf.id)}
+                >
+                  <span className="min-w-0 truncate" title={shelf.name}>
+                    {shelf.name}
+                  </span>
+                  <LibraryGameHoverHint />
+                </Pill>
+                {/* The shelf's menu without a right-click: for a trackpad,
+                    the keyboard and a controller. */}
+                {selection === shelf.id ? (
+                  <Pill
+                    ref={dotsRef}
+                    icon={MoreHorizontal}
+                    className="px-2"
+                    aria-label={t("More actions for {{name}}", {
+                      name: shelf.name,
+                    })}
+                    title={t("More actions for {{name}}", { name: shelf.name })}
+                    aria-haspopup="menu"
+                    aria-expanded={shelfMenu.open && menuShelfId === shelf.id}
+                    onClick={(event) => {
+                      // A second click closes it again.
+                      if (shelfMenu.open && menuShelfId === shelf.id) {
+                        closeShelfMenu();
+                        return;
+                      }
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      menuTriggerRef.current = event.currentTarget;
+                      setMenuShelfId(shelf.id);
+                      shelfMenu.openAt({ x: rect.left, y: rect.bottom + 6 });
+                    }}
+                  />
+                ) : null}
+              </Fragment>
             ))}
             {/* Always here, so its width can be measured; shown only while
                 shelves wait behind it. A game dragged onto it opens the list. */}
@@ -681,6 +744,7 @@ export function LibraryOrganizationToolbar({
             </Pill>
             <Pill
               data-tour={practice ? "demo-new-shelf" : undefined}
+              aria-haspopup="dialog"
               icon={Plus}
               onClick={() => edit("new")}
             >
@@ -1083,6 +1147,8 @@ export function LibraryOrganizationToolbar({
           dataTour={practice ? "demo-library-menu" : undefined}
           open={shelfMenu.open}
           position={shelfMenu.position}
+          anchorRef={dotsRef}
+          returnFocusRef={menuTriggerRef}
           onClose={closeShelfMenu}
           focusFirstItem
         >

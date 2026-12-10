@@ -126,6 +126,7 @@ const noGames: LibraryScanResult = {
 beforeEach(async () => {
   vi.resetModules();
   vi.resetAllMocks();
+  await (await import("../../i18n")).applyLanguage("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // A shown game is looked up at once; tests that import one set the answer.
   mocks.reverse.mockReturnValue(new Promise(() => {}));

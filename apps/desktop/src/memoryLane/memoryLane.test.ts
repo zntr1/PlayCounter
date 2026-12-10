@@ -14,6 +14,7 @@ import {
 } from "./answers";
 import { checkpointDue, fillDeck, isNewCard, platformPageUrl } from "./deck";
 import { LANE_PLATFORMS, laneLifetime, platformEras } from "./platforms";
+import { suggestedHours, timeToBeatSuggestions } from "./timeSuggestions";
 
 /* Memory lane, from the sentences of docs/nostalgia-discover-plan.md. */
 
@@ -321,5 +322,45 @@ describe("the pick", () => {
       LANE_PLATFORMS.length,
     );
     expect(pc.end).toBeNull();
+  });
+});
+
+describe("time-to-beat suggestions", () => {
+  it("rounds 2 h+ to whole hours, 1–2 h to half hours, and under 1 h to quarter hours", () => {
+    expect(suggestedHours(32_400)).toBe(9);
+    expect(suggestedHours(31_320)).toBe(9); // 8.7 h
+    expect(suggestedHours(5_400)).toBe(1.5);
+    expect(suggestedHours(4_200)).toBe(1); // 1.17 h
+    expect(suggestedHours(2_700)).toBe(0.75);
+    expect(suggestedHours(300)).toBe(0.25); // minimum 15 min
+  });
+
+  it("returns distinct IGDB paces shortest first and drops missing or duplicate hour picks", () => {
+    expect(timeToBeatSuggestions(undefined)).toEqual([]);
+    expect(
+      timeToBeatSuggestions({
+        hastilySeconds: 31_320, // 9 h
+        normallySeconds: 54_000, // 15 h
+        completelySeconds: 79_200, // 22 h
+        count: 420,
+      }),
+    ).toEqual([
+      { pace: "hastily", hours: 9, seconds: 31_320 },
+      { pace: "normally", hours: 15, seconds: 54_000 },
+      { pace: "completely", hours: 22, seconds: 79_200 },
+    ]);
+
+    // When two paces round to the same hour, only one chip is kept so clicking never selects two.
+    expect(
+      timeToBeatSuggestions({
+        hastilySeconds: 29_500, // 8.19 h -> 8 h
+        normallySeconds: 30_200, // 8.39 h -> 8 h
+        completelySeconds: 54_000, // 15 h
+        count: 3,
+      }).map((entry) => [entry.pace, entry.hours]),
+    ).toEqual([
+      ["hastily", 8],
+      ["completely", 15],
+    ]);
   });
 });

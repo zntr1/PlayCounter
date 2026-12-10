@@ -40,6 +40,7 @@ import {
   initializeAutomaticBackups,
   disposeAutomaticBackups,
 } from "./automaticBackups";
+import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
 import type {
   CommunityGameAlias,
@@ -77,6 +78,10 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   useAppStore,
+  useProcessScan,
+  useToolUsage,
+  applyPersistedProjection,
+  persistableState,
   BUILD_STAGE,
   DEFAULT_API_ENDPOINT,
   canonicalGameKey,
@@ -141,6 +146,7 @@ import {
 } from "./discoveredReminder";
 import { matchesProcessPatternSet } from "./ignoredProcessPatterns";
 import { reportInstallPresence } from "./installPresence";
+import { formatReportedAppVersion, readInstallSource } from "./installSource";
 import { startFeedbackReplies } from "./feedbackReplies";
 import { startCurrentCoverRefresh } from "./currentCovers";
 import { currentPlatform } from "./platform";
@@ -355,6 +361,7 @@ import {
   applyLanguage,
   formatNumericDate,
   getT,
+  subscribeLanguage,
 } from "./i18n";
 
 const t = getT("tracker");
@@ -488,6 +495,25 @@ export type IgnoredProcessSuggestionOutcome = LocalProcessIgnoreOutcome & {
   suggestion: IgnoredProcessSuggestionResult;
 };
 
+export type BulkIgnoreDiscoveredItem = {
+  exeName: string;
+  exePath?: string | null;
+};
+
+export type BulkIgnoreDiscoveredUndoData = {
+  exeNames: string[];
+  folderKeys: string[];
+  restoredCacheEntries: ExeCacheEntry[];
+};
+
+export type BulkIgnoreDiscoveredOutcome = {
+  ignoredCount: number;
+  folderIgnoredCount: number;
+  ignoreFileUpdated: boolean;
+  suggestedCount: number;
+  undo: BulkIgnoreDiscoveredUndoData;
+};
+
 type IgnoredProcessesResponse = {
   processes: string[];
   userProcesses?: string[];
@@ -600,19 +626,17 @@ export async function initializeTracker() {
   // Whatever replaced saved data that failed to load must never be saved over
   // it. Nothing runs that could save until an update, a restore or a reset.
   if (isPersistenceSuspended()) {
-    useAppStore
-      .getState()
-      .setRuntimeError(
-        savedDataUnreadable
-          ? t(
-              "PlayCounter can't read its saved data. To protect it, tracking and saving are paused. Restore a backup with Import data in Settings, or reset PlayCounter to start over.",
-            )
-          : t(
-              "PlayCounter couldn't load your saved data. To protect it, tracking and saving are paused. Your data is still there and an update can fix this. Please send feedback.",
-            ),
-        // Tracking and saving stay paused, so the message stays on screen.
-        { closable: false },
-      );
+    useAppStore.getState().setRuntimeError(
+      savedDataUnreadable
+        ? t(
+            "PlayCounter can't read its saved data. To protect it, tracking and saving are paused. Restore a backup with Import data in Settings, or reset PlayCounter to start over.",
+          )
+        : t(
+            "PlayCounter couldn't load your saved data. To protect it, tracking and saving are paused. Your data is still there and an update can fix this. Please send feedback.",
+          ),
+      // Tracking and saving stay paused, so the message stays on screen.
+      { closable: false },
+    );
     return;
   }
   initializeAutomaticBackups();
@@ -642,30 +666,35 @@ export async function initializeTracker() {
   initializeControllerBridge();
   syncTrayNowPlaying();
   scheduleTraySync();
-  unsubscribeTraySync = useAppStore.subscribe((state, previousState) => {
-    if (
-      processTimer !== undefined &&
-      state.settings.pollingIntervalSeconds !==
-        previousState.settings.pollingIntervalSeconds
-    ) {
-      scheduleProcessPolling(state.settings.pollingIntervalSeconds);
-    }
-    if (state.activeSessions !== previousState.activeSessions) {
-      syncTrayNowPlaying();
-      scheduleTraySync();
-    }
-    // The tray texts are worded here, so a new language needs them again.
-    if (state.settings.language !== previousState.settings.language) {
-      syncTrayNowPlaying();
-    }
-    if (
-      state.backendHealth.status === "online" &&
-      previousState.backendHealth.status !== "online" &&
-      !canonicalBackfillDone
-    ) {
-      void backfillCanonicalGameIds();
-    }
-  });
+  const unsubscribeStoreTraySync = useAppStore.subscribe(
+    (state, previousState) => {
+      if (
+        processTimer !== undefined &&
+        state.settings.pollingIntervalSeconds !==
+          previousState.settings.pollingIntervalSeconds
+      ) {
+        scheduleProcessPolling(state.settings.pollingIntervalSeconds);
+      }
+      if (state.activeSessions !== previousState.activeSessions) {
+        syncTrayNowPlaying();
+        scheduleTraySync();
+      }
+      if (
+        state.backendHealth.status === "online" &&
+        previousState.backendHealth.status !== "online" &&
+        !canonicalBackfillDone
+      ) {
+        void backfillCanonicalGameIds();
+      }
+    },
+  );
+  // The tray texts are worded here, so send them again once a newly picked
+  // language has finished loading.
+  const unsubscribeLanguageTraySync = subscribeLanguage(syncTrayNowPlaying);
+  unsubscribeTraySync = () => {
+    unsubscribeStoreTraySync();
+    unsubscribeLanguageTraySync();
+  };
   logRuntime("tracker state hydrated");
 
   startupTimer = window.setTimeout(() => {
@@ -1751,7 +1780,6 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     playtimeAdjustments,
     customHeroArt: sanitizeCustomHeroArt(persisted.customHeroArt),
     customCoverArt: sanitizeCustomCoverArt(persisted.customCoverArt),
-    toolUsage: sanitizeToolUsage(persisted.toolUsage),
     collapsedSections: normalizeCollapsedSections(persisted.collapsedSections),
     autoDetectedGameKeys,
     memoryLaneNotPlayed: Array.isArray(persisted.memoryLaneNotPlayed)
@@ -1794,6 +1822,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
         : null,
     discordInviteDone: persisted.discordInviteDone === true,
   });
+  useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
   if (
     shouldPersistAchievementMigration ||
     shouldPersistLaunchPathOptOut ||
@@ -1834,12 +1863,12 @@ export function loadSavedDataWhileRunning(saved: Record<string, unknown>) {
     // Switch first, so whatever re-renders on the change reads the new
     // language.
     applyFormats(incoming.formatRegion, incoming.clockFormat);
-    applyLanguage(incoming.language);
+    void applyLanguage(incoming.language);
     hydrate({ whileRunning: true });
   } catch (error) {
     restorePersistedText(previous);
     applyFormats(before.formatRegion, before.clockFormat);
-    applyLanguage(before.language);
+    void applyLanguage(before.language);
     throw error;
   }
   const settings = useAppStore.getState().settings as Settings &
@@ -1949,6 +1978,48 @@ export async function setUserIgnoredProcess(exeName: string, ignored: boolean) {
   );
   if (!ignored) restoreDismissedWatchFolders(exeName);
   void requestProcessScan("after ignored process update");
+}
+
+export async function setUserIgnoredProcesses(
+  exeNames: readonly string[],
+  ignored: boolean,
+  options: { scan?: boolean } = {},
+) {
+  const uniqueNames = [
+    ...new Map(
+      exeNames
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0)
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  ];
+  if (uniqueNames.length === 0) return;
+  logRuntime(
+    `user ignored processes ${ignored ? "add" : "remove"} requested (${uniqueNames.length})`,
+  );
+  const response = await invoke<IgnoredProcessesResponse>(
+    "set_user_ignored_processes",
+    {
+      exeNames: uniqueNames,
+      ignored,
+    },
+  );
+  useAppStore
+    .getState()
+    .setIgnoredProcesses(
+      response.processes,
+      response.userFilePath,
+      response.userProcesses,
+    );
+  logRuntime(
+    `user ignored processes ${ignored ? "added" : "removed"} (${uniqueNames.length})`,
+  );
+  if (!ignored) {
+    for (const exeName of uniqueNames) restoreDismissedWatchFolders(exeName);
+  }
+  if (options.scan !== false) {
+    void requestProcessScan("after ignored processes update");
+  }
 }
 
 function matchesGameAlias(
@@ -2895,18 +2966,22 @@ function creditRunningTools(processes: ProcessSnapshot[]) {
       exePath: process.exePath,
     });
   }
+  const currentToolUsage = useToolUsage.getState().toolUsage;
   const toolUsage = creditToolUsage(
-    state.toolUsage,
+    currentToolUsage,
     running,
     previous ?? now,
     now,
   );
-  if (toolUsage !== state.toolUsage) useAppStore.setState({ toolUsage });
+  if (toolUsage !== currentToolUsage) useToolUsage.setState({ toolUsage });
 }
 
 function syncDiscoveredReviewReminder() {
   const state = useAppStore.getState();
-  const count = countNeedsReview(state);
+  const count = countNeedsReview({
+    ...state,
+    processes: useProcessScan.getState().processes,
+  });
   if (state.suppressStartupNotificationsOnce) {
     baselineDiscoveredReviewReminder(count);
     return;
@@ -2941,7 +3016,10 @@ function syncDiscoveredReviewReminder() {
 }
 
 function baselineDiscoveredReviewReminder(
-  count = countNeedsReview(useAppStore.getState()),
+  count = countNeedsReview({
+    ...useAppStore.getState(),
+    processes: useProcessScan.getState().processes,
+  }),
 ) {
   useAppStore.setState({
     discoveredReviewReminder:
@@ -5610,7 +5688,7 @@ function cacheToolResult(exeName: string, tool: Game) {
     const discoveredSeconds =
       (existing.trackedSeconds ?? 0) +
       (Number.isFinite(openSeconds) ? Math.max(0, openSeconds) : 0);
-    useAppStore.setState((current) => ({
+    useToolUsage.setState((current) => ({
       toolUsage: carryDiscoveredSeconds(
         current.toolUsage,
         key,
@@ -5759,6 +5837,8 @@ function moveGameTimeToSoftware(exeName: string) {
     recentSessions: current.recentSessions.filter(
       (session) => !isThisExe(session),
     ),
+  }));
+  useToolUsage.setState((current) => ({
     toolUsage: addToolIntervals(current.toolUsage, key, intervals),
   }));
   state.removeLaunchTarget(exeName);
@@ -5776,7 +5856,7 @@ function creditAmbiguousTimeToSoftware(ambiguous: AmbiguousProcessMatch) {
     (ambiguous.endedAt
       ? Date.parse(ambiguous.endedAt)
       : (lastToolTickAt ?? Date.now())) - (ambiguous.pausedMs ?? 0);
-  useAppStore.setState((current) => ({
+  useToolUsage.setState((current) => ({
     toolUsage: addToolIntervals(
       current.toolUsage,
       ambiguous.exeName.toLowerCase(),
@@ -5925,7 +6005,7 @@ export async function ignoreTrackedExecutableAsSoftware(
 /** Art picked on this PC for a tool, or null to go back to the shared art
  *  or the app's icon. Kept per executable, like the hours. */
 export function setToolArt(exeNames: readonly string[], artUrl: string | null) {
-  useAppStore.setState((state) => ({
+  useToolUsage.setState((state) => ({
     toolUsage: withToolArt(
       state.toolUsage,
       exeNames.map((exeName) => exeName.toLowerCase()),
@@ -6052,22 +6132,24 @@ function accumulateUnmatchedRuntime(
   const state = useAppStore.getState();
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const exeCache = new Map(state.exeCache);
-  let changed = false;
+  let exeCache: Map<string, ExeCacheEntry> | null = null;
+  const setEntry = (key: string, entry: ExeCacheEntry) => {
+    exeCache ??= new Map(state.exeCache);
+    exeCache.set(key, entry);
+  };
 
   const isIgnored = (key: string) =>
     matchesProcessPatternSet(key, state.userIgnoredProcesses) ||
     matchesProcessPatternSet(key, state.blacklist) ||
     matchesProcessPatternSet(key, state.ignoredProcesses);
 
-  for (const [key, entry] of exeCache) {
+  for (const [key, entry] of state.exeCache) {
     if (entry.state !== "unmatched") continue;
 
     if (isIgnored(key)) {
       if (entry.trackedSeconds || entry.runningSince) {
         const { trackedSeconds: _t, runningSince: _r, ...rest } = entry;
-        exeCache.set(key, rest);
-        changed = true;
+        setEntry(key, rest);
       }
       continue;
     }
@@ -6101,8 +6183,7 @@ function accumulateUnmatchedRuntime(
         }
       }
       if (next !== entry) {
-        exeCache.set(key, next);
-        changed = true;
+        setEntry(key, next);
       }
     } else if (entry.runningSince) {
       const since = Date.parse(entry.runningSince);
@@ -6110,15 +6191,14 @@ function accumulateUnmatchedRuntime(
         ? Math.max(0, (now - since) / 1000)
         : 0;
       const { runningSince: _r, ...rest } = entry;
-      exeCache.set(key, {
+      setEntry(key, {
         ...rest,
         trackedSeconds: (entry.trackedSeconds ?? 0) + delta,
       });
-      changed = true;
     }
   }
 
-  if (changed) useAppStore.setState({ exeCache });
+  if (exeCache) useAppStore.setState({ exeCache });
 }
 
 // Credits runtime accumulated while an executable was unmatched to the game it
@@ -6488,10 +6568,12 @@ function runningGenericCopy(
 ): ProcessSnapshot | undefined {
   const state = useAppStore.getState();
   const key = session.exeName.toLowerCase();
-  const copies = state.processes.filter(
-    (process) =>
-      process.exeName.toLowerCase() === key && genericExeFolder(process),
-  );
+  const copies = useProcessScan
+    .getState()
+    .processes.filter(
+      (process) =>
+        process.exeName.toLowerCase() === key && genericExeFolder(process),
+    );
   return (
     copies.find(
       (process) =>
@@ -6899,12 +6981,7 @@ export async function reportNegativeMatch(
   return { ...localOutcome, report };
 }
 
-async function ignoreProcessLocally(
-  exeName: string,
-  exePaths: readonly (string | null | undefined)[] = [],
-): Promise<LocalProcessIgnoreOutcome> {
-  const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
-  if (folderOutcome) return folderOutcome;
+function applyLocalNameIgnore(exeName: string) {
   const key = exeName.toLowerCase();
   const state = useAppStore.getState();
   // The in-app block is synchronous and is deliberately kept even when the
@@ -6923,6 +7000,16 @@ async function ignoreProcessLocally(
   state.removeExeCacheEntry(exeName);
   state.removeLaunchTarget(exeName);
   state.removeAmbiguousMatch(exeName);
+}
+
+async function ignoreProcessLocally(
+  exeName: string,
+  exePaths: readonly (string | null | undefined)[] = [],
+): Promise<LocalProcessIgnoreOutcome> {
+  const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
+  if (folderOutcome) return folderOutcome;
+  const key = exeName.toLowerCase();
+  applyLocalNameIgnore(exeName);
   persist();
 
   let ignoreFileUpdated = false;
@@ -6949,6 +7036,7 @@ async function ignoreProcessLocally(
 function ignoreExeFoldersLocally(
   exeName: string,
   exePaths: readonly (string | null | undefined)[],
+  options: { persistChanges?: boolean } = {},
 ): LocalProcessIgnoreOutcome | null {
   const folders = [
     ...new Set(
@@ -7001,7 +7089,7 @@ function ignoreExeFoldersLocally(
       state.removeLaunchTarget(exeName);
     }
   }
-  persist();
+  if (options.persistChanges !== false) persist();
   logRuntime(`process ignored in folder ${exeName}: ${folders.join(", ")}`);
   return {
     localBlockApplied: true,
@@ -7086,6 +7174,147 @@ export async function ignoreDiscoveredProcess(
   void requestProcessScan("after process ignored");
   logRuntime(`process ignored locally ${exeName}`);
   return { ...local, suggestion: { kind: "disabled" } };
+}
+
+export async function ignoreDiscoveredProcesses(
+  items: readonly BulkIgnoreDiscoveredItem[],
+): Promise<BulkIgnoreDiscoveredOutcome> {
+  const uniqueItems = [
+    ...new Map(
+      items
+        .filter((item) => item.exeName.trim().length > 0)
+        .map((item) => [item.exeName.toLowerCase(), item]),
+    ).values(),
+  ];
+  if (uniqueItems.length === 0) {
+    return {
+      ignoredCount: 0,
+      folderIgnoredCount: 0,
+      ignoreFileUpdated: true,
+      suggestedCount: 0,
+      undo: { exeNames: [], folderKeys: [], restoredCacheEntries: [] },
+    };
+  }
+
+  const initialState = useAppStore.getState();
+  const canSuggest =
+    initialState.settings.autoShareIgnoredProcesses &&
+    !isOfflineStatus(initialState.backendHealth.status) &&
+    Boolean(initialState.installUuid);
+  const installUuid = initialState.installUuid;
+  const ambiguousKeys = new Set(
+    initialState.ambiguousMatches.map((match) => match.exeName.toLowerCase()),
+  );
+
+  const restoredCacheEntries: ExeCacheEntry[] = [];
+  const suggestCandidates: string[] = [];
+  const nameIgnoredExes: string[] = [];
+  const folderKeys: string[] = [];
+
+  for (const item of uniqueItems) {
+    const key = item.exeName.toLowerCase();
+    const cached = initialState.exeCache.get(key);
+    if (cached?.state === "unmatched") {
+      restoredCacheEntries.push(cached);
+    }
+    if (
+      canSuggest &&
+      !isGenericExeName(item.exeName) &&
+      cached?.state !== "matched" &&
+      !ambiguousKeys.has(key)
+    ) {
+      suggestCandidates.push(item.exeName);
+    }
+
+    const folderOutcome = ignoreExeFoldersLocally(
+      item.exeName,
+      [item.exePath],
+      { persistChanges: false },
+    );
+    if (folderOutcome?.folder) {
+      const folderKey = scopedExeLinkKey(item.exeName, folderOutcome.folder);
+      if (folderKey) folderKeys.push(folderKey);
+      continue;
+    }
+
+    applyLocalNameIgnore(item.exeName);
+    nameIgnoredExes.push(item.exeName);
+  }
+
+  persist();
+
+  let ignoreFileUpdated = true;
+  if (nameIgnoredExes.length > 0) {
+    try {
+      await setUserIgnoredProcesses(nameIgnoredExes, true);
+    } catch (error) {
+      ignoreFileUpdated = false;
+      logRuntime(
+        `bulk process ignore-file update failed (${nameIgnoredExes.length}): ${formatError(error)}`,
+      );
+    }
+  } else if (folderKeys.length > 0) {
+    void requestProcessScan("after processes ignored");
+  }
+
+  let suggestedCount = 0;
+  if (suggestCandidates.length > 0 && installUuid) {
+    const concurrency = 4;
+    let nextIndex = 0;
+    const workers = Array.from(
+      { length: Math.min(concurrency, suggestCandidates.length) },
+      async () => {
+        while (nextIndex < suggestCandidates.length) {
+          const exeName = suggestCandidates[nextIndex++];
+          const result = await submitIgnoredProcessReport(exeName, installUuid);
+          if (result.kind === "suggested") suggestedCount++;
+        }
+      },
+    );
+    await Promise.all(workers);
+  }
+
+  logRuntime(
+    `bulk processes ignored count=${nameIgnoredExes.length + folderKeys.length} folders=${folderKeys.length} suggested=${suggestedCount}`,
+  );
+
+  return {
+    ignoredCount: nameIgnoredExes.length + folderKeys.length,
+    folderIgnoredCount: folderKeys.length,
+    ignoreFileUpdated,
+    suggestedCount,
+    undo: {
+      exeNames: nameIgnoredExes,
+      folderKeys,
+      restoredCacheEntries,
+    },
+  };
+}
+
+export async function restoreIgnoredDiscoveredProcesses(
+  undo: BulkIgnoreDiscoveredUndoData,
+) {
+  if (undo.exeNames.length > 0) {
+    await setUserIgnoredProcesses(undo.exeNames, false, { scan: false });
+  }
+  const state = useAppStore.getState();
+  for (const exeName of undo.exeNames) {
+    if (state.blacklist.has(exeName.toLowerCase())) {
+      state.toggleBlacklist(exeName, false);
+    }
+  }
+  for (const folderKey of undo.folderKeys) {
+    const entry = useAppStore.getState().ignoredExeFolders.get(folderKey);
+    useAppStore.getState().removeIgnoredExeFolder(folderKey);
+    if (entry) restoreDismissedWatchFolders(entry.exeName, entry.pathPrefix);
+  }
+  for (const entry of undo.restoredCacheEntries) {
+    if (!useAppStore.getState().exeCache.has(entry.exeName.toLowerCase())) {
+      useAppStore.getState().setExeCacheEntry(entry);
+    }
+  }
+  persist();
+  void requestProcessScan("after bulk ignore undone");
 }
 
 export function suggestIgnoredProcess(
@@ -7371,11 +7600,15 @@ async function sendInstallPresenceIfDue() {
 
   installPresencePingInFlight = (async () => {
     const state = useAppStore.getState();
-    const appVersion = await getVersion().catch(() => null);
+    const rawVersion = await getVersion().catch(() => null);
+    const appVersion =
+      typeof rawVersion === "string"
+        ? formatReportedAppVersion(rawVersion, await readInstallSource())
+        : null;
     const marker = await reportInstallPresence({
       installUuid: state.installUuid,
       apiEndpoint: state.settings.apiEndpoint,
-      appVersion: typeof appVersion === "string" ? appVersion : null,
+      appVersion,
       marker: state.installPresenceMarker,
       request: async (endpoint, payload) => {
         const response = await requestWithTimeout(
@@ -7490,65 +7723,10 @@ export function persist() {
     useAppStore.setState(reconciled);
     state = useAppStore.getState();
   }
-  const result = persistAppState(state);
+  const result = persistAppState(persistableState(state));
   if (result.status === "suspended") return;
   if (result.status !== "failed") {
-    useAppStore.setState((current) => {
-      const recentSessions = sameArrayItems(
-        current.recentSessions,
-        result.sessions,
-      )
-        ? current.recentSessions
-        : result.sessions;
-      const notifications = sameArrayItems(
-        current.notifications,
-        result.notifications,
-      )
-        ? current.notifications
-        : result.notifications;
-      const archivedGameSeconds = sameNumberRecord(
-        current.archivedGameSeconds,
-        result.archivedGameSeconds,
-      )
-        ? current.archivedGameSeconds
-        : result.archivedGameSeconds;
-      const archivedConsoleSeconds = sameNumberRecord(
-        current.archivedConsoleSeconds,
-        result.archivedConsoleSeconds,
-      )
-        ? current.archivedConsoleSeconds
-        : result.archivedConsoleSeconds;
-      // A new archive only when sessions really left History.
-      const archivedCounts =
-        result.archivedCounts === current.archivedCounts ||
-        JSON.stringify(result.archivedCounts) ===
-          JSON.stringify(current.archivedCounts)
-          ? current.archivedCounts
-          : result.archivedCounts;
-      if (
-        recentSessions === current.recentSessions &&
-        notifications === current.notifications &&
-        result.archivedSeconds === current.archivedSeconds &&
-        sameNumberRecord(
-          current.archivedPlaythroughSeconds,
-          result.archivedPlaythroughSeconds,
-        ) &&
-        archivedGameSeconds === current.archivedGameSeconds &&
-        archivedConsoleSeconds === current.archivedConsoleSeconds &&
-        archivedCounts === current.archivedCounts
-      ) {
-        return current;
-      }
-      return {
-        recentSessions,
-        notifications,
-        archivedSeconds: result.archivedSeconds,
-        archivedGameSeconds,
-        archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
-        archivedConsoleSeconds,
-        archivedCounts,
-      };
-    });
+    applyPersistedProjection(result);
   }
   if (result.status === "trimmed") {
     const oldest = result.removed.at(-1)?.startedAt;
@@ -7912,25 +8090,6 @@ export async function pollContributions(
       `contributions poll ${reason} failed: ${formatError(error)}`,
     );
   }
-}
-
-function sameArrayItems<T>(left: readonly T[], right: readonly T[]) {
-  return (
-    left.length === right.length &&
-    left.every((item, index) => item === right[index])
-  );
-}
-
-function sameNumberRecord(
-  left: Readonly<Record<string, number>>,
-  right: Readonly<Record<string, number>>,
-) {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  return (
-    leftKeys.length === rightKeys.length &&
-    leftKeys.every((key) => left[key] === right[key])
-  );
 }
 
 export function evaluateAndStoreMilestones(
@@ -9386,6 +9545,79 @@ export async function closeRunningGame(
   }
 }
 
+export type FocusGameOutcome =
+  | "focused"
+  | "notRunning"
+  | "noWindow"
+  | "blocked";
+
+/** Brings a running PC game's window back to the foreground. Uses the PIDs from
+ *  the latest scan right away for instant switching, and rescans once if those
+ *  PIDs have changed or are not cached yet. */
+export async function focusRunningGame(
+  sessionId: number,
+): Promise<FocusGameOutcome> {
+  const findSession = () =>
+    useAppStore
+      .getState()
+      .activeSessions.find(
+        (active) => active.id === sessionId && !active.timer && !active.console,
+      );
+  const session = findSession();
+  if (!session) return "notRunning";
+  const targetsFor = (active: ActiveSession) =>
+    (runningGameProcesses.get(sessionIdentityKey(active)) ?? []).flatMap(
+      (process) =>
+        process.pid !== undefined && process.startedAtUnix
+          ? [
+              {
+                pid: process.pid,
+                startedAtUnix: process.startedAtUnix,
+                exePath: process.exePath,
+              },
+            ]
+          : [],
+    );
+  let targets = targetsFor(session);
+  let rescanned = false;
+  if (targets.length === 0) {
+    rescanned = true;
+    await requestProcessScan("before focusing a game");
+    const current = findSession();
+    if (!current) return "notRunning";
+    targets = targetsFor(current);
+  }
+  if (targets.length === 0) {
+    logRuntime(`focus game ${session.gameName}: no process to focus`);
+    return "notRunning";
+  }
+  let outcome = await invoke<FocusGameOutcome>("focus_game_processes", {
+    targets,
+  });
+  if (!rescanned && (outcome === "notRunning" || outcome === "noWindow")) {
+    await requestProcessScan("refreshing processes before focusing a game");
+    const current = findSession();
+    if (!current) return "notRunning";
+    const freshTargets = targetsFor(current);
+    if (freshTargets.length === 0) return "notRunning";
+    targets = freshTargets;
+    outcome = await invoke<FocusGameOutcome>("focus_game_processes", {
+      targets,
+    });
+  }
+  logRuntime(
+    `focus game ${session.gameName} processes=${targets.length} outcome=${outcome}`,
+  );
+  if (outcome === "focused") {
+    if (useAppStore.getState().settings.hideToTrayOnGameStart === true) {
+      void hideMainWindowToTray();
+    }
+  } else if (outcome === "notRunning") {
+    void requestProcessScan("after focusing ended game");
+  }
+  return outcome;
+}
+
 export function setGamePlaytime(params: {
   gameId: number;
   igdbId?: number;
@@ -9758,7 +9990,6 @@ export function clearLocalLibrary() {
     playtimeAdjustments: {},
     customHeroArt: {},
     customCoverArt: {},
-    toolUsage: {},
     autoDetectedGameKeys: [],
     memoryLaneNotPlayed: [],
     libraryImports: new Map(),
@@ -9766,6 +9997,7 @@ export function clearLocalLibrary() {
     libraryInstalls: new Map(),
     scopedExeLinks: new Map(),
   });
+  useToolUsage.setState({ toolUsage: {} });
 
   logRuntime(
     `local library cleared matches=${cleared.matches} sessions=${cleared.sessions} active=${cleared.activeSessions} emulatorMappings=${cleared.emulatorMappings}`,

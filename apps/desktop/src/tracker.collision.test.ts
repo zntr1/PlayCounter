@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 import { createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
-import { useAppStore, type ExeCacheEntry } from "./store";
+import { useAppStore, useToolUsage, type ExeCacheEntry } from "./store";
 import {
   markTrackedExecutableAsSoftware,
   resetToolTickForTests,
@@ -168,7 +168,6 @@ beforeEach(() => {
     activeSessions: [],
     ambiguousMatches: [],
     recentSessions: [],
-    toolUsage: {},
     blacklist: new Set(),
     ignoredProcesses: new Set(),
     userIgnoredProcesses: new Set(),
@@ -183,6 +182,7 @@ beforeEach(() => {
     },
     settings: { ...useAppStore.getState().settings, trackTools: true },
   });
+  useToolUsage.setState({ toolUsage: {} });
 });
 
 afterEach(() => {
@@ -308,7 +308,7 @@ describe("the picker's software choice", () => {
       expect(state.ambiguousMatches).toEqual([]);
       expect(state.activeSessions).toEqual([]);
       expect(state.recentSessions).toEqual([]);
-      expect(totalSeconds(state.toolUsage[key])).toBe(
+      expect(totalSeconds(useToolUsage.getState().toolUsage[key])).toBe(
         (untilMs - detectedAtMs) / 1000,
       );
       expect(requestsTo("/api/community/suggestions")).toHaveLength(0);
@@ -348,7 +348,7 @@ describe("re-checking a tracked game", () => {
       "Code29Launcher.exe",
     ]);
     expect(state.launchTargets.has(key)).toBe(false);
-    const usage = state.toolUsage[key];
+    const usage = useToolUsage.getState().toolUsage[key];
     expect(usage.days["2026-09-20"]).toBe(3600);
     expect(usage.days["2026-09-21"]).toBe(3600);
     // The two hours moved plus the five seconds counted as software since.
@@ -384,7 +384,7 @@ describe("re-checking a tracked game", () => {
         expect.objectContaining({ exeName }),
       ]);
       expect(state.recentSessions).toHaveLength(1);
-      expect(state.toolUsage[key]).toBeUndefined();
+      expect(useToolUsage.getState().toolUsage[key]).toBeUndefined();
     },
   );
 
@@ -411,7 +411,9 @@ describe("re-checking a tracked game", () => {
     const state = useAppStore.getState();
     expect(state.recentSessions).toEqual([]);
     expect(state.activeSessions).toEqual([]);
-    expect(state.toolUsage[key].days["2026-09-20"]).toBe(3600);
+    expect(useToolUsage.getState().toolUsage[key].days["2026-09-20"]).toBe(
+      3600,
+    );
   });
 
   it("leaves the user's own custom game alone", async () => {
@@ -489,8 +491,12 @@ describe("It's software", () => {
     expect(state.recentSessions.map((entry) => entry.exeName)).toEqual([
       "obs-other.exe",
     ]);
-    expect(totalSeconds(state.toolUsage[key])).toBe(3600 + 20 * 60);
-    expect(state.toolUsage[key].carriedSeconds).toBeUndefined();
+    expect(totalSeconds(useToolUsage.getState().toolUsage[key])).toBe(
+      3600 + 20 * 60,
+    );
+    expect(
+      useToolUsage.getState().toolUsage[key].carriedSeconds,
+    ).toBeUndefined();
     expect(
       JSON.parse(requestsTo("/api/community/suggestions/cancel")[0][1].body),
     ).toMatchObject({ exeName, gameId: 77 });
@@ -514,7 +520,7 @@ describe("It's software", () => {
     const state = useAppStore.getState();
     expect(state.ambiguousMatches).toEqual([]);
     expect(state.exeCache.get(key)?.state).toBe("tool");
-    expect(totalSeconds(state.toolUsage[key])).toBe(600);
+    expect(totalSeconds(useToolUsage.getState().toolUsage[key])).toBe(600);
   });
 });
 

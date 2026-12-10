@@ -4,7 +4,7 @@ import { createBackupContents, createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 import { createPersistedPayload, isPersistenceSuspended } from "./persistence";
 import { isVisiting } from "./account/visitFlag";
-import { useAppStore } from "./store";
+import { persistableState, useAppStore } from "./store";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
 
@@ -235,7 +235,7 @@ export function runAutomaticBackup(
       try {
         // Use current durable state, including edits whose localStorage save is
         // still queued. Runtime sessions and machine-local paths stay excluded.
-        const source = createPersistedPayload(useAppStore.getState());
+        const source = createPersistedPayload(persistableState());
         validateBackupData(createTransferData(source), "data");
         const result = await invoke<BackupResult>("write_automatic_backup", {
           directory: preferences.directory,

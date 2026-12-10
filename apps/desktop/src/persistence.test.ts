@@ -2,6 +2,7 @@ import type { Session, Settings } from "@playcounter/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createPersistedPayload,
+  listenToSaves,
   LIVE_STORAGE_KEY,
   persistAppState,
   readPersistedRecord,
@@ -850,5 +851,39 @@ describe("saves while games, software and emulators run", () => {
     state = playMinutes(state, 2);
 
     expect(JSON.parse(readPersistedText()!)).toEqual(savedPayload(state));
+  });
+
+  it("skips storage writes, save notifications, and re-stringifying unchanged launch maps on idle scans", () => {
+    const { storage, writesTo } = installMemoryStorage();
+    const listener = vi.fn();
+    listenToSaves(listener);
+    try {
+      const state = {
+        ...playingState(),
+        launchWayChoices: new Map([["igdb:42", "launcher"]]),
+        launchArguments: new Map([["igdb:42", "-windowed"]]),
+      };
+      expect(persistAppState(state).status).toBe("saved");
+      expect(storage.setItem).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      // An identical idle scan writes nothing and does not wake save listeners.
+      expect(persistAppState(state).status).toBe("saved");
+      expect(storage.setItem).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      // A live-only change keeps STORAGE_KEY untouched even with launch maps set.
+      const next = {
+        ...playOneMinute(state, T0 + 60_000),
+        launchWayChoices: state.launchWayChoices,
+        launchArguments: state.launchArguments,
+      };
+      expect(persistAppState(next).status).toBe("saved");
+      expect(writesTo(STORAGE_KEY)).toHaveLength(1);
+      expect(writesTo(LIVE_STORAGE_KEY)).toHaveLength(1);
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      listenToSaves(null);
+    }
   });
 });

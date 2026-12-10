@@ -46,6 +46,8 @@ import {
   createPersistedPayload,
   persistAppState,
   writePersistedRecord,
+  type PersistableAppState,
+  type PersistedProjection,
 } from "./persistence";
 import { toggleCollapsedSection } from "./sectionCollapse";
 import { splitStoredSessions } from "./sessionPersistence";
@@ -213,6 +215,7 @@ export type GameMetadata = {
   name: string;
   coverUrl: string;
   releaseYear?: number;
+  platforms?: string[];
   source: Exclude<GameSource, "custom">;
 };
 
@@ -501,6 +504,28 @@ export const useRuntimeLog = create<{ entries: RuntimeLogEntry[] }>(() => ({
   entries: [],
 }));
 
+export type ProcessScanState = {
+  processes: ProcessSnapshot[];
+  lastProcessScanAt: string | null;
+  lastProcessScanError: string | null;
+};
+
+/* Process scan snapshots live in their own store, like useRuntimeLog. Every
+ * ~5s scan writes a fresh process list and timestamp; keeping them out of
+ * useAppStore avoids running every card selector in My Games on every scan. */
+export const useProcessScan = create<ProcessScanState>(() => ({
+  processes: [],
+  lastProcessScanAt: null,
+  lastProcessScanError: null,
+}));
+
+/* Software usage time, credited on every ~5s scan while tracked software
+ * (Discord, Steam, Spotify, ...) runs. Kept out of useAppStore for the same
+ * reason as useRuntimeLog and useProcessScan: only SoftwareView subscribes. */
+export const useToolUsage = create<{ toolUsage: ToolUsage }>(() => ({
+  toolUsage: {},
+}));
+
 export type BackendHealthStatus =
   | "checking"
   | "online"
@@ -642,9 +667,6 @@ export type AppState = {
   knownEmulators: Map<string, KnownEmulator>;
   recentSessions: Session[];
   gameMetadata: Map<string, GameMetadata>;
-  processes: ProcessSnapshot[];
-  lastProcessScanAt: string | null;
-  lastProcessScanError: string | null;
   ignoredProcesses: Set<string>;
   userIgnoredProcesses: Set<string>;
   userIgnoredProcessesPath: string | null;
@@ -696,8 +718,6 @@ export type AppState = {
   customHeroArt: Record<string, string>;
   /** Cover art picked by hand; see pickedCovers.ts. */
   customCoverArt: Record<string, string>;
-  /** Software time per executable; see toolUsage.ts. */
-  toolUsage: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
   /** IGDB ids of the games answered "Not played" in Memory lane, on this PC
@@ -1104,21 +1124,109 @@ export function foldSessionsIntoArchive(
   );
 }
 
+export function persistableState(
+  state: AppState = useAppStore.getState(),
+): PersistableAppState {
+  return {
+    ...state,
+    toolUsage: useToolUsage.getState().toolUsage,
+  };
+}
+
+function sameArrayItems<T>(left: readonly T[], right: readonly T[]) {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((item, index) => item === right[index]))
+  );
+}
+
+function sameNumberRecord(
+  left: Record<string, number>,
+  right: Record<string, number>,
+) {
+  if (left === right) return true;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  return (
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every((key) => left[key] === right[key])
+  );
+}
+
+/** Applies the persisted projection back to useAppStore only when something
+ *  actually changed, so no-op saves never trigger a store-wide selector sweep. */
+export function applyPersistedProjection(result: PersistedProjection) {
+  useAppStore.setState((current) => {
+    const recentSessions = sameArrayItems(
+      current.recentSessions,
+      result.sessions,
+    )
+      ? current.recentSessions
+      : result.sessions;
+    const notifications = sameArrayItems(
+      current.notifications,
+      result.notifications,
+    )
+      ? current.notifications
+      : result.notifications;
+    const archivedGameSeconds = sameNumberRecord(
+      current.archivedGameSeconds,
+      result.archivedGameSeconds,
+    )
+      ? current.archivedGameSeconds
+      : result.archivedGameSeconds;
+    const archivedConsoleSeconds = sameNumberRecord(
+      current.archivedConsoleSeconds,
+      result.archivedConsoleSeconds,
+    )
+      ? current.archivedConsoleSeconds
+      : result.archivedConsoleSeconds;
+    // A new archive only when sessions really left History.
+    const archivedCounts =
+      result.archivedCounts === current.archivedCounts ||
+      JSON.stringify(result.archivedCounts) ===
+        JSON.stringify(current.archivedCounts)
+        ? current.archivedCounts
+        : result.archivedCounts;
+    if (
+      recentSessions === current.recentSessions &&
+      notifications === current.notifications &&
+      result.archivedSeconds === current.archivedSeconds &&
+      sameNumberRecord(
+        current.archivedPlaythroughSeconds,
+        result.archivedPlaythroughSeconds,
+      ) &&
+      archivedGameSeconds === current.archivedGameSeconds &&
+      archivedConsoleSeconds === current.archivedConsoleSeconds &&
+      archivedCounts === current.archivedCounts
+    ) {
+      return current;
+    }
+    return {
+      recentSessions,
+      notifications,
+      archivedSeconds: result.archivedSeconds,
+      archivedGameSeconds,
+      archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
+      archivedConsoleSeconds,
+      archivedCounts,
+    };
+  });
+}
+
+let persistSoonPending = false;
+
 function persistSoon() {
+  if (persistSoonPending) return;
+  persistSoonPending = true;
   queueMicrotask(() => {
+    persistSoonPending = false;
     const state = useAppStore.getState();
-    const result = persistAppState(state);
+    const result = persistAppState(persistableState(state));
     if (result.status === "suspended") return;
     if (result.status !== "failed") {
-      useAppStore.setState({
-        recentSessions: result.sessions,
-        notifications: result.notifications,
-        archivedSeconds: result.archivedSeconds,
-        archivedGameSeconds: result.archivedGameSeconds,
-        archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
-        archivedConsoleSeconds: result.archivedConsoleSeconds,
-        archivedCounts: result.archivedCounts,
-      });
+      applyPersistedProjection(result);
     }
     if (result.status === "trimmed") {
       const oldest = result.removed.at(-1)?.startedAt;
@@ -1195,9 +1303,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   knownEmulators: new Map(),
   recentSessions: [],
   gameMetadata: new Map(),
-  processes: [],
-  lastProcessScanAt: null,
-  lastProcessScanError: null,
   ignoredProcesses: new Set(),
   userIgnoredProcesses: new Set(),
   userIgnoredProcessesPath: null,
@@ -1238,7 +1343,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   playtimeAdjustments: {},
   customHeroArt: {},
   customCoverArt: {},
-  toolUsage: {},
   collapsedSections: [],
   autoDetectedGameKeys: [],
   memoryLaneNotPlayed: [],
@@ -1586,13 +1690,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       return { gameMetadata };
     }),
   setProcesses: (processes) =>
-    set({
+    useProcessScan.setState({
       processes,
       lastProcessScanAt: new Date().toISOString(),
       lastProcessScanError: null,
     }),
   setProcessScanError: (lastProcessScanError) =>
-    set({ lastProcessScanError, lastProcessScanAt: new Date().toISOString() }),
+    useProcessScan.setState({
+      lastProcessScanError,
+      lastProcessScanAt: new Date().toISOString(),
+    }),
   setIgnoredProcesses: (processes, userIgnoredProcessesPath, userProcesses) =>
     set({
       ignoredProcesses: new Set(
@@ -2174,9 +2281,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     const settings = createDefaultSettings();
     // A settings reset must never trim history to make room. Save the current
     // durable data with only its settings replaced, or report the write failure.
-    writePersistedRecord(createPersistedPayload({ ...get(), settings }));
+    writePersistedRecord(
+      createPersistedPayload(persistableState({ ...get(), settings })),
+    );
     applyFormats(settings.formatRegion, settings.clockFormat);
-    applyLanguage(settings.language);
+    void applyLanguage(settings.language);
     set({ settings });
     applyTheme(settings.theme, settings.accentColor);
   },
@@ -2194,7 +2303,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setLanguage: (language) => {
     // Switch first, so whatever re-renders on the change reads the new language.
-    applyLanguage(language);
+    void applyLanguage(language);
     set((state) => ({
       settings: { ...state.settings, language },
     }));
@@ -2772,9 +2881,31 @@ function storedJournalKeysByGame(
   return lastJournalKeysByGame.keysByGame;
 }
 
+let lastReconciledPlaythroughs:
+  | {
+      identity: (game: GameIdentityRef) => string;
+      gameJournals: AppState["gameJournals"];
+      activeSessions: AppState["activeSessions"];
+      recentSessions: AppState["recentSessions"];
+      result: {
+        activeSessions: AppState["activeSessions"];
+        recentSessions: AppState["recentSessions"];
+      };
+    }
+  | undefined;
+
 /** A partial game correction must not leave sessions assigned to another game. */
 export function reconcileSessionPlaythroughs(state: AppState) {
   const identity = personalGameIdentity(state);
+  if (
+    lastReconciledPlaythroughs &&
+    lastReconciledPlaythroughs.identity === identity &&
+    lastReconciledPlaythroughs.gameJournals === state.gameJournals &&
+    lastReconciledPlaythroughs.activeSessions === state.activeSessions &&
+    lastReconciledPlaythroughs.recentSessions === state.recentSessions
+  ) {
+    return lastReconciledPlaythroughs.result;
+  }
   const owners = new Map(
     Object.values(state.gameJournals).flatMap((journal) =>
       journal.playthroughs.map((p) => [p.id, identity(journal.game)] as const),
@@ -2795,10 +2926,18 @@ export function reconcileSessionPlaythroughs(state: AppState) {
     });
     return changed ? result : sessions;
   }
-  return {
+  const result = {
     activeSessions: reconcile(state.activeSessions),
     recentSessions: reconcile(state.recentSessions),
   };
+  lastReconciledPlaythroughs = {
+    identity,
+    gameJournals: state.gameJournals,
+    activeSessions: state.activeSessions,
+    recentSessions: state.recentSessions,
+    result,
+  };
+  return result;
 }
 
 export type GameIdentityRef = {

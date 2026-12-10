@@ -1,6 +1,6 @@
 import type { CommunityMetadataCandidate } from "@playcounter/shared";
 import { useState } from "react";
-import { CommunitySuggestionForm } from "../views/DiscoveredView";
+import { CommunitySuggestionForm } from "../views/CommunitySuggestionForm";
 import { TOUR_DEMO_GAME, TOUR_DEMO_EMULATOR } from "./tourDemoGame";
 import { getT } from "../../i18n";
 

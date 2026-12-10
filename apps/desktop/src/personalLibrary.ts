@@ -17,13 +17,27 @@ export function defaultPlaythroughName() {
 }
 export const GAME_STATUSES = {
   playing: "In progress",
+  endless: "Endless",
   "on-hold": "On hold",
   finished: "Finished",
+  completed: "100% completed",
+  "more-content": "DLC / Updates left",
   "want-to-play": "Want to play",
   "want-to-replay": "Want to replay",
+  dropped: "Dropped",
   "not-planned": "Not planned",
 } as const;
 export type GameStatus = keyof typeof GAME_STATUSES;
+
+/** Statuses that count as having finished the game (used for Player Card stats
+ *  and the default playthrough on How Long to Beat). */
+export function isFinishedGameStatus(status: GameStatus | null | undefined) {
+  return (
+    status === "finished" ||
+    status === "completed" ||
+    status === "more-content"
+  );
+}
 
 /** A status's label in the app's language. GAME_STATUSES holds the English,
  *  which is the key. */

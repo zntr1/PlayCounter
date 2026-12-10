@@ -162,7 +162,11 @@ const rail = () =>
 const shownChips = () =>
   [...rail().children]
     .filter((chip) => !chip.hasAttribute("data-rail-hidden"))
-    .map((chip) => chip.textContent?.replace(/\d+$/, "").trim());
+    .map(
+      (chip) =>
+        chip.textContent?.replace(/\d+$/, "").trim() ||
+        chip.getAttribute("aria-label"),
+    );
 const moreChip = () =>
   [...rail().querySelectorAll<HTMLButtonElement>("button")].find(
     (chip) =>
@@ -338,19 +342,109 @@ it("a shelf picked from the list opens and moves into the row", async () => {
     chip.textContent?.startsWith("Couch"),
   )!;
   expect(couch.getAttribute("aria-selected")).toBe("true");
+  // The open shelf brings its ⋯ button, which takes a chip's room.
   expect(shownChips()).toEqual([
     "All games",
     "Favorites",
     "Co-op",
-    "Backlog",
     "Couch",
-    "+5 more",
+    "More actions for Couch",
+    "+6 more",
     "New shelf",
   ]);
   await openList();
   expect(listRows().map((row) => row.textContent?.replace(/\d+$/, ""))).toEqual(
-    ["Cozy", "Soulslike", "Retro", "Unplayed", "Private"],
+    ["Backlog", "Cozy", "Soulslike", "Retro", "Unplayed", "Private"],
   );
+});
+
+// The shelf menu without a right-click: a ⋯ button next to the open shelf.
+it("the open shelf has a ⋯ button that opens its menu", async () => {
+  await render();
+  const tab = (name: string) =>
+    [...rail().querySelectorAll<HTMLElement>('[role="tab"]')].find((chip) =>
+      chip.textContent?.startsWith(name),
+    )!;
+  const dots = () =>
+    rail().querySelector<HTMLButtonElement>('[aria-label^="More actions for"]');
+  expect(dots()).toBeNull();
+  await act(() => tab("Co-op").click());
+  expect(dots()?.getAttribute("aria-label")).toBe("More actions for Co-op");
+  expect(dots()?.previousElementSibling).toBe(tab("Co-op"));
+  await act(() => dots()!.click());
+  const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
+  expect(menu.textContent).toContain("Co-op");
+  expect(
+    [...menu.querySelectorAll("[data-context-menu-item]")].map(
+      (row) => row.textContent,
+    ),
+  ).toEqual([
+    "Edit filters",
+    "Edit",
+    "Hide in",
+    "Show in console mode",
+    "Delete",
+  ]);
+  expect(dots()?.getAttribute("aria-expanded")).toBe("true");
+  // A second click on ⋯ closes it (mousedown first, as in a real click).
+  await act(() => {
+    dots()!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    dots()!.click();
+  });
+  expect(menu.isConnected).toBe(false);
+  expect(dots()?.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("a left click on the right-clicked shelf closes its menu", async () => {
+  await render();
+  const coop = [...rail().querySelectorAll<HTMLElement>('[role="tab"]')].find(
+    (chip) => chip.textContent?.startsWith("Co-op"),
+  )!;
+  await act(() => {
+    coop.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+  });
+  const menu = [...document.querySelectorAll('[role="menu"]')].at(-1)!;
+  expect(menu.textContent).toContain("Co-op");
+  await act(() => {
+    coop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    coop.click();
+  });
+  expect(menu.isConnected).toBe(false);
+});
+
+it("New shelf says it opens a dialog, not that it is a toggle", async () => {
+  await render();
+  const newShelf = [...rail().querySelectorAll("button")].find(
+    (chip) => chip.textContent?.trim() === "New shelf",
+  )!;
+  expect(newShelf.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(newShelf.hasAttribute("aria-pressed")).toBe(false);
+});
+
+it("shelf tabs are tabs, not toggles, and Left / Right move between them", async () => {
+  await render();
+  const tabs = [...rail().querySelectorAll<HTMLElement>('[role="tab"]')];
+  for (const tab of tabs) expect(tab.hasAttribute("aria-pressed")).toBe(false);
+  const shown = tabs.filter((tab) => !tab.hasAttribute("data-rail-hidden"));
+  const key = (key: string) =>
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    });
+  shown[0].focus();
+  await key("ArrowRight");
+  expect(document.activeElement).toBe(shown[1]);
+  await key("ArrowLeft");
+  await key("ArrowLeft");
+  // Round, and past the shelves behind "+N more".
+  expect(document.activeElement).toBe(shown.at(-1));
+  await key("Home");
+  expect(document.activeElement).toBe(shown[0]);
+  await key("End");
+  expect(document.activeElement).toBe(shown.at(-1));
+  // Moving does not open a shelf; Enter or Space does.
+  expect(shown[0].getAttribute("aria-selected")).toBe("true");
 });
 
 it("dragging a game onto +N more opens the list, and the game lands on the shelf it is dropped on", async () => {

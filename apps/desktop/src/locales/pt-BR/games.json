@@ -190,6 +190,8 @@
   "Completionist": "Completista",
   "{{hours}}h": "{{hours}}h",
   "Finished · average {{average}}": "Concluída · média de {{average}}",
+  "100% completed · average {{average}}": "100% concluído · média de {{average}}",
+  "100% completed": "100% concluído",
   "Past every average": "Acima de todas as médias",
   "About {{left}} to Main story": "Faltam cerca de {{left}} para a história principal",
   "About {{left}} to Main + extras": "Faltam cerca de {{left}} para principal + extras",
@@ -286,5 +288,6 @@
   "{{count}} from IGDB_other": "{{count}} do IGDB",
   "Show all {{count}}_one": "Ver {{count}}",
   "Show all {{count}}_many": "Ver todas as {{count}}",
-  "Show all {{count}}_other": "Ver todas as {{count}}"
+  "Show all {{count}}_other": "Ver todas as {{count}}",
+  "Return to game": "Voltar ao jogo"
 }

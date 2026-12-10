@@ -1,7 +1,7 @@
 import type { Settings } from "@playcounter/shared";
 import { isEnabled } from "@tauri-apps/plugin-autostart";
 import { ChevronRight, Search, SearchX, X } from "lucide-react";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { useAppStore } from "../../store";
@@ -51,6 +51,27 @@ export function SettingsView() {
   // The Account group shows other rows once this PC signs in or out.
   useAccount((state) => state.session !== null);
   const [query, setQuery] = useState("");
+  // Ctrl+F finds this page's own search field, not the title bar's.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "f"
+      )
+        return;
+      const input = searchRef.current;
+      if (!input || input.disabled) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   useLaunchOnStartupCheck();
 
   const groups = settingsGroups(settingsGroupAvailable);
@@ -111,6 +132,7 @@ export function SettingsView() {
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-faint"
             />
             <input
+              ref={searchRef}
               type="search"
               aria-label={t("Search settings")}
               placeholder={t("Search settings")}

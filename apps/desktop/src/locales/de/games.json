@@ -189,6 +189,8 @@
   "Completionist": "Komplettist",
   "{{hours}}h": "{{hours}}h",
   "Finished · average {{average}}": "Abgeschlossen · Durchschnitt {{average}}",
+  "100% completed · average {{average}}": "100 % abgeschlossen · Durchschnitt {{average}}",
+  "100% completed": "100 % abgeschlossen",
   "Past every average": "Über jedem Durchschnitt",
   "About {{left}} to Main story": "Noch etwa {{left}} bis zur Hauptstory",
   "About {{left}} to Main + extras": "Noch etwa {{left}} bis Hauptstory + Extras",
@@ -279,5 +281,6 @@
   "{{count}} from IGDB_one": "{{count}} von IGDB",
   "{{count}} from IGDB_other": "{{count}} von IGDB",
   "Show all {{count}}_one": "{{count}} zeigen",
-  "Show all {{count}}_other": "Alle {{count}} zeigen"
+  "Show all {{count}}_other": "Alle {{count}} zeigen",
+  "Return to game": "Zurück zum Spiel"
 }

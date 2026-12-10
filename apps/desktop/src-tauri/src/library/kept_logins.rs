@@ -384,7 +384,10 @@ pub(crate) async fn sign_out_everywhere(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn logins_list(app: AppHandle) -> Result<Vec<KeptLoginSummary>, String> {
+pub fn logins_list(app: AppHandle, window: WebviewWindow) -> Result<Vec<KeptLoginSummary>, String> {
+    if window.label() != "main" {
+        return Err("unauthorized window".into());
+    }
     Store::of(&app)?.list()
 }
 

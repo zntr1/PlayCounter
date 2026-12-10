@@ -17,6 +17,7 @@ import {
   type RefObject,
 } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
+import { formatSearchPlatforms } from "../searchPlatforms";
 import type { GameStatus } from "../personalLibrary";
 import type {
   QuickAddChoice,
@@ -35,10 +36,14 @@ const ADDED_MS = 1000;
  *  has no i18n of its own and must not load the journal to get them. */
 const STATUS_KEYS: Record<GameStatus, QuickAddLabel> = {
   playing: "In progress",
+  endless: "Endless",
   "on-hold": "On hold",
   finished: "Finished",
+  completed: "100% completed",
+  "more-content": "DLC / Updates left",
   "want-to-play": "Want to play",
   "want-to-replay": "Want to replay",
+  dropped: "Dropped",
   "not-planned": "Not planned",
 };
 
@@ -523,6 +528,10 @@ export function QuickAddWindow({
               >
                 {state.results.map((game, index) => {
                   const marked = index === state.mark;
+                  const platforms = formatSearchPlatforms(game.platforms, 3, {
+                    locale: payload.locale ?? undefined,
+                    translateTerm: (term) => label(term),
+                  });
                   return (
                     <button
                       key={game.igdbId}
@@ -557,9 +566,14 @@ export function QuickAddWindow({
                         >
                           {game.name}
                         </span>
-                        {game.releaseYear ? (
-                          <span className="block text-xs text-text-muted">
-                            {game.releaseYear}
+                        {game.releaseYear || platforms ? (
+                          <span
+                            className="block truncate text-xs text-text-muted"
+                            title={platforms?.tooltip}
+                          >
+                            {game.releaseYear ? String(game.releaseYear) : ""}
+                            {game.releaseYear && platforms ? " · " : ""}
+                            {platforms?.summary ?? ""}
                           </span>
                         ) : null}
                       </span>

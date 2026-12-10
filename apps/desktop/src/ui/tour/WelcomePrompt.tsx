@@ -1,5 +1,5 @@
 import { MessageSquareHeart } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Trans } from "react-i18next";
 import { PlayCounterAnimatedIcon } from "../../brand/PlayCounterAnimatedIcon";
@@ -7,7 +7,7 @@ import { useWindowDragRegion } from "../../fullscreen";
 import { getT } from "../../i18n";
 import { currentPlatform } from "../../platform";
 import { useAppStore } from "../../store";
-import { Button, Switch } from "../primitives";
+import { Button, Switch, useDialogFocus } from "../primitives";
 import { CORE_TOUR_ID } from "./tourDefinitions";
 import { shouldShowWelcome } from "./tourState";
 
@@ -23,6 +23,7 @@ export function WelcomePrompt() {
   const startTour = useAppStore((state) => state.startTour);
   const setLauncherSetting = useAppStore((state) => state.setLauncherSetting);
   const launcherAvailable = currentPlatform() === "windows";
+  const titleId = useId();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), 1200);
@@ -47,7 +48,7 @@ export function WelcomePrompt() {
     markSeen();
   };
   return createPortal(
-    <ModalFrame onEscape={close}>
+    <ModalFrame onEscape={close} labelId={titleId}>
       {/* One column needs about 900 px of height in the longest language. A
           shorter window gets two: the welcome on the left, the switches and
           buttons on the right, so both switches show without scrolling. */}
@@ -59,7 +60,7 @@ export function WelcomePrompt() {
               playback="once"
               className="mb-4"
             />
-            <h2 className="text-xl font-semibold text-text">
+            <h2 id={titleId} className="text-xl font-semibold text-text">
               {t("Welcome to PlayCounter")}
             </h2>
             <p className="mt-2 leading-6 text-text-muted">
@@ -155,11 +156,15 @@ export function WelcomePrompt() {
 function ModalFrame({
   children,
   onEscape,
+  labelId,
 }: {
   children: ReactNode;
   onEscape: () => void;
+  labelId: string;
 }) {
   const dragRegion = useWindowDragRegion();
+  const frameRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(frameRef);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === "Escape") onEscape();
@@ -171,9 +176,12 @@ function ModalFrame({
     <div
       // The backdrop covers the title bar, so it must also allow window dragging.
       data-tauri-drag-region={dragRegion}
-      className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4"
+      ref={frameRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 outline-none"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={labelId}
     >
       {children}
     </div>

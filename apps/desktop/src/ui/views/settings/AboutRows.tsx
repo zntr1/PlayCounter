@@ -132,13 +132,19 @@ export function AppUpdatesRow({ disabled }: SettingsRowProps) {
         />
       )}
       <div className="min-w-[12rem] flex-1">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 text-lg font-bold text-text">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-lg font-bold text-text">
           PlayCounter
           {appVersion ? (
             <span className="font-mono text-[13px] font-semibold text-text-muted">
               {appVersion}
             </span>
           ) : null}
+          <span
+            data-install-source={fromSteam ? "steam" : "standalone"}
+            className="shrink-0 rounded-full border border-border bg-surface-hover px-2 py-0.5 text-[11.5px] font-semibold leading-tight text-text-muted"
+          >
+            {fromSteam ? "Steam" : t("Standalone")}
+          </span>
         </div>
         <div
           role="status"

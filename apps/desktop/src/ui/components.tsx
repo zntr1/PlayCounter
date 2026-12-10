@@ -3,7 +3,7 @@ import epicIconUrl from "../../../../assets/epic/epic.svg";
 import gogIconUrl from "../../../../assets/gog/gog.svg";
 import playStationIconUrl from "../../../../assets/playstation/playstation.svg";
 import nintendoIconUrl from "../../../../assets/nintendo/nintendo.svg";
-import type { PropsWithChildren, ReactNode } from "react";
+import type { HTMLAttributes, PropsWithChildren, ReactNode, Ref } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Check,
@@ -33,9 +33,18 @@ export function Panel({
   children,
   className = "",
   dataTour,
-}: PropsWithChildren<{ className?: string; dataTour?: string }>) {
+  ref,
+  ...rest
+}: PropsWithChildren<
+  { className?: string; dataTour?: string; ref?: Ref<HTMLElement> } & Omit<
+    HTMLAttributes<HTMLElement>,
+    "className"
+  >
+>) {
   return (
     <section
+      {...rest}
+      ref={ref}
       data-tour={dataTour}
       className={cn(
         "rounded-lg border border-border bg-surface shadow-raised",

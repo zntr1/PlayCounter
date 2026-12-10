@@ -45,3 +45,42 @@ it("does not request an empty search after removing trademark symbols", async ()
   ).toEqual([]);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("keeps platforms and prioritizes Windows PC entries among same-title hits", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        games: [
+          {
+            id: 10,
+            igdbId: 194234,
+            name: "Tom Clancy's Splinter Cell: Chaos Theory",
+            coverUrl: "https://images.example/ds.jpg",
+            releaseYear: 2005,
+            platforms: ["Nintendo DS"],
+            source: "igdb",
+          },
+          {
+            id: 11,
+            igdbId: 911,
+            name: "Tom Clancy's Splinter Cell: Chaos Theory",
+            coverUrl: "https://images.example/pc.jpg",
+            releaseYear: 2005,
+            platforms: ["Xbox", "PC (Microsoft Windows)"],
+            source: "igdb",
+          },
+        ],
+      }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  const games = await searchLibraryGames(
+    "https://search.example",
+    "Splinter Cell Chaos Theory",
+    { mainGamesAndRemastersOnly: false },
+  );
+  expect(games.map((game) => game.igdbId)).toEqual([911, 194234]);
+  expect(games[0].platforms).toEqual(["Xbox", "PC (Microsoft Windows)"]);
+  expect(games[1].platforms).toEqual(["Nintendo DS"]);
+});

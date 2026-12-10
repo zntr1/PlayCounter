@@ -3,5 +3,15 @@
   "identifier": "quick-note",
   "description": "Minimal permissions for the quick note window.",
   "windows": ["quick-note"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-quick-note-ready",
+    "allow-quick-note-close",
+    "allow-quick-add-search",
+    "allow-quick-add-pick",
+    "allow-quick-add-fit",
+    "allow-counter-box-action",
+    "allow-screenshot-box-action"
+  ]
 }

@@ -54,7 +54,7 @@ const MAX_LIVE_SAVE_LENGTH = 8_192;
 const SAVE_ID_FIELD = "saveId";
 export const MAX_STORED_NOTIFICATIONS = 100;
 
-type PersistableAppState = {
+export type PersistableAppState = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
   archivedPlaythroughSeconds?: Record<string, number>;
@@ -204,6 +204,115 @@ export type PersistResult =
     } & PersistedProjection)
   | ({ status: "failed"; error: unknown } & PersistedProjection);
 
+const PERSISTABLE_STATE_KEYS = Object.keys({
+  gameJournals: true,
+  personalShelves: true,
+  archivedPlaythroughSeconds: true,
+  archivedCounts: true,
+  installUuid: true,
+  contributionOwnerUuid: true,
+  settings: true,
+  exeCache: true,
+  launchTargets: true,
+  manualLaunchTargets: true,
+  launchWayChoices: true,
+  launchArguments: true,
+  emulatorAutoBinaries: true,
+  emulatorManualBinaries: true,
+  emulatorAutoLaunchTargets: true,
+  emulatorManualLaunchTargets: true,
+  emulatorLaunchCandidates: true,
+  gameMetadata: true,
+  libraryImports: true,
+  playcounterLibrary: true,
+  libraryInstalls: true,
+  scopedExeLinks: true,
+  ignoredExeFolders: true,
+  rejectedGameFiles: true,
+  recentSessions: true,
+  activeSessions: true,
+  ambiguousMatches: true,
+  emulatorMappings: true,
+  emulatorObservations: true,
+  knownEmulators: true,
+  blacklist: true,
+  notifications: true,
+  feedbackReplyCursor: true,
+  discoveredReviewReminder: true,
+  seenContributionStatus: true,
+  contributionCounts: true,
+  emulatorContributionCounts: true,
+  awardedMilestones: true,
+  milestonesInitializedAt: true,
+  archivedSeconds: true,
+  archivedGameSeconds: true,
+  archivedConsoleSeconds: true,
+  playtimeAdjustments: true,
+  customHeroArt: true,
+  customCoverArt: true,
+  toolUsage: true,
+  collapsedSections: true,
+  autoDetectedGameKeys: true,
+  memoryLaneNotPlayed: true,
+  tourProgress: true,
+  playerProfile: true,
+  lastSeenReleaseNotesVersion: true,
+  suppressStartupNotificationsOnce: true,
+  suppressContributionNotificationsOnce: true,
+  languageNoticeSeen: true,
+  battleNetPlaytimeNoticeSeen: true,
+  closedScanWarnings: true,
+  discordInviteSnoozedAt: true,
+  discordInviteDone: true,
+} satisfies Record<keyof PersistableAppState, true>) as Array<
+  keyof PersistableAppState
+>;
+
+function snapshotPersistableInput(state: PersistableAppState) {
+  const snapshot: Partial<PersistableAppState> = {};
+  for (const key of PERSISTABLE_STATE_KEYS) {
+    (snapshot as Record<string, unknown>)[key] = state[key];
+  }
+  return snapshot as PersistableAppState;
+}
+
+function samePersistableInput(
+  left: PersistableAppState,
+  right: PersistableAppState,
+) {
+  for (const key of PERSISTABLE_STATE_KEYS) {
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+const launchWayChoiceEntriesCache = new WeakMap<
+  ReadonlyMap<string, string>,
+  Array<{ key: string; way: string }>
+>();
+const launchArgumentEntriesCache = new WeakMap<
+  ReadonlyMap<string, string>,
+  Array<{ key: string; args: string }>
+>();
+
+function serializeLaunchWayChoices(map?: ReadonlyMap<string, string>) {
+  if (!map || map.size === 0) return [];
+  const cached = launchWayChoiceEntriesCache.get(map);
+  if (cached && cached.length === map.size) return cached;
+  const entries = [...map.entries()].map(([key, way]) => ({ key, way }));
+  launchWayChoiceEntriesCache.set(map, entries);
+  return entries;
+}
+
+function serializeLaunchArguments(map?: ReadonlyMap<string, string>) {
+  if (!map || map.size === 0) return [];
+  const cached = launchArgumentEntriesCache.get(map);
+  if (cached && cached.length === map.size) return cached;
+  const entries = [...map.entries()].map(([key, args]) => ({ key, args }));
+  launchArgumentEntriesCache.set(map, entries);
+  return entries;
+}
+
 export function createPersistedPayload(
   state: PersistableAppState,
 ): PersistedPayload {
@@ -228,12 +337,8 @@ function buildPersistedPayload(
     exeCache: [...state.exeCache.values()],
     launchTargets: [...(state.launchTargets?.values() ?? [])],
     manualLaunchTargets: [...(state.manualLaunchTargets?.values() ?? [])],
-    launchWayChoices: [...(state.launchWayChoices?.entries() ?? [])].map(
-      ([key, way]) => ({ key, way }),
-    ),
-    launchArguments: [...(state.launchArguments?.entries() ?? [])].map(
-      ([key, args]) => ({ key, args }),
-    ),
+    launchWayChoices: serializeLaunchWayChoices(state.launchWayChoices),
+    launchArguments: serializeLaunchArguments(state.launchArguments),
     emulatorAutoBinaries: [...(state.emulatorAutoBinaries?.values() ?? [])],
     emulatorManualBinaries: [...(state.emulatorManualBinaries?.values() ?? [])],
     emulatorAutoLaunchTargets: [
@@ -385,6 +490,10 @@ type EncodedField = { value: unknown; json: string | undefined };
 type PersistenceCache = {
   sessionsInput?: Session[];
   sessions?: Session[];
+  /** Shallow snapshot of the last successfully persisted PersistableAppState. */
+  lastInput?: PersistableAppState;
+  /** Projection returned for lastInput, reused when nothing persisted changed. */
+  lastProjection?: PersistedProjection;
   /** The fields as STORAGE_KEY holds them. */
   fields?: Map<string, EncodedField>;
   /** SAVE_ID_FIELD of that STORAGE_KEY write. */
@@ -575,18 +684,18 @@ function writePayload(
   if (!changed && cache.saveId !== undefined) {
     if (liveChanges.length === 0 && cache.liveJson === undefined) {
       cache.fields = fields;
-      return;
+      return false;
     }
     const liveJson = JSON.stringify({
       [SAVE_ID_FIELD]: cache.saveId,
       changes: liveChanges,
     });
     if (liveJson.length <= MAX_LIVE_SAVE_LENGTH) {
-      if (liveJson !== cache.liveJson)
-        storage.setItem(LIVE_STORAGE_KEY, liveJson);
+      const wrote = liveJson !== cache.liveJson;
+      if (wrote) storage.setItem(LIVE_STORAGE_KEY, liveJson);
       cache.liveJson = liveJson;
       cache.fields = fields;
-      return;
+      return wrote;
     }
   }
 
@@ -605,6 +714,7 @@ function writePayload(
   cache.fields = fields;
   cache.saveId = saveId;
   cache.liveJson = undefined;
+  return true;
 }
 
 export function persistAppState(state: PersistableAppState): PersistResult {
@@ -631,6 +741,15 @@ export function persistAppState(state: PersistableAppState): PersistResult {
     persistenceCaches.set(storage, cache);
   }
   if (
+    cache.saveId !== undefined &&
+    cache.lastInput &&
+    cache.lastProjection &&
+    storage.length > 0 &&
+    samePersistableInput(cache.lastInput, state)
+  ) {
+    return { status: "saved", ...cache.lastProjection };
+  }
+  if (
     !cache.sessions ||
     !samePersistedValue(cache.sessionsInput, state.recentSessions)
   ) {
@@ -639,9 +758,12 @@ export function persistAppState(state: PersistableAppState): PersistResult {
   cache.sessionsInput = state.recentSessions;
   const payload = buildPersistedPayload(state, cache.sessions);
   try {
-    writePayload(storage, cache, payload);
-    tellSaved(payload);
-    return { status: "saved", ...projection(payload) };
+    const wrote = writePayload(storage, cache, payload);
+    const savedProjection = projection(payload);
+    cache.lastInput = snapshotPersistableInput(state);
+    cache.lastProjection = savedProjection;
+    if (wrote) tellSaved(payload);
+    return { status: "saved", ...savedProjection };
   } catch (error) {
     if (!isQuotaExceeded(error)) {
       return { status: "failed", error, ...projection(payload) };
@@ -650,13 +772,16 @@ export function persistAppState(state: PersistableAppState): PersistResult {
     const withoutNotifications = { ...payload, notifications: [] };
     if (payload.notifications.length > 0) {
       try {
-        writePayload(storage, cache, withoutNotifications);
-        tellSaved(withoutNotifications);
+        const wrote = writePayload(storage, cache, withoutNotifications);
+        const trimmedProjection = projection(withoutNotifications);
+        cache.lastInput = undefined;
+        cache.lastProjection = undefined;
+        if (wrote) tellSaved(withoutNotifications);
         return {
           status: "trimmed",
           removed: [],
           droppedNotifications: payload.notifications.length,
-          ...projection(withoutNotifications),
+          ...trimmedProjection,
         };
       } catch (notificationRetryError) {
         if (!isQuotaExceeded(notificationRetryError)) {
@@ -683,8 +808,10 @@ export function persistAppState(state: PersistableAppState): PersistResult {
       sessions,
     };
     try {
-      writePayload(storage, cache, trimmedPayload);
-      tellSaved(trimmedPayload, removed);
+      const wrote = writePayload(storage, cache, trimmedPayload);
+      cache.lastInput = undefined;
+      cache.lastProjection = undefined;
+      if (wrote) tellSaved(trimmedPayload, removed);
       return {
         status: "trimmed",
         removed,

@@ -200,6 +200,7 @@
   "Version {{version}} is available.": "La version {{version}} est disponible.",
   "PlayCounter is up to date.": "PlayCounter est à jour.",
   "Steam keeps PlayCounter up to date.": "Steam maintient PlayCounter à jour.",
+  "Standalone": "Autonome",
   "Update check failed.": "Échec de la recherche de mises à jour.",
   "No update check has run in this session.": "Aucune recherche de mises à jour n'a eu lieu pendant cette session.",
   "Automatic backups": "Sauvegardes automatiques",
