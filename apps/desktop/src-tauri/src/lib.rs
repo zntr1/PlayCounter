@@ -190,6 +190,15 @@ fn set_user_ignored_process(
 }
 
 #[tauri::command]
+fn set_user_ignored_processes(
+    app: tauri::AppHandle,
+    exe_names: Vec<String>,
+    ignored: bool,
+) -> Result<ignored_processes::IgnoredProcesses, String> {
+    ignored_processes::set_user_ignored_batch(&app, &exe_names, ignored)
+}
+
+#[tauri::command]
 fn save_custom_cover(
     app: tauri::AppHandle,
     game_id: i64,
@@ -1048,6 +1057,7 @@ pub fn run() {
             date_format::system_date_pattern,
             ignored_processes,
             set_user_ignored_process,
+            set_user_ignored_processes,
             save_custom_cover,
             save_picked_cover,
             save_picked_banner,

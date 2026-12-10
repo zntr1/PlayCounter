@@ -19,6 +19,7 @@ commands.allow = [
   "system_date_pattern",
   "ignored_processes",
   "set_user_ignored_process",
+  "set_user_ignored_processes",
   "save_custom_cover",
   "save_picked_cover",
   "save_picked_banner",

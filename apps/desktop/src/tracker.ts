@@ -494,6 +494,25 @@ export type IgnoredProcessSuggestionOutcome = LocalProcessIgnoreOutcome & {
   suggestion: IgnoredProcessSuggestionResult;
 };
 
+export type BulkIgnoreDiscoveredItem = {
+  exeName: string;
+  exePath?: string | null;
+};
+
+export type BulkIgnoreDiscoveredUndoData = {
+  exeNames: string[];
+  folderKeys: string[];
+  restoredCacheEntries: ExeCacheEntry[];
+};
+
+export type BulkIgnoreDiscoveredOutcome = {
+  ignoredCount: number;
+  folderIgnoredCount: number;
+  ignoreFileUpdated: boolean;
+  suggestedCount: number;
+  undo: BulkIgnoreDiscoveredUndoData;
+};
+
 type IgnoredProcessesResponse = {
   processes: string[];
   userProcesses?: string[];
@@ -606,19 +625,17 @@ export async function initializeTracker() {
   // Whatever replaced saved data that failed to load must never be saved over
   // it. Nothing runs that could save until an update, a restore or a reset.
   if (isPersistenceSuspended()) {
-    useAppStore
-      .getState()
-      .setRuntimeError(
-        savedDataUnreadable
-          ? t(
-              "PlayCounter can't read its saved data. To protect it, tracking and saving are paused. Restore a backup with Import data in Settings, or reset PlayCounter to start over.",
-            )
-          : t(
-              "PlayCounter couldn't load your saved data. To protect it, tracking and saving are paused. Your data is still there and an update can fix this. Please send feedback.",
-            ),
-        // Tracking and saving stay paused, so the message stays on screen.
-        { closable: false },
-      );
+    useAppStore.getState().setRuntimeError(
+      savedDataUnreadable
+        ? t(
+            "PlayCounter can't read its saved data. To protect it, tracking and saving are paused. Restore a backup with Import data in Settings, or reset PlayCounter to start over.",
+          )
+        : t(
+            "PlayCounter couldn't load your saved data. To protect it, tracking and saving are paused. Your data is still there and an update can fix this. Please send feedback.",
+          ),
+      // Tracking and saving stay paused, so the message stays on screen.
+      { closable: false },
+    );
     return;
   }
   initializeAutomaticBackups();
@@ -1960,6 +1977,48 @@ export async function setUserIgnoredProcess(exeName: string, ignored: boolean) {
   );
   if (!ignored) restoreDismissedWatchFolders(exeName);
   void requestProcessScan("after ignored process update");
+}
+
+export async function setUserIgnoredProcesses(
+  exeNames: readonly string[],
+  ignored: boolean,
+  options: { scan?: boolean } = {},
+) {
+  const uniqueNames = [
+    ...new Map(
+      exeNames
+        .map((name) => name.trim())
+        .filter((name) => name.length > 0)
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  ];
+  if (uniqueNames.length === 0) return;
+  logRuntime(
+    `user ignored processes ${ignored ? "add" : "remove"} requested (${uniqueNames.length})`,
+  );
+  const response = await invoke<IgnoredProcessesResponse>(
+    "set_user_ignored_processes",
+    {
+      exeNames: uniqueNames,
+      ignored,
+    },
+  );
+  useAppStore
+    .getState()
+    .setIgnoredProcesses(
+      response.processes,
+      response.userFilePath,
+      response.userProcesses,
+    );
+  logRuntime(
+    `user ignored processes ${ignored ? "added" : "removed"} (${uniqueNames.length})`,
+  );
+  if (!ignored) {
+    for (const exeName of uniqueNames) restoreDismissedWatchFolders(exeName);
+  }
+  if (options.scan !== false) {
+    void requestProcessScan("after ignored processes update");
+  }
 }
 
 function matchesGameAlias(
@@ -6508,10 +6567,12 @@ function runningGenericCopy(
 ): ProcessSnapshot | undefined {
   const state = useAppStore.getState();
   const key = session.exeName.toLowerCase();
-  const copies = useProcessScan.getState().processes.filter(
-    (process) =>
-      process.exeName.toLowerCase() === key && genericExeFolder(process),
-  );
+  const copies = useProcessScan
+    .getState()
+    .processes.filter(
+      (process) =>
+        process.exeName.toLowerCase() === key && genericExeFolder(process),
+    );
   return (
     copies.find(
       (process) =>
@@ -6919,12 +6980,7 @@ export async function reportNegativeMatch(
   return { ...localOutcome, report };
 }
 
-async function ignoreProcessLocally(
-  exeName: string,
-  exePaths: readonly (string | null | undefined)[] = [],
-): Promise<LocalProcessIgnoreOutcome> {
-  const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
-  if (folderOutcome) return folderOutcome;
+function applyLocalNameIgnore(exeName: string) {
   const key = exeName.toLowerCase();
   const state = useAppStore.getState();
   // The in-app block is synchronous and is deliberately kept even when the
@@ -6943,6 +6999,16 @@ async function ignoreProcessLocally(
   state.removeExeCacheEntry(exeName);
   state.removeLaunchTarget(exeName);
   state.removeAmbiguousMatch(exeName);
+}
+
+async function ignoreProcessLocally(
+  exeName: string,
+  exePaths: readonly (string | null | undefined)[] = [],
+): Promise<LocalProcessIgnoreOutcome> {
+  const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
+  if (folderOutcome) return folderOutcome;
+  const key = exeName.toLowerCase();
+  applyLocalNameIgnore(exeName);
   persist();
 
   let ignoreFileUpdated = false;
@@ -6969,6 +7035,7 @@ async function ignoreProcessLocally(
 function ignoreExeFoldersLocally(
   exeName: string,
   exePaths: readonly (string | null | undefined)[],
+  options: { persistChanges?: boolean } = {},
 ): LocalProcessIgnoreOutcome | null {
   const folders = [
     ...new Set(
@@ -7021,7 +7088,7 @@ function ignoreExeFoldersLocally(
       state.removeLaunchTarget(exeName);
     }
   }
-  persist();
+  if (options.persistChanges !== false) persist();
   logRuntime(`process ignored in folder ${exeName}: ${folders.join(", ")}`);
   return {
     localBlockApplied: true,
@@ -7106,6 +7173,147 @@ export async function ignoreDiscoveredProcess(
   void requestProcessScan("after process ignored");
   logRuntime(`process ignored locally ${exeName}`);
   return { ...local, suggestion: { kind: "disabled" } };
+}
+
+export async function ignoreDiscoveredProcesses(
+  items: readonly BulkIgnoreDiscoveredItem[],
+): Promise<BulkIgnoreDiscoveredOutcome> {
+  const uniqueItems = [
+    ...new Map(
+      items
+        .filter((item) => item.exeName.trim().length > 0)
+        .map((item) => [item.exeName.toLowerCase(), item]),
+    ).values(),
+  ];
+  if (uniqueItems.length === 0) {
+    return {
+      ignoredCount: 0,
+      folderIgnoredCount: 0,
+      ignoreFileUpdated: true,
+      suggestedCount: 0,
+      undo: { exeNames: [], folderKeys: [], restoredCacheEntries: [] },
+    };
+  }
+
+  const initialState = useAppStore.getState();
+  const canSuggest =
+    initialState.settings.autoShareIgnoredProcesses &&
+    !isOfflineStatus(initialState.backendHealth.status) &&
+    Boolean(initialState.installUuid);
+  const installUuid = initialState.installUuid;
+  const ambiguousKeys = new Set(
+    initialState.ambiguousMatches.map((match) => match.exeName.toLowerCase()),
+  );
+
+  const restoredCacheEntries: ExeCacheEntry[] = [];
+  const suggestCandidates: string[] = [];
+  const nameIgnoredExes: string[] = [];
+  const folderKeys: string[] = [];
+
+  for (const item of uniqueItems) {
+    const key = item.exeName.toLowerCase();
+    const cached = initialState.exeCache.get(key);
+    if (cached?.state === "unmatched") {
+      restoredCacheEntries.push(cached);
+    }
+    if (
+      canSuggest &&
+      !isGenericExeName(item.exeName) &&
+      cached?.state !== "matched" &&
+      !ambiguousKeys.has(key)
+    ) {
+      suggestCandidates.push(item.exeName);
+    }
+
+    const folderOutcome = ignoreExeFoldersLocally(
+      item.exeName,
+      [item.exePath],
+      { persistChanges: false },
+    );
+    if (folderOutcome?.folder) {
+      const folderKey = scopedExeLinkKey(item.exeName, folderOutcome.folder);
+      if (folderKey) folderKeys.push(folderKey);
+      continue;
+    }
+
+    applyLocalNameIgnore(item.exeName);
+    nameIgnoredExes.push(item.exeName);
+  }
+
+  persist();
+
+  let ignoreFileUpdated = true;
+  if (nameIgnoredExes.length > 0) {
+    try {
+      await setUserIgnoredProcesses(nameIgnoredExes, true);
+    } catch (error) {
+      ignoreFileUpdated = false;
+      logRuntime(
+        `bulk process ignore-file update failed (${nameIgnoredExes.length}): ${formatError(error)}`,
+      );
+    }
+  } else if (folderKeys.length > 0) {
+    void requestProcessScan("after processes ignored");
+  }
+
+  let suggestedCount = 0;
+  if (suggestCandidates.length > 0 && installUuid) {
+    const concurrency = 4;
+    let nextIndex = 0;
+    const workers = Array.from(
+      { length: Math.min(concurrency, suggestCandidates.length) },
+      async () => {
+        while (nextIndex < suggestCandidates.length) {
+          const exeName = suggestCandidates[nextIndex++];
+          const result = await submitIgnoredProcessReport(exeName, installUuid);
+          if (result.kind === "suggested") suggestedCount++;
+        }
+      },
+    );
+    await Promise.all(workers);
+  }
+
+  logRuntime(
+    `bulk processes ignored count=${nameIgnoredExes.length + folderKeys.length} folders=${folderKeys.length} suggested=${suggestedCount}`,
+  );
+
+  return {
+    ignoredCount: nameIgnoredExes.length + folderKeys.length,
+    folderIgnoredCount: folderKeys.length,
+    ignoreFileUpdated,
+    suggestedCount,
+    undo: {
+      exeNames: nameIgnoredExes,
+      folderKeys,
+      restoredCacheEntries,
+    },
+  };
+}
+
+export async function restoreIgnoredDiscoveredProcesses(
+  undo: BulkIgnoreDiscoveredUndoData,
+) {
+  if (undo.exeNames.length > 0) {
+    await setUserIgnoredProcesses(undo.exeNames, false, { scan: false });
+  }
+  const state = useAppStore.getState();
+  for (const exeName of undo.exeNames) {
+    if (state.blacklist.has(exeName.toLowerCase())) {
+      state.toggleBlacklist(exeName, false);
+    }
+  }
+  for (const folderKey of undo.folderKeys) {
+    const entry = useAppStore.getState().ignoredExeFolders.get(folderKey);
+    useAppStore.getState().removeIgnoredExeFolder(folderKey);
+    if (entry) restoreDismissedWatchFolders(entry.exeName, entry.pathPrefix);
+  }
+  for (const entry of undo.restoredCacheEntries) {
+    if (!useAppStore.getState().exeCache.has(entry.exeName.toLowerCase())) {
+      useAppStore.getState().setExeCacheEntry(entry);
+    }
+  }
+  persist();
+  void requestProcessScan("after bulk ignore undone");
 }
 
 export function suggestIgnoredProcess(

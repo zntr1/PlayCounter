@@ -1,8 +1,10 @@
 import clsx from "clsx";
 import {
+  AlertTriangle,
   AppWindow,
   Check,
   CheckCircle,
+  CheckSquare,
   ChevronRight,
   EyeOff,
   Gamepad2,
@@ -31,13 +33,16 @@ import {
   addSharedCustomGame,
   applyKnownGameMatch,
   ignoreDiscoveredProcess,
+  ignoreDiscoveredProcesses,
   linkServerKnownFiles,
   markCommunitySuggestionRejected,
   recheckExecutable,
+  restoreIgnoredDiscoveredProcesses,
   restoreIgnoredExeFolder,
   scanProcessesNow,
   sendSharedFileGame,
   setUserIgnoredProcess,
+  type BulkIgnoreDiscoveredOutcome,
   type IgnoredProcessSuggestionOutcome,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
@@ -66,6 +71,7 @@ import { describeExeFolder, type GameLocation } from "../../exeFolder";
 import { isEmulatorExe } from "../../emulators/registry";
 import { SoftwareDialog } from "../SoftwareDialog";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
+import { hasOpenContextMenu } from "../ContextMenu";
 import { useEscapeClearsSearch } from "../useEscapeClearsSearch";
 import { Panel, SourceBadge } from "../components";
 import {
@@ -105,6 +111,7 @@ import {
 import { isGenericExeName } from "../../library/exeCandidates";
 import {
   gameFolderName,
+  genericExeFolder,
   isSortedGenericCopy,
 } from "../../library/genericExeLinks";
 import { notifyFolderIgnored } from "./folderIgnoredToast";
@@ -302,6 +309,12 @@ export function DiscoveredView() {
   const [activeReviewKey, setActiveReviewKey] = useState<string | null>(
     sample?.startKey ?? null,
   );
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [selectionAnchor, setSelectionAnchor] = useState<string | null>(null);
+  const [bulkIgnoring, setBulkIgnoring] = useState(false);
   // The sample's search results are bundled, so it works without a connection.
   const offline = useIsOffline();
   const isOffline = offline && !sample;
@@ -309,6 +322,9 @@ export function DiscoveredView() {
   const exeCache = useAppStore((state) => state.exeCache);
   const unmatchedRetryDays = useAppStore(
     (state) => state.settings.unmatchedRetryDays,
+  );
+  const autoShareIgnoredProcesses = useAppStore(
+    (state) => state.settings.autoShareIgnoredProcesses,
   );
   const ignoredProcesses = useAppStore((state) => state.ignoredProcesses);
   const userIgnoredProcesses = useAppStore(
@@ -322,6 +338,12 @@ export function DiscoveredView() {
   const lastProcessScanAt = useProcessScan((state) => state.lastProcessScanAt);
   const addToast = useAppStore((state) => state.addToast);
 
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedKeys(new Set());
+    setSelectionAnchor(null);
+  }, []);
+
   useEffect(() => {
     function handleReset() {
       setFilter("review");
@@ -329,12 +351,13 @@ export function DiscoveredView() {
       setIgnoredPage(1);
       setSearch("");
       setActiveReviewKey(null);
+      exitSelectionMode();
     }
 
     window.addEventListener("playcounter:discovered-reset", handleReset);
     return () =>
       window.removeEventListener("playcounter:discovered-reset", handleReset);
-  }, []);
+  }, [exitSelectionMode]);
 
   // A guide's step starts the page over, on the app the step is about.
   const sampleScene = sample?.scene;
@@ -348,7 +371,37 @@ export function DiscoveredView() {
     setCustomGameExe(null);
     setCustomGameName("");
     setActiveReviewKey(sampleStartKey);
-  }, [sampleScene, sampleStartKey]);
+    exitSelectionMode();
+  }, [exitSelectionMode, sampleScene, sampleStartKey]);
+
+  // Selection mode takes Escape before search clearing does.
+  useEffect(() => {
+    if (!selectionMode || bulkIgnoring) return;
+    function handleEscape(event: KeyboardEvent) {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        hasOpenContextMenu() ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            'input, textarea, select, [contenteditable="true"]',
+          ))
+      ) {
+        return;
+      }
+      const overlayOpen = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[role="dialog"], [role="menu"]',
+        ),
+      ].some((overlay) => overlay.getClientRects().length > 0);
+      if (overlayOpen) return;
+      event.preventDefault();
+      exitSelectionMode();
+    }
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [bulkIgnoring, exitSelectionMode, selectionMode]);
 
   // Ctrl+F finds this page's own search field, not the title bar's.
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -381,7 +434,10 @@ export function DiscoveredView() {
     if (search) clearSearch();
     else useAppStore.getState().setLibraryQuery("");
   }, [clearSearch, search]);
-  useEscapeClearsSearch(Boolean(search) || titleBarHasQuery, clearNextSearch);
+  useEscapeClearsSearch(
+    !selectionMode && (Boolean(search) || titleBarHasQuery),
+    clearNextSearch,
+  );
 
   // Clear the retry spinner once the recheck has resolved (a real cache entry
   // reappears for that exe) or after a safety timeout if it never resolves.
@@ -840,6 +896,181 @@ export function DiscoveredView() {
   }
 
   const isWizardMode = filter === "review";
+  const canBulkSelect = isWizardMode && !sample;
+  const visibleReviewKeys = useMemo(
+    () =>
+      isWizardMode
+        ? new Set(filteredExecutables.map((executable) => executable.key))
+        : new Set<string>(),
+    [filteredExecutables, isWizardMode],
+  );
+  const activeSelectionMode = canBulkSelect && selectionMode;
+  const visibleSelectedKeys = useMemo(() => {
+    if (!activeSelectionMode) return new Set<string>();
+    const next = new Set<string>();
+    for (const key of selectedKeys) {
+      if (visibleReviewKeys.has(key)) next.add(key);
+    }
+    return next;
+  }, [activeSelectionMode, selectedKeys, visibleReviewKeys]);
+  const selectedReviewItems = useMemo(
+    () =>
+      activeSelectionMode
+        ? filteredExecutables.filter((executable) =>
+            visibleSelectedKeys.has(executable.key),
+          )
+        : [],
+    [activeSelectionMode, filteredExecutables, visibleSelectedKeys],
+  );
+
+  // Leaving Needs review or changing the search scope clears hidden selections.
+  useEffect(() => {
+    if (!canBulkSelect && selectionMode) {
+      exitSelectionMode();
+    }
+  }, [canBulkSelect, exitSelectionMode, selectionMode]);
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    setSelectedKeys(new Set());
+    setSelectionAnchor(null);
+  }, [needle, selectionMode]);
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    if (filteredExecutables.length === 0 && !needle) {
+      exitSelectionMode();
+      return;
+    }
+    setSelectedKeys((current) => {
+      if ([...current].every((key) => visibleReviewKeys.has(key))) {
+        return current;
+      }
+      return new Set([...current].filter((key) => visibleReviewKeys.has(key)));
+    });
+  }, [
+    exitSelectionMode,
+    filteredExecutables.length,
+    needle,
+    selectionMode,
+    visibleReviewKeys,
+  ]);
+
+  function toggleSelectionMode() {
+    if (!canBulkSelect || bulkIgnoring) return;
+    if (selectionMode) {
+      exitSelectionMode();
+    } else {
+      setCustomGameExe(null);
+      setCustomGameName("");
+      setSelectedKeys(new Set());
+      setSelectionAnchor(null);
+      setSelectionMode(true);
+    }
+  }
+
+  function toggleSelectedKey(key: string, shiftKey: boolean) {
+    if (bulkIgnoring) return;
+    const orderedKeys = filteredExecutables.map((item) => item.key);
+    const targetIndex = orderedKeys.indexOf(key);
+    if (targetIndex < 0) return;
+
+    setSelectedKeys((current) => {
+      const next = new Set(
+        [...current].filter((entry) => visibleReviewKeys.has(entry)),
+      );
+      const anchorIndex = selectionAnchor
+        ? orderedKeys.indexOf(selectionAnchor)
+        : -1;
+      if (shiftKey && anchorIndex >= 0) {
+        const start = Math.min(anchorIndex, targetIndex);
+        const end = Math.max(anchorIndex, targetIndex);
+        const shouldSelect = !next.has(key);
+        for (let index = start; index <= end; index++) {
+          if (shouldSelect) next.add(orderedKeys[index]);
+          else next.delete(orderedKeys[index]);
+        }
+      } else if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+    setSelectionAnchor(key);
+  }
+
+  function selectAllVisible() {
+    if (bulkIgnoring) return;
+    setSelectedKeys(
+      new Set(filteredExecutables.map((executable) => executable.key)),
+    );
+  }
+
+  function clearSelected() {
+    if (bulkIgnoring) return;
+    setSelectedKeys(new Set());
+    setSelectionAnchor(null);
+  }
+
+  function toggleGroupSelection(groupKeys: readonly string[]) {
+    if (bulkIgnoring || groupKeys.length === 0) return;
+    setSelectedKeys((current) => {
+      const next = new Set(
+        [...current].filter((entry) => visibleReviewKeys.has(entry)),
+      );
+      const allInGroupSelected = groupKeys.every((key) => next.has(key));
+      for (const key of groupKeys) {
+        if (allInGroupSelected) next.delete(key);
+        else next.add(key);
+      }
+      return next;
+    });
+  }
+
+  function deselectKeys(keysToRemove: readonly string[]) {
+    if (bulkIgnoring || keysToRemove.length === 0) return;
+    const drop = new Set(keysToRemove);
+    setSelectedKeys((current) => {
+      const next = new Set<string>();
+      for (const key of current) {
+        if (!drop.has(key)) next.add(key);
+      }
+      return next;
+    });
+  }
+
+  async function ignoreSelectedExecutables() {
+    if (bulkIgnoring || pendingExe || selectedReviewItems.length === 0) return;
+    const targets = selectedReviewItems;
+    const removedKeys = new Set(targets.map((item) => item.key));
+    const remaining = filteredExecutables.filter(
+      (item) => !removedKeys.has(item.key),
+    );
+    const nextActiveKey =
+      activeReviewKey && !removedKeys.has(activeReviewKey)
+        ? activeReviewKey
+        : (remaining[0]?.key ?? null);
+
+    setBulkIgnoring(true);
+    try {
+      const outcome = await ignoreDiscoveredProcesses(
+        targets.map((item) => ({
+          exeName: item.exeName,
+          exePath: item.exePath,
+        })),
+      );
+      if (outcome.ignoredCount > 0) {
+        setActiveReviewKey(nextActiveKey);
+        exitSelectionMode();
+        if (outcome.suggestedCount > 0) showHeart();
+      }
+      notifyBulkIgnoredOutcome(outcome, addToast);
+    } finally {
+      setBulkIgnoring(false);
+    }
+  }
+
   let activeReviewItem = null;
   let wizardCurrentIndex = 0;
 
@@ -986,52 +1217,79 @@ export function DiscoveredView() {
               items={filteredExecutables}
               activeKey={activeReviewItem.key}
               onSelect={setActiveReviewKey}
+              selectionMode={activeSelectionMode}
+              selectedKeys={visibleSelectedKeys}
+              disableSelection={!canBulkSelect || Boolean(pendingExe)}
+              bulkIgnoring={bulkIgnoring}
+              onToggleSelectionMode={toggleSelectionMode}
+              onToggleSelected={toggleSelectedKey}
+              onSelectAll={selectAllVisible}
+              onClearSelection={clearSelected}
+              onToggleGroup={toggleGroupSelection}
+              onIgnoreSelected={() => void ignoreSelectedExecutables()}
             />
-            <TriageWizardCard
-              key={activeReviewItem.key}
-              executable={activeReviewItem}
-              customGameName={customGameName}
-              isCustomGameEntryOpen={customGameExe === activeReviewItem.key}
-              isPending={pendingExe === activeReviewItem.key}
-              isRetrying={retryingExe === activeReviewItem.key}
-              onCancelCustomGame={() => {
-                setCustomGameExe(null);
-                setCustomGameName("");
-              }}
-              onCustomGameNameChange={setCustomGameName}
-              onIgnore={async () => {
-                const nextKey = nextReviewKeyAfter(activeReviewItem.key);
-                const ignored = await ignoreExecutable(
-                  activeReviewItem.exeName,
-                );
-                if (ignored) setActiveReviewKey(nextKey);
-              }}
-              isOffline={isOffline}
-              onRecheck={() => {
-                if (isOffline || sample) return;
-                setRetryingExe(activeReviewItem.key);
-                void recheckExecutable(activeReviewItem.exeName);
-              }}
-              onSaveCustomGame={() => saveCustomGame(activeReviewItem.exeName)}
-              onStartCustomGame={() => {
-                startCustomGameEntry(
-                  activeReviewItem.exeName,
-                  exeProductName(
-                    activeReviewItem.details ??
-                      peekExeDetails(activeReviewItem.exePath),
+            {activeSelectionMode ? (
+              <BulkIgnoreCard
+                selectedItems={selectedReviewItems}
+                totalCount={filteredExecutables.length}
+                autoShareIgnored={autoShareIgnoredProcesses && !isOffline}
+                bulkIgnoring={bulkIgnoring}
+                onSelectAll={selectAllVisible}
+                onClear={clearSelected}
+                onRemoveItem={(key) => deselectKeys([key])}
+                onKeepLikelyGames={(keys) => deselectKeys(keys)}
+                onIgnore={() => void ignoreSelectedExecutables()}
+                onCancel={exitSelectionMode}
+              />
+            ) : (
+              <TriageWizardCard
+                key={activeReviewItem.key}
+                executable={activeReviewItem}
+                customGameName={customGameName}
+                isCustomGameEntryOpen={customGameExe === activeReviewItem.key}
+                isPending={pendingExe === activeReviewItem.key}
+                isRetrying={retryingExe === activeReviewItem.key}
+                onCancelCustomGame={() => {
+                  setCustomGameExe(null);
+                  setCustomGameName("");
+                }}
+                onCustomGameNameChange={setCustomGameName}
+                onIgnore={async () => {
+                  const nextKey = nextReviewKeyAfter(activeReviewItem.key);
+                  const ignored = await ignoreExecutable(
                     activeReviewItem.exeName,
-                  ) ?? "",
-                );
-              }}
-              onSuggest={() =>
-                startCommunitySuggestion(activeReviewItem.exeName)
-              }
-              onMarkSoftware={() => markSoftware(activeReviewItem.exeName)}
-              onSkip={() => {
-                sample?.act("skip", activeReviewItem.exeName);
-                handleSkip();
-              }}
-            />
+                  );
+                  if (ignored) setActiveReviewKey(nextKey);
+                }}
+                isOffline={isOffline}
+                onRecheck={() => {
+                  if (isOffline || sample) return;
+                  setRetryingExe(activeReviewItem.key);
+                  void recheckExecutable(activeReviewItem.exeName);
+                }}
+                onSaveCustomGame={() =>
+                  saveCustomGame(activeReviewItem.exeName)
+                }
+                onStartCustomGame={() => {
+                  startCustomGameEntry(
+                    activeReviewItem.exeName,
+                    exeProductName(
+                      activeReviewItem.details ??
+                        peekExeDetails(activeReviewItem.exePath),
+                      activeReviewItem.exeName,
+                    ) ?? "",
+                  );
+                }}
+                onSuggest={() =>
+                  startCommunitySuggestion(activeReviewItem.exeName)
+                }
+                onMarkSoftware={() => markSoftware(activeReviewItem.exeName)}
+                onSkip={() => {
+                  sample?.act("skip", activeReviewItem.exeName);
+                  handleSkip();
+                }}
+              />
+            )}
           </div>
         ) : search.trim() ? (
           <div className="rounded-md border border-dashed border-border bg-surface px-4 py-10 text-center text-sm text-text-muted">
@@ -1232,6 +1490,334 @@ function notifyIgnoredProcessSuggestionOutcome(
         ? t("Someone already suggested this one for review.")
         : t("Also sent for review, so other players do not see it either."),
   });
+}
+
+function notifyBulkIgnoredOutcome(
+  outcome: BulkIgnoreDiscoveredOutcome,
+  addToast: (toast: Omit<Toast, "id">) => void,
+) {
+  if (outcome.ignoredCount === 0) return;
+  const title = t("{{count}} apps ignored", { count: outcome.ignoredCount });
+  if (!outcome.ignoreFileUpdated) {
+    addToast({
+      tone: "error",
+      title,
+      detail: t(
+        "They come back when you restart PlayCounter - the ignore file could not be saved.",
+      ),
+    });
+    return;
+  }
+
+  const detail =
+    outcome.suggestedCount > 0
+      ? t("Also sent for review, so other players do not see them either.")
+      : outcome.folderIgnoredCount === outcome.ignoredCount
+        ? t("Ignored only in their current folders on this PC.")
+        : undefined;
+
+  const restoredCount = outcome.ignoredCount;
+  addToast({
+    tone: "success",
+    title,
+    detail,
+    action: {
+      label: t("Undo"),
+      run: () => {
+        void restoreIgnoredDiscoveredProcesses(outcome.undo)
+          .then(() => {
+            addToast({
+              tone: "success",
+              title: t("{{count}} apps restored", { count: restoredCount }),
+              detail: t("They can be matched again on the next scan."),
+            });
+          })
+          .catch((error) => {
+            addToast({
+              tone: "error",
+              title: t("Restore failed"),
+              detail: formatError(error),
+            });
+          });
+      },
+    },
+  });
+}
+
+function looksLikeGame(executable: DiscoveredExecutable) {
+  if (executable.foundIn) return true;
+  if (!executable.exePath) return false;
+  return Boolean(describeExeFolder(executable.exePath).gameLocation);
+}
+
+function BulkIgnoreCard({
+  selectedItems,
+  totalCount,
+  autoShareIgnored,
+  bulkIgnoring,
+  onSelectAll,
+  onClear,
+  onRemoveItem,
+  onKeepLikelyGames,
+  onIgnore,
+  onCancel,
+}: {
+  selectedItems: DiscoveredExecutable[];
+  totalCount: number;
+  autoShareIgnored: boolean;
+  bulkIgnoring: boolean;
+  onSelectAll: () => void;
+  onClear: () => void;
+  onRemoveItem: (key: string) => void;
+  onKeepLikelyGames: (keys: string[]) => void;
+  onIgnore: () => void;
+  onCancel: () => void;
+}) {
+  const likelyGames = selectedItems.filter(looksLikeGame);
+  const hasFolderScoped = selectedItems.some((item) =>
+    Boolean(genericExeFolder(item)),
+  );
+  const hasShareable =
+    autoShareIgnored &&
+    selectedItems.some((item) => !isGenericExeName(item.exeName));
+  const allSelected = totalCount > 0 && selectedItems.length === totalCount;
+
+  if (selectedItems.length === 0) {
+    return (
+      <div
+        data-tour="discovered-wizard"
+        className="animate-fade-in overflow-hidden rounded-xl border border-border bg-surface p-6 shadow-md sm:p-7"
+      >
+        <div className="flex flex-col items-center py-6 text-center">
+          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-border/60 bg-surface-hover text-accent-ink">
+            <CheckSquare size={26} aria-hidden="true" />
+          </div>
+          <h3 className="text-lg font-semibold text-text">
+            {t("Select apps to ignore")}
+          </h3>
+          <p className="mt-1.5 max-w-md text-sm text-text-muted">
+            {t(
+              "Pick apps in the queue on the left to ignore them together. Hold Shift to select a range, or filter with search first.",
+            )}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {totalCount > 0 ? (
+              <Button
+                variant="secondary"
+                icon={CheckSquare}
+                disabled={bulkIgnoring}
+                onClick={onSelectAll}
+              >
+                {t("Select all {{count}}", { count: totalCount })}
+              </Button>
+            ) : null}
+            <Button variant="ghost" disabled={bulkIgnoring} onClick={onCancel}>
+              {t("Cancel")}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const likelyGamePreview =
+    likelyGames
+      .slice(0, 3)
+      .map((item) => item.exeName)
+      .join(", ") + (likelyGames.length > 3 ? " …" : "");
+
+  return (
+    <div
+      data-tour="discovered-wizard"
+      className="animate-fade-in overflow-hidden rounded-xl border border-border bg-surface p-6 shadow-md sm:p-7"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border/60 bg-surface-hover text-text-muted">
+            <EyeOff size={22} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-xl font-bold text-text" aria-live="polite">
+              {t("{{count}} apps selected", { count: selectedItems.length })}
+            </h3>
+            <p className="text-sm text-text-muted">
+              {t("Review the list below before ignoring them.")}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {!allSelected ? (
+            <Button
+              variant="ghost"
+              disabled={bulkIgnoring}
+              onClick={onSelectAll}
+              className="px-2.5 py-1 text-xs"
+            >
+              {t("Select all")}
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            disabled={bulkIgnoring}
+            onClick={onClear}
+            className="px-2.5 py-1 text-xs"
+          >
+            {t("Clear")}
+          </Button>
+        </div>
+      </div>
+
+      {likelyGames.length > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-tint px-4 py-3 text-sm text-warning">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertTriangle
+              size={16}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="font-medium">
+                {t("{{count}} selected app looks like a game", {
+                  count: likelyGames.length,
+                })}
+              </div>
+              <div className="truncate text-xs opacity-90">
+                {likelyGamePreview}
+              </div>
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={bulkIgnoring}
+            title={t("Remove likely games from this selection")}
+            onClick={() =>
+              onKeepLikelyGames(likelyGames.map((item) => item.key))
+            }
+            className="shrink-0 py-1 text-xs"
+          >
+            {t("Keep")}
+          </Button>
+        </div>
+      ) : null}
+
+      <ul className="mt-4 max-h-72 divide-y divide-border/50 overflow-y-auto rounded-xl border border-border/70 bg-bg/40">
+        {selectedItems.map((item) => (
+          <BulkIgnorePreviewRow
+            key={item.key}
+            executable={item}
+            disabled={bulkIgnoring}
+            onRemove={() => onRemoveItem(item.key)}
+          />
+        ))}
+      </ul>
+
+      {hasShareable || hasFolderScoped ? (
+        <div className="mt-3 space-y-1 text-xs text-text-faint">
+          {hasShareable ? (
+            <p>
+              {t(
+                "Ignored apps are also suggested for review so other players do not see them.",
+              )}
+            </p>
+          ) : null}
+          {hasFolderScoped ? (
+            <p>
+              {t(
+                "Generic names like Game.exe are ignored only in their current folder.",
+              )}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button
+          variant="primary"
+          icon={EyeOff}
+          loading={bulkIgnoring}
+          onClick={onIgnore}
+          className="h-11 px-5 text-sm font-semibold shadow-sm"
+        >
+          {bulkIgnoring
+            ? t("Ignoring…")
+            : t("Ignore {{count}} apps", { count: selectedItems.length })}
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={bulkIgnoring}
+          onClick={onCancel}
+          className="h-11 text-sm"
+        >
+          {t("Cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function BulkIgnorePreviewRow({
+  executable,
+  disabled,
+  onRemove,
+}: {
+  executable: DiscoveredExecutable;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  const productName = exeProductName(
+    useExecutableDetails(executable),
+    executable.exeName,
+  );
+  const folderName = executable.exePath
+    ? describeExeFolder(executable.exePath).segments.at(-1)?.text
+    : undefined;
+  const isLikelyGame = looksLikeGame(executable);
+  const folderOnly = Boolean(genericExeFolder(executable));
+
+  return (
+    <li className="flex min-w-0 items-center gap-3 px-3.5 py-2.5">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-hover">
+        <ExeIcon
+          exePath={executable.exePath}
+          className="h-4 w-4"
+          fallback={<AppWindow size={14} className="text-text-faint" />}
+        />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate text-sm font-medium text-text">
+            {executable.exeName}
+          </span>
+          {isLikelyGame ? (
+            <Gamepad2
+              size={13}
+              aria-hidden="true"
+              className="shrink-0 text-warning"
+            />
+          ) : null}
+          {folderOnly ? (
+            <span className="shrink-0 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-text-muted">
+              {t("This folder only")}
+            </span>
+          ) : null}
+        </div>
+        <div className="truncate text-xs text-text-faint">
+          {productName ?? folderName ?? t("No details yet")}
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={t("Remove {{exeName}} from selection", {
+          exeName: executable.exeName,
+        })}
+        onClick={onRemove}
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-text-faint transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
+    </li>
+  );
 }
 
 export function TriageWizardCard({
@@ -1622,10 +2208,30 @@ function ReviewQueue({
   items,
   activeKey,
   onSelect,
+  selectionMode,
+  selectedKeys,
+  disableSelection,
+  bulkIgnoring,
+  onToggleSelectionMode,
+  onToggleSelected,
+  onSelectAll,
+  onClearSelection,
+  onToggleGroup,
+  onIgnoreSelected,
 }: {
   items: DiscoveredExecutable[];
   activeKey: string;
   onSelect: (key: string) => void;
+  selectionMode: boolean;
+  selectedKeys: ReadonlySet<string>;
+  disableSelection: boolean;
+  bulkIgnoring: boolean;
+  onToggleSelectionMode: () => void;
+  onToggleSelected: (key: string, shiftKey: boolean) => void;
+  onSelectAll: () => void;
+  onClearSelection: () => void;
+  onToggleGroup: (groupKeys: readonly string[]) => void;
+  onIgnoreSelected: () => void;
 }) {
   const groups = [
     {
@@ -1639,34 +2245,130 @@ function ReviewQueue({
       items: items.filter((item) => !item.isRunning),
     },
   ].filter((group) => group.items.length > 0);
+  const selectedCount = selectedKeys.size;
+  const allSelected = items.length > 0 && selectedCount === items.length;
+
   return (
     <Panel dataTour="discovered-queue" className="overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
+        {selectionMode ? (
+          <>
+            <button
+              type="button"
+              disabled={bulkIgnoring || items.length === 0}
+              onClick={allSelected ? onClearSelection : onSelectAll}
+              className="rounded-md px-1.5 py-0.5 text-xs font-medium text-accent-ink transition hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {allSelected ? t("Clear") : t("Select all")}
+            </button>
+            <button
+              type="button"
+              disabled={bulkIgnoring}
+              onClick={onToggleSelectionMode}
+              className="rounded-md px-2 py-0.5 text-xs font-medium text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t("Done")}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-text-faint">
+              {t("Queue · {{count}}", { count: items.length })}
+            </span>
+            <button
+              type="button"
+              disabled={disableSelection || items.length === 0}
+              aria-pressed={selectionMode}
+              title={t("Select apps to ignore together")}
+              onClick={onToggleSelectionMode}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <CheckSquare size={13} aria-hidden="true" />
+              {t("Select")}
+            </button>
+          </>
+        )}
+      </div>
       <div
         role="listbox"
         aria-label={t("Apps to review")}
-        className="max-h-[calc(100vh-15rem)] overflow-y-auto p-2"
+        aria-multiselectable={selectionMode || undefined}
+        className="max-h-[calc(100vh-17rem)] overflow-y-auto p-2"
       >
-        {groups.map((group) => (
-          <div key={group.id} role="group" aria-label={group.label}>
-            <div className="flex items-center justify-between px-3 pb-1.5 pt-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-text-faint">
-              <span>{group.label}</span>
-              <span className="font-mono tracking-normal">
-                {group.items.length}
-              </span>
+        {groups.map((group) => {
+          const groupKeys = group.items.map((item) => item.key);
+          const groupAllSelected =
+            selectionMode &&
+            groupKeys.length > 0 &&
+            groupKeys.every((key) => selectedKeys.has(key));
+          return (
+            <div key={group.id} role="group" aria-label={group.label}>
+              <div className="flex items-center justify-between px-3 pb-1.5 pt-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-text-faint">
+                <span>{group.label}</span>
+                <div className="flex items-center gap-2">
+                  {selectionMode ? (
+                    <button
+                      type="button"
+                      disabled={bulkIgnoring}
+                      aria-label={
+                        groupAllSelected
+                          ? t("Clear selection in {{group}}", {
+                              group: group.label,
+                            })
+                          : t("Select all in {{group}}", {
+                              group: group.label,
+                            })
+                      }
+                      onClick={() => onToggleGroup(groupKeys)}
+                      className="rounded px-1 text-[11px] font-medium normal-case tracking-normal text-accent-ink transition hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {groupAllSelected ? t("Clear") : t("Select")}
+                    </button>
+                  ) : null}
+                  <span className="font-mono tracking-normal">
+                    {group.items.length}
+                  </span>
+                </div>
+              </div>
+              <div className="grid gap-0.5 pb-1">
+                {group.items.map((item) => (
+                  <ReviewQueueRow
+                    key={item.key}
+                    executable={item}
+                    active={!selectionMode && item.key === activeKey}
+                    selectionMode={selectionMode}
+                    checked={selectedKeys.has(item.key)}
+                    disabled={bulkIgnoring}
+                    onSelect={(shiftKey) =>
+                      selectionMode
+                        ? onToggleSelected(item.key, shiftKey)
+                        : onSelect(item.key)
+                    }
+                  />
+                ))}
+              </div>
             </div>
-            <div className="grid gap-0.5 pb-1">
-              {group.items.map((item) => (
-                <ReviewQueueRow
-                  key={item.key}
-                  executable={item}
-                  active={item.key === activeKey}
-                  onSelect={() => onSelect(item.key)}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
+      {selectionMode && selectedCount > 0 ? (
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-surface px-3 py-2 lg:hidden">
+          <span className="text-xs font-medium text-text-muted">
+            {t("{{count}} apps selected", { count: selectedCount })}
+          </span>
+          <Button
+            variant="primary"
+            icon={EyeOff}
+            loading={bulkIgnoring}
+            onClick={onIgnoreSelected}
+            className="py-1.5 text-xs font-semibold"
+          >
+            {bulkIgnoring
+              ? t("Ignoring…")
+              : t("Ignore {{count}}", { count: selectedCount })}
+          </Button>
+        </div>
+      ) : null}
     </Panel>
   );
 }
@@ -1674,11 +2376,17 @@ function ReviewQueue({
 function ReviewQueueRow({
   executable,
   active,
+  selectionMode,
+  checked,
+  disabled,
   onSelect,
 }: {
   executable: DiscoveredExecutable;
   active: boolean;
-  onSelect: () => void;
+  selectionMode: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onSelect: (shiftKey: boolean) => void;
 }) {
   const productName = exeProductName(
     useExecutableDetails(executable),
@@ -1692,14 +2400,34 @@ function ReviewQueueRow({
     <button
       type="button"
       role="option"
-      aria-selected={active}
-      onClick={onSelect}
+      aria-selected={selectionMode ? checked : active}
+      disabled={disabled}
+      onClick={(event) => onSelect(event.shiftKey)}
       className={clsx(
         // Same active look as the sidebar, so "selected" reads the same.
-        "relative flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-        active ? "sidebar-button-active" : "hover:bg-surface-hover",
+        "relative flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-60",
+        selectionMode
+          ? checked
+            ? "bg-accent-tint/50 ring-1 ring-inset ring-accent/30"
+            : "hover:bg-surface-hover"
+          : active
+            ? "sidebar-button-active"
+            : "hover:bg-surface-hover",
       )}
     >
+      {selectionMode ? (
+        <span
+          aria-hidden="true"
+          className={clsx(
+            "grid h-4 w-4 shrink-0 place-items-center rounded border transition",
+            checked
+              ? "border-accent bg-accent text-accent-fg"
+              : "border-border bg-bg/60",
+          )}
+        >
+          {checked ? <Check size={11} strokeWidth={3} /> : null}
+        </span>
+      ) : null}
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-hover">
         <ExeIcon
           exePath={executable.exePath}
