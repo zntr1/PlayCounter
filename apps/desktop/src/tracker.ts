@@ -146,6 +146,7 @@ import {
 } from "./discoveredReminder";
 import { matchesProcessPatternSet } from "./ignoredProcessPatterns";
 import { reportInstallPresence } from "./installPresence";
+import { formatReportedAppVersion, readInstallSource } from "./installSource";
 import { startFeedbackReplies } from "./feedbackReplies";
 import { startCurrentCoverRefresh } from "./currentCovers";
 import { currentPlatform } from "./platform";
@@ -7599,11 +7600,15 @@ async function sendInstallPresenceIfDue() {
 
   installPresencePingInFlight = (async () => {
     const state = useAppStore.getState();
-    const appVersion = await getVersion().catch(() => null);
+    const rawVersion = await getVersion().catch(() => null);
+    const appVersion =
+      typeof rawVersion === "string"
+        ? formatReportedAppVersion(rawVersion, await readInstallSource())
+        : null;
     const marker = await reportInstallPresence({
       installUuid: state.installUuid,
       apiEndpoint: state.settings.apiEndpoint,
-      appVersion: typeof appVersion === "string" ? appVersion : null,
+      appVersion,
       marker: state.installPresenceMarker,
       request: async (endpoint, payload) => {
         const response = await requestWithTimeout(

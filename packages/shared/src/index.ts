@@ -783,7 +783,8 @@ export interface WishPayload {
 
 export interface InstallPresencePayload {
   installUuid: string;
-  /** Desktop app version, e.g. "1.2.0". Absent from clients before 1.2.0. */
+  /** Desktop app version with install-source suffix, e.g. "1.8.2-standalone"
+   *  or "1.8.2-steam". Older clients send a bare version (e.g. "1.2.0") or omit it. */
   appVersion?: string;
 }
 

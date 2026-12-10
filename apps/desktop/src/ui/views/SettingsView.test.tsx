@@ -786,6 +786,10 @@ describe("About, Reset and the menu dots", () => {
     });
     await renderSettings("about");
     expect(text()).toContain("1.6.0");
+    expect(
+      container.querySelector('[data-install-source="standalone"]')
+        ?.textContent,
+    ).toBe("Standalone");
     expect(buttonByText("Check")).toBeDefined();
     expect(buttonByText("Release notes")).toBeDefined();
     expect(buttonByText("Open Help menu")).toBeDefined();
@@ -797,6 +801,9 @@ describe("About, Reset and the menu dots", () => {
   it("says Steam keeps the Steam copy up to date, with no Check button", async () => {
     useAppStore.setState({ installSource: "steam" });
     await renderSettings("about");
+    expect(
+      container.querySelector('[data-install-source="steam"]')?.textContent,
+    ).toBe("Steam");
     expect(text()).toContain("Steam keeps PlayCounter up to date.");
     const check = [...container.querySelectorAll("button")].find(
       (button) => button.textContent?.trim() === "Check",

@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   source: { value: "direct" as "steam" | "direct" },
 }));
 
-vi.mock("../installSource", () => ({
+vi.mock("../installSource", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../installSource")>()),
   readInstallSource: async () => mocks.source.value,
 }));
 vi.mock("../tracker");

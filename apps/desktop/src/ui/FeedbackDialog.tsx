@@ -16,6 +16,7 @@ import type {
   FeedbackType,
 } from "@playcounter/shared";
 import { useAppStore, useIsOffline } from "../store";
+import { formatReportedAppVersion, readInstallSource } from "../installSource";
 import { Button, Modal } from "./primitives";
 import { getT } from "../i18n";
 
@@ -85,7 +86,9 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
     try {
       let appVersion = "";
       try {
-        appVersion = await getVersion();
+        const rawVersion = await getVersion();
+        appVersion =
+          formatReportedAppVersion(rawVersion, await readInstallSource()) ?? "";
       } catch {
         appVersion = "";
       }

@@ -17,7 +17,10 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
   enable: mocks.enable,
   disable: mocks.disable,
 }));
-vi.mock("../installSource", () => ({ readInstallSource: async () => "steam" }));
+vi.mock("../installSource", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../installSource")>()),
+  readInstallSource: async () => "steam",
+}));
 vi.mock("../tracker");
 vi.mock("../updater", () => ({
   checkForUpdate: vi.fn(async () => ({ status: "current" })),
