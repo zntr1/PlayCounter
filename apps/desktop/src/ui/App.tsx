@@ -1601,7 +1601,9 @@ export function App() {
                     <Suspense
                       fallback={
                         <ViewLoadingFallback
-                          label={activeViewLabel}
+                          label={t("Loading {{view}}…", {
+                            view: activeViewLabel,
+                          })}
                           onBusyChange={handleViewSuspenseChange}
                         />
                       }

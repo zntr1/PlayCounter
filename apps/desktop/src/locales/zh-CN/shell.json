@@ -44,6 +44,7 @@
   "Hide banner": "隐藏横幅",
   "Show banner": "显示横幅",
   "Loading your games…": "正在加载你的游戏…",
+  "Loading {{view}}…": "正在加载“{{view}}”…",
   "New update": "新版本",
   "Update available": "有可用更新",
   "Install update": "安装更新",

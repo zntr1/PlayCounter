@@ -1,5 +1,366 @@
 [
   {
+    "version": "1.8.3",
+    "announce": true,
+    "headline": "Four new statuses, Discovered cleared in one go, and one click back to your running game.",
+    "highlights": [
+      {
+        "title": "Four new statuses",
+        "text": "Mark a game as Endless, 100% completed, DLC / Updates left or Dropped. 100% completed and DLC / Updates left count as finished on your player card.",
+        "hint": "Right-click a game → Status",
+        "image": "statuses"
+      },
+      {
+        "title": "Ignore many apps at once",
+        "text": "In Discovered, select several apps and ignore them together. If one of them looks like a game, PlayCounter tells you first, and Undo brings them all back.",
+        "hint": "Discovered → Select",
+        "image": "discovered-select"
+      },
+      {
+        "title": "The right version in search",
+        "text": "Game search shows the platforms of each game. When IGDB lists a game under the same name for several platforms, the PC version comes first.",
+        "hint": "My Games → Add game",
+        "image": "search-platforms"
+      },
+      {
+        "title": "Finish times in Memory lane",
+        "text": "At the end of a round, set your hours with one click: Main story, Main + extras or Completionist, the typical times from IGDB.",
+        "image": "memory-lane-times"
+      },
+      {
+        "title": "Back to your game",
+        "text": "Click Running on the card of the running game, or press A in console mode, and your game comes back to the front. With a controller, hold View + RB for two seconds while PlayCounter is in front (Create + R1 on PlayStation).",
+        "image": "return-to-game"
+      },
+      {
+        "title": "Steam or standalone",
+        "text": "Settings → About shows whether your PlayCounter comes from Steam or is the standalone app."
+      },
+      {
+        "title": "Controller and keyboard",
+        "text": "With a controller you can fold the launchers under My Games in the sidebar, and scrolling keeps the selection on the rows you see. Ctrl+F on Settings searches the settings, and a ⋯ button opens the menu of a shelf."
+      },
+      {
+        "title": "Faster and safer",
+        "text": "PlayCounter starts faster and needs less processor time while it watches your games. Its small windows can only do their own job, and Play no longer starts Windows system programs or files on network shares."
+      },
+      {
+        "title": "Fixes",
+        "text": "PCSX2 and DuckStation recognize your game again with Vulkan or OpenGL instead of showing No game detected. A player card with SteamGridDB art saves as a picture again, and the search in Add game is ready to type right away."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Vier neue Status, „Entdeckt“ in einem Rutsch aufgeräumt, und mit einem Klick zurück in dein laufendes Spiel.",
+        "highlights": [
+          {
+            "title": "Vier neue Status",
+            "text": "Markier ein Spiel als „Endlos“, „100 % abgeschlossen“, „DLC / Updates offen“ oder „Abgebrochen“. „100 % abgeschlossen“ und „DLC / Updates offen“ zählen auf deiner Spielerkarte als durchgespielt.",
+            "hint": "Rechtsklick auf ein Spiel → „Status“"
+          },
+          {
+            "title": "Viele Apps auf einmal ignorieren",
+            "text": "Wähl in „Entdeckt“ mehrere Apps aus und ignorier sie zusammen. Sieht eine davon wie ein Spiel aus, sagt PlayCounter dir das vorher, und „Rückgängig“ holt alle zurück.",
+            "hint": "„Entdeckt“ → „Auswählen“"
+          },
+          {
+            "title": "Die richtige Fassung in der Suche",
+            "text": "Die Spielsuche zeigt die Plattformen jedes Spiels. Führt IGDB ein Spiel unter demselben Namen für mehrere Plattformen, steht die PC-Fassung oben.",
+            "hint": "„Meine Spiele“ → „Spiel hinzufügen“"
+          },
+          {
+            "title": "Spielzeiten in Memory lane",
+            "text": "Am Ende einer Runde setzt du deine Stunden mit einem Klick: „Hauptstory“, „Hauptstory + Extras“ oder „Komplettist“, die üblichen Zeiten von IGDB."
+          },
+          {
+            "title": "Zurück in dein Spiel",
+            "text": "Klick auf „Läuft“ auf der Kachel des laufenden Spiels oder drück A im Konsolenmodus, und dein Spiel kommt wieder nach vorn. Mit dem Controller hältst du View + RB zwei Sekunden lang, während PlayCounter vorn ist (Create + R1 bei PlayStation)."
+          },
+          {
+            "title": "Steam oder Standalone",
+            "text": "„Einstellungen“ → „Über PlayCounter“ zeigt, ob dein PlayCounter von Steam kommt oder die Standalone-Version ist."
+          },
+          {
+            "title": "Controller und Tastatur",
+            "text": "Mit dem Controller klappst du die Launcher unter „Meine Spiele“ in der Seitenleiste ein, und beim Scrollen bleibt die Auswahl auf den Zeilen, die du siehst. Strg+F in den Einstellungen durchsucht die Einstellungen, und ein ⋯-Knopf öffnet das Menü eines Regals."
+          },
+          {
+            "title": "Schneller und sicherer",
+            "text": "PlayCounter startet schneller und braucht weniger Rechenzeit, während es deine Spiele erfasst. Seine kleinen Fenster können nur noch ihre eigene Aufgabe erledigen, und „Spielen“ startet keine Windows-Systemprogramme und keine Dateien auf Netzlaufwerken mehr."
+          },
+          {
+            "title": "Behoben",
+            "text": "PCSX2 und DuckStation erkennen dein Spiel mit Vulkan oder OpenGL wieder, statt „Kein Spiel erkannt“ zu zeigen. Eine Spielerkarte mit Bildern von SteamGridDB lässt sich wieder als Bild speichern, und in „Spiel hinzufügen“ kannst du sofort lostippen."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Cuatro estados nuevos, Descubiertos despejado de una vez y un clic para volver a tu juego en marcha.",
+        "highlights": [
+          {
+            "title": "Cuatro estados nuevos",
+            "text": "Marca un juego como Sin fin, Completado al 100 %, DLC / actualizaciones pendientes o Abandonado. Completado al 100 % y DLC / actualizaciones pendientes cuentan como terminados en tu tarjeta de jugador.",
+            "hint": "Clic derecho en un juego → Estado"
+          },
+          {
+            "title": "Ignora muchas apps a la vez",
+            "text": "En Descubiertos, selecciona varias apps e ignóralas juntas. Si alguna parece un juego, PlayCounter te avisa antes, y Deshacer las recupera todas.",
+            "hint": "Descubiertos → Seleccionar"
+          },
+          {
+            "title": "La versión correcta en la búsqueda",
+            "text": "La búsqueda de juegos muestra las plataformas de cada juego. Cuando IGDB tiene un juego con el mismo nombre en varias plataformas, la versión de PC sale primero.",
+            "hint": "Mis juegos → Añadir juego"
+          },
+          {
+            "title": "Tiempos de juego en Memory lane",
+            "text": "Al final de una ronda, pon tus horas con un clic: Historia principal, Principal + extras o Completista, los tiempos habituales de IGDB."
+          },
+          {
+            "title": "Vuelve a tu juego",
+            "text": "Haz clic en En ejecución en la tarjeta del juego en marcha, o pulsa A en el modo consola, y tu juego vuelve al frente. Con un mando, mantén View + RB dos segundos mientras PlayCounter está al frente (Create + R1 en PlayStation)."
+          },
+          {
+            "title": "Steam o independiente",
+            "text": "Configuración → Acerca de muestra si tu PlayCounter viene de Steam o es la app independiente."
+          },
+          {
+            "title": "Mando y teclado",
+            "text": "Con un mando puedes plegar los lanzadores bajo Mis juegos en la barra lateral, y al desplazarte la selección se queda en las filas que ves. Ctrl+F en Configuración busca en los ajustes, y un botón ⋯ abre el menú de un estante."
+          },
+          {
+            "title": "Más rápido y más seguro",
+            "text": "PlayCounter arranca más rápido y usa menos procesador mientras sigue tus juegos. Sus ventanas pequeñas solo pueden hacer su propia tarea, y Jugar ya no inicia programas del sistema de Windows ni archivos en unidades de red."
+          },
+          {
+            "title": "Correcciones",
+            "text": "PCSX2 y DuckStation vuelven a reconocer tu juego con Vulkan u OpenGL en lugar de mostrar Ningún juego detectado. Una tarjeta de jugador con arte de SteamGridDB se vuelve a guardar como imagen, y en Añadir juego puedes escribir enseguida."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Quatre nouveaux statuts, Détectés vidé d’un coup, et un clic pour revenir à votre jeu en cours.",
+        "highlights": [
+          {
+            "title": "Quatre nouveaux statuts",
+            "text": "Marquez un jeu comme Sans fin, Terminé à 100 %, DLC / mises à jour restantes ou Abandonné. Terminé à 100 % et DLC / mises à jour restantes comptent comme terminés sur votre carte de joueur.",
+            "hint": "Clic droit sur un jeu → Statut"
+          },
+          {
+            "title": "Ignorer plusieurs apps d’un coup",
+            "text": "Dans Détectés, sélectionnez plusieurs apps et ignorez-les ensemble. Si l’une d’elles ressemble à un jeu, PlayCounter vous le signale d’abord, et Annuler les fait toutes revenir.",
+            "hint": "Détectés → Sélectionner"
+          },
+          {
+            "title": "La bonne version dans la recherche",
+            "text": "La recherche de jeux montre les plateformes de chaque jeu. Quand IGDB liste un jeu sous le même nom pour plusieurs plateformes, la version PC passe en premier.",
+            "hint": "Mes jeux → Ajouter un jeu"
+          },
+          {
+            "title": "Durées de jeu dans Memory lane",
+            "text": "À la fin d’un tour, indiquez vos heures en un clic : Histoire principale, Principale + extras ou Complétionniste, les durées habituelles d’IGDB."
+          },
+          {
+            "title": "Revenir à votre jeu",
+            "text": "Cliquez sur En cours sur la vignette du jeu lancé, ou appuyez sur A en mode console, et votre jeu repasse au premier plan. Avec une manette, maintenez View + RB pendant deux secondes quand PlayCounter est au premier plan (Create + R1 sur PlayStation)."
+          },
+          {
+            "title": "Steam ou autonome",
+            "text": "Paramètres → À propos indique si votre PlayCounter vient de Steam ou s’il s’agit de l’app autonome."
+          },
+          {
+            "title": "Manette et clavier",
+            "text": "Avec une manette, vous pouvez replier les launchers sous Mes jeux dans la barre latérale, et pendant le défilement, la sélection reste sur les lignes visibles. Ctrl+F dans Paramètres cherche dans les paramètres, et un bouton ⋯ ouvre le menu d’une étagère."
+          },
+          {
+            "title": "Plus rapide et plus sûr",
+            "text": "PlayCounter démarre plus vite et sollicite moins le processeur pendant qu’il suit vos jeux. Ses petites fenêtres ne peuvent plus faire que leur propre tâche, et Jouer ne lance plus de programmes système de Windows ni de fichiers sur un partage réseau."
+          },
+          {
+            "title": "Corrections",
+            "text": "PCSX2 et DuckStation reconnaissent de nouveau votre jeu avec Vulkan ou OpenGL au lieu d’afficher Aucun jeu détecté. Une carte de joueur avec des images de SteamGridDB s’enregistre de nouveau en image, et dans Ajouter un jeu, la recherche est prête tout de suite."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Cztery nowe statusy, Wykryte uporządkowane za jednym razem i jedno kliknięcie, by wrócić do uruchomionej gry.",
+        "highlights": [
+          {
+            "title": "Cztery nowe statusy",
+            "text": "Oznacz grę jako „Bez końca”, „Ukończone w 100%”, „Pozostałe DLC / aktualizacje” albo „Porzucone”. „Ukończone w 100%” i „Pozostałe DLC / aktualizacje” liczą się na karcie gracza jako ukończone.",
+            "hint": "Prawy klik na grze → Status"
+          },
+          {
+            "title": "Ignoruj wiele aplikacji naraz",
+            "text": "W Wykrytych zaznacz kilka aplikacji i zignoruj je razem. Jeśli któraś wygląda na grę, PlayCounter najpierw o tym powie, a „Cofnij” przywraca je wszystkie.",
+            "hint": "Wykryte → „Wybierz”"
+          },
+          {
+            "title": "Właściwa wersja w wyszukiwaniu",
+            "text": "Wyszukiwanie gier pokazuje platformy każdej gry. Gdy IGDB ma grę o tej samej nazwie na kilku platformach, wersja na PC jest pierwsza.",
+            "hint": "Moje gry → „Dodaj grę”"
+          },
+          {
+            "title": "Czasy gry w Memory lane",
+            "text": "Na końcu rundy godziny ustawia się jednym kliknięciem: „Główna fabuła”, „Fabuła + dodatki” albo „Na 100%”, czyli typowe czasy z IGDB."
+          },
+          {
+            "title": "Powrót do gry",
+            "text": "Kliknij „Działa” na kafelku uruchomionej gry albo naciśnij A w trybie konsoli, a gra wróci na pierwszy plan. Na kontrolerze przytrzymaj View + RB przez dwie sekundy, gdy PlayCounter jest na wierzchu (Create + R1 na PlayStation)."
+          },
+          {
+            "title": "Steam czy wersja samodzielna",
+            "text": "Ustawienia → O aplikacji pokazuje, czy twój PlayCounter pochodzi ze Steam, czy to wersja samodzielna."
+          },
+          {
+            "title": "Kontroler i klawiatura",
+            "text": "Kontrolerem zwiniesz launchery pod Moimi grami na pasku bocznym, a przy przewijaniu zaznaczenie zostaje na widocznych wierszach. Ctrl+F w Ustawieniach przeszukuje ustawienia, a przycisk ⋯ otwiera menu półki."
+          },
+          {
+            "title": "Szybciej i bezpieczniej",
+            "text": "PlayCounter uruchamia się szybciej i mniej obciąża procesor, gdy śledzi twoje gry. Jego małe okna mogą robić już tylko swoje zadanie, a „Graj” nie uruchamia programów systemowych Windows ani plików z udziałów sieciowych."
+          },
+          {
+            "title": "Poprawki",
+            "text": "PCSX2 i DuckStation znów rozpoznają grę przy Vulkanie lub OpenGL zamiast pokazywać „Nie wykryto gry”. Kartę gracza z grafikami ze SteamGridDB znów da się zapisać jako obraz, a w oknie „Dodaj grę” można od razu pisać."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Quatro status novos, Descobertos limpo de uma vez e um clique para voltar ao jogo em execução.",
+        "highlights": [
+          {
+            "title": "Quatro status novos",
+            "text": "Marque um jogo como Sem fim, 100% concluído, DLC / atualizações pendentes ou Abandonado. 100% concluído e DLC / atualizações pendentes contam como concluídos no seu cartão de jogador.",
+            "hint": "Clique com o botão direito em um jogo → Status"
+          },
+          {
+            "title": "Ignore vários apps de uma vez",
+            "text": "Em Descobertos, selecione vários apps e ignore todos juntos. Se algum parecer um jogo, o PlayCounter avisa antes, e Desfazer traz todos de volta.",
+            "hint": "Descobertos → Selecionar"
+          },
+          {
+            "title": "A versão certa na busca",
+            "text": "A busca de jogos mostra as plataformas de cada jogo. Quando o IGDB tem um jogo com o mesmo nome em várias plataformas, a versão de PC vem primeiro.",
+            "hint": "Meus jogos → Adicionar jogo"
+          },
+          {
+            "title": "Tempos de jogo no Memory lane",
+            "text": "No fim de uma rodada, defina suas horas com um clique: História principal, Principal + extras ou Completista, os tempos típicos do IGDB."
+          },
+          {
+            "title": "Volte para o seu jogo",
+            "text": "Clique em Em execução no card do jogo aberto, ou aperte A no modo console, e o jogo volta para a frente. Com um controle, segure View + RB por dois segundos enquanto o PlayCounter está na frente (Create + R1 no PlayStation)."
+          },
+          {
+            "title": "Steam ou independente",
+            "text": "Configurações → Sobre mostra se o seu PlayCounter vem da Steam ou é o app independente."
+          },
+          {
+            "title": "Controle e teclado",
+            "text": "Com um controle, você pode recolher os launchers em Meus jogos na barra lateral, e ao rolar a seleção fica nas linhas que você vê. Ctrl+F em Configurações busca nas configurações, e um botão ⋯ abre o menu de uma prateleira."
+          },
+          {
+            "title": "Mais rápido e mais seguro",
+            "text": "O PlayCounter abre mais rápido e usa menos o processador enquanto acompanha seus jogos. As janelas pequenas dele só podem fazer a própria tarefa, e Jogar não inicia mais programas do sistema do Windows nem arquivos em pastas de rede."
+          },
+          {
+            "title": "Correções",
+            "text": "PCSX2 e DuckStation voltam a reconhecer o seu jogo com Vulkan ou OpenGL em vez de mostrar Nenhum jogo detectado. Um cartão de jogador com arte do SteamGridDB volta a ser salvo como imagem, e em Adicionar jogo você já pode digitar na hora."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Четыре новых статуса, «Обнаруженные» разобраны за раз и один клик, чтобы вернуться в запущенную игру.",
+        "highlights": [
+          {
+            "title": "Четыре новых статуса",
+            "text": "Отметьте игру как «Бесконечная», «Пройдено на 100%», «Остались DLC / обновления» или «Брошено». «Пройдено на 100%» и «Остались DLC / обновления» считаются пройденными в карточке игрока.",
+            "hint": "Правый клик по игре → Статус"
+          },
+          {
+            "title": "Игнорировать много приложений сразу",
+            "text": "В «Обнаруженных» выберите несколько приложений и игнорируйте их вместе. Если какое-то похоже на игру, PlayCounter сначала скажет об этом, а «Отменить» вернёт их все.",
+            "hint": "Обнаруженные → Выбрать"
+          },
+          {
+            "title": "Нужная версия в поиске",
+            "text": "Поиск игр показывает платформы каждой игры. Если в IGDB у игры одно название на нескольких платформах, версия для ПК стоит первой.",
+            "hint": "Мои игры → Добавить игру"
+          },
+          {
+            "title": "Время прохождения в Memory lane",
+            "text": "В конце раунда укажите часы одним кликом: «Основной сюжет», «Сюжет + доп. задания» или «На 100%», типичное время из IGDB."
+          },
+          {
+            "title": "Назад в игру",
+            "text": "Нажмите «Запущено» на карточке запущенной игры или A в режиме консоли, и игра снова окажется на переднем плане. На контроллере удерживайте View + RB две секунды, пока PlayCounter на переднем плане (Create + R1 на PlayStation)."
+          },
+          {
+            "title": "Steam или автономная версия",
+            "text": "Настройки → О программе показывает, установлен ли ваш PlayCounter из Steam или это автономная версия."
+          },
+          {
+            "title": "Контроллер и клавиатура",
+            "text": "Контроллером можно свернуть лаунчеры под «Моими играми» на боковой панели, а при прокрутке выделение остаётся на видимых строках. Ctrl+F в настройках ищет по настройкам, а кнопка ⋯ открывает меню полки."
+          },
+          {
+            "title": "Быстрее и безопаснее",
+            "text": "PlayCounter запускается быстрее и меньше нагружает процессор, пока следит за вашими играми. Его маленькие окна могут выполнять только свою задачу, а «Играть» больше не запускает системные программы Windows и файлы из сетевых папок."
+          },
+          {
+            "title": "Исправления",
+            "text": "PCSX2 и DuckStation снова распознают игру с Vulkan или OpenGL вместо «Игра не обнаружена». Карточку игрока с артом из SteamGridDB снова можно сохранить как картинку, а в «Добавить игру» можно сразу печатать."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "四种新状态，一次清空“已发现”，一键回到正在运行的游戏。",
+        "highlights": [
+          {
+            "title": "四种新状态",
+            "text": "可以把游戏标记为“无尽游玩”“100% 完成”“还有 DLC / 更新”或“已弃坑”。“100% 完成”和“还有 DLC / 更新”在你的玩家名片上算作已通关。",
+            "hint": "右键点击游戏 → 状态"
+          },
+          {
+            "title": "一次忽略多个应用",
+            "text": "在“已发现”中选择多个应用，一起忽略。如果其中有像游戏的，PlayCounter 会先提醒你；点“撤销”即可全部恢复。",
+            "hint": "已发现 → 选择"
+          },
+          {
+            "title": "搜索时选对版本",
+            "text": "游戏搜索会显示每款游戏的平台。IGDB 中同名游戏有多个平台版本时，PC 版排在最前。",
+            "hint": "我的游戏 → 添加游戏"
+          },
+          {
+            "title": "Memory lane 里的通关时长",
+            "text": "一轮结束时，一键填好你的时长：主线剧情、主线 + 支线或全收集，都是 IGDB 上的常见时长。"
+          },
+          {
+            "title": "回到游戏",
+            "text": "点击正在运行的游戏卡片上的“运行中”，或在主机模式下按 A，游戏就会回到前台。用手柄时，在 PlayCounter 位于前台时按住 View + RB 两秒（PlayStation 手柄为 Create + R1）。"
+          },
+          {
+            "title": "Steam 版还是独立版",
+            "text": "“设置 → 关于”会显示你的 PlayCounter 来自 Steam 还是独立版。"
+          },
+          {
+            "title": "手柄和键盘",
+            "text": "用手柄可以收起侧边栏“我的游戏”下的启动器，滚动时选中项会停留在你看到的行上。在设置页按 Ctrl+F 会搜索设置，分类架上的 ⋯ 按钮可以打开它的菜单。"
+          },
+          {
+            "title": "更快、更安全",
+            "text": "PlayCounter 启动更快，记录游戏时占用的处理器更少。它的小窗口只能做自己的事，“开始游戏”也不再启动 Windows 系统程序或网络共享上的文件。"
+          },
+          {
+            "title": "修复",
+            "text": "PCSX2 和 DuckStation 在 Vulkan 或 OpenGL 下又能识别游戏了，不再显示“未检测到游戏”。带有 SteamGridDB 图片的玩家名片又能保存为图片，在“添加游戏”中也能直接开始输入。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.8.2",
     "announce": false,
     "headline": "shadPS4 joins the emulators, your controller takes screenshots, and My Games scrolls much more smoothly.",
