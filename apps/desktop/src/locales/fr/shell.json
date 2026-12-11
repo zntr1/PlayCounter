@@ -44,6 +44,7 @@
   "Hide banner": "Masquer la bannière",
   "Show banner": "Afficher la bannière",
   "Loading your games…": "Chargement de vos jeux…",
+  "Loading {{view}}…": "Chargement de « {{view}} »…",
   "New update": "Nouvelle mise à jour",
   "Update available": "Mise à jour disponible",
   "Install update": "Installer la mise à jour",

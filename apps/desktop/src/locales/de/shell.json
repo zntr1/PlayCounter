@@ -44,6 +44,7 @@
   "Hide banner": "Banner ausblenden",
   "Show banner": "Banner anzeigen",
   "Loading your games…": "Deine Spiele werden geladen…",
+  "Loading {{view}}…": "„{{view}}“ wird geladen…",
   "New update": "Neues Update",
   "Update available": "Update verfügbar",
   "Install update": "Update installieren",
