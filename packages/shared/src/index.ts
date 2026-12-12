@@ -1388,3 +1388,44 @@ export interface LiveView {
    *  Another one than the iPhone has: it asks for the records. */
   library?: number;
 }
+
+/** `PUT /api/account/live/phone`, from the iPhone: whether a card may open
+ *  on its lock screen when a game starts. */
+export interface LivePhonePayload {
+  /** Apple's push-to-start token, as hex; null: iOS has given none. */
+  startToken: string | null;
+  /** The player's switch. */
+  autoStart: boolean;
+  /** iOS lets the app show Live Activities. */
+  allowed: boolean;
+}
+
+/** `POST /api/account/live/card`, from the iPhone: it opens the card itself
+ *  and needs the channel its later states come through. */
+export interface LiveCardPayload {
+  deviceId: string;
+  sessionId: number;
+}
+
+export interface LiveCardResponse {
+  channelId: string;
+  state: LiveCardState;
+}
+
+/** What the card on the lock screen shows. It goes through Apple, which
+ *  takes 5 KB at most. Times are milliseconds of the server's clock. */
+export interface LiveCardState {
+  /** When the server put this together. */
+  at: number;
+  /** played = (paused ?? now) - from */
+  from: number;
+  paused?: number;
+  /** Auto pause made the pause. */
+  away?: true;
+  /** The first two the player shows while the game runs. */
+  counters: Pick<LiveCounter, "id" | "name" | "count">[];
+  /** The newest actions (their opId) this state already holds. */
+  acked: string[];
+  /** The session is over; this long was played. */
+  over?: number;
+}
