@@ -54,11 +54,11 @@ A guide that changed after that review carries its own `updated` date in its
 it. Set it only when the guide's content changed: don't assign fresh dates to
 unchanged guides.
 
-The roughly 200-user milestone is the owner's September 2026 estimate since
-the June launch. It is not a count of online installations, monthly active users
-or installer downloads. Update it only with a new confirmed milestone.
+The milestone under the hero is the owner's own count of active users, from
+December 2026. It is not a count of online installations or installer downloads.
+Update it only with a new confirmed milestone.
 
-Screenshots in `landing/images/` (`*-v1-2-0`) show the real 1.2.0 React interface
+Screenshots in `landing/images/` (`*-v1-8-3`) show the real 1.8.3 React interface
 with an example library, labeled on the page. App windows ship as 2000px WebP
 with a `-1000` variant; guide steps are 2x crops with the control to click ringed
 in amber, and `site.mjs` holds their display size. They were captured from the
@@ -68,16 +68,11 @@ public UI. Change the filenames when replacing them: versioned images are cached
 for a year. Game art comes from the existing landing covers and Steam's public
 store CDN; the launcher and emulator marks come from the repository's `assets/`.
 The older `*-v1-1-16` files stay because the repository README still uses them.
-The `*-v1-6-0` window shots (My History, game achievements, How long to beat,
-PlayStation in Now Playing) show the 1.6.0 interface. They come from the
-What's new fixture in `docs/whats-new/capture.cjs`; Cyberpunk 2077's
-time-to-beat numbers in them are samples, not IGDB's. The 1.2.0
-`playcounter-history-v1-2-0` files stay for the repository README.
-The `*-v1-7-0` window shots (Now Playing with counters, the screenshot viewer
-with a caption, the Counters tab, plus the repository README's history, game
-achievements and guides) show the 1.7.0 interface, from the same fixture. The
-pictures inside them are Steam store screenshots of Elden Ring and Cyberpunk
-2077 standing in for a player's own.
+My History, game achievements, How long to beat, PlayStation in Now Playing,
+Now Playing with counters and the Counters tab come from the What's new fixture
+in `docs/whats-new/capture.cjs`; Cyberpunk 2077's time-to-beat numbers in them
+are samples, not IGDB's. The older versioned files (`*-v1-2-0`, `*-v1-6-0`,
+`*-v1-7-0`) are no longer used by the site, except `playcounter-social-v1-2-0`.
 
 The header's Sign in button and the homepage's account section link to `/me/`,
 the library in a browser. That page is built from `apps/desktop` into
@@ -107,8 +102,8 @@ and return a real 404. Do not add a catch-all homepage rewrite.
 Before publishing, run the checks and inspect home, imports, emulators, a game
 guide and the legal pages on desktop and narrow mobile screens. Confirm the
 download link against the latest public release. The Azure workflow validates
-the committed output before uploading `landing/`; it currently deploys the
-`test` branch. This implementation does not change deployment ownership.
+the committed output before uploading `landing/`; a push to `main` deploys
+playcounter.app, a push to `test` deploys test.playcounter.app.
 
 After deployment, verify 200s for sitemap URLs, 301s for merged and `/index`
 aliases, and 404s for retired and unknown URLs. Also check image cache headers.

@@ -3,6 +3,7 @@ import { site } from "./site.mjs";
 export const launcherGuides = [
   {
     slug: "check-playtime-on-steam",
+    updated: "2026-12-12",
     category: "Launcher guides",
     title: "Check and import your Steam playtime",
     description:
@@ -65,6 +66,7 @@ export const launcherGuides = [
   },
   {
     slug: "check-playtime-xbox-game-pass",
+    updated: "2026-12-12",
     category: "Launcher guides",
     title: "Check Xbox and PC Game Pass playtime",
     description:
@@ -125,6 +127,7 @@ export const launcherGuides = [
   },
   {
     slug: "check-playtime-epic-games",
+    updated: "2026-12-12",
     category: "Launcher guides",
     title: "How to check and import your Epic Games playtime",
     description:
@@ -153,12 +156,12 @@ export const launcherGuides = [
             html: "<p>In the sidebar under <strong>My Games</strong>, select <strong>Epic Games</strong>, then <strong>Import from Epic Games</strong>. After your first import, the button says <strong>Import more from Epic Games</strong>.</p>",
           },
           {
-            title: "Choose how to find your games",
-            html: "<p><strong>Sign in and find games</strong> brings in your Epic library with the playtime Epic recorded, including games that are not installed. <strong>Find installed games</strong> only scans this PC and needs no sign-in; those games arrive without earlier hours.</p>",
+            title: "Choose what to import",
+            html: "<p><strong>Your Epic Games account</strong> brings in every game on your account with the playtime Epic recorded, including games that are not installed: select <strong>Sign in and find games</strong>. Once you are signed in, the button says <strong>Find games</strong>. <strong>Only installed games</strong> scans this PC and needs no sign-in; those games arrive without earlier hours.</p>",
           },
           {
             title: "Review and import",
-            html: "<p>Recognized games wait in <strong>Ready to import</strong>. Games you never played and have not installed start unchecked, because Epic accounts often collect many free games: check the ones you want. Games under <strong>Needs attention</strong> ask you to confirm the right game first. Then select <strong>Import</strong>.</p>",
+            html: "<p>Recognized games wait in <strong>Ready to import</strong>. Games you never played and have not installed start unchecked, because Epic accounts often collect many free games: check the ones you want. Games under <strong>Needs you</strong> ask you to pick the right game first. Then select <strong>Import</strong>.</p>",
           },
         ],
         html: '<p>You sign in directly with Epic in a private window; PlayCounter does not see your password. The app keeps the sign-in on your PC, encrypted for your Windows account, so the next import needs no sign-in; <strong>Sign out</strong> on the <strong>Launcher accounts</strong> page ends it at Epic. Only your game list and playtime reach the app, and the PlayCounter API only receives Epic game IDs and titles to look them up. <a href="/datenschutz#en">Import privacy details</a>.</p>',
@@ -469,6 +472,7 @@ export const launcherGuides = [
   },
   {
     slug: "check-playtime-battle-net",
+    updated: "2026-12-12",
     category: "Launcher guides",
     title: "Track Battle.net playtime, including WoW",
     description:
@@ -485,7 +489,7 @@ export const launcherGuides = [
       {
         id: "tracking",
         title: "Just play: no import needed",
-        html: '<p>PlayCounter recognizes Battle.net games by the running game, the same way it tracks games from any other launcher. You don’t need to import them or connect your Battle.net account.</p><ol><li>Keep PlayCounter running, even in the tray.</li><li>Start your game from Battle.net as usual. It appears in <strong>Now Playing</strong> with a running timer.</li><li>Close the game when you are done. The session appears in <strong>My History</strong> and counts toward the game’s total in <strong>My Games</strong>.</li></ol><p>PlayCounter tracks the game itself, such as <code>Wow.exe</code>, not the Battle.net launcher, and it does not split a WoW session by character. In the screenshot, nothing was imported: the Battle.net source shows 0 games, and World of Warcraft is tracked anyway. If a game doesn’t show up, <a href="/game-not-detected/">add it in Discovered</a>.</p>',
+        html: '<p>PlayCounter recognizes Battle.net games by the running game, the same way it tracks games from any other launcher. You don’t need to import them or connect your Battle.net account.</p><ol><li>Keep PlayCounter running, even in the tray.</li><li>Start your game from Battle.net as usual. It appears in <strong>Now Playing</strong> with a running timer. World of Warcraft’s versions share file names, so PlayCounter asks once which one it is: pick yours there.</li><li>Close the game when you are done. The session appears in <strong>My History</strong> and counts toward the game’s total in <strong>My Games</strong>.</li></ol><p>PlayCounter tracks the game itself, such as <code>Wow.exe</code>, not the Battle.net launcher, and it does not split a WoW session by character. In the screenshot, nothing was imported: the Battle.net source shows 0 games, and World of Warcraft is tracked anyway. If a game doesn’t show up, <a href="/game-not-detected/">add it in Discovered</a>.</p>',
         screenshot: "battlenet-now",
       },
       {
@@ -523,8 +527,8 @@ export const launcherGuides = [
             image: "battlenet-library",
           },
           {
-            title: "Choose how to find your games",
-            html: "<p><strong>Find installed games</strong> only scans this PC and needs no sign-in. <strong>Sign in and find games</strong> also includes games from your Battle.net account that are not installed.</p>",
+            title: "Choose what to import",
+            html: "<p><strong>Your Battle.net account</strong> brings in every game on your account, installed or not: select <strong>Sign in and find games</strong>. Once you are signed in, the button says <strong>Find games</strong>. <strong>Only installed games</strong> scans this PC and needs no sign-in.</p>",
             image: "battlenet-import",
           },
           {
@@ -534,7 +538,7 @@ export const launcherGuides = [
           },
           {
             title: "Review and import",
-            html: "<p>Recognized games wait in <strong>Ready to import</strong>. Uncheck anything you don’t want and select <strong>Import</strong>. Games under <strong>Needs attention</strong> ask you to confirm the right game first.</p>",
+            html: "<p>Recognized games wait in <strong>Ready to import</strong>. Games you never played start unchecked. Check the ones you want and select <strong>Import</strong>. Games under <strong>Needs you</strong> ask you to pick the right game or its file first.</p>",
             image: "battlenet-review",
           },
         ],
@@ -542,8 +546,8 @@ export const launcherGuides = [
       },
       {
         id: "versions",
-        title: "WoW Retail and Classic are separate games",
-        html: "<p>World of Warcraft and each Classic version have their own entry, playtime and sessions in PlayCounter. When you set a total, add up only the characters of that version. Check the selected title when a match asks for your review.</p>",
+        title: "WoW Retail, Forever and Classic are separate games",
+        html: '<p>World of Warcraft, World of Warcraft: Forever and each Classic version have their own entry, playtime and sessions in PlayCounter. When you set a total, add up only the characters of that version. <a href="/track-playtime-wow-forever/">Tracking WoW Forever</a>.</p>',
       },
     ],
     sources: [
