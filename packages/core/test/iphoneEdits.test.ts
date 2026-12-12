@@ -1,0 +1,277 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  editGame,
+  editSession,
+  games,
+  history,
+  load,
+  merge,
+  readPull,
+  readPush,
+  sessions,
+  withoutNotes,
+  type GamePatch,
+  type IphoneGame,
+} from "../src/iphone";
+
+type Value = { kind: string; key: string; content: unknown };
+const NOW = Date.parse("2026-06-05T12:00:00.000Z");
+const AT = "2026-06-05T12:00:00.000Z";
+const ELDEN = "igdb#119133";
+
+const fixture = () =>
+  JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL("../fixtures/library.records.json", import.meta.url),
+      ),
+      "utf8",
+    ),
+  ) as Value[];
+
+const open = (records: Value[], options = {}) =>
+  load(JSON.stringify(records), JSON.stringify(options));
+const edit = (key: string, patch: GamePatch) =>
+  (
+    JSON.parse(editGame(key, JSON.stringify(patch), NOW)) as {
+      kind: string;
+      key: string;
+      content: string;
+    }[]
+  ).map((it) => ({ ...it, content: JSON.parse(it.content) }));
+/** The records with the edited ones in place, loaded again. */
+const apply = (records: Value[], edits: Value[]) => {
+  const same = (a: Value, b: Value) => a.kind === b.kind && a.key === b.key;
+  open([
+    ...records.filter((it) => !edits.some((edited) => same(it, edited))),
+    ...edits,
+  ]);
+};
+const game = (key: string) =>
+  (JSON.parse(games(NOW)) as IphoneGame[]).find((it) => it.key === key)!;
+const contentOf = (records: Value[], kind: string, key: string) =>
+  records.find((it) => it.kind === kind && it.key === key)!.content as Record<
+    string,
+    unknown
+  >;
+
+describe("editGame", () => {
+  it("changes the named fields and keeps the rest, unknown ones too", () => {
+    const records = fixture();
+    open(records);
+    const edits = edit(ELDEN, { status: "finished", tier: "A" });
+    expect(edits).toEqual([
+      {
+        kind: "journal",
+        key: ELDEN,
+        content: {
+          ...contentOf(records, "journal", ELDEN),
+          status: "finished",
+          statusAt: AT,
+          tier: "A",
+          tierAt: AT,
+        },
+      },
+    ]);
+    apply(records, edits);
+    expect(game(ELDEN)).toMatchObject({ status: "finished", tier: "A" });
+  });
+
+  it("takes the date away with the status and the tier", () => {
+    open(fixture());
+    const [{ content }] = edit("igdb#113112", { status: null, tier: null });
+    expect(content.status).toBeNull();
+    for (const field of ["statusAt", "tier", "tierAt"])
+      expect(content).not.toHaveProperty(field);
+  });
+
+  it("changes nothing when nothing differs", () => {
+    open(fixture());
+    expect(
+      edit(ELDEN, {
+        status: "playing",
+        favorite: true,
+        tier: null,
+        note: " Beat Margit on the 12th try ",
+        shelfIds: ["shelf-souls", "no-such-shelf"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("makes a journal for a game without one, under the PC's key", () => {
+    const records = fixture();
+    open(records);
+    const edits = edit("community:1003", { favorite: true });
+    expect(edits).toMatchObject([
+      {
+        key: "community:1003",
+        content: {
+          game: { gameId: 1003, source: "community" },
+          favorite: true,
+          status: null,
+          note: "",
+          shelfIds: [],
+          playthroughs: [],
+        },
+      },
+    ]);
+    apply(records, edits);
+    expect(game("community:1003").favorite).toBe(true);
+  });
+
+  it("keeps the change when a PC made the first journal meanwhile", () => {
+    open(fixture());
+    const [first] = JSON.parse(
+      editGame("community:1003", '{"favorite":true}', NOW),
+    );
+    const theirs = {
+      ...JSON.parse(first.base),
+      status: "playing",
+      note: "From the PC",
+    };
+    expect(
+      JSON.parse(merge(first.base, JSON.stringify(theirs), first.content)),
+    ).toEqual({ ...theirs, favorite: true });
+  });
+
+  it("changes every journal of a game that has several", () => {
+    const records = fixture();
+    records.push({
+      kind: "journal",
+      key: "igdb:1001",
+      content: {
+        game: { gameId: 1001, source: "igdb", igdbId: 119133 },
+        note: "Second note",
+        favorite: true,
+        status: null,
+        shelfIds: [],
+        activePlaythroughId: null,
+        playthroughs: [],
+      },
+    });
+    open(records);
+    expect(game(ELDEN).note).toContain("Second note");
+    const edits = edit(ELDEN, {
+      favorite: false,
+      note: "One note",
+      shelfIds: [],
+    });
+    expect(edits.map((it) => it.key).sort()).toEqual([ELDEN, "igdb:1001"]);
+    apply(records, edits);
+    expect(game(ELDEN)).toMatchObject({
+      favorite: false,
+      note: "One note",
+      shelfIds: [],
+    });
+  });
+
+  it("sends no note when the account holds none", () => {
+    open(fixture(), { holds: { notes: false, softwareTime: false } });
+    expect(() => edit(ELDEN, { note: "x" })).toThrow("holds no notes");
+    const [{ content }] = edit(ELDEN, { favorite: false });
+    expect(content).not.toHaveProperty("note");
+    expect(content.fromTheFuture).toEqual({ keep: true });
+    const [hades] = edit("igdb#113112", { favorite: true });
+    expect(JSON.stringify(hades)).not.toContain("Schwer!");
+  });
+
+  it("takes the notes out of a change that waited", () => {
+    const journal = contentOf(fixture(), "journal", "igdb#113112");
+    const text = withoutNotes("journal", JSON.stringify(journal));
+    expect(text).not.toContain("Schwer!");
+    expect(JSON.parse(text)).toMatchObject({ tier: "S" });
+    expect(withoutNotes("shelf", '{"id":"a"}')).toBe('{"id":"a"}');
+  });
+
+  it("refuses a game that is not there", () => {
+    open(fixture());
+    expect(() => edit("igdb#1", { favorite: true })).toThrow("no such game");
+  });
+});
+
+describe("editSession", () => {
+  it("changes the note and nothing else", () => {
+    const records = fixture();
+    open(records);
+    const before = contentOf(records, "session", "5");
+    const [written] = JSON.parse(editSession(5, " Frühling "));
+    expect(written).toMatchObject({ kind: "session", key: "5" });
+    expect(JSON.parse(written.content)).toEqual({
+      ...before,
+      note: "Frühling",
+    });
+    const [cleared] = JSON.parse(editSession(7, ""));
+    expect(JSON.parse(cleared.content)).not.toHaveProperty("note");
+    expect(editSession(5, "")).toBe("[]");
+  });
+
+  it("finds the sessions the list shows", () => {
+    open(fixture());
+    for (const { id } of JSON.parse(sessions()) as { id: number }[])
+      expect(() => editSession(id, "x")).not.toThrow();
+  });
+});
+
+describe("a shelf that hides its games", () => {
+  it("takes them out of all games and out of the history's figures", () => {
+    const records = fixture();
+    const shown = () =>
+      JSON.parse(history(NOW, NOW - 14 * 86_400_000, NOW)).summary.sessionCount;
+    open(records);
+    const before = shown();
+    expect(game(ELDEN).hidden).toBe(false);
+    records.find((it) => it.kind === "shelf")!.content = {
+      id: "shelf-souls",
+      name: "Soulslikes",
+      hiddenIn: ["all", "history"],
+    };
+    open(records);
+    expect(game(ELDEN).hidden).toBe(true);
+    const ofElden = (
+      JSON.parse(sessions()) as { gameKey: string; hidden: boolean }[]
+    ).filter((it) => it.hidden);
+    expect(ofElden.map((it) => it.gameKey)).toEqual([ELDEN, ELDEN]);
+    expect(shown()).toBe(before - 2);
+  });
+});
+
+describe("the server's answers", () => {
+  it("keep each content as text", () => {
+    expect(
+      JSON.parse(
+        readPull(
+          '{"records":[{"kind":"journal","key":"a","version":3,"deleted":false,"content":{"x":0.1,"später":[null]}},{"kind":"journal","key":"b","version":4,"deleted":true}],"version":4,"hasMore":false,"holds":null}',
+        ),
+      ),
+    ).toEqual({
+      records: [
+        {
+          kind: "journal",
+          key: "a",
+          version: 3,
+          content: '{"x":0.1,"später":[null]}',
+        },
+        { kind: "journal", key: "b", version: 4, content: null },
+      ],
+      version: 4,
+      hasMore: false,
+      holds: null,
+    });
+    expect(
+      JSON.parse(
+        readPush(
+          '{"results":[{"kind":"journal","key":"a","version":5},{"kind":"journal","key":"b","conflict":{"kind":"journal","key":"b","version":9,"deleted":false,"content":{"y":1}}}],"version":9,"holds":null}',
+        ),
+      ).results,
+    ).toEqual([
+      { kind: "journal", key: "a", version: 5 },
+      {
+        kind: "journal",
+        key: "b",
+        conflict: { kind: "journal", key: "b", version: 9, content: '{"y":1}' },
+      },
+    ]);
+  });
+});

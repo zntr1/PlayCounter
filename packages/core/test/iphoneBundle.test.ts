@@ -33,6 +33,12 @@ const CALLS = `
     )),
     hash: core.hash('{"b":1,"a":[true,null,"ä"]}'),
   };
+  const written = (text) =>
+    JSON.parse(text).map((it) => ({ ...it, content: JSON.parse(it.content) }));
+  answers.editedGame = written(
+    core.editGame("igdb#119133", '{"status":"finished","tier":"A"}', now),
+  );
+  answers.editedSession = written(core.editSession(5, "Frühling 🌱"));
   core.load(records, '{"holds":{"notes":false,"softwareTime":true}}');
   answers.loadsAgain = JSON.parse(core.games(now)).length;
   JSON.stringify(answers, null, 2) + "\\n";
