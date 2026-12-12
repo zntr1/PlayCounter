@@ -95,6 +95,10 @@ function accountServerFor(
   const api = server.api(pc);
   const signedIn: AccountServer = {
     ...api,
+    // The running game on an iPhone: phoneCompanion.test.ts.
+    liveWanted: async () => ({ wanted: false }),
+    liveState: async () => ({ wanted: false }),
+    liveActions: async () => ({ actions: [] }),
     startSignIn: async () => null,
     finishSignIn: async (payload) => {
       if (payload.code !== code) {

@@ -25,6 +25,7 @@ import {
   disposePlaytimeReminder,
 } from "./playtimeReminder";
 import { initializeAutoPause,disposeAutoPause } from "./autoPause";
+import { disposePhoneCompanion,initializePhoneCompanion } from "./phoneCompanion";
 import {
   initializePlayStationLive,
   disposePlayStationLive,
@@ -561,6 +562,10 @@ export async function initializeTracker() {
     pause: (sessionId, at) => pauseSession(sessionId, { at, kind: "away" }),
     resume: (sessionId, at) => resumeSession(sessionId, { at }),
   });
+  initializePhoneCompanion({
+    pause: (sessionId) => pauseSession(sessionId),
+    resume: (sessionId) => resumeSession(sessionId),
+  });
   initializePlayStationLive({
     start: startConsoleSession,
     see: seeConsoleSession,
@@ -627,6 +632,7 @@ export async function stopTrackerForReset() {
   disposeScreenshots();
   disposeScreenshotBox();
   disposeAutoPause();
+  disposePhoneCompanion();
   disposePlayStationLive();
   disposeNintendoRefresh();
   disposePlaytimeReminder();
@@ -725,6 +731,7 @@ async function finishTrackerStartup() {
     disposeScreenshots();
     disposeScreenshotBox();
     disposeAutoPause();
+    disposePhoneCompanion();
     disposePlayStationLive();
     disposeNintendoRefresh();
     disposePlaytimeReminder();

@@ -1289,3 +1289,99 @@ export interface AccountRecordsResponse {
   /** What the account holds, so a PC hears of a change with its next sync. */
   holds: AccountHolds | null;
 }
+
+/* The game that runs on a PC, live on the player's iPhone (ios-app-plan.md
+   in the iOS repo, 4.3). The PC tells the server what runs, the server keeps
+   it in memory only, and the iPhone shows it and sends back what the player
+   taps. Nothing here is a record: the session is saved by the PC as always. */
+
+export interface LiveCounter {
+  id: string;
+  name: string;
+  /** Shown while the game runs. */
+  shown: boolean;
+  /** Counted in this session. */
+  count: number;
+  /** In all sessions of the game, this one too. */
+  total: number;
+}
+
+/** A running session as the PC sees it. It says how long was played, not
+ *  when it began: the clocks of two devices need not agree. */
+export interface LiveSessionState {
+  id: number;
+  gameName: string;
+  coverUrl: string;
+  /** Played until now, or until the pause when paused. */
+  playedMs: number;
+  paused: boolean;
+  /** "away": auto pause made the pause, so input at the PC ends it. */
+  pauseKind?: "away";
+  console?: "PS5" | "PS4";
+  /** Started by hand for play away from the PC. */
+  timer?: true;
+  counters: LiveCounter[];
+  /** Only when the account holds notes. */
+  note?: string;
+}
+
+/** `POST /api/account/live/state`: everything that runs on this PC, with
+ *  every change and every half minute. An empty list when nothing runs. */
+export interface LiveStatePayload {
+  sessions: LiveSessionState[];
+  /** The actions (their opId) this state already holds. */
+  applied: string[];
+}
+
+export interface LiveStateResponse {
+  /** False: no iPhone is signed in to the account. Nothing was kept, and
+   *  the PC stops telling what runs. */
+  wanted: boolean;
+}
+
+/** What the player did on the iPhone. `opId` is made once per action: sent
+ *  twice, it counts once. */
+export type LiveAction = { opId: string; sessionId: number } & (
+  | { type: "count"; counterId: string; delta: number }
+  | { type: "pause" }
+  | { type: "resume" }
+  | { type: "note"; text: string }
+);
+
+/** `POST /api/account/live/actions`, from the iPhone. Answered with the
+ *  LiveView, or 409 "session-ended" when that session runs no more. */
+export type LiveActionPayload = LiveAction & {
+  /** The PC the session runs on. */
+  deviceId: string;
+};
+
+/** `GET /api/account/live/actions`, for the PC: what waits for it. The
+ *  request stays open for up to `wait` seconds while nothing does. */
+export interface LiveActionsResponse {
+  actions: LiveAction[];
+}
+
+/** A running session for the iPhone. Both times are the server's clock:
+ *  played = (pausedAt ?? now) - countFrom. */
+export type LiveSessionView = Omit<LiveSessionState, "playedMs" | "paused"> & {
+  countFrom: string;
+  pausedAt: string | null;
+};
+
+export interface LiveDevice {
+  id: string;
+  name: string;
+  /** When the PC last said something. */
+  heardAt: string;
+  sessions: LiveSessionView[];
+}
+
+/** `GET /api/account/live`. With `after` (the rev the caller has) and
+ *  `wait`, the request stays open until something changes. */
+export interface LiveView {
+  rev: string;
+  /** The server's clock. */
+  now: string;
+  /** Only PCs where something runs. */
+  devices: LiveDevice[];
+}

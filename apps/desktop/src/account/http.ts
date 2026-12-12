@@ -11,6 +11,9 @@ import {
   type AccountSignInFinishResponse,
   type AccountSignInStartPayload,
   type ContributionsResponse,
+  type LiveActionsResponse,
+  type LiveStatePayload,
+  type LiveStateResponse,
   type ProfileBadgeId,
 } from "@playcounter/shared";
 import { requestWithTimeout } from "../requestJson";
@@ -157,6 +160,24 @@ export function accountServer(connection: AccountConnection) {
     /** Ends the sign-in of every PC of the account but this one. */
     signOutOthers: () =>
       call<null>("POST", "/api/account/sign-out-others", { signedIn: true }),
+
+    /** Whether an iPhone is there to see what runs (phoneCompanion.ts). */
+    liveWanted: () =>
+      call<LiveStateResponse>("GET", "/api/account/live/wanted", {
+        signedIn: true,
+      }),
+    /** What runs on this PC now. */
+    liveState: (state: LiveStatePayload) =>
+      call<LiveStateResponse>("POST", "/api/account/live/state", {
+        body: state,
+        signedIn: true,
+      }),
+    /** What the player did on the iPhone. Stays open while nothing comes,
+     *  for less than TIMEOUT_MS. */
+    liveActions: () =>
+      call<LiveActionsResponse>("GET", "/api/account/live/actions?wait=25", {
+        signedIn: true,
+      }),
 
     account: () =>
       call<AccountResponse>("GET", "/api/account", { signedIn: true }),

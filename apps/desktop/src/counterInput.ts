@@ -165,6 +165,18 @@ export function countWithKey(counterId: string) {
   countAndAnswer(session, counterId, 1);
 }
 
+/** Counted on the player's iPhone, for the session shown there. */
+export function countFromPhone(
+  sessionId: number,
+  counterId: string,
+  delta: number,
+) {
+  const session = useAppStore
+    .getState()
+    .activeSessions.find((active) => active.id === sessionId);
+  if (session) countAndAnswer(session, counterId, delta);
+}
+
 /* A counter's own key ─────────────────────────────────────────────────────
    It works while its game is the one counted for, so the same key can mean
    another counter in another game. Only that game's keys are registered. */

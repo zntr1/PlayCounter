@@ -512,6 +512,17 @@ export function syncNow() {
   return runSync({ pull: true });
 }
 
+/** The running game for the player's iPhone (phoneCompanion.ts). */
+export const liveServer: LiveServer = {
+  liveWanted: () => server.liveWanted(),
+  liveState: (state) => server.liveState(state),
+  liveActions: () => server.liveActions(),
+};
+export type LiveServer = Pick<
+  AccountServer,
+  "liveWanted" | "liveState" | "liveActions"
+>;
+
 /** Reads the account from the server: its name and its PCs. */
 export async function refreshAccount() {
   const session = useAccount.getState().session;
