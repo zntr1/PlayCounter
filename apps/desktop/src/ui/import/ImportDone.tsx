@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 import { Trans } from "react-i18next";
 import { getT } from "../../i18n";
-import { importProfile } from "../../library/importProfiles";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import {
   notImportedText,
   type ImportSession,

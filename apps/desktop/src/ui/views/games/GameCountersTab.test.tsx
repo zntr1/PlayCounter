@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock("../../../tracker");
 
-import { journalCounters } from "../../../counters";
+import { journalCounters } from "@playcounter/core/counters";
 import { getGameJournal, useAppStore } from "../../../store";
 import type { GameSummary } from "../MyGamesView";
 import { GameCountersTab } from "./GameCountersTab";

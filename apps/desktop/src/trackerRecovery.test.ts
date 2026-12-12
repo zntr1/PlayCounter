@@ -59,7 +59,7 @@ import {
   stopGameTimer,
   togglePauseFromHotkey,
 } from "./tracker";
-import { playedSeconds } from "./sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { resetSleepWatch } from "./sleepGap";
 
 const startedAt = "2026-09-06T10:00:00.000Z";

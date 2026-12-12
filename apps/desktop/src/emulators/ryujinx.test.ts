@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   discoverRyujinxLaunchTarget,
   readRyujinxTitle,
   ryujinxAdapter,
-} from "./ryujinx";
+} from "@playcounter/core/emulators/ryujinx";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const ODYSSEY =

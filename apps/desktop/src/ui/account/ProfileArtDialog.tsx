@@ -7,12 +7,13 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { usePlayerCard, type CardGame } from "../../account/playerCard";
+import type { CardGame } from "@playcounter/core/account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import {
   profileGameRef,
   ZOOM_MAX,
   type PlayerProfile,
-} from "../../account/profile";
+} from "@playcounter/core/account/profile";
 import { getT } from "../../i18n";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";

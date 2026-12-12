@@ -4,7 +4,7 @@ import {
   normalizeProfile,
   profileGame,
   showcaseOf,
-} from "./profile";
+} from "@playcounter/core/account/profile";
 import {
   helperLevel,
   hereBeforeSteam,

@@ -22,7 +22,7 @@ import type {
 import steamIconUrl from "../../../../assets/steam/Steam_icon_logo.svg";
 import xboxIconUrl from "../../../../assets/xbox/xbox-logo.svg";
 import { emulatorAssetUrls } from "../emulators/assets";
-import { adapterFor } from "../emulators/registry";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import { getT } from "../i18n";
 import { HIDDEN_DIGITS, playtimeHidden } from "../playtimeVisibility";
 import { cn } from "./cn";

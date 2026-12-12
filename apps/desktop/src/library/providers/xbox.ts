@@ -25,7 +25,7 @@ import type {
   LibraryScanResult,
   ResolvedLibraryGame,
   ScannedExecutable,
-} from "../types";
+} from "@playcounter/core/library/types";
 import { appLanguage, getT } from "../../i18n";
 import { namedAccount, refreshKeptLogins, useKeptLogins } from "../keptLogins";
 import {

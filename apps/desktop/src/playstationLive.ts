@@ -7,7 +7,7 @@ import {
   holdsAccount,
   mergeReading,
   readingOf,
-} from "./library/accountReadings";
+} from "@playcounter/core/library/accountReadings";
 import { buildLibraryImportCommit } from "./library/importPlan";
 import { useKeptLogins } from "./library/keptLogins";
 import {
@@ -28,7 +28,7 @@ import {
   type LibraryImportEntry,
   type LibraryScanResult,
   type ScannedLibraryGame,
-} from "./library/types";
+} from "@playcounter/core/library/types";
 
 /*
  * Live from PlayStation (docs/psn-import-plan.md, "Live on PS5" and

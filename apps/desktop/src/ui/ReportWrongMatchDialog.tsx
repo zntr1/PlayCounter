@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { isGenericExeName } from "../library/exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { useIsOffline } from "../store";
 import { GameCover } from "./GameCover";
 import { Button, Modal } from "./primitives";

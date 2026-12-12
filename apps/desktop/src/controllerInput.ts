@@ -1,4 +1,4 @@
-import type { MyGamesCardSize } from "./ui/myGamesPresentation";
+import type { MyGamesCardSize } from "@playcounter/core/ui/myGamesPresentation";
 
 export type ControllerAction =
   | "reveal"

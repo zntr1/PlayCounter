@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { visitDatabase } from "../account/visitFlag";
+import { visitDatabase } from "@playcounter/core/account/visitFlag";
 import type { AchievementList } from "@playcounter/shared";
 import { parseAchievementList } from "./model";
 

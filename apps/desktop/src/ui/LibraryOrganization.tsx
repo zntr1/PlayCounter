@@ -5,7 +5,7 @@ import {
   useLibraryPractice,
 } from "./PersonalLibraryContext";
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
-import { EMULATORS } from "../emulators/registry";
+import { EMULATORS } from "@playcounter/core/emulators/registry";
 import {
   AlertTriangle,
   EyeOff,
@@ -48,7 +48,7 @@ import {
   type LibraryFilters,
   type PersonalShelf,
   type ShelfHidePlace,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { personalGameIdentity, type GameIdentityRef } from "../store";
 import {
   Button,

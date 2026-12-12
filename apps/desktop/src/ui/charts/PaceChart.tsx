@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { cumulativeSeconds, type HistoryBucket } from "../../historyStats";
+import {
+  cumulativeSeconds,
+  type HistoryBucket,
+} from "@playcounter/core/historyStats";
 import { formatDuration } from "../components";
 import { ChartTooltip, useChartTooltip } from "./ChartTooltip";
 import { useElementWidth } from "./chartUtils";

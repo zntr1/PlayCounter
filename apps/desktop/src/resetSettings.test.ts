@@ -9,7 +9,7 @@ import {
   AUTOMATIC_BACKUP_STORAGE_KEY,
   useAutomaticBackupStore,
 } from "./automaticBackups";
-import { emptyJournal } from "./personalLibrary";
+import { emptyJournal } from "@playcounter/core/personalLibrary";
 
 vi.mock("@tauri-apps/plugin-autostart", () => ({
   isEnabled: vi.fn(),

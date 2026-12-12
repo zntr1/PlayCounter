@@ -7,7 +7,7 @@
    are kept: the bytes stay in the browser's cache, and a picture nobody
    shows is not held decoded in memory. */
 
-import type { GameSummary } from "../library/ownGames";
+import type { GameSummary } from "@playcounter/core/library/ownGames";
 import { preloadRange } from "./consoleLayout";
 import { consoleGameKey, type ConsoleShelf } from "./consoleShelves";
 

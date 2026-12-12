@@ -1,6 +1,6 @@
 import type { Toast } from "../../store";
 import { getT } from "../../i18n";
-import { gameFolderName } from "../../library/genericExeLinks";
+import { gameFolderName } from "@playcounter/core/library/genericExeLinks";
 
 const t = getT("discovered");
 

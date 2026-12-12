@@ -11,7 +11,7 @@ import {
   type BattleNetAccountLibrary,
 } from "./battlenetAccount";
 import { battleNetProvider } from "./providers/battlenet";
-import type { LibraryScanResult } from "./types";
+import type { LibraryScanResult } from "@playcounter/core/library/types";
 import { useKeptLogins } from "./keptLogins";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { FolderOpen } from "lucide-react";
 import { appLocale, getT } from "../../i18n";
-import type { ScannedExecutable } from "../../library/types";
+import type { ScannedExecutable } from "@playcounter/core/library/types";
 import { Button } from "../primitives";
 
 const t = getT("import");

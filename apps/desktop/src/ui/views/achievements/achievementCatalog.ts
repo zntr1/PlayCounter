@@ -13,7 +13,7 @@ import {
   type MilestoneCategory,
   type MilestoneMetrics,
   type MilestoneNotificationKind,
-} from "../../../milestones";
+} from "@playcounter/core/milestones";
 import { appLocale, getT } from "../../../i18n";
 
 const t = getT("achievements");

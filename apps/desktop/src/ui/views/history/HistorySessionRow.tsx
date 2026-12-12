@@ -20,8 +20,11 @@ import {
 import { memo, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { getSessionGameKey, type SessionMarker } from "../../../historyStats";
-import { emulatorSessionProvenance } from "../../../emulators/provenance";
+import {
+  getSessionGameKey,
+  type SessionMarker,
+} from "@playcounter/core/historyStats";
+import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { usePickedCovers } from "../../../pickedCovers";
 import { GameCover } from "../../GameCover";
 import { SessionPlaythroughPicker } from "../../GameJournalDialog";

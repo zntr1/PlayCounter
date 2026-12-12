@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LibraryProviderId, Session } from "@playcounter/shared";
-import { milestoneMetrics } from "../milestones";
+import { milestoneMetrics } from "@playcounter/core/milestones";
 import { createGameIdentityResolver, useAppStore } from "../store";
 import { commitLibraryImports } from "./commit";
-import { providerFloors } from "./playtimeFloor";
-import type { LibraryImportCommit } from "./types";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
+import type { LibraryImportCommit } from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

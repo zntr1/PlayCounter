@@ -1,5 +1,5 @@
 import type { LibraryKnownExecutable } from "@playcounter/shared";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { buildLibraryImportCommit } from "./importPlan";
 import {
   libraryEntryKey,
@@ -8,7 +8,7 @@ import {
   type LibraryInstallEntry,
   type ScannedLibraryGame,
   type ResolvedLibraryGame,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 export type LibraryExecutableMatch = {
   name: string;

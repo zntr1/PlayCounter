@@ -1,5 +1,5 @@
 import type { Session } from "@playcounter/shared";
-import { getSessionGameKey } from "../historyStats";
+import { getSessionGameKey } from "@playcounter/core/historyStats";
 import type { GameIdentityResolver } from "../store";
 
 /* Per-game session statistics for the details view ───────────────────────────

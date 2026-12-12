@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
-import { discoverPpssppLaunchTarget, ppssppAdapter, readPpssppTitle } from "./ppsspp";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { discoverPpssppLaunchTarget, ppssppAdapter, readPpssppTitle } from "@playcounter/core/emulators/ppsspp";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const CRISIS = "PPSSPP v1.18.1 - ULUS10336 : CRISIS CORE -FINAL FANTASY VII-";

@@ -4,11 +4,14 @@ import { persistAppState } from "../persistence";
 import { useAppStore } from "../store";
 import { backfillLibraryExecutableCache, hydrate } from "../tracker";
 import { commitLibraryImports } from "./commit";
-import { importProfile } from "./importProfiles";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import { startsUnchecked } from "./importGroups";
 import { buildLibraryImportCommit } from "./importPlan";
 import { playStationScanResult } from "./playstationAccount";
-import type { ResolvedLibraryGame, ScannedLibraryGame } from "./types";
+import type {
+  ResolvedLibraryGame,
+  ScannedLibraryGame,
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

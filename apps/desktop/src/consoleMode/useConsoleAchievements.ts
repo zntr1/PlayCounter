@@ -10,7 +10,7 @@ import {
   readSteamAchievements,
   steamAchievementCatalog,
 } from "../achievements/steam";
-import type { GameSummary } from "../library/ownGames";
+import type { GameSummary } from "@playcounter/core/library/ownGames";
 import { achievementSources } from "../ui/views/games/GameAchievementsTab";
 
 export type ConsoleAchievements = {

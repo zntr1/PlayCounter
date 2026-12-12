@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { LocalLibraryProvider } from "../provider";
-import type { LibraryScanResult, ProviderStatus } from "../types";
+import type {
+  LibraryScanResult,
+  ProviderStatus,
+} from "@playcounter/core/library/types";
 import {
   mergeBattleNetAccountLibrary,
   readBattleNetAccountLibrary,

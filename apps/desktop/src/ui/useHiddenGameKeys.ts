@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { hiddenGameKeys, type ShelfHidePlace } from "../personalLibrary";
+import {
+  hiddenGameKeys,
+  type ShelfHidePlace,
+} from "@playcounter/core/personalLibrary";
 import { personalGameIdentity } from "../store";
 import {
   useLibraryExeCache,

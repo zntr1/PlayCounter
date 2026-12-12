@@ -7,7 +7,7 @@ import {
   getLoginOperationRevision,
   recordLoginHealth,
 } from "../library/loginHealth";
-import { libraryEntryKey } from "../library/types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 import { useAppStore } from "../store";
 import { parseAchievementList } from "./model";
 

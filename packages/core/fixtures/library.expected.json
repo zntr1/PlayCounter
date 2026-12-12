@@ -1,0 +1,247 @@
+{
+  "games": [
+    {
+      "key": "igdb#28540",
+      "gameId": 1005,
+      "source": "igdb",
+      "igdbId": 28540,
+      "name": "Astro Bot",
+      "coverUrl": "",
+      "totalSeconds": 6300,
+      "sessionCount": 1,
+      "lastPlayedAt": "2026-06-04T23:15:00.000Z",
+      "addedAt": "2026-06-04T21:30:00.000Z",
+      "providers": [],
+      "emulators": [],
+      "status": null,
+      "favorite": false,
+      "note": "",
+      "shelfIds": []
+    },
+    {
+      "key": "community:1003",
+      "gameId": 1003,
+      "source": "community",
+      "name": "Stardew Valley",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1003.jpg",
+      "totalSeconds": 3600,
+      "sessionCount": 1,
+      "lastPlayedAt": "2026-06-03T12:00:00.000Z",
+      "addedAt": "2026-06-03T11:00:00.000Z",
+      "providers": [],
+      "emulators": [],
+      "status": null,
+      "favorite": false,
+      "note": "",
+      "shelfIds": []
+    },
+    {
+      "key": "custom:-1280780723",
+      "gameId": -1280780723,
+      "source": "custom",
+      "name": "My Indie Game",
+      "coverUrl": "",
+      "totalSeconds": 600,
+      "sessionCount": 1,
+      "lastPlayedAt": "2026-06-02T10:20:00.000Z",
+      "addedAt": "2026-06-02T10:00:00.000Z",
+      "providers": [],
+      "emulators": [],
+      "status": null,
+      "favorite": false,
+      "note": "",
+      "shelfIds": []
+    },
+    {
+      "key": "igdb#113112",
+      "gameId": 1002,
+      "source": "igdb",
+      "igdbId": 113112,
+      "name": "Hades",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1002.jpg",
+      "totalSeconds": 90000,
+      "sessionCount": 1,
+      "lastPlayedAt": "2026-06-01T20:50:00.000Z",
+      "addedAt": "2026-06-01T20:00:00.000Z",
+      "providers": [
+        "steam"
+      ],
+      "emulators": [],
+      "status": "finished",
+      "tier": "S",
+      "favorite": false,
+      "note": "",
+      "shelfIds": []
+    },
+    {
+      "key": "igdb#119133",
+      "gameId": 1001,
+      "source": "igdb",
+      "igdbId": 119133,
+      "name": "Elden Ring",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1001.jpg",
+      "totalSeconds": 52600,
+      "sessionCount": 2,
+      "lastPlayedAt": "2026-05-31T19:30:00.000Z",
+      "addedAt": "2026-05-30T18:00:00.000Z",
+      "providers": [],
+      "emulators": [],
+      "status": "playing",
+      "favorite": true,
+      "note": "Beat Margit on the 12th try",
+      "shelfIds": [
+        "shelf-souls"
+      ]
+    },
+    {
+      "key": "igdb#1020",
+      "gameId": 1004,
+      "source": "igdb",
+      "igdbId": 1020,
+      "name": "Grand Theft Auto V",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2lbd.jpg",
+      "totalSeconds": 0,
+      "sessionCount": 0,
+      "addedAt": "2026-09-10T10:00:00.000Z",
+      "providers": [],
+      "emulators": [],
+      "status": null,
+      "favorite": false,
+      "note": "",
+      "shelfIds": []
+    }
+  ],
+  "shelves": [
+    {
+      "id": "shelf-souls",
+      "name": "Soulslikes"
+    }
+  ],
+  "sessions": [
+    {
+      "id": 7,
+      "gameKey": "igdb#28540",
+      "gameName": "Astro Bot",
+      "coverUrl": "",
+      "startedAt": "2026-06-04T21:30:00.000Z",
+      "endedAt": "2026-06-04T23:15:00.000Z",
+      "seconds": 6300,
+      "origin": "playstation",
+      "console": "PS5",
+      "note": "Alle Bots gefunden 🤖",
+      "counts": {
+        "deaths": 12
+      }
+    },
+    {
+      "id": 5,
+      "gameKey": "community:1003",
+      "gameName": "Stardew Valley",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1003.jpg",
+      "startedAt": "2026-06-03T11:00:00.000Z",
+      "endedAt": "2026-06-03T12:00:00.000Z",
+      "seconds": 3600
+    },
+    {
+      "id": 4,
+      "gameKey": "custom:-1280780723",
+      "gameName": "My Indie Game",
+      "coverUrl": "",
+      "startedAt": "2026-06-02T10:00:00.000Z",
+      "endedAt": "2026-06-02T10:20:00.000Z",
+      "seconds": 1200
+    },
+    {
+      "id": 3,
+      "gameKey": "igdb#113112",
+      "gameName": "Hades",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1002.jpg",
+      "startedAt": "2026-06-01T20:00:00.000Z",
+      "endedAt": "2026-06-01T20:50:00.000Z",
+      "seconds": 3000
+    },
+    {
+      "id": 2,
+      "gameKey": "igdb#119133",
+      "gameName": "Elden Ring",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1001.jpg",
+      "startedAt": "2026-05-31T18:00:00.000Z",
+      "endedAt": "2026-05-31T19:30:00.000Z",
+      "seconds": 5400
+    },
+    {
+      "id": 1,
+      "gameKey": "igdb#119133",
+      "gameName": "Elden Ring",
+      "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/1001.jpg",
+      "startedAt": "2026-05-30T18:00:00.000Z",
+      "endedAt": "2026-05-30T20:00:00.000Z",
+      "seconds": 7200
+    }
+  ],
+  "history": {
+    "summary": {
+      "totalSeconds": 26700,
+      "sessionCount": 6,
+      "averageSeconds": 4450,
+      "longestSessionSeconds": 7200,
+      "activeDays": 7,
+      "currentStreakDays": 7,
+      "longestStreakDays": 7,
+      "busiestDay": {
+        "dateKey": "2026-05-30",
+        "seconds": 7200
+      }
+    },
+    "days": [
+      {
+        "day": "2026-05-29",
+        "seconds": 0,
+        "sessionCount": 0
+      },
+      {
+        "day": "2026-05-30",
+        "seconds": 7200,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-05-31",
+        "seconds": 5400,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-06-01",
+        "seconds": 3000,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-06-02",
+        "seconds": 1200,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-06-03",
+        "seconds": 3600,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-06-04",
+        "seconds": 1800,
+        "sessionCount": 1
+      },
+      {
+        "day": "2026-06-05",
+        "seconds": 4500,
+        "sessionCount": 1
+      }
+    ]
+  },
+  "merged": {
+    "status": "finished",
+    "note": "",
+    "unknown": 2,
+    "favorite": true
+  },
+  "hash": "1d3yz64zp39",
+  "loadsAgain": 6
+}

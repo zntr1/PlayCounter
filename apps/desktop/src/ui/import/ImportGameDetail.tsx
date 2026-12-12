@@ -1,14 +1,14 @@
 import { AlertTriangle, Download, Gamepad2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { getT } from "../../i18n";
-import { importExeCandidates } from "../../library/exeCandidates";
+import { importExeCandidates } from "@playcounter/core/library/exeCandidates";
 import {
   requiresExecutableChoice,
   startsUnchecked,
 } from "../../library/importGroups";
-import { importProfile } from "../../library/importProfiles";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import type { ImportSession } from "../../library/importSession";
-import type { ScannedExecutable } from "../../library/types";
+import type { ScannedExecutable } from "@playcounter/core/library/types";
 import { useAppStore } from "../../store";
 import { GameCover } from "../GameCover";
 import { Button } from "../primitives";

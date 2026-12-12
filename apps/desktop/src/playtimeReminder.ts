@@ -1,6 +1,6 @@
 import type { Session } from "@playcounter/shared";
 import { showPlaytimeReminderOverlay } from "./desktopOverlayBridge";
-import { pausedAtMs, playedMs } from "./sessionTime";
+import { pausedAtMs, playedMs } from "@playcounter/core/sessionTime";
 import { useAppStore, type ActiveSession } from "./store";
 
 /** The intervals Settings offers, in minutes. */

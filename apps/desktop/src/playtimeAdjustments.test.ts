@@ -4,7 +4,7 @@ import {
   displayTotalSeconds,
   effectiveTotalSeconds,
   nextAdjustmentSeconds,
-} from "./playtimeAdjustments";
+} from "@playcounter/core/playtimeAdjustments";
 
 describe("playtime adjustments", () => {
   it("sets an offset relative to recorded time", () => {

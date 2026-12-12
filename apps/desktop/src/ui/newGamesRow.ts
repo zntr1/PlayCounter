@@ -3,9 +3,12 @@ import {
   type LibraryProviderId,
 } from "@playcounter/shared";
 import { appLocale, getT } from "../i18n";
-import type { LibraryImportEntry } from "../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import { useAppStore, type GameIdentityRef } from "../store";
-import { isNewGame, type MyGamesSortValue } from "./myGamesSort";
+import {
+  isNewGame,
+  type MyGamesSortValue,
+} from "@playcounter/core/ui/myGamesSort";
 import { librarySelectionKey } from "./useLibrarySelection";
 
 const t = getT("myGames");

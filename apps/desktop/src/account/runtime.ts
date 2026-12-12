@@ -14,7 +14,10 @@ import {
   type ImportResult,
 } from "../backup";
 import { dismissLauncherGames } from "../library/libraryAutoAddState";
-import { libraryEntryKey, type LibraryImportEntry } from "../library/types";
+import {
+  libraryEntryKey,
+  type LibraryImportEntry,
+} from "@playcounter/core/library/types";
 import { readWatchFolders } from "../library/watchFolderState";
 import {
   createPersistedPayload,
@@ -27,13 +30,24 @@ import {
 } from "../persistence";
 import { persistableState, useAppStore } from "../store";
 import { appLanguage, getT } from "../i18n";
-import { addLibrary, type AddOptions } from "./addLibrary";
+import {
+  addLibrary,
+  type AddOptions,
+} from "@playcounter/core/account/addLibrary";
 import { addedSummary, rememberAddedNotice } from "./addedNotice";
-import { addPreview, leaveOutGames, type AddPreview } from "./addPreview";
-import { AccountApiError } from "./api";
+import {
+  addPreview,
+  leaveOutGames,
+  type AddPreview,
+} from "@playcounter/core/account/addPreview";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { accountServer, type AccountServer } from "./http";
-import { usePlayerCard } from "./playerCard";
-import { HOLDS_EVERYTHING, NEW_ACCOUNT_HOLDS, TOOL_TIME_KIND } from "./records";
+import { usePlayerCard } from "./playerCardStore";
+import {
+  HOLDS_EVERYTHING,
+  NEW_ACCOUNT_HOLDS,
+  TOOL_TIME_KIND,
+} from "@playcounter/core/account/records";
 import {
   endedSignIn,
   setAccountSession,
@@ -52,10 +66,11 @@ import {
   type JoinStep,
   type RunningApp,
   type SyncStatus,
-} from "./sync";
-import { indexedDbSyncState, type SyncStateStore } from "./syncState";
+} from "@playcounter/core/account/sync";
+import type { SyncStateStore } from "@playcounter/core/account/syncState";
+import { indexedDbSyncState } from "./syncStateDb";
 import { endVisit, parkForVisit, undoVisitStart } from "./visit";
-import { isVisiting } from "./visitFlag";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 
 /* The account in the running app: starts the sync when this PC is signed
    in, runs it after a save, on focus and every few minutes, and holds the

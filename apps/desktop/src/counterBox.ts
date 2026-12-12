@@ -4,7 +4,7 @@ import {
   controllerCounterId,
   counterName,
   orderedCounters,
-} from "./counters";
+} from "@playcounter/core/counters";
 import {
   counterKeyConflict,
   countingSession,
@@ -15,7 +15,7 @@ import { showCurrentSessionOverlay } from "./desktopOverlayBridge";
 import { formatHotkey } from "./hotkeyFormat";
 import { getT } from "./i18n";
 import { coverOverride } from "./pickedCovers";
-import { playthroughName } from "./personalLibrary";
+import { playthroughName } from "@playcounter/core/personalLibrary";
 import { currentPlatform } from "./platform";
 import { boxLook } from "./quickNote";
 import { getGameJournal, useAppStore, type ActiveSession } from "./store";

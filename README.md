@@ -347,6 +347,7 @@ This is a pnpm + Turborepo monorepo:
 | Path              | Description                                                        |
 | ----------------- | ------------------------------------------------------------------ |
 | `apps/desktop`    | Tauri 2 + React 19 + TypeScript desktop app (Rust process scanner) |
+| `packages/core`   | Library, history and sync logic every PlayCounter app counts with  |
 | `packages/shared` | Public TypeScript API and local model contracts                    |
 | `landing`         | Marketing landing page                                             |
 

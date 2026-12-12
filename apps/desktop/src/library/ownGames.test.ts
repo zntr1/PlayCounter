@@ -1,8 +1,8 @@
 import type { Session } from "@playcounter/shared";
 import { beforeEach, expect, it } from "vitest";
 import { useAppStore } from "../store";
-import type { LibraryImportEntry } from "./types";
-import { ownGamesFromState } from "./ownGames";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
+import { ownGamesFromState } from "@playcounter/core/library/ownGames";
 
 /* The list My Games shows, built from the app's state alone, so a page
  * without My Games (the web library) counts the same as My Games does. */

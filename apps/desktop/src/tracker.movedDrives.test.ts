@@ -32,16 +32,19 @@ vi.mock("./achievements/backgroundRefresh", () => ({
   disposePostGameAchievementRefresh: vi.fn(),
 }));
 
-import { manualLaunchTargetKey } from "./gameLaunch";
+import { manualLaunchTargetKey } from "@playcounter/core/gameLaunch";
 import { findMovedDrives, resetMovedDrives } from "./library/movedDrives";
-import { scopedExeLinkKey } from "./library/scopedLinks";
-import type { IgnoredExeFolder, ScopedExeLink } from "./library/types";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
+import type {
+  IgnoredExeFolder,
+  ScopedExeLink,
+} from "@playcounter/core/library/types";
 import {
   readWatchFolders,
   writeWatchFolders,
 } from "./library/watchFolderState";
 import { useAppStore, useToolUsage, type ProcessSnapshot } from "./store";
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   initializeTracker,
   launchEmulatorGame,

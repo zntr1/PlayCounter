@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { AccountApiError } from "../account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { getT } from "../i18n";
 import { signInError } from "../ui/account/SignInDialog";
 import { Button } from "../ui/primitives";

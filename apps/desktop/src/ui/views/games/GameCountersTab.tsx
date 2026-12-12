@@ -19,11 +19,11 @@ import {
   orderedCounters,
   type CounterTally,
   type GameCounter,
-} from "../../../counters";
+} from "@playcounter/core/counters";
 import { formatHotkey } from "../../../hotkeyFormat";
 import { appLocale, getT } from "../../../i18n";
-import { defaultPlaythroughName } from "../../../personalLibrary";
-import { playedSeconds } from "../../../sessionTime";
+import { defaultPlaythroughName } from "@playcounter/core/personalLibrary";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { openKeyboardShortcuts } from "../../openSettings";
 import { personalGameIdentity, type GameIdentityRef } from "../../../store";
 import { cn } from "../../cn";

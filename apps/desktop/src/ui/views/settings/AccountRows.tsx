@@ -21,9 +21,9 @@ import {
   syncNow,
 } from "../../../account/runtime";
 import { leftOutName } from "../../../account/leftOutName";
-import { HOLDS_EVERYTHING } from "../../../account/records";
+import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
 import { useAccount } from "../../../account/session";
-import type { SyncStatus } from "../../../account/sync";
+import type { SyncStatus } from "@playcounter/core/account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../../i18n";
 import { useAppStore } from "../../../store";
 import {
@@ -344,13 +344,14 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
                 const visit = device.kind === "visit";
-                const Icon = browser
-                  ? Smartphone
-                  : visit
-                    ? MapPin
-                    : here
-                      ? Monitor
-                      : Laptop;
+                const Icon =
+                  browser || device.kind === "ios"
+                    ? Smartphone
+                    : visit
+                      ? MapPin
+                      : here
+                        ? Monitor
+                        : Laptop;
                 return (
                   <li key={device.id} className={cn(listRow, "min-h-11")}>
                     <Icon size={17} className="shrink-0 text-text-muted" />

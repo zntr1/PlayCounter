@@ -1,5 +1,5 @@
 import type { GameSource } from "@playcounter/shared";
-import type { ScopedExeLink } from "../../../library/types";
+import type { ScopedExeLink } from "@playcounter/core/library/types";
 import {
   fileMatchSource,
   type ExeCacheEntry,

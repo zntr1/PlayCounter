@@ -13,6 +13,7 @@ on:
       - "landing/**"
       - "scripts/landing/**"
       - "apps/desktop/**"
+      - "packages/core/**"
       - "packages/shared/**"
       - "package.json"
       - "pnpm-lock.yaml"

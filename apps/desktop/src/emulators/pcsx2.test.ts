@@ -3,8 +3,8 @@ import {
   discoverPcsx2LaunchTarget,
   isPcsx2IdleTitle,
   pcsx2Adapter,
-} from "./pcsx2";
-import { adapterFor } from "./registry";
+} from "@playcounter/core/emulators/pcsx2";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import {
   reconcileEmulatorReadings,
   accumulateObservationRuntime,
@@ -14,11 +14,11 @@ import type {
   EmulatorMapping,
   EmulatorRuntimeState,
   RawEmulatorSignals,
-} from "./types";
+} from "@playcounter/core/emulators/types";
 import {
   isValidEmulatorBinaryPath,
   emulatorTargetCompatibility,
-} from "../emulatorLaunch";
+} from "@playcounter/core/emulatorLaunch";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const host: RawEmulatorSignals = {

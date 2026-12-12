@@ -25,8 +25,8 @@ import {
   topGames,
   weekdayHourMatrix,
   withLifetimeTotals,
-} from "./historyStats";
-import { gameLifetimeTotals } from "./milestones";
+} from "@playcounter/core/historyStats";
+import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { heatmapColor, heatmapColors } from "./ui/charts/chartUtils";
 
 beforeAll(() => {

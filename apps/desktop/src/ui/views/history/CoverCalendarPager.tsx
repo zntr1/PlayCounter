@@ -1,7 +1,7 @@
 import type { Session } from "@playcounter/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
-import { dayBuckets, type HistoryRange } from "../../../historyStats";
+import { dayBuckets, type HistoryRange } from "@playcounter/core/historyStats";
 import type { GameIdentityResolver } from "../../../store";
 import { CoverCalendar } from "../../charts/CoverCalendar";
 import { appLocale, getT } from "../../../i18n";

@@ -6,14 +6,14 @@ import {
   showLiveTimerToggledOverlay,
 } from "./desktopOverlayBridge";
 import { currentPlatform } from "./platform";
-import { countFromMs, pausedAtMs } from "./sessionTime";
+import { countFromMs, pausedAtMs } from "@playcounter/core/sessionTime";
 import { getT } from "./i18n";
 import {
   DEATHS_COUNTER_ID,
   counterName,
   hasCounted,
   orderedCounters,
-} from "./counters";
+} from "@playcounter/core/counters";
 import { sessionTallies, setPillAnswer } from "./counterInput";
 import { getGameJournal, useAppStore, type ActiveSession } from "./store";
 

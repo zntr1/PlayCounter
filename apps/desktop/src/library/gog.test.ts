@@ -20,7 +20,7 @@ import type {
   LibraryScanResult,
   ResolvedLibraryGame,
   ScannedLibraryGame,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryProviderId } from "@playcounter/shared";
-import type { LibraryImportEntry } from "../library/types";
-import { buildPlayerCard, type CardFacts } from "./playerCard";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
+import { buildPlayerCard, type CardFacts } from "@playcounter/core/account/playerCard";
 
 // The player's card (docs/profile-plan.md): hours, games, the most played,
 // the tier list, where the hours come from, what was finished this year,

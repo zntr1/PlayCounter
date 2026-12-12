@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it } from "vitest";
-import type { HistorySelection } from "../../../historyStats";
+import type { HistorySelection } from "@playcounter/core/historyStats";
 import { historySpanLabel, historySelectionLabel } from "./historyRangeLabels";
 
 /* Plan: docs/history-ranges-plan.md. Today is Friday, 6 Nov 2026. */

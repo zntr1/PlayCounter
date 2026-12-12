@@ -351,6 +351,7 @@
   "VISIT": "访问",
   "Visit": "访问",
   "Visiting since {{date}}. Last seen {{seen}}": "自 {{date}} 起访问。上次活动：{{seen}}",
+  "That iPhone is signed out of your account. Your account keeps everything.": "那部 iPhone 会退出你的账户。你的账户会保留全部内容。",
   "That PC removes your data the next time it is online. Your account keeps everything.": "那台电脑下次联网时会移除你的数据。你的账户会保留全部内容。",
   "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.": "访问期间已关闭：这台电脑上不会保存你的任何内容，电脑主人的数据保持原样。",
   "Always in your account": "始终在你的账户中",

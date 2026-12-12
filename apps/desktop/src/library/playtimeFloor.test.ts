@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { milestoneMetrics } from "../milestones";
-import { effectiveTotalSeconds } from "../playtimeAdjustments";
+import { milestoneMetrics } from "@playcounter/core/milestones";
+import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
 import {
   launcherPlaytimes,
   providerFloorRecord,
   providerFloors,
   providerFloorsForProvider,
-} from "./playtimeFloor";
-import type { LibraryImportEntry } from "./types";
+} from "@playcounter/core/library/playtimeFloor";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 const steam: LibraryImportEntry = {
   provider: "steam",

@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearGameDetailsCache } from "../../gameDetails";
-import { ownGamesFromState } from "../../library/ownGames";
+import { ownGamesFromState } from "@playcounter/core/library/ownGames";
 import { useAppStore } from "../../store";
 import { MemoryLaneView } from "./MemoryLaneView";
 

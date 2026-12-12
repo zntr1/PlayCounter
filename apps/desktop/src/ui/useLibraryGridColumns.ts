@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import {
   MAX_LIBRARY_GRID_COLUMNS,
   type MyGamesCardSize,
-} from "./myGamesPresentation";
+} from "@playcounter/core/ui/myGamesPresentation";
 
 const MIN_CARD_WIDTH = 160;
 

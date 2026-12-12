@@ -3,14 +3,14 @@ import type { Session } from "@playcounter/shared";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { LibraryImportEntry } from "../../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import {
   getGameJournal,
   useAppStore,
   type ExeCacheEntry,
   type GameIdentityRef,
 } from "../../store";
-import type { ShelfHidePlace } from "../../personalLibrary";
+import type { ShelfHidePlace } from "@playcounter/core/personalLibrary";
 import { LibraryTestShell } from "./libraryTestShell";
 
 /* docs/hidden-shelves-plan.md: "My Games", "Shelf rail, menu, dialog",

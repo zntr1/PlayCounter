@@ -11,7 +11,7 @@ import {
   Trophy,
   type LucideIcon,
 } from "lucide-react";
-import type { GameStatus } from "../personalLibrary";
+import type { GameStatus } from "@playcounter/core/personalLibrary";
 
 /** Progress status is the one place in the journal where colour carries
  *  meaning, so each status owns an icon and a hue and keeps them on every

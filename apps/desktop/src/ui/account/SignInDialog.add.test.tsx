@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
 }));
 
-import type { AddPreview } from "../../account/addPreview";
+import type { AddPreview } from "@playcounter/core/account/addPreview";
 import { forgetCodeSent } from "../../account/pendingCode";
 import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { useAccount } from "../../account/session";

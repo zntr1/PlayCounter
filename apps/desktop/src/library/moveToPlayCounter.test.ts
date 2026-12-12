@@ -3,7 +3,7 @@ import type { Session } from "@playcounter/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTransferData } from "../backup";
 import { validateBackupData } from "../backupValidation";
-import { effectiveTotalSeconds } from "../playtimeAdjustments";
+import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
 import { STORAGE_KEY, writePersistedRecord } from "../persistence";
 import { getGameJournal, useAppStore } from "../store";
 import { hydrate, untrackGame } from "../tracker";
@@ -13,8 +13,11 @@ import {
   moveGameToPlayCounter,
   moveGamesToPlayCounter,
 } from "./moveToPlayCounter";
-import { resolveScopedLink, scopedExeLinkKey } from "./scopedLinks";
-import type { LibraryImportEntry } from "./types";
+import {
+  resolveScopedLink,
+  scopedExeLinkKey,
+} from "@playcounter/core/library/scopedLinks";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn().mockResolvedValue(undefined),

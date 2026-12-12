@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { LibraryScanResult } from "../../library/types";
+import type { LibraryScanResult } from "@playcounter/core/library/types";
 
 const mocks = vi.hoisted(() => ({
   scan: vi.fn(),

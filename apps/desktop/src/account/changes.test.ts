@@ -11,8 +11,8 @@ import {
   planChanges,
   type Confirmed,
   type LocalRecord,
-} from "./changes";
-import { contentHash } from "./hash";
+} from "@playcounter/core/account/changes";
+import { contentHash } from "@playcounter/core/account/hash";
 
 // Written from docs/accounts-plan.md: only changes travel; the server only
 // takes a change made on top of the version it has; a session that leaves the

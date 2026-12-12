@@ -1,5 +1,5 @@
 import { Crown, Timer } from "lucide-react";
-import type { TopGame } from "../../historyStats";
+import type { TopGame } from "@playcounter/core/historyStats";
 import { usePickedCovers } from "../../pickedCovers";
 import { formatDuration } from "../components";
 import { GameCover as LibraryCover } from "../GameCover";

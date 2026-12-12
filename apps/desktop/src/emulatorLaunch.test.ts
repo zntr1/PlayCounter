@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   emulatorTargetCompatibility,
   isValidEmulatorBinaryPath,
   isValidEmulatorContentPath,
   resolveEmulatorBinary,
   resolveEmulatorLaunchTarget,
-} from "./emulatorLaunch";
+} from "@playcounter/core/emulatorLaunch";
 
 function mapping(
   contentKind: EmulatorMapping["contentKind"],

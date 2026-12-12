@@ -20,8 +20,8 @@ import {
   savedFromRecords,
   withoutCopiedToolTime,
   type AccountRecordValue,
-} from "./records";
-import { VISIT_STORAGE_KEY } from "./visitFlag";
+} from "@playcounter/core/account/records";
+import { VISIT_STORAGE_KEY } from "@playcounter/core/account/visitFlag";
 
 // Written from docs/accounts-plan.md, "What lives in the account": the
 // account holds what a backup file holds; paths, launch files, ignored apps,

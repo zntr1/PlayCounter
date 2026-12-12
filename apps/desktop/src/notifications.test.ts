@@ -9,7 +9,7 @@ import {
   seedEmulatorSeenStatus,
   shouldNotifyContributionTransition,
 } from "./notifications";
-import type { AppNotification } from "./notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 
 describe("contribution transitions", () => {
   it.each([

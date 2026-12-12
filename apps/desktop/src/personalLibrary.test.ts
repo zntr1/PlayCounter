@@ -9,7 +9,7 @@ import {
   type ActiveSession,
   type GameIdentityRef,
 } from "./store";
-import { getSessionGameKey } from "./historyStats";
+import { getSessionGameKey } from "@playcounter/core/historyStats";
 import {
   archivePlaythroughSeconds,
   defaultPlaythroughTime,
@@ -23,13 +23,13 @@ import {
   readJournal,
   type FilterableLibraryGame,
   type ShelfHidePlace,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import {
   createPersistedPayload,
   persistAppState,
   STORAGE_KEY,
 } from "./persistence";
-import { MAX_STORED_SESSIONS } from "./sessionPersistence";
+import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 

@@ -1,7 +1,7 @@
 import type { Game } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { isEmulatorExe } from "../emulators/registry";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { currentPlatform } from "../platform";
 import { useAppStore } from "../store";
 import {
@@ -10,10 +10,16 @@ import {
   lookupFolderExecutables,
   noteFolderExecutable,
 } from "../tracker";
-import { importExeCandidates, isGenericExeName } from "./exeCandidates";
-import { gamesLinkedToExe, isInIgnoredFolder } from "./genericExeLinks";
-import { resolveScopedLink } from "./scopedLinks";
-import type { ScannedExecutable } from "./types";
+import {
+  importExeCandidates,
+  isGenericExeName,
+} from "@playcounter/core/library/exeCandidates";
+import {
+  gamesLinkedToExe,
+  isInIgnoredFolder,
+} from "@playcounter/core/library/genericExeLinks";
+import { resolveScopedLink } from "@playcounter/core/library/scopedLinks";
+import type { ScannedExecutable } from "@playcounter/core/library/types";
 import {
   addWatchFolder,
   isInsideFolder,

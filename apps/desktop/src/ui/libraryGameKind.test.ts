@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTourDemoLibraryGame } from "./libraryGameKind";
+import { isTourDemoLibraryGame } from "@playcounter/core/ui/libraryGameKind";
 
 describe("library game kind", () => {
   it("does not mistake a negative-id tracked custom game for a tour demo", () => {

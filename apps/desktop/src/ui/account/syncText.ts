@@ -1,4 +1,4 @@
-import type { SyncStatus } from "../../account/sync";
+import type { SyncStatus } from "@playcounter/core/account/sync";
 import { getT } from "../../i18n";
 
 const t = getT("accounts");

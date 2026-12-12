@@ -5,7 +5,10 @@ import { importGroupForGame } from "./importGroups";
 import { resolveLibraryGames } from "./resolve";
 import { buildLibraryImportCommit } from "./importPlan";
 import { runLibraryImport } from "./importRun";
-import type { ResolvedLibraryGame, ScannedLibraryGame } from "./types";
+import type {
+  ResolvedLibraryGame,
+  ScannedLibraryGame,
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

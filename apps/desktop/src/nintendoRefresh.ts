@@ -6,7 +6,7 @@ import {
   holdsAccount,
   mergeReading,
   readingOf,
-} from "./library/accountReadings";
+} from "@playcounter/core/library/accountReadings";
 import { librarySearchQuery, searchLibraryGames } from "./library/gameLookup";
 import { buildLibraryImportCommit } from "./library/importPlan";
 import { useKeptLogins } from "./library/keptLogins";
@@ -26,7 +26,7 @@ import {
   type LibraryImportEntry,
   type LibraryScanResult,
   type ScannedLibraryGame,
-} from "./library/types";
+} from "@playcounter/core/library/types";
 
 /*
  * Nintendo's totals refresh by themselves (docs/nintendo-import-plan.md,

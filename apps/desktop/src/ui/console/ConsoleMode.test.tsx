@@ -6,7 +6,7 @@ import {
   consoleModeOpen,
   openConsoleMode,
 } from "../../consoleMode/consoleModeState";
-import type { LibraryImportEntry } from "../../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import { clearGameDetailsCache } from "../../gameDetails";
 import { useAppStore } from "../../store";
 import { ConsoleMode } from "./ConsoleMode";

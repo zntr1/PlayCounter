@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { sanitizeToolUsage, type ToolUsageRecord } from "../toolUsage";
-import { parseToolTimeKey } from "./records";
+import { parseToolTimeKey } from "@playcounter/core/account/records";
 
 /* Software time the other PCs of the account counted (docs/accounts-plan.md,
    "Step 3b"). Every PC counts its own and sends it as its own records; no

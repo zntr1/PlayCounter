@@ -34,13 +34,16 @@ import {
   useCoverUrl,
   usePickedBanner,
 } from "../../../pickedCovers";
-import { playsOnConsole } from "../../../library/importProfiles";
+import { playsOnConsole } from "@playcounter/core/library/importProfiles";
 import {
   accountReadings,
   EARLIER_IMPORT,
-} from "../../../library/accountReadings";
-import { scopedExeLinkKey } from "../../../library/scopedLinks";
-import type { AccountReading, ScopedExeLink } from "../../../library/types";
+} from "@playcounter/core/library/accountReadings";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
+import type {
+  AccountReading,
+  ScopedExeLink,
+} from "@playcounter/core/library/types";
 import type { LocalLinkRef } from "../../../localLinks";
 import {
   canCancelCommunitySuggestion,

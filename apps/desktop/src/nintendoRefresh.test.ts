@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LibraryImportEntry } from "./library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 // docs/nintendo-import-plan.md, D3 A and D4 B: the play history is read
 // every hour while PlayCounter runs; imported games take Nintendo's higher

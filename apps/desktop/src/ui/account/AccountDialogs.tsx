@@ -5,6 +5,7 @@ import {
   LogOut,
   Monitor,
   Pencil,
+  Smartphone,
   Trash2,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -492,7 +493,7 @@ export function RemovePcDialog({
       size="sm"
       labelId="account-remove-pc-title"
       title={t("Remove {{name}}?", { name: device.name })}
-      icon={Monitor}
+      icon={device.kind === "ios" ? Smartphone : Monitor}
       onClose={busy ? () => {} : onClose}
       footer={
         <div className="flex justify-end gap-2">
@@ -514,9 +515,13 @@ export function RemovePcDialog({
           ? t(
               "That PC removes your data the next time it is online. Your account keeps everything.",
             )
-          : t(
-              "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
-            )}
+          : device.kind === "ios"
+            ? t(
+                "That iPhone is signed out of your account. Your account keeps everything.",
+              )
+            : t(
+                "That PC is signed out of your account. Its library stays on it, and your account keeps everything.",
+              )}
       </p>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">

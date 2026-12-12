@@ -1,5 +1,8 @@
 import { formatNumericDate, getT } from "../../i18n";
-import { holdsAccount, readAgain } from "../../library/accountReadings";
+import {
+  holdsAccount,
+  readAgain,
+} from "@playcounter/core/library/accountReadings";
 import {
   hasImportableActivity,
   importGroupForGame,
@@ -7,15 +10,15 @@ import {
   showsFileChoice,
   type ImportGroupKey,
 } from "../../library/importGroups";
-import { importProfile } from "../../library/importProfiles";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
+import { importProfile } from "@playcounter/core/library/importProfiles";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { rowMatch, type ImportSession } from "../../library/importSession";
 import type {
   LibraryImportEntry,
   ResolvedLibraryGame,
   ScannedLibraryGame,
-} from "../../library/types";
-import { libraryEntryKey } from "../../library/types";
+} from "@playcounter/core/library/types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 import type { GameMetadata } from "../../store";
 import { formatDuration } from "../components";
 import { launcherName } from "./importTexts";

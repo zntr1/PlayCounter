@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { launchErrorKind } from "../gameLaunch";
+import { launchErrorKind } from "@playcounter/core/gameLaunch";
 import { currentPlatform } from "../platform";
 import {
   useAppStore,
@@ -9,14 +9,14 @@ import {
 } from "../store";
 import type { ToolUsage } from "../toolUsage";
 import { persist } from "../tracker";
-import { isInIgnoredFolder } from "./genericExeLinks";
+import { isInIgnoredFolder } from "@playcounter/core/library/genericExeLinks";
 import {
   isUnderPrefix,
   normalizeWindowsDir,
   resolveScopedLink,
   scopedExeLinkKey,
-} from "./scopedLinks";
-import type { IgnoredExeFolder, ScopedExeLink } from "./types";
+} from "@playcounter/core/library/scopedLinks";
+import type { IgnoredExeFolder, ScopedExeLink } from "@playcounter/core/library/types";
 import {
   readWatchFolders,
   writeWatchFolders,

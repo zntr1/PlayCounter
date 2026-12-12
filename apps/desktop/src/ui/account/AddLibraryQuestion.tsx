@@ -29,7 +29,7 @@ import {
   numbersWithout,
   type AddPreview,
   type AddPreviewGame,
-} from "../../account/addPreview";
+} from "@playcounter/core/account/addPreview";
 import { useAccount } from "../../account/session";
 import { appLocale, getT } from "../../i18n";
 import { useAppStore } from "../../store";

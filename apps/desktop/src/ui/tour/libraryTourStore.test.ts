@@ -4,7 +4,7 @@ import {
   emptyJournal,
   journalKey,
   playthroughSeconds,
-} from "../../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { getGameJournal, useAppStore } from "../../store";
 import { createLibraryTourStore, LIBRARY_TOUR_GAME } from "./libraryTourStore";
 

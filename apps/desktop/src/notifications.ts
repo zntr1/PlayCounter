@@ -2,64 +2,21 @@ import type {
   Contribution,
   ContributionCounts,
   ContributionStatus,
+  DesktopViewId,
   EmulatorContribution,
   FeedbackReply,
 } from "@playcounter/shared";
-import { isEmulatorId } from "./emulators/registry";
-import { contentKey } from "./emulators/signals";
-import type { EmulatorMapping } from "./emulators/types";
-import type { ViewId } from "./store";
+import { isEmulatorId } from "@playcounter/core/emulators/registry";
+import { contentKey } from "@playcounter/core/emulators/signals";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import type {
+  AppNotification,
+  NotificationKind,
+  NotificationParams,
+} from "@playcounter/core/notificationTypes";
 import { getT } from "./i18n";
 
 const t = getT("shell");
-
-export type NotificationKind =
-  | "feedback-reply"
-  | "suggestion-verified"
-  | "suggestion-rejected"
-  | "milestone-total"
-  | "milestone-month"
-  | "milestone-game"
-  | "milestone-streak"
-  | "milestone-verified"
-  | "milestone-emulator"
-  | "discovered-review"
-  | "screenshot-black";
-
-export type NotificationAction = {
-  view: ViewId;
-  label: string;
-};
-
-export type AppNotification = {
-  id: string;
-  kind: NotificationKind;
-  /** Text in the language of the moment it was made. Shown as it is only when
-   *  `params` can't make it again (older notifications). */
-  title: string;
-  body?: string;
-  feedbackMessage?: string;
-  coverUrl?: string;
-  createdAt: string;
-  readAt?: string;
-  action?: NotificationAction;
-  params?: NotificationParams;
-};
-
-/** The facts a notification's text is made from, so the text can follow the
- *  language. Saved data: read with type checks. */
-export type NotificationParams = {
-  game?: string;
-  /** The suggested file, or the content an emulator detected. */
-  file?: string;
-  /** The reviewer's feedback. */
-  note?: string;
-  emulator?: string;
-  /** Suggested as software, not as a game. */
-  software?: boolean;
-  /** Apps waiting for review in Discovered. */
-  count?: number;
-};
 
 export type FeedbackReplyCursor = {
   endpoint: string;
@@ -394,7 +351,7 @@ export function emulatorContributionNotification(
     createdAt: contribution.reviewedAt ?? now,
     action: isEmulatorId(contribution.emulatorId)
       ? {
-          view: contribution.emulatorId satisfies ViewId,
+          view: contribution.emulatorId satisfies DesktopViewId,
           label: openEmulatorLabel(emulatorLabel),
         }
       : undefined,

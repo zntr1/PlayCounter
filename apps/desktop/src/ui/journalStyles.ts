@@ -2,7 +2,7 @@ import {
   GAME_STATUSES,
   type GameStatus,
   type GameTier,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 
 export { STATUS_TONES } from "./statusTones";
 

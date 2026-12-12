@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isValidEmulatorBinaryPath } from "../emulatorLaunch";
-import type { EmulatorMapping } from "./types";
-import { discoverMgbaLaunchTarget, mgbaAdapter, readMgbaTitle } from "./mgba";
+import { isValidEmulatorBinaryPath } from "@playcounter/core/emulatorLaunch";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import {
+  discoverMgbaLaunchTarget,
+  mgbaAdapter,
+  readMgbaTitle,
+} from "@playcounter/core/emulators/mgba";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const FIRERED = String.raw`D:\ROMs\Pokemon FireRed.gba`;

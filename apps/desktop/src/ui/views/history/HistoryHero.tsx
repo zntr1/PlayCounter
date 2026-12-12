@@ -23,7 +23,7 @@ import {
   type HistoryRange,
   type HistorySelection,
   type SummaryStats,
-} from "../../../historyStats";
+} from "@playcounter/core/historyStats";
 import {
   markCoverUnavailable,
   usePickedBanner,

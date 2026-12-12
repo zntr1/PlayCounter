@@ -40,7 +40,7 @@ import {
   useSoftwareTimeElsewhere,
   type SoftwareTimeElsewhere,
 } from "../../account/softwareTime";
-import { matchesProcessPatternSet } from "../../ignoredProcessPatterns";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { ArtPickerDialog } from "../ArtPickerDialog";
 import { formatDuration, Panel } from "../components";
 import {

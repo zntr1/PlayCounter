@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping, RawEmulatorSignals } from "./types";
+import type { EmulatorMapping, RawEmulatorSignals } from "@playcounter/core/emulators/types";
 import {
   discoverDuckStationLaunchTarget,
   duckstationAdapter,
-} from "./duckstation";
+} from "@playcounter/core/emulators/duckstation";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const FF7_CUE = String.raw`D:\PS1\Final Fantasy VII (USA) (Disc 1).cue`;

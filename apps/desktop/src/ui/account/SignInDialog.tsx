@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { AccountApiError } from "../../account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import {
   codeSentForVisit,
   codeSentTo,

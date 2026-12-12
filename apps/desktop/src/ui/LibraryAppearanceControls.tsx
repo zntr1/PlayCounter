@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { forwardRef, type CSSProperties, type ReactNode } from "react";
-import type { MyGamesCardSize } from "./myGamesPresentation";
+import type { MyGamesCardSize } from "@playcounter/core/ui/myGamesPresentation";
 import { useLibraryPractice } from "./PersonalLibraryContext";
 import { IconButton, Switch } from "./primitives";
 import { getT } from "../i18n";

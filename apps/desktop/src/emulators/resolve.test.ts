@@ -3,7 +3,7 @@ import {
   accumulateObservationRuntime,
   reconcileEmulatorReadings,
 } from "./resolve";
-import type { EmulatorMapping, EmulatorRuntimeState } from "./types";
+import type { EmulatorMapping, EmulatorRuntimeState } from "@playcounter/core/emulators/types";
 
 const contentReading = {
   pid: 10,

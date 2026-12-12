@@ -12,7 +12,7 @@ import {
   mergeCommunityMetadataCandidates,
   type CommunityMetadataSearchOptions,
 } from "../communityMetadataSearch";
-import { isGenericExeName } from "../library/exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { requestJson } from "../requestJson";
 import { useAppStore, useIsOffline } from "../store";
 import { linkServerKnownFiles } from "../tracker";

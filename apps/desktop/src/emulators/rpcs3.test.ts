@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
-import { discoverRpcs3LaunchTarget, readRpcs3Title, rpcs3Adapter } from "./rpcs3";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { discoverRpcs3LaunchTarget, readRpcs3Title, rpcs3Adapter } from "@playcounter/core/emulators/rpcs3";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const MAIN = "RPCS3 0.0.38-18000-a1b2c3d4 Alpha | master";

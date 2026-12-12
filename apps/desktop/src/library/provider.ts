@@ -6,7 +6,7 @@ import type {
   LibraryScanResult,
   LocalLibraryAccount,
   ProviderStatus,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 export type LibraryScanOptions = {
   apiEndpoint?: string;

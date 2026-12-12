@@ -6,7 +6,7 @@ import {
   type KnownGameFile,
 } from "../library/knownGameFiles";
 import { checkLibraryImportForMatches } from "../library/recheck";
-import type { LibraryImportCommit } from "../library/types";
+import type { LibraryImportCommit } from "@playcounter/core/library/types";
 import { useAppStore, useIsOffline, type GameMetadata } from "../store";
 import {
   acceptCommunityUpgrade,

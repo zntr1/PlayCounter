@@ -17,7 +17,8 @@ import {
   publishLibrarySources,
   useLibrarySources,
 } from "../librarySources";
-import { buildPlayerCard, publishPlayerCard } from "../../account/playerCard";
+import { buildPlayerCard } from "@playcounter/core/account/playerCard";
+import { publishPlayerCard } from "../../account/playerCardStore";
 import { GameBanner } from "../GameBanner";
 import { useLibraryLaunchLock } from "../libraryLaunchLock";
 import { ArtPickerDialog } from "../ArtPickerDialog";
@@ -150,25 +151,25 @@ import {
 import { CommunitySuggestionForm } from "./CommunitySuggestionForm";
 import { formatClock } from "./ActiveGameHero";
 import { returnToRunningGame } from "../../returnToGame";
-import { playedSeconds } from "../../sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
-import { effectiveTotalSeconds } from "../../playtimeAdjustments";
-import { recordedSecondsByGame } from "../../milestones";
+import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
+import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
   buildOwnGames,
   keepUnchangedGames,
   type GameSummary,
-} from "../../library/ownGames";
+} from "@playcounter/core/library/ownGames";
 import {
   launcherPlaytimes,
   providerFloorRecord,
   providerFloors,
   providerFloorsByKey,
   providerFloorsForProvider,
-} from "../../library/playtimeFloor";
+} from "@playcounter/core/library/playtimeFloor";
 import { commitLibraryImports } from "../../library/commit";
 import { notifyFolderIgnored } from "./folderIgnoredToast";
-import { isGenericExeName } from "../../library/exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { MoveToPlayCounterDialog } from "./games/MoveToPlayCounterDialog";
 import { AddGameDialog } from "../AddGameDialog";
 import { SuggestToCommunityDialog } from "../SuggestToCommunityDialog";
@@ -196,7 +197,7 @@ import {
   type LibraryImportEntry,
   type LibraryInstallEntry,
   type PlayCounterLibraryEntry,
-} from "../../library/types";
+} from "@playcounter/core/library/types";
 import { listLocalLinks, type LocalLink } from "../../localLinks";
 import {
   GameMatchBadges,
@@ -279,7 +280,7 @@ import {
   shelfHides,
   type LibraryFilters,
   type PersonalShelf,
-} from "../../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { CancelCommunitySuggestionDialog } from "../CancelCommunitySuggestionDialog";
 import type {
   Game,
@@ -308,7 +309,7 @@ import {
   LAST_PLAYED_PROMOTION_DELAY_MS,
   compareMyGames,
   type MyGamesSortKey,
-} from "../myGamesSort";
+} from "@playcounter/core/ui/myGamesSort";
 import {
   addedLabel,
   isShownAsNew,
@@ -318,7 +319,7 @@ import {
   NOTHING_SEEN,
 } from "../newGamesRow";
 import { NewGamesRow } from "./games/NewGamesRow";
-import { isTourDemoLibraryGame } from "../libraryGameKind";
+import { isTourDemoLibraryGame } from "@playcounter/core/ui/libraryGameKind";
 import { CommunityLevelUpButton } from "../CommunityLevelUpButton";
 import { LaunchKeyHint } from "./games/LaunchKeyHint";
 import { DetailsKeyButton } from "./games/DetailsKeyButton";
@@ -326,24 +327,18 @@ import { controllerButtonName } from "../ControllerButtonGlyph";
 import { CloseGameDialog } from "./games/CloseGameDialog";
 import { CloseKeyHint } from "./games/CloseKeyHint";
 import { useControllerKind } from "../../controllerKind";
-import {
-  findManualLaunchTarget,
-  launchErrorDetail,
-  launchErrorMessage,
-  launchTargetsForGame,
-} from "../../gameLaunch";
-import {
-  emulatorLaunchErrorMessage,
-  resolveEmulatorLaunchTarget,
-} from "../../emulatorLaunch";
-import { isLaunchable, launchableEmulatorMappings } from "../../launchable";
+import { findManualLaunchTarget, launchTargetsForGame } from "@playcounter/core/gameLaunch";
+import { launchErrorDetail, launchErrorMessage } from "../../launchErrorText";
+import { resolveEmulatorLaunchTarget } from "@playcounter/core/emulatorLaunch";
+import { emulatorLaunchErrorMessage } from "../../emulatorLaunchErrorText";
+import { isLaunchable, launchableEmulatorMappings } from "@playcounter/core/launchable";
 import {
   findLaunchArguments,
   findLaunchWayChoice,
   launchWaysToChoose,
   pickLaunchWay,
   type LaunchWay,
-} from "../../launchWay";
+} from "@playcounter/core/launchWay";
 import { currentPlatform } from "../../platform";
 import {
   CONTROLLER_DETAILS_EVENT,
@@ -382,7 +377,7 @@ import {
   COVER_GAP,
   coverGapStyle,
   type MyGamesCardSize,
-} from "../myGamesPresentation";
+} from "@playcounter/core/ui/myGamesPresentation";
 import { useCoverGlow } from "../useCoverGlow";
 import { useLibraryGridColumns } from "../useLibraryGridColumns";
 import { useLibraryRenderWindow } from "../useLibraryRenderWindow";

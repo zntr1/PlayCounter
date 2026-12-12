@@ -14,7 +14,10 @@ import {
   type ProfileBadgeId,
 } from "@playcounter/shared";
 import { requestWithTimeout } from "../requestJson";
-import { AccountApiError, type AccountApi } from "./api";
+import {
+  AccountApiError,
+  type AccountApi,
+} from "@playcounter/core/account/api";
 
 /* The account routes of the API (backend, accountRoutes.ts). */
 

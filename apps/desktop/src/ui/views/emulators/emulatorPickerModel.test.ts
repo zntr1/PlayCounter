@@ -1,4 +1,4 @@
-import type { EmulatorContentObservation } from "../../../emulators/types";
+import type { EmulatorContentObservation } from "@playcounter/core/emulators/types";
 import { describe, expect, it } from "vitest";
 import {
   emulatorDetectionSourceLabel,

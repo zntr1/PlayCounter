@@ -8,7 +8,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
 }));
 
-import { buildPlayerCard, publishPlayerCard } from "../../account/playerCard";
+import { buildPlayerCard } from "@playcounter/core/account/playerCard";
+import { publishPlayerCard } from "../../account/playerCardStore";
 import { clearGameDetailsCache } from "../../gameDetails";
 import { useAppStore } from "../../store";
 import { ProfileArtDialog } from "./ProfileArtDialog";

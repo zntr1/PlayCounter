@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@playcounter/shared";
 import { createTransferData } from "../backup";
 import { validateBackupData } from "../backupValidation";
-import { milestoneMetrics } from "../milestones";
+import { milestoneMetrics } from "@playcounter/core/milestones";
 import { createPersistedPayload, persistAppState } from "../persistence";
 import { createGameIdentityResolver, useAppStore } from "../store";
 import { hydrate, normalizePersistedLibraryImport } from "../tracker";
@@ -12,12 +12,12 @@ import { mergeGogAccountLibrary } from "./gogAccount";
 import { buildLibraryImportCommit } from "./importPlan";
 import { useKeptLogins } from "./keptLogins";
 import { playStationScanResult } from "./playstationAccount";
-import { providerFloors } from "./playtimeFloor";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
 import type {
   LibraryAccount,
   LibraryImportEntry,
   LibraryScanResult,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

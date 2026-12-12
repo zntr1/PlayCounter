@@ -9,7 +9,7 @@ import {
   gameStatusLabel,
   type GameStatus,
   type GameTier,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { GameJournalHost, SessionPlaythroughPicker } from "./GameJournalDialog";
 import { GameJournalBadges, GameJournalMenu } from "./GameJournalActions";
 import { ContextMenu } from "./ContextMenu";

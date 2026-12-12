@@ -30,7 +30,7 @@ import {
   togglePauseSession,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
-import { pausedForSeconds, playedSeconds } from "../../sessionTime";
+import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
 import { Panel } from "../components";
 import { Button } from "../primitives";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
@@ -48,11 +48,11 @@ import {
   notifyNegativeReportOutcome,
 } from "./nowPlaying/AmbiguousMatchCard";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
-import { isGenericExeName } from "../../library/exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import {
   providerFloorsByKey,
   providerFloors as collectProviderFloors,
-} from "../../library/playtimeFloor";
+} from "@playcounter/core/library/playtimeFloor";
 import { getT } from "../../i18n";
 
 const t = getT("nowPlaying");

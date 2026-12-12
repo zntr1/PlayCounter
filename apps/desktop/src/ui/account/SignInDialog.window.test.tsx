@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { AccountApiError } from "../../account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { CODE_VALID_MS, forgetCodeSent } from "../../account/pendingCode";
 import { SignInDialog } from "./SignInDialog";
 import { applyLanguage } from "../../i18n";

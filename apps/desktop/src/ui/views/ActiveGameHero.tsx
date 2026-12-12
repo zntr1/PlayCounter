@@ -15,17 +15,17 @@ import { useMemo } from "react";
 import { Trans } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useGameDetails } from "../../gameDetails";
-import { emulatorSessionProvenance } from "../../emulators/provenance";
-import { gameSecondsKeys } from "../../gameSeconds";
-import { isGenericExeName } from "../../library/exeCandidates";
-import type { ProviderFloor } from "../../library/playtimeFloor";
+import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
+import { gameSecondsKeys } from "@playcounter/core/gameSeconds";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
+import type { ProviderFloor } from "@playcounter/core/library/playtimeFloor";
 import { GameCover } from "../GameCover";
 import { usePickedCovers } from "../../pickedCovers";
 import {
   adjustmentSecondsFor,
   effectiveTotalSeconds,
-} from "../../playtimeAdjustments";
-import { recordedSecondsByGame } from "../../milestones";
+} from "@playcounter/core/playtimeAdjustments";
+import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
   resolvedCanonicalGameKey,
   useAppStore,
@@ -46,7 +46,7 @@ import {
   defaultPlaythroughTime,
   journalNote,
   playthroughSeconds,
-} from "../../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
 import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";

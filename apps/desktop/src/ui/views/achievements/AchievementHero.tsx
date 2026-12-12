@@ -3,7 +3,7 @@ import { Check, Lock } from "lucide-react";
 import { Panel } from "../../components";
 import { AchievementMedal } from "../../AchievementBadge";
 import { ACHIEVEMENT_TIERS, tierLabel } from "../../../achievementArt";
-import { TOTAL_HOURS } from "../../../milestones";
+import { TOTAL_HOURS } from "@playcounter/core/milestones";
 import { displayNotificationTitle } from "../../../notifications";
 import { AchievementProgressBar } from "./AchievementCard";
 import {

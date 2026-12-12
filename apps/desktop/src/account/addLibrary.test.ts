@@ -9,17 +9,17 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { commitLibraryImports } from "../library/commit";
-import { providerFloors } from "../library/playtimeFloor";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
 import type {
   AccountReading,
   LibraryImportCommit,
   LibraryImportEntry,
-} from "../library/types";
-import { milestoneMetrics } from "../milestones";
+} from "@playcounter/core/library/types";
+import { milestoneMetrics } from "@playcounter/core/milestones";
 import { createPersistedPayload, STORAGE_KEY } from "../persistence";
 import { createGameIdentityResolver, useAppStore } from "../store";
 import { hydrate } from "../tracker";
-import { addLibrary } from "./addLibrary";
+import { addLibrary } from "@playcounter/core/account/addLibrary";
 
 // Written from docs/account-merge-plan.md, "Part A: a second library is added
 // to the account", "Which data is taken from both". `there` is the library

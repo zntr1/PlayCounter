@@ -56,7 +56,7 @@ import {
   settingsTourAnchorAvailable,
   type SettingsGroupId,
 } from "./settings/settingsGroups";
-import type { LibraryImportEntry } from "../../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 let container: HTMLDivElement;
 let root: Root;

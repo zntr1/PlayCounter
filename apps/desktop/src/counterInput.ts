@@ -9,7 +9,7 @@ import {
   journalCounters,
   orderedCounters,
   type CounterTally,
-} from "./counters";
+} from "@playcounter/core/counters";
 import {
   newestSession,
   showCounterOverlay,

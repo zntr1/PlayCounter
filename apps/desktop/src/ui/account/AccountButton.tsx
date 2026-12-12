@@ -1,6 +1,6 @@
 import { UserRound } from "lucide-react";
 import { useEffect } from "react";
-import { usePlayerCard } from "../../account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import { rememberAccountPicture, useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { useAppStore } from "../../store";

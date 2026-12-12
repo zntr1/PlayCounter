@@ -28,7 +28,7 @@ import {
   playthroughSeconds,
   type GameStatus,
   type JournalTarget,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import {
   createGameIdentityResolver,
   personalGameIdentity,
@@ -56,10 +56,10 @@ import { SessionNote } from "./SessionNote";
 import { SessionScreenshotsTableRow } from "./SessionScreenshots";
 import { useGameJournal } from "./useGameJournal";
 import type { Session } from "@playcounter/shared";
-import { gameSecondsRefFromKey } from "../gameSeconds";
-import { getSessionGameKey } from "../historyStats";
+import { gameSecondsRefFromKey } from "@playcounter/core/gameSeconds";
+import { getSessionGameKey } from "@playcounter/core/historyStats";
 import { usePickedCovers } from "../pickedCovers";
-import { playedSeconds } from "../sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { appLocale, formatNumericDate, getT } from "../i18n";
 import { Trans } from "react-i18next";
 

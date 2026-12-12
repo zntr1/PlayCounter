@@ -1,14 +1,14 @@
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
-import type { BuiltinImportProviderId } from "./importProviders";
-import { importProfile } from "./importProfiles";
-import { holdsAccount } from "./accountReadings";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
+import { importProfile } from "@playcounter/core/library/importProfiles";
+import { holdsAccount } from "@playcounter/core/library/accountReadings";
 import type {
   LibraryAccount,
   LibraryImportEntry,
   ResolvedLibraryGame,
   ScannedLibraryGame,
-} from "./types";
-import { libraryEntryKey } from "./types";
+} from "@playcounter/core/library/types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 
 /* Which shelf a scanned game lands on. Pure rules, the same for every
    launcher: the launcher's profile supplies the facts that differ. */

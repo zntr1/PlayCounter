@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { GAME_STATUSES } from "@playcounter/core/personalLibrary";
 
 /* Translation guards ─────────────────────────────────────────────────────────
    Every text a user can see lives in src/locales, in every language. These
@@ -18,6 +19,10 @@ import { describe, expect, it } from "vitest";
    its line or the line above, with the reason. */
 
 const src = fileURLToPath(new URL(".", import.meta.url));
+// Texts of the shared core come from the same language files (text.ts).
+const core = fileURLToPath(
+  new URL("../../../packages/core/src", import.meta.url),
+);
 const localesDir = join(src, "locales");
 const rustDir = fileURLToPath(new URL("../src-tauri/src", import.meta.url));
 
@@ -153,6 +158,40 @@ describe("language files", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  // The app's own t() only takes keys that exist; the core's takes any text.
+  it("has every text the shared core asks for", () => {
+    const problems: string[] = [];
+    let asked = 0;
+    for (const source of sources()) {
+      if (!source.file.includes("packages/core/")) continue;
+      const area = /\bconst t = getT\("(\w+)"\)/.exec(source.text)?.[1];
+      if (!area) continue;
+      const known = new Set(
+        Object.keys(texts("en", `${area}.json`)).map(baseKey),
+      );
+      const visit = (node: ts.Node) => {
+        if (
+          ts.isCallExpression(node) &&
+          node.expression.getText(source.sourceFile) === "t" &&
+          node.arguments[0] &&
+          ts.isStringLiteralLike(node.arguments[0])
+        ) {
+          asked += 1;
+          const key = node.arguments[0].text;
+          if (!known.has(key)) problems.push(`${source.file}: "${key}"`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source.sourceFile);
+    }
+    expect(problems).toEqual([]);
+    expect(asked).toBeGreaterThan(0);
+    const myGames = texts("en", "myGames.json");
+    expect(
+      Object.values(GAME_STATUSES).filter((label) => !(label in myGames)),
+    ).toEqual([]);
   });
 });
 
@@ -387,7 +426,7 @@ let cachedSources: Source[] | undefined;
 
 function sources(): Source[] {
   if (cachedSources) return cachedSources;
-  cachedSources = sourceFiles(src).map((path) => {
+  cachedSources = [...sourceFiles(src), ...sourceFiles(core)].map((path) => {
     const text = readFileSync(path, "utf8");
     const sourceFile = ts.createSourceFile(
       path,

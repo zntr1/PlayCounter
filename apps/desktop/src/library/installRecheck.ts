@@ -1,8 +1,11 @@
 import type { LibraryProviderId } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
-import { launchErrorKind, type LaunchPathStatus } from "../gameLaunch";
+import {
+  launchErrorKind,
+  type LaunchPathStatus,
+} from "@playcounter/core/gameLaunch";
 import { useAppStore } from "../store";
-import type { LibraryInstallEntry } from "./types";
+import type { LibraryInstallEntry } from "@playcounter/core/library/types";
 
 type InstallReport = {
   provider: LibraryProviderId;

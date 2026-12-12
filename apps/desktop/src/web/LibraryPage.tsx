@@ -9,15 +9,15 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { usePlayerCard } from "../account/playerCard";
+import { usePlayerCard } from "../account/playerCardStore";
 import { appLocale, getT } from "../i18n";
-import type { GameSummary } from "../library/ownGames";
+import type { GameSummary } from "@playcounter/core/library/ownGames";
 import {
   GAME_STATUSES,
   GAME_TIERS,
   gameStatusLabel,
   type GameStatus,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { useCoverLookup } from "../pickedCovers";
 import { useAppStore } from "../store";
 import { cn } from "../ui/cn";
@@ -25,7 +25,7 @@ import { formatDuration } from "../ui/components";
 import { GameCover } from "../ui/GameCover";
 import { GameStatusIcon } from "../ui/GameStatusIcon";
 import { matchesShelf } from "../ui/LibraryOrganization";
-import { compareMyGames } from "../ui/myGamesSort";
+import { compareMyGames } from "@playcounter/core/ui/myGamesSort";
 import { Button } from "../ui/primitives";
 import { useWebLibrary } from "./library";
 import { Sheet, TierChip, clockTime, dayLabel } from "./parts";

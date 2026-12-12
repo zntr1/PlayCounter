@@ -21,7 +21,7 @@ import {
   journalHiddenIn,
   shelfHides,
   type PersonalShelf,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import {
   positionLibraryGameHints,
   type ShelfDropHint,

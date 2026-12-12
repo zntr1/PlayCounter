@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 import { applyLanguage } from "../i18n";
 import { useKeptLogins } from "../library/keptLogins";
 import { clearLoginHealth, getLoginHealth } from "../library/loginHealth";
-import type { LibraryImportEntry } from "../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import { useAppStore } from "../store";
 import { RATE_LIMIT_WAIT_MS, readPlayStationTrophies } from "./playstation";
 

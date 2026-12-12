@@ -1085,13 +1085,15 @@ export interface AccountSignInFinishPayload {
   /** "web": a browser that only looks (playcounter.app/me). It makes no
    *  account, is no install and cannot change the account. "visit": a PC
    *  that is not the player's (docs/visit-mode-plan.md in the desktop repo):
-   *  it writes like one, but its install is not the player's. Default "pc". */
+   *  it writes like one, but its install is not the player's. "ios": the
+   *  iPhone app. It makes accounts and changes what the player keeps about
+   *  games, but is no install. Default "pc". */
   kind?: AccountDeviceKind;
 }
 
-/** A PC with PlayCounter, someone else's PC on a visit, or a browser that
- *  only looks at the account. */
-export type AccountDeviceKind = "pc" | "visit" | "web";
+/** A PC with PlayCounter, someone else's PC on a visit, a browser that only
+ *  looks at the account, or the iPhone app. */
+export type AccountDeviceKind = "pc" | "visit" | "web" | "ios";
 
 /** The numbers on the player's card, as the player's library shows them. */
 export interface AccountCard {
@@ -1233,6 +1235,12 @@ export interface AccountResponse {
  *  the PC, e.g. "1.8.0". An older one than the account's is answered with 426
  *  and `{ code: "update-required", minAppVersion }`. */
 export const ACCOUNT_APP_VERSION_HEADER = "x-playcounter-version";
+
+/** Sent by the iPhone app as well, whose versions count on their own: the
+ *  record format it knows, a whole number from 1. The version above never
+ *  locks the iPhone app out, nor the other way round. Too old a format is
+ *  answered with 426 and `{ code: "update-required", minSyncSchema }`. */
+export const ACCOUNT_SYNC_SCHEMA_HEADER = "x-playcounter-sync-schema";
 
 /** One piece of the player's data. The server stores `content` as it is. */
 export interface AccountRecord {

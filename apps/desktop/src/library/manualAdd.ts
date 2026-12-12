@@ -1,6 +1,9 @@
 import type { Game } from "@playcounter/shared";
-import { isWindowsExecutablePath, launchFileBaseName } from "../gameLaunch";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
+import {
+  isWindowsExecutablePath,
+  launchFileBaseName,
+} from "@playcounter/core/gameLaunch";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { personalGameIdentity, useAppStore, type GameMetadata } from "../store";
 import {
   linkGameFileByHand,
@@ -9,8 +12,8 @@ import {
   resolveCachedProcess,
   submitLocalLinkToCommunity,
 } from "../tracker";
-import { isGenericExeName } from "./exeCandidates";
-import { isInIgnoredFolder } from "./genericExeLinks";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
+import { isInIgnoredFolder } from "@playcounter/core/library/genericExeLinks";
 import { getT } from "../i18n";
 
 /* Adding a game by hand ──────────────────────────────────────────────────────

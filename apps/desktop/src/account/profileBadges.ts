@@ -4,7 +4,7 @@ import {
   STEAM_RELEASE,
   type ProfileBadgeId,
 } from "@playcounter/shared";
-import { parseMilestoneId } from "../milestones";
+import { parseMilestoneId } from "@playcounter/core/milestones";
 
 /* The badges of the player's card (docs/profile-plan.md, "Badges and
    title"). Here before Steam and the helper level count as the server does

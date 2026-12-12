@@ -9,9 +9,9 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import type { AccountHolds } from "@playcounter/shared";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
-import { HOLDS_EVERYTHING } from "./records";
-import { createAccountSync } from "./sync";
-import { memorySyncState } from "./syncState";
+import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
+import { createAccountSync } from "@playcounter/core/account/sync";
+import { memorySyncState } from "@playcounter/core/account/syncState";
 
 // Written from docs/accounts-plan.md: a change counts once the server took
 // it and waits on the PC until then; the PC sends what changed and asks for

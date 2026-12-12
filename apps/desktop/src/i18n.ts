@@ -2,6 +2,7 @@ import type { ClockFormat } from "@playcounter/shared";
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import type enBundle from "./locales/en";
+import { setTextSource } from "@playcounter/core/text";
 import {
   isAppLanguage,
   resolveLanguage,
@@ -139,6 +140,17 @@ export function getLanguageRevision() {
 i18next.services.formatter?.add("number", (value, _language, options) =>
   Number(value).toLocaleString(appLocale(), options),
 );
+
+// The shared core's texts come from here too.
+setTextSource({
+  translate: (area, key, values) =>
+    i18next.t(
+      key as never,
+      { ...values, ns: area } as never,
+    ) as unknown as string,
+  language: appLanguage,
+  locale: appLocale,
+});
 
 /** The text function for one area's file, e.g. `const t = getT("myGames")`
  *  at the top of a module. It reads the current language on every call. */

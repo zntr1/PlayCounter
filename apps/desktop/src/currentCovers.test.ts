@@ -30,7 +30,7 @@ import {
 import type {
   LibraryImportEntry,
   PlayCounterLibraryEntry,
-} from "./library/types";
+} from "@playcounter/core/library/types";
 
 /** What the app keeps between starts (serverCache.ts), here in memory. */
 const disk = vi.hoisted(() => ({

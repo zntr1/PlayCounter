@@ -14,8 +14,8 @@ import {
   withAddedAt,
   type ExeCacheEntry,
 } from "./store";
-import { MAX_STORED_SESSIONS } from "./sessionPersistence";
-import { manualLaunchTargetKey } from "./gameLaunch";
+import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
+import { manualLaunchTargetKey } from "@playcounter/core/gameLaunch";
 import {
   DISCOVERED_REVIEW_REMINDER_ID,
   evaluateDiscoveredReviewReminder,

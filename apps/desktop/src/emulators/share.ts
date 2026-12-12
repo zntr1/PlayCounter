@@ -1,5 +1,5 @@
-import { isShareableToken } from "./signals";
-import type { EmulatorMapping } from "./types";
+import { isShareableToken } from "@playcounter/core/emulators/signals";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import { getT } from "../i18n";
 
 const t = getT("emulators");

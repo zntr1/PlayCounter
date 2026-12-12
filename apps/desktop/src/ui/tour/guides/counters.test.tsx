@@ -14,7 +14,7 @@ vi.mock("../../../platform", () => ({
   detectPlatformFrom: () => platform.value,
 }));
 
-import { journalCounters } from "../../../counters";
+import { journalCounters } from "@playcounter/core/counters";
 import {
   getGameJournal,
   useAppStore,

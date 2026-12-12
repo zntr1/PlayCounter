@@ -4,11 +4,8 @@ import { create } from "zustand";
 import { getT } from "../i18n";
 import { currentPlatform } from "../platform";
 import { useAppStore } from "../store";
-import {
-  refreshKeptLogins,
-  useKeptLogins,
-  type KeptLoginService,
-} from "./keptLogins";
+import { refreshKeptLogins, useKeptLogins } from "./keptLogins";
+import type { KeptLoginService } from "@playcounter/core/library/importProfiles";
 
 export const LOGIN_CHECK_INTERVAL_MS = 30 * 60_000;
 const RETRY_INTERVAL_MS = 5 * 60_000;

@@ -1,5 +1,8 @@
 import { create } from "zustand";
-import { numbersWithout, type AddPreview } from "./addPreview";
+import {
+  numbersWithout,
+  type AddPreview,
+} from "@playcounter/core/account/addPreview";
 
 /* The card of the start after a library or a file was added
    (docs/account-merge-plan.md, "Step 7"): what came, kept over the restart

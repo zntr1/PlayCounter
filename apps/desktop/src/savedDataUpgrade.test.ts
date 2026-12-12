@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { gameSecondsKey } from "./gameSeconds";
+import { gameSecondsKey } from "@playcounter/core/gameSeconds";
 import { STORAGE_KEY } from "./persistence";
 
 vi.mock("@tauri-apps/api/core", () => ({

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { ScannedExecutable } from "./types";
+import type { ScannedExecutable } from "@playcounter/core/library/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /* docs/per-folder-list-plan.md, Desktop: the file names the admin panel marks
@@ -10,8 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 async function newStart() {
   vi.resetModules();
   return {
-    ...(await import("./exeCandidates")),
-    ...(await import("./perFolderFiles")),
+    ...(await import("@playcounter/core/library/exeCandidates")),
+    ...(await import("@playcounter/core/library/perFolderFiles")),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { ShowcaseBlock } from "../../account/profile";
+import type { ShowcaseBlock } from "@playcounter/core/account/profile";
 
 /* The showcase fills every row (docs/profile-redesign-mockups.html, A): a
    row holds as many blocks as fit, the favorite game takes two places, and a

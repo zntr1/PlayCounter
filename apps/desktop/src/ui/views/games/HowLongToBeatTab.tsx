@@ -35,7 +35,7 @@ import { appLocale, formatNumericDate, getT } from "../../../i18n";
 import {
   defaultPlaythroughName,
   type GameStatus,
-} from "../../../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { personalGameIdentity, useAppStore } from "../../../store";
 import { formatAnyDuration, formatDuration } from "../../components";
 import {

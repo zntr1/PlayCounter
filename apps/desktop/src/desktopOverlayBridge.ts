@@ -16,7 +16,7 @@ import {
 import { coverOverride } from "./pickedCovers";
 import { openQuickNote } from "./quickNote";
 import { currentPlatform } from "./platform";
-import { playedSeconds } from "./sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { useAppStore, type ActiveSession } from "./store";
 import { appLocale, getT } from "./i18n";
 

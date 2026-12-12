@@ -4,7 +4,7 @@ import {
   dosboxAdapter,
   readDosboxCommandLine,
   readDosboxTitle,
-} from "./dosbox";
+} from "@playcounter/core/emulators/dosbox";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 

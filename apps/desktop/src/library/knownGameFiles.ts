@@ -1,11 +1,11 @@
 import type { GameSource, LibraryKnownExecutable } from "@playcounter/shared";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
-import { isRejectedGameFile } from "../rejectedGameFiles";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isRejectedGameFile } from "@playcounter/core/rejectedGameFiles";
 import { useAppStore, type GameMetadata } from "../store";
-import { isGenericExeName } from "./exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { reverseResolveLibraryGame } from "./gameLookup";
 import type { LibraryExecutableMatch } from "./recheck";
-import type { PlayCounterLibraryEntry } from "./types";
+import type { PlayCounterLibraryEntry } from "@playcounter/core/library/types";
 
 /** A file the server knows for a game, and who knows it: IGDB or the
  *  community. That is the card's badge, not the game's metadata source. */

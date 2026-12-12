@@ -11,9 +11,9 @@ import {
   startEmulatorGame,
 } from "../../tracker";
 import { useAppStore } from "../../store";
-import { adapterFor } from "../../emulators/registry";
-import type { EmulatorMapping } from "../../emulators/types";
-import { emulatorLaunchErrorMessage } from "../../emulatorLaunch";
+import { adapterFor } from "@playcounter/core/emulators/registry";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { emulatorLaunchErrorMessage } from "../../emulatorLaunchErrorText";
 import { currentPlatform } from "../../platform";
 import { Button, Modal } from "../primitives";
 import {

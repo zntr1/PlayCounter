@@ -1,11 +1,17 @@
 import type { GameSource, LibraryProviderId } from "@playcounter/shared";
 import type { ExeCacheEntry, GameMetadata } from "../store";
-import { normalizeWindowsDir } from "./scopedLinks";
-import { isGenericExeName, manualExecutableNeedsScope } from "./exeCandidates";
-import { customLocalGameId, scopedLocalGameId } from "./localGameIds";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
-import { readingOf } from "./accountReadings";
-import { playsOnConsole } from "./importProfiles";
+import { normalizeWindowsDir } from "@playcounter/core/library/scopedLinks";
+import {
+  isGenericExeName,
+  manualExecutableNeedsScope,
+} from "@playcounter/core/library/exeCandidates";
+import {
+  customLocalGameId,
+  scopedLocalGameId,
+} from "@playcounter/core/library/localGameIds";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { readingOf } from "@playcounter/core/library/accountReadings";
+import { playsOnConsole } from "@playcounter/core/library/importProfiles";
 import type {
   LibraryAccount,
   LibraryImportCommit,
@@ -14,7 +20,7 @@ import type {
   ScannedExecutable,
   ScannedLibraryGame,
   ScopedExeLink,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 export function buildLibraryImportCommit(input: {
   provider?: LibraryProviderId;

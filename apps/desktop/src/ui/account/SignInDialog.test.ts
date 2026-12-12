@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AccountApiError } from "../../account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { privacyPolicyUrl, signInError, termsOfUseUrl } from "./SignInDialog";
 
 // The privacy policy is one page, German first and English below it; each

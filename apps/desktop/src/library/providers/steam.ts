@@ -4,7 +4,7 @@ import type {
   LibraryScanResult,
   LocalLibraryAccount,
   ProviderStatus,
-} from "../types";
+} from "@playcounter/core/library/types";
 
 export const steamProvider: LocalLibraryProvider = {
   id: "steam",

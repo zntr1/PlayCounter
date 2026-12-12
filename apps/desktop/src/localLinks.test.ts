@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findLocalLink, listLocalLinks, writeLocalLink } from "./localLinks";
 import type { ExeCacheEntry } from "./store";
-import type { ScopedExeLink } from "./library/types";
+import type { ScopedExeLink } from "@playcounter/core/library/types";
 
 const exe: ExeCacheEntry = {
   exeName: "game.exe",

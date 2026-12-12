@@ -11,7 +11,7 @@ import { getT } from "../../i18n";
 import {
   DEFAULT_MENU_SCALE,
   normalizeInterfaceScale,
-} from "../../interfaceScale";
+} from "@playcounter/core/interfaceScale";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, IconButton } from "../primitives";

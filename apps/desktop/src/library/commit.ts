@@ -6,29 +6,35 @@ import {
   useAppStore,
   type ExeCacheEntry,
 } from "../store";
-import { scopedExeLinkKey } from "./scopedLinks";
-import { scopedLocalGameId } from "./localGameIds";
-import { libraryEntryKey, type LibraryImportCommit } from "./types";
-import { mergeProviderSeconds, mergeReading } from "./accountReadings";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
+import { scopedLocalGameId } from "@playcounter/core/library/localGameIds";
+import {
+  libraryEntryKey,
+  type LibraryImportCommit,
+} from "@playcounter/core/library/types";
+import {
+  mergeProviderSeconds,
+  mergeReading,
+} from "@playcounter/core/library/accountReadings";
 import { undismissLauncherGames } from "./libraryAutoAddState";
 import {
   evaluateMilestones,
   moveAdjustmentsOnTop,
   recordedSecondsByGame,
-} from "../milestones";
+} from "@playcounter/core/milestones";
 import {
   CONSOLE_PROVIDERS,
   providerFloorKey,
   providerFloors,
   providerFloorsByKey,
   type ProviderFloor,
-} from "./playtimeFloor";
-import { splitStoredSessions } from "../sessionPersistence";
+} from "@playcounter/core/library/playtimeFloor";
+import { splitStoredSessions } from "@playcounter/core/sessionPersistence";
 import type { Session } from "@playcounter/shared";
 import {
   isRejectedGameFile,
   type RejectedGameFile,
-} from "../rejectedGameFiles";
+} from "@playcounter/core/rejectedGameFiles";
 import { getT } from "../i18n";
 
 const t = getT("import");

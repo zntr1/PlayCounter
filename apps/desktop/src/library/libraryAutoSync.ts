@@ -1,6 +1,6 @@
 import type { LibraryProviderId } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
-import { isVisiting } from "../account/visitFlag";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { currentPlatform } from "../platform";
 import { useAppStore } from "../store";
 import { commitLibraryImports } from "./commit";
@@ -15,7 +15,7 @@ import {
   type LibraryImportCommit,
   type LibraryScanResult,
   type LocalLibraryAccount,
-} from "./types";
+} from "@playcounter/core/library/types";
 import { getT } from "../i18n";
 
 const t = getT("import");

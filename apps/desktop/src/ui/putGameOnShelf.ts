@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
 import { getT } from "../i18n";
-import { journalHiddenIn, shelfHides } from "../personalLibrary";
+import { journalHiddenIn, shelfHides } from "@playcounter/core/personalLibrary";
 import type { PersonalLibraryState } from "../personalLibraryStore";
 import { getGameJournal, type GameIdentityRef } from "../store";
 

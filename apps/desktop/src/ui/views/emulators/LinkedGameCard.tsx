@@ -13,8 +13,8 @@ import { useState, type ButtonHTMLAttributes } from "react";
 import type {
   EmulatorMapping,
   EmulatorMappingShare,
-} from "../../../emulators/types";
-import { emulatorMappingProvenance } from "../../../emulators/provenance";
+} from "@playcounter/core/emulators/types";
+import { emulatorMappingProvenance } from "@playcounter/core/emulators/provenance";
 import { mappingGameRef, useCoverUrl } from "../../../pickedCovers";
 import {
   emulatorShareControl,

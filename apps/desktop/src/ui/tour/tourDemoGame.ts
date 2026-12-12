@@ -1,4 +1,4 @@
-import type { EmulatorMapping } from "../../emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import type { ActiveSession, GameMetadata } from "../../store";
 import type { ArtAssetsResponse, Game, Session } from "@playcounter/shared";
 import type { GameSummary } from "../views/MyGamesView";

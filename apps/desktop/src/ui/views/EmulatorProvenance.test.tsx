@@ -3,7 +3,7 @@ import type { Session } from "@playcounter/shared";
 import { act, Profiler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { EmulatorMapping } from "../../emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import { useAppStore, type ActiveSession } from "../../store";
 import {
   emulatorShareRuntimeContext,
@@ -11,7 +11,7 @@ import {
 } from "../../tracker";
 import { MyGamesView } from "./MyGamesView";
 import { EmulatorView } from "./EmulatorsView";
-import { EMULATORS } from "../../emulators/registry";
+import { EMULATORS } from "@playcounter/core/emulators/registry";
 import { ActiveGameHero } from "./ActiveGameHero";
 import { HistorySessionRow } from "./history/HistorySessionRow";
 import { EmulatorLinkedGameDialog } from "./emulators/EmulatorLinkedGameDialog";

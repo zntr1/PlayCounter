@@ -2,7 +2,7 @@
 import type { Game } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMULATORS } from "../emulators/registry";
+import { EMULATORS } from "@playcounter/core/emulators/registry";
 import { useAppStore } from "../store";
 import {
   adoptFolderGame,
@@ -10,7 +10,7 @@ import {
   lookupFolderExecutables,
   noteFolderExecutable,
 } from "../tracker";
-import type { ScannedExecutable } from "./types";
+import type { ScannedExecutable } from "@playcounter/core/library/types";
 import {
   resetWatchFolderScan,
   scanWatchFolders,

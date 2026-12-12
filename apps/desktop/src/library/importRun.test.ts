@@ -3,7 +3,7 @@ import { useAppStore } from "../store";
 import { rateLimitedFetch } from "../rateLimitedFetch";
 import { submitLocalLinkToCommunity } from "../tracker";
 import { runLibraryImport } from "./importRun";
-import type { LibraryImportCommit } from "./types";
+import type { LibraryImportCommit } from "@playcounter/core/library/types";
 
 vi.mock("../tracker", () => ({ submitLocalLinkToCommunity: vi.fn() }));
 const submit = vi.mocked(submitLocalLinkToCommunity);

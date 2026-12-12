@@ -8,7 +8,7 @@ import {
   isFinishedGameStatus,
   playthroughSeconds,
   type GameJournal,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 
 /* HowLongToBeat ──────────────────────────────────────────────────────────────
    HowLongToBeat has no public API, so PlayCounter never talks to it. The

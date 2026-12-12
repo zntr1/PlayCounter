@@ -1,12 +1,15 @@
-import { gameSecondsKey, gameSecondsRefFromKey } from "../gameSeconds";
+import {
+  gameSecondsKey,
+  gameSecondsRefFromKey,
+} from "@playcounter/core/gameSeconds";
 import { persistAppState } from "../persistence";
-import { MIN_SESSION_DURATION_SECONDS } from "../sessionPersistence";
-import { playedMs } from "../sessionTime";
+import { MIN_SESSION_DURATION_SECONDS } from "@playcounter/core/sessionPersistence";
+import { playedMs } from "@playcounter/core/sessionTime";
 import {
   adjustmentSecondsFor,
   effectiveTotalSeconds,
-} from "../playtimeAdjustments";
-import { recordedSecondsByGame } from "../milestones";
+} from "@playcounter/core/playtimeAdjustments";
+import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
   createGameIdentityResolver,
   gameMetadataKey,
@@ -15,8 +18,11 @@ import {
   type AppState,
   type GameIdentityRef,
 } from "../store";
-import { libraryEntryKey, type LibraryImportEntry } from "./types";
-import { providerFloors } from "./playtimeFloor";
+import {
+  libraryEntryKey,
+  type LibraryImportEntry,
+} from "@playcounter/core/library/types";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
 import { dismissLauncherGames } from "./libraryAutoAddState";
 import { linkServerKnownFiles } from "../tracker";
 import { getT } from "../i18n";

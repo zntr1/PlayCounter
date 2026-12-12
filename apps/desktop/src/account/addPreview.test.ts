@@ -7,12 +7,19 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
-import { ownGamesFromState } from "../library/ownGames";
+import { ownGamesFromState } from "@playcounter/core/library/ownGames";
 import { STORAGE_KEY } from "../persistence";
 import { useAppStore } from "../store";
 import { hydrate } from "../tracker";
-import { addLibrary, type AddOptions } from "./addLibrary";
-import { addPreview, leaveOutGames, numbersWithout } from "./addPreview";
+import {
+  addLibrary,
+  type AddOptions,
+} from "@playcounter/core/account/addLibrary";
+import {
+  addPreview,
+  leaveOutGames,
+  numbersWithout,
+} from "@playcounter/core/account/addPreview";
 
 // What the window shows before a library is added (docs/account-merge-plan.md,
 // "What the player sees", as Phil cut it down on 2026-12-01): the account's

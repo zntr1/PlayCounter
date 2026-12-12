@@ -4,7 +4,7 @@ import {
   DEATHS_COUNTER_ID,
   counterName,
   orderedCounters,
-} from "../../counters";
+} from "@playcounter/core/counters";
 import { getT } from "../../i18n";
 import { useGameJournal } from "../useGameJournal";
 

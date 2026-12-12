@@ -1,5 +1,5 @@
 import type { EmulatorContentRef } from "@playcounter/shared";
-import { contentKey } from "./signals";
+import { contentKey } from "@playcounter/core/emulators/signals";
 import type {
   EmulatorContentObservation,
   EmulatorContentSignal,
@@ -7,7 +7,7 @@ import type {
   EmulatorObservation,
   EmulatorReading,
   EmulatorRuntimeState,
-} from "./types";
+} from "@playcounter/core/emulators/types";
 import { getT } from "../i18n";
 
 const t = getT("emulators");

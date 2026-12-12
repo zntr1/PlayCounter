@@ -1,4 +1,7 @@
 import type { Theme } from "@playcounter/shared";
+import { normalizeAccentColor } from "@playcounter/core/defaultSettings";
+
+export { normalizeAccentColor };
 
 export type RgbColor = { r: number; g: number; b: number };
 
@@ -33,13 +36,6 @@ const ACCENT_PROPERTIES = [
   "--color-accent-fg",
   "--color-accent-ink",
 ] as const;
-
-export function normalizeAccentColor(value: unknown) {
-  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
-    return null;
-  }
-  return value.toLowerCase();
-}
 
 export function deriveAccentPalette(
   color: string,

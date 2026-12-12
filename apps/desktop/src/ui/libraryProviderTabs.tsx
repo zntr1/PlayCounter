@@ -6,7 +6,7 @@ import playStationIconUrl from "../../../../assets/playstation/playstation.svg";
 import nintendoIconUrl from "../../../../assets/nintendo/nintendo.svg";
 import steamIconUrl from "../../../../assets/steam/Steam_icon_logo.svg";
 import xboxIconUrl from "../../../../assets/xbox/xbox-logo.svg";
-import type { BuiltinImportProviderId } from "../library/importProviders";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { getT } from "../i18n";
 import { currentPlatform } from "../platform";
 

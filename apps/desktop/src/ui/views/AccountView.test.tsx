@@ -58,10 +58,8 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
 
 import { forgetCodeSent } from "../../account/pendingCode";
 import { resetWishesForTests } from "../../account/wishes";
-import {
-  buildPlayerCard,
-  publishPlayerCard,
-} from "../../account/playerCard";
+import { buildPlayerCard } from "@playcounter/core/account/playerCard";
+import { publishPlayerCard } from "../../account/playerCardStore";
 import {
   setAccountSession,
   setEndedSignIn,

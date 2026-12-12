@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { GameSummary } from "../library/ownGames";
-import type { GameJournal, PersonalShelf } from "../personalLibrary";
+import type { GameSummary } from "@playcounter/core/library/ownGames";
+import type {
+  GameJournal,
+  PersonalShelf,
+} from "@playcounter/core/personalLibrary";
 import type { GameIdentityRef } from "../store";
 import { consoleShelves } from "./consoleShelves";
 

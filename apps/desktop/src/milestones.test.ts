@@ -5,7 +5,7 @@ import {
   evaluateMilestones,
   migrateAwardedMilestones,
   parseMilestoneId,
-} from "./milestones";
+} from "@playcounter/core/milestones";
 
 function session(
   hours: number,

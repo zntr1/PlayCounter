@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { useStore } from "zustand";
-import type { GameJournal } from "../personalLibrary";
+import type { GameJournal } from "@playcounter/core/personalLibrary";
 import type { PersonalLibraryState } from "../personalLibraryStore";
-import { sameData } from "../sameData";
+import { sameData } from "@playcounter/core/sameData";
 import { getGameJournal, type GameIdentityRef } from "../store";
 import {
   libraryExeCacheSelector,

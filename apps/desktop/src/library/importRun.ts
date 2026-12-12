@@ -6,7 +6,10 @@ import { useAppStore } from "../store";
 import { rateLimitDelay } from "../rateLimitedFetch";
 import type { LocalLinkRef } from "../localLinks";
 import { commitLibraryImports } from "./commit";
-import { libraryEntryKey, type LibraryImportCommit } from "./types";
+import {
+  libraryEntryKey,
+  type LibraryImportCommit,
+} from "@playcounter/core/library/types";
 
 export async function runLibraryImport(
   commits: readonly LibraryImportCommit[],

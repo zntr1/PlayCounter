@@ -17,7 +17,7 @@ import {
   resolveHistorySelection,
   type DailyTotal,
   type HistorySelection,
-} from "../../../historyStats";
+} from "@playcounter/core/historyStats";
 import { formatDuration } from "../../components";
 import {
   formatAccessibleDate,

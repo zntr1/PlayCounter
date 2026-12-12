@@ -4,7 +4,6 @@ import {
   isWindowsExecutablePath,
   isVolatileLaunchPath,
   launchErrorKind,
-  launchErrorMessage,
   launchFileBaseName,
   launchTargetsForGame,
   matchesTrackedExeName,
@@ -13,7 +12,8 @@ import {
   shouldForgetLaunchTarget,
   shouldForgetOnLaunchError,
   type LaunchTargetLike,
-} from "./gameLaunch";
+} from "@playcounter/core/gameLaunch";
+import { launchErrorMessage } from "./launchErrorText";
 
 const target: LaunchTargetLike = {
   exeName: "Mixtape.exe",

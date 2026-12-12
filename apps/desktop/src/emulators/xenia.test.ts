@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   discoverXeniaLaunchTarget,
   readXeniaTitle,
   xeniaAdapter,
-} from "./xenia";
+} from "@playcounter/core/emulators/xenia";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const BUILD = "Xenia-canary (canary_experimental@534aeb6 on 2026-10-22)";

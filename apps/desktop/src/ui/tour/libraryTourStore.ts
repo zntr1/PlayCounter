@@ -1,5 +1,5 @@
 import { createStore } from "zustand";
-import { emptyJournal, journalKey } from "../../personalLibrary";
+import { emptyJournal, journalKey } from "@playcounter/core/personalLibrary";
 import {
   createPersonalLibraryActions,
   type PersonalLibraryState,

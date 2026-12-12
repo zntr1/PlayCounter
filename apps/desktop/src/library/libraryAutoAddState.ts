@@ -1,5 +1,5 @@
 import type { LibraryProviderId } from "@playcounter/shared";
-import { libraryEntryKey } from "./types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 
 /**
  * Machine-local memory for adding newly installed games automatically: which

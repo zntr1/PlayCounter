@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { LibraryImportEntry } from "../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import type { ExeCacheEntry } from "../store";
 import { collectLevelUpOffers } from "./levelUpOffers";
 

@@ -9,9 +9,9 @@ vi.mock("./account/runtime", async (original) => ({
   fetchAccountFeedbackReplies: accountReplies,
 }));
 
-import { AccountApiError } from "./account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { setAccountSession } from "./account/session";
-import { VISIT_STORAGE_KEY } from "./account/visitFlag";
+import { VISIT_STORAGE_KEY } from "@playcounter/core/account/visitFlag";
 import { createBackupContents, createTransferData } from "./backup";
 import {
   FEEDBACK_REPLY_POLL_MS,

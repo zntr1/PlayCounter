@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeRecord } from "./merge";
+import { mergeRecord } from "@playcounter/core/account/merge";
 
 // docs/accounts-plan.md, "Two PCs change the same record": the second PC
 // "keeps its own changed fields, takes the rest from the server". The

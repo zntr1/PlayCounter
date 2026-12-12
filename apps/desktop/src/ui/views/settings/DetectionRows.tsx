@@ -10,9 +10,9 @@ import {
   setEmulatorIgnored,
 } from "../../../tracker";
 import { emulatorAssetUrls } from "../../../emulators/assets";
-import { adapterFor } from "../../../emulators/registry";
-import { resolveEmulatorBinary } from "../../../emulatorLaunch";
-import { launchFileBaseName } from "../../../gameLaunch";
+import { adapterFor } from "@playcounter/core/emulators/registry";
+import { resolveEmulatorBinary } from "@playcounter/core/emulatorLaunch";
+import { launchFileBaseName } from "@playcounter/core/gameLaunch";
 import { cn } from "../../cn";
 import { Button, Switch } from "../../primitives";
 import { SettingsRow, type SettingsRowProps } from "./SettingsKit";

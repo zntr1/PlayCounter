@@ -5,7 +5,7 @@ import {
   type ProfileBadgeId,
 } from "@playcounter/shared";
 import { create } from "zustand";
-import type { SyncStatus } from "./sync";
+import type { SyncStatus } from "@playcounter/core/account/sync";
 
 /* Who this PC is signed in as, for the UI. The token is not here: it lives
    in the Windows-protected store (account_token.rs). */

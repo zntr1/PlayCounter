@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { DiscoverGame, DiscoverGamesResponse } from "@playcounter/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ownGamesFromState } from "../library/ownGames";
+import { ownGamesFromState } from "@playcounter/core/library/ownGames";
 import { STORAGE_KEY } from "../persistence";
 import { useAppStore } from "../store";
 import { hydrate } from "../tracker";

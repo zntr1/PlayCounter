@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { appLocale, getT } from "../i18n";
-import { launcherPlaytimes } from "../library/playtimeFloor";
-import { journalNote } from "../personalLibrary";
+import { launcherPlaytimes } from "@playcounter/core/library/playtimeFloor";
+import { journalNote } from "@playcounter/core/personalLibrary";
 import { useGameDetails } from "../gameDetails";
 import { useCoverLookup, usePickedBanner } from "../pickedCovers";
 import { useAppStore } from "../store";

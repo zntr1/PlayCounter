@@ -1,5 +1,5 @@
-import type { LeftOut } from "./changes";
-import { parseToolTimeKey } from "./records";
+import type { LeftOut } from "@playcounter/core/account/changes";
+import { parseToolTimeKey } from "@playcounter/core/account/records";
 
 /* What a record the account cannot store (changes.ts, sendable) is called
    for the player: Settings says which entry stays on this PC, in words the
