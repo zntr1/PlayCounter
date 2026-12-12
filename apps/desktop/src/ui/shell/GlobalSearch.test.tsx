@@ -43,6 +43,8 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   duckstation: "title bar",
   ryujinx: "title bar",
   eden: "title bar",
+  yuzu: "title bar",
+  suyu: "title bar",
   azahar: "title bar",
   melonds: "title bar",
   xenia: "title bar",

@@ -2148,6 +2148,20 @@ describe("game launching", () => {
         "eden:rom:celeste",
       ],
       [
+        "yuzu",
+        "yuzu.exe",
+        "nsp",
+        "yuzu 1734 | Celeste (64-bit) | 1.0.0 | AMD",
+        "yuzu:rom:celeste",
+      ],
+      [
+        "suyu",
+        "suyu.exe",
+        "nsp",
+        "suyu | v0.0.3-master | Celeste (64-bit) | AMD",
+        "suyu:rom:celeste",
+      ],
+      [
         "azahar",
         "azahar.exe",
         "3ds",

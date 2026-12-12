@@ -272,6 +272,8 @@ const BRANDS = new Set([
   "DuckStation",
   "Ryujinx",
   "Eden",
+  "yuzu",
+  "suyu",
   "Azahar",
   "melonDS",
   "Xenia",

@@ -211,6 +211,21 @@ fn is_eden_idle(process: &ProcessSnapshot) -> bool {
         })
 }
 
+/// yuzu and suyu: "<brand> <build>" (the release CI's title format) or
+/// "<brand> | <branch>-<desc>"; a running game adds " | <name> | … | <GPU>".
+fn is_yuzu_family_idle(process: &ProcessSnapshot, brand: &str) -> bool {
+    !started_with_content(process, SWITCH_EXTENSIONS)
+        && trimmed_title(process).is_some_and(|title| {
+            let segments = title.split(" | ").collect::<Vec<_>>();
+            let first = segments[0].to_ascii_lowercase();
+            if first == brand {
+                segments.len() == 2
+            } else {
+                segments.len() == 1 && first.starts_with(&format!("{brand} "))
+            }
+        })
+}
+
 /// "Azahar <version>"; a running game adds " | <name>".
 fn is_azahar_idle(process: &ProcessSnapshot) -> bool {
     !started_with_content(process, AZAHAR_EXTENSIONS)
@@ -327,6 +342,20 @@ static EMULATOR_LAUNCH_ADAPTERS: &[EmulatorLaunchAdapter] = &[
         extensions: SWITCH_EXTENSIONS,
         arguments: |path| vec![OsString::from("-g"), path.as_os_str().to_os_string()],
         is_idle: is_eden_idle,
+    },
+    EmulatorLaunchAdapter {
+        id: "yuzu",
+        label: "yuzu",
+        extensions: SWITCH_EXTENSIONS,
+        arguments: |path| vec![OsString::from("-g"), path.as_os_str().to_os_string()],
+        is_idle: |process| is_yuzu_family_idle(process, "yuzu"),
+    },
+    EmulatorLaunchAdapter {
+        id: "suyu",
+        label: "suyu",
+        extensions: SWITCH_EXTENSIONS,
+        arguments: |path| vec![OsString::from("-g"), path.as_os_str().to_os_string()],
+        is_idle: |process| is_yuzu_family_idle(process, "suyu"),
     },
     EmulatorLaunchAdapter {
         id: "azahar",
@@ -990,6 +1019,8 @@ mod tests {
             ("duckstation", r"D:\PS1\Final Fantasy VII.cue", vec!["--"]),
             ("ryujinx", r"D:\Switch\Odyssey.nsp", vec![]),
             ("eden", r"D:\Switch\Odyssey.xci", vec!["-g"]),
+            ("yuzu", r"D:\Switch\Odyssey.xci", vec!["-g"]),
+            ("suyu", r"D:\Switch\Odyssey.nsp", vec!["-g"]),
             ("azahar", r"D:\3DS\Pokemon X.3ds", vec![]),
             ("azahar", r"D:\3DS\Pokemon X.zcci", vec![]),
             ("melonds", r"D:\DS\Mario Kart DS.nds", vec![]),
@@ -1012,6 +1043,8 @@ mod tests {
             ("duckstation", r"D:\PS1\card.mcd"),
             ("ryujinx", r"D:\Switch\prod.keys"),
             ("eden", r"D:\Switch\title.keys"),
+            ("yuzu", r"D:\Switch\prod.keys"),
+            ("suyu", r"D:\Switch\title.keys"),
             ("azahar", r"D:\3DS\Pokemon X.cia"),
             ("melonds", r"D:\DS\Mario Kart DS.sav"),
             ("xenia", r"D:\X360\Halo 3.zip"),
@@ -1052,6 +1085,21 @@ mod tests {
                 "Eden | v0.0.4 | msvc-19.44 | Celeste (64-bit) | NVIDIA",
             ),
             ("azahar", "Azahar 2126.2", "Azahar 2126.2 | Pokémon X"),
+            (
+                "yuzu",
+                "yuzu 1734",
+                "yuzu 1734 | Celeste (64-bit) | 1.0.0 | AMD",
+            ),
+            (
+                "yuzu",
+                "yuzu | master-1f2c3d4e5",
+                "yuzu | master-1f2c3d4e5 | Celeste (64-bit) | AMD",
+            ),
+            (
+                "suyu",
+                "suyu | v0.0.3-master",
+                "suyu | v0.0.3-master | Mario Kart 8 Deluxe (64-bit) | 3.0.1 | NVIDIA",
+            ),
             (
                 "xenia",
                 "Xenia-canary (canary_experimental@534aeb6 on 2026-10-22)",

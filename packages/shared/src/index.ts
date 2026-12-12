@@ -812,6 +812,8 @@ export type EmulatorId =
   | "duckstation"
   | "ryujinx"
   | "eden"
+  | "yuzu"
+  | "suyu"
   | "azahar"
   | "melonds"
   | "xenia"

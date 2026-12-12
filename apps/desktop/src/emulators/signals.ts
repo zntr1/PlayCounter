@@ -22,6 +22,8 @@ export const GENERIC_IDENTITY_DENYLIST = new Set([
   "duckstation",
   "ryujinx",
   "eden",
+  "yuzu",
+  "suyu",
   "azahar",
   "melonds",
   "xenia",

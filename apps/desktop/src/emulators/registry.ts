@@ -14,6 +14,7 @@ import { rpcs3Adapter } from "./rpcs3";
 import { ryujinxAdapter } from "./ryujinx";
 import type { EmulatorAdapter } from "./types";
 import { xeniaAdapter } from "./xenia";
+import { suyuAdapter, yuzuAdapter } from "./yuzu";
 import { appLocale } from "../i18n";
 
 // Every EmulatorId must have an adapter. The order is the sidebar, filter and
@@ -29,6 +30,8 @@ const adapters = {
   duckstation: duckstationAdapter,
   ryujinx: ryujinxAdapter,
   eden: edenAdapter,
+  yuzu: yuzuAdapter,
+  suyu: suyuAdapter,
   azahar: azaharAdapter,
   melonds: melondsAdapter,
   xenia: xeniaAdapter,
