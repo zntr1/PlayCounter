@@ -3,6 +3,7 @@ import { site } from "./site.mjs";
 export const gameGuides = [
   {
     slug: "check-playtime-world-of-warcraft",
+    updated: "2026-12-12",
     category: "Game guides",
     title: "How to see your total WoW playtime across characters",
     description:
@@ -30,7 +31,7 @@ export const gameGuides = [
         id: "playcounter",
         title: "Keep the total in PlayCounter",
         intro:
-          '<p>World of Warcraft needs to be in My Games first: play it once with PlayCounter running, no import needed. <a href="/check-playtime-battle-net/">Importing it from Battle.net</a> works too. Then set the total:</p>',
+          '<p>World of Warcraft needs to be in My Games first: play it once with PlayCounter running, no import needed. The first time, PlayCounter asks which WoW it is, because several versions share a file name: pick yours in <strong>Now Playing</strong>. <a href="/check-playtime-battle-net/">Importing it from Battle.net</a> works too. Then set the total:</p>',
         steps: [
           {
             title:
@@ -58,7 +59,7 @@ export const gameGuides = [
       {
         id: "versions",
         title: "Retail, Classic and several accounts",
-        html: '<p>Retail World of Warcraft and each Classic version are separate games in PlayCounter. Add up only the characters of the version you are setting. Characters from several WoW accounts on this PC count toward the same game, so include them in the sum.</p><p>Getting ready for World of Warcraft: Forever? <a href="/track-playtime-wow-forever/">Set up tracking before launch day</a>.</p>',
+        html: '<p>Retail World of Warcraft, World of Warcraft: Forever and each Classic version are separate games in PlayCounter. Add up only the characters of the version you are setting. Characters from several WoW accounts on this PC count toward the same game, so include them in the sum.</p><p>Playing World of Warcraft: Forever? <a href="/track-playtime-wow-forever/">How to track it, apart from Retail and Classic</a>.</p>',
       },
     ],
     sources: [
@@ -71,31 +72,32 @@ export const gameGuides = [
   },
   {
     slug: "track-playtime-wow-forever",
+    updated: "2026-12-12",
     category: "Game guides",
-    title: "How to track your WoW Forever playtime from day one",
+    title: "How to track your WoW Forever playtime",
     description:
-      "Set up PlayCounter before WoW Forever launches on November 4, 2026, so your sessions are recorded from day one. Free, automatic, no add-on needed.",
+      "Track World of Warcraft: Forever automatically with PlayCounter: every session, one total across all your characters, apart from Retail and Classic. Free, no add-on needed.",
     answer:
-      "Install PlayCounter now and leave Launch on startup on, so it waits in the tray. When World of Warcraft: Forever launches on November 4, 2026, start it from Battle.net as usual: PlayCounter records each session automatically. On your first launch, check Now Playing once to confirm the title. No PlayCounter account, import or add-on needed.",
-    thumb: "battlenet-now",
+      "Keep PlayCounter running and start World of Warcraft: Forever from Battle.net as usual. The first time, PlayCounter asks which WoW it is: pick World of Warcraft: Forever in Now Playing. From then on, every session is recorded automatically. No PlayCounter account, import or add-on needed.",
+    thumb: "wow-pick",
     glance: [
-      ["Set up before launch", "#setup"],
-      ["Check your first session", "#first-launch"],
+      ["Set up tracking", "#setup"],
+      ["Pick Forever once", "#first-session"],
       ["Add earlier /played time", "#played"],
     ],
     sections: [
       {
         id: "why",
-        title: "Why set it up before launch day",
-        html: "<p>Blizzard’s global launch date for World of Warcraft: Forever is <strong>November 4, 2026</strong>, at 3:00 p.m. PST. The beta runs from September 17 to October 21, 2026. Access is included with a World of Warcraft subscription or game time.</p><p>In the game, <code>/played</code> shows the time of one character. There is no history of your sessions, no playtime per day and no total across all your characters. Those only exist if something records them while you play, so set PlayCounter up before your first Forever session.</p>",
+        title: "What WoW Forever shows you, and what it doesn’t",
+        html: "<p>World of Warcraft: Forever has been out since <strong>November 4, 2026</strong>. It is included with a World of Warcraft subscription or game time.</p><p>In the game, <code>/played</code> shows the time of one character. There is no history of your sessions, no playtime per day and no total across all your characters. Those only exist if something records them while you play. PlayCounter does that from your next session on.</p>",
       },
       {
         id: "setup",
-        title: "Set up PlayCounter before launch day",
+        title: "Set up tracking",
         steps: [
           {
             title: "Install PlayCounter",
-            html: "<p>Download the free Windows installer from this page and run it. There is no PlayCounter account to create.</p>",
+            html: "<p>Download the free Windows installer from this page and run it. You don’t need a PlayCounter account.</p>",
           },
           {
             title: "Keep Launch on startup on",
@@ -108,10 +110,22 @@ export const gameGuides = [
         ],
       },
       {
-        id: "first-launch",
-        title: "Check your first Forever session once",
-        html: '<p>PlayCounter already recognizes the Forever beta as World of Warcraft: Forever. The launch version may start from a different game file, so check once in your first session after launch:</p><ol><li>While Forever is running, open <strong>Now Playing</strong> in PlayCounter.</li><li>If it shows World of Warcraft: Forever with a running timer, you are done. Later sessions are recorded the same way.</li><li>If Now Playing shows nothing, open <strong>Discovered</strong>, choose <strong>Add &amp; Share</strong> on the running WoW file and pick World of Warcraft: Forever. Your match then helps other players too. <a href="/game-not-detected/">How to add a game</a>.</li><li>If it shows a different game, select the flag for <strong>Report wrong match</strong>, choose <strong>It’s a different game</strong> and pick the right one.</li></ol><p>PlayCounter only records games it knows, so this one check makes sure your first hours count.</p>',
-        screenshot: "battlenet-now",
+        id: "first-session",
+        title: "Pick Forever in your first session",
+        intro:
+          "<p>Retail and Forever both run as <code>Wow.exe</code>, so the file name alone doesn’t say which one you started. PlayCounter asks once for each folder.</p>",
+        steps: [
+          {
+            title: "Open Now Playing and pick World of Warcraft: Forever",
+            html: "<p>While Forever is running, open <strong>Now Playing</strong> in PlayCounter. It asks which game <code>Wow.exe</code> is. The time since PlayCounter noticed the game counts too.</p>",
+            image: "wow-pick",
+          },
+          {
+            title: "Done: later sessions are recorded on their own",
+            html: "<p>PlayCounter remembers the folder. If you also play Retail, you pick that once as well, and both keep their own total.</p>",
+          },
+        ],
+        html: "<p>If Now Playing shows the wrong WoW, select <strong>Something wrong?</strong>, choose <strong>It’s a different game</strong> and pick the right one.</p>",
       },
       {
         id: "played",
@@ -126,7 +140,7 @@ export const gameGuides = [
     ],
     sources: [
       {
-        label: "Blizzard: World of Warcraft: Forever launch and beta dates",
+        label: "Blizzard: World of Warcraft: Forever launch date and access",
         url: "https://news.blizzard.com/en-us/article/24301508/pre-purchase-world-of-warcraft-forever-upgrades-and-begin-your-next-journey-in-azeroth",
       },
       {
