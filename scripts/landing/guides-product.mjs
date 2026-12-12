@@ -49,6 +49,7 @@ export const productGuides = [
   },
   {
     slug: "adjust-total-playtime",
+    updated: "2026-12-12",
     category: "Using PlayCounter",
     title: "Add hours you played before PlayCounter",
     description:
@@ -65,12 +66,12 @@ export const productGuides = [
       {
         id: "when",
         title: "When you need this",
-        html: "<p>Steam, Xbox, Epic and GOG imports bring in playtime automatically. Most other launchers don’t share it, so PlayCounter starts from the sessions it records itself. Set the total yourself when:</p><ul><li>You played a game from Battle.net, EA, Ubisoft, Riot or itch.io before installing PlayCounter.</li><li>You know a total from somewhere else, like a game’s statistics screen or WoW’s <code>/played</code>.</li><li>A total is wrong and you want to correct it.</li></ul>",
+        html: "<p>Steam, Xbox, Epic, GOG, PlayStation and Nintendo imports bring in playtime automatically. Most other launchers don’t share it, so PlayCounter starts from the sessions it records itself. Set the total yourself when:</p><ul><li>You played a game from Battle.net, EA, Ubisoft, Riot or itch.io before installing PlayCounter.</li><li>You know a total from somewhere else, like a game’s statistics screen or WoW’s <code>/played</code>.</li><li>A total is wrong and you want to correct it.</li></ul>",
       },
       {
         id: "find",
         title: "Find the total you want to enter",
-        html: '<div class="table-wrap"><table><thead><tr><th>Where you played</th><th>Where the number is</th></tr></thead><tbody><tr><td><a href="/check-playtime-battle-net/">Battle.net</a></td><td>No launcher total. Use the game’s own statistics, such as <a href="/check-playtime-world-of-warcraft/">/played in WoW</a>.</td></tr><tr><td><a href="/check-playtime-ea-app/">EA app</a></td><td>Menu, then Settings, then My Playtime.</td></tr><tr><td><a href="/check-playtime-ubisoft-connect/">Ubisoft Connect</a></td><td>The game’s statistics, where available.</td></tr><tr><td><a href="/check-playtime-minecraft/">Minecraft Java</a></td><td>Esc, then Statistics, then Time Played, per world.</td></tr><tr><td>Steam, Xbox, Epic Games and GOG</td><td>Nothing to do: <a href="/check-playtime-on-steam/">the imports</a> bring the hours in. For <a href="/check-playtime-epic-games/#import">Epic</a> and <a href="/check-playtime-gog-galaxy/#import">GOG</a>, sign in during the import.</td></tr></tbody></table></div>',
+        html: '<div class="table-wrap"><table><thead><tr><th>Where you played</th><th>Where the number is</th></tr></thead><tbody><tr><td><a href="/check-playtime-battle-net/">Battle.net</a></td><td>No launcher total. Use the game’s own statistics, such as <a href="/check-playtime-world-of-warcraft/">/played in WoW</a>.</td></tr><tr><td><a href="/check-playtime-ea-app/">EA app</a></td><td>Menu, then Settings, then My Playtime.</td></tr><tr><td><a href="/check-playtime-ubisoft-connect/">Ubisoft Connect</a></td><td>The game’s statistics, where available.</td></tr><tr><td><a href="/check-playtime-minecraft/">Minecraft Java</a></td><td>Esc, then Statistics, then Time Played, per world.</td></tr><tr><td>Steam, Xbox, Epic Games and GOG</td><td>Nothing to do: <a href="/check-playtime-on-steam/">the imports</a> bring the hours in. For <a href="/check-playtime-epic-games/#import">Epic</a> and <a href="/check-playtime-gog-galaxy/#import">GOG</a>, sign in during the import.</td></tr><tr><td>PlayStation and Nintendo Switch</td><td>Nothing to do: the <a href="/check-playtime-ps5/#import">PlayStation</a> and <a href="/check-playtime-nintendo-switch/#import">Nintendo</a> imports bring the hours in.</td></tr></tbody></table></div>',
       },
       {
         id: "adjust",
@@ -135,6 +136,7 @@ export const productGuides = [
   },
   {
     slug: "game-not-detected",
+    updated: "2026-12-12",
     category: "Using PlayCounter",
     title: "Game not detected? Add it in Discovered",
     description:
@@ -189,7 +191,7 @@ export const productGuides = [
       {
         id: "tips",
         title: "If the game still doesn’t show up",
-        html: "<ul><li>Pick the game’s own file, not a launcher or updater that stays open.</li><li>Generic names like <code>game.exe</code> can belong to many games. PlayCounter may ask you to choose; that choice stays on your PC.</li><li>Just started the game? Select <strong>Scan</strong> at the top of Discovered.</li><li>Browser and cloud-streamed games run inside another app and can’t be told apart automatically. Log those sessions yourself.</li><li>Not a game at all? Choose <strong>Ignore</strong> and it won’t be asked about again.</li></ul>",
+        html: "<ul><li>Pick the game’s own file, not a launcher or updater that stays open.</li><li>Generic names like <code>game.exe</code> can belong to many games. PlayCounter asks once for each folder which game it is; in Discovered, the button then says <strong>Search &amp; Add</strong>. If yours isn’t offered and you search for it, the match can also go to review, so other players can pick it too. A custom game stays on your PC.</li><li>Just started the game? Select <strong>Scan</strong> at the top of Discovered.</li><li>Browser and cloud-streamed games run inside another app and can’t be told apart automatically. Log those sessions yourself.</li><li>Not a game at all? Choose <strong>Ignore</strong> and it won’t be asked about again.</li></ul>",
       },
     ],
     sources: [
@@ -202,6 +204,7 @@ export const productGuides = [
   },
   {
     slug: "track-playtime-outside-steam",
+    updated: "2026-12-12",
     category: "Using PlayCounter",
     title: "Track PC game playtime outside Steam",
     description:
@@ -218,12 +221,12 @@ export const productGuides = [
       {
         id: "unknown",
         title: "If the game is not recognized",
-        html: '<p>Open <strong>Discovered</strong> while the game is running. Review the process and choose the correct game, or add a local entry. Select the game process itself rather than a launcher that remains open between sessions. <a href="/game-not-detected/">Step-by-step guide</a>.</p><p>Some games share an executable name with other software. PlayCounter may ask you to pick a match. That choice is saved locally; it does not become an automatic match for everyone else.</p>',
+        html: '<p>Open <strong>Discovered</strong> while the game is running. Review the process and choose the correct game, or add a local entry. Select the game process itself rather than a launcher that remains open between sessions. <a href="/game-not-detected/">Step-by-step guide</a>.</p><p>Some games share an executable name with other games or software. PlayCounter may ask you to pick a match. Your choice is saved on your PC. If you search for a game that wasn’t offered, the match can also go to review, so other players can pick it too; it does not become an automatic match for everyone else.</p>',
       },
       {
         id: "previous-time",
         title: "Include previous playtime",
-        html: '<p>Steam, Xbox, Epic Games and GOG have dedicated importers for available earlier hours, and Battle.net games can be imported without hours. For other sources, PlayCounter records sessions from when you start using it. <a href="/adjust-total-playtime/">Add older time yourself</a> with a missed session or a total adjustment.</p><p>A local session measures how long the game process runs. Menus and idle time can be included; it is not a count of active inputs or completed matches.</p>',
+        html: '<p>Steam, Xbox, Epic Games, GOG, PlayStation and Nintendo have dedicated importers for available earlier hours, and Battle.net games can be imported without hours. For other sources, PlayCounter records sessions from when you start using it. <a href="/adjust-total-playtime/">Add older time yourself</a> with a missed session or a total adjustment.</p><p>A local session measures how long the game process runs. Menus and idle time can be included; it is not a count of active inputs or completed matches.</p>',
       },
     ],
     sources: [
@@ -281,6 +284,7 @@ export const productGuides = [
   },
   {
     slug: "how-automatic-game-detection-works",
+    updated: "2026-12-12",
     category: "Using PlayCounter",
     title: "How PlayCounter detects games automatically",
     description:
@@ -296,7 +300,7 @@ export const productGuides = [
       {
         id: "review",
         title: "You choose when a match is unclear",
-        html: '<p>A filename is not always unique. If several games are plausible, PlayCounter presents a choice. Review it and select the correct title; ambiguous selections stay local.</p><p>For an unknown process, open <strong>Discovered</strong> to create a local entry or submit a suggested match for community review. You can also exclude a process from tracking. <a href="/game-not-detected/">How to add a game</a>.</p>',
+        html: '<p>A filename is not always unique. If several games are plausible, PlayCounter presents a choice. Review it and select the correct title. Your choice applies to your PC only. If you search for a game that wasn’t offered, the match can also go to community review, so other players can pick it too.</p><p>For an unknown process, open <strong>Discovered</strong> to create a local entry or submit a suggested match for community review. You can also exclude a process from tracking. <a href="/game-not-detected/">How to add a game</a>.</p>',
       },
       {
         id: "sessions",
@@ -363,7 +367,7 @@ export const productGuides = [
   },
   {
     slug: "is-playcounter-safe",
-    updated: "2026-11-30",
+    updated: "2026-12-12",
     category: "Using PlayCounter",
     title: "PlayCounter downloads, source code and privacy",
     description:
@@ -389,7 +393,7 @@ export const productGuides = [
       {
         id: "data",
         title: "What the app sends online",
-        html: '<p>PlayCounter keeps recorded sessions and history locally. If you make an optional PlayCounter account, your library is also stored on our server, so your other PCs and your browser can show it; the <a href="/datenschutz#account-en">privacy policy</a> lists what that includes. Normal Windows matching sends executable filenames rather than full paths. Emulator matching can send extracted content identifiers or titles. The app automatically sends a pseudonymous installation ID at startup and roughly hourly, including while in the tray; these presence reports do not contain game names or history.</p><p>Steam import reads local files and resolves game IDs online. Optional Xbox import temporarily processes Microsoft authorization and Xbox account game data through the API. Epic import reads installed games on this PC; its optional sign-in runs in a private window and reads your Epic library and playtime. GOG import reads installed games on this PC; its optional sign-in runs in a private window and reads your GOG library and playtime. Battle.net import reads installed games on this PC; its optional sign-in runs in a window whose browser profile only Battle.net uses, and only the game list leaves it. On Windows, PlayCounter keeps these sign-ins and the Xbox one on your PC, encrypted for your Windows account, until you sign out on the Launcher accounts page. Feedback and match submissions are sent when you choose those actions. The <a href="/datenschutz#en">privacy policy</a> covers these flows and retention.</p>',
+        html: '<p>PlayCounter keeps recorded sessions and history locally. If you make an optional PlayCounter account, your library is also stored on our server, so your other PCs and your browser can show it; the <a href="/datenschutz#account-en">privacy policy</a> lists what that includes. Normal Windows matching sends executable filenames rather than full paths. Emulator matching can send extracted content identifiers or titles. The app automatically sends a pseudonymous installation ID at startup and roughly hourly, including while in the tray; these presence reports do not contain game names or history.</p><p>Steam import reads local files and resolves game IDs online. Optional Xbox import temporarily processes Microsoft authorization and Xbox account game data through the API. Epic import reads installed games on this PC; its optional sign-in runs in a private window and reads your Epic library and playtime. GOG import reads installed games on this PC; its optional sign-in runs in a private window and reads your GOG library and playtime. PlayStation and Nintendo imports sign in directly with Sony or Nintendo and read your games and playtime from there, for PlayStation also your trophies and the game running on the console. Battle.net import reads installed games on this PC; its optional sign-in runs in a window whose browser profile only Battle.net uses, and only the game list leaves it. On Windows, PlayCounter keeps these sign-ins and the Xbox one on your PC, encrypted for your Windows account, until you sign out on the Launcher accounts page. Feedback and match submissions are sent when you choose those actions. The <a href="/datenschutz#en">privacy policy</a> covers these flows and retention.</p>',
       },
     ],
     sources: [
