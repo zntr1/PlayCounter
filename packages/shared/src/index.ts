@@ -1384,4 +1384,7 @@ export interface LiveView {
   now: string;
   /** Only PCs where something runs. */
   devices: LiveDevice[];
+  /** The account's newest version, once something of the library changed.
+   *  Another one than the iPhone has: it asks for the records. */
+  library?: number;
 }
