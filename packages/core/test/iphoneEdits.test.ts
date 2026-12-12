@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  counters,
+  editCounter,
   editGame,
   editSession,
   games,
@@ -11,8 +13,11 @@ import {
   readPull,
   readPush,
   sessions,
+  shelves,
   withoutNotes,
+  type CounterChange,
   type GamePatch,
+  type IphoneCounter,
   type IphoneGame,
 } from "../src/iphone";
 
@@ -234,6 +239,127 @@ describe("a shelf that hides its games", () => {
     ).filter((it) => it.hidden);
     expect(ofElden.map((it) => it.gameKey)).toEqual([ELDEN, ELDEN]);
     expect(shown()).toBe(before - 2);
+  });
+});
+
+describe("shelves that fill themselves", () => {
+  const filled = (filters: object, more: Value[] = []) => {
+    const records = [
+      ...fixture(),
+      {
+        kind: "shelf",
+        key: "auto",
+        content: { id: "auto", name: "A", filters },
+      },
+      ...more,
+    ];
+    open(records);
+    return (JSON.parse(games(NOW)) as IphoneGame[])
+      .filter((it) => it.filledShelfIds.includes("auto"))
+      .map((it) => it.name)
+      .sort();
+  };
+
+  it("show the games their filters fit", () => {
+    expect(filled({ status: "finished" })).toEqual(["Hades"]);
+    expect(filled({ source: "steam", tier: "S" })).toEqual(["Hades"]);
+    expect(filled({ played: "unplayed" })).toEqual(["Grand Theft Auto V"]);
+    expect(
+      (JSON.parse(shelves()) as { id: string }[]).find(
+        (it) => it.id === "auto",
+      ),
+    ).toEqual({ id: "auto", name: "A", fills: true, needsPc: false });
+  });
+
+  it("leave out what another shelf hides", () => {
+    const hide = {
+      kind: "shelf",
+      key: "hide",
+      content: { id: "hide", name: "H", hiddenIn: ["all"] },
+    };
+    expect(filled({ favorite: true }, [hide])).toEqual(["Elden Ring"]);
+    const records = fixture();
+    (contentOf(records, "journal", ELDEN).shelfIds as string[]).push("hide");
+    open([
+      ...records,
+      hide,
+      {
+        kind: "shelf",
+        key: "auto",
+        content: { id: "auto", name: "A", filters: { favorite: true } },
+      },
+    ]);
+    expect(game(ELDEN).filledShelfIds).toEqual([]);
+  });
+
+  it("say when they need a PC to be worked out", () => {
+    expect(filled({ installed: false })).toEqual([]);
+    expect(JSON.parse(shelves()).at(-1)).toMatchObject({ needsPc: true });
+  });
+});
+
+describe("counters", () => {
+  const ASTRO = "igdb#28540";
+  const list = (key: string) =>
+    JSON.parse(counters(key, NOW)) as IphoneCounter[];
+  const change = (key: string, it: CounterChange) =>
+    (
+      JSON.parse(editCounter(key, JSON.stringify(it), NOW)) as {
+        kind: string;
+        key: string;
+        content: string;
+      }[]
+    ).map((record) => ({ ...record, content: JSON.parse(record.content) }));
+
+  it("start with Deaths and add up the sessions", () => {
+    open(fixture());
+    expect(list(ASTRO)).toEqual([
+      { id: "deaths", name: "Deaths", shown: true, total: 12, best: 12 },
+    ]);
+    expect(
+      JSON.parse(sessions()).find((it: { id: number }) => it.id === 7).counted,
+    ).toEqual([{ name: "Deaths", count: 12 }]);
+  });
+
+  it("can be added, renamed and hidden", () => {
+    const records = fixture();
+    open(records);
+    let edits = change(ASTRO, { id: "bots", name: " Bots ", isNew: true });
+    expect(edits[0].content.counters).toEqual([
+      { id: "deaths", shown: true, createdAt: "1970-01-01T00:00:00.000Z" },
+      { id: "bots", name: "Bots", shown: true, createdAt: AT },
+    ]);
+    apply(records, edits);
+    edits = change(ASTRO, { id: "bots", name: "Found bots" });
+    apply(records, edits);
+    edits = change(ASTRO, { id: "deaths", shown: false });
+    apply(records, edits);
+    expect(list(ASTRO)).toEqual([
+      { id: "bots", name: "Found bots", shown: true, total: 0, best: 0 },
+      { id: "deaths", name: "Deaths", shown: false, total: 12, best: 12 },
+    ]);
+  });
+
+  it("refuse an empty name, one that is taken, and an unknown counter", () => {
+    open(fixture());
+    expect(change(ASTRO, { id: "x", name: "  ", isNew: true })).toEqual([]);
+    expect(change(ASTRO, { id: "x", name: "deaths", isNew: true })).toEqual([]);
+    expect(change(ASTRO, { id: "x", isNew: true })).toEqual([]);
+    expect(change(ASTRO, { id: "x", shown: false })).toEqual([]);
+    expect(change(ASTRO, { id: "deaths", shown: true })).toEqual([]);
+  });
+
+  it("keep what a newer PlayCounter wrote into them", () => {
+    const records = fixture();
+    contentOf(records, "journal", ELDEN).counters = [
+      { id: "wins", name: "Wins", shown: true, createdAt: AT, color: "red" },
+    ];
+    open(records);
+    const [{ content }] = change(ELDEN, { id: "wins", shown: false });
+    expect(content.counters).toEqual([
+      { id: "wins", name: "Wins", shown: false, createdAt: AT, color: "red" },
+    ]);
+    expect(content.fromTheFuture).toEqual({ keep: true });
   });
 });
 

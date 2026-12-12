@@ -25,6 +25,7 @@ const CALLS = `
     games: JSON.parse(core.games(now)),
     shelves: JSON.parse(core.shelves()),
     sessions: JSON.parse(core.sessions()),
+    counters: JSON.parse(core.counters("igdb#28540", now)),
     history: JSON.parse(core.history(now, now - 7 * 86400000, now)),
     merged: JSON.parse(core.merge(
       '{"status":"playing","note":"","unknown":1}',

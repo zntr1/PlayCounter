@@ -17,6 +17,7 @@
       "favorite": false,
       "note": "",
       "shelfIds": [],
+      "filledShelfIds": [],
       "hidden": false
     },
     {
@@ -35,6 +36,7 @@
       "favorite": false,
       "note": "",
       "shelfIds": [],
+      "filledShelfIds": [],
       "hidden": false
     },
     {
@@ -53,6 +55,7 @@
       "favorite": false,
       "note": "",
       "shelfIds": [],
+      "filledShelfIds": [],
       "hidden": false
     },
     {
@@ -75,6 +78,7 @@
       "favorite": false,
       "note": "",
       "shelfIds": [],
+      "filledShelfIds": [],
       "hidden": false
     },
     {
@@ -96,6 +100,7 @@
       "shelfIds": [
         "shelf-souls"
       ],
+      "filledShelfIds": [],
       "hidden": false
     },
     {
@@ -114,13 +119,16 @@
       "favorite": false,
       "note": "",
       "shelfIds": [],
+      "filledShelfIds": [],
       "hidden": false
     }
   ],
   "shelves": [
     {
       "id": "shelf-souls",
-      "name": "Soulslikes"
+      "name": "Soulslikes",
+      "fills": false,
+      "needsPc": false
     }
   ],
   "sessions": [
@@ -135,9 +143,12 @@
       "origin": "playstation",
       "console": "PS5",
       "note": "Alle Bots gefunden 🤖",
-      "counts": {
-        "deaths": 12
-      },
+      "counted": [
+        {
+          "name": "Deaths",
+          "count": 12
+        }
+      ],
       "hidden": false
     },
     {
@@ -148,6 +159,7 @@
       "startedAt": "2026-06-03T11:00:00.000Z",
       "endedAt": "2026-06-03T12:00:00.000Z",
       "seconds": 3600,
+      "counted": [],
       "hidden": false
     },
     {
@@ -158,6 +170,7 @@
       "startedAt": "2026-06-02T10:00:00.000Z",
       "endedAt": "2026-06-02T10:20:00.000Z",
       "seconds": 1200,
+      "counted": [],
       "hidden": false
     },
     {
@@ -168,6 +181,7 @@
       "startedAt": "2026-06-01T20:00:00.000Z",
       "endedAt": "2026-06-01T20:50:00.000Z",
       "seconds": 3000,
+      "counted": [],
       "hidden": false
     },
     {
@@ -178,6 +192,7 @@
       "startedAt": "2026-05-31T18:00:00.000Z",
       "endedAt": "2026-05-31T19:30:00.000Z",
       "seconds": 5400,
+      "counted": [],
       "hidden": false
     },
     {
@@ -188,7 +203,17 @@
       "startedAt": "2026-05-30T18:00:00.000Z",
       "endedAt": "2026-05-30T20:00:00.000Z",
       "seconds": 7200,
+      "counted": [],
       "hidden": false
+    }
+  ],
+  "counters": [
+    {
+      "id": "deaths",
+      "name": "Deaths",
+      "shown": true,
+      "total": 12,
+      "best": 12
     }
   ],
   "history": {

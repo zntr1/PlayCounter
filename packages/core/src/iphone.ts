@@ -14,6 +14,17 @@ import {
   savedFromRecords,
   type AccountRecordValue,
 } from "./account/records";
+import {
+  COUNTER_LIMIT,
+  COUNTER_NAME_LIMIT,
+  counterName,
+  counterTallies,
+  gameArchivedCounts,
+  journalCounters,
+  orderedCounters,
+  sameCounterName,
+  type GameCounter,
+} from "./counters";
 import { createDefaultSettings } from "./defaultSettings";
 import {
   createGameIdentityResolver,
@@ -34,12 +45,14 @@ import {
   hiddenGameKeys,
   journalHiddenIn,
   journalKey,
+  matchesLibraryFilters,
   matchingJournalKeys,
   NOTE_LIMIT,
   SESSION_NOTE_LIMIT,
   type GameJournal,
   type GameStatus,
   type GameTier,
+  type PersonalShelf,
 } from "./personalLibrary";
 import { setTextSource, type TextValues } from "./text";
 
@@ -80,6 +93,8 @@ export type IphoneGame = {
   note: string;
   /** Shelves the player put it on; not the ones that fill themselves. */
   shelfIds: string[];
+  /** Shelves with saved filters that show it. */
+  filledShelfIds: string[];
   /** A shelf keeps it out of the list of all games. */
   hidden: boolean;
 };
@@ -95,10 +110,40 @@ export type IphoneSession = {
   origin?: string;
   console?: string;
   note?: string;
-  counts?: Record<string, number>;
+  /** What was counted in it, in the counters' order. */
+  counted: { name: string; count: number }[];
   /** A shelf keeps its game out of the history: not listed there, and not in
    *  the history's figures. The game's own page shows it. */
   hidden: boolean;
+};
+
+export type IphoneShelf = {
+  id: string;
+  name: string;
+  /** It fills itself from saved filters: no game is put on it by hand. */
+  fills: boolean;
+  /** Its filters ask what is installed, which is different on every PC and
+   *  unknown here: its games cannot be listed. */
+  needsPc: boolean;
+};
+
+export type IphoneCounter = {
+  id: string;
+  name: string;
+  /** Shown while the game runs. */
+  shown: boolean;
+  /** In all sessions, the ones folded into totals too. */
+  total: number;
+  /** The most in one session; 0 when that session is folded. */
+  best: number;
+};
+
+/** A new counter (the app makes its id), or a change to one. */
+export type CounterChange = {
+  id: string;
+  name?: string;
+  shown?: boolean;
+  isNew?: boolean;
 };
 
 /** What the player changed about a game; what is absent stays. */
@@ -168,13 +213,20 @@ export function unload() {
   held = new Map();
 }
 
+const needsPc = (shelf: PersonalShelf) =>
+  shelf.filters?.installed !== undefined;
+
 export function games(nowMs: number) {
   const state = library();
   const identity = identityOf(state);
+  const filling = state.personalShelves.filter(
+    (shelf) => shelf.filters && !needsPc(shelf),
+  );
   return JSON.stringify(
     ownGamesFromState({ ...state, userIgnoredProcesses: new Set() }, nowMs).map(
       (game): IphoneGame => {
         const journal = getGameJournal(state, { ...game, gameName: game.name });
+        const hidden = journalHiddenIn(journal, state.personalShelves, "all");
         return {
           key: identity({ ...game, gameName: game.name }),
           gameId: game.gameId,
@@ -196,7 +248,15 @@ export function games(nowMs: number) {
           favorite: journal.favorite,
           note: journal.note,
           shelfIds: journal.shelfIds,
-          hidden: journalHiddenIn(journal, state.personalShelves, "all"),
+          // A shelf that narrows all games leaves out what is hidden there.
+          filledShelfIds: hidden
+            ? []
+            : filling
+                .filter((shelf) =>
+                  matchesLibraryFilters(game, journal, shelf.filters!, nowMs),
+                )
+                .map((shelf) => shelf.id),
+          hidden,
         };
       },
     ),
@@ -205,7 +265,16 @@ export function games(nowMs: number) {
 
 /** The shelves in the player's order. */
 export function shelves() {
-  return JSON.stringify(library().personalShelves);
+  return JSON.stringify(
+    library().personalShelves.map(
+      (shelf): IphoneShelf => ({
+        id: shelf.id,
+        name: shelf.name,
+        fills: shelf.filters !== undefined,
+        needsPc: needsPc(shelf),
+      }),
+    ),
+  );
 }
 
 const hiddenInHistory = (
@@ -224,6 +293,22 @@ export function sessions() {
   const state = library();
   const identity = identityOf(state);
   const hidden = hiddenInHistory(state, identity);
+  const counters = new Map<string, GameCounter[]>();
+  const counted = (session: Session) => {
+    if (!session.counts) return [];
+    const key = identity(session);
+    let known = counters.get(key);
+    if (!known) {
+      known = orderedCounters(getGameJournal(state, session));
+      counters.set(key, known);
+    }
+    return known
+      .filter((counter) => session.counts![counter.id])
+      .map((counter) => ({
+        name: counterName(counter),
+        count: session.counts![counter.id],
+      }));
+  };
   return JSON.stringify(
     [...state.recentSessions]
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
@@ -239,7 +324,7 @@ export function sessions() {
           origin: session.origin,
           console: session.console,
           note: session.note,
-          counts: session.counts,
+          counted: counted(session),
           hidden: hidden.has(identity(session)),
         }),
       ),
@@ -323,6 +408,48 @@ export function withoutNotes(kind: string, contentJson: string) {
   return stripped ? JSON.stringify(stripped) : contentJson;
 }
 
+/** The game with this key, and what the player keeps about it. */
+function journalOf(key: string, nowMs: number) {
+  const state = library();
+  const identity = identityOf(state);
+  const game = ownGamesFromState(
+    { ...state, userIgnoredProcesses: new Set() },
+    nowMs,
+  ).find((it) => identity({ ...it, gameName: it.name }) === key);
+  // i18n-exempt: a mistake in the app's code, never shown to the player
+  if (!game) throw new Error("The library has no such game.");
+  const ref = { ...game, gameName: game.name };
+  return { state, identity, ref, before: getGameJournal(state, ref) };
+}
+
+/** The game's journals with the fields `set` names for each, as editGame
+ *  answers. A field set to undefined goes. */
+function writeGame(
+  key: string,
+  nowMs: number,
+  set: (stored: Record<string, unknown>) => Record<string, unknown>,
+) {
+  const { state, identity, ref } = journalOf(key, nowMs);
+  const keys = matchingJournalKeys(state.gameJournals, ref, identity).filter(
+    (it) => isObject(held.get(`journal ${it}`)),
+  );
+  if (keys.length === 0) keys.push(journalKey(ref));
+  const records = [];
+  for (const it of keys) {
+    const stored = held.get(`journal ${it}`) as GameJournal | undefined;
+    const before = stored ?? emptyJournal(ref);
+    const changed = set(before);
+    if (Object.keys(changed).length === 0) return "[]";
+    records.push({
+      kind: "journal",
+      key: it,
+      content: sent("journal", { ...before, ...changed }),
+      ...(stored ? {} : { base: JSON.stringify(before) }),
+    });
+  }
+  return JSON.stringify(records);
+}
+
 /**
  * The records to store for a change to a game, as `{ kind, key, content }`;
  * none when nothing changes. Call `load` again with them in place.
@@ -337,21 +464,12 @@ export function withoutNotes(kind: string, contentJson: string) {
  * player set it.
  */
 export function editGame(key: string, patchJson: string, nowMs: number) {
-  const state = library();
   const patch = JSON.parse(patchJson) as GamePatch;
   if (patch.note !== undefined && !heldNotes) {
     // i18n-exempt: a mistake in the app's code, never shown to the player
     throw new Error("The account holds no notes.");
   }
-  const identity = identityOf(state);
-  const game = ownGamesFromState(
-    { ...state, userIgnoredProcesses: new Set() },
-    nowMs,
-  ).find((it) => identity({ ...it, gameName: it.name }) === key);
-  // i18n-exempt: a mistake in the app's code, never shown to the player
-  if (!game) throw new Error("The library has no such game.");
-  const ref = { ...game, gameName: game.name };
-  const before = getGameJournal(state, ref);
+  const { state, ref, before } = journalOf(key, nowMs);
   const at = new Date(nowMs).toISOString();
 
   const set: Record<string, unknown> = {};
@@ -387,24 +505,74 @@ export function editGame(key: string, patchJson: string, nowMs: number) {
       set.shelfIds = shelfIds;
     }
   }
-  if (Object.keys(set).length === 0) return "[]";
+  return writeGame(key, nowMs, () => set);
+}
 
-  const keys = matchingJournalKeys(state.gameJournals, ref, identity).filter(
-    (it) => isObject(held.get(`journal ${it}`)),
-  );
-  if (keys.length === 0) keys.push(journalKey(ref));
+/** A game's counters, the shown ones first. */
+export function counters(key: string, nowMs: number) {
+  const { state, identity, ref, before } = journalOf(key, nowMs);
+  const tallies = counterTallies({
+    sessions: state.recentSessions.filter((it) => identity(it) === key),
+    archived: gameArchivedCounts(state.archivedCounts, ref, identity),
+    playthroughId: null,
+  });
   return JSON.stringify(
-    keys.map((it) => {
-      const stored = held.get(`journal ${it}`) as GameJournal | undefined;
-      const before = stored ?? emptyJournal(ref);
-      return {
-        kind: "journal",
-        key: it,
-        content: sent("journal", { ...before, ...set }),
-        ...(stored ? {} : { base: JSON.stringify(before) }),
-      };
-    }),
+    orderedCounters(before).map(
+      (counter): IphoneCounter => ({
+        id: counter.id,
+        name: counterName(counter),
+        shown: counter.shown,
+        total: tallies.get(counter.id)?.all ?? 0,
+        best: tallies.get(counter.id)?.best?.count ?? 0,
+      }),
+    ),
   );
+}
+
+/**
+ * The records to store for a change to a game's counters, as editGame
+ * answers; none when the name is empty or another counter of the game has
+ * it, or the game has no room for one more. A counter is never deleted here:
+ * its counts are in the sessions, which are the PCs' to write.
+ */
+export function editCounter(key: string, changeJson: string, nowMs: number) {
+  const change = JSON.parse(changeJson) as CounterChange;
+  const list = journalCounters(journalOf(key, nowMs).before);
+  const name = change.name?.trim().slice(0, COUNTER_NAME_LIMIT);
+  if (change.name !== undefined || change.isNew) {
+    if (!name) return "[]";
+    const taken = list.some(
+      (it) => it.id !== change.id && sameCounterName(counterName(it), name),
+    );
+    if (taken) return "[]";
+  }
+  const known = list.find((it) => it.id === change.id);
+  if (change.isNew ? known || list.length >= COUNTER_LIMIT : !known)
+    return "[]";
+  const next: GameCounter = {
+    ...(known ?? {
+      id: change.id,
+      shown: true,
+      createdAt: new Date(nowMs).toISOString(),
+    }),
+    ...(name ? { name } : {}),
+    ...(change.shown === undefined ? {} : { shown: change.shown }),
+  };
+  if (known && known.name === next.name && known.shown === next.shown) {
+    return "[]";
+  }
+  const wanted = known
+    ? list.map((it) => (it.id === change.id ? next : it))
+    : [...list, next];
+  return writeGame(key, nowMs, (stored) => ({
+    // What a newer PlayCounter keeps in a counter stays in it.
+    counters: wanted.map((it) => ({
+      ...(Array.isArray(stored.counters) ? stored.counters : []).find(
+        (raw) => isObject(raw) && raw.id === it.id,
+      ),
+      ...it,
+    })),
+  }));
 }
 
 /** The record to store for a session's new note, as editGame answers. */
