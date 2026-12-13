@@ -446,13 +446,13 @@ export function addLibrary(
     }
   }
 
-  // ── Picked covers and banners. ─────────────────────────────────────────
-  for (const field of ["customCoverArt", "customHeroArt"]) {
+  // ── Picked covers and banners, names of PCs. ───────────────────────────
+  for (const field of ["customCoverArt", "customHeroArt", "pcNames"]) {
     const kind = savedMapKind(field)!;
     const result = { ...mapOf(there[field]) };
     let changed = false;
     for (const [key, value] of Object.entries(mapOf(added[field]))) {
-      if (key in result) {
+      if (Object.hasOwn(result, key)) {
         count(kind).same += 1;
         continue;
       }

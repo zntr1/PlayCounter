@@ -164,6 +164,7 @@ const session = object(
     ...gameFields,
     origin: oneOf("manual", "playstation"),
     console: oneOf("PS5", "PS4"),
+    pc: string,
     emulator: emulatorContext,
     playthroughId: nonempty,
     note: string,
@@ -189,6 +190,7 @@ const exeEntry = object(
     libraryProvider: provider,
     libraryExternalId: nonempty,
     trackedSeconds: nonnegative,
+    countedElsewhere: boolean,
     runningSince: date,
     addedAt: date,
     fromBackup: boolean,
@@ -286,6 +288,7 @@ const contentObservation = object(
     lastCheckedAt: date,
     runningSince: date,
     trackedSeconds: nonnegative,
+    countedElsewhere: boolean,
     endedAt: date,
   },
 );
@@ -625,6 +628,7 @@ const validateBackupShape: Validator = object(
     playtimeAdjustments: dictionary(number),
     customHeroArt: dictionary(string),
     customCoverArt: dictionary(string),
+    pcNames: dictionary(object({ name: string })),
     toolUsage: dictionary(
       object(
         { days: dictionary(nonnegative) },

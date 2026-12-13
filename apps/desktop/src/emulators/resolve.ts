@@ -289,6 +289,7 @@ export function reconcileEmulatorReadings(input: {
         : previous?.lastCheckedAt,
       runningSince: previous?.runningSince,
       trackedSeconds: previous?.trackedSeconds,
+      countedElsewhere: previous?.countedElsewhere,
     };
     const checkedAt = observation.lastCheckedAt
       ? Date.parse(observation.lastCheckedAt)

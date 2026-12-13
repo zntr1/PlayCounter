@@ -206,6 +206,7 @@ import {
   playthroughName
 } from "@playcounter/core/personalLibrary";
 import { applyTheme } from "./theme";
+import { loadThisPc, playedHere } from "./thisPc";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
 import { loadExeDetails } from "./ui/exeDetails";
@@ -642,6 +643,7 @@ export async function stopTrackerForReset() {
 
 async function finishTrackerStartup() {
   logRuntime("tracker deferred startup started");
+  await loadThisPc();
   // Before the first scan, so a name new on the list rarely meets a game
   // that already started on its old name link.
   void refreshPerFolderFiles("startup");
@@ -2649,6 +2651,7 @@ function applyEmulatorResolution(
       endedAt,
       durationSeconds: accumulated,
       emulator,
+      ...(observation.countedElsewhere ? {} : playedHere()),
     });
   }
 
@@ -4619,6 +4622,8 @@ function cachePendingCommunityMatch(exeName: string, game: Game) {
     // Keep accumulated discovered runtime while it awaits approval.
     trackedSeconds:
       existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
+    countedElsewhere:
+      existing?.state === "unmatched" ? existing.countedElsewhere : undefined,
     runningSince:
       existing?.state === "unmatched" ? existing.runningSince : undefined,
     exePath: existing?.state === "unmatched" ? existing.exePath : undefined,
@@ -5238,7 +5243,12 @@ function accumulateUnmatchedRuntime(
 
     if (isIgnored(key)) {
       if (entry.trackedSeconds || entry.runningSince) {
-        const { trackedSeconds: _t, runningSince: _r, ...rest } = entry;
+        const {
+          trackedSeconds: _t,
+          runningSince: _r,
+          countedElsewhere: _c,
+          ...rest
+        } = entry;
         setEntry(key, rest);
       }
       continue;
@@ -5316,6 +5326,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
     startedAt: new Date(now - total * 1000).toISOString(),
     endedAt: new Date(now).toISOString(),
     durationSeconds: total,
+    ...(entry.countedElsewhere ? {} : playedHere()),
   });
   logRuntime(
     `backfilled discovered runtime ${exeName} -> ${game.name} seconds=${total}`,
@@ -5508,6 +5519,8 @@ function cacheMatchResult(
       // periodic re-check does not reset it.
       trackedSeconds:
         existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
+      countedElsewhere:
+        existing?.state === "unmatched" ? existing.countedElsewhere : undefined,
       runningSince:
         existing?.state === "unmatched" ? existing.runningSince : undefined,
       exePath: existing?.state === "unmatched" ? existing.exePath : undefined,
@@ -5988,6 +6001,7 @@ function addCompletedAmbiguousSession(
     startedAt: ambiguous.detectedAt,
     endedAt,
     durationSeconds,
+    ...playedHere(),
   });
   logRuntime(
     `ambiguous completed session added ${game.name} durationSeconds=${durationSeconds}`,
@@ -6577,6 +6591,7 @@ async function endSession(
         ? "playstation"
         : undefined,
     ...(session.console ? { console: session.console } : {}),
+    ...(session.timer || session.console ? {} : playedHere()),
     emulator: session.emulator,
     note: session.note,
     ...(session.counts ? { counts: session.counts } : {}),
@@ -9080,6 +9095,7 @@ export function clearLocalLibrary() {
     playtimeAdjustments: {},
     customHeroArt: {},
     customCoverArt: {},
+    pcNames: {},
     autoDetectedGameKeys: [],
     memoryLaneNotPlayed: [],
     libraryImports: new Map(),

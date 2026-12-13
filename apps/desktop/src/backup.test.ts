@@ -1029,6 +1029,7 @@ describe("backup import", () => {
         lastCheckedAt: "2026-08-19T00:00:00.000Z",
         trackedSeconds: 360_000,
         fromBackup: true,
+        countedElsewhere: true,
       },
       {
         exeName: "Found.exe",

@@ -5,6 +5,7 @@ import {
   Clock3,
   Filter,
   Merge,
+  Monitor,
   MoreHorizontal,
   Pencil,
   RotateCcw,
@@ -24,6 +25,7 @@ import {
   getSessionGameKey,
   type SessionMarker,
 } from "@playcounter/core/historyStats";
+import { pcLabel, type PcNames } from "@playcounter/core/pcNames";
 import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { usePickedCovers } from "../../../pickedCovers";
 import { GameCover } from "../../GameCover";
@@ -94,6 +96,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
   session,
   metadata,
   marker,
+  pcNames,
   maxSeconds = 0,
   showDate = false,
   resolveIgdbId,
@@ -109,6 +112,9 @@ export const HistorySessionRow = memo(function HistorySessionRow({
   session: Session;
   metadata?: HistoryRowMetadata;
   marker?: SessionMarker;
+  /** The names of the player's PCs; absent while one PC played it all. Then
+   *  the row does not say which PC it was. */
+  pcNames?: PcNames;
   /** Longest session in view; the row's bar is relative to it. */
   maxSeconds?: number;
   showDate?: boolean;
@@ -167,6 +173,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
     pickedCovers[gameKey] ?? session.coverUrl ?? metadata?.coverUrl;
   const isActiveGameFilter = selectedGameKey === gameKey;
   const seconds = session.durationSeconds ?? 0;
+  const pc = pcNames && session.pc ? pcLabel(session.pc, pcNames) : null;
   const barWidth = `${Math.max(1.5, Math.min(100, (seconds / Math.max(1, maxSeconds, seconds)) * 100))}%`;
 
   function requestDelete() {
@@ -497,6 +504,23 @@ export const HistorySessionRow = memo(function HistorySessionRow({
             style={{ width: barWidth }}
           />
         </div>
+        {pc ? (
+          <div
+            data-session-pc
+            title={
+              pc === session.pc
+                ? t("Played on {{name}}", { name: pc })
+                : t("Played on {{name}} ({{computer}})", {
+                    name: pc,
+                    computer: session.pc,
+                  })
+            }
+            className="ml-auto mt-[5px] flex w-fit max-w-[190px] items-center gap-[5px] text-xs text-text-faint"
+          >
+            <Monitor aria-hidden="true" size={12} className="shrink-0" />
+            <span className="truncate">{pc}</span>
+          </div>
+        ) : null}
       </div>
       <div className="hidden gap-1 opacity-0 transition-opacity group-hover:flex group-hover:opacity-100 group-focus-within:flex group-focus-within:opacity-100">
         <IconButton

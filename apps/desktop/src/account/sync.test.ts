@@ -1268,6 +1268,73 @@ describe("another PC's changes arrive while the app runs", () => {
     });
   });
 
+  // docs/session-pc-plan.md, rules 17 and 21 to 23.
+  describe("two PCs name the same PC", () => {
+    const named = (name?: string) => ({
+      pcNames: name ? { "desktop-7f3k2": { name } } : {},
+    });
+    const inAccount = (server: ReturnType<typeof fakeAccountServer>) =>
+      server.content("pc-name", "desktop-7f3k2");
+
+    it("brings a new name to the other PC, and the way back too", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change(named("Living room"));
+      await desktop.syncNow();
+      await laptop.syncNow();
+      expect(laptop.app.saved.pcNames).toEqual(named("Living room").pcNames);
+
+      laptop.change(named());
+      await laptop.syncNow();
+      await desktop.syncNow();
+      expect(desktop.app.saved.pcNames).toEqual({});
+      expect(inAccount(server)).toBeUndefined();
+    });
+
+    it("keeps the name of the PC that syncs later when both changed one that was there", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      desktop.change(named("Living room"));
+      await desktop.syncNow();
+      await laptop.syncNow();
+
+      laptop.change(named("Attic"));
+      desktop.change(named("Cellar"));
+      await desktop.syncNow();
+      await laptop.syncNow();
+      expect(inAccount(server)).toEqual({ name: "Attic" });
+      await desktop.syncNow();
+      expect(desktop.app.saved.pcNames).toEqual(named("Attic").pcNames);
+    });
+
+    it("keeps the name of the PC that syncs first when both gave the first one", async () => {
+      const { server, desktop, laptop } = await desktopAndLaptop();
+      laptop.change(named("Attic"));
+      desktop.change(named("Cellar"));
+      await desktop.syncNow();
+      await laptop.syncNow();
+      expect(inAccount(server)).toEqual({ name: "Cellar" });
+      expect(laptop.app.saved.pcNames).toEqual(named("Cellar").pcNames);
+    });
+
+    it.each(["renames first", "renames last"])(
+      "keeps a new name when the other PC went back to the computer's, whoever %s",
+      async (order) => {
+        const { server, desktop, laptop } = await desktopAndLaptop();
+        desktop.change(named("Living room"));
+        await desktop.syncNow();
+        await laptop.syncNow();
+
+        desktop.change(named("Attic"));
+        laptop.change(named());
+        const both =
+          order === "renames first" ? [desktop, laptop] : [laptop, desktop];
+        for (const machine of [...both, ...both]) await machine.syncNow();
+        expect(inAccount(server)).toEqual({ name: "Attic" });
+        expect(laptop.app.saved.pcNames).toEqual(named("Attic").pcNames);
+        expect(desktop.app.saved.pcNames).toEqual(named("Attic").pcNames);
+      },
+    );
+  });
+
   describe("rule 6: a session this PC folded into its totals", () => {
     it("is not added a second time when the other PC edits it", async () => {
       const three = [

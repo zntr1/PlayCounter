@@ -468,9 +468,12 @@ export function HoldsDialog({
 
 export function RemovePcDialog({
   device,
+  name = device.name,
   onClose,
 }: {
   device: AccountDevice;
+  /** What the player calls it, when they named it. */
+  name?: string;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -492,7 +495,7 @@ export function RemovePcDialog({
     <Modal
       size="sm"
       labelId="account-remove-pc-title"
-      title={t("Remove {{name}}?", { name: device.name })}
+      title={t("Remove {{name}}?", { name })}
       icon={device.kind === "ios" ? Smartphone : Monitor}
       onClose={busy ? () => {} : onClose}
       footer={

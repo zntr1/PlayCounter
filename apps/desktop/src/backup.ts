@@ -201,6 +201,16 @@ export async function chooseBackupFile(): Promise<BackupFile | null> {
     );
   }
 
+  // Time counted for a program or an emulator game without a match: the PC
+  // that made the backup counted it, not this one.
+  for (const field of ["exeCache", "emulatorObservations"]) {
+    const waiting = data[field];
+    if (!Array.isArray(waiting)) continue;
+    data[field] = (waiting as { trackedSeconds?: number }[]).map((entry) =>
+      entry.trackedSeconds ? { ...entry, countedElsewhere: true } : entry,
+    );
+  }
+
   if (Array.isArray(data.sessions)) {
     const persistableCount = filterPersistableSessions(
       data.sessions as Session[],

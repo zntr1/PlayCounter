@@ -153,6 +153,8 @@
   "Stops here: your previous session of this game ends at {{time}}. Combine them instead.": "Dalej się nie da: twoja poprzednia sesja w tej grze kończy się o {{time}}. Zamiast tego połącz je.",
   "Pick the two you know: click them or change them. The third one fills in.": "Wybierz dwa znane pola: kliknij je albo zmień. Trzecie uzupełni się samo.",
   "Seen live on your PlayStation": "Zapisano na żywo z twojej PlayStation",
+  "Played on {{name}}": "Grano na: {{name}}",
+  "Played on {{name}} ({{computer}})": "Grano na: {{name}} ({{computer}})",
   "This week": "Ten tydzień",
   "Last week": "Poprzedni tydzień",
   "Last month": "Poprzedni miesiąc",

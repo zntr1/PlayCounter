@@ -112,6 +112,7 @@ function ownersPc() {
   localStorage.setItem("playcounter:account-ended", "owner's ended sign-in");
   localStorage.setItem("playcounter.watchFolders", "owner's folders");
   localStorage.setItem(AUTOMATIC_BACKUP_STORAGE_KEY, "the PC's backup settings");
+  localStorage.setItem("playcounter:computer-name", "HOST-PC");
 }
 
 /** The visit, as the guest's sign-in leaves it. */
@@ -178,6 +179,7 @@ describe("ending a visit", () => {
     expect(localStorage.getItem(AUTOMATIC_BACKUP_STORAGE_KEY)).toBe(
       "the PC's backup settings",
     );
+    expect(localStorage.getItem("playcounter:computer-name")).toBe("HOST-PC");
     expect(isVisiting()).toBe(false);
     expect(parked).toBeNull();
     expect(relaunchMock).toHaveBeenCalledOnce();

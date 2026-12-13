@@ -118,6 +118,9 @@ export type ExeCacheEntry = {
   // game. Folded forward on every scan and credited to the game when the exe is
   // taken over. Deleted when the exe is ignored.
   trackedSeconds?: number;
+  /** Part of trackedSeconds came in with a backup: another PC counted it, so
+   *  the session made of it names no PC. Goes with trackedSeconds. */
+  countedElsewhere?: boolean;
   // ISO start of the current not-yet-folded running window. The elapsed time
   // since this timestamp is folded into trackedSeconds about once a minute (and
   // added on the fly when read or credited). Cleared on hydrate so time spent
