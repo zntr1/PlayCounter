@@ -800,6 +800,11 @@ export type AppState = {
   setMyGamesShowShelves: (enabled: boolean) => void;
   setMyGamesShowProviderTabs: (enabled: boolean) => void;
   setMyGamesHideEmptyProviderTabs: (enabled: boolean) => void;
+  /** Turning it off also forgets how My Games was left. */
+  setMyGamesRememberFilters: (enabled: boolean) => void;
+  setMyGamesLastFilters: (
+    last: NonNullable<Settings["libraryLastFilters"]>,
+  ) => void;
   setMyGamesShowHero: (enabled: boolean) => void;
   setMyGamesShowNewRow: (enabled: boolean) => void;
   setMyGamesNewRowCollapsed: (collapsed: boolean) => void;
@@ -2219,6 +2224,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       settings: { ...state.settings, libraryShowShelves },
     }));
+    persistSoon();
+  },
+  setMyGamesRememberFilters: (libraryRememberFilters) => {
+    set((state) => ({
+      settings: {
+        ...state.settings,
+        libraryRememberFilters,
+        libraryLastFilters: undefined,
+      },
+    }));
+    persistSoon();
+  },
+  setMyGamesLastFilters: (libraryLastFilters) => {
+    const { settings } = get();
+    if (
+      JSON.stringify(settings.libraryLastFilters) ===
+      JSON.stringify(libraryLastFilters)
+    )
+      return;
+    set({ settings: { ...settings, libraryLastFilters } });
     persistSoon();
   },
   setMyGamesShowHero: (libraryShowHero) => {

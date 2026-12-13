@@ -354,6 +354,31 @@ const profile = object(
   },
 );
 
+const libraryFilters = object(
+  {},
+  {
+    search: string,
+    source: oneOf(
+      "all",
+      "steam",
+      "xbox",
+      "battlenet",
+      "epic",
+      "gog",
+      "playstation",
+      "nintendo",
+      "unimported",
+    ),
+    status: oneOf(...Object.keys(GAME_STATUSES), "none"),
+    tier: oneOf(...GAME_TIERS, "none"),
+    favorite: boolean,
+    installed: boolean,
+    played: oneOf("played", "unplayed"),
+    emulator: oneOf(...EMULATOR_IDS),
+    lastPlayedDays: positiveId,
+  },
+);
+
 const settings = object({}, {
   showWindowHotkey: nullable(string),
   currentSessionHotkey: nullable(string),
@@ -403,6 +428,8 @@ const settings = object({}, {
   coverQuality: oneOf("standard", "sharp", "sharpest", "original"),
   libraryShowStatCards: boolean,
   libraryShowShelves: boolean,
+  libraryRememberFilters: boolean,
+  libraryLastFilters: object({ shelf: nonempty, filters: libraryFilters }),
   libraryShowProviderTabs: boolean,
   libraryHideEmptyProviderTabs: boolean,
   libraryShowHero: boolean,
@@ -548,30 +575,7 @@ const validateBackupShape: Validator = object(
           featuredGame: nullable(featuredGame),
           hiddenIn: array(oneOf(...SHELF_HIDE_PLACES)),
           hideConsoleTab: boolean,
-          filters: object(
-            {},
-            {
-              search: string,
-              source: oneOf(
-                "all",
-                "steam",
-                "xbox",
-                "battlenet",
-                "epic",
-                "gog",
-                "playstation",
-                "nintendo",
-                "unimported",
-              ),
-              status: oneOf(...Object.keys(GAME_STATUSES), "none"),
-              tier: oneOf(...GAME_TIERS, "none"),
-              favorite: boolean,
-              installed: boolean,
-              played: oneOf("played", "unplayed"),
-              emulator: oneOf(...EMULATOR_IDS),
-              lastPlayedDays: positiveId,
-            },
-          ),
+          filters: libraryFilters,
         },
       ),
     ),

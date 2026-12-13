@@ -33,6 +33,7 @@ export function createDefaultSettings(apiEndpoint: string): Settings {
     libraryStatCards: [...DEFAULT_LIBRARY_STAT_CARD_IDS],
     libraryShowStatCards: true,
     libraryShowShelves: true,
+    libraryRememberFilters: true,
     libraryShowProviderTabs: true,
     libraryHideEmptyProviderTabs: false,
     libraryShowHero: true,

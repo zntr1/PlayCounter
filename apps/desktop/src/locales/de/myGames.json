@@ -417,6 +417,8 @@
   "Cards per row": "Kacheln pro Reihe",
   "Shelves": "Regale",
   "The All games, Favorites and shelf row above the library.": "Die Zeile mit „Alle Spiele“, „Favoriten“ und Regalen über der Bibliothek.",
+  "Remember filters": "Filter merken",
+  "My Games opens with the shelf, launcher and filters you used last.": "„Meine Spiele“ öffnet mit dem Regal, dem Launcher und den Filtern, die du zuletzt benutzt hast.",
   "Showing {{columns}} per row to fit this window.": "Zeigt {{columns}} pro Reihe, passend zu diesem Fenster.",
   "Kept until you pick Standard or Large cards again.": "Bleibt, bis du wieder Standard- oder große Kacheln wählst.",
   "{{sliderValue}} cards per row": "{{sliderValue}} Kacheln pro Reihe",

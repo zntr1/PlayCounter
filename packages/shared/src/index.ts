@@ -948,6 +948,16 @@ export interface Settings {
   libraryShowStatCards?: boolean;
   /** Show library shelves and their controls. Absent = enabled. */
   libraryShowShelves?: boolean;
+  /** Open My Games the way it was left: shelf, launcher and filters.
+   *  Absent = on. Off, it opens on all games. */
+  libraryRememberFilters?: boolean;
+  /** How My Games was left. Only kept while libraryRememberFilters is on. */
+  libraryLastFilters?: {
+    /** A shelf's ID, "all" or "favorites". */
+    shelf: string;
+    /** The app's LibraryFilters; the launcher is its `source`. */
+    filters: Record<string, string | number | boolean>;
+  };
   /** Show launcher groups under My Games when imports exist. Absent = enabled. */
   libraryShowProviderTabs?: boolean;
   /** Drop provider tabs that have no imported games. Absent = off, tabs stay. */

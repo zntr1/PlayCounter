@@ -414,6 +414,8 @@
   "Cards per row": "每行卡片数",
   "Shelves": "分类架",
   "The All games, Favorites and shelf row above the library.": "游戏库上方的“所有游戏”、“收藏”和分类架这一行。",
+  "Remember filters": "记住筛选条件",
+  "My Games opens with the shelf, launcher and filters you used last.": "“我的游戏”打开时会恢复你上次使用的分类架、启动器和筛选条件。",
   "Showing {{columns}} per row to fit this window.": "为适应此窗口，每行显示 {{columns}} 张。",
   "Kept until you pick Standard or Large cards again.": "在你再次选择“标准卡片”或“大卡片”之前保持不变。",
   "{{sliderValue}} cards per row": "每行 {{sliderValue}} 张卡片",

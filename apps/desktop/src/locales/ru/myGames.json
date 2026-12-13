@@ -423,6 +423,8 @@
   "Cards per row": "Карточек в ряду",
   "Shelves": "Полки",
   "The All games, Favorites and shelf row above the library.": "Ряд «Все игры», «Избранное» и полки над библиотекой.",
+  "Remember filters": "Запоминать фильтры",
+  "My Games opens with the shelf, launcher and filters you used last.": "Раздел «Мои игры» открывается с последними выбранными полкой, лаунчером и фильтрами.",
   "Showing {{columns}} per row to fit this window.": "Показано {{columns}} в ряду, чтобы поместиться в окно.",
   "Kept until you pick Standard or Large cards again.": "Сохраняется, пока вы снова не выберете обычные или большие карточки.",
   "{{sliderValue}} cards per row": "Карточек в ряду: {{sliderValue}}",

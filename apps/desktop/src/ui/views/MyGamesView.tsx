@@ -923,6 +923,12 @@ export function MyGamesView({
   const setMyGamesShowShelves = useAppStore(
     (state) => state.setMyGamesShowShelves,
   );
+  const rememberFilters = useAppStore(
+    (state) => state.settings.libraryRememberFilters !== false,
+  );
+  const setMyGamesRememberFilters = useAppStore(
+    (state) => state.setMyGamesRememberFilters,
+  );
   const selectedShelf = showShelves
     ? personalShelves.find((shelf) => shelf.id === shelfSelection)
     : undefined;
@@ -1034,22 +1040,75 @@ export function MyGamesView({
     );
   }, [sessions]);
 
-  useEffect(() => {
+  // Off until the library shows the player's own view, so neither the empty
+  // start nor a guide's sample is noted as how it was left.
+  const [ownViewShown, setOwnViewShown] = useState(false);
+  const notedScopeReset = useRef(0);
+  // Before paint: the library never flashes unfiltered first.
+  useLayoutEffect(() => {
     if (!renderContent) return;
     setDemoPlaytime({
       addedSeconds: 0,
       addedSessions: 0,
       adjustmentSeconds: 0,
     });
-    setLibraryTab("all");
+    const { settings, libraryTab: pickedTab } = useAppStore.getState();
     // The sample sits under All games: no shelf chip of the player's stays
     // selected next to it.
     if (tourDemo.active) {
+      setLibraryTab("all");
       setShelfSelection("all");
       setLibraryFilters({});
       setFiltersOpen(false);
+      setOwnViewShown(false);
+      return;
     }
+    const last = settings.libraryLastFilters;
+    // A search from another page since then wants the whole library.
+    if (
+      settings.libraryRememberFilters !== false &&
+      last &&
+      useAppStore.getState().libraryScopeReset === notedScopeReset.current
+    ) {
+      const { source, ...filters } = last.filters as LibraryFilters;
+      // A shelf that fills itself goes by the filters it has now.
+      if (personalShelves.some((shelf) => shelf.id === last.shelf))
+        selectShelf(last.shelf);
+      else {
+        setShelfSelection(last.shelf);
+        setLibraryFilters(filters);
+      }
+      // A launcher picked in the sidebar before My Games was open goes first.
+      setLibraryTab(pickedTab !== "all" ? pickedTab : (source ?? "all"));
+    }
+    setOwnViewShown(true);
   }, [renderContent, tourDemo.active, tourDemo.resetToken]);
+
+  const setMyGamesLastFilters = useAppStore(
+    (state) => state.setMyGamesLastFilters,
+  );
+  // A shelf's filters being edited are a draft until they are saved to it.
+  const noteView = ownViewShown && !tourDemo.active && !editShelfFilters;
+  useEffect(() => {
+    if (!noteView) return;
+    notedScopeReset.current = libraryScopeReset;
+    if (!rememberFilters) return;
+    setMyGamesLastFilters({
+      shelf: shelfSelection,
+      filters: normalizeLibraryFilters({
+        ...libraryFilters,
+        source: libraryTab,
+      }),
+    });
+  }, [
+    noteView,
+    rememberFilters,
+    shelfSelection,
+    libraryFilters,
+    libraryTab,
+    libraryScopeReset,
+    setMyGamesLastFilters,
+  ]);
 
   // Hovering a card with Shift held shows its CardShiftPanel.
   useEffect(() => {
@@ -2227,6 +2286,15 @@ export function MyGamesView({
                         showShelves={showShelves}
                         setMyGamesGridColumns={setMyGamesGridColumns}
                         setMyGamesShowShelves={setMyGamesShowShelves}
+                      />
+                      <OptionRow
+                        id="library-remember-filters"
+                        label={t("Remember filters")}
+                        help={t(
+                          "My Games opens with the shelf, launcher and filters you used last.",
+                        )}
+                        checked={rememberFilters}
+                        onChange={setMyGamesRememberFilters}
                       />
                       {view === "covers" ? (
                         <div className="py-2.5">
