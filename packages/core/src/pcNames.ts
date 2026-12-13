@@ -30,6 +30,21 @@ export function pcLabel(computerName: string, names: PcNames): string {
   return Object.hasOwn(names, key) ? names[key].name : computerName;
 }
 
+/** Whether these sessions were played on more than one computer. Computers
+ *  count, not the names the player gave them. */
+export function playedOnSeveralPcs(
+  sessions: readonly { pc?: string }[],
+): boolean {
+  let first: string | undefined;
+  for (const { pc } of sessions) {
+    if (!pc) continue;
+    const key = keyOf(pc);
+    first ??= key;
+    if (key !== first) return true;
+  }
+  return false;
+}
+
 /** `names` with this PC called `name`. Empty, or the computer's own name:
  *  it goes by the computer's again. */
 export function withPcName(
