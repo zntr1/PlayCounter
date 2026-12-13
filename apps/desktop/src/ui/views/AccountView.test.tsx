@@ -69,6 +69,7 @@ import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { invoke } from "@tauri-apps/api/core";
 import { clearGameDetailsCache } from "../../gameDetails";
 import { customHeroArtKey, useAppStore } from "../../store";
+import { loadThisPc } from "../../thisPc";
 import { AccountButton } from "../account/AccountButton";
 import { forgetCoverWall } from "../account/profileArt";
 import { forgetInlinedCardArt } from "../account/ShareCardDialog";
@@ -950,6 +951,72 @@ describe("with an account", () => {
     useAccount.setState({ devices: useAccount.getState().devices.slice(0, 1) });
     await renderAccountSettings();
     expect(text()).not.toContain("Sign out all other PCs");
+  });
+
+  // docs/session-pc-plan.md, rules 14, 16 and 19.
+  describe("naming the PCs", () => {
+    const row = (name: string) =>
+      [...document.querySelectorAll("li")].find((entry) =>
+        entry.textContent?.includes(name),
+      )!;
+    const labels = (entry: Element) =>
+      [...entry.querySelectorAll("button")].map((each) => each.textContent);
+
+    it("offers it for this PC and the others, not for a browser, an iPhone or a visit", async () => {
+      const device = (name: string, kind: "web" | "ios" | "visit") => ({
+        ...useAccount.getState().devices[1],
+        id: `device-${kind}`,
+        name,
+        kind,
+      });
+      useAccount.setState({
+        devices: [
+          ...useAccount.getState().devices,
+          device("Safari", "web"),
+          device("Phil's iPhone", "ios"),
+          device("PCBANG-23", "visit"),
+        ],
+      });
+      await renderAccountSettings();
+      expect(labels(row("DESKTOP-PHIL"))).toEqual(["Rename"]);
+      expect(labels(row("LAPTOP"))).toEqual(["Rename", "Remove"]);
+      for (const name of ["Safari", "Phil's iPhone", "PCBANG-23"]) {
+        expect(labels(row(name))).toEqual(["Remove"]);
+      }
+    });
+
+    it("shows the chosen name, the computer's below it, and asks with the chosen one before removing", async () => {
+      await renderAccountSettings();
+      await act(async () => row("LAPTOP").querySelector("button")!.click());
+      expect(text()).toContain("Rename LAPTOP");
+      await act(async () =>
+        useAppStore.getState().setPcName("LAPTOP", "Travel"),
+      );
+      await click("Cancel");
+      expect(row("Travel").querySelector("b")?.textContent).toBe("Travel");
+      expect(row("Travel").textContent).toContain("LAPTOP · Last seen");
+      expect(row("DESKTOP-PHIL").textContent).not.toContain("DESKTOP-PHIL ·");
+      await click("Remove");
+      expect(text()).toContain("Remove Travel?");
+    });
+
+    it("goes by the name Windows gives this PC now, not the one of the sign-in", async () => {
+      vi.mocked(invoke).mockImplementation(async (command) =>
+        command === "account_device_name" ? "GAMING-PC" : null,
+      );
+      await loadThisPc();
+      try {
+        await renderAccountSettings();
+        expect(row("This PC").querySelector("b")?.textContent).toBe(
+          "GAMING-PC",
+        );
+        await act(async () => row("This PC").querySelector("button")!.click());
+        expect(text()).toContain("Rename GAMING-PC");
+      } finally {
+        vi.mocked(invoke).mockImplementation(async () => null);
+        await loadThisPc();
+      }
+    });
   });
 
   it("says that a PC or browser which stays away is signed out by itself", async () => {

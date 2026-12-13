@@ -628,6 +628,7 @@ const validateBackupShape: Validator = object(
     playtimeAdjustments: dictionary(number),
     customHeroArt: dictionary(string),
     customCoverArt: dictionary(string),
+    pcNames: dictionary(object({ name: string })),
     toolUsage: dictionary(
       object(
         { days: dictionary(nonnegative) },

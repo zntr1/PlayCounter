@@ -54,6 +54,7 @@ const OBJECTS = [
   "emulatorContributionCounts",
   "customHeroArt",
   "customCoverArt",
+  "pcNames",
   "tours",
   "profile",
   "activeSession",

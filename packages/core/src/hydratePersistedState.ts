@@ -78,6 +78,7 @@ import {
   recordedSecondsByGame,
 } from "./milestones";
 import type { AppNotification } from "./notificationTypes";
+import { isComputerName, sanitizePcNames } from "./pcNames";
 import {
   sanitizePlaythroughSeconds,
   type GameJournal,
@@ -94,16 +95,9 @@ import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
    from the same state. What only a running desktop app has (pickers,
    notifications, guides, notices) is read in tracker.ts, hydrate. */
 
-/** A computer name as a session may carry it (docs/session-pc-plan.md). */
-const isPcName = (value: unknown) =>
-  typeof value === "string" &&
-  value.trim() !== "" &&
-  value.length <= 64 &&
-  !/[\u0000-\u001f\u007f]/.test(value);
-
 /** The session without a `pc` that is no name: the account takes anything. */
 function withUsablePc(session: Session): Session {
-  if (session.pc === undefined || isPcName(session.pc)) return session;
+  if (session.pc === undefined || isComputerName(session.pc)) return session;
   const { pc: _pc, ...rest } = session;
   return rest;
 }
@@ -156,6 +150,7 @@ export type PersistedState = {
   playtimeAdjustments?: Record<string, number>;
   customHeroArt?: unknown;
   customCoverArt?: unknown;
+  pcNames?: unknown;
   toolUsage?: unknown;
   collapsedSections?: unknown;
   tours?: unknown;
@@ -1138,6 +1133,7 @@ export function hydratePersistedState(
       playtimeAdjustments,
       customHeroArt: sanitizeCustomHeroArt(persisted.customHeroArt),
       customCoverArt: sanitizeCustomCoverArt(persisted.customCoverArt),
+      pcNames: sanitizePcNames(persisted.pcNames),
       autoDetectedGameKeys,
       memoryLaneNotPlayed: Array.isArray(persisted.memoryLaneNotPlayed)
         ? [

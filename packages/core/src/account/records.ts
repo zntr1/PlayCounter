@@ -172,6 +172,8 @@ const ENTRY_MAPS: Record<string, EntryMap> = {
   playtimeAdjustments: { kind: "adjustment" },
   customCoverArt: { kind: "cover" },
   customHeroArt: { kind: "banner" },
+  // The player's own names for their PCs (pcNames.ts).
+  pcNames: { kind: "pc-name" },
 };
 
 /** Saved fields that are one value each. */

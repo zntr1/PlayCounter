@@ -9095,6 +9095,7 @@ export function clearLocalLibrary() {
     playtimeAdjustments: {},
     customHeroArt: {},
     customCoverArt: {},
+    pcNames: {},
     autoDetectedGameKeys: [],
     memoryLaneNotPlayed: [],
     libraryImports: new Map(),

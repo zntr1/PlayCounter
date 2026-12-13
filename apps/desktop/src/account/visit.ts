@@ -33,6 +33,8 @@ const PC_KEYS = [
   // "I want this" votes are the install's (account/wishes.ts).
   "playcounter:wishes",
   "playcounter:window-placement-before-fullscreen",
+  // What Windows called the PC at the last start (thisPc.ts).
+  "playcounter:computer-name",
 ];
 
 /** The IndexedDB databases a visit has of its own (visitFlag.ts). */

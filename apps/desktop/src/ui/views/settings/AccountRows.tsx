@@ -22,10 +22,12 @@ import {
 } from "../../../account/runtime";
 import { leftOutName } from "../../../account/leftOutName";
 import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
+import { pcLabel } from "@playcounter/core/pcNames";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "@playcounter/core/account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../../i18n";
 import { useAppStore } from "../../../store";
+import { thisPcName } from "../../../thisPc";
 import {
   DeleteAccountDialog,
   HoldsDialog,
@@ -40,6 +42,7 @@ import { SignInDialog } from "../../account/SignInDialog";
 import { syncDot, syncLine } from "../../account/syncText";
 import { cn } from "../../cn";
 import { Button } from "../../primitives";
+import { RenamePcDialog } from "../../RenamePcDialog";
 import { SettingsRow, type SettingsRowProps } from "./SettingsKit";
 
 const t = getT("accounts");
@@ -311,7 +314,9 @@ export function HoldsRow({ level, disabled }: SettingsRowProps) {
 export function PcsRow({ level, disabled }: SettingsRowProps) {
   const session = useAccount((state) => state.session);
   const devices = useAccount((state) => state.devices);
+  const pcNames = useAppStore((state) => state.pcNames);
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [signingOthersOut, setSigningOthersOut] = useState(false);
   useEffect(() => {
     void refreshAccount();
@@ -344,6 +349,16 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
                 const visit = device.kind === "visit";
+                // Only a PC is named: no session was played on the others.
+                // The account hears of a new computer name at the next
+                // sign-in, this PC knows its own.
+                const computer =
+                  device.kind === "pc"
+                    ? ((here && thisPcName()) || device.name)
+                    : null;
+                const name = computer
+                  ? pcLabel(computer, pcNames)
+                  : device.name;
                 const Icon =
                   browser || device.kind === "ios"
                     ? Smartphone
@@ -358,7 +373,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <b className="truncate text-sm font-medium text-text">
-                          {device.name}
+                          {name}
                         </b>
                         {here ? (
                           <span className={pill}>{t("This PC")}</span>
@@ -380,11 +395,26 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 date: formatNumericDate(device.createdAt),
                                 seen: formatNumericDate(device.lastSeenAt),
                               })
-                            : t("Last seen {{date}}", {
-                              date: formatNumericDate(device.lastSeenAt),
-                            })}
+                            : computer && name !== computer
+                              ? t("{{computer}} · Last seen {{date}}", {
+                                  computer,
+                                  date: formatNumericDate(device.lastSeenAt),
+                                })
+                              : t("Last seen {{date}}", {
+                                  date: formatNumericDate(device.lastSeenAt),
+                                })}
                       </div>
                     </div>
+                    {computer ? (
+                      <Button
+                        variant="ghost"
+                        disabled={disabled}
+                        className="h-[30px] px-2.5 text-[13px]"
+                        onClick={() => setRenaming(computer)}
+                      >
+                        {t("Rename")}
+                      </Button>
+                    ) : null}
                     {here ? null : (
                       <Button
                         variant="ghost"
@@ -403,7 +433,19 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
         }
       />
       {removing ? (
-        <RemovePcDialog device={removing} onClose={() => setRemoving(null)} />
+        <RemovePcDialog
+          device={removing}
+          name={
+            removing.kind === "pc" ? pcLabel(removing.name, pcNames) : undefined
+          }
+          onClose={() => setRemoving(null)}
+        />
+      ) : null}
+      {renaming ? (
+        <RenamePcDialog
+          computerName={renaming}
+          onClose={() => setRenaming(null)}
+        />
       ) : null}
       {signingOthersOut ? (
         <SignOutOthersDialog onClose={() => setSigningOthersOut(false)} />
