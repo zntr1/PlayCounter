@@ -420,6 +420,8 @@
   "Cards per row": "Tarjetas por fila",
   "Shelves": "Estantes",
   "The All games, Favorites and shelf row above the library.": "La fila de Todos los juegos, Favoritos y estantes sobre la biblioteca.",
+  "Remember filters": "Recordar filtros",
+  "My Games opens with the shelf, launcher and filters you used last.": "Mis juegos se abre con el estante, el lanzador y los filtros que usaste por última vez.",
   "Showing {{columns}} per row to fit this window.": "Se muestran {{columns}} por fila para que quepan en esta ventana.",
   "Kept until you pick Standard or Large cards again.": "Se mantiene hasta que vuelvas a elegir tarjetas estándar o grandes.",
   "{{sliderValue}} cards per row": "{{sliderValue}} tarjetas por fila",

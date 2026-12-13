@@ -423,6 +423,8 @@
   "Cards per row": "Kafelki w rzędzie",
   "Shelves": "Półki",
   "The All games, Favorites and shelf row above the library.": "Rząd Wszystkie gry, Ulubione i półek nad biblioteką.",
+  "Remember filters": "Zapamiętaj filtry",
+  "My Games opens with the shelf, launcher and filters you used last.": "Moje gry otwierają się z ostatnio używaną półką, launcherem i filtrami.",
   "Showing {{columns}} per row to fit this window.": "Pokazano {{columns}} w rzędzie, aby zmieścić się w oknie.",
   "Kept until you pick Standard or Large cards again.": "Zostaje, dopóki znów nie wybierzesz standardowych lub dużych kafelków.",
   "{{sliderValue}} cards per row": "Kafelki w rzędzie: {{sliderValue}}",
