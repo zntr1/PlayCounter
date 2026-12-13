@@ -3121,7 +3121,8 @@ export function GameLibraryCard({
   onToggleSelection: (key: string, range: boolean) => void;
   demo?: boolean;
   /** The New row's small card: cover, launcher icon, name, the added date
-   *  and the card's button. No badges, warnings, playtime or hover buttons.
+   *  and the card's button. No badges, warnings, Level up, playtime or
+   *  hover buttons.
    *  Grid view only. */
   compact?: boolean;
   /** The New row's ×: this game is seen, it leaves the row and its badge. */
@@ -4096,24 +4097,26 @@ export function GameLibraryCard({
   const playcounterMatchOffer =
     !demo && playcounterMatchEntry ? playcounterEntryMatchOffer : undefined;
   const matchOffer = libraryMatchOffer ?? playcounterMatchOffer;
-  const libraryMatchPrompt = matchOffer ? (
-    <LibraryMatchOffer
-      gameName={game.name}
-      executableMatches={matchOffer.executableMatches}
-      onCover={!isList}
-      onReview={() => setShowMatchCheck(true)}
-      onDismiss={() =>
-        libraryMatchOffer
-          ? dismissLibraryMatchOffer(
-              libraryEntryKey(
-                libraryMatchOffer.entry.provider,
-                libraryMatchOffer.entry.externalId,
-              ),
-            )
-          : dismissPlayCounterMatchOffer(matchOffer.entry.igdbId)
-      }
-    />
-  ) : null;
+  // Not on the New row's small cards: the same game's card below has it.
+  const libraryMatchPrompt =
+    matchOffer && !compact ? (
+      <LibraryMatchOffer
+        gameName={game.name}
+        executableMatches={matchOffer.executableMatches}
+        onCover={!isList}
+        onReview={() => setShowMatchCheck(true)}
+        onDismiss={() =>
+          libraryMatchOffer
+            ? dismissLibraryMatchOffer(
+                libraryEntryKey(
+                  libraryMatchOffer.entry.provider,
+                  libraryMatchOffer.entry.externalId,
+                ),
+              )
+            : dismissPlayCounterMatchOffer(matchOffer.entry.igdbId)
+        }
+      />
+    ) : null;
   const checksLibraryGame = Boolean(
     trackingUnavailable && (matchCheckImportEntry || playcounterMatchEntry),
   );
@@ -6999,7 +7002,9 @@ export function GameLibraryCard({
         </div>
       ) : null;
     const levelUpPrompt =
-      game.communitySuggestionExeName && !game.communityUpgradeExeName ? (
+      game.communitySuggestionExeName &&
+      !game.communityUpgradeExeName &&
+      !compact ? (
         <CommunityLevelUpButton
           gameName={game.name}
           variant="cover-card"
