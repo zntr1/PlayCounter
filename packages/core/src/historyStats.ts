@@ -774,7 +774,8 @@ export function weekdayHourMatrix(
 
   for (const session of sessions) {
     const interval = sessionInterval(session);
-    if (!interval) continue;
+    // Without a time of day it belongs to no hour.
+    if (!interval || session.dayOnly) continue;
     const clippedStart = Math.max(interval.fromMs, range?.fromMs ?? -Infinity);
     const clippedEnd = Math.min(interval.toMs, nowMs, range?.toMs ?? Infinity);
     if (clippedEnd <= clippedStart) continue;
@@ -929,12 +930,11 @@ export function summaryStats(
   nowMs: number,
   range: HistoryRange | null = null,
 ): SummaryStats {
-  const overlaps = sessions
-    .map((session) => {
-      const interval = sessionInterval(session);
-      return interval ? Math.round(overlapMs(interval, range) / 1000) : 0;
-    })
-    .filter((seconds) => seconds > 0);
+  const overlap = (session: Session) => {
+    const interval = sessionInterval(session);
+    return interval ? Math.round(overlapMs(interval, range) / 1000) : 0;
+  };
+  const overlaps = sessions.map(overlap).filter((seconds) => seconds > 0);
   const totalSeconds = overlaps.reduce((sum, seconds) => sum + seconds, 0);
 
   let daily = new Map<string, DailyTotal>();
@@ -998,7 +998,12 @@ export function summaryStats(
     sessionCount: overlaps.length,
     averageSeconds:
       overlaps.length > 0 ? Math.round(totalSeconds / overlaps.length) : 0,
-    longestSessionSeconds: Math.max(0, ...overlaps),
+    // A whole day's play can be many sessions: it is no longest one.
+    longestSessionSeconds: sessions.reduce(
+      (longest, session) =>
+        session.dayOnly ? longest : Math.max(longest, overlap(session)),
+      0,
+    ),
     activeDays: activeKeys.length,
     currentStreakDays,
     longestStreakDays,
@@ -1140,16 +1145,19 @@ export function historyHighlights(
   }
   if (counted.length === 0) return result;
 
-  const longest = counted.reduce((best, entry) =>
-    entry.seconds > best.seconds ? entry : best,
-  );
-  result.push({
-    kind: "longestSession",
-    session: longest.session,
-    gameKey: getSessionGameKey(longest.session, resolveIgdbId),
-    ...resolveGame(longest.session),
-    seconds: longest.seconds,
-  });
+  const timed = counted.filter((entry) => !entry.session.dayOnly);
+  if (timed.length > 0) {
+    const longest = timed.reduce((best, entry) =>
+      entry.seconds > best.seconds ? entry : best,
+    );
+    result.push({
+      kind: "longestSession",
+      session: longest.session,
+      gameKey: getSessionGameKey(longest.session, resolveIgdbId),
+      ...resolveGame(longest.session),
+      seconds: longest.seconds,
+    });
+  }
 
   const fromMs =
     range?.fromMs ?? Math.min(...counted.map((entry) => entry.interval.fromMs));
@@ -1283,8 +1291,11 @@ export function sessionMarkers(
   >();
   for (const { session, interval } of ordered) {
     const key = getSessionGameKey(session, resolveIgdbId);
-    const seconds = Math.round((interval.toMs - interval.fromMs) / 1000);
-    if (!longest || seconds > longest.seconds) {
+    // A whole day's play is no record of one session.
+    const seconds = session.dayOnly
+      ? 0
+      : Math.round((interval.toMs - interval.fromMs) / 1000);
+    if (seconds > 0 && (!longest || seconds > longest.seconds)) {
       longest = { id: session.id, seconds };
     }
     const game = perGame.get(key);

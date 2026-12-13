@@ -162,7 +162,8 @@ const session = object(
   },
   {
     ...gameFields,
-    origin: oneOf("manual", "playstation"),
+    origin: oneOf("manual", "playstation", "iphone"),
+    dayOnly: oneOf(true),
     console: oneOf("PS5", "PS4"),
     emulator: emulatorContext,
     playthroughId: nonempty,

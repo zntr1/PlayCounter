@@ -90,7 +90,8 @@ export function summarizeGameSessions(
   for (const session of mine) {
     const seconds = Math.max(0, session.durationSeconds ?? 0);
     trackedSeconds += seconds;
-    if (seconds > longestSeconds) {
+    // A whole day's play on the iPhone is no longest session.
+    if (!session.dayOnly && seconds > longestSeconds) {
       longestSeconds = seconds;
       longestSessionStartedAt = session.startedAt;
     }

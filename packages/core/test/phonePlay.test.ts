@@ -1,0 +1,291 @@
+import { describe, expect, it } from "vitest";
+import {
+  games,
+  history,
+  load,
+  recordPhonePlay,
+  sessions,
+  type IphoneGame,
+  type IphoneSession,
+  type PhonePlayGame,
+} from "../src/iphone";
+import {
+  PHONE_SESSION_ID_BASE,
+  phoneSessionId,
+  phoneSessions,
+  type PhoneDay,
+  type PhoneMade,
+} from "../src/phonePlay";
+
+const FROM = Date.parse("2026-12-12T00:00:00.000Z");
+const HOUR = 3_600_000;
+const NOW = FROM + 40 * HOUR;
+
+const day = (patch: Partial<PhoneDay> = {}): PhoneDay => ({
+  day: "2026-12-12",
+  fromMs: FROM,
+  toMs: FROM + 24 * HOUR,
+  seconds: 600,
+  readAtMs: NOW,
+  stretches: [],
+  made: [],
+  ...patch,
+});
+const stretch = (hour: number, seconds: number) => ({
+  startMs: FROM + hour * HOUR,
+  endMs: FROM + hour * HOUR + seconds * 1000,
+  seconds,
+});
+const make = (patch: Partial<PhoneDay>) =>
+  phoneSessions("phone", "Subway Surf", day(patch));
+const sum = (made: PhoneMade[]) =>
+  made.reduce((all, it) => all + it.seconds, 0);
+
+describe("the sessions of a day", () => {
+  it("is one without a time of day when nobody saw when", () => {
+    expect(make({})).toMatchObject([
+      { startMs: FROM + 12 * HOUR, seconds: 600, dayOnly: true },
+    ]);
+    expect(make({ seconds: 59 })).toEqual([]);
+  });
+
+  it("stays inside the day, however long it is", () => {
+    const [long] = make({ seconds: 20 * 3600 });
+    expect(long.startMs).toBe(FROM + 4 * HOUR);
+  });
+
+  it("lies before the phone was asked, and does not wander", () => {
+    const first = make({ readAtMs: FROM + 9 * HOUR });
+    expect(first[0].startMs).toBe(FROM + 9 * HOUR - 600_000);
+    const evening = make({
+      readAtMs: FROM + 20 * HOUR,
+      seconds: 900,
+      made: first,
+    });
+    expect(evening[0]).toEqual({ ...first[0], seconds: 900 });
+  });
+
+  it("takes the times where they are known", () => {
+    const made = make({
+      seconds: 900,
+      stretches: [stretch(8, 310), stretch(18, 600)],
+    });
+    expect(made.map((it) => it.startMs)).toEqual([
+      FROM + 8 * HOUR,
+      FROM + 18 * HOUR,
+    ]);
+    expect(made.some((it) => it.dayOnly)).toBe(false);
+    expect(sum(made)).toBeLessThanOrEqual(900);
+    expect(sum(made)).toBeGreaterThan(890);
+  });
+
+  it("never counts the time the phone lay there locked", () => {
+    const made = make({ seconds: 600, stretches: [stretch(8, 8 * 3600)] });
+    expect(made).toMatchObject([{ startMs: FROM + 8 * HOUR, seconds: 600 }]);
+  });
+
+  it("keeps what was played besides the known times", () => {
+    const made = make({ seconds: 1800, stretches: [stretch(18, 600)] });
+    expect(made.map((it) => [it.dayOnly, it.seconds])).toEqual([
+      [false, 600],
+      [true, 1200],
+    ]);
+    // Too short for a session of its own: part of the rest.
+    expect(make({ stretches: [stretch(18, 30)] })).toMatchObject([
+      { dayOnly: true, seconds: 600 },
+    ]);
+  });
+
+  it("leaves out what began after the phone was asked", () => {
+    const made = make({
+      readAtMs: FROM + 17 * HOUR,
+      stretches: [stretch(18, 600)],
+    });
+    expect(made).toMatchObject([{ dayOnly: true, seconds: 600 }]);
+  });
+
+  it("has ids no PC gives, the same every time", () => {
+    const id = phoneSessionId("phone", "Subway Surf", "2026-12-12");
+    expect(id).toBe(phoneSessionId("phone", "Subway Surf", "2026-12-12"));
+    expect(id).not.toBe(phoneSessionId("other", "Subway Surf", "2026-12-12"));
+    expect(id).toBeGreaterThan(PHONE_SESSION_ID_BASE);
+    expect(Number.isSafeInteger(id)).toBe(true);
+    const ids = new Set(
+      Array.from({ length: 20_000 }, (_, at) => phoneSessionId("p", "a", at)),
+    );
+    expect(ids.size).toBe(20_000);
+  });
+});
+
+describe("recordPhonePlay", () => {
+  type Value = { kind: string; key: string; content: unknown };
+  const open = (records: Value[]) => load(JSON.stringify(records));
+  const game = (patch: Partial<PhonePlayGame> = {}): PhonePlayGame => ({
+    app: "Subway Surf",
+    name: "Subway Surfers",
+    coverUrl: "https://cover",
+    igdbId: 6166,
+    gameId: 788149,
+    days: [day()],
+    ...patch,
+  });
+  const run = (played: PhonePlayGame[], gone: string[] = []) => {
+    const answer = JSON.parse(
+      recordPhonePlay(
+        JSON.stringify({ device: "phone", games: played, gone }),
+        NOW,
+      ),
+    ) as {
+      records: { kind: string; key: string; content: string | null }[];
+      made: { made: PhoneMade[] }[];
+    };
+    return {
+      records: answer.records.map((it) => ({
+        ...it,
+        content: it.content === null ? null : JSON.parse(it.content),
+      })),
+      made: answer.made[0].made,
+    };
+  };
+
+  it("makes a session every PlayCounter understands", () => {
+    open([]);
+    const { records } = run([game()]);
+    expect(records).toHaveLength(1);
+    expect(records[0].content).toEqual({
+      id: Number(records[0].key),
+      gameId: 788149,
+      source: "igdb",
+      igdbId: 6166,
+      gameName: "Subway Surfers",
+      coverUrl: "https://cover",
+      exeName: "",
+      startedAt: "2026-12-12T12:00:00.000Z",
+      endedAt: "2026-12-12T12:10:00.000Z",
+      durationSeconds: 600,
+      origin: "iphone",
+      dayOnly: true,
+    });
+    open(records);
+    expect(JSON.parse(games(NOW)) as IphoneGame[]).toMatchObject([
+      { key: "igdb#6166", totalSeconds: 600, sessionCount: 1 },
+    ]);
+    expect(JSON.parse(sessions()) as IphoneSession[]).toMatchObject([
+      { origin: "iphone", dayOnly: true, seconds: 600 },
+    ]);
+    const { summary } = JSON.parse(history(NOW, FROM, NOW));
+    expect(summary).toMatchObject({
+      totalSeconds: 600,
+      activeDays: 1,
+      longestSessionSeconds: 0,
+    });
+  });
+
+  it("adds to the game the PC has already", () => {
+    const pc = {
+      id: 1,
+      gameId: 788149,
+      igdbId: 6166,
+      source: "igdb",
+      gameName: "Subway Surfers",
+      exeName: "surf.exe",
+      startedAt: "2026-12-11T12:00:00.000Z",
+      endedAt: "2026-12-11T13:00:00.000Z",
+      durationSeconds: 3600,
+    };
+    const before = [{ kind: "session", key: "1", content: pc }];
+    open(before);
+    open([...before, ...run([game()]).records]);
+    expect(JSON.parse(games(NOW)) as IphoneGame[]).toMatchObject([
+      { totalSeconds: 4200, sessionCount: 2 },
+    ]);
+  });
+
+  it("finds a game without a catalog entry by its name", () => {
+    const own = { name: "tile tempest", igdbId: undefined, gameId: undefined };
+    open([]);
+    const first = run([game(own)]).records[0].content;
+    expect(first).toMatchObject({ source: "custom" });
+    expect(first.gameId).toBeLessThan(0);
+    const pc = { ...first, id: 1, gameId: -5, gameName: "Tile Tempest" };
+    open([{ kind: "session", key: "1", content: { ...pc, origin: "manual" } }]);
+    expect(run([game(own)]).records[0].content).toMatchObject({
+      gameId: -5,
+      gameName: "Tile Tempest",
+    });
+  });
+
+  it("writes nothing twice, and only what is new", () => {
+    open([]);
+    const first = run([game()]);
+    open(first.records);
+    const same = game({ days: [day({ made: first.made })] });
+    expect(run([same]).records).toEqual([]);
+    const more = run([
+      game({ days: [day({ made: first.made, seconds: 900 })] }),
+    ]);
+    expect(more.records).toHaveLength(1);
+    expect(more.records[0].content.durationSeconds).toBe(900);
+  });
+
+  it("leaves a PC's changes alone", () => {
+    open([]);
+    const first = run([game()]);
+    const edited = {
+      ...first.records[0].content,
+      note: "On the train",
+      counts: { deaths: 3 },
+      durationSeconds: 300,
+      newField: true,
+    };
+    open([{ ...first.records[0], content: edited }]);
+    const same = game({ days: [day({ made: first.made })] });
+    expect(run([same]).records).toEqual([]);
+    const more = game({ days: [day({ made: first.made, seconds: 900 })] });
+    expect(run([more]).records[0].content).toMatchObject({
+      note: "On the train",
+      counts: { deaths: 3 },
+      newField: true,
+      durationSeconds: 900,
+    });
+    // Deleted there, it stays deleted.
+    open([]);
+    expect(run([more], [first.records[0].key]).records).toEqual([]);
+  });
+
+  it("adds nothing again after a new installation", () => {
+    open([]);
+    const first = run([game()]);
+    open(first.records);
+    const again = run([game()]);
+    expect(again.records).toEqual([]);
+    expect(again.made).toEqual(first.made);
+  });
+
+  it("takes the sessions back when it is no game", () => {
+    open([]);
+    const first = run([game()]);
+    open(first.records);
+    const gone = run([game({ days: [day({ seconds: 0, made: first.made })] })]);
+    expect(gone.records).toEqual([
+      { kind: "session", key: first.records[0].key, content: null },
+    ]);
+    expect(gone.made).toEqual([]);
+  });
+
+  it("puts the times in once they are known", () => {
+    open([]);
+    const first = run([game()]);
+    open(first.records);
+    const next = run([
+      game({
+        days: [day({ made: first.made, stretches: [stretch(18, 600)] })],
+      }),
+    ]);
+    expect(next.records.map((it) => it.content === null)).toEqual([
+      false,
+      true,
+    ]);
+    expect(next.records[0].content).not.toHaveProperty("dayOnly");
+  });
+});
