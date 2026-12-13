@@ -11,7 +11,6 @@ import { takeScreenshot } from "./screenshots";
 import { openScreenshotBox, openToMarkUp } from "./screenshotBox";
 import { togglePauseFromHotkey } from "./tracker";
 import { useAppStore } from "./store";
-import type { Settings } from "@playcounter/shared";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
 
@@ -74,22 +73,6 @@ const hotkeyEvents: Partial<Record<HotkeySetting, string>> = {
   counterUndoHotkey: "playcounter:counter-undo-hotkey",
   counterBoxHotkey: "playcounter:counter-box-hotkey",
 };
-/** "Screenshot with caption" is gone (docs/session-screenshots-plan.md): a
- *  key saved for it goes to "Screenshot and mark up", which has the caption
- *  field, unless that one has a key of its own. */
-export function moveCaptionHotkey<T extends object>(
-  saved: T | undefined,
-): Partial<Settings> {
-  if (!saved || !("screenshotCaptionHotkey" in saved)) return saved ?? {};
-  const { screenshotCaptionHotkey: captionKey, ...rest } = saved as T & {
-    screenshotCaptionHotkey?: unknown;
-  } & Partial<Settings>;
-  return typeof captionKey === "string" &&
-    captionKey &&
-    !rest.screenshotMarkUpHotkey
-    ? { ...rest, screenshotMarkUpHotkey: captionKey }
-    : rest;
-}
 
 export const useHotkeyStatus = create<{
   errors: Partial<Record<HotkeySetting, string>>;

@@ -1,7 +1,7 @@
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
 import { getT } from "../../i18n";
-import { importProfile } from "../../library/importProfiles";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
+import { importProfile } from "@playcounter/core/library/importProfiles";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import type { ImportStage } from "../../library/importSession";
 import { currentPlatform } from "../../platform";
 

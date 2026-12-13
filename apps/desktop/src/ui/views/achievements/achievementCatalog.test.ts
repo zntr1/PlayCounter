@@ -8,7 +8,7 @@ import {
   type AwardedMilestone,
   type MilestoneMetrics,
   type MilestoneNotificationKind,
-} from "../../../milestones";
+} from "@playcounter/core/milestones";
 import {
   groupMeta,
   buildAchievementCatalog,

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { achievementArt, type AchievementIconName } from "../achievementArt";
-import type { AppNotification } from "../notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import { getT } from "../i18n";
 import { cn } from "./cn";
 

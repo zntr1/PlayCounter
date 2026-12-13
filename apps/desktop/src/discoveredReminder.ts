@@ -1,4 +1,5 @@
-import { notificationEmoji, type AppNotification } from "./notifications";
+import { notificationEmoji } from "./notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import { getT } from "./i18n";
 
 const t = getT("shell");

@@ -20,7 +20,10 @@ vi.mock("../library/commit", () => ({ commitLibraryImports: vi.fn() }));
 import { commitLibraryImports } from "../library/commit";
 import { checkPlayCounterGameForMatches } from "../library/knownGameFiles";
 import { checkLibraryImportForMatches } from "../library/recheck";
-import type { LibraryImportCommit, LibraryImportEntry } from "../library/types";
+import type {
+  LibraryImportCommit,
+  LibraryImportEntry,
+} from "@playcounter/core/library/types";
 import { useAppStore } from "../store";
 import {
   acceptCommunityUpgrade,

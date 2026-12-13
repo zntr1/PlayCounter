@@ -56,7 +56,7 @@ import {
   useLauncherAccountChecks,
   useLoginWarningCount,
 } from "../library/loginHealth";
-import { importProfile } from "../library/importProfiles";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import { PlayCounterLoader } from "../brand/PlayCounterLoader";
 import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import {
@@ -64,7 +64,7 @@ import {
   deactivateControllerMode,
 } from "../controllerBridge";
 import { emulatorAssetUrls } from "../emulators/assets";
-import { EMULATORS, EMULATOR_IDS, isEmulatorId } from "../emulators/registry";
+import { EMULATORS, EMULATOR_IDS, isEmulatorId } from "@playcounter/core/emulators/registry";
 import { BackToTopButton } from "./BackToTopButton";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { RequestWarning } from "./RequestWarning";
@@ -96,7 +96,7 @@ import {
   DEFAULT_CONTENT_SCALE,
   DEFAULT_MENU_SCALE,
   normalizeInterfaceScale,
-} from "../interfaceScale";
+} from "@playcounter/core/interfaceScale";
 import { toggleFullscreen, useWindowDragRegion } from "../fullscreen";
 import {
   ControllerButtonGlyph,

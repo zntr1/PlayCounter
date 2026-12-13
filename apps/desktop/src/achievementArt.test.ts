@@ -12,8 +12,8 @@ import {
   STREAK_DAYS,
   TOTAL_HOURS,
   VERIFIED_COUNTS,
-} from "./milestones";
-import type { NotificationKind } from "./notifications";
+} from "@playcounter/core/milestones";
+import type { NotificationKind } from "@playcounter/core/notificationTypes";
 
 const EXPECTED_ICONS: Record<NotificationKind, AchievementIconName> = {
   "feedback-reply": "message-square",

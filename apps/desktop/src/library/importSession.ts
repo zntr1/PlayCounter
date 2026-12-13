@@ -4,12 +4,15 @@ import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
 import { create } from "zustand";
 import { saveAchievementLists } from "../achievements/achievementLists";
 import { getT } from "../i18n";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { nativeText } from "../nativeText";
 import { readPersistedText } from "../persistence";
 import { useAppStore, type GameMetadata } from "../store";
-import { importExeCandidates } from "./exeCandidates";
-import { holdsAccount, readAgain } from "./accountReadings";
+import { importExeCandidates } from "@playcounter/core/library/exeCandidates";
+import {
+  holdsAccount,
+  readAgain,
+} from "@playcounter/core/library/accountReadings";
 import {
   librarySearchQuery,
   reverseResolveLibraryGame,
@@ -24,8 +27,11 @@ import {
   type ImportGroupKey,
 } from "./importGroups";
 import { buildLibraryImportCommit } from "./importPlan";
-import { importProfile, type ImportScope } from "./importProfiles";
-import type { BuiltinImportProviderId } from "./importProviders";
+import {
+  importProfile,
+  type ImportScope,
+} from "@playcounter/core/library/importProfiles";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { importNowShareLater, runLibraryImport } from "./importRun";
 import {
   refreshKeptLogins,
@@ -45,8 +51,8 @@ import type {
   ResolvedLibraryGame,
   ScannedExecutable,
   ScannedLibraryGame,
-} from "./types";
-import { libraryEntryKey } from "./types";
+} from "@playcounter/core/library/types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 
 /* One import at a time: the launcher being imported, its scan and the
    player's choices. It lives outside the view, so a finished review is still

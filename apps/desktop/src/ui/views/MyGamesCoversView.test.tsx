@@ -7,7 +7,7 @@ import { commitLibraryImports } from "../../library/commit";
 import { buildLibraryImportCommit } from "../../library/importPlan";
 import { STORAGE_KEY } from "../../persistence";
 import { useAppStore, type ActiveSession } from "../../store";
-import { resolveMyGamesPresentation } from "../myGamesPresentation";
+import { resolveMyGamesPresentation } from "@playcounter/core/ui/myGamesPresentation";
 import { LibraryTestShell } from "./libraryTestShell";
 
 /* The Covers view (Phil, 2026-11-22): only the cover; name, playtime, Play

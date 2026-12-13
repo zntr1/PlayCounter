@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { GameJournal } from "../personalLibrary";
+import type { GameJournal } from "@playcounter/core/personalLibrary";
 import { useAppStore, type GameIdentityRef } from "../store";
 import { PersonalLibraryContext } from "./PersonalLibraryContext";
 import {

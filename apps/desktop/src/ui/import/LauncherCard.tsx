@@ -12,7 +12,10 @@ import { Trans } from "react-i18next";
 import { getT } from "../../i18n";
 import type { KeptLogin } from "../../library/keptLogins";
 import type { LoginHealth } from "../../library/loginHealth";
-import { importProfile, type ImportScope } from "../../library/importProfiles";
+import {
+  importProfile,
+  type ImportScope,
+} from "@playcounter/core/library/importProfiles";
 import type { ImportSession } from "../../library/importSession";
 import { Panel } from "../components";
 import { Button } from "../primitives";

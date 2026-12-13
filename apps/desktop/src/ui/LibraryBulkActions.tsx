@@ -25,7 +25,7 @@ import {
   shelfHides,
   type GameStatus,
   type GameTier,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import {
   Button,
   ContextMenu,

@@ -2,7 +2,7 @@ import type { GameSource } from "@playcounter/shared";
 import { useCallback, useMemo } from "react";
 import { create } from "zustand";
 import { useCurrentCovers } from "./currentCovers";
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   customHeroArtKey,
   personalGameIdentity,

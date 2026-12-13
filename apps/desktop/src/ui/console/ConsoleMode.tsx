@@ -49,8 +49,8 @@ import {
 } from "../../gameDetails";
 import { appLocale, formatNumericDate, getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
-import { ownGamesFromState, type GameSummary } from "../../library/ownGames";
-import { gameStatusLabel } from "../../personalLibrary";
+import { ownGamesFromState, type GameSummary } from "@playcounter/core/library/ownGames";
+import { gameStatusLabel } from "@playcounter/core/personalLibrary";
 import {
   coverOverride,
   markCoverUnavailable,
@@ -60,7 +60,7 @@ import {
 import { currentPlatform } from "../../platform";
 import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
 import { returnToRunningGame } from "../../returnToGame";
-import { playedSeconds } from "../../sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import {
   customHeroArtKey,
   selectLibraryExeCache,

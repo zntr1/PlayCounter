@@ -1,6 +1,6 @@
 import type { Session } from "@playcounter/shared";
-import { SESSION_NOTE_LIMIT } from "./personalLibrary";
-import { addCounts } from "./counters";
+import { SESSION_NOTE_LIMIT } from "@playcounter/core/personalLibrary";
+import { addCounts } from "@playcounter/core/counters";
 
 /* Edit, split and combine History sessions. A session stays "start to end":
    its played time is always end − start, so none of these store anything new

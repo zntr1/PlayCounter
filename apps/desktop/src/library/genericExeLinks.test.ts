@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ExeCacheEntry, LaunchTarget } from "../store";
 import { canSuggestCustomGameToCommunity } from "../store";
-import { launchTargetsForGame } from "../gameLaunch";
-import { isGenericExeName } from "./exeCandidates";
+import { launchTargetsForGame } from "@playcounter/core/gameLaunch";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import {
   gameFolderName,
   gamesLinkedToExe,
@@ -12,9 +12,9 @@ import {
   isSortedGenericCopy,
   localCustomGameId,
   moveGenericNameLinksToFolders,
-} from "./genericExeLinks";
-import { scopedExeLinkKey } from "./scopedLinks";
-import type { IgnoredExeFolder, ScopedExeLink } from "./types";
+} from "@playcounter/core/library/genericExeLinks";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
+import type { IgnoredExeFolder, ScopedExeLink } from "@playcounter/core/library/types";
 import { createTransferData } from "../backup";
 
 const TUPAC = String.raw`D:\Games\Tupac\Game.exe`;

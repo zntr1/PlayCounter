@@ -22,7 +22,7 @@ import {
   type HistorySelection,
   type PlayHabits,
   type TopGame,
-} from "../../../historyStats";
+} from "@playcounter/core/historyStats";
 import { ColumnChart } from "../../charts/ColumnChart";
 import { assignGameColors, gameColor } from "../../charts/gameColors";
 import { PaceChart } from "../../charts/PaceChart";

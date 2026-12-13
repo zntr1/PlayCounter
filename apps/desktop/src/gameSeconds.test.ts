@@ -3,7 +3,7 @@ import {
   gameSecondsKey,
   gameSecondsKeys,
   sanitizeGameSecondsRecord,
-} from "./gameSeconds";
+} from "@playcounter/core/gameSeconds";
 
 describe("game seconds keys", () => {
   it("normalizes unknown sources and deduplicates aliases", () => {

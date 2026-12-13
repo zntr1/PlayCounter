@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   azaharAdapter,
   discoverAzaharLaunchTarget,
   readAzaharTitle,
-} from "./azahar";
+} from "@playcounter/core/emulators/azahar";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const IDLE = "Azahar 2126.2";

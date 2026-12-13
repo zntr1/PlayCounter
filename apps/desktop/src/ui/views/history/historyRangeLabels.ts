@@ -3,7 +3,7 @@ import {
   resolveHistorySelection,
   type HistoryRange,
   type HistorySelection,
-} from "../../../historyStats";
+} from "@playcounter/core/historyStats";
 import { appLocale, getT } from "../../../i18n";
 
 const t = getT("history");

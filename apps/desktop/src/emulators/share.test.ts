@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emulatorShareControl, isShareableEmulatorMapping } from "./share";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 
 function mapping(overrides: Partial<EmulatorMapping> = {}): EmulatorMapping {
   return {

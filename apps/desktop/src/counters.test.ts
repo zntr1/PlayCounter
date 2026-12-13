@@ -8,12 +8,12 @@ import {
   orderedCounters,
   sanitizeArchivedCounts,
   sanitizeGameCounters,
-} from "./counters";
+} from "@playcounter/core/counters";
 import { applyLanguage } from "./i18n";
-import { emptyJournal, mergeJournals } from "./personalLibrary";
+import { emptyJournal, mergeJournals } from "@playcounter/core/personalLibrary";
 import { createPersistedPayload, persistAppState } from "./persistence";
 import { combineSessions, splitSession } from "./sessionEdits";
-import { MAX_STORED_SESSIONS } from "./sessionPersistence";
+import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 import {

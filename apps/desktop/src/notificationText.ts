@@ -2,13 +2,13 @@ import {
   discoveredReviewNotificationText,
   openDiscoveredLabel,
 } from "./discoveredReminder";
-import { milestoneTitle, parseMilestoneId } from "./milestones";
+import { milestoneTitle, parseMilestoneId } from "@playcounter/core/milestones";
 import {
   openEmulatorLabel,
   screenshotBlackText,
   suggestionText,
-  type AppNotification,
 } from "./notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import { getT } from "./i18n";
 
 const t = getT("shell");

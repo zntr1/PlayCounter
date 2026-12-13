@@ -2,8 +2,8 @@ import clsx from "clsx";
 import { getT } from "../../i18n";
 import type { KeptLogin } from "../../library/keptLogins";
 import type { LoginHealth } from "../../library/loginHealth";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
-import type { LocalLibraryAccount } from "../../library/types";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
+import type { LocalLibraryAccount } from "@playcounter/core/library/types";
 import { providerTabConfig } from "../libraryProviderTabs";
 
 const accountsT = getT("accounts");

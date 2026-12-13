@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AchievementList } from "@playcounter/shared";
 import { useAppStore, type ActiveSession } from "../store";
 import { useKeptLogins } from "../library/keptLogins";
-import type { LibraryImportEntry } from "../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),

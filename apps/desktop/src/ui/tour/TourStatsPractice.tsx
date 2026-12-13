@@ -1,7 +1,7 @@
 import type { Session } from "@playcounter/shared";
 import { useEffect, useMemo, useState } from "react";
 import type { StoreApi } from "zustand";
-import type { HistorySelection } from "../../historyStats";
+import type { HistorySelection } from "@playcounter/core/historyStats";
 import type { PersonalLibraryState } from "../../personalLibraryStore";
 import { useAppStore } from "../../store";
 import { PersonalLibraryContext } from "../PersonalLibraryContext";

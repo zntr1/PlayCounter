@@ -2,7 +2,7 @@ import type { Game } from "@playcounter/shared";
 import { AlertTriangle, Gamepad2, Loader2, Radio, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { creditableSeconds } from "../../../emulators/resolve";
-import type { EmulatorObservation } from "../../../emulators/types";
+import type { EmulatorObservation } from "@playcounter/core/emulators/types";
 import { useAppStore, useIsOffline } from "../../../store";
 import {
   addCustomEmulatorGame,

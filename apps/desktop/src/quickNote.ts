@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { coverOverride } from "./pickedCovers";
-import { countFromMs } from "./sessionTime";
+import { countFromMs } from "@playcounter/core/sessionTime";
 import { currentPlatform } from "./platform";
 import { useAppStore } from "./store";
 import { formatDuration } from "./ui/components";

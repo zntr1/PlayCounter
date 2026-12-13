@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { LibraryScanResult, ScannedLibraryGame } from "./types";
+import type { LibraryScanResult, ScannedLibraryGame } from "@playcounter/core/library/types";
 import { getT } from "../i18n";
 import { refreshKeptLogins, useKeptLogins } from "./keptLogins";
 import {

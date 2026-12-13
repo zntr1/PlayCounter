@@ -1,5 +1,5 @@
 import { Gamepad2 } from "lucide-react";
-import { adapterFor, EMULATORS } from "../../../emulators/registry";
+import { adapterFor, EMULATORS } from "@playcounter/core/emulators/registry";
 import { appLocale, getT } from "../../../i18n";
 import type { TourDefinition } from "../tourTypes";
 import { a } from "./shared";

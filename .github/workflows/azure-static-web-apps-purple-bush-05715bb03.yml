@@ -12,6 +12,7 @@ on:
       - "package.json"
       # The library in a browser (playcounter.app/me) is built from the app.
       - "apps/desktop/**"
+      - "packages/core/**"
       - "packages/shared/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/azure-static-web-apps-purple-bush-05715bb03.yml"

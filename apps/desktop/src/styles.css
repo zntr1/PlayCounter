@@ -2380,6 +2380,9 @@ img[data-img-failed] {
     position: sticky;
     top: 0;
     display: grid;
+    /* Without a column of its own the longest name sets the width, and every
+       button grows over the page beside the menu. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
 

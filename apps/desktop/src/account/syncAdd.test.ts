@@ -8,9 +8,12 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
-import { addPreview } from "./addPreview";
-import { createAccountSync, type JoinStep } from "./sync";
-import { memorySyncState } from "./syncState";
+import { addPreview } from "@playcounter/core/account/addPreview";
+import {
+  createAccountSync,
+  type JoinStep,
+} from "@playcounter/core/account/sync";
+import { memorySyncState } from "@playcounter/core/account/syncState";
 
 // Written from docs/account-merge-plan.md, Part A and "For step 4: how the
 // two flows are meant": a PC that has a library signs in to an account that

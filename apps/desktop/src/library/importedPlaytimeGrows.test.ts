@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@playcounter/shared";
-import { milestoneMetrics, recordedSecondsByGame } from "../milestones";
+import {
+  milestoneMetrics,
+  recordedSecondsByGame,
+} from "@playcounter/core/milestones";
 import { persistAppState, STORAGE_KEY } from "../persistence";
 import {
   effectiveTotalSeconds,
   trackedSinceReadSeconds,
-} from "../playtimeAdjustments";
+} from "@playcounter/core/playtimeAdjustments";
 import { createGameIdentityResolver, useAppStore } from "../store";
 import {
   fillRecordedSecondsAtRead,
@@ -14,8 +17,11 @@ import {
   setGamePlaytime,
 } from "../tracker";
 import { commitLibraryImports, recordedSecondsAtRead } from "./commit";
-import { providerFloors } from "./playtimeFloor";
-import type { LibraryImportCommit, LibraryImportEntry } from "./types";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
+import type {
+  LibraryImportCommit,
+  LibraryImportEntry,
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

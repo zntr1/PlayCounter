@@ -188,7 +188,9 @@ export function SettingsView() {
                     aria-hidden="true"
                     className={cn("shrink-0", current && "text-accent-ink")}
                   />
-                  <span className="settings-menu-label">{group.title()}</span>
+                  <span className="settings-menu-label" title={group.title()}>
+                    {group.title()}
+                  </span>
                   {count !== null ? (
                     count > 0 ? (
                       <span className="font-mono text-xs text-text-muted">

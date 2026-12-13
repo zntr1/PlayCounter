@@ -1,6 +1,6 @@
 import { Timer } from "lucide-react";
 import { useState } from "react";
-import type { GameSeason, HistoryRange } from "../../../historyStats";
+import type { GameSeason, HistoryRange } from "@playcounter/core/historyStats";
 import { ChartTooltip, useChartTooltip } from "../../charts/ChartTooltip";
 import {
   addDays,

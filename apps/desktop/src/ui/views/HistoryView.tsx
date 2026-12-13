@@ -27,9 +27,12 @@ import {
   withLifetimeTotals,
   type HistoryHighlight,
   type HistorySelection,
-} from "../../historyStats";
-import { providerFloorKey, providerFloors } from "../../library/playtimeFloor";
-import { gameLifetimeTotals } from "../../milestones";
+} from "@playcounter/core/historyStats";
+import {
+  providerFloorKey,
+  providerFloors,
+} from "@playcounter/core/library/playtimeFloor";
+import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { useCoverUrl, usePickedCovers } from "../../pickedCovers";
 import {
   createGameIdentityResolver,

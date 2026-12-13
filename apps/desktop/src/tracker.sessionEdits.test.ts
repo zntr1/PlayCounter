@@ -4,8 +4,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
   invoke: vi.fn(),
 }));
-import { milestoneMetrics } from "./milestones";
-import { MAX_STORED_SESSIONS } from "./sessionPersistence";
+import { milestoneMetrics } from "@playcounter/core/milestones";
+import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { createGameIdentityResolver, useAppStore } from "./store";
 import {
   combineHistorySessions,

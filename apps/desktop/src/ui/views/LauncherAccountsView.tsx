@@ -33,8 +33,8 @@ import {
   refreshKeptLogins,
   signOutKeptLogin,
   useAllKeptLogins,
-  type KeptLoginService,
 } from "../../library/keptLogins";
+import type { KeptLoginService } from "@playcounter/core/library/importProfiles";
 import { loadLibraryProvider } from "../../library/providers";
 import { signInBattleNetAccount } from "../../library/battlenetAccount";
 import { signInEpicAccount } from "../../library/epicAccount";
@@ -48,8 +48,8 @@ import {
   signInNintendoAccount,
   signInNintendoWithLink,
 } from "../../library/nintendoAccount";
-import { importProfile } from "../../library/importProfiles";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
+import { importProfile } from "@playcounter/core/library/importProfiles";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { signInXboxAccount } from "../../library/providers/xbox";
 import {
   beginLoginAccountChange,
@@ -59,7 +59,7 @@ import {
   useLoginHealth,
 } from "../../library/loginHealth";
 import { openLauncherImport } from "../../library/importRequest";
-import type { LocalLibraryAccount } from "../../library/types";
+import type { LocalLibraryAccount } from "@playcounter/core/library/types";
 import { providerTabConfigs } from "../libraryProviderTabs";
 import {
   Button as SharedButton,

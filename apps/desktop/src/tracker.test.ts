@@ -1,5 +1,5 @@
 import type { Contribution, Game, Session } from "@playcounter/shared";
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import type { AccountServer } from "./account/http";
 import { configureAccountRuntime } from "./account/runtime";
 import { setAccountSession } from "./account/session";
@@ -17,13 +17,16 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: invokeMock,
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: openMock }));
-import { findManualLaunchTarget, manualLaunchTargetKey } from "./gameLaunch";
+import {
+  findManualLaunchTarget,
+  manualLaunchTargetKey,
+} from "@playcounter/core/gameLaunch";
 import { buildLibraryImportCommit } from "./library/importPlan";
 import {
   INSTALL_PRESENCE_RETRY_COOLDOWN_MS,
   INSTALL_PRESENCE_SUCCESS_COOLDOWN_MS,
 } from "./installPresence";
-import type { LibraryImportEntry } from "./library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import {
   createGameIdentityResolver,
   resolvedCanonicalGameKey,
@@ -78,7 +81,7 @@ import {
   adoptFolderGame,
   noteFolderExecutable,
 } from "./tracker";
-import { libraryEntryKey } from "./library/types";
+import { libraryEntryKey } from "@playcounter/core/library/types";
 import { readPersistedRecord } from "./persistence";
 
 // What a restart loads: the last write of every key, read the way PlayCounter

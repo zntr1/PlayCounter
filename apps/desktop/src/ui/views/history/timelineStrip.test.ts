@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { DailyTotal } from "../../../historyStats";
+import type { DailyTotal } from "@playcounter/core/historyStats";
 import {
   stripBarAt,
   stripBars,

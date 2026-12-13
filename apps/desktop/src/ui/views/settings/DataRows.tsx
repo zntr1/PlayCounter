@@ -7,7 +7,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
-import type { AddPreview } from "../../../account/addPreview";
+import type { AddPreview } from "@playcounter/core/account/addPreview";
 import {
   addBackupToLibrary,
   type LeaveOutAnswer,

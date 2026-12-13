@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "../store";
 import { forgetUninstalledLibraryInstalls } from "./installRecheck";
-import type { LibraryInstallEntry } from "./types";
+import type { LibraryInstallEntry } from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

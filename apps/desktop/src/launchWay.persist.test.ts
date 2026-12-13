@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { savedFieldHome } from "./account/records";
+import { savedFieldHome } from "@playcounter/core/account/records";
 import { createTransferData } from "./backup";
-import { findLaunchArguments, findLaunchWayChoice } from "./launchWay";
+import {
+  findLaunchArguments,
+  findLaunchWayChoice,
+} from "@playcounter/core/launchWay";
 import { STORAGE_KEY } from "./persistence";
 import { useAppStore } from "./store";
 import { hydrate, persist } from "./tracker";

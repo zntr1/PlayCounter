@@ -6,7 +6,7 @@ import {
   type LibraryImportEntry,
   type LibraryInstallEntry,
   type PlayCounterLibraryEntry,
-} from "../library/types";
+} from "@playcounter/core/library/types";
 import {
   canSwitchApprovedSuggestionToCommunity,
   type ExeCacheEntry,

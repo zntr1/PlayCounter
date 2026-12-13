@@ -14,7 +14,7 @@ import {
   libraryEntryKey,
   type LibraryImportEntry,
   type PlayCounterLibraryEntry,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 type LibraryMatchOffer = {
   entry: LibraryImportEntry;

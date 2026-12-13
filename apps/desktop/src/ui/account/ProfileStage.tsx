@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { usePlayerCard } from "../../account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import { profileTitle } from "../../account/profileBadges";
 import { useAccount } from "../../account/session";
 import { appLocale, getT } from "../../i18n";

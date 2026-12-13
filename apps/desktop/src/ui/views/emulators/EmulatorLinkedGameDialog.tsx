@@ -1,8 +1,8 @@
 import type { Game } from "@playcounter/shared";
 import { Gamepad2, Repeat2 } from "lucide-react";
 import { useState } from "react";
-import type { EmulatorMapping } from "../../../emulators/types";
-import { emulatorMappingProvenance } from "../../../emulators/provenance";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { emulatorMappingProvenance } from "@playcounter/core/emulators/provenance";
 import { mappingGameRef, useCoverUrl } from "../../../pickedCovers";
 import { useAppStore } from "../../../store";
 import { addCustomEmulatorGame, selectEmulatorGame } from "../../../tracker";

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bluestacksAdapter } from "./bluestacks";
-import { adapterFor, isEmulatorExe } from "./registry";
-import { contentKey } from "./signals";
-import type { RawEmulatorSignals } from "./types";
+import { bluestacksAdapter } from "@playcounter/core/emulators/bluestacks";
+import {
+  adapterFor,
+  isEmulatorExe,
+} from "@playcounter/core/emulators/registry";
+import { contentKey } from "@playcounter/core/emulators/signals";
+import type { RawEmulatorSignals } from "@playcounter/core/emulators/types";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 

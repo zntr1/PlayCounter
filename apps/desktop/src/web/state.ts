@@ -1,8 +1,8 @@
 import type { Session } from "@playcounter/shared";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
-import { ownGamesFromState, type GameSummary } from "../library/ownGames";
-import type { GameStatus, GameTier } from "../personalLibrary";
+import { ownGamesFromState, type GameSummary } from "@playcounter/core/library/ownGames";
+import type { GameStatus, GameTier } from "@playcounter/core/personalLibrary";
 import { getGameJournal, useAppStore } from "../store";
 
 /* What the web library's pages read: the games as My Games counts them, and

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useMemo, useRef, useState } from "react";
-import type { DailyTotal, HistoryRange } from "../../../historyStats";
+import type { DailyTotal, HistoryRange } from "@playcounter/core/historyStats";
 import { useElementWidth } from "../../charts/chartUtils";
 import { appLocale, getT } from "../../../i18n";
 import {

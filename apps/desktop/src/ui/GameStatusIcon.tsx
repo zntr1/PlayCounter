@@ -1,5 +1,5 @@
 import { cn } from "./cn";
-import { type GameStatus } from "../personalLibrary";
+import { type GameStatus } from "@playcounter/core/personalLibrary";
 import { STATUS_TONES } from "./statusTones";
 
 /** A progress status as its icon, in its colour. The same mark on the cover

@@ -3,15 +3,21 @@ import type {
   GameDetails,
   Session,
 } from "@playcounter/shared";
-import { DEATHS_COUNTER_ID, type GameCounter } from "../../counters";
-import { emptyJournal, journalKey } from "../../personalLibrary";
+import {
+  DEATHS_COUNTER_ID,
+  type GameCounter,
+} from "@playcounter/core/counters";
+import { emptyJournal, journalKey } from "@playcounter/core/personalLibrary";
 import { currentPlatform } from "../../platform";
 import {
   useAppStore,
   type ActiveSession,
   type GameIdentityRef,
 } from "../../store";
-import type { AwardedMilestone, MilestoneMetrics } from "../../milestones";
+import type {
+  AwardedMilestone,
+  MilestoneMetrics,
+} from "@playcounter/core/milestones";
 import type { GameLabel } from "../views/achievements/achievementCatalog";
 import { findTour } from "./tourDefinitions";
 import { emitTourEvent } from "./tourEvents";

@@ -6,7 +6,7 @@ import {
   pickLaunchWay,
   type LaunchWay,
   type LaunchWays,
-} from "./launchWay";
+} from "@playcounter/core/launchWay";
 
 /* docs/launch-choice-plan.md, "Rules". */
 

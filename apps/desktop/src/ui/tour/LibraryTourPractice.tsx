@@ -12,7 +12,7 @@ import {
   shelfHides,
   type GameStatus,
   type LibraryFilters,
-} from "../../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import type { QuickNoteLabel } from "../../quickNote";
 import { getGameJournal, useAppStore } from "../../store";
 import { formatDuration } from "../components";
@@ -36,7 +36,7 @@ import {
 import { PersonalLibraryContext } from "../PersonalLibraryContext";
 import { QuickNoteWindow } from "../QuickNoteWindow";
 import { useLibraryGameDrag } from "../libraryGameDrag";
-import type { MyGamesCardSize } from "../myGamesPresentation";
+import type { MyGamesCardSize } from "@playcounter/core/ui/myGamesPresentation";
 import { Button, ContextMenu, Switch } from "../primitives";
 import { useLibraryGridColumns } from "../useLibraryGridColumns";
 import {
@@ -48,7 +48,10 @@ import {
   makeCoreTourDemoGames,
   MyGamesSortSelect,
 } from "../views/MyGamesView";
-import { compareMyGames, type MyGamesSortKey } from "../myGamesSort";
+import {
+  compareMyGames,
+  type MyGamesSortKey,
+} from "@playcounter/core/ui/myGamesSort";
 import { TOUR_GTA_GAME_ID } from "./tourDemoGame";
 import {
   createLibraryTourStore,

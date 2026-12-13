@@ -1,5 +1,5 @@
-import { isEmulatorExe } from "./emulators/registry";
-import { matchesProcessPatternSet } from "./ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import type {
   AmbiguousProcessMatch,
   ExeCacheEntry,

@@ -1,9 +1,12 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { AccountApiError } from "./api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { accountServer } from "./http";
-import { isVisiting, VISIT_STORAGE_KEY } from "./visitFlag";
+import {
+  isVisiting,
+  VISIT_STORAGE_KEY,
+} from "@playcounter/core/account/visitFlag";
 
 /* A visit: signing in on someone else's PC (docs/visit-mode-plan.md). The
    owner's PlayCounter is put aside while it lasts (Rust: visit.rs) and comes

@@ -15,8 +15,8 @@ import {
   IMPORT_GROUP_ORDER,
   type ImportGroupKey,
 } from "../../library/importGroups";
-import { holdsAccount } from "../../library/accountReadings";
-import { importProfile } from "../../library/importProfiles";
+import { holdsAccount } from "@playcounter/core/library/accountReadings";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import {
   selectableGameIds,
   type ImportSession,

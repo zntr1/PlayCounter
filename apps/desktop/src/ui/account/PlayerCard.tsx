@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { usePlayerCard } from "../../account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import { setAccountTitle } from "../../account/runtime";
 import {
   profileBadges,
@@ -24,7 +24,7 @@ import {
 import { useAccount } from "../../account/session";
 import { appLocale, formatNumericDate, getT } from "../../i18n";
 import { useCoverLookup } from "../../pickedCovers";
-import { playedSeconds } from "../../sessionTime";
+import { playedSeconds } from "@playcounter/core/sessionTime";
 import { useAppStore, type ActiveSession } from "../../store";
 import { cn } from "../cn";
 import { formatDuration } from "../components";

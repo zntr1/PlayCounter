@@ -26,7 +26,7 @@ import {
   parkForVisit,
   trustedVisitEndpoint,
 } from "./visit";
-import { isVisiting, visitDatabase } from "./visitFlag";
+import { isVisiting, visitDatabase } from "@playcounter/core/account/visitFlag";
 
 /** What Rust holds: the owner's storage aside, the visit's mark, a kept
  *  sign-out. */

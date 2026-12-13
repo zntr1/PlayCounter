@@ -3,7 +3,7 @@ import type {
   LibraryAccount,
   LibraryScanResult,
   ScannedLibraryGame,
-} from "./types";
+} from "@playcounter/core/library/types";
 import { getT } from "../i18n";
 import { namedAccount, refreshKeptLogins, useKeptLogins } from "./keptLogins";
 import {

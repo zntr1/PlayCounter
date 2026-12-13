@@ -90,6 +90,11 @@ jobs:
           pnpm --filter @playcounter/shared build
           pnpm --filter @playcounter/desktop build
 
+      - name: Check the shared core
+        run: |
+          pnpm --filter @playcounter/core typecheck
+          pnpm --filter @playcounter/core test
+
       - name: Run desktop tests
         run: pnpm --filter @playcounter/desktop test
 

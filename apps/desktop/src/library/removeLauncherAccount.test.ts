@@ -3,10 +3,13 @@ import {
   achievementListKey,
   useAchievementLists,
 } from "../achievements/achievementLists";
-import { milestoneMetrics, parseMilestoneId } from "../milestones";
+import {
+  milestoneMetrics,
+  parseMilestoneId,
+} from "@playcounter/core/milestones";
 import { createGameIdentityResolver, useAppStore } from "../store";
 import { removeLauncherAccount, setGamePlaytime } from "../tracker";
-import { EARLIER_IMPORT } from "./accountReadings";
+import { EARLIER_IMPORT } from "@playcounter/core/library/accountReadings";
 import { commitLibraryImports } from "./commit";
 import { buildLibraryImportCommit } from "./importPlan";
 import {
@@ -14,10 +17,10 @@ import {
   readLibraryAutoAdd,
 } from "./libraryAutoAddState";
 import { myGamesKeys } from "./myGamesKeys";
-import { providerFloors } from "./playtimeFloor";
-import { scopedExeLinkKey } from "./scopedLinks";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
 import type { LibraryProviderId, Session } from "@playcounter/shared";
-import type { LibraryAccount } from "./types";
+import type { LibraryAccount } from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

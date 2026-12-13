@@ -19,6 +19,7 @@
     "tauri:build:prod": "tauri build --ci"
   },
   "dependencies": {
+    "@playcounter/core": "workspace:*",
     "@playcounter/shared": "workspace:*",
     "@tauri-apps/api": "^2.5.0",
     "@tauri-apps/plugin-autostart": "^2.5.1",

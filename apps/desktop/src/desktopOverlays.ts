@@ -1,6 +1,6 @@
 import type { LiveTimerCorner, Settings } from "@playcounter/shared";
-import type { AppNotification } from "./notifications";
-import { parseMilestoneId } from "./milestones";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
+import { parseMilestoneId } from "@playcounter/core/milestones";
 import { formatDuration } from "./ui/components";
 import type {
   DesktopOverlayKind,

@@ -8,7 +8,7 @@ import {
   mergeLastPlayedEvidence,
   shouldPromoteActiveGame,
   type MyGamesSortValue,
-} from "./myGamesSort";
+} from "@playcounter/core/ui/myGamesSort";
 
 function game(
   gameId: number,

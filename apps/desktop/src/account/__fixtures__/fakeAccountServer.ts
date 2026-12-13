@@ -7,7 +7,10 @@ import type {
   AccountRecordsResponse,
   AccountResponse,
 } from "@playcounter/shared";
-import { AccountApiError, type AccountApi } from "../api";
+import {
+  AccountApiError,
+  type AccountApi,
+} from "@playcounter/core/account/api";
 
 /* The account server's rules, small enough to read at a glance, for tests of
    the desktop's sync: a change is taken only on top of the version the

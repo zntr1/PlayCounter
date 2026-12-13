@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
-import { discoverEdenLaunchTarget, edenAdapter, readEdenTitle } from "./eden";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import {
+  discoverEdenLaunchTarget,
+  edenAdapter,
+  readEdenTitle,
+} from "@playcounter/core/emulators/eden";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const IDLE = "Eden | v0.0.4 | msvc-19.44.35211";

@@ -5,7 +5,7 @@ import {
   NEEDS_REVIEW_STATUSES,
   type DiscoveryReviewInput,
 } from "./discoveredReview";
-import { EMULATORS } from "./emulators/registry";
+import { EMULATORS } from "@playcounter/core/emulators/registry";
 import type { ExeCacheEntry, ProcessSnapshot } from "./store";
 
 const checkedAt = "2026-08-10T00:00:00.000Z";

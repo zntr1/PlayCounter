@@ -11,7 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { getSessionGameKey } from "../../historyStats";
+import { getSessionGameKey } from "@playcounter/core/historyStats";
 import { STORAGE_KEY } from "../../persistence";
 import { useAppStore } from "../../store";
 import { resetGameColors } from "../charts/gameColors";

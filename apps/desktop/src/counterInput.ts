@@ -9,7 +9,7 @@ import {
   journalCounters,
   orderedCounters,
   type CounterTally,
-} from "./counters";
+} from "@playcounter/core/counters";
 import {
   newestSession,
   showCounterOverlay,
@@ -163,6 +163,18 @@ export function countWithKey(counterId: string) {
   )
     return;
   countAndAnswer(session, counterId, 1);
+}
+
+/** Counted on the player's iPhone, for the session shown there. */
+export function countFromPhone(
+  sessionId: number,
+  counterId: string,
+  delta: number,
+) {
+  const session = useAppStore
+    .getState()
+    .activeSessions.find((active) => active.id === sessionId);
+  if (session) countAndAnswer(session, counterId, delta);
 }
 
 /* A counter's own key ─────────────────────────────────────────────────────

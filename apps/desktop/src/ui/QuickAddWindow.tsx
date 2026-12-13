@@ -18,7 +18,7 @@ import {
 } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
 import { formatSearchPlatforms } from "../searchPlatforms";
-import type { GameStatus } from "../personalLibrary";
+import type { GameStatus } from "@playcounter/core/personalLibrary";
 import type {
   QuickAddChoice,
   QuickAddGame,

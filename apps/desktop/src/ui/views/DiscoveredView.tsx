@@ -68,7 +68,7 @@ import {
   type ExeDetails,
 } from "../exeDetails";
 import { describeExeFolder, type GameLocation } from "../../exeFolder";
-import { isEmulatorExe } from "../../emulators/registry";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { SoftwareDialog } from "../SoftwareDialog";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
 import { hasOpenContextMenu } from "../ContextMenu";
@@ -108,12 +108,12 @@ import {
   pendingFolderFind,
   readWatchFolders,
 } from "../../library/watchFolderState";
-import { isGenericExeName } from "../../library/exeCandidates";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import {
   gameFolderName,
   genericExeFolder,
   isSortedGenericCopy,
-} from "../../library/genericExeLinks";
+} from "@playcounter/core/library/genericExeLinks";
 import { notifyFolderIgnored } from "./folderIgnoredToast";
 import { appLocale, getT } from "../../i18n";
 import { nativeText } from "../../nativeText";

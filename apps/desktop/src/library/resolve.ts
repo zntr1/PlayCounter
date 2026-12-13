@@ -5,10 +5,13 @@ import type {
   LibraryResolveRequest,
   LibraryResolveResponse,
 } from "@playcounter/shared";
-import type { ResolvedLibraryGame, ScannedLibraryGame } from "./types";
+import type {
+  ResolvedLibraryGame,
+  ScannedLibraryGame,
+} from "@playcounter/core/library/types";
 import { getT } from "../i18n";
-import { importProfile } from "./importProfiles";
-import { isBuiltinImportProvider } from "./importProviders";
+import { importProfile } from "@playcounter/core/library/importProfiles";
+import { isBuiltinImportProvider } from "@playcounter/core/library/importProviders";
 
 const t = getT("import");
 

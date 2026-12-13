@@ -1,8 +1,11 @@
-import type { GameSummary } from "../library/ownGames";
-import type { GameJournal, PersonalShelf } from "../personalLibrary";
+import type { GameSummary } from "@playcounter/core/library/ownGames";
+import type {
+  GameJournal,
+  PersonalShelf,
+} from "@playcounter/core/personalLibrary";
 import type { GameIdentityRef } from "../store";
 import { matchesShelf } from "../ui/LibraryOrganization";
-import { compareMyGames } from "../ui/myGamesSort";
+import { compareMyGames } from "@playcounter/core/ui/myGamesSort";
 
 /* The shelves in console mode's top bar (docs/console-mode-plan.md). Only
    games Play can start are shown; the rest follows My Games: a shelf that

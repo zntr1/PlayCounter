@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   discoverShadps4LaunchTarget,
   readShadps4Title,
   shadps4Adapter,
-} from "./shadps4";
+} from "@playcounter/core/emulators/shadps4";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 // src/emulator.cpp: "shadPS4 v<ver> | <id> - <TITLE> <<APP_VER>>".

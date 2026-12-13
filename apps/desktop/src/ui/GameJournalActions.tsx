@@ -19,7 +19,7 @@ import {
   gameStatusLabel,
   shelfHides,
   type GameTier,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import type { GameIdentityRef } from "../store";
 import {
   ContextMenuHeading,

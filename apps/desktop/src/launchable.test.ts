@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorLaunchTarget } from "./emulatorLaunch";
-import type { EmulatorMapping } from "./emulators/types";
-import type { LaunchTargetLike } from "./gameLaunch";
-import { isLaunchable, type LaunchSources } from "./launchable";
+import type { EmulatorLaunchTarget } from "@playcounter/core/emulatorLaunch";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import type { LaunchTargetLike } from "@playcounter/core/gameLaunch";
+import { isLaunchable, type LaunchSources } from "@playcounter/core/launchable";
 
 const owner = { gameId: 42, source: "igdb" as const };
 

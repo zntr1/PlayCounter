@@ -387,6 +387,7 @@
   "VISIT": "ВИЗИТ",
   "Visit": "Визит",
   "Visiting since {{date}}. Last seen {{seen}}": "В гостях с {{date}}. Последняя активность: {{seen}}",
+  "That iPhone is signed out of your account. Your account keeps everything.": "На этом iPhone будет выполнен выход из вашего аккаунта. В аккаунте всё сохранится.",
   "That PC removes your data the next time it is online. Your account keeps everything.": "Этот ПК удалит ваши данные, когда в следующий раз будет в сети. В аккаунте всё сохранится.",
   "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.": "Отключено во время визита: на этом ПК не сохраняется ничего вашего, а данные владельца остаются как есть.",
   "Always in your account": "Всегда в вашем аккаунте",

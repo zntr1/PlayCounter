@@ -1,5 +1,5 @@
-import { adapterFor } from "../emulators/registry";
-import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
+import { adapterFor } from "@playcounter/core/emulators/registry";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import {
   canonicalGameKey,
   createGameIdentityResolver,

@@ -17,7 +17,7 @@ import {
   DEFAULT_MENU_SCALE,
   SCALE_OPTIONS,
   normalizeInterfaceScale,
-} from "../../../interfaceScale";
+} from "@playcounter/core/interfaceScale";
 import { useAppStore } from "../../../store";
 import { DEFAULT_ACCENT_COLOR } from "../../../theme";
 import { cn } from "../../cn";

@@ -10,7 +10,7 @@ import {
   GAME_STATUSES,
   gameStatusLabel,
   type GameStatus,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { currentPlatform } from "./platform";
 import { boxLook } from "./quickNote";
 import {
