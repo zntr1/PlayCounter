@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAppStore } from "../../../store";
-import { GAME_TIERS } from "../../../personalLibrary";
+import { GAME_TIERS } from "@playcounter/core/personalLibrary";
 import { TIER_TONES } from "../../journalStyles";
 import { TierTile } from "./GameDetailsDialog";
 

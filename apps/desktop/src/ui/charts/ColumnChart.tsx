@@ -1,6 +1,6 @@
 import { cn } from "../cn";
 import { useMemo, useRef, useState } from "react";
-import type { HistoryBucket } from "../../historyStats";
+import type { HistoryBucket } from "@playcounter/core/historyStats";
 import { formatDuration } from "../components";
 import { ChartTooltip, useChartTooltip } from "./ChartTooltip";
 import { useElementWidth } from "./chartUtils";

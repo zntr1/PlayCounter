@@ -22,10 +22,10 @@ import {
   skipImportGame,
   unskipImportGame,
 } from "../../library/importSession";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
-import type { ImportScope } from "../../library/importProfiles";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
+import type { ImportScope } from "@playcounter/core/library/importProfiles";
 import type { ImportGroupKey } from "../../library/importGroups";
-import type { LibraryImportEntry } from "../../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import { useAppStore, type GameMetadata } from "../../store";
 
 /* Who the import screens work for. In the app that is the one real import

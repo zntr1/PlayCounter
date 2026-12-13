@@ -4,14 +4,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LibraryKnownExecutable } from "@playcounter/shared";
-import type { BuiltinImportProviderId } from "../../library/importProviders";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import type {
   LibraryImportEntry,
   LibraryScanResult,
   ResolvedLibraryGame,
   ScannedExecutable,
   ScannedLibraryGame,
-} from "../../library/types";
+} from "@playcounter/core/library/types";
 import type { GameMetadata } from "../../store";
 
 const mocks = vi.hoisted(() => ({

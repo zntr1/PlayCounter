@@ -1,8 +1,8 @@
 import type { FeedbackRepliesResponse } from "@playcounter/shared";
-import { AccountApiError } from "./account/api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { fetchAccountFeedbackReplies } from "./account/runtime";
 import { useAccount } from "./account/session";
-import { isVisiting } from "./account/visitFlag";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { isFeedbackReplyId } from "./notifications";
 import { requestJsonResponse } from "./requestJson";
 import { useAppStore } from "./store";

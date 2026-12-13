@@ -19,7 +19,7 @@ import {
   withCounts,
   withoutCounter,
   type GameCounter,
-} from "./counters";
+} from "@playcounter/core/counters";
 import {
   NAME_LIMIT,
   NOTE_LIMIT,
@@ -31,7 +31,7 @@ import {
   updateJournalTiers,
   withStatus,
   writeJournal,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 
 export type PersonalLibraryActions = Pick<
   AppState,

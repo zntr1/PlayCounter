@@ -3,11 +3,11 @@ import type { Session } from "@playcounter/shared";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EARLIER_IMPORT } from "../../library/accountReadings";
+import { EARLIER_IMPORT } from "@playcounter/core/library/accountReadings";
 import { commitLibraryImports } from "../../library/commit";
-import { providerFloors } from "../../library/playtimeFloor";
-import type { LibraryAccount } from "../../library/types";
-import { milestoneMetrics } from "../../milestones";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
+import type { LibraryAccount } from "@playcounter/core/library/types";
+import { milestoneMetrics } from "@playcounter/core/milestones";
 import {
   createGameIdentityResolver,
   useAppStore,

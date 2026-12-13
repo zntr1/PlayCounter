@@ -4,8 +4,8 @@ import { discoveredReviewNotification } from "./discoveredReminder";
 import {
   contributionNotification,
   emulatorContributionNotification,
-  type AppNotification,
 } from "./notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import { notificationText } from "./notificationText";
 
 const reviewedAt = "2026-08-09T12:00:00.000Z";

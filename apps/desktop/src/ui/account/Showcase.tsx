@@ -27,21 +27,21 @@ import {
 import { achievementSummary } from "../../achievements/model";
 import { loadAchievementList } from "../../achievements/achievementLists";
 import { readSteamAchievements } from "../../achievements/steam";
-import {
-  usePlayerCard,
-  type CardGame,
-  type CardPlace,
-  type PlayerCardData,
-} from "../../account/playerCard";
+import type {
+  CardGame,
+  CardPlace,
+  PlayerCardData,
+} from "@playcounter/core/account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import {
   profileGame,
   profileGameRef,
   SHOWCASE_BLOCKS,
   showcaseOf,
   type ShowcaseBlock,
-} from "../../account/profile";
+} from "@playcounter/core/account/profile";
 import { appLocale, formatNumericDate, getT } from "../../i18n";
-import { gameStatusLabel } from "../../personalLibrary";
+import { gameStatusLabel } from "@playcounter/core/personalLibrary";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";

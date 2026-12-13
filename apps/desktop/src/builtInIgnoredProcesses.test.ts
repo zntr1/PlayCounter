@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { matchesProcessPatternSet } from "./ignoredProcessPatterns";
+import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 
 /** The list the app ships for Windows, read as the Rust side reads it. */
 const builtIn = new Set(

@@ -42,8 +42,8 @@ import {
   submitLocalLinkToCommunity,
   untrackGame,
 } from "./tracker";
-import { isGenericExeName } from "./library/exeCandidates";
-import { setPerFolderFiles } from "./library/perFolderFiles";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
+import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
 import {
   readWatchFolders,
   writeWatchFolders,

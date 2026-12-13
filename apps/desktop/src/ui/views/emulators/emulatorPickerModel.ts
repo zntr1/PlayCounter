@@ -3,8 +3,8 @@ import type {
   EmulatorContentObservation,
   EmulatorDetectionSource,
   EmulatorMappingShare,
-} from "../../../emulators/types";
-import { adapterFor } from "../../../emulators/registry";
+} from "@playcounter/core/emulators/types";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import { getT } from "../../../i18n";
 
 const t = getT("emulators");

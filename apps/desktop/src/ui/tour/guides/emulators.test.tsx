@@ -5,7 +5,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMULATORS } from "../../../emulators/registry";
+import { EMULATORS } from "@playcounter/core/emulators/registry";
 import { useAppStore } from "../../../store";
 import * as tracker from "../../../tracker";
 import { EmulatorView } from "../../views/EmulatorsView";

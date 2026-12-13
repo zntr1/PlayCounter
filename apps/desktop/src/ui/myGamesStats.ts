@@ -4,10 +4,13 @@ import type {
   LibraryStatCardId,
   Settings,
 } from "@playcounter/shared";
-import { providerFloorKey } from "../library/playtimeFloor";
+import { DEFAULT_LIBRARY_STAT_CARD_IDS } from "@playcounter/core/defaultSettings";
+import { providerFloorKey } from "@playcounter/core/library/playtimeFloor";
 import type { LibraryTabKind } from "./libraryTabs";
 import { hasUnknownProviderPlaytime } from "./providerLibrary";
 import { getT } from "../i18n";
+
+export { DEFAULT_LIBRARY_STAT_CARD_IDS };
 
 const t = getT("myGames");
 
@@ -198,13 +201,6 @@ export function libraryStatDefinitions(): readonly LibraryStatDefinition[] {
     },
   ];
 }
-
-export const DEFAULT_LIBRARY_STAT_CARD_IDS: readonly LibraryStatCardId[] = [
-  "games",
-  "playtime",
-  "recent",
-  "sessions",
-];
 
 export function libraryStatDefinitionsForKind(kind: LibraryTabKind) {
   return libraryStatDefinitions().filter((definition) =>

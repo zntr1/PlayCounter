@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { BuiltinImportProviderId } from "./importProviders";
+import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { useAppStore } from "../store";
 
 type ImportRequest = {

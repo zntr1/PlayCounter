@@ -1,4 +1,4 @@
-import type { NotificationKind } from "./notifications";
+import type { NotificationKind } from "@playcounter/core/notificationTypes";
 import {
   EMULATOR_VERIFIED_COUNTS,
   GAME_HOURS,
@@ -6,7 +6,7 @@ import {
   STREAK_DAYS,
   TOTAL_HOURS,
   VERIFIED_COUNTS,
-} from "./milestones";
+} from "@playcounter/core/milestones";
 import { getT } from "./i18n";
 
 const t = getT("achievements");

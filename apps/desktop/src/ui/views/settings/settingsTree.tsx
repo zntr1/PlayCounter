@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { HotkeySetting } from "../../../hotkeys";
-import { emulatorLabelList } from "../../../emulators/registry";
+import { emulatorLabelList } from "@playcounter/core/emulators/registry";
 import { getT } from "../../../i18n";
 import { currentPlatform } from "../../../platform";
 import { AutomaticBackupSettings } from "../../AutomaticBackupSettings";

@@ -1,20 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { importExeCandidates } from "./exeCandidates";
+import { importExeCandidates } from "@playcounter/core/library/exeCandidates";
 import { buildLibraryImportCommit } from "./importPlan";
 import { mergeProviderSeconds } from "./commit";
 import {
   providerFloorRecord,
   providerFloors,
   providerFloorsForProvider,
-} from "./playtimeFloor";
+} from "@playcounter/core/library/playtimeFloor";
 import { resolveLibraryGames } from "./resolve";
-import { resolveScopedLink, scopedExeLinkKey } from "./scopedLinks";
+import {
+  resolveScopedLink,
+  scopedExeLinkKey,
+} from "@playcounter/core/library/scopedLinks";
 import type {
   LibraryImportEntry,
   ResolvedLibraryGame,
   ScannedLibraryGame,
   ScopedExeLink,
-} from "./types";
+} from "@playcounter/core/library/types";
 
 const scanned: ScannedLibraryGame = {
   externalId: "730",

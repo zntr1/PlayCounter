@@ -21,7 +21,7 @@ import {
   orderedCounters,
   type CounterTally,
   type GameCounter,
-} from "../../counters";
+} from "@playcounter/core/counters";
 import {
   counterKeyConflict,
   sessionTallies,

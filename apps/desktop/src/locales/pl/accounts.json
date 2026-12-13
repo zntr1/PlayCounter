@@ -387,6 +387,7 @@
   "VISIT": "WIZYTA",
   "Visit": "Wizyta",
   "Visiting since {{date}}. Last seen {{seen}}": "Wizyta od {{date}}. Ostatnio widziany: {{seen}}",
+  "That iPhone is signed out of your account. Your account keeps everything.": "Tamten iPhone zostanie wylogowany z twojego konta. Konto zachowuje wszystko.",
   "That PC removes your data the next time it is online. Your account keeps everything.": "Tamten komputer usunie twoje dane, gdy następnym razem będzie online. Konto zachowuje wszystko.",
   "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.": "Wyłączone podczas wizyty: nic twojego nie jest zapisywane na tym komputerze, a dane właściciela zostają bez zmian.",
   "Always in your account": "Zawsze na twoim koncie",

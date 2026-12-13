@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkLibraryImportForMatches } from "./recheck";
-import type { LibraryImportEntry } from "./types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import type { LibraryKnownExecutable } from "@playcounter/shared";
 
 const entry: LibraryImportEntry = {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AccountApiError } from "./api";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { accountServer } from "./http";
 
 // How the app talks to the account routes of the API (backend,

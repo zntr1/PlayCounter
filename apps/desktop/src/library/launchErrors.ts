@@ -1,4 +1,5 @@
-import { launchErrorDetail, launchErrorKind } from "../gameLaunch";
+import { launchErrorKind } from "@playcounter/core/gameLaunch";
+import { launchErrorDetail } from "../launchErrorText";
 import { getT } from "../i18n";
 
 const t = getT("import");

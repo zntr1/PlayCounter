@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   discoverMelonDSLaunchTarget,
   melondsAdapter,
   readMelonDSTitle,
-} from "./melonds";
+} from "@playcounter/core/emulators/melonds";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const RUNNING = "[60/60] melonDS 1.1";

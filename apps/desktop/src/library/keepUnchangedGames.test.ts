@@ -5,8 +5,8 @@ import {
   keepUnchangedGames,
   ownGamesFromState,
   type GameSummary,
-} from "./ownGames";
-import type { LibraryImportEntry } from "./types";
+} from "@playcounter/core/library/ownGames";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 /* My Games builds its list again whenever something it is made of changes,
  * and building makes every game anew. A game that did not change keeps its

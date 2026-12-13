@@ -15,10 +15,13 @@ import { buildLibraryImportCommit } from "./importPlan";
 import { commitLibraryImports } from "./commit";
 import { runLibraryImport } from "./importRun";
 import { moveGameToPlayCounter } from "./moveToPlayCounter";
-import { providerFloors } from "./playtimeFloor";
-import { resolveScopedLink } from "./scopedLinks";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
+import { resolveScopedLink } from "@playcounter/core/library/scopedLinks";
 import { resolveLibraryGames } from "./resolve";
-import type { ResolvedLibraryGame, ScannedLibraryGame } from "./types";
+import type {
+  ResolvedLibraryGame,
+  ScannedLibraryGame,
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),

@@ -2,8 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import { appLocale, getT } from "../i18n";
-import type { GameStatus, GameTier } from "../personalLibrary";
-import { gameStatusLabel } from "../personalLibrary";
+import type { GameStatus, GameTier } from "@playcounter/core/personalLibrary";
+import { gameStatusLabel } from "@playcounter/core/personalLibrary";
 import { cn } from "../ui/cn";
 import { GameStatusIcon } from "../ui/GameStatusIcon";
 

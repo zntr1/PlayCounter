@@ -1,22 +1,25 @@
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
 import { useEffect, useMemo, useState } from "react";
-import {
-  emulatorLaunchErrorMessage,
-  resolveEmulatorLaunchTarget,
-} from "../../../emulatorLaunch";
+import { resolveEmulatorLaunchTarget } from "@playcounter/core/emulatorLaunch";
+import { emulatorLaunchErrorMessage } from "../../../emulatorLaunchErrorText";
 import {
   findManualLaunchTarget,
+  launchTargetsForGame,
+} from "@playcounter/core/gameLaunch";
+import {
   launchErrorDetail,
   launchErrorMessage,
-  launchTargetsForGame,
-} from "../../../gameLaunch";
+} from "../../../launchErrorText";
 import { hideToTrayWhenGameStarts } from "../../../hideToTrayOnLaunch";
-import { isLaunchable, launchableEmulatorMappings } from "../../../launchable";
+import {
+  isLaunchable,
+  launchableEmulatorMappings,
+} from "@playcounter/core/launchable";
 import {
   findLaunchArguments,
   findLaunchWayChoice,
   pickLaunchWay,
-} from "../../../launchWay";
+} from "@playcounter/core/launchWay";
 import { forgetUninstalledLibraryInstalls } from "../../../library/installRecheck";
 import {
   libraryLaunchErrorMessage,

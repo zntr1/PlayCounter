@@ -12,7 +12,7 @@ import {
   gameStatusLabel,
   type GameStatus,
   type GameTier,
-} from "../personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { type GameIdentityRef } from "../store";
 import { assignShelf } from "./libraryGameDrag";
 import { getT } from "../i18n";

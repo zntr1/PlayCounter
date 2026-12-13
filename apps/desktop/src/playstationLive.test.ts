@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LibraryImportEntry } from "./library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 
 // docs/psn-import-plan.md, "Live on PS5", rules 6–8 and "Auto-update".
 

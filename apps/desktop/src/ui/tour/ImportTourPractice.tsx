@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { mergeReading } from "../../library/accountReadings";
+import { mergeReading } from "@playcounter/core/library/accountReadings";
 import { needsGameChoice } from "../../library/importGroups";
 import { buildLibraryImportCommit } from "../../library/importPlan";
 import {
@@ -17,7 +17,7 @@ import {
   type LibraryImportEntry,
   type ResolvedLibraryGame,
   type ScannedLibraryGame,
-} from "../../library/types";
+} from "@playcounter/core/library/types";
 import { useAppStore, type GameMetadata } from "../../store";
 import { ImportDone } from "../import/ImportDone";
 import {

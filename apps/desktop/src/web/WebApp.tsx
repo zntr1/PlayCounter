@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import i18next from "i18next";
 import { useEffect, useReducer } from "react";
-import { usePlayerCard } from "../account/playerCard";
+import { usePlayerCard } from "../account/playerCardStore";
 import { useAccount } from "../account/session";
 import { getT } from "../i18n";
 import { cn } from "../ui/cn";

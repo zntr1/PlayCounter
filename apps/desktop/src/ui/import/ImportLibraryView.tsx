@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLibraryImportRequest } from "../../library/importRequest";
-import { importProfile } from "../../library/importProfiles";
+import { importProfile } from "@playcounter/core/library/importProfiles";
 import {
   cancelImport,
   chooseImportScope,

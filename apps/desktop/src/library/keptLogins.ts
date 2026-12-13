@@ -1,19 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { create } from "zustand";
-import type { LibraryAccount } from "./types";
+import type { KeptLoginService } from "@playcounter/core/library/importProfiles";
+import type { LibraryAccount } from "@playcounter/core/library/types";
 
 /* Launcher sign-ins PlayCounter keeps on this PC. The Rust part holds them,
    encrypted with Windows' own data protection. This side only ever learns
    which service, the name to show and when: never a token. */
-export type KeptLoginService =
-  | "xbox"
-  | "epic"
-  | "battlenet"
-  | "gog"
-  | "playstation"
-  | "nintendo";
-
 export type KeptLogin = {
   service: KeptLoginService;
   /** Xbox gamertag, Epic display name, GOG user name, PSN online id or

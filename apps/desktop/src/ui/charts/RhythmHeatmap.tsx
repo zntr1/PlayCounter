@@ -1,5 +1,8 @@
 import { memo, useRef, useState } from "react";
-import { quantileLevel, quantileThresholds } from "../../historyStats";
+import {
+  quantileLevel,
+  quantileThresholds,
+} from "@playcounter/core/historyStats";
 import { formatDuration } from "../components";
 import { ChartTooltip, useChartTooltip } from "./ChartTooltip";
 import { heatmapColor, useElementWidth } from "./chartUtils";

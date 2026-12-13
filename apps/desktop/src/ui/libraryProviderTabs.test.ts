@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBuiltinImportProvider } from "../library/importProviders";
+import { isBuiltinImportProvider } from "@playcounter/core/library/importProviders";
 import {
   importableProviderTabs,
   providerTabConfigs,

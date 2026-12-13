@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   emulatorMappingProvenance,
   emulatorSessionProvenance,
-} from "./provenance";
-import type { EmulatorMapping } from "./types";
+} from "@playcounter/core/emulators/provenance";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 
 describe.each(["pcsx2", "dolphin", "dosbox"])(
   "%s match provenance",

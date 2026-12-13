@@ -11,7 +11,10 @@ import {
   untrackableLibraryImports,
   useLibraryMatchOffers,
 } from "./matchOffers";
-import { libraryEntryKey, type LibraryImportEntry } from "./types";
+import {
+  libraryEntryKey,
+  type LibraryImportEntry,
+} from "@playcounter/core/library/types";
 
 vi.mock("./recheck", () => ({ checkLibraryImportForMatches: vi.fn() }));
 const lookup = vi.mocked(checkLibraryImportForMatches);

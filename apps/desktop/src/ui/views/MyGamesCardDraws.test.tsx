@@ -3,7 +3,7 @@ import { act, Profiler } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useLibraryMatchOffers } from "../../library/matchOffers";
-import type { LibraryImportEntry } from "../../library/types";
+import type { LibraryImportEntry } from "@playcounter/core/library/types";
 import { useAppStore, type ExeCacheEntry } from "../../store";
 import { GlobalSearch } from "../shell/GlobalSearch";
 import { SidebarSources } from "../shell/SidebarSources";

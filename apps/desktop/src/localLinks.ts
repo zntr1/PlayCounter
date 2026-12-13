@@ -1,6 +1,6 @@
 import type { ContributionStatus, Game, GameSource } from "@playcounter/shared";
 import type { ExeCacheEntry } from "./store";
-import type { ScopedExeLink } from "./library/types";
+import type { ScopedExeLink } from "@playcounter/core/library/types";
 
 export type LocalLinkRef =
   | { kind: "exe"; key: string }

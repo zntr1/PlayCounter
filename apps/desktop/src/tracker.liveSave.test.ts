@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
   invoke: invokeMock,
 }));
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   createPersistedPayload,
   LIVE_STORAGE_KEY,

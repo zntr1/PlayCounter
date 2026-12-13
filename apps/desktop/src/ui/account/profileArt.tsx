@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { buildCoverWall } from "../../account/coverWall";
-import { usePlayerCard, type CardGame } from "../../account/playerCard";
-import { profileGame, type PlayerProfile } from "../../account/profile";
+import type { CardGame } from "@playcounter/core/account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
+import { profileGame, type PlayerProfile } from "@playcounter/core/account/profile";
 import { useAccount } from "../../account/session";
 import { useGameDetails } from "../../gameDetails";
 import { useCoverLookup, usePickedBanner } from "../../pickedCovers";

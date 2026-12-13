@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AwardedMilestone } from "../../milestones";
+import type { AwardedMilestone } from "@playcounter/core/milestones";
 import { useAppStore } from "../../store";
 import { AchievementsView } from "./AchievementsView";
 

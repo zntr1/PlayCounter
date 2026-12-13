@@ -24,7 +24,7 @@ import {
   checkGameFile,
   type GameFile,
 } from "./manualAdd";
-import { scopedExeLinkKey } from "./scopedLinks";
+import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn().mockResolvedValue(undefined),

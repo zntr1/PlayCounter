@@ -18,9 +18,9 @@ import { EmulatorPickerCard } from "./emulators/EmulatorPickerCard";
 import {
   providerFloorsByKey,
   providerFloors as collectProviderFloors,
-} from "../../library/playtimeFloor";
+} from "@playcounter/core/library/playtimeFloor";
 import { resolvedCanonicalGameKey } from "../../store";
-import { pausedForSeconds, playedSeconds } from "../../sessionTime";
+import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
 import { togglePauseSession } from "../../tracker";
 import { getT } from "../../i18n";
 

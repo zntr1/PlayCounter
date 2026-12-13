@@ -26,8 +26,9 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { readLibraryAutoAdd } from "../library/libraryAutoAddState";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
 import { takeAddedNotice } from "./addedNotice";
-import { buildPlayerCard, usePlayerCard } from "./playerCard";
-import { AccountApiError } from "./api";
+import { buildPlayerCard } from "@playcounter/core/account/playerCard";
+import { usePlayerCard } from "./playerCardStore";
+import { AccountApiError } from "@playcounter/core/account/api";
 import type { AccountServer } from "./http";
 import {
   accountHolds,
@@ -53,7 +54,7 @@ import {
   useAccount,
 } from "./session";
 import { useSoftwareTimeElsewhere } from "./softwareTime";
-import { memorySyncState } from "./syncState";
+import { memorySyncState } from "@playcounter/core/account/syncState";
 import {
   listenToSaves,
   persistAppState,
@@ -94,6 +95,10 @@ function accountServerFor(
   const api = server.api(pc);
   const signedIn: AccountServer = {
     ...api,
+    // The running game on an iPhone: phoneCompanion.test.ts.
+    liveWanted: async () => ({ wanted: false }),
+    liveState: async () => ({ wanted: false }),
+    liveActions: async () => ({ actions: [] }),
     startSignIn: async () => null,
     finishSignIn: async (payload) => {
       if (payload.code !== code) {

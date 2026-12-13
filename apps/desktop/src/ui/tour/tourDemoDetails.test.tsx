@@ -9,7 +9,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 vi.mock("../../tracker");
 vi.mock("../../platform", () => ({ currentPlatform: () => "windows" }));
 
-import { counterName, journalCounters } from "../../counters";
+import { counterName, journalCounters } from "@playcounter/core/counters";
 import { getGameJournal, useAppStore } from "../../store";
 import {
   buildAchievementCatalog,

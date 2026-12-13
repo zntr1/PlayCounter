@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeEpicAccountLibrary } from "./epicAccount";
 import { resolveLibraryGames } from "./resolve";
-import type { LibraryScanResult, ResolvedLibraryGame } from "./types";
+import type {
+  LibraryScanResult,
+  ResolvedLibraryGame,
+} from "@playcounter/core/library/types";
 import {
   canImportScannedGame,
   importGroupForGame,

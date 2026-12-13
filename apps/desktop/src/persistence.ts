@@ -4,29 +4,30 @@ import type {
   Session,
   Settings,
 } from "@playcounter/shared";
-import type { AppNotification, FeedbackReplyCursor } from "./notifications";
+import type { FeedbackReplyCursor } from "./notifications";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import type { DiscoveredReviewReminder } from "./discoveredReminder";
-import type { AwardedMilestone } from "./milestones";
-import { gameSecondsKey, isConsoleSession } from "./gameSeconds";
-import { archiveCounts, type ArchivedCounts } from "./counters";
+import type { AwardedMilestone } from "@playcounter/core/milestones";
+import { gameSecondsKey, isConsoleSession } from "@playcounter/core/gameSeconds";
+import { archiveCounts, type ArchivedCounts } from "@playcounter/core/counters";
 import {
   normalizeSessions,
   MAX_STORED_SESSIONS,
   MIN_SESSION_DURATION_SECONDS,
-} from "./sessionPersistence";
+} from "@playcounter/core/sessionPersistence";
 import {
   archivePlaythroughSeconds,
   type GameJournal,
   type PersonalShelf,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import type {
   EmulatorMapping,
   EmulatorObservation,
   KnownEmulator,
-} from "./emulators/types";
+} from "@playcounter/core/emulators/types";
 import { defaultTourProgress, type TourProgress } from "./ui/tour/tourState";
 import type { ToolUsage } from "./toolUsage";
-import type { PlayerProfile } from "./account/profile";
+import type { PlayerProfile } from "@playcounter/core/account/profile";
 import { getT } from "./i18n";
 
 const t = getT("settings");

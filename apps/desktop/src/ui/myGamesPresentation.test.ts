@@ -3,7 +3,7 @@ import {
   DEFAULT_MY_GAMES_PRESENTATION,
   resolveMyGamesPresentation,
   resolveMyGamesPresentationSettings,
-} from "./myGamesPresentation";
+} from "@playcounter/core/ui/myGamesPresentation";
 
 describe("My Games presentation", () => {
   it("uses the current view defaults for absent settings", () => {

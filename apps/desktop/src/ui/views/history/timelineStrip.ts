@@ -1,4 +1,4 @@
-import type { DailyTotal, HistoryRange } from "../../../historyStats";
+import type { DailyTotal, HistoryRange } from "@playcounter/core/historyStats";
 
 /* The timeline strip's arithmetic: bars of the whole history and what a drag
    on them picks. Whole local days, never before the strip's first day (minMs)

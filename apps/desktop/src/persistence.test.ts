@@ -10,20 +10,20 @@ import {
   STORAGE_KEY,
   writePersistedRecord,
 } from "./persistence";
-import * as sessionPersistence from "./sessionPersistence";
-import type { AppNotification } from "./notifications";
+import * as sessionPersistence from "@playcounter/core/sessionPersistence";
+import type { AppNotification } from "@playcounter/core/notificationTypes";
 import type { ExeCacheEntry } from "./store";
 import { creditToolUsage, localDayKey, type ToolUsage } from "./toolUsage";
 import type {
   EmulatorMapping,
   EmulatorObservation,
   KnownEmulator,
-} from "./emulators/types";
+} from "@playcounter/core/emulators/types";
 import {
   MAX_STORED_SESSIONS,
   normalizeSessions,
   splitStoredSessions,
-} from "./sessionPersistence";
+} from "@playcounter/core/sessionPersistence";
 
 function makeSession(index: number): Session {
   const startedAt = new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString();

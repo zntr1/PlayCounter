@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { createBackupContents, createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 import { createPersistedPayload, isPersistenceSuspended } from "./persistence";
-import { isVisiting } from "./account/visitFlag";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { persistableState, useAppStore } from "./store";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";

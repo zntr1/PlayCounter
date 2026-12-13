@@ -1,6 +1,6 @@
 import { NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { SESSION_NOTE_LIMIT } from "../personalLibrary";
+import { SESSION_NOTE_LIMIT } from "@playcounter/core/personalLibrary";
 import { usePersonalLibraryState } from "./PersonalLibraryContext";
 import { appLocale, getT } from "../i18n";
 

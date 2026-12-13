@@ -6,7 +6,10 @@ import {
   initialImportGroup,
   startsUnchecked,
 } from "./importGroups";
-import type { ResolvedLibraryGame, ScannedLibraryGame } from "./types";
+import type {
+  ResolvedLibraryGame,
+  ScannedLibraryGame,
+} from "@playcounter/core/library/types";
 
 function matched(
   key: string,

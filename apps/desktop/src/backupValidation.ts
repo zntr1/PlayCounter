@@ -1,8 +1,11 @@
 import type { Settings } from "@playcounter/shared";
-import { EMULATOR_IDS } from "./emulators/registry";
-import { isInterfaceScale } from "./interfaceScale";
+import { EMULATOR_IDS } from "@playcounter/core/emulators/registry";
+import { isInterfaceScale } from "@playcounter/core/interfaceScale";
 import { isFeedbackReplyId } from "./notifications";
-import { isCoverGap, isLibraryGridColumns } from "./ui/myGamesPresentation";
+import {
+  isCoverGap,
+  isLibraryGridColumns,
+} from "@playcounter/core/ui/myGamesPresentation";
 import {
   GAME_STATUSES,
   GAME_TIERS,
@@ -10,7 +13,7 @@ import {
   type GameJournal,
   SHELF_HIDE_PLACES,
   type PersonalShelf,
-} from "./personalLibrary";
+} from "@playcounter/core/personalLibrary";
 import { getT } from "./i18n";
 
 const t = getT("settings");

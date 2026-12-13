@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
-import { milestoneMetrics } from "../../milestones";
+import { milestoneMetrics } from "@playcounter/core/milestones";
 import { usePickedCovers } from "../../pickedCovers";
 import {
   createGameIdentityResolver,
@@ -19,7 +19,7 @@ import {
   selectLibraryExeCache,
   useAppStore,
 } from "../../store";
-import { providerFloors } from "../../library/playtimeFloor";
+import { providerFloors } from "@playcounter/core/library/playtimeFloor";
 import { AchievementHero } from "./achievements/AchievementHero";
 import { GameLadderRow } from "./achievements/GameLadderRow";
 import { LadderRow } from "./achievements/LadderRow";

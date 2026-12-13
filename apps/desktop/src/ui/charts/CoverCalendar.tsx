@@ -1,6 +1,9 @@
 import clsx from "clsx";
-import type { HistoryBucket, HistoryRange } from "../../historyStats";
-import { quantileLevel } from "../../historyStats";
+import type {
+  HistoryBucket,
+  HistoryRange,
+} from "@playcounter/core/historyStats";
+import { quantileLevel } from "@playcounter/core/historyStats";
 import { formatDuration } from "../components";
 import { ChartTooltip, useChartTooltip } from "./ChartTooltip";
 import {

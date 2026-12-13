@@ -2,12 +2,12 @@
 import type { LibraryKnownExecutable, Session } from "@playcounter/shared";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EmulatorMapping } from "./emulators/types";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import {
   libraryEntryKey,
   type LibraryImportEntry,
   type ScopedExeLink,
-} from "./library/types";
+} from "@playcounter/core/library/types";
 import { addGameWithoutFile } from "./library/manualAdd";
 import {
   openQuickAdd,
@@ -17,7 +17,7 @@ import {
   type QuickAddPayload,
   type QuickAddReply,
 } from "./quickAdd";
-import type { PersonalShelf } from "./personalLibrary";
+import type { PersonalShelf } from "@playcounter/core/personalLibrary";
 import {
   getGameJournal,
   useAppStore,

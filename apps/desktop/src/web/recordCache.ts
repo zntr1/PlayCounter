@@ -1,5 +1,5 @@
 import type { AccountHolds, AccountRecord } from "@playcounter/shared";
-import { recordId, type AccountRecordValue } from "../account/records";
+import { recordId, type AccountRecordValue } from "@playcounter/core/account/records";
 
 /* The account's records as this browser last had them, so the library shows
  * at once and only what changed is asked for (docs/web-library-plan.md). */

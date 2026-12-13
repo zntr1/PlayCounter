@@ -10,7 +10,10 @@ import {
   useLibraryMatchOffers,
 } from "./matchOffers";
 import { moveGamesToPlayCounter } from "./moveToPlayCounter";
-import type { LibraryImportEntry, PlayCounterLibraryEntry } from "./types";
+import type {
+  LibraryImportEntry,
+  PlayCounterLibraryEntry,
+} from "@playcounter/core/library/types";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn().mockResolvedValue(undefined),

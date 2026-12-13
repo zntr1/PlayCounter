@@ -1,7 +1,7 @@
 import { LIBRARY_PROVIDER_LABELS } from "@playcounter/shared";
 import type { GameSource, LibraryProviderId } from "@playcounter/shared";
-import { playsOnConsole } from "../library/importProfiles";
-import { providerFloorKey } from "../library/playtimeFloor";
+import { playsOnConsole } from "@playcounter/core/library/importProfiles";
+import { providerFloorKey } from "@playcounter/core/library/playtimeFloor";
 import { getT } from "../i18n";
 
 const t = getT("myGames");

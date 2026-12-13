@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Session } from "@playcounter/shared";
-import { emptyJournal, type GameJournal } from "./personalLibrary";
+import {
+  emptyJournal,
+  type GameJournal,
+} from "@playcounter/core/personalLibrary";
 import {
   hltbPlatform,
   hltbRuns,

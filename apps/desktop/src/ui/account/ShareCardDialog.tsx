@@ -3,7 +3,7 @@ import { toBlob } from "html-to-image";
 import { Award, Copy, Download, Share2, UserRound } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 import { PlayCounterWordmark } from "../../brand/PlayCounterWordmark";
-import { usePlayerCard } from "../../account/playerCard";
+import { usePlayerCard } from "../../account/playerCardStore";
 import { profileTitle } from "../../account/profileBadges";
 import { useAccount } from "../../account/session";
 import { downloadArtImage } from "../../gameArt";

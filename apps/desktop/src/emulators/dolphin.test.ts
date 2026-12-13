@@ -4,7 +4,7 @@ import {
   dolphinAdapter,
   readDolphinCommandLine,
   readDolphinTitle,
-} from "./dolphin";
+} from "@playcounter/core/emulators/dolphin";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 

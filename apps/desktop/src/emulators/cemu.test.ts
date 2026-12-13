@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { EmulatorMapping } from "./types";
-import { cemuAdapter, discoverCemuLaunchTarget, readCemuTitle } from "./cemu";
+import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { cemuAdapter, discoverCemuLaunchTarget, readCemuTitle } from "@playcounter/core/emulators/cemu";
 
 const context = { denylist: new Set<string>(), privateTokens: ["philip"] };
 const BOTW =
