@@ -427,6 +427,52 @@ it("keeps the hours of a removed own file on the game's card", async () => {
   expect(card().textContent).toContain("1 session");
 });
 
+// docs/history-ranges-plan.md 34: the game goes to the search box as a chip.
+it.each(["the card menu", "the card's session count", "Details"])(
+  "opens My History from %s with the game as a chip, not as search text",
+  async (from) => {
+    useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+    useAppStore.setState({
+      recentSessions: [ranAs(1, DATABASE_FILE.exeName)],
+    });
+    await act(() => root.render(<LibraryTestShell />));
+    if (from === "the card menu") {
+      await openMatchingMenu();
+      await clickButtonWith("Show History");
+    } else if (from === "Details") {
+      await openFilesTab(DRAGON_AGE.name);
+      await clickButtonWith("General");
+      await clickButtonWith("Show in History");
+    } else {
+      await act(async () =>
+        card()
+          .querySelector<HTMLButtonElement>(
+            `[aria-label="Show 1 session for ${DRAGON_AGE.name} in history"]`,
+          )!
+          .click(),
+      );
+    }
+
+    const state = useAppStore.getState();
+    expect(state.activeView).toBe("history");
+    expect(state.historyGameKey).not.toBeNull();
+    expect(state.historyGameName).toBe(DRAGON_AGE.name);
+    expect(state.historyQuery).toBe("");
+  },
+);
+
+it("searches My History by name for a game without sessions", async () => {
+  useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+  await act(() => root.render(<LibraryTestShell />));
+  await openMatchingMenu();
+  await clickButtonWith("Show History");
+
+  const state = useAppStore.getState();
+  expect(state.activeView).toBe("history");
+  expect(state.historyGameKey).toBeNull();
+  expect(state.historyQuery).toBe(DRAGON_AGE.name);
+});
+
 it("badges a card by who matched each file, the database's and the user's own", async () => {
   // DATABASE_FILE was matched while running: no identifierSource, its
   // source says who matched it. It must not lose its badge to OWN_FILE.

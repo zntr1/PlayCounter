@@ -4639,8 +4639,10 @@ export function GameLibraryCard({
       setDemoAction("history");
       return;
     }
-    setHistoryQuery(game.name);
-    setHistoryGameKey(game.historyGameKey);
+    // The game shows as a chip in the search box. A game without sessions has
+    // no key to filter by, so its name is searched instead.
+    setHistoryQuery(game.historyGameKey ? "" : game.name);
+    setHistoryGameKey(game.historyGameKey, game.name);
     setActiveView("history");
     contextMenu.close();
   };
