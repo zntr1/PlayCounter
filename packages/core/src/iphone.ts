@@ -54,6 +54,15 @@ import {
   type GameTier,
   type PersonalShelf,
 } from "./personalLibrary";
+import {
+  phoneGameId,
+  phoneSession,
+  phoneSessionAgain,
+  phoneSessions,
+  type PhoneDay,
+  type PhoneGameRef,
+  type PhoneMade,
+} from "./phonePlay";
 import { setTextSource, type TextValues } from "./text";
 
 /* What the iPhone app asks the core for. It runs this in JavaScriptCore:
@@ -61,7 +70,8 @@ import { setTextSource, type TextValues } from "./text";
    here between calls. Nothing here writes to the account: the app keeps each
    record exactly as the server sent it and changes single fields in it
    (editGame, editSession), with mergeRecord when another device changed the
-   record too. A record's content stays JSON text on the Swift side: reading
+   record too. The only records it makes are the sessions played on the iPhone
+   itself (recordPhonePlay). A record's content stays JSON text on the Swift side: reading
    it there could drop what the app does not know, or write a number
    differently. */
 
@@ -109,6 +119,8 @@ export type IphoneSession = {
   seconds: number;
   origin?: string;
   console?: string;
+  /** Only the day is known, not the time of day (phonePlay.ts). */
+  dayOnly?: boolean;
   note?: string;
   /** What was counted in it, in the counters' order. */
   counted: { name: string; count: number }[];
@@ -323,6 +335,7 @@ export function sessions() {
           seconds: session.durationSeconds ?? 0,
           origin: session.origin,
           console: session.console,
+          dayOnly: session.dayOnly,
           note: session.note,
           counted: counted(session),
           hidden: hidden.has(identity(session)),
@@ -594,6 +607,104 @@ export function editSession(id: number, note: string) {
       content: JSON.stringify(next ? { ...rest, note: next } : rest),
     },
   ]);
+}
+
+/** A game played on this iPhone, with the days to write. */
+export type PhonePlayGame = {
+  /** The app's name on the Home Screen. */
+  app: string;
+  name: string;
+  coverUrl: string;
+  /** The catalog's game; none when it does not know it. */
+  igdbId?: number;
+  gameId?: number;
+  days: PhoneDay[];
+};
+
+/** Which game of the library it is, else the one to make. */
+function phoneGameRef(
+  state: HydratedState,
+  game: PhonePlayGame,
+  nowMs: number,
+) {
+  const known =
+    game.igdbId !== undefined && game.gameId !== undefined
+      ? { gameId: game.gameId, source: "igdb" as const, igdbId: game.igdbId }
+      : null;
+  if (!known) {
+    // One the player added by hand, or that a PC found, has no other mark.
+    const same = ownGamesFromState(
+      { ...state, userIgnoredProcesses: new Set() },
+      nowMs,
+    ).find((it) => sameCounterName(it.name, game.name) && it.source);
+    if (same) {
+      return {
+        gameId: same.gameId,
+        source: same.source!,
+        ...(same.igdbId === undefined ? {} : { igdbId: same.igdbId }),
+        gameName: same.name,
+        coverUrl: same.coverUrl || game.coverUrl,
+      } satisfies PhoneGameRef;
+    }
+  }
+  return {
+    ...(known ?? { gameId: phoneGameId(game.name), source: "custom" as const }),
+    gameName: game.name,
+    coverUrl: game.coverUrl,
+  } satisfies PhoneGameRef;
+}
+
+/**
+ * The records to store for play on this iPhone, as editGame answers; a
+ * content of null deletes the record. `made` is what the app has to remember
+ * for each game and day, and give back the next time.
+ *
+ * A day whose time is gone (the player said it is no game) loses its
+ * sessions. One a PC deleted (`gone`) does not come back.
+ */
+export function recordPhonePlay(inputJson: string, nowMs: number) {
+  const { device, games, gone } = JSON.parse(inputJson) as {
+    device: string;
+    games: PhonePlayGame[];
+    gone: string[];
+  };
+  const state = library();
+  const deleted = new Set(gone);
+  const records: { kind: "session"; key: string; content: string | null }[] =
+    [];
+  const made: { app: string; day: string; made: PhoneMade[] }[] = [];
+  for (const game of games) {
+    const ref = phoneGameRef(state, game, nowMs);
+    for (const day of game.days) {
+      const next = phoneSessions(device, game.app, day);
+      for (const session of next) {
+        const key = String(session.id);
+        const before = day.made.find((it) => it.id === session.id);
+        const stored = held.get(`session ${key}`);
+        if (!isObject(stored)) {
+          if (before && deleted.has(key)) continue;
+          const content = JSON.stringify(phoneSession(ref, session));
+          records.push({ kind: "session", key, content });
+          continue;
+        }
+        const again = phoneSessionAgain(stored, before, session);
+        if (again === stored) continue;
+        records.push({
+          kind: "session",
+          key,
+          content: sent("session", again),
+        });
+      }
+      for (const { id } of day.made) {
+        const key = String(id);
+        if (next.some((it) => it.id === id) || !held.has(`session ${key}`))
+          continue;
+        records.push({ kind: "session", key, content: null });
+      }
+      made.push({ app: game.app, day: day.day, made: next });
+    }
+  }
+  return JSON.stringify({ records, made });
 }
 
 /** One record both sides changed (account/merge.ts). `baseJson`: the record

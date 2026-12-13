@@ -442,7 +442,9 @@ export const HistorySessionRow = memo(function HistorySessionRow({
             </>
           ) : null}
           <span className="whitespace-nowrap tabular-nums">
-            {formatTimeRange(session.startedAt, session.endedAt)}
+            {session.dayOnly
+              ? t("Over the day")
+              : formatTimeRange(session.startedAt, session.endedAt)}
           </span>
           {/* A manual session of a game without a file has no name to show. */}
           {session.emulator ||
@@ -469,6 +471,13 @@ export const HistorySessionRow = memo(function HistorySessionRow({
               className="rounded-full border border-[#0070d1]/50 bg-[#06203d] px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-[#8cc8ff]"
             >
               {session.console ?? "PS5"}
+            </span>
+          ) : session.origin === "iphone" ? (
+            <span
+              title={t("Played on your iPhone")}
+              className="rounded-full border border-border bg-surface-hover px-1.5 py-px text-[10px] font-semibold tracking-wide text-text-muted"
+            >
+              iPhone
             </span>
           ) : null}
           <SessionCountChips session={session} />

@@ -706,8 +706,12 @@ export interface Session {
   endedAt: string | null;
   durationSeconds: number | null;
   /** "manual": timed or logged by hand. "playstation": a PS5 or PS4 session
-   *  PlayCounter saw live through the PlayStation sign-in. */
-  origin?: "manual" | "playstation";
+   *  PlayCounter saw live through the PlayStation sign-in. "iphone": played on
+   *  the iPhone itself, written by the iPhone app. */
+  origin?: "manual" | "playstation" | "iphone";
+  /** Only the day and the length are known, not the time of day. `startedAt`
+   *  lies somewhere in that day. So far only "iphone" sessions. */
+  dayOnly?: true;
   /** The console of a "playstation" session. */
   console?: "PS5" | "PS4";
   /** The computer name of the PC that recorded it. Absent where no PC did or

@@ -1363,7 +1363,9 @@ function DeleteSessionDialog({
         <dl className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-center gap-x-4 gap-y-3 text-sm">
           <dt className="text-text-faint">{t("Started")}</dt>
           <dd className="text-right font-medium text-text">
-            {formatStartTime(session.startedAt)}
+            {session.dayOnly
+              ? formatNumericDate(session.startedAt)
+              : formatStartTime(session.startedAt)}
           </dd>
           <dt className="text-text-faint">{t("Playtime")}</dt>
           <dd className="text-right font-mono font-bold text-text">

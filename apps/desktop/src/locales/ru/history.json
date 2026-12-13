@@ -271,5 +271,7 @@
   "{{count}} screenshots this session_one": "{{count}} скриншот за эту сессию",
   "{{count}} screenshots this session_few": "{{count}} скриншота за эту сессию",
   "{{count}} screenshots this session_many": "{{count}} скриншотов за эту сессию",
-  "{{count}} screenshots this session_other": "{{count}} скриншота за эту сессию"
+  "{{count}} screenshots this session_other": "{{count}} скриншота за эту сессию",
+  "Over the day": "В течение дня",
+  "Played on your iPhone": "Сыграно на вашем iPhone"
 }
