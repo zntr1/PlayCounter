@@ -129,8 +129,9 @@ pub fn account_pc_key(app: AppHandle, window: tauri::Window) -> Result<Option<St
     Ok(pc_key_at(&key_path(&app)?))
 }
 
-/// What the account's list of PCs calls this one, until the player renames
-/// it: the computer's name.
+/// The computer's name: what the account's list of PCs and the sessions
+/// played here call this PC. A name the player gives it is kept next to it,
+/// in the saved data (packages/core/src/pcNames.ts).
 #[tauri::command]
 pub fn account_device_name() -> String {
     ["COMPUTERNAME", "HOSTNAME"]

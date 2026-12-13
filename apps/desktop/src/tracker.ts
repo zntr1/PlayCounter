@@ -206,6 +206,7 @@ import {
   playthroughName
 } from "@playcounter/core/personalLibrary";
 import { applyTheme } from "./theme";
+import { loadThisPc, playedHere } from "./thisPc";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
 import { loadExeDetails } from "./ui/exeDetails";
@@ -476,7 +477,7 @@ const emulatorLaunchInFlight = new Map<string, number>();
 // ends these. Sessions being closed end without the session popup.
 const runningGameProcesses = new Map<string, ProcessSnapshot[]>();
 const closingSessionIds = new Set<number>();
-// A file explicitly picked in Start game belongs to the process we spawned.
+// A file picked in Load game, or dropped, belongs to the process we spawned.
 // Keep it only until that process first identifies its content, not until a
 // database match arrives (the player may switch games while choosing a match).
 const pendingEmulatorLaunchFiles = new Map<
@@ -642,6 +643,7 @@ export async function stopTrackerForReset() {
 
 async function finishTrackerStartup() {
   logRuntime("tracker deferred startup started");
+  await loadThisPc();
   // Before the first scan, so a name new on the list rarely meets a game
   // that already started on its old name link.
   void refreshPerFolderFiles("startup");
@@ -1757,8 +1759,10 @@ export async function launchEmulatorGame(
   );
 }
 
+/** Starts `droppedPath`, or the file the player picks when there is none. */
 export async function startEmulatorGame(
   emulatorId: string,
+  droppedPath?: string,
 ): Promise<EmulatorLaunchOutcome | null> {
   const state = useAppStore.getState();
   if (state.settings.gameLaunchingEnabled !== true) {
@@ -1782,16 +1786,18 @@ export async function startEmulatorGame(
   }
   if (isEmulatorLaunchGuarded(emulatorId)) return { kind: "busy" };
 
-  const selected = await open({
-    multiple: false,
-    directory: false,
-    filters: [
-      {
-        name: `${adapter.label} content`,
-        extensions: [...adapter.launch.fileExtensions],
-      },
-    ],
-  });
+  const selected =
+    droppedPath ??
+    (await open({
+      multiple: false,
+      directory: false,
+      filters: [
+        {
+          name: `${adapter.label} content`,
+          extensions: [...adapter.launch.fileExtensions],
+        },
+      ],
+    }));
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(emulatorId, selected)) {
     throw new Error(
@@ -2645,6 +2651,7 @@ function applyEmulatorResolution(
       endedAt,
       durationSeconds: accumulated,
       emulator,
+      ...(observation.countedElsewhere ? {} : playedHere()),
     });
   }
 
@@ -4615,6 +4622,8 @@ function cachePendingCommunityMatch(exeName: string, game: Game) {
     // Keep accumulated discovered runtime while it awaits approval.
     trackedSeconds:
       existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
+    countedElsewhere:
+      existing?.state === "unmatched" ? existing.countedElsewhere : undefined,
     runningSince:
       existing?.state === "unmatched" ? existing.runningSince : undefined,
     exePath: existing?.state === "unmatched" ? existing.exePath : undefined,
@@ -5234,7 +5243,12 @@ function accumulateUnmatchedRuntime(
 
     if (isIgnored(key)) {
       if (entry.trackedSeconds || entry.runningSince) {
-        const { trackedSeconds: _t, runningSince: _r, ...rest } = entry;
+        const {
+          trackedSeconds: _t,
+          runningSince: _r,
+          countedElsewhere: _c,
+          ...rest
+        } = entry;
         setEntry(key, rest);
       }
       continue;
@@ -5312,6 +5326,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
     startedAt: new Date(now - total * 1000).toISOString(),
     endedAt: new Date(now).toISOString(),
     durationSeconds: total,
+    ...(entry.countedElsewhere ? {} : playedHere()),
   });
   logRuntime(
     `backfilled discovered runtime ${exeName} -> ${game.name} seconds=${total}`,
@@ -5504,6 +5519,8 @@ function cacheMatchResult(
       // periodic re-check does not reset it.
       trackedSeconds:
         existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
+      countedElsewhere:
+        existing?.state === "unmatched" ? existing.countedElsewhere : undefined,
       runningSince:
         existing?.state === "unmatched" ? existing.runningSince : undefined,
       exePath: existing?.state === "unmatched" ? existing.exePath : undefined,
@@ -5984,6 +6001,7 @@ function addCompletedAmbiguousSession(
     startedAt: ambiguous.detectedAt,
     endedAt,
     durationSeconds,
+    ...playedHere(),
   });
   logRuntime(
     `ambiguous completed session added ${game.name} durationSeconds=${durationSeconds}`,
@@ -6573,6 +6591,7 @@ async function endSession(
         ? "playstation"
         : undefined,
     ...(session.console ? { console: session.console } : {}),
+    ...(session.timer || session.console ? {} : playedHere()),
     emulator: session.emulator,
     note: session.note,
     ...(session.counts ? { counts: session.counts } : {}),
@@ -9076,6 +9095,7 @@ export function clearLocalLibrary() {
     playtimeAdjustments: {},
     customHeroArt: {},
     customCoverArt: {},
+    pcNames: {},
     autoDetectedGameKeys: [],
     memoryLaneNotPlayed: [],
     libraryImports: new Map(),

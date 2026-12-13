@@ -1040,6 +1040,7 @@ const GROUPS: SettingsGroupDef[] = [
               ),
             keywords: () => [
               accountsT("Sign out all other PCs"),
+              accountsT("Rename"),
               accountsT("Remove"),
             ],
             available: signedIn,

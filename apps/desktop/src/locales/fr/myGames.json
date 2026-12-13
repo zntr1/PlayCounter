@@ -420,6 +420,8 @@
   "Cards per row": "Vignettes par ligne",
   "Shelves": "Étagères",
   "The All games, Favorites and shelf row above the library.": "La ligne Tous les jeux, Favoris et étagères au-dessus de la bibliothèque.",
+  "Remember filters": "Mémoriser les filtres",
+  "My Games opens with the shelf, launcher and filters you used last.": "Mes jeux s'ouvre avec l'étagère, le launcher et les filtres utilisés en dernier.",
   "Showing {{columns}} per row to fit this window.": "{{columns}} par ligne pour tenir dans cette fenêtre.",
   "Kept until you pick Standard or Large cards again.": "Conservé jusqu'à ce que vous choisissiez à nouveau des vignettes standard ou grandes.",
   "{{sliderValue}} cards per row": "{{sliderValue}} vignettes par ligne",

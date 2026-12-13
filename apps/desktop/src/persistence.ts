@@ -28,6 +28,7 @@ import type {
 import { defaultTourProgress, type TourProgress } from "./ui/tour/tourState";
 import type { ToolUsage } from "./toolUsage";
 import type { PlayerProfile } from "@playcounter/core/account/profile";
+import type { PcNames } from "@playcounter/core/pcNames";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -101,6 +102,7 @@ export type PersistableAppState = {
   playtimeAdjustments: Record<string, number>;
   customHeroArt?: Record<string, string>;
   customCoverArt?: Record<string, string>;
+  pcNames?: PcNames;
   toolUsage?: ToolUsage;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
@@ -168,6 +170,7 @@ export type PersistedPayload = {
   playtimeAdjustments: Record<string, number>;
   customHeroArt?: Record<string, string>;
   customCoverArt?: Record<string, string>;
+  pcNames?: PcNames;
   toolUsage?: ToolUsage;
   collapsedSections?: string[];
   autoDetectedGameKeys?: string[];
@@ -251,6 +254,7 @@ const PERSISTABLE_STATE_KEYS = Object.keys({
   playtimeAdjustments: true,
   customHeroArt: true,
   customCoverArt: true,
+  pcNames: true,
   toolUsage: true,
   collapsedSections: true,
   autoDetectedGameKeys: true,
@@ -403,6 +407,10 @@ function buildPersistedPayload(
     customCoverArt:
       state.customCoverArt && Object.keys(state.customCoverArt).length > 0
         ? state.customCoverArt
+        : undefined,
+    pcNames:
+      state.pcNames && Object.keys(state.pcNames).length > 0
+        ? state.pcNames
         : undefined,
     toolUsage:
       state.toolUsage && Object.keys(state.toolUsage).length > 0

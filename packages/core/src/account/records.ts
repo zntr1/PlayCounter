@@ -102,6 +102,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
       "fromBackup",
       "lastCheckedAt",
       "trackedSeconds",
+      "countedElsewhere",
     ],
     whenNew: () => ({ lastCheckedAt: EPOCH }),
   },
@@ -130,7 +131,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   emulatorObservations: {
     kind: "emulator-seen",
     key: (entry) => text(entry.key),
-    local: ["runningSince", "trackedSeconds"],
+    local: ["runningSince", "trackedSeconds", "countedElsewhere"],
   },
   awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
 };
@@ -171,6 +172,8 @@ const ENTRY_MAPS: Record<string, EntryMap> = {
   playtimeAdjustments: { kind: "adjustment" },
   customCoverArt: { kind: "cover" },
   customHeroArt: { kind: "banner" },
+  // The player's own names for their PCs (pcNames.ts).
+  pcNames: { kind: "pc-name" },
 };
 
 /** Saved fields that are one value each. */

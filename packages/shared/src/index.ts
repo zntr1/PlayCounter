@@ -714,6 +714,11 @@ export interface Session {
   dayOnly?: true;
   /** The console of a "playstation" session. */
   console?: "PS5" | "PS4";
+  /** The computer name of the PC that recorded it. Absent where no PC did or
+   *  nobody can tell: entered by hand, a PlayStation session, a visit, time
+   *  that came in with a backup, sessions from before this was kept. Never
+   *  included in tracking API payloads. */
+  pc?: string;
   emulator?: EmulatorLaunchContext;
   /** What the player wrote about this session. Local only, never included in
    *  tracking API payloads. */
@@ -952,6 +957,16 @@ export interface Settings {
   libraryShowStatCards?: boolean;
   /** Show library shelves and their controls. Absent = enabled. */
   libraryShowShelves?: boolean;
+  /** Open My Games the way it was left: shelf, launcher and filters.
+   *  Absent = on. Off, it opens on all games. */
+  libraryRememberFilters?: boolean;
+  /** How My Games was left. Only kept while libraryRememberFilters is on. */
+  libraryLastFilters?: {
+    /** A shelf's ID, "all" or "favorites". */
+    shelf: string;
+    /** The app's LibraryFilters; the launcher is its `source`. */
+    filters: Record<string, string | number | boolean>;
+  };
   /** Show launcher groups under My Games when imports exist. Absent = enabled. */
   libraryShowProviderTabs?: boolean;
   /** Drop provider tabs that have no imported games. Absent = off, tabs stay. */

@@ -143,8 +143,8 @@
   "Stops here: your previous session of this game ends at {{time}}. Combine them instead.": "Hier ist Schluss: Deine vorige Sitzung dieses Spiels endet um {{time}}. Führ sie stattdessen zusammen.",
   "Pick the two you know: click them or change them. The third one fills in.": "Wähl die zwei, die du kennst: Klick sie an oder ändere sie. Die dritte füllt sich von selbst.",
   "Seen live on your PlayStation": "Live auf deiner PlayStation erfasst",
-  "Over the day": "Über den Tag verteilt",
-  "Played on your iPhone": "Auf deinem iPhone gespielt",
+  "Played on {{name}}": "Gespielt auf {{name}}",
+  "Played on {{name}} ({{computer}})": "Gespielt auf {{name}} ({{computer}})",
   "This week": "Diese Woche",
   "Last week": "Letzte Woche",
   "Last month": "Letzter Monat",
@@ -253,5 +253,7 @@
   "Picture to draw on": "Bild zum Zeichnen",
   "Esc takes you back to the game.": "Esc bringt dich zurück ins Spiel.",
   "{{count}} screenshots this session_one": "{{count}} Screenshot in dieser Sitzung",
-  "{{count}} screenshots this session_other": "{{count}} Screenshots in dieser Sitzung"
+  "{{count}} screenshots this session_other": "{{count}} Screenshots in dieser Sitzung",
+  "Over the day": "Über den Tag verteilt",
+  "Played on your iPhone": "Auf deinem iPhone gespielt"
 }

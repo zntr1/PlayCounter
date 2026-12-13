@@ -78,6 +78,7 @@ import {
   recordedSecondsByGame,
 } from "./milestones";
 import type { AppNotification } from "./notificationTypes";
+import { isComputerName, sanitizePcNames } from "./pcNames";
 import {
   sanitizePlaythroughSeconds,
   type GameJournal,
@@ -93,6 +94,13 @@ import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
    app, so the desktop, the website's library and the iPhone app all count
    from the same state. What only a running desktop app has (pickers,
    notifications, guides, notices) is read in tracker.ts, hydrate. */
+
+/** The session without a `pc` that is no name: the account takes anything. */
+function withUsablePc(session: Session): Session {
+  if (session.pc === undefined || isComputerName(session.pc)) return session;
+  const { pc: _pc, ...rest } = session;
+  return rest;
+}
 
 export type PersistedState = {
   gameJournals?: Record<string, GameJournal>;
@@ -142,6 +150,7 @@ export type PersistedState = {
   playtimeAdjustments?: Record<string, number>;
   customHeroArt?: unknown;
   customCoverArt?: unknown;
+  pcNames?: unknown;
   toolUsage?: unknown;
   collapsedSections?: unknown;
   tours?: unknown;
@@ -650,6 +659,9 @@ export function hydratePersistedState(
   const exeCacheMap = new Map(
     (persisted.exeCache ?? []).map((entry) => {
       const { runningSince: _runningSince, ...rest } = entry;
+      // Came in with a backup before its time was marked (backup.ts), and has
+      // not run here: the other PC counted all of it.
+      if (rest.fromBackup && rest.trackedSeconds) rest.countedElsewhere = true;
       const normalized = normalizeApprovedCommunityIdentifierSource(
         // While the app runs, an app that runs keeps its open window.
         inferSuggestionStatus(options.whileRunning ? entry : rest),
@@ -920,14 +932,15 @@ export function hydratePersistedState(
   );
   const { kept: hydratedSessions, removed: hydratedOverflow } =
     splitStoredSessions(
-      (persisted.sessions ?? []).map((session) =>
-        session.counts === undefined
+      (persisted.sessions ?? []).map((saved) => {
+        const session = withUsablePc(saved);
+        return session.counts === undefined
           ? inferSuggestionStatus(session)
           : withCounts(
               inferSuggestionStatus(session),
               sanitizeCounts(session.counts),
-            ),
-      ),
+            );
+      }),
     );
   const hydratedArchive = foldSessionsIntoArchive(
     Math.max(0, persisted.archivedSeconds ?? 0),
@@ -1123,6 +1136,7 @@ export function hydratePersistedState(
       playtimeAdjustments,
       customHeroArt: sanitizeCustomHeroArt(persisted.customHeroArt),
       customCoverArt: sanitizeCustomCoverArt(persisted.customCoverArt),
+      pcNames: sanitizePcNames(persisted.pcNames),
       autoDetectedGameKeys,
       memoryLaneNotPlayed: Array.isArray(persisted.memoryLaneNotPlayed)
         ? [

@@ -28,6 +28,7 @@ import {
   type HistoryHighlight,
   type HistorySelection,
 } from "@playcounter/core/historyStats";
+import { playedOnSeveralPcs } from "@playcounter/core/pcNames";
 import {
   providerFloorKey,
   providerFloors,
@@ -200,6 +201,13 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   const storedSessions = usePersonalLibraryState(
     (state) => state.recentSessions,
   );
+  // Rows name the PC only when there is more than one to tell apart.
+  const givenPcNames = useAppStore((state) => state.pcNames);
+  const severalPcs = useMemo(
+    () => playedOnSeveralPcs(storedSessions),
+    [storedSessions],
+  );
+  const pcNames = severalPcs ? givenPcNames : undefined;
   const hiddenKeys = useHiddenGameKeys("history");
   const exeCache = useLibraryExeCache();
   const hydratedGameMetadata = usePersonalLibraryState(
@@ -1047,6 +1055,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
                     session={session}
                     metadata={lookupMetadata(session)}
                     marker={markers.get(session.id)}
+                    pcNames={pcNames}
                     maxSeconds={maxVisibleSeconds}
                     showDate
                     resolveIgdbId={resolveIgdbId}
@@ -1097,6 +1106,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
                               session={session}
                               metadata={lookupMetadata(session)}
                               marker={markers.get(session.id)}
+                              pcNames={pcNames}
                               maxSeconds={maxVisibleSeconds}
                               resolveIgdbId={resolveIgdbId}
                               selectedGameKey={selectedGameKey}

@@ -153,8 +153,8 @@
   "Stops here: your previous session of this game ends at {{time}}. Combine them instead.": "Дальше нельзя: ваша предыдущая сессия в этой игре заканчивается в {{time}}. Лучше объедините их.",
   "Pick the two you know: click them or change them. The third one fills in.": "Выберите два известных поля: нажмите на них или измените их. Третье заполнится само.",
   "Seen live on your PlayStation": "Учтено в реальном времени с вашей PlayStation",
-  "Over the day": "В течение дня",
-  "Played on your iPhone": "Сыграно на вашем iPhone",
+  "Played on {{name}}": "Игра шла на {{name}}",
+  "Played on {{name}} ({{computer}})": "Игра шла на {{name}} ({{computer}})",
   "This week": "Эта неделя",
   "Last week": "Прошлая неделя",
   "Last month": "Прошлый месяц",
@@ -271,5 +271,7 @@
   "{{count}} screenshots this session_one": "{{count}} скриншот за эту сессию",
   "{{count}} screenshots this session_few": "{{count}} скриншота за эту сессию",
   "{{count}} screenshots this session_many": "{{count}} скриншотов за эту сессию",
-  "{{count}} screenshots this session_other": "{{count}} скриншота за эту сессию"
+  "{{count}} screenshots this session_other": "{{count}} скриншота за эту сессию",
+  "Over the day": "В течение дня",
+  "Played on your iPhone": "Сыграно на вашем iPhone"
 }

@@ -24,6 +24,7 @@ import type {
   LibraryExeEntry,
   ReadExeCache,
 } from "@playcounter/core/gameTypes";
+import { withPcName, type PcNames } from "@playcounter/core/pcNames";
 import { foldSessionsIntoArchive } from "@playcounter/core/sessionArchive";
 import { createPersonalLibraryActions } from "./personalLibraryStore";
 import type {
@@ -612,6 +613,8 @@ export type AppState = {
   customHeroArt: Record<string, string>;
   /** Cover art picked by hand; see pickedCovers.ts. */
   customCoverArt: Record<string, string>;
+  /** The player's own names for their PCs. */
+  pcNames: PcNames;
   collapsedSections: string[];
   autoDetectedGameKeys: string[];
   /** IGDB ids of the games answered "Not played" in Memory lane, on this PC
@@ -680,6 +683,8 @@ export type AppState = {
   searchWholeLibrary: () => void;
   setCustomHeroArt: (key: string, url: string | null) => void;
   setCustomCoverArt: (key: string, url: string | null) => void;
+  /** Calls a PC `name`; empty goes back to the computer's name. */
+  setPcName: (computerName: string, name: string) => void;
   /** Filters My History to one game; its name shows in the search box. */
   setHistoryGameKey: (key: string | null, name?: string | null) => void;
   adoptInstallIdentity: (installUuid: string) => void;
@@ -800,6 +805,11 @@ export type AppState = {
   setMyGamesShowShelves: (enabled: boolean) => void;
   setMyGamesShowProviderTabs: (enabled: boolean) => void;
   setMyGamesHideEmptyProviderTabs: (enabled: boolean) => void;
+  /** Turning it off also forgets how My Games was left. */
+  setMyGamesRememberFilters: (enabled: boolean) => void;
+  setMyGamesLastFilters: (
+    last: NonNullable<Settings["libraryLastFilters"]>,
+  ) => void;
   setMyGamesShowHero: (enabled: boolean) => void;
   setMyGamesShowNewRow: (enabled: boolean) => void;
   setMyGamesNewRowCollapsed: (collapsed: boolean) => void;
@@ -1116,6 +1126,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   playtimeAdjustments: {},
   customHeroArt: {},
   customCoverArt: {},
+  pcNames: {},
   collapsedSections: [],
   autoDetectedGameKeys: [],
   memoryLaneNotPlayed: [],
@@ -1295,6 +1306,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       else delete customCoverArt[key];
       return { customCoverArt };
     });
+    persistSoon();
+  },
+  setPcName: (computerName, name) => {
+    set((state) => ({
+      pcNames: withPcName(state.pcNames, computerName, name),
+    }));
     persistSoon();
   },
   setHistoryGameKey: (historyGameKey, name = null) =>
@@ -2219,6 +2236,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       settings: { ...state.settings, libraryShowShelves },
     }));
+    persistSoon();
+  },
+  setMyGamesRememberFilters: (libraryRememberFilters) => {
+    set((state) => ({
+      settings: {
+        ...state.settings,
+        libraryRememberFilters,
+        libraryLastFilters: undefined,
+      },
+    }));
+    persistSoon();
+  },
+  setMyGamesLastFilters: (libraryLastFilters) => {
+    const { settings } = get();
+    if (
+      JSON.stringify(settings.libraryLastFilters) ===
+      JSON.stringify(libraryLastFilters)
+    )
+      return;
+    set({ settings: { ...settings, libraryLastFilters } });
     persistSoon();
   },
   setMyGamesShowHero: (libraryShowHero) => {

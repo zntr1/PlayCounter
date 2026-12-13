@@ -165,6 +165,7 @@ const session = object(
     origin: oneOf("manual", "playstation", "iphone"),
     dayOnly: oneOf(true),
     console: oneOf("PS5", "PS4"),
+    pc: string,
     emulator: emulatorContext,
     playthroughId: nonempty,
     note: string,
@@ -190,6 +191,7 @@ const exeEntry = object(
     libraryProvider: provider,
     libraryExternalId: nonempty,
     trackedSeconds: nonnegative,
+    countedElsewhere: boolean,
     runningSince: date,
     addedAt: date,
     fromBackup: boolean,
@@ -287,6 +289,7 @@ const contentObservation = object(
     lastCheckedAt: date,
     runningSince: date,
     trackedSeconds: nonnegative,
+    countedElsewhere: boolean,
     endedAt: date,
   },
 );
@@ -355,6 +358,31 @@ const profile = object(
   },
 );
 
+const libraryFilters = object(
+  {},
+  {
+    search: string,
+    source: oneOf(
+      "all",
+      "steam",
+      "xbox",
+      "battlenet",
+      "epic",
+      "gog",
+      "playstation",
+      "nintendo",
+      "unimported",
+    ),
+    status: oneOf(...Object.keys(GAME_STATUSES), "none"),
+    tier: oneOf(...GAME_TIERS, "none"),
+    favorite: boolean,
+    installed: boolean,
+    played: oneOf("played", "unplayed"),
+    emulator: oneOf(...EMULATOR_IDS),
+    lastPlayedDays: positiveId,
+  },
+);
+
 const settings = object({}, {
   showWindowHotkey: nullable(string),
   currentSessionHotkey: nullable(string),
@@ -404,6 +432,8 @@ const settings = object({}, {
   coverQuality: oneOf("standard", "sharp", "sharpest", "original"),
   libraryShowStatCards: boolean,
   libraryShowShelves: boolean,
+  libraryRememberFilters: boolean,
+  libraryLastFilters: object({ shelf: nonempty, filters: libraryFilters }),
   libraryShowProviderTabs: boolean,
   libraryHideEmptyProviderTabs: boolean,
   libraryShowHero: boolean,
@@ -549,30 +579,7 @@ const validateBackupShape: Validator = object(
           featuredGame: nullable(featuredGame),
           hiddenIn: array(oneOf(...SHELF_HIDE_PLACES)),
           hideConsoleTab: boolean,
-          filters: object(
-            {},
-            {
-              search: string,
-              source: oneOf(
-                "all",
-                "steam",
-                "xbox",
-                "battlenet",
-                "epic",
-                "gog",
-                "playstation",
-                "nintendo",
-                "unimported",
-              ),
-              status: oneOf(...Object.keys(GAME_STATUSES), "none"),
-              tier: oneOf(...GAME_TIERS, "none"),
-              favorite: boolean,
-              installed: boolean,
-              played: oneOf("played", "unplayed"),
-              emulator: oneOf(...EMULATOR_IDS),
-              lastPlayedDays: positiveId,
-            },
-          ),
+          filters: libraryFilters,
         },
       ),
     ),
@@ -622,6 +629,7 @@ const validateBackupShape: Validator = object(
     playtimeAdjustments: dictionary(number),
     customHeroArt: dictionary(string),
     customCoverArt: dictionary(string),
+    pcNames: dictionary(object({ name: string })),
     toolUsage: dictionary(
       object(
         { days: dictionary(nonnegative) },
