@@ -476,7 +476,7 @@ const emulatorLaunchInFlight = new Map<string, number>();
 // ends these. Sessions being closed end without the session popup.
 const runningGameProcesses = new Map<string, ProcessSnapshot[]>();
 const closingSessionIds = new Set<number>();
-// A file explicitly picked in Start game belongs to the process we spawned.
+// A file picked in Load game, or dropped, belongs to the process we spawned.
 // Keep it only until that process first identifies its content, not until a
 // database match arrives (the player may switch games while choosing a match).
 const pendingEmulatorLaunchFiles = new Map<
@@ -1757,8 +1757,10 @@ export async function launchEmulatorGame(
   );
 }
 
+/** Starts `droppedPath`, or the file the player picks when there is none. */
 export async function startEmulatorGame(
   emulatorId: string,
+  droppedPath?: string,
 ): Promise<EmulatorLaunchOutcome | null> {
   const state = useAppStore.getState();
   if (state.settings.gameLaunchingEnabled !== true) {
@@ -1782,16 +1784,18 @@ export async function startEmulatorGame(
   }
   if (isEmulatorLaunchGuarded(emulatorId)) return { kind: "busy" };
 
-  const selected = await open({
-    multiple: false,
-    directory: false,
-    filters: [
-      {
-        name: `${adapter.label} content`,
-        extensions: [...adapter.launch.fileExtensions],
-      },
-    ],
-  });
+  const selected =
+    droppedPath ??
+    (await open({
+      multiple: false,
+      directory: false,
+      filters: [
+        {
+          name: `${adapter.label} content`,
+          extensions: [...adapter.launch.fileExtensions],
+        },
+      ],
+    }));
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(emulatorId, selected)) {
     throw new Error(

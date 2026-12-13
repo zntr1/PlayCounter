@@ -15,13 +15,20 @@ import { adapterFor } from "@playcounter/core/emulators/registry";
 import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 import { emulatorLaunchErrorMessage } from "../../emulatorLaunchErrorText";
 import { currentPlatform } from "../../platform";
+import { useConsoleModeOpen } from "../../consoleMode/consoleModeState";
 import { Button, Modal } from "../primitives";
+import { useFileDrop } from "../useFileDrop";
 import {
   emulatorTourDemoActive,
   TOUR_DEMO_EMULATOR,
   TOUR_DEMO_EMULATOR_STATS,
   tourDemoEmulatorMapping,
 } from "../tour/tourDemoGame";
+import {
+  EmulatorDropOverlay,
+  emulatorDropProblem,
+  emulatorFileEndings,
+} from "./emulators/EmulatorDropOverlay";
 import { EmulatorPickerCard } from "./emulators/EmulatorPickerCard";
 import { EmulatorLinkedGameDialog } from "./emulators/EmulatorLinkedGameDialog";
 import {
@@ -238,13 +245,24 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
     loading: starting,
     reason: demo ? demoActionReason() : startDisabledReason,
     onClick: demo ? undefined : () => void handleStartGame(),
+    dropEndings:
+      demo || !canStartGame ? undefined : emulatorFileEndings(emulatorId),
   };
+  const consoleOpen = useConsoleModeOpen();
+  const draggedFiles = useFileDrop(
+    start.visible && !start.disabled && activeTourId === null && !consoleOpen,
+    (paths) => {
+      const problem = emulatorDropProblem(emulatorId, paths);
+      if (problem) addToast({ tone: "error", ...problem });
+      else void handleStartGame(paths[0]);
+    },
+  );
 
-  async function handleStartGame() {
+  async function handleStartGame(droppedPath?: string) {
     if (starting) return;
     setStarting(true);
     try {
-      const outcome = await startEmulatorGame(emulatorId);
+      const outcome = await startEmulatorGame(emulatorId, droppedPath);
       if (!outcome) return;
       if (outcome.kind === "busy") {
         addToast({
@@ -288,6 +306,9 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      {draggedFiles ? (
+        <EmulatorDropOverlay emulatorId={emulatorId} paths={draggedFiles} />
+      ) : null}
       <EmulatorHero
         emulatorId={emulatorId}
         label={label}
@@ -343,9 +364,9 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
               {t("No recognized {{label}} games yet", { label })}
             </div>
             <div className="max-w-md">
-              {gameLaunchingEnabled
+              {start.visible && canStartGame
                 ? t(
-                    "Use Start game and pick a file once. PlayCounter recognizes it automatically from then on.",
+                    "Use Load game or drop a game file here once. PlayCounter recognizes it automatically from then on.",
                   )
                 : t(
                     "Start a game in {{label}} and pick it once. PlayCounter recognizes it automatically from then on.",
