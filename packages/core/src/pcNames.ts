@@ -24,6 +24,10 @@ export const isComputerName = (value: unknown): value is string =>
 
 const keyOf = (computerName: string) => computerName.trim().toLowerCase();
 
+/** Whether both were played on the same known computer. */
+export const isSamePc = (one?: string, other?: string) =>
+  !!one && !!other && keyOf(one) === keyOf(other);
+
 /** What a PC is called: the name the player gave it, else the computer's. */
 export function pcLabel(computerName: string, names: PcNames): string {
   const key = keyOf(computerName);

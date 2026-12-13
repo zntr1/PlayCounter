@@ -230,6 +230,22 @@ describe("session recovery through startup and process scans", () => {
     ]);
   });
 
+  it("starts scanning, and names this PC, when the storage is full", async () => {
+    const native = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_device_name" ? "DESKTOP-7F3K2" : native(command),
+    );
+    vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    await restart("2026-09-06T12:00:00.000Z");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(invokeMock).toHaveBeenCalledWith("scan_processes");
+    expect(useAppStore.getState().recentSessions).toEqual([
+      expect.objectContaining({ id: original.id, pc: "DESKTOP-7F3K2" }),
+    ]);
+  });
+
   it("does not count the break when the same game (even the same PID) was restarted", async () => {
     const restartedAt = "2026-09-06T12:00:00.000Z";
     processes = [

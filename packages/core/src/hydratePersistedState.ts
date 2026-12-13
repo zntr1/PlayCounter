@@ -659,6 +659,9 @@ export function hydratePersistedState(
   const exeCacheMap = new Map(
     (persisted.exeCache ?? []).map((entry) => {
       const { runningSince: _runningSince, ...rest } = entry;
+      // Came in with a backup before its time was marked (backup.ts), and has
+      // not run here: the other PC counted all of it.
+      if (rest.fromBackup && rest.trackedSeconds) rest.countedElsewhere = true;
       const normalized = normalizeApprovedCommunityIdentifierSource(
         // While the app runs, an app that runs keeps its open window.
         inferSuggestionStatus(options.whileRunning ? entry : rest),

@@ -452,7 +452,7 @@ export function addLibrary(
     const result = { ...mapOf(there[field]) };
     let changed = false;
     for (const [key, value] of Object.entries(mapOf(added[field]))) {
-      if (key in result) {
+      if (Object.hasOwn(result, key)) {
         count(kind).same += 1;
         continue;
       }

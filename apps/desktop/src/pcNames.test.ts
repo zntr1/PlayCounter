@@ -218,4 +218,11 @@ describe("rule 20: a second library brings its names", () => {
       laptop: { name: "Travel" },
     });
   });
+
+  it("adds one for a computer called like a built-in of JavaScript", () => {
+    const pcNames = { constructor: { name: "Workshop" } };
+    expect(addLibrary({ pcNames: {} }, { pcNames }).saved.pcNames).toEqual(
+      pcNames,
+    );
+  });
 });

@@ -405,6 +405,37 @@ describe("a session remembers the PC that recorded it", () => {
       expect(sessions()[0]).not.toHaveProperty("pc");
     });
 
+    // Imported by a version that did not mark the time yet. Until the app
+    // runs here, all its time is the other PC's.
+    it("names none for a backup imported before the update", async () => {
+      useAppStore.getState().setExeCacheEntry(waiting({ fromBackup: true }));
+      persist();
+      hydrate();
+      await play(10);
+      matchByHand();
+      expect(sessions()).toHaveLength(1);
+      expect(sessions()[0].durationSeconds).toBe(7800);
+      expect(sessions()[0]).not.toHaveProperty("pc");
+    });
+
+    it("names this PC when that backup brought the app without time", async () => {
+      useAppStore
+        .getState()
+        .setExeCacheEntry(
+          waiting({ fromBackup: true, trackedSeconds: undefined }),
+        );
+      persist();
+      hydrate();
+      await play(10);
+      matchByHand();
+      expect(sessions()).toEqual([
+        expect.objectContaining({
+          durationSeconds: 600,
+          pc: "DESKTOP-7F3K2",
+        }),
+      ]);
+    });
+
     it("says nothing about a file nobody had counted yet", async () => {
       useAppStore
         .getState()
@@ -541,6 +572,15 @@ describe("rules 9 and 10: changing sessions in My History", () => {
 
   it("combining two of the same PC keeps it", () => {
     expect(combineSessions([second, first], 1, 2)[0].pc).toBe(first.pc);
+  });
+
+  it("combining keeps the PC however its name is written", () => {
+    const combined = combineSessions(
+      [played({ ...second, pc: "Laptop" }), played({ ...first, pc: "LAPTOP" })],
+      1,
+      2,
+    )[0];
+    expect(combined.pc).toBe("Laptop");
   });
 
   it.each([

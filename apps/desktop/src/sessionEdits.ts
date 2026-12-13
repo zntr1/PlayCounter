@@ -1,6 +1,7 @@
 import type { Session } from "@playcounter/shared";
 import { SESSION_NOTE_LIMIT } from "@playcounter/core/personalLibrary";
 import { addCounts } from "@playcounter/core/counters";
+import { isSamePc } from "@playcounter/core/pcNames";
 
 /* Edit, split and combine History sessions. A session stays "start to end":
    its played time is always end − start, so none of these store anything new
@@ -117,7 +118,7 @@ export function combineSessions(
       ...laterWithoutNote,
       ...(note ? { note } : {}),
       ...(counts ? { counts } : {}),
-      ...(pc && pc === earlier.pc ? { pc } : {}),
+      ...(isSamePc(pc, earlier.pc) ? { pc } : {}),
       ...(earlier.origin === "manual" || later.origin === "manual"
         ? { origin: "manual" as const }
         : earlier.origin === "playstation" || later.origin === "playstation"

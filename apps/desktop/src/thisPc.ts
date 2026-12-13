@@ -17,7 +17,13 @@ let computerName: string | undefined;
 export async function loadThisPc() {
   const name = await invoke<unknown>("account_device_name").catch(() => null);
   computerName = typeof name === "string" && name ? name : undefined;
-  if (computerName && !isVisiting()) keepNameOfRenamedPc(computerName);
+  if (!computerName || isVisiting()) return;
+  try {
+    keepNameOfRenamedPc(computerName);
+  } catch {
+    // The storage is full: the next start tries again. The tracker waits for
+    // this one, and must start without it.
+  }
 }
 
 /** Windows calls this PC something else than at the last start: the name the
