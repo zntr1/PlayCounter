@@ -94,6 +94,20 @@ import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
    from the same state. What only a running desktop app has (pickers,
    notifications, guides, notices) is read in tracker.ts, hydrate. */
 
+/** A computer name as a session may carry it (docs/session-pc-plan.md). */
+const isPcName = (value: unknown) =>
+  typeof value === "string" &&
+  value.trim() !== "" &&
+  value.length <= 64 &&
+  !/[\u0000-\u001f\u007f]/.test(value);
+
+/** The session without a `pc` that is no name: the account takes anything. */
+function withUsablePc(session: Session): Session {
+  if (session.pc === undefined || isPcName(session.pc)) return session;
+  const { pc: _pc, ...rest } = session;
+  return rest;
+}
+
 export type PersistedState = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
@@ -920,14 +934,15 @@ export function hydratePersistedState(
   );
   const { kept: hydratedSessions, removed: hydratedOverflow } =
     splitStoredSessions(
-      (persisted.sessions ?? []).map((session) =>
-        session.counts === undefined
+      (persisted.sessions ?? []).map((saved) => {
+        const session = withUsablePc(saved);
+        return session.counts === undefined
           ? inferSuggestionStatus(session)
           : withCounts(
               inferSuggestionStatus(session),
               sanitizeCounts(session.counts),
-            ),
-      ),
+            );
+      }),
     );
   const hydratedArchive = foldSessionsIntoArchive(
     Math.max(0, persisted.archivedSeconds ?? 0),

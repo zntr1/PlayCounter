@@ -136,6 +136,8 @@ export type EmulatorContentObservation = {
   lastCheckedAt?: string;
   runningSince?: string;
   trackedSeconds?: number;
+  /** Part of trackedSeconds came in with a backup (see ExeCacheEntry). */
+  countedElsewhere?: boolean;
   endedAt?: string;
 };
 

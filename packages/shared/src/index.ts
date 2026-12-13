@@ -710,6 +710,11 @@ export interface Session {
   origin?: "manual" | "playstation";
   /** The console of a "playstation" session. */
   console?: "PS5" | "PS4";
+  /** The computer name of the PC that recorded it. Absent where no PC did or
+   *  nobody can tell: entered by hand, a PlayStation session, a visit, time
+   *  that came in with a backup, sessions from before this was kept. Never
+   *  included in tracking API payloads. */
+  pc?: string;
   emulator?: EmulatorLaunchContext;
   /** What the player wrote about this session. Local only, never included in
    *  tracking API payloads. */

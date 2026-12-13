@@ -102,6 +102,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
       "fromBackup",
       "lastCheckedAt",
       "trackedSeconds",
+      "countedElsewhere",
     ],
     whenNew: () => ({ lastCheckedAt: EPOCH }),
   },
@@ -130,7 +131,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   emulatorObservations: {
     kind: "emulator-seen",
     key: (entry) => text(entry.key),
-    local: ["runningSince", "trackedSeconds"],
+    local: ["runningSince", "trackedSeconds", "countedElsewhere"],
   },
   awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
 };

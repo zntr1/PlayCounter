@@ -36,6 +36,7 @@ import {
   type RejectedGameFile,
 } from "@playcounter/core/rejectedGameFiles";
 import { getT } from "../i18n";
+import { playedHere } from "../thisPc";
 
 const t = getT("import");
 
@@ -375,6 +376,7 @@ function addBackfillSession(
     startedAt: new Date(now.getTime() - durationSeconds * 1_000).toISOString(),
     endedAt: now.toISOString(),
     durationSeconds,
+    ...(existing.countedElsewhere ? {} : playedHere()),
   });
 }
 
