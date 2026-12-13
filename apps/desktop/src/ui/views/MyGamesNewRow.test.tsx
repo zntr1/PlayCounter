@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { commitLibraryImports } from "../../library/commit";
 import { buildLibraryImportCommit } from "../../library/importPlan";
+import { useLibraryMatchOffers } from "../../library/matchOffers";
 import { useAppStore, type ExeCacheEntry } from "../../store";
 import { launchGame } from "../../tracker";
 import { LibraryTestShell } from "./libraryTestShell";
@@ -29,6 +30,7 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);
   localStorage.clear();
   nextGameId = 1;
+  useLibraryMatchOffers.setState({ offers: new Map() });
   useAppStore.setState(useAppStore.getInitialState(), true);
   useAppStore.setState({
     activeView: "games",
@@ -553,4 +555,42 @@ it("forgets a mark once its game can't be new any more (plan 13)", () => {
   expect(
     Object.keys(useAppStore.getState().settings.libraryNewGamesSeen ?? {}),
   ).toEqual(["custom:-2"]);
+});
+
+it("offers Level up and Match found only on the cards of the list, not on the small ones", async () => {
+  importGames("steam", ["Hades"], hoursAgo(2));
+  addOwnGame("Balatro", hoursAgo(1));
+  const [key, entry] = [...useAppStore.getState().libraryImports][0];
+  useLibraryMatchOffers.setState({
+    offers: new Map([
+      [
+        key,
+        {
+          entry,
+          executableMatches: [{ name: "Hades.exe", sources: ["igdb"] }],
+        },
+      ],
+    ]),
+  });
+  useAppStore.setState((state) => ({
+    exeCache: new Map(
+      [...state.exeCache].map(([exeName, file]) => [
+        exeName,
+        {
+          ...file,
+          communitySuggestionId: 55,
+          communitySuggestionVerified: true,
+        },
+      ]),
+    ),
+  }));
+  await render();
+
+  const offers = (scope: ParentNode) =>
+    [...scope.querySelectorAll("button")]
+      .map((element) => element.getAttribute("aria-label") ?? "")
+      .filter((label) => /^(Review tracking match|Level up) /.test(label));
+  expect(rowCardNames()).toEqual(["Balatro", "Hades"]);
+  expect(offers(row()!)).toEqual([]);
+  expect(offers(container)).toHaveLength(2);
 });

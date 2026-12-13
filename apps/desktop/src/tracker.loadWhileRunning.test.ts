@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Session } from "@playcounter/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -256,5 +256,123 @@ describe("saved data is loaded into the app while it runs", () => {
       await stopTrackerForReset();
       await applyLanguage("en");
     }
+  });
+});
+
+// A game added on the iPhone comes without its files: the phone knows none.
+// The PC asks for them as "Add game" does, so it needs no Level up.
+describe("a game another device added", () => {
+  const hellblade = {
+    gameId: 160785,
+    igdbId: 7603,
+    source: "igdb",
+    name: "Hellblade",
+    coverUrl: "hellblade.jpg",
+    addedAt: "2026-12-13T20:39:51.113Z",
+  };
+  const jedi = {
+    ...hellblade,
+    gameId: 157505,
+    igdbId: 74701,
+    name: "Jedi: Fallen Order",
+  };
+  const files: Record<number, string> = {
+    160785: "HellbladeGame.exe",
+    157505: "starwarsjedifallenorder.exe",
+  };
+  let asked: number[];
+  let failing: Set<number>;
+
+  beforeEach(() => {
+    asked = [];
+    failing = new Set();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).endsWith("/api/library/reverse-resolve")) {
+          return Response.json({ error: "not found" }, { status: 404 });
+        }
+        const { gameId } = JSON.parse(String(init?.body)) as { gameId: number };
+        asked.push(gameId);
+        if (failing.has(gameId)) {
+          return Response.json({ error: "broken" }, { status: 500 });
+        }
+        const game = [hellblade, jedi].find((it) => it.gameId === gameId)!;
+        return Response.json({
+          game: { ...game, id: gameId },
+          executables: [
+            {
+              platform: "windows",
+              kind: "exe",
+              value: files[gameId],
+              provenance: "igdb",
+              verified: true,
+            },
+          ],
+        });
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const fileOf = (exeName: string) =>
+    useAppStore.getState().exeCache.get(exeName.toLowerCase());
+
+  it("gets the files the server knows right away", async () => {
+    loadSavedDataWhileRunning({
+      ...savedNow(),
+      playcounterLibrary: [hellblade, jedi],
+    });
+
+    await vi.waitFor(() => {
+      expect(fileOf("HellbladeGame.exe")).toMatchObject({
+        state: "matched",
+        igdbId: 7603,
+        identifierSource: "igdb",
+      });
+      expect(fileOf("starwarsjedifallenorder.exe")).toMatchObject({
+        state: "matched",
+        igdbId: 74701,
+      });
+    });
+  });
+
+  it("gets them also when the lookup for another game fails", async () => {
+    failing.add(hellblade.gameId);
+    loadSavedDataWhileRunning({
+      ...savedNow(),
+      playcounterLibrary: [hellblade, jedi],
+    });
+
+    await vi.waitFor(() =>
+      expect(fileOf("starwarsjedifallenorder.exe")).toBeDefined(),
+    );
+    expect(fileOf("HellbladeGame.exe")).toBeUndefined();
+  });
+
+  it("asks nothing for a game that was here, or that came with its file", async () => {
+    useAppStore.setState({
+      playcounterLibrary: new Map([["igdb#7603", hellblade]]),
+    } as never);
+    loadSavedDataWhileRunning({
+      ...savedNow(),
+      playcounterLibrary: [hellblade, jedi],
+      exeCache: [
+        {
+          exeName: files[jedi.gameId],
+          state: "matched",
+          gameId: jedi.gameId,
+          igdbId: jedi.igdbId,
+          gameName: jedi.name,
+          coverUrl: jedi.coverUrl,
+          source: "igdb",
+          lastCheckedAt: "2026-12-13T20:39:51.113Z",
+        },
+      ],
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(useAppStore.getState().playcounterLibrary.size).toBe(2);
+    expect(asked).toEqual([]);
   });
 });

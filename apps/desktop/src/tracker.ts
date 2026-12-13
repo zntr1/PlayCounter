@@ -1,6 +1,9 @@
 import { requestJsonResponse,requestWithTimeout } from "./requestJson";
 import { RateLimitError,responseError } from "./rateLimitedFetch";
-import { startLibraryImportMatchChecks } from "./library/matchOffers";
+import {
+  startLibraryImportMatchChecks,
+  untrackablePlayCounterGames,
+} from "./library/matchOffers";
 import {
   disposePostGameAchievementRefresh,
   schedulePostGameAchievementRefresh,
@@ -940,7 +943,8 @@ async function whenNoScanRuns() {
  * before then.
  */
 export function loadSavedDataWhileRunning(saved: Record<string, unknown>) {
-  const before = useAppStore.getState().settings;
+  const { settings: before, playcounterLibrary: gamesBefore } =
+    useAppStore.getState();
   const previous = localStorage.getItem(STORAGE_KEY);
   const incoming = (
     typeof saved.settings === "object" && saved.settings !== null
@@ -973,6 +977,22 @@ export function loadSavedDataWhileRunning(saved: Record<string, unknown>) {
     initializeHotkeys();
   }
   persist();
+  void linkFilesOfNewGames(gamesBefore);
+}
+
+/** A game added on the iPhone comes without files: the phone knows none. The
+ *  files the server knows count for it here right away, as after Add game.
+ *  One game after the other: many can arrive at once. */
+async function linkFilesOfNewGames(
+  before: ReadonlyMap<string, { igdbId: number }>,
+) {
+  const known = new Set([...before.values()].map((game) => game.igdbId));
+  const added = untrackablePlayCounterGames().filter(
+    (game) => !known.has(game.igdbId),
+  );
+  for (const { gameId, igdbId, source } of added) {
+    await linkServerKnownFiles({ id: gameId, igdbId, source });
+  }
 }
 
 async function loadEmulatorPrivacyContext() {
