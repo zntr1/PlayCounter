@@ -1,6 +1,6 @@
 import type { GameSource } from "@playcounter/shared";
 import clsx from "clsx";
-import { Gamepad2, Play, Radio } from "lucide-react";
+import { FileDown, Gamepad2, Play, Radio } from "lucide-react";
 import { useGameDetails } from "../../../gameDetails";
 import { emulatorAssetUrls } from "../../../emulators/assets";
 import {
@@ -39,6 +39,8 @@ export type EmulatorStartControl = {
   loading: boolean;
   reason?: string;
   onClick?: () => void;
+  /** The file endings a drop takes; unset while files cannot be dropped. */
+  dropEndings?: string;
 };
 
 export function EmulatorHero({
@@ -203,8 +205,28 @@ export function EmulatorHero({
                 onClick={start.onClick}
                 className="h-10 rounded-lg px-5 font-semibold shadow-sm"
               >
-                {t("Start game")}
+                {t("Load game")}
               </Button>
+            ) : null}
+            {start.visible && start.dropEndings ? (
+              <div
+                title={start.dropEndings}
+                className="flex min-w-0 max-w-md flex-1 basis-56 items-center gap-2.5 rounded-lg border border-dashed border-text-faint/60 bg-bg/50 px-3 py-1.5"
+              >
+                <FileDown
+                  aria-hidden="true"
+                  size={16}
+                  className="shrink-0 text-accent-ink"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-text">
+                    {t("or drop a game file here")}
+                  </div>
+                  <div className="truncate font-mono text-[10px] text-text-faint">
+                    {start.dropEndings}
+                  </div>
+                </div>
+              </div>
             ) : null}
             <span
               className={clsx(

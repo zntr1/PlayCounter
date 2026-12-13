@@ -2135,6 +2135,35 @@ describe("game launching", () => {
       });
     });
 
+    it("starts a dropped file without opening the picker", async () => {
+      configureDolphin();
+      invokeMock.mockResolvedValueOnce({ kind: "spawned" });
+
+      await expect(startEmulatorGame("dolphin", pickedFile)).resolves.toEqual({
+        kind: "spawned",
+      });
+      expect(openMock).not.toHaveBeenCalled();
+      expect(invokeMock).toHaveBeenCalledWith("launch_emulator_content", {
+        request: {
+          emulatorId: "dolphin",
+          exePath: binary.exePath,
+          contentPath: pickedFile,
+        },
+      });
+    });
+
+    it("rejects a dropped file the emulator does not open", async () => {
+      configureDolphin();
+
+      await expect(
+        startEmulatorGame("dolphin", String.raw`D:\Games\notes.txt`),
+      ).rejects.toThrow("Pick a supported Dolphin game file");
+      expect(invokeMock).not.toHaveBeenCalledWith(
+        "launch_emulator_content",
+        expect.anything(),
+      );
+    });
+
     it("does not record the picked path in runtime diagnostics", async () => {
       configureDolphin();
       openMock.mockResolvedValueOnce(pickedFile);
