@@ -315,6 +315,7 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
 function sessionPlatform(session: Session): string | undefined {
   if (session.origin === "playstation")
     return session.console === "PS4" ? "PlayStation 4" : "PlayStation 5";
+  if (session.origin === "iphone") return "Mobile";
   if (session.emulator)
     return EMULATOR_PLATFORMS[session.emulator.emulatorId as EmulatorId];
   return "PC";

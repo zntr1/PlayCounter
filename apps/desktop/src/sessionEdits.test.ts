@@ -424,3 +424,26 @@ function sessionAt(startMs: number, endMs: number): Session {
     durationSeconds: (endMs - startMs) / 1000,
   };
 }
+
+describe("play on the iPhone", () => {
+  const day = () =>
+    session("12:00", "12:30", { origin: "iphone", dayOnly: true });
+
+  it("has a time of day once the player sets one", () => {
+    const entry = day();
+    const [edited] = editSession([entry], entry.id, {
+      startMs: at("18:00"),
+      endMs: at("18:30"),
+    });
+    expect(edited).toMatchObject({ origin: "iphone", startedAt: iso("18:00") });
+    expect(edited).not.toHaveProperty("dayOnly");
+  });
+
+  it("stays play on the iPhone when two are joined", () => {
+    const later = session("19:00", "20:00", { origin: "iphone" });
+    const earlier = day();
+    const [joined] = combineSessions([later, earlier], earlier.id, later.id);
+    expect(joined.origin).toBe("iphone");
+    expect(joined).not.toHaveProperty("dayOnly");
+  });
+});

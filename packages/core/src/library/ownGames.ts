@@ -373,7 +373,9 @@ export function buildOwnGames({
     if (isIgnored(session.exeName)) continue;
     // Sony's id of the copy (PPSA04609_00) stands where the file would: a
     // console session adds no file name and no file badge.
-    const consoleSession = session.origin === "playstation";
+    // Nor does play on the iPhone, which has no file at all.
+    const consoleSession =
+      session.origin === "playstation" || session.origin === "iphone";
 
     const hydratedMeta =
       session.source === "igdb" || session.source === "community"
@@ -452,11 +454,7 @@ export function buildOwnGames({
     existing.sessionCount += 1;
     // Proof a file ran here. A manual session only borrows a file name, and
     // an emulator session names the emulator, not a file of this game.
-    if (
-      session.origin !== "manual" &&
-      session.origin !== "playstation" &&
-      !session.emulator
-    ) {
+    if (session.origin !== "manual" && !consoleSession && !session.emulator) {
       const exeKey = session.exeName.toLowerCase();
       existing.exeLastRanAt ??= {};
       const previous = existing.exeLastRanAt[exeKey];

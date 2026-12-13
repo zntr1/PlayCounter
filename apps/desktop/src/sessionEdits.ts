@@ -27,8 +27,10 @@ function withTimes(
   session: Session,
   { startMs, endMs }: SessionTimes,
 ): Session {
+  // Whoever sets the times knows the time of day.
+  const { dayOnly: _dayOnly, ...timed } = session;
   return {
-    ...session,
+    ...timed,
     startedAt: new Date(startMs).toISOString(),
     endedAt: new Date(endMs).toISOString(),
     durationSeconds: Math.round((endMs - startMs) / 1000),
@@ -126,7 +128,9 @@ export function combineSessions(
                 ? { console: later.console ?? earlier.console }
                 : {}),
             }
-          : {}),
+          : earlier.origin === "iphone" || later.origin === "iphone"
+            ? { origin: "iphone" as const }
+            : {}),
     },
     {
       startMs: sessionTimes(earlier).startMs,
