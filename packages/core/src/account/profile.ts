@@ -42,6 +42,9 @@ export type PlayerProfile = {
   banner?: { game: ProfileGameRef; y: number };
   /** Absent: DEFAULT_SHOWCASE. */
   showcase?: ShowcaseBlock[];
+  /** The blocks that take the showcase's full width; the rest are normal.
+   *  Absent: none (docs/profile-showcase-size-mockups.html). */
+  wide?: ShowcaseBlock[];
   /** Absent: the most played favorite, else the most played game. */
   favorite?: ProfileGameRef;
   /** The shelf the "A shelf" block shows. */
@@ -78,6 +81,17 @@ function gameRef(value: unknown): ProfileGameRef | undefined {
   };
 }
 
+/** The blocks this version knows, each once, in the saved order. */
+function showcaseBlocks(value: readonly unknown[]): ShowcaseBlock[] {
+  return [
+    ...new Set(
+      value.filter((block): block is ShowcaseBlock =>
+        (SHOWCASE_BLOCKS as readonly unknown[]).includes(block),
+      ),
+    ),
+  ];
+}
+
 /** A saved profile, with what is valid kept and the rest dropped. */
 export function normalizeProfile(value: unknown): PlayerProfile {
   if (!isObject(value)) return {};
@@ -102,13 +116,11 @@ export function normalizeProfile(value: unknown): PlayerProfile {
     }
   }
   if (Array.isArray(value.showcase)) {
-    profile.showcase = [
-      ...new Set(
-        value.showcase.filter((block): block is ShowcaseBlock =>
-          (SHOWCASE_BLOCKS as readonly unknown[]).includes(block),
-        ),
-      ),
-    ];
+    profile.showcase = showcaseBlocks(value.showcase);
+  }
+  if (Array.isArray(value.wide)) {
+    const wide = showcaseBlocks(value.wide);
+    if (wide.length > 0) profile.wide = wide;
   }
   const favorite = gameRef(value.favorite);
   if (favorite) profile.favorite = favorite;

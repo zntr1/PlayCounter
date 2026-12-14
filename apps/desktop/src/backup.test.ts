@@ -591,6 +591,7 @@ describe("backup import", () => {
       },
     ],
     ["profile.showcase[0]", { profile: { showcase: [7] } }],
+    ["profile.wide[0]", { profile: { wide: [7] } }],
   ];
 
   // docs/profile-plan.md, "Where it is stored": backups carry the profile.
@@ -609,6 +610,7 @@ describe("backup import", () => {
       },
       title: "hours",
       showcase: ["favorite", "places"],
+      wide: ["places"],
       shelfId: "shelf-1",
     };
     openMock.mockResolvedValue("backup.json");

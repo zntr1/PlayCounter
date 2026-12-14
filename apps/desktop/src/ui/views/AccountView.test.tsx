@@ -716,6 +716,97 @@ describe("with an account", () => {
     ).toBe("212h 0mplayed1games0finished0milestones");
   });
 
+  // docs/profile-showcase-size-mockups.html, 1 + 2 with covers of one size
+  // (Phil, 2026-12-13).
+  describe("the size of the showcase's blocks", () => {
+    let width = 1640;
+    beforeEach(() => {
+      width = 1640;
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+        () => width,
+      );
+      const tiers = [...Array(30).fill("S"), "B", "F"];
+      publishPlayerCard(
+        buildPlayerCard(
+          tiers.map((tier, index) => ({
+            gameId: index + 1,
+            source: "igdb" as const,
+            igdbId: index + 1,
+            name: `Game ${index + 1}`,
+            coverUrl: `https://images.example/${index + 1}.jpg`,
+            totalSeconds: (100 - index) * 3600,
+            tier,
+          })),
+          (game) => ({ tier: game.tier }),
+        ),
+      );
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const block = (name: string) => {
+      const heading = [...document.querySelectorAll("h3")].find((candidate) =>
+        candidate.textContent?.includes(name),
+      );
+      const found = heading?.closest<HTMLElement>("[data-showcase-block]");
+      if (!found) throw new Error(`no block "${name}"`);
+      return found;
+    };
+    const size = (name: string, label: string) =>
+      [...block(name).querySelectorAll("button")].find(
+        (candidate) => candidate.textContent?.trim() === label,
+      );
+
+    it("shows six covers of a tier and only S to C while the tier list is normal", async () => {
+      await render(createElement(AccountView));
+      const tiers = block("Tier list");
+      expect(tiers.querySelectorAll("img")).toHaveLength(7);
+      expect(tiers.textContent).toContain("D and F: 1 game");
+      expect(tiers.textContent).not.toContain("+");
+    });
+
+    it("shows every tier at full width, with what does not fit as +N", async () => {
+      useAppStore.getState().updatePlayerProfile({ wide: ["tiers"] });
+      await render(createElement(AccountView));
+      const tiers = block("Tier list");
+      const lanes = [...tiers.querySelectorAll("[data-tier]")];
+      expect(lanes.map((lane) => lane.getAttribute("data-tier"))).toEqual([
+        "S",
+        "B",
+        "F",
+      ]);
+      // 15 places of at most 94 px: 14 covers and the rest.
+      expect(lanes[0].querySelectorAll("img")).toHaveLength(14);
+      expect(lanes[0].textContent).toBe("S30+16");
+      expect(lanes[2].textContent).toBe("F1");
+      expect(tiers.textContent).not.toContain("D and F");
+      // Nothing else is in its row.
+      expect(tiers.parentElement?.children).toHaveLength(1);
+    });
+
+    it("picks Normal or Full width per block while the showcase is edited", async () => {
+      await render(createElement(AccountView));
+      expect(size("Tier list", "Full width")).toBeUndefined();
+      await click("Showcase");
+      expect(size("Tier list", "Normal")?.getAttribute("aria-pressed")).toBe("true");
+      await act(async () => size("Tier list", "Full width")!.click());
+      expect(size("Tier list", "Full width")?.getAttribute("aria-pressed")).toBe(
+        "true",
+      );
+      expect(useAppStore.getState().playerProfile.wide).toEqual(["tiers"]);
+      await act(async () => size("Tier list", "Normal")!.click());
+      expect(useAppStore.getState().playerProfile.wide).toBeUndefined();
+    });
+
+    it("keeps the normal blocks and offers no size on a phone", async () => {
+      width = 343;
+      useAppStore.getState().updatePlayerProfile({ wide: ["tiers"] });
+      await render(createElement(AccountView));
+      expect(block("Tier list").querySelectorAll("[data-tier]")).toHaveLength(0);
+      await click("Showcase");
+      expect(size("Tier list", "Full width")).toBeUndefined();
+    });
+  });
+
   // The stage's picture runs on behind the title bar (App.tsx reads it).
   it("puts the wall of the player's covers on the stage while the banner is automatic", async () => {
     buildCoverWall.mockResolvedValue("blob:cover-wall");

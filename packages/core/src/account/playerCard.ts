@@ -56,10 +56,9 @@ export type CardPlace = LibraryProviderId | "emulators" | "none";
 export type PlayerCardData = {
   playtimeSeconds: number;
   games: number;
-  /** The five most played, most played first. */
+  /** Every game with playtime, most played first. */
   top: CardGame[];
-  /** The rated games by tier, best tier first; up to six games each, most
-   *  played first, and how many the tier has. */
+  /** The rated games by tier, best tier first; most played first. */
   tiers: { tier: GameTier; games: CardGame[]; count: number }[];
   /** Games with a tier. */
   rated: number;
@@ -96,9 +95,6 @@ type LibraryGame = {
     entry: LibraryImportEntry;
   }[];
 };
-
-const TOP = 5;
-const TIER_COVERS = 6;
 
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 
@@ -200,10 +196,10 @@ export function buildPlayerCard<Game extends LibraryGame>(
   return {
     playtimeSeconds: games.reduce((sum, game) => sum + game.totalSeconds, 0),
     games: games.length,
-    top: library.filter((game) => game.seconds > 0).slice(0, TOP),
+    top: library.filter((game) => game.seconds > 0),
     tiers: GAME_TIERS.map((tier) => {
       const rated = library.filter((game) => game.tier === tier);
-      return { tier, games: rated.slice(0, TIER_COVERS), count: rated.length };
+      return { tier, games: rated, count: rated.length };
     }).filter((row) => row.count > 0),
     rated: library.filter((game) => game.tier).length,
     places: [...places]

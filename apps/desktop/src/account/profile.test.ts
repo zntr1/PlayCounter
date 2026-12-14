@@ -144,6 +144,19 @@ describe("the showcase", () => {
     ]);
     expect(showcaseOf({ showcase: [] })).toEqual([]);
   });
+
+  // docs/profile-showcase-size-mockups.html: "Normal" or "Full width" per
+  // block, the same on every PC.
+  it("keeps which blocks take the full width, each once, and none it does not know", () => {
+    expect(normalizeProfile({ wide: ["tiers", "calendar", "tiers", "top"] })).toEqual({
+      wide: ["tiers", "top"],
+    });
+  });
+
+  it("saves nothing when every block is normal", () => {
+    expect(normalizeProfile({ wide: [] })).toEqual({});
+    expect(normalizeProfile({ wide: "tiers" })).toEqual({});
+  });
 });
 
 describe("saved profile", () => {

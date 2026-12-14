@@ -74,13 +74,15 @@ describe("the player's card", () => {
     expect(build(library).games).toBe(8);
   });
 
-  it("shows the five most played games, most played first, none without playtime", () => {
+  it("holds the played games, most played first, none without playtime", () => {
     expect(build(library).top.map((entry) => entry.name)).toEqual([
       "Hades",
       "Baldur's Gate 3",
       "Red Dead Redemption 2",
       "Terraria",
       "Persona 4 Golden",
+      "Titanfall 2",
+      "A Short Hike",
     ]);
     expect(
       build([game("Unplayed Game", 0, 7), game("Hades", 1, 2)]).top.map(
@@ -118,12 +120,14 @@ describe("Tier list", () => {
     expect(card.rated).toBe(6);
   });
 
-  it("shows at most six covers of a tier and still counts them all", () => {
+  // docs/profile-showcase-size-mockups.html: how many covers show is up to the
+  // block's width, so the card holds every one.
+  it("holds every game of a tier and counts them", () => {
     const many = Array.from({ length: 9 }, (_, index) =>
       game(`S game ${index}`, 9 - index, 100 + index, { facts: { tier: "S" } }),
     );
     const [s] = build(many).tiers;
-    expect(s.games).toHaveLength(6);
+    expect(s.games).toHaveLength(9);
     expect(s.count).toBe(9);
   });
 });

@@ -353,6 +353,7 @@ const profile = object(
     banner: object({ game: profileGame, y: number }),
     title: string,
     showcase: array(string),
+    wide: array(string),
     favorite: profileGame,
     shelfId: string,
   },
