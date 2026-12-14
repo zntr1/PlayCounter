@@ -488,7 +488,9 @@ it("keeps the banner art hidden over the blurred cover until it has loaded, then
   )!;
   expect(art.hasAttribute("data-img-loading")).toBe(true);
   // The card shows the game's cover, blurred, in the meantime.
-  expect(card.querySelector('img[src="/library-cover.jpg"]')).not.toBeNull();
+  expect(
+    card.querySelector('canvas[data-src="/library-cover.jpg"]'),
+  ).not.toBeNull();
 
   await act(async () => {
     art.dispatchEvent(new Event("load"));
@@ -520,11 +522,10 @@ it("shimmers only the banner card's art while it loads, not the decoration aroun
   expect(shimmering).toEqual([
     card.querySelector('img[src="/library-banner.jpg"]'),
   ]);
+  // The blurred cover is a SoftLight: hidden until painted, never shimmering.
   expect(
-    card
-      .querySelector('img[src="/library-cover.jpg"]')!
-      .hasAttribute("data-no-shimmer"),
-  ).toBe(true);
+    card.querySelector('canvas[data-src="/library-cover.jpg"]'),
+  ).not.toBeNull();
 });
 
 it("shows banner art the webview already has at once", async () => {

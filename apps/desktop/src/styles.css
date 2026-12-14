@@ -425,20 +425,46 @@
   );
 }
 
-/* Backwards, not both: an animation that keeps its end state holds the image
-   on its own GPU layer, and WebView2 draws that layer softer for good. */
+/* Fading a picture in. An animation of `opacity` or `transform` itself puts
+   the picture on its own GPU layer, and everything drawn over it (a card's
+   buttons and badges, the banner's shade) on further ones: scrolling the
+   library made over 100 layers, and blurred art was blurred again in every
+   frame. With integrated graphics that is the PC's RAM, several hundred MB.
+   An animated custom property looks the same and needs no layer. */
+@property --img-shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --art-scale {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/* A SoftLight that fades in by itself. */
+.soft-light {
+  opacity: var(--img-shown);
+  transition: --img-shown 0.4s ease-out;
+}
+.soft-light:not([data-painted]) {
+  --img-shown: 0;
+}
+.soft-light[data-painted="at-once"] {
+  transition: none;
+}
+
+/* Backwards, not both: an animation that keeps its end state never ends. */
 .library-hero-art {
+  opacity: var(--img-shown);
+  scale: var(--art-scale);
   animation: hero-art-in 700ms ease-out backwards;
 }
 
 @keyframes hero-art-in {
   from {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
+    --img-shown: 0;
+    --art-scale: 1.03;
   }
 }
 
@@ -636,11 +662,11 @@
 /* The Now Playing hero paints the card with the cover's own colours. Light
    surfaces need less of it to keep the text readable. */
 .hero-backdrop {
-  opacity: 0.6;
+  opacity: calc(0.6 * var(--img-shown));
 }
 
 :root[data-theme="light"] .hero-backdrop {
-  opacity: 0.35;
+  opacity: calc(0.35 * var(--img-shown));
 }
 
 .emulator-badge {
@@ -1419,16 +1445,8 @@ select {
    stands in for wide art, and a transform or filter here would override them.
    Backwards for the same reason as .library-hero-art: no blur afterwards. */
 .history-hero-art {
-  animation: history-hero-art-in 700ms ease-out backwards;
-}
-
-@keyframes history-hero-art-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  opacity: var(--img-shown);
+  animation: img-fade-in 700ms ease-out backwards;
 }
 
 .history-hero-shade {
@@ -2089,10 +2107,23 @@ img[data-img-failed] {
 }
 
 :where(img[data-img-fade-in]) {
+  opacity: var(--img-shown);
   animation: img-fade-in 0.4s ease-out backwards;
 }
 
 @keyframes img-fade-in {
+  from {
+    --img-shown: 0;
+  }
+}
+
+/* A picture with an opacity of its own (a blurred backdrop) would not fade
+   through the variable. These few keep the layer. */
+:where(img[data-img-fade-in][class*="opacity-"]) {
+  animation-name: img-fade-in-layer;
+}
+
+@keyframes img-fade-in-layer {
   from {
     opacity: 0;
   }
