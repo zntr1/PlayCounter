@@ -268,7 +268,13 @@ describe("shelves that fill themselves", () => {
       (JSON.parse(shelves()) as { id: string }[]).find(
         (it) => it.id === "auto",
       ),
-    ).toEqual({ id: "auto", name: "A", fills: true, needsPc: false });
+    ).toEqual({
+      id: "auto",
+      name: "A",
+      fills: true,
+      needsPc: false,
+      forHiding: false,
+    });
   });
 
   it("leave out what another shelf hides", () => {
@@ -294,7 +300,10 @@ describe("shelves that fill themselves", () => {
 
   it("say when they need a PC to be worked out", () => {
     expect(filled({ installed: false })).toEqual([]);
-    expect(JSON.parse(shelves()).at(-1)).toMatchObject({ needsPc: true });
+    expect(JSON.parse(shelves()).at(-1)).toMatchObject({
+      needsPc: true,
+      forHiding: false,
+    });
   });
 });
 
