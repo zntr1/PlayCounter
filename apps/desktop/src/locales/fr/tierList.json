@@ -31,7 +31,6 @@
   "{{game}}, from the catalog": "{{game}}, du catalogue",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, seulement sur cette liste",
   "{{game}}, unranked, only on this list": "{{game}}, sans tier, seulement sur cette liste",
-  "Not in your library": "Pas dans votre bibliothèque",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Cliquez sur un jeu ou faites-le glisser pour le mettre sur cette liste. Il n'est pas enregistré et disparaît quand vous quittez cette page.",
   "Searching the catalog…": "Recherche dans le catalogue…",
   "The catalog search did not work. Try again later.": "La recherche dans le catalogue n'a pas fonctionné. Réessayez plus tard.",
@@ -55,5 +54,9 @@
   "{{count, number}} games_other": "{{count, number}} jeux",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} jaquette n'a pas pu être chargée, l'image affiche donc le nom du jeu.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "{{count, number}} de jaquettes n'ont pas pu être chargées, l'image affiche donc le nom du jeu.",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} jaquettes n'ont pas pu être chargées, l'image affiche donc le nom du jeu."
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} jaquettes n'ont pas pu être chargées, l'image affiche donc le nom du jeu.",
+  "Found on IGDB": "Trouvé sur IGDB",
+  "From your library": "De votre bibliothèque",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Pas dans {{shelf}}. L'étagère reste telle quelle : ils sont sur cette liste jusqu'à ce que vous quittiez cette page.",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}} : pas dans {{shelf}}, sur cette liste jusqu'à ce que vous quittiez cette page"
 }

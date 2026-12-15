@@ -30,7 +30,11 @@ export type TemporaryTierGame = {
 };
 
 /** Kept apart from the page, so hiding to the tray (which takes the page
- *  down) does not lose them; the page empties it when it is left. */
-export const useTemporaryTierGames = create<{ games: TemporaryTierGame[] }>(
-  () => ({ games: [] }),
-);
+ *  down) does not lose them; the page empties it when it is left.
+ *  `borrowed`: the keys of library games a picked shelf leaves out, put on
+ *  this list for now; the shelf itself is never changed (Phil,
+ *  2026-12-15). */
+export const useTemporaryTierGames = create<{
+  games: TemporaryTierGame[];
+  borrowed: string[];
+}>(() => ({ games: [], borrowed: [] }));

@@ -414,7 +414,7 @@ describe("games only for this list", () => {
       "ocarina",
       expect.objectContaining({ mainGamesAndRemastersOnly: true }),
     );
-    expect(container.textContent).toContain("Not in your library");
+    expect(container.textContent).toContain("Found on IGDB");
     const offered = [
       ...container.querySelectorAll<HTMLElement>("[data-game^='catalog:']"),
     ].map((element) => element.getAttribute("aria-label"));
@@ -522,5 +522,123 @@ describe("games only for this list", () => {
     expect(useGameDetailsRequest.getState().request).toMatchObject({
       gameId: 4,
     });
+  });
+});
+
+// Phil, 2026-12-15: with a shelf picked, a library game that is not on the
+// shelf can be put on the list too. The shelf stays as it is (B); the game
+// keeps the tier it gets, and is on this list until the page is left.
+describe("library games a picked shelf leaves out", () => {
+  const typeSearch = async (text: string) => {
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Find an unranked game"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 520)));
+  };
+  const pickShelf = (id: string) =>
+    act(async () => {
+      const select = container.querySelector<HTMLSelectElement>(
+        'select[aria-label="Games to show"]',
+      )!;
+      select.value = id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  const section = (heading: string) =>
+    [...container.querySelectorAll("h3")].find(
+      (element) => element.textContent === heading,
+    )?.parentElement ?? null;
+  const fromLibrary = () =>
+    [
+      ...(section("From your library")?.querySelectorAll<HTMLElement>(
+        "[data-game]",
+      ) ?? []),
+    ].map((element) => element.getAttribute("aria-label")!.split(",")[0]);
+
+  it("finds library games the shelf leaves out under From your library, not under IGDB", async () => {
+    searchLibraryGames.mockResolvedValue([
+      {
+        id: 4,
+        igdbId: 4,
+        name: "Celeste",
+        coverUrl: "https://images.example/4.jpg",
+        source: "igdb",
+      },
+    ]);
+    await render();
+    await pickShelf("fav");
+    await typeSearch("cel");
+    expect(fromLibrary()).toEqual(["Celeste"]);
+    expect(section("Found on IGDB")?.querySelector("[data-game]") ?? null).toBe(
+      null,
+    );
+  });
+
+  it("puts one on the list with its tier saved and the shelf left as it is", async () => {
+    await render();
+    await pickShelf("fav");
+    await typeSearch("portal");
+    const before = useAppStore.getState().personalShelves;
+    const result =
+      section("From your library")!.querySelector<HTMLElement>("[data-game]")!;
+    await act(async () => {
+      pointer("pointerdown", result, 0, 0);
+      pointer("pointermove", window, 20, 20);
+    });
+    pointAt = row("S");
+    await act(async () => pointer("pointermove", window, 5, slotY(0)));
+    await frame();
+    await release();
+    expect(names(row("S"))).toEqual(["Portal 2"]);
+    expect(tierOf("Portal 2")).toBe("S");
+    expect(useAppStore.getState().personalShelves).toBe(before);
+    expect(
+      getGameJournal(useAppStore.getState(), ref(byName("Portal 2"))).shelfIds,
+    ).toEqual([]);
+    expect(row("S").querySelector<HTMLElement>("[data-game]")!.title).toBe(
+      "Portal 2: not on Favorites of mine, on this list until you leave this page",
+    );
+  });
+
+  it("leaves without a question, and the game is no longer on the shelf's list", async () => {
+    await render();
+    await pickShelf("fav");
+    await typeSearch("portal");
+    await act(async () => {
+      const result =
+        section("From your library")!.querySelector<HTMLElement>(
+          "[data-game]",
+        )!;
+      pointer("pointerdown", result, 0, 0);
+      pointer("pointerup", window, 0, 0);
+    });
+    // On the list (not only among the results), marked.
+    const onList = () =>
+      [...pool().querySelectorAll<HTMLElement>("[data-game]")].some((element) =>
+        element.title.startsWith("Portal 2: not on"),
+      );
+    expect(onList()).toBe(true);
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("history");
+    // The app takes the page down when another one shows.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => useAppStore.getState().setActiveView("tierList"));
+    await render();
+    await pickShelf("fav");
+    expect(onList()).toBe(false);
+    expect(names(pool())).not.toContain("Portal 2");
+  });
+
+  it("has no From your library while All games is picked: every game is on the page", async () => {
+    await render();
+    await typeSearch("portal");
+    expect(section("From your library")).toBeNull();
   });
 });

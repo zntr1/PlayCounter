@@ -29,7 +29,6 @@
   "{{game}}, from the catalog": "{{game}}, from the catalog",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, only on this list",
   "{{game}}, unranked, only on this list": "{{game}}, unranked, only on this list",
-  "Not in your library": "Not in your library",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",
   "Searching the catalog…": "Searching the catalog…",
   "The catalog search did not work. Try again later.": "The catalog search did not work. Try again later.",
@@ -50,5 +49,9 @@
   "{{count, number}} games_one": "{{count, number}} game",
   "{{count, number}} games_other": "{{count, number}} games",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} cover could not be loaded, so the picture shows the game's name instead.",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} covers could not be loaded, so the picture shows the game's name instead."
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} covers could not be loaded, so the picture shows the game's name instead.",
+  "Found on IGDB": "Found on IGDB",
+  "From your library": "From your library",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: not on {{shelf}}, on this list until you leave this page"
 }

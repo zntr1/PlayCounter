@@ -33,7 +33,6 @@
   "{{game}}, from the catalog": "{{game}}, z katalogu",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, tylko na tej liście",
   "{{game}}, unranked, only on this list": "{{game}}, bez tieru, tylko na tej liście",
-  "Not in your library": "Nie ma w Twojej bibliotece",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Kliknij grę lub ją przeciągnij, aby dodać ją do tej listy. Nie zostanie zapisana i zniknie, gdy opuścisz tę stronę.",
   "Searching the catalog…": "Szukanie w katalogu…",
   "The catalog search did not work. Try again later.": "Wyszukiwanie w katalogu nie zadziałało. Spróbuj później.",
@@ -60,5 +59,9 @@
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "Nie udało się wczytać {{count, number}} okładki, więc obraz pokazuje nazwę gry.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._few": "Nie udało się wczytać {{count, number}} okładek, więc obraz pokazuje nazwę gry.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "Nie udało się wczytać {{count, number}} okładek, więc obraz pokazuje nazwę gry.",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Nie udało się wczytać {{count, number}} okładki, więc obraz pokazuje nazwę gry."
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Nie udało się wczytać {{count, number}} okładki, więc obraz pokazuje nazwę gry.",
+  "Found on IGDB": "Znalezione w IGDB",
+  "From your library": "Z Twojej biblioteki",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Spoza półki {{shelf}}. Półka się nie zmienia: gry są na tej liście, dopóki nie opuścisz tej strony.",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: spoza półki {{shelf}}, na tej liście, dopóki nie opuścisz tej strony"
 }

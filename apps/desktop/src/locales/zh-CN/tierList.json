@@ -27,7 +27,6 @@
   "{{game}}, from the catalog": "{{game}}，来自游戏目录",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}，评级 {{tier}}，仅在此榜单中",
   "{{game}}, unranked, only on this list": "{{game}}，未评级，仅在此榜单中",
-  "Not in your library": "不在你的游戏库中",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "点击或拖动游戏即可放到此榜单。它不会被保存，离开此页面后就会消失。",
   "Searching the catalog…": "正在搜索游戏目录…",
   "The catalog search did not work. Try again later.": "游戏目录搜索失败，请稍后再试。",
@@ -45,5 +44,9 @@
   "My {{shelf}} tier list": "我的评级榜：{{shelf}}",
   "Getting the covers ready…": "正在准备封面…",
   "{{count, number}} games_other": "{{count, number}} 款游戏",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "有 {{count, number}} 张封面无法加载，图片中改为显示游戏名称。"
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "有 {{count, number}} 张封面无法加载，图片中改为显示游戏名称。",
+  "Found on IGDB": "在 IGDB 上找到",
+  "From your library": "来自你的游戏库",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "不在 {{shelf}} 中。分类架保持不变：它们会留在此榜单中，直到你离开此页面。",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}：不在 {{shelf}} 中，在你离开此页面前留在此榜单"
 }

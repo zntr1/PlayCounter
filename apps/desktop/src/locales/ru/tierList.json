@@ -33,7 +33,6 @@
   "{{game}}, from the catalog": "{{game}}, из каталога",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}, тир {{tier}}, только в этом списке",
   "{{game}}, unranked, only on this list": "{{game}}, без тира, только в этом списке",
-  "Not in your library": "Нет в вашей библиотеке",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Нажмите на игру или перетащите её, чтобы добавить в этот список. Она не сохраняется и исчезнет, когда вы уйдёте со страницы.",
   "Searching the catalog…": "Поиск в каталоге…",
   "The catalog search did not work. Try again later.": "Поиск в каталоге не сработал. Попробуйте позже.",
@@ -60,5 +59,9 @@
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "Не удалось загрузить {{count, number}} обложку, поэтому на картинке название игры.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._few": "Не удалось загрузить {{count, number}} обложки, поэтому на картинке название игры.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "Не удалось загрузить {{count, number}} обложек, поэтому на картинке название игры.",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Не удалось загрузить {{count, number}} обложки, поэтому на картинке название игры."
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Не удалось загрузить {{count, number}} обложки, поэтому на картинке название игры.",
+  "Found on IGDB": "Найдено в IGDB",
+  "From your library": "Из вашей библиотеки",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Не на полке {{shelf}}. Полка не меняется: игры остаются в этом списке, пока вы не уйдёте со страницы.",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: не на полке {{shelf}}, в этом списке, пока вы не уйдёте со страницы"
 }

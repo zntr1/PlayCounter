@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { ArrowLeft, Clock3, Info, Search, Share2, X } from "lucide-react";
+import { ArrowLeft, Clock3, Info, Pin, Search, Share2, X } from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
@@ -206,6 +206,7 @@ export function TierListView() {
   const coverOf = useCoverLookup();
   const apiEndpoint = useAppStore((state) => state.settings.apiEndpoint);
   const temporary = useTemporaryTierGames((state) => state.games);
+  const borrowed = useTemporaryTierGames((state) => state.borrowed);
   const fromProfile = useTierListEntry((state) => state.fromProfile);
   const entryTier = useTierListEntry((state) => state.tier);
 
@@ -281,10 +282,21 @@ export function TierListView() {
         : games.filter((game) => game.shelfIds.includes(shelf)),
     [games, shelf],
   );
+  // Library games the shelf leaves out, put on this list for now.
+  const borrowedCards = useMemo(
+    () =>
+      shelf === "all"
+        ? []
+        : games.filter(
+            (game) =>
+              borrowed.includes(game.key) && !game.shelfIds.includes(shelf),
+          ),
+    [games, borrowed, shelf],
+  );
   // The games added for this list are on it whatever shelf is picked.
   const shown = useMemo(
-    () => [...library, ...temporaryCards],
-    [library, temporaryCards],
+    () => [...library, ...borrowedCards, ...temporaryCards],
+    [library, borrowedCards, temporaryCards],
   );
   const rows = useMemo(() => tierRows(shown), [shown]);
   // Every game of a tier, the ones the picked shelf leaves out included: a
@@ -296,9 +308,10 @@ export function TierListView() {
   const pool = useMemo(
     () => [
       ...temporaryCards.filter((game) => !game.tier),
+      ...borrowedCards.filter((game) => !game.tier),
       ...unrankedGames(library, sort, search, neverPlayed),
     ],
-    [temporaryCards, library, sort, search, neverPlayed],
+    [temporaryCards, borrowedCards, library, sort, search, neverPlayed],
   );
   const never = neverPlayedUnranked(library);
   const ranked = shown.filter((game) => game.tier).length;
@@ -306,6 +319,34 @@ export function TierListView() {
     shelf === "all"
       ? null
       : (shelves.find((entry) => entry.id === shelf)?.name ?? null);
+  const isBorrowed = (game: CardGame) =>
+    borrowedCards.some((entry) => entry.key === game.key);
+  // The search also finds the library games the picked shelf leaves out
+  // (with All games every one is on the page already).
+  const libraryResults = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    if (shelf === "all" || !needle) return [];
+    return games
+      .filter(
+        (game) =>
+          !game.shelfIds.includes(shelf) &&
+          !borrowed.includes(game.key) &&
+          game.name.toLocaleLowerCase().includes(needle),
+      )
+      .sort(
+        (left, right) =>
+          right.seconds - left.seconds || left.name.localeCompare(right.name),
+      );
+  }, [games, shelf, search, borrowed]);
+  const isLibraryResult = (game: CardGame) =>
+    libraryResults.some((entry) => entry.key === game.key);
+  /** A library game from the search onto this list; the shelf stays. */
+  const borrow = (game: CardGame) =>
+    useTemporaryTierGames.setState((state) =>
+      state.borrowed.includes(game.key)
+        ? state
+        : { borrowed: [...state.borrowed, game.key] },
+    );
 
   // The search also looks in the catalog: games not in the library can be
   // put on this list for once.
@@ -391,7 +432,7 @@ export function TierListView() {
   useEffect(
     () => () => {
       if (useAppStore.getState().activeView !== "tierList")
-        useTemporaryTierGames.setState({ games: [] });
+        useTemporaryTierGames.setState({ games: [], borrowed: [] });
     },
     [],
   );
@@ -399,7 +440,7 @@ export function TierListView() {
     const to = leaving;
     setLeaving(null);
     setViewLeaveGuard(null);
-    useTemporaryTierGames.setState({ games: [] });
+    useTemporaryTierGames.setState({ games: [], borrowed: [] });
     if (!to) return;
     to.then?.();
     useAppStore.getState().setActiveView(to.view);
@@ -426,6 +467,7 @@ export function TierListView() {
       return;
     }
     if (!isTemporary(game)) {
+      if (isLibraryResult(game)) borrow(game);
       setGameTier(ref(game), tier);
       return;
     }
@@ -531,6 +573,10 @@ export function TierListView() {
       addToList(game);
       return;
     }
+    if (isLibraryResult(game)) {
+      borrow(game);
+      return;
+    }
     if (hasTemporary) {
       setLeaving({ view: "games", then: () => openGameDetails(game) });
       return;
@@ -546,6 +592,7 @@ export function TierListView() {
     from: GameTier | null,
     fromIndex: number,
   ) => {
+    if (isLibraryResult(game)) borrow(game);
     if (to.tier === null) {
       if (isCatalog(game)) addToList(game);
       else if (from !== null) setTier(game, null);
@@ -722,7 +769,7 @@ export function TierListView() {
       if (element?.closest("input, select, textarea, [role='dialog']")) return;
       const focused = element?.closest<HTMLElement>("[data-game]");
       const game = focused
-        ? [...shown, ...catalogGames].find(
+        ? [...shown, ...catalogGames, ...libraryResults].find(
             (entry) => entry.key === focused.dataset.game,
           )
         : hoverRef.current;
@@ -790,7 +837,16 @@ export function TierListView() {
             ? t("{{game}}: click or drag to put it on this list", {
                 game: game.name,
               })
-            : game.name
+            : isBorrowed(game)
+              ? t(
+                  "{{game}}: not on {{shelf}}, on this list until you leave this page",
+                  { game: game.name, shelf: shelfName },
+                )
+              : isLibraryResult(game)
+                ? t("{{game}}: click or drag to put it on this list", {
+                    game: game.name,
+                  })
+                : game.name
       }
       aria-label={
         isCatalog(game)
@@ -856,7 +912,11 @@ export function TierListView() {
             {game.name}
           </span>
           <span className="block truncate text-xs text-text-muted">
-            {catalog.about.get(game.key)}
+            {isCatalog(game)
+              ? catalog.about.get(game.key)
+              : game.tier
+                ? t("Tier {{tier}}", { tier: game.tier })
+                : t("Unranked")}
           </span>
         </span>
       ) : null}
@@ -866,6 +926,13 @@ export function TierListView() {
           className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
         >
           <Clock3 size={12} />
+        </span>
+      ) : isBorrowed(game) ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
+        >
+          <Pin size={12} />
         </span>
       ) : null}
     </button>
@@ -900,7 +967,10 @@ export function TierListView() {
         <Select
           aria-label={t("Games to show")}
           value={shelf}
-          onChange={(event) => setShelf(event.target.value)}
+          onChange={(event) => {
+            setShelf(event.target.value);
+            useTemporaryTierGames.setState({ borrowed: [] });
+          }}
         >
           <option value="all">{t("All games")}</option>
           {shelves.map((entry) => (
@@ -1056,11 +1126,25 @@ export function TierListView() {
                       )}
               </p>
             ) : null}
-            {catalog.state !== "idle" ? (
+            {libraryResults.length && shelfName ? (
               <div className="mt-2 w-full border-t border-border/70 pt-2.5">
                 <h3 className="text-[13px] font-bold">
-                  {t("Not in your library")}
+                  {t("From your library")}
                 </h3>
+                <p className="mb-2 text-xs text-text-faint">
+                  {t(
+                    "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.",
+                    { shelf: shelfName },
+                  )}
+                </p>
+                <div className="grid gap-1.5">
+                  {libraryResults.map((game) => coverButton(game, 112, true))}
+                </div>
+              </div>
+            ) : null}
+            {catalog.state !== "idle" ? (
+              <div className="mt-2 w-full border-t border-border/70 pt-2.5">
+                <h3 className="text-[13px] font-bold">{t("Found on IGDB")}</h3>
                 <p className="mb-2 text-xs text-text-faint">
                   {t(
                     "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",

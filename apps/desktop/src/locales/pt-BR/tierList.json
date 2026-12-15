@@ -31,7 +31,6 @@
   "{{game}}, from the catalog": "{{game}}, do catálogo",
   "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, só nesta lista",
   "{{game}}, unranked, only on this list": "{{game}}, sem tier, só nesta lista",
-  "Not in your library": "Não está na sua biblioteca",
   "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Clique em um ou arraste para colocá-lo nesta lista. Ele não é salvo e some quando você sair desta página.",
   "Searching the catalog…": "Buscando no catálogo…",
   "The catalog search did not work. Try again later.": "A busca no catálogo não funcionou. Tente de novo mais tarde.",
@@ -55,5 +54,9 @@
   "{{count, number}} games_other": "{{count, number}} jogos",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} capa não pôde ser carregada, então a imagem mostra o nome do jogo.",
   "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "{{count, number}} de capas não puderam ser carregadas, então a imagem mostra o nome do jogo.",
-  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} capas não puderam ser carregadas, então a imagem mostra o nome do jogo."
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} capas não puderam ser carregadas, então a imagem mostra o nome do jogo.",
+  "Found on IGDB": "Encontrado no IGDB",
+  "From your library": "Da sua biblioteca",
+  "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Fora de {{shelf}}. A prateleira continua como está: eles ficam nesta lista até você sair desta página.",
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: fora de {{shelf}}, nesta lista até você sair desta página"
 }
