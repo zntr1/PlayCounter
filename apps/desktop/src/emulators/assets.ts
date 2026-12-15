@@ -14,6 +14,8 @@ import rpcs3IconUrl from "../../../../assets/emulators/rpcs3/rpcs3.svg";
 import ryujinxIconUrl from "../../../../assets/emulators/ryujinx/ryujinx.png";
 import shadps4IconUrl from "../../../../assets/emulators/shadps4/shadps4.svg";
 import xeniaIconUrl from "../../../../assets/emulators/xenia/xenia.png";
+import yuzuIconUrl from "../../../../assets/emulators/yuzu/yuzu.svg";
+import suyuIconUrl from "../../../../assets/emulators/suyu/suyu.svg";
 
 export const emulatorAssetUrls: Readonly<Record<string, string>> = {
   dosbox: dosboxIconUrl,
@@ -26,6 +28,8 @@ export const emulatorAssetUrls: Readonly<Record<string, string>> = {
   duckstation: duckstationIconUrl,
   ryujinx: ryujinxIconUrl,
   eden: edenIconUrl,
+  yuzu: yuzuIconUrl,
+  suyu: suyuIconUrl,
   azahar: azaharIconUrl,
   melonds: melondsIconUrl,
   xenia: xeniaIconUrl,

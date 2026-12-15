@@ -121,6 +121,22 @@ pub static EMULATOR_HOSTS: &[EmulatorHost] = &[
         content_extensions: &[],
     },
     EmulatorHost {
+        id: "yuzu",
+        exe_names: &["yuzu.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        // The window title carries the game's name.
+        content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "suyu",
+        exe_names: &["suyu.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        // The window title carries the game's name.
+        content_extensions: &[],
+    },
+    EmulatorHost {
         id: "azahar",
         exe_names: &["azahar.exe"],
         needs_command_line: true,
@@ -660,6 +676,8 @@ mod tests {
             ("xenia_canary.exe", "xenia"),
             ("xenia.exe", "xenia"),
             ("shadPS4.exe", "shadps4"),
+            ("yuzu.exe", "yuzu"),
+            ("suyu.exe", "suyu"),
             ("HD-Player.exe", "bluestacks"),
         ] {
             assert_eq!(host_for(name).map(|host| host.id), Some(id));
@@ -671,7 +689,8 @@ mod tests {
             "duckstation.exe",
             "Ryujinx.Headless.SDL3.exe",
             "eden-cli.exe",
-            "yuzu.exe",
+            "yuzu-cmd.exe",
+            "suyu-cmd.exe",
             "azahar-room.exe",
             "citra-qt.exe",
             "melonDS-x64.exe",
