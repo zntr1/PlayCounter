@@ -25,5 +25,22 @@
   "No unranked game matches “{{search}}”.": "Aucun jeu sans tier ne correspond à « {{search}} ».",
   "Every game you have played has a tier.": "Chaque jeu auquel vous avez joué a un tier.",
   "Every game has a tier. Drag one here to take its tier away.": "Chaque jeu a un tier. Déposez-en un ici pour lui retirer son tier.",
-  "Open Details": "Ouvrir les détails"
+  "Open Details": "Ouvrir les détails",
+  "{{game}}: only on this list, not saved": "{{game}} : seulement sur cette liste, non enregistré",
+  "{{game}}: click or drag to put it on this list": "{{game}} : cliquez ou faites-le glisser pour le mettre sur cette liste",
+  "{{game}}, from the catalog": "{{game}}, du catalogue",
+  "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, seulement sur cette liste",
+  "{{game}}, unranked, only on this list": "{{game}}, sans tier, seulement sur cette liste",
+  "Not in your library": "Pas dans votre bibliothèque",
+  "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Cliquez sur un jeu ou faites-le glisser pour le mettre sur cette liste. Il n'est pas enregistré et disparaît quand vous quittez cette page.",
+  "Searching the catalog…": "Recherche dans le catalogue…",
+  "The catalog search did not work. Try again later.": "La recherche dans le catalogue n'a pas fonctionné. Réessayez plus tard.",
+  "Nothing else found in the catalog.": "Rien d'autre trouvé dans le catalogue.",
+  "Remove from this list": "Retirer de cette liste",
+  "Leave the tier list?": "Quitter la liste de tiers ?",
+  "Stay": "Rester",
+  "Leave": "Quitter",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "Le {{count, number}} jeu ajouté seulement pour cette liste n'est pas enregistré. Il disparaît quand vous partez.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "Les {{count, number}} de jeux ajoutés seulement pour cette liste ne sont pas enregistrés. Ils disparaissent quand vous partez.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Les {{count, number}} jeux ajoutés seulement pour cette liste ne sont pas enregistrés. Ils disparaissent quand vous partez."
 }

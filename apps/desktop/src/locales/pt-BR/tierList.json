@@ -25,5 +25,22 @@
   "No unranked game matches “{{search}}”.": "Nenhum jogo sem tier corresponde a “{{search}}”.",
   "Every game you have played has a tier.": "Todo jogo que você jogou tem um tier.",
   "Every game has a tier. Drag one here to take its tier away.": "Todo jogo tem um tier. Arraste um para cá para tirar o tier dele.",
-  "Open Details": "Abrir detalhes"
+  "Open Details": "Abrir detalhes",
+  "{{game}}: only on this list, not saved": "{{game}}: só nesta lista, não é salvo",
+  "{{game}}: click or drag to put it on this list": "{{game}}: clique ou arraste para colocá-lo nesta lista",
+  "{{game}}, from the catalog": "{{game}}, do catálogo",
+  "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, só nesta lista",
+  "{{game}}, unranked, only on this list": "{{game}}, sem tier, só nesta lista",
+  "Not in your library": "Não está na sua biblioteca",
+  "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Clique em um ou arraste para colocá-lo nesta lista. Ele não é salvo e some quando você sair desta página.",
+  "Searching the catalog…": "Buscando no catálogo…",
+  "The catalog search did not work. Try again later.": "A busca no catálogo não funcionou. Tente de novo mais tarde.",
+  "Nothing else found in the catalog.": "Nada mais encontrado no catálogo.",
+  "Remove from this list": "Remover desta lista",
+  "Leave the tier list?": "Sair da lista de tiers?",
+  "Stay": "Ficar",
+  "Leave": "Sair",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "O {{count, number}} jogo que você adicionou só para esta lista não é salvo. Ele some quando você sair.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "Os {{count, number}} de jogos que você adicionou só para esta lista não são salvos. Eles somem quando você sair.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Os {{count, number}} jogos que você adicionou só para esta lista não são salvos. Eles somem quando você sair."
 }

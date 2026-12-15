@@ -7,8 +7,13 @@ import type { GameTier } from "@playcounter/core/personalLibrary";
 import { publishPlayerCard } from "../../account/playerCardStore";
 import { getGameJournal, useAppStore, type GameIdentityRef } from "../../store";
 import { useGameDetailsRequest } from "../openGameDetails";
-import { useTierListEntry } from "../tierListEntry";
+import { useTemporaryTierGames, useTierListEntry } from "../tierListEntry";
 import { TierListView } from "./TierListView";
+
+const { searchLibraryGames } = vi.hoisted(() => ({
+  searchLibraryGames: vi.fn(),
+}));
+vi.mock("../../library/gameLookup", () => ({ searchLibraryGames }));
 
 // docs/tier-list-plan.md: "What the player sees" and "Rules"; the drag cases
 // of the mockup's script.
@@ -82,6 +87,25 @@ beforeEach(() => {
     personalShelves: [{ id: "fav", name: "Favorites of mine" }],
   });
   useTierListEntry.setState({ fromProfile: false, tier: null });
+  useTemporaryTierGames.setState({ games: [] });
+  searchLibraryGames.mockReset();
+  searchLibraryGames.mockResolvedValue([
+    {
+      id: 100,
+      igdbId: 100,
+      name: "Ocarina of Time",
+      coverUrl: "https://images.example/100.jpg",
+      source: "igdb",
+    },
+    // In the library already: not offered again.
+    {
+      id: 3,
+      igdbId: 3,
+      name: "Hades",
+      coverUrl: "https://images.example/3.jpg",
+      source: "igdb",
+    },
+  ]);
   publishPlayerCard(buildPlayerCard([], () => ({})));
   frames = [];
   pointAt = null;
@@ -108,9 +132,10 @@ const rate = (name: string, tier: GameTier) =>
 const row = (tier: GameTier) =>
   container.querySelector<HTMLElement>(`[data-drop="${tier}"]`)!;
 const pool = () => container.querySelector<HTMLElement>('[data-drop=""]')!;
+/** The games' names: their labels say the name first. */
 const names = (box: HTMLElement) =>
   [...box.querySelectorAll<HTMLElement>("[data-game]")].map(
-    (element) => element.title,
+    (element) => element.getAttribute("aria-label")!.split(",")[0],
   );
 const cover = (name: string) =>
   [...container.querySelectorAll<HTMLElement>("[data-game]")].find(
@@ -324,5 +349,142 @@ describe("the Tier list page", () => {
     )!;
     await act(async () => back.click());
     expect(useAppStore.getState().activeView).toBe("profile");
+  });
+});
+
+// Phil, 2026-12-15: games not in the library go on the list for once; they
+// are never saved and go when the page is left, after a question.
+describe("games only for this list", () => {
+  const search = async (text: string) => {
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Find an unranked game"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // The search waits for typing to pause.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 520)));
+  };
+  const catalogCover = (name: string) =>
+    [
+      ...container.querySelectorAll<HTMLElement>("[data-game^='catalog:']"),
+    ].find((element) => element.getAttribute("aria-label")?.startsWith(name))!;
+  const saved = () =>
+    Object.values(useAppStore.getState().gameJournals).some(
+      (journal) => journal.game.gameId === 100 || journal.game.igdbId === 100,
+    );
+
+  it("offers catalog games the library does not have under the search", async () => {
+    await render();
+    await search("ocarina");
+    expect(searchLibraryGames).toHaveBeenCalledWith(
+      expect.any(String),
+      "ocarina",
+      expect.objectContaining({ mainGamesAndRemastersOnly: false }),
+    );
+    expect(container.textContent).toContain("Not in your library");
+    const offered = [
+      ...container.querySelectorAll<HTMLElement>("[data-game^='catalog:']"),
+    ].map((element) => element.getAttribute("aria-label"));
+    expect(offered).toEqual(["Ocarina of Time, from the catalog"]);
+  });
+
+  it("puts a dragged catalog game into a tier, and saves nothing about it", async () => {
+    await rate("Elden Ring", "S");
+    await rate("Hades", "S");
+    await render();
+    await search("ocarina");
+    await act(async () => {
+      pointer("pointerdown", catalogCover("Ocarina of Time"), 0, 0);
+      pointer("pointermove", window, 20, 20);
+    });
+    pointAt = row("S");
+    await act(async () => pointer("pointermove", window, 5, slotY(1)));
+    await frame();
+    await release();
+    expect(names(row("S"))).toEqual(["Elden Ring", "Ocarina of Time", "Hades"]);
+    expect(saved()).toBe(false);
+    // The library's games got their places saved around it.
+    expect(
+      getGameJournal(useAppStore.getState(), ref(byName("Hades"))).tierPos,
+    ).toBeGreaterThan(
+      getGameJournal(useAppStore.getState(), ref(byName("Elden Ring")))
+        .tierPos!,
+    );
+  });
+
+  it("puts a clicked catalog game on the list without a tier, marked", async () => {
+    await render();
+    await search("ocarina");
+    await act(async () => {
+      pointer("pointerdown", catalogCover("Ocarina of Time"), 0, 0);
+      pointer("pointerup", window, 0, 0);
+    });
+    expect(
+      pool().querySelector("[data-game^='list:']")?.getAttribute("aria-label"),
+    ).toBe("Ocarina of Time, unranked, only on this list");
+    expect(saved()).toBe(false);
+  });
+
+  it("asks before the page is left: Stay keeps the games, Leave removes them", async () => {
+    await render();
+    await search("ocarina");
+    await act(async () => {
+      pointer("pointerdown", catalogCover("Ocarina of Time"), 0, 0);
+      pointer("pointerup", window, 0, 0);
+    });
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("tierList");
+    const button = (label: string) =>
+      [...document.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent === label,
+      )!;
+    expect(document.body.textContent).toContain("Leave the tier list?");
+    expect(document.body.textContent).toContain(
+      "The 1 game you added only for this list is not saved. It goes when you leave.",
+    );
+    await act(async () => button("Stay").click());
+    expect(useAppStore.getState().activeView).toBe("tierList");
+    expect(useTemporaryTierGames.getState().games).toHaveLength(1);
+
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    await act(async () => button("Leave").click());
+    expect(useAppStore.getState().activeView).toBe("history");
+    expect(useTemporaryTierGames.getState().games).toEqual([]);
+  });
+
+  it("leaves without a question when nothing was added", async () => {
+    await render();
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("history");
+  });
+
+  it("asks before a click on a library game opens Details elsewhere", async () => {
+    await render();
+    await search("ocarina");
+    await act(async () => {
+      pointer("pointerdown", catalogCover("Ocarina of Time"), 0, 0);
+      pointer("pointerup", window, 0, 0);
+    });
+    useGameDetailsRequest.setState({ request: null });
+    await search("");
+    await act(async () => {
+      pointer("pointerdown", cover("Celeste"), 0, 0);
+      pointer("pointerup", window, 0, 0);
+    });
+    expect(useGameDetailsRequest.getState().request).toBeNull();
+    await act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((candidate) => candidate.textContent === "Leave")!
+        .click(),
+    );
+    expect(useAppStore.getState().activeView).toBe("games");
+    expect(useGameDetailsRequest.getState().request).toMatchObject({
+      gameId: 4,
+    });
   });
 });

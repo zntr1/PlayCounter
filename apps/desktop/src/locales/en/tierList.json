@@ -23,5 +23,21 @@
   "No unranked game matches “{{search}}”.": "No unranked game matches “{{search}}”.",
   "Every game you have played has a tier.": "Every game you have played has a tier.",
   "Every game has a tier. Drag one here to take its tier away.": "Every game has a tier. Drag one here to take its tier away.",
-  "Open Details": "Open Details"
+  "Open Details": "Open Details",
+  "{{game}}: only on this list, not saved": "{{game}}: only on this list, not saved",
+  "{{game}}: click or drag to put it on this list": "{{game}}: click or drag to put it on this list",
+  "{{game}}, from the catalog": "{{game}}, from the catalog",
+  "{{game}}, tier {{tier}}, only on this list": "{{game}}, tier {{tier}}, only on this list",
+  "{{game}}, unranked, only on this list": "{{game}}, unranked, only on this list",
+  "Not in your library": "Not in your library",
+  "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",
+  "Searching the catalog…": "Searching the catalog…",
+  "The catalog search did not work. Try again later.": "The catalog search did not work. Try again later.",
+  "Nothing else found in the catalog.": "Nothing else found in the catalog.",
+  "Remove from this list": "Remove from this list",
+  "Leave the tier list?": "Leave the tier list?",
+  "Stay": "Stay",
+  "Leave": "Leave",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "The {{count, number}} game you added only for this list is not saved. It goes when you leave.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "The {{count, number}} games you added only for this list are not saved. They go when you leave."
 }

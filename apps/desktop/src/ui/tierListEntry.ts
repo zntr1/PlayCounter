@@ -15,3 +15,22 @@ export function openTierList(tier: GameTier | null = null) {
   useTierListEntry.setState({ fromProfile: true, tier });
   useAppStore.getState().setActiveView("tierList");
 }
+
+/** A game put on the Tier list page from the catalog, only for this list:
+ *  never saved, gone when the page is left. */
+export type TemporaryTierGame = {
+  /** "list:<id>": never a library key. */
+  key: string;
+  gameId: number;
+  igdbId?: number;
+  name: string;
+  coverUrl: string;
+  tier?: GameTier;
+  tierPos?: number;
+};
+
+/** Kept apart from the page, so hiding to the tray (which takes the page
+ *  down) does not lose them; the page empties it when it is left. */
+export const useTemporaryTierGames = create<{ games: TemporaryTierGame[] }>(
+  () => ({ games: [] }),
+);

@@ -23,5 +23,21 @@
   "No unranked game matches “{{search}}”.": "Kein Spiel ohne Tier passt zu „{{search}}“.",
   "Every game you have played has a tier.": "Jedes Spiel, das du gespielt hast, hat ein Tier.",
   "Every game has a tier. Drag one here to take its tier away.": "Jedes Spiel hat ein Tier. Zieh eins hierher, um ihm das Tier wegzunehmen.",
-  "Open Details": "Details öffnen"
+  "Open Details": "Details öffnen",
+  "{{game}}: only on this list, not saved": "{{game}}: nur auf dieser Liste, nicht gespeichert",
+  "{{game}}: click or drag to put it on this list": "{{game}}: klicken oder ziehen, um es auf diese Liste zu setzen",
+  "{{game}}, from the catalog": "{{game}}, aus dem Katalog",
+  "{{game}}, tier {{tier}}, only on this list": "{{game}}, Tier {{tier}}, nur auf dieser Liste",
+  "{{game}}, unranked, only on this list": "{{game}}, ohne Tier, nur auf dieser Liste",
+  "Not in your library": "Nicht in deiner Bibliothek",
+  "Click or drag one to put it on this list. It is not saved and goes when you leave this page.": "Klick oder zieh eins, um es auf diese Liste zu setzen. Es wird nicht gespeichert und verschwindet, wenn du die Seite verlässt.",
+  "Searching the catalog…": "Suche im Katalog…",
+  "The catalog search did not work. Try again later.": "Die Suche im Katalog hat nicht geklappt. Versuch es später noch mal.",
+  "Nothing else found in the catalog.": "Nichts weiter im Katalog gefunden.",
+  "Remove from this list": "Von dieser Liste entfernen",
+  "Leave the tier list?": "Tierliste verlassen?",
+  "Stay": "Bleiben",
+  "Leave": "Verlassen",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "Das {{count, number}} Spiel, das du nur für diese Liste hinzugefügt hast, wird nicht gespeichert. Es verschwindet, wenn du gehst.",
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Die {{count, number}} Spiele, die du nur für diese Liste hinzugefügt hast, werden nicht gespeichert. Sie verschwinden, wenn du gehst."
 }

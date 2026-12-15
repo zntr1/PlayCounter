@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,22 +8,27 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { ArrowLeft, Info, Search } from "lucide-react";
+import { ArrowLeft, Clock3, Info, Search, X } from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
   neverPlayedUnranked,
+  placement,
   tierRows,
   unrankedGames,
   type UnrankedSort,
 } from "@playcounter/core/tierList";
+import { isSearchableGameQuery } from "../../communityMetadataSearch";
+import { searchLibraryGames } from "../../library/gameLookup";
 import { usePlayerCard } from "../../account/playerCardStore";
 import { appLocale, getT } from "../../i18n";
 import { useCoverLookup } from "../../pickedCovers";
 import {
   personalGameIdentity,
+  setViewLeaveGuard,
   useAppStore,
   type GameIdentityRef,
+  type ViewId,
 } from "../../store";
 import { cn } from "../cn";
 import {
@@ -34,15 +38,19 @@ import {
   hasOpenContextMenu,
 } from "../ContextMenu";
 import { GameCover } from "../GameCover";
-import { GameTierMenuItems } from "../GameJournalActions";
+import { GameTierMenuItems, tierMenuLabel } from "../GameJournalActions";
 import { openGameDetails } from "../openGameDetails";
 import {
   useLibraryExeCache,
   usePersonalLibraryState,
 } from "../PersonalLibraryContext";
-import { Button, Input, Select, Switch } from "../primitives";
+import { Button, Input, Modal, Select, Switch } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
-import { useTierListEntry } from "../tierListEntry";
+import {
+  useTemporaryTierGames,
+  useTierListEntry,
+  type TemporaryTierGame,
+} from "../tierListEntry";
 
 const t = getT("tierList");
 
@@ -68,6 +76,48 @@ const coverElement = (root: HTMLElement | null, key: string) =>
   [...(root?.querySelectorAll<HTMLElement>("[data-game]") ?? [])].find(
     (element) => element.dataset.game === key,
   ) ?? null;
+
+/* Games from the catalog, only for this list (Phil, 2026-12-15): never
+   saved, gone when the page is left. "list:" ones are on the page, "catalog:"
+   ones are search results not put on it yet. */
+const isTemporary = (game: CardGame) => game.key.startsWith("list:");
+const isCatalog = (game: CardGame) => game.key.startsWith("catalog:");
+const asCard = (
+  game: Omit<TemporaryTierGame, "key"> & { key: string },
+): CardGame => ({
+  key: game.key,
+  gameId: game.gameId,
+  source: "igdb",
+  ...(game.igdbId === undefined ? {} : { igdbId: game.igdbId }),
+  name: game.name,
+  coverUrl: game.coverUrl,
+  seconds: 0,
+  sessions: 0,
+  ...(game.tier ? { tier: game.tier } : {}),
+  ...(game.tierPos === undefined ? {} : { tierPos: game.tierPos }),
+  status: null,
+  favorite: false,
+  shelfIds: [],
+  imports: [],
+});
+const patchTemporary = (
+  patches: Map<string, Partial<TemporaryTierGame>>,
+  added?: TemporaryTierGame,
+) =>
+  useTemporaryTierGames.setState((state) => ({
+    games: [
+      ...state.games.filter((game) => game.key !== added?.key),
+      ...(added ? [added] : []),
+    ].map((game) => {
+      const patch = patches.get(game.key);
+      if (!patch) return game;
+      const next = { ...game, ...patch };
+      if (patch.tier === undefined && "tier" in patch) delete next.tier;
+      if (patch.tierPos === undefined && "tierPos" in patch)
+        delete next.tierPos;
+      return next;
+    }),
+  }));
 
 /** Covers stop shrinking here; below it the list scrolls. */
 const MIN_COVER = 68;
@@ -152,6 +202,8 @@ export function TierListView() {
   const exeCache = useLibraryExeCache();
   const hidden = useHiddenGameKeys("all");
   const coverOf = useCoverLookup();
+  const apiEndpoint = useAppStore((state) => state.settings.apiEndpoint);
+  const temporary = useTemporaryTierGames((state) => state.games);
   const fromProfile = useTierListEntry((state) => state.fromProfile);
   const entryTier = useTierListEntry((state) => state.tier);
 
@@ -178,6 +230,14 @@ export function TierListView() {
     targetRef.current = next;
     setTargetState(next);
   };
+  const [catalog, setCatalog] = useState<{
+    state: "idle" | "searching" | "done" | "failed";
+    games: CardGame[];
+  }>({ state: "idle", games: [] });
+  const [leaving, setLeaving] = useState<{
+    view: ViewId;
+    then?: () => void;
+  } | null>(null);
   const [menu, setMenu] = useState<{
     game: CardGame;
     position: { x: number; y: number };
@@ -208,27 +268,184 @@ export function TierListView() {
       (card?.library ?? []).filter((game) => !hidden.has(identity(ref(game)))),
     [card, hidden, identity],
   );
-  const shown = useMemo(
+  const temporaryCards = useMemo(() => temporary.map(asCard), [temporary]);
+  const library = useMemo(
     () =>
       shelf === "all"
         ? games
         : games.filter((game) => game.shelfIds.includes(shelf)),
     [games, shelf],
   );
+  // The games added for this list are on it whatever shelf is picked.
+  const shown = useMemo(
+    () => [...library, ...temporaryCards],
+    [library, temporaryCards],
+  );
   const rows = useMemo(() => tierRows(shown), [shown]);
   // Every game of a tier, the ones the picked shelf leaves out included: a
   // drop leaves those where they are.
-  const fullRows = useMemo(() => tierRows(card?.library ?? []), [card]);
-  const pool = useMemo(
-    () => unrankedGames(shown, sort, search, neverPlayed),
-    [shown, sort, search, neverPlayed],
+  const fullRows = useMemo(
+    () => tierRows([...(card?.library ?? []), ...temporaryCards]),
+    [card, temporaryCards],
   );
-  const never = neverPlayedUnranked(shown);
+  const pool = useMemo(
+    () => [
+      ...temporaryCards.filter((game) => !game.tier),
+      ...unrankedGames(library, sort, search, neverPlayed),
+    ],
+    [temporaryCards, library, sort, search, neverPlayed],
+  );
+  const never = neverPlayedUnranked(library);
   const ranked = shown.filter((game) => game.tier).length;
   const shelfName =
     shelf === "all"
       ? null
       : (shelves.find((entry) => entry.id === shelf)?.name ?? null);
+
+  // The search also looks in the catalog: games not in the library can be
+  // put on this list for once.
+  const query = search.trim();
+  useEffect(() => {
+    if (!isSearchableGameQuery(query)) {
+      setCatalog({ state: "idle", games: [] });
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setCatalog((current) => ({ ...current, state: "searching" }));
+      searchLibraryGames(apiEndpoint, query, {
+        signal: controller.signal,
+        mainGamesAndRemastersOnly: false,
+      }).then(
+        (found) => {
+          if (controller.signal.aborted) return;
+          setCatalog({
+            state: "done",
+            games: found.map((game) =>
+              asCard({
+                key: `catalog:${game.igdbId ?? game.id}`,
+                gameId: game.id,
+                ...(game.igdbId === undefined ? {} : { igdbId: game.igdbId }),
+                name: game.name,
+                coverUrl: game.coverUrl,
+              }),
+            ),
+          });
+        },
+        () => {
+          if (!controller.signal.aborted)
+            setCatalog({ state: "failed", games: [] });
+        },
+      );
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, apiEndpoint]);
+  // Not the games the library or this list has already.
+  const known = useMemo(() => {
+    const ids = new Set<string>();
+    for (const game of [...(card?.library ?? []), ...temporaryCards]) {
+      ids.add(`id:${game.gameId}`);
+      if (game.igdbId !== undefined) ids.add(`igdb:${game.igdbId}`);
+    }
+    return ids;
+  }, [card, temporaryCards]);
+  const catalogGames = catalog.games.filter(
+    (game) =>
+      !known.has(`id:${game.gameId}`) &&
+      (game.igdbId === undefined || !known.has(`igdb:${game.igdbId}`)),
+  );
+
+  // Leaving with games added for this list asks first: they are not saved.
+  const hasTemporary = temporary.length > 0;
+  useEffect(() => {
+    if (!hasTemporary) return;
+    setViewLeaveGuard((view) => {
+      setLeaving({ view });
+      return true;
+    });
+    return () => setViewLeaveGuard(null);
+  }, [hasTemporary]);
+  // Taken down while another page shows (a guide moved on): they go too.
+  useEffect(
+    () => () => {
+      if (useAppStore.getState().activeView !== "tierList")
+        useTemporaryTierGames.setState({ games: [] });
+    },
+    [],
+  );
+  const leave = () => {
+    const to = leaving;
+    setLeaving(null);
+    setViewLeaveGuard(null);
+    useTemporaryTierGames.setState({ games: [] });
+    if (!to) return;
+    to.then?.();
+    useAppStore.getState().setActiveView(to.view);
+  };
+
+  /** A catalog game put on the list: kept on the page from now on. */
+  const addToList = (game: CardGame, tier?: GameTier): CardGame => {
+    const added: TemporaryTierGame = {
+      key: `list:${game.igdbId ?? game.gameId}`,
+      gameId: game.gameId,
+      ...(game.igdbId === undefined ? {} : { igdbId: game.igdbId }),
+      name: game.name,
+      coverUrl: game.coverUrl,
+      ...(tier ? { tier } : {}),
+    };
+    patchTemporary(new Map(), added);
+    return asCard(added);
+  };
+
+  /** The tier from a key or the menu; a new tier puts the game at its end. */
+  const setTier = (game: CardGame, tier: GameTier | null) => {
+    if (isCatalog(game)) {
+      addToList(game, tier ?? undefined);
+      return;
+    }
+    if (!isTemporary(game)) {
+      setGameTier(ref(game), tier);
+      return;
+    }
+    if (game.tier === tier) return;
+    patchTemporary(
+      new Map([[game.key, { tier: tier ?? undefined, tierPos: undefined }]]),
+    );
+  };
+
+  /** `game` into `tier` right before `before` (null: at the end). The
+   *  library's games get their places saved, the list's only kept here. */
+  const place = (game: CardGame, tier: GameTier, before: CardGame | null) => {
+    const moved = isCatalog(game) ? addToList(game) : game;
+    const row = fullRows[tier];
+    const writes = placement(
+      row.map((entry) => ({ key: entry.key, tierPos: entry.tierPos })),
+      moved.key,
+      before?.key ?? null,
+    );
+    const saved: { game: GameIdentityRef; tierPos: number }[] = [];
+    const kept = new Map<string, Partial<TemporaryTierGame>>();
+    const seen = new Set<string>();
+    for (const entry of [moved, ...row]) {
+      const tierPos = writes.get(entry.key);
+      if (tierPos === undefined || seen.has(entry.key)) continue;
+      seen.add(entry.key);
+      if (isTemporary(entry))
+        kept.set(
+          entry.key,
+          entry.key === moved.key ? { tier, tierPos } : { tierPos },
+        );
+      else saved.push({ game: ref(entry), tierPos });
+    }
+    if (kept.size) patchTemporary(kept);
+    if (saved.length)
+      useAppStore
+        .getState()
+        .setTierPlaces(tier, isTemporary(moved) ? null : ref(moved), saved);
+  };
 
   /** A row as it shows: during a drag the moved game sits where it lands. */
   const rowOf = (tier: GameTier | null): CardGame[] => {
@@ -289,32 +506,36 @@ export function TierListView() {
     coverElement(rootRef.current, key)?.focus();
   });
 
-  const openDetails = useCallback((game: CardGame) => {
+  const openDetails = (game: CardGame) => {
+    if (isTemporary(game)) return;
+    if (isCatalog(game)) {
+      addToList(game);
+      return;
+    }
+    if (hasTemporary) {
+      setLeaving({ view: "games", then: () => openGameDetails(game) });
+      return;
+    }
     openGameDetails(game);
     useAppStore.getState().setActiveView("games");
-  }, []);
+  };
 
   /** The drop: the moved game lands before the game now at its place. */
-  const drop = useCallback(
-    (game: CardGame, to: Target, from: GameTier | null, fromIndex: number) => {
-      if (to.tier === null) {
-        if (from !== null) setGameTier(ref(game), null);
-        return;
-      }
-      if (to.tier === from && to.index === fromIndex) return;
-      const rest = rows[to.tier].filter((entry) => entry.key !== game.key);
-      const before = rest[to.index] ?? null;
-      useAppStore
-        .getState()
-        .placeInTier(
-          ref(game),
-          to.tier,
-          fullRows[to.tier].map(ref),
-          before ? ref(before) : null,
-        );
-    },
-    [rows, fullRows, setGameTier],
-  );
+  const drop = (
+    game: CardGame,
+    to: Target,
+    from: GameTier | null,
+    fromIndex: number,
+  ) => {
+    if (to.tier === null) {
+      if (isCatalog(game)) addToList(game);
+      else if (from !== null) setTier(game, null);
+      return;
+    }
+    if (to.tier === from && to.index === fromIndex) return;
+    const rest = rows[to.tier].filter((entry) => entry.key !== game.key);
+    place(game, to.tier, rest[to.index] ?? null);
+  };
 
   /** Where in which row the pointer is: the slot a drop fills. */
   const targetAt = (x: number, y: number): Target | null => {
@@ -479,14 +700,16 @@ export function TierListView() {
       if (element?.closest("input, select, textarea, [role='dialog']")) return;
       const focused = element?.closest<HTMLElement>("[data-game]");
       const game = focused
-        ? shown.find((entry) => entry.key === focused.dataset.game)
+        ? [...shown, ...catalogGames].find(
+            (entry) => entry.key === focused.dataset.game,
+          )
         : hoverRef.current;
       if (!game) return;
       const letter = event.key.toUpperCase() as GameTier;
       if (!event.altKey && GAME_TIERS.includes(letter)) {
-        if (game.tier !== letter) setGameTier(ref(game), letter);
+        if (game.tier !== letter) setTier(game, letter);
       } else if (event.key === "Delete" && game.tier) {
-        setGameTier(ref(game), null);
+        setTier(game, null);
       } else if (
         event.altKey &&
         game.tier &&
@@ -497,22 +720,14 @@ export function TierListView() {
         const to = index + (event.key === "ArrowLeft" ? -1 : 1);
         if (to < 0 || to >= row.length) return;
         const rest = row.filter((entry) => entry.key !== game.key);
-        const before = rest[to] ?? null;
         focusAfter.current = game.key;
-        useAppStore
-          .getState()
-          .placeInTier(
-            ref(game),
-            game.tier,
-            fullRows[game.tier].map(ref),
-            before ? ref(before) : null,
-          );
+        place(game, game.tier, rest[to] ?? null);
       } else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [shown, rows, fullRows, menu, setGameTier]);
+  });
 
   const press = (
     event: ReactPointerEvent<HTMLButtonElement>,
@@ -544,11 +759,33 @@ export function TierListView() {
       type="button"
       data-game={game.key}
       data-controller-item="tier-game"
-      title={game.name}
+      title={
+        isTemporary(game)
+          ? t("{{game}}: only on this list, not saved", { game: game.name })
+          : isCatalog(game)
+            ? t("{{game}}: click or drag to put it on this list", {
+                game: game.name,
+              })
+            : game.name
+      }
       aria-label={
-        game.tier
-          ? t("{{game}}, tier {{tier}}", { game: game.name, tier: game.tier })
-          : t("{{game}}, unranked", { game: game.name })
+        isCatalog(game)
+          ? t("{{game}}, from the catalog", { game: game.name })
+          : isTemporary(game)
+            ? game.tier
+              ? t("{{game}}, tier {{tier}}, only on this list", {
+                  game: game.name,
+                  tier: game.tier,
+                })
+              : t("{{game}}, unranked, only on this list", {
+                  game: game.name,
+                })
+            : game.tier
+              ? t("{{game}}, tier {{tier}}", {
+                  game: game.name,
+                  tier: game.tier,
+                })
+              : t("{{game}}, unranked", { game: game.name })
       }
       onPointerDown={(event) => press(event, game)}
       onPointerEnter={() => {
@@ -581,6 +818,14 @@ export function TierListView() {
         draggable={false}
         className="pointer-events-none h-full w-full rounded-[inherit] object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
       />
+      {isTemporary(game) ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
+        >
+          <Clock3 size={12} />
+        </span>
+      ) : null}
     </button>
   );
 
@@ -759,11 +1004,76 @@ export function TierListView() {
                       )}
               </p>
             ) : null}
+            {catalog.state !== "idle" ? (
+              <div className="mt-2 w-full border-t border-border/70 pt-2.5">
+                <h3 className="text-[13px] font-bold">
+                  {t("Not in your library")}
+                </h3>
+                <p className="mb-2 text-xs text-text-faint">
+                  {t(
+                    "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {catalogGames.map((game) => coverButton(game, 112))}
+                </div>
+                {catalog.state === "searching" ? (
+                  <p className="text-xs text-text-muted">
+                    {t("Searching the catalog…")}
+                  </p>
+                ) : catalog.state === "failed" ? (
+                  <p className="text-xs text-text-muted">
+                    {t("The catalog search did not work. Try again later.")}
+                  </p>
+                ) : catalogGames.length === 0 ? (
+                  <p className="text-xs text-text-muted">
+                    {t("Nothing else found in the catalog.")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </section>
       </div>
 
-      {menu ? (
+      {menu && (isTemporary(menu.game) || isCatalog(menu.game)) ? (
+        <ContextMenu
+          open
+          position={menu.position}
+          onClose={() => setMenu(null)}
+          ariaLabel={menu.game.name}
+        >
+          {GAME_TIERS.map((tier) => (
+            <ContextMenuItem
+              key={tier}
+              selected={menu.game.tier === tier}
+              onClick={() => {
+                setMenu(null);
+                setTier(menu.game, tier);
+              }}
+            >
+              {tierMenuLabel(tier)}
+            </ContextMenuItem>
+          ))}
+          {isTemporary(menu.game) ? (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                icon={X}
+                onClick={() => {
+                  const key = menu.game.key;
+                  setMenu(null);
+                  useTemporaryTierGames.setState((state) => ({
+                    games: state.games.filter((game) => game.key !== key),
+                  }));
+                }}
+              >
+                {t("Remove from this list")}
+              </ContextMenuItem>
+            </>
+          ) : null}
+        </ContextMenu>
+      ) : menu ? (
         <ContextMenu
           open
           position={menu.position}
@@ -785,6 +1095,30 @@ export function TierListView() {
             onClose={() => setMenu(null)}
           />
         </ContextMenu>
+      ) : null}
+      {leaving ? (
+        <Modal
+          size="sm"
+          labelId="tier-list-leave-title"
+          title={t("Leave the tier list?")}
+          icon={Clock3}
+          onClose={() => setLeaving(null)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setLeaving(null)}>{t("Stay")}</Button>
+              <Button variant="danger" onClick={leave}>
+                {t("Leave")}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-text-muted">
+            {t(
+              "The {{count, number}} games you added only for this list are not saved. They go when you leave.",
+              { count: temporary.length },
+            )}
+          </p>
+        </Modal>
       ) : null}
     </div>
   );

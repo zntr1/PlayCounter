@@ -41,6 +41,7 @@ export type PersonalLibraryActions = Pick<
   | "setGameTier"
   | "setGameTiers"
   | "placeInTier"
+  | "setTierPlaces"
   | "addGamesToShelf"
   | "setGameStatuses"
   | "undoGameStatuses"
@@ -161,17 +162,29 @@ export function createPersonalLibraryActions(
         moved,
         before ? identity(before) : null,
       );
+      get().setTierPlaces(
+        tier,
+        game,
+        [game, ...row].flatMap((entry) => {
+          const tierPos = writes.get(identity(entry));
+          return tierPos === undefined ? [] : [{ game: entry, tierPos }];
+        }),
+      );
+    },
+    setTierPlaces: (tier, moved, places) => {
+      const state = get();
+      const identity = personalGameIdentity(state);
+      const movedKey = moved ? identity(moved) : null;
       let gameJournals = state.gameJournals;
       const seen = new Set<string>();
-      for (const entry of [game, ...row]) {
-        const key = identity(entry);
-        const tierPos = writes.get(key);
-        if (tierPos === undefined || seen.has(key)) continue;
+      for (const { game, tierPos } of places) {
+        const key = identity(game);
+        if (seen.has(key)) continue;
         seen.add(key);
-        const journal = getGameJournal({ ...state, gameJournals }, entry);
+        const journal = getGameJournal({ ...state, gameJournals }, game);
         gameJournals = writeJournal(
           gameJournals,
-          key === moved
+          key === movedKey
             ? {
                 ...journal,
                 tier,
