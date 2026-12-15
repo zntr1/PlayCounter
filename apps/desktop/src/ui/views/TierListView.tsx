@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { ArrowLeft, Clock3, Info, Search, X } from "lucide-react";
+import { ArrowLeft, Clock3, Info, Search, Share2, X } from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
@@ -47,6 +47,7 @@ import {
 } from "../PersonalLibraryContext";
 import { Button, Input, Modal, Select, Switch } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
+import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
   useTierListEntry,
@@ -241,6 +242,7 @@ export function TierListView() {
     view: ViewId;
     then?: () => void;
   } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [menu, setMenu] = useState<{
     game: CardGame;
     position: { x: number; y: number };
@@ -907,6 +909,14 @@ export function TierListView() {
             </option>
           ))}
         </Select>
+        <Button
+          variant="primary"
+          icon={Share2}
+          disabled={ranked === 0}
+          onClick={() => setSharing(true)}
+        >
+          {t("Share")}
+        </Button>
       </div>
 
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3">
@@ -1137,6 +1147,18 @@ export function TierListView() {
             onClose={() => setMenu(null)}
           />
         </ContextMenu>
+      ) : null}
+      {sharing ? (
+        <TierListShareDialog
+          rows={rows}
+          defaultTitle={
+            shelfName
+              ? t("My {{shelf}} tier list", { shelf: shelfName })
+              : t("My tier list")
+          }
+          coverUrl={(game) => coverOf(ref(game), game.coverUrl)}
+          onClose={() => setSharing(false)}
+        />
       ) : null}
       {leaving ? (
         <Modal

@@ -45,5 +45,20 @@
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "{{count, number}} gra dodana tylko do tej listy nie zostanie zapisana. Zniknie, gdy wyjdziesz.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._few": "{{count, number}} gry dodane tylko do tej listy nie zostaną zapisane. Znikną, gdy wyjdziesz.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "{{count, number}} gier dodanych tylko do tej listy nie zostanie zapisanych. Znikną, gdy wyjdziesz.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "{{count, number}} gry dodanej tylko do tej listy nie zostanie zapisane. Znikną, gdy wyjdziesz."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "{{count, number}} gry dodanej tylko do tej listy nie zostanie zapisane. Znikną, gdy wyjdziesz.",
+  "Share": "Udostępnij",
+  "Share your tier list": "Udostępnij swoją listę tierów",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "Lista w obecnym wyglądzie. Wyślij ją na czat albo opublikuj gdziekolwiek.",
+  "Title": "Tytuł",
+  "My tier list": "Moja lista tierów",
+  "My {{shelf}} tier list": "Moja lista tierów: {{shelf}}",
+  "Getting the covers ready…": "Przygotowywanie okładek…",
+  "{{count, number}} games_one": "{{count, number}} gra",
+  "{{count, number}} games_few": "{{count, number}} gry",
+  "{{count, number}} games_many": "{{count, number}} gier",
+  "{{count, number}} games_other": "{{count, number}} gry",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "Nie udało się wczytać {{count, number}} okładki, więc obraz pokazuje nazwę gry.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._few": "Nie udało się wczytać {{count, number}} okładek, więc obraz pokazuje nazwę gry.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "Nie udało się wczytać {{count, number}} okładek, więc obraz pokazuje nazwę gry.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Nie udało się wczytać {{count, number}} okładki, więc obraz pokazuje nazwę gry."
 }

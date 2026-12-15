@@ -39,5 +39,16 @@
   "Stay": "Stay",
   "Leave": "Leave",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "The {{count, number}} game you added only for this list is not saved. It goes when you leave.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "The {{count, number}} games you added only for this list are not saved. They go when you leave."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "The {{count, number}} games you added only for this list are not saved. They go when you leave.",
+  "Share": "Share",
+  "Share your tier list": "Share your tier list",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "The list as it looks now. Send it in a chat or post it anywhere.",
+  "Title": "Title",
+  "My tier list": "My tier list",
+  "My {{shelf}} tier list": "My {{shelf}} tier list",
+  "Getting the covers ready…": "Getting the covers ready…",
+  "{{count, number}} games_one": "{{count, number}} game",
+  "{{count, number}} games_other": "{{count, number}} games",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} cover could not be loaded, so the picture shows the game's name instead.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} covers could not be loaded, so the picture shows the game's name instead."
 }

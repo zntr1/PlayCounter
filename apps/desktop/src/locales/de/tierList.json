@@ -39,5 +39,16 @@
   "Stay": "Bleiben",
   "Leave": "Verlassen",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "Das {{count, number}} Spiel, das du nur für diese Liste hinzugefügt hast, wird nicht gespeichert. Es verschwindet, wenn du gehst.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Die {{count, number}} Spiele, die du nur für diese Liste hinzugefügt hast, werden nicht gespeichert. Sie verschwinden, wenn du gehst."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Die {{count, number}} Spiele, die du nur für diese Liste hinzugefügt hast, werden nicht gespeichert. Sie verschwinden, wenn du gehst.",
+  "Share": "Teilen",
+  "Share your tier list": "Teile deine Tierliste",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "Die Liste, wie sie jetzt aussieht. Schick sie in einen Chat oder poste sie irgendwo.",
+  "Title": "Titel",
+  "My tier list": "Meine Tierliste",
+  "My {{shelf}} tier list": "Meine Tierliste: {{shelf}}",
+  "Getting the covers ready…": "Die Cover werden geladen…",
+  "{{count, number}} games_one": "{{count, number}} Spiel",
+  "{{count, number}} games_other": "{{count, number}} Spiele",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} Cover ließ sich nicht laden, das Bild zeigt dort den Namen des Spiels.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} Cover ließen sich nicht laden, das Bild zeigt dort den Namen des Spiels."
 }

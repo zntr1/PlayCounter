@@ -45,5 +45,20 @@
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "{{count, number}} игра, добавленная только для этого списка, не сохраняется. Она исчезнет, когда вы уйдёте.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._few": "{{count, number}} игры, добавленные только для этого списка, не сохраняются. Они исчезнут, когда вы уйдёте.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "{{count, number}} игр, добавленных только для этого списка, не сохраняются. Они исчезнут, когда вы уйдёте.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "{{count, number}} игры, добавленной только для этого списка, не сохраняются. Они исчезнут, когда вы уйдёте."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "{{count, number}} игры, добавленной только для этого списка, не сохраняются. Они исчезнут, когда вы уйдёте.",
+  "Share": "Поделиться",
+  "Share your tier list": "Поделитесь своим тир-листом",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "Список в том виде, как он выглядит сейчас. Отправьте его в чат или опубликуйте где угодно.",
+  "Title": "Название",
+  "My tier list": "Мой тир-лист",
+  "My {{shelf}} tier list": "Мой тир-лист: {{shelf}}",
+  "Getting the covers ready…": "Загружаем обложки…",
+  "{{count, number}} games_one": "{{count, number}} игра",
+  "{{count, number}} games_few": "{{count, number}} игры",
+  "{{count, number}} games_many": "{{count, number}} игр",
+  "{{count, number}} games_other": "{{count, number}} игры",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "Не удалось загрузить {{count, number}} обложку, поэтому на картинке название игры.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._few": "Не удалось загрузить {{count, number}} обложки, поэтому на картинке название игры.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "Не удалось загрузить {{count, number}} обложек, поэтому на картинке название игры.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "Не удалось загрузить {{count, number}} обложки, поэтому на картинке название игры."
 }

@@ -42,5 +42,18 @@
   "Leave": "Salir",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "El {{count, number}} juego que añadiste solo para esta lista no se guarda. Desaparece al salir.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "Los {{count, number}} de juegos que añadiste solo para esta lista no se guardan. Desaparecen al salir.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Los {{count, number}} juegos que añadiste solo para esta lista no se guardan. Desaparecen al salir."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Los {{count, number}} juegos que añadiste solo para esta lista no se guardan. Desaparecen al salir.",
+  "Share": "Compartir",
+  "Share your tier list": "Comparte tu lista de tiers",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "La lista tal como se ve ahora. Envíala a un chat o publícala donde quieras.",
+  "Title": "Título",
+  "My tier list": "Mi lista de tiers",
+  "My {{shelf}} tier list": "Mi lista de tiers: {{shelf}}",
+  "Getting the covers ready…": "Preparando las portadas…",
+  "{{count, number}} games_one": "{{count, number}} juego",
+  "{{count, number}} games_many": "{{count, number}} de juegos",
+  "{{count, number}} games_other": "{{count, number}} juegos",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "No se pudo cargar {{count, number}} portada, así que la imagen muestra el nombre del juego.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "No se pudieron cargar {{count, number}} de portadas, así que la imagen muestra el nombre del juego.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "No se pudieron cargar {{count, number}} portadas, así que la imagen muestra el nombre del juego."
 }

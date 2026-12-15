@@ -42,5 +42,18 @@
   "Leave": "Quitter",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._one": "Le {{count, number}} jeu ajouté seulement pour cette liste n'est pas enregistré. Il disparaît quand vous partez.",
   "The {{count, number}} games you added only for this list are not saved. They go when you leave._many": "Les {{count, number}} de jeux ajoutés seulement pour cette liste ne sont pas enregistrés. Ils disparaissent quand vous partez.",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Les {{count, number}} jeux ajoutés seulement pour cette liste ne sont pas enregistrés. Ils disparaissent quand vous partez."
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "Les {{count, number}} jeux ajoutés seulement pour cette liste ne sont pas enregistrés. Ils disparaissent quand vous partez.",
+  "Share": "Partager",
+  "Share your tier list": "Partagez votre liste de tiers",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "La liste telle qu'elle est maintenant. Envoyez-la dans un chat ou publiez-la où vous voulez.",
+  "Title": "Titre",
+  "My tier list": "Ma liste de tiers",
+  "My {{shelf}} tier list": "Ma liste de tiers : {{shelf}}",
+  "Getting the covers ready…": "Préparation des jaquettes…",
+  "{{count, number}} games_one": "{{count, number}} jeu",
+  "{{count, number}} games_many": "{{count, number}} de jeux",
+  "{{count, number}} games_other": "{{count, number}} jeux",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._one": "{{count, number}} jaquette n'a pas pu être chargée, l'image affiche donc le nom du jeu.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._many": "{{count, number}} de jaquettes n'ont pas pu être chargées, l'image affiche donc le nom du jeu.",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "{{count, number}} jaquettes n'ont pas pu être chargées, l'image affiche donc le nom du jeu."
 }

@@ -36,5 +36,14 @@
   "Leave the tier list?": "离开评级榜？",
   "Stay": "留下",
   "Leave": "离开",
-  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "你仅为此榜单添加的 {{count, number}} 款游戏不会被保存，离开后就会消失。"
+  "The {{count, number}} games you added only for this list are not saved. They go when you leave._other": "你仅为此榜单添加的 {{count, number}} 款游戏不会被保存，离开后就会消失。",
+  "Share": "分享",
+  "Share your tier list": "分享你的评级榜",
+  "The list as it looks now. Send it in a chat or post it anywhere.": "榜单当前的样子。发到聊天里，或发布到任何地方。",
+  "Title": "标题",
+  "My tier list": "我的评级榜",
+  "My {{shelf}} tier list": "我的评级榜：{{shelf}}",
+  "Getting the covers ready…": "正在准备封面…",
+  "{{count, number}} games_other": "{{count, number}} 款游戏",
+  "{{count, number}} covers could not be loaded, so the picture shows the game's name instead._other": "有 {{count, number}} 张封面无法加载，图片中改为显示游戏名称。"
 }

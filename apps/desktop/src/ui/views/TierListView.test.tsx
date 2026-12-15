@@ -340,6 +340,30 @@ describe("the Tier list page", () => {
     expect(useAppStore.getState().activeView).toBe("games");
   });
 
+  // docs/tier-list-plan.md: Share opens the picture; empty tiers are left
+  // out, so with nothing ranked there is nothing to share.
+  it("shares only once a game has a tier, titled after the picked shelf", async () => {
+    await render();
+    const share = () =>
+      [...container.querySelectorAll("button")].find(
+        (button) => button.textContent === "Share",
+      )!;
+    expect(share().disabled).toBe(true);
+    await rate("Elden Ring", "S");
+    expect(share().disabled).toBe(false);
+    await act(async () => {
+      const select = container.querySelector<HTMLSelectElement>(
+        'select[aria-label="Games to show"]',
+      )!;
+      select.value = "fav";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => share().click());
+    expect(
+      document.querySelector<HTMLInputElement>('input[maxlength="60"]')?.value,
+    ).toBe("My Favorites of mine tier list");
+  });
+
   it("offers the way back to the Profile when the Profile opened it", async () => {
     await render();
     expect(container.textContent).not.toContain("Back to Profile");
