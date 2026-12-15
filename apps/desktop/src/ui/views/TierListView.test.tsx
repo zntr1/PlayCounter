@@ -96,6 +96,8 @@ beforeEach(() => {
       name: "Ocarina of Time",
       coverUrl: "https://images.example/100.jpg",
       source: "igdb",
+      releaseYear: 1998,
+      platforms: ["Nintendo 64", "Nintendo GameCube"],
     },
     // In the library already: not offered again.
     {
@@ -381,16 +383,26 @@ describe("games only for this list", () => {
   it("offers catalog games the library does not have under the search", async () => {
     await render();
     await search("ocarina");
+    // Main games and remasters only: no editions, packs or DLC (Phil,
+    // 2026-12-15: "finden wir auch recht viel Schund").
     expect(searchLibraryGames).toHaveBeenCalledWith(
       expect.any(String),
       "ocarina",
-      expect.objectContaining({ mainGamesAndRemastersOnly: false }),
+      expect.objectContaining({ mainGamesAndRemastersOnly: true }),
     );
     expect(container.textContent).toContain("Not in your library");
     const offered = [
       ...container.querySelectorAll<HTMLElement>("[data-game^='catalog:']"),
     ].map((element) => element.getAttribute("aria-label"));
     expect(offered).toEqual(["Ocarina of Time, from the catalog"]);
+  });
+
+  it("says each catalog game's platforms and year, short", async () => {
+    await render();
+    await search("ocarina");
+    expect(catalogCover("Ocarina of Time").textContent).toBe(
+      "Ocarina of Time1998 · N64, GameCube",
+    );
   });
 
   it("puts a dragged catalog game into a tier, and saves nothing about it", async () => {

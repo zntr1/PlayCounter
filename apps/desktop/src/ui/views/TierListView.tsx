@@ -19,6 +19,7 @@ import {
   type UnrankedSort,
 } from "@playcounter/core/tierList";
 import { isSearchableGameQuery } from "../../communityMetadataSearch";
+import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { searchLibraryGames } from "../../library/gameLookup";
 import { usePlayerCard } from "../../account/playerCardStore";
 import { appLocale, getT } from "../../i18n";
@@ -233,7 +234,9 @@ export function TierListView() {
   const [catalog, setCatalog] = useState<{
     state: "idle" | "searching" | "done" | "failed";
     games: CardGame[];
-  }>({ state: "idle", games: [] });
+    /** Year and platforms per result: many games share a name. */
+    about: Map<string, string>;
+  }>({ state: "idle", games: [], about: new Map() });
   const [leaving, setLeaving] = useState<{
     view: ViewId;
     then?: () => void;
@@ -307,7 +310,7 @@ export function TierListView() {
   const query = search.trim();
   useEffect(() => {
     if (!isSearchableGameQuery(query)) {
-      setCatalog({ state: "idle", games: [] });
+      setCatalog({ state: "idle", games: [], about: new Map() });
       return;
     }
     const controller = new AbortController();
@@ -315,15 +318,29 @@ export function TierListView() {
       setCatalog((current) => ({ ...current, state: "searching" }));
       searchLibraryGames(apiEndpoint, query, {
         signal: controller.signal,
-        mainGamesAndRemastersOnly: false,
+        // No editions, packs or DLC: they bury the game itself.
+        mainGamesAndRemastersOnly: true,
       }).then(
         (found) => {
           if (controller.signal.aborted) return;
+          const key = (game: (typeof found)[number]) =>
+            `catalog:${game.igdbId ?? game.id}`;
           setCatalog({
             state: "done",
+            about: new Map(
+              found.map((game) => [
+                key(game),
+                [
+                  game.releaseYear,
+                  formatLocalizedSearchPlatforms(game.platforms, 3)?.summary,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              ]),
+            ),
             games: found.map((game) =>
               asCard({
-                key: `catalog:${game.igdbId ?? game.id}`,
+                key: key(game),
                 gameId: game.id,
                 ...(game.igdbId === undefined ? {} : { igdbId: game.igdbId }),
                 name: game.name,
@@ -334,7 +351,7 @@ export function TierListView() {
         },
         () => {
           if (!controller.signal.aborted)
-            setCatalog({ state: "failed", games: [] });
+            setCatalog({ state: "failed", games: [], about: new Map() });
         },
       );
     }, 450);
@@ -601,10 +618,13 @@ export function TierListView() {
           return;
         drag.started = true;
         const source = coverElement(rootRef.current, drag.game.key);
-        const rect = source?.getBoundingClientRect();
+        // The cover itself: a catalog result is a row with text beside it.
+        const rect = (
+          source?.querySelector("img") ?? source
+        )?.getBoundingClientRect();
         if (source && rect) {
-          drag.offsetX = drag.x0 - rect.left;
-          drag.offsetY = drag.y0 - rect.top;
+          drag.offsetX = Math.min(Math.max(0, drag.x0 - rect.left), rect.width);
+          drag.offsetY = Math.min(Math.max(0, drag.y0 - rect.top), rect.height);
           const ghost = document.createElement("div");
           ghost.setAttribute("aria-hidden", "true");
           ghost.className =
@@ -753,7 +773,9 @@ export function TierListView() {
     };
   };
 
-  const coverButton = (game: CardGame, size: number) => (
+  /** A game on the page; `row`: a catalog result with its year and
+   *  platforms beside the cover. */
+  const coverButton = (game: CardGame, size: number, row = false) => (
     <button
       key={game.key}
       type="button"
@@ -804,9 +826,12 @@ export function TierListView() {
         event.preventDefault();
         setMenu({ game, position: { x: event.clientX, y: event.clientY } });
       }}
-      style={{ width: size * 0.75, height: size }}
+      style={row ? undefined : { width: size * 0.75, height: size }}
       className={cn(
-        "relative shrink-0 cursor-grab touch-none rounded-md bg-surface-hover outline-none",
+        row
+          ? "flex w-full items-center gap-3 rounded-lg border border-border px-2.5 py-2 text-left hover:bg-surface-hover"
+          : "rounded-md",
+        "relative shrink-0 cursor-grab touch-none bg-surface-hover outline-none",
         "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] hover:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))] focus-visible:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
         target?.key === game.key &&
           "bg-transparent after:border-2 after:border-dashed after:border-[rgb(var(--t))] after:bg-[rgb(var(--t)/0.16)] [&>img]:opacity-0",
@@ -816,8 +841,23 @@ export function TierListView() {
         src={coverOf(ref(game), game.coverUrl)}
         alt=""
         draggable={false}
-        className="pointer-events-none h-full w-full rounded-[inherit] object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
+        className={cn(
+          "pointer-events-none object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.35)]",
+          row
+            ? "h-[54px] w-[40px] shrink-0 rounded-md"
+            : "h-full w-full rounded-[inherit]",
+        )}
       />
+      {row ? (
+        <span className="pointer-events-none min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text">
+            {game.name}
+          </span>
+          <span className="block truncate text-xs text-text-muted">
+            {catalog.about.get(game.key)}
+          </span>
+        </span>
+      ) : null}
       {isTemporary(game) ? (
         <span
           aria-hidden="true"
@@ -888,7 +928,9 @@ export function TierListView() {
                 aria-label={t("Tier {{tier}}", { tier })}
                 style={tone(tier)}
                 className={cn(
-                  "grid shrink-0 grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)] transition-colors",
+                  // Grows into what is left once the covers are as large as they get
+                  // (few games, e.g. a shelf), so the list ends with Unranked.
+                  "grid flex-[1_0_auto] grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)] transition-colors",
                   target?.tier === tier && "bg-[rgb(var(--t)/0.26)]",
                 )}
               >
@@ -1014,8 +1056,8 @@ export function TierListView() {
                     "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",
                   )}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {catalogGames.map((game) => coverButton(game, 112))}
+                <div className="grid gap-1.5">
+                  {catalogGames.map((game) => coverButton(game, 112, true))}
                 </div>
                 {catalog.state === "searching" ? (
                   <p className="text-xs text-text-muted">
