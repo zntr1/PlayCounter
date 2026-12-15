@@ -531,6 +531,8 @@ export function editGame(key: string, patchJson: string, nowMs: number) {
   if (patch.tier !== undefined && patch.tier !== (before.tier ?? null)) {
     set.tier = patch.tier ?? undefined;
     set.tierAt = patch.tier === null ? undefined : at;
+    // A new tier drops the place in the old one (docs/tier-list-plan.md).
+    set.tierPos = undefined;
   }
   if (patch.favorite !== undefined && patch.favorite !== before.favorite) {
     set.favorite = patch.favorite;

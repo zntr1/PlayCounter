@@ -99,6 +99,7 @@ function load() {
       const journal = getGameJournal(state, { ...game, gameName: game.name });
       return {
         tier: journal.tier,
+        tierPos: journal.tierPos,
         status: journal.status,
         statusAt: journal.statusAt,
         favorite: journal.favorite,

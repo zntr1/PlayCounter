@@ -92,6 +92,31 @@ describe("editGame", () => {
       expect(content).not.toHaveProperty(field);
   });
 
+  // docs/tier-list-plan.md: a new tier drops the place in the old one.
+  it("takes the place in the tier away with a new tier, and keeps it otherwise", () => {
+    const records = fixture().map((it) =>
+      it.kind === "journal" && it.key === ELDEN
+        ? {
+            ...it,
+            content: {
+              ...(it.content as object),
+              tier: "S",
+              tierAt: AT,
+              tierPos: 2,
+            },
+          }
+        : it,
+    );
+    open(records);
+    expect(edit(ELDEN, { status: "finished" })[0].content).toMatchObject({
+      tier: "S",
+      tierPos: 2,
+    });
+    const [{ content }] = edit(ELDEN, { tier: "A" });
+    expect(content.tier).toBe("A");
+    expect(content).not.toHaveProperty("tierPos");
+  });
+
   it("changes nothing when nothing differs", () => {
     open(fixture());
     expect(

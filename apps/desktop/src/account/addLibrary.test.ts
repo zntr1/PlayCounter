@@ -618,6 +618,28 @@ describe("what was decided per game", () => {
       ).toMatchObject({ tier: "S", tierAt: march });
     });
 
+    // docs/tier-list-plan.md: the place in the tier goes with the tier.
+    it("takes the place in the tier from the side whose tier it takes", () => {
+      expect(
+        joined(
+          journal({ tier: "B", tierAt: march, tierPos: 4 }),
+          journal({ tier: "S", tierAt: june, tierPos: 1 }),
+        ),
+      ).toMatchObject({ tier: "S", tierPos: 1 });
+      expect(
+        joined(
+          journal({ tier: "B", tierAt: march, tierPos: 4 }),
+          journal({ tier: "S", tierAt: june }),
+        ),
+      ).not.toHaveProperty("tierPos");
+      expect(
+        joined(
+          journal({ tier: "S", tierAt: june, tierPos: 4 }),
+          journal({ tier: "B", tierAt: march, tierPos: 1 }),
+        ),
+      ).toMatchObject({ tier: "S", tierPos: 4 });
+    });
+
     it("keeps the one that is there when neither has a date", () => {
       const result = joined(
         journal({ status: "in-progress", tier: "A" }),

@@ -32,6 +32,7 @@ import {
   withStatus,
   writeJournal,
 } from "@playcounter/core/personalLibrary";
+import { placement } from "@playcounter/core/tierList";
 
 export type PersonalLibraryActions = Pick<
   AppState,
@@ -39,6 +40,7 @@ export type PersonalLibraryActions = Pick<
   | "updateGameJournal"
   | "setGameTier"
   | "setGameTiers"
+  | "placeInTier"
   | "addGamesToShelf"
   | "setGameStatuses"
   | "undoGameStatuses"
@@ -124,20 +126,66 @@ export function createPersonalLibraryActions(
     },
     setGameTier: (game, tier) => {
       const state = get();
+      const before = getGameJournal(state, game);
       const {
         tier: _tier,
         tierAt: _tierAt,
+        tierPos: _tierPos,
         ...journal
-      } = getGameJournal(state, game);
+      } = before;
+      // A new tier drops the place in the old one: the game goes to the end.
+      const place =
+        tier && before.tier === tier && before.tierPos !== undefined
+          ? { tierPos: before.tierPos }
+          : {};
       set({
         gameJournals: writeJournal(
           state.gameJournals,
           tier
-            ? { ...journal, tier, tierAt: new Date().toISOString() }
+            ? { ...journal, tier, tierAt: new Date().toISOString(), ...place }
             : journal,
           personalGameIdentity(state),
         ),
       });
+      persistSoon();
+    },
+    placeInTier: (game, tier, row, before) => {
+      const state = get();
+      const identity = personalGameIdentity(state);
+      const moved = identity(game);
+      const writes = placement(
+        row.map((entry) => ({
+          key: identity(entry),
+          tierPos: getGameJournal(state, entry).tierPos,
+        })),
+        moved,
+        before ? identity(before) : null,
+      );
+      let gameJournals = state.gameJournals;
+      const seen = new Set<string>();
+      for (const entry of [game, ...row]) {
+        const key = identity(entry);
+        const tierPos = writes.get(key);
+        if (tierPos === undefined || seen.has(key)) continue;
+        seen.add(key);
+        const journal = getGameJournal({ ...state, gameJournals }, entry);
+        gameJournals = writeJournal(
+          gameJournals,
+          key === moved
+            ? {
+                ...journal,
+                tier,
+                tierAt:
+                  journal.tier === tier && journal.tierAt
+                    ? journal.tierAt
+                    : new Date().toISOString(),
+                tierPos,
+              }
+            : { ...journal, tierPos },
+          identity,
+        );
+      }
+      set({ gameJournals });
       persistSoon();
     },
     setGameTiers: (games, tier) => {

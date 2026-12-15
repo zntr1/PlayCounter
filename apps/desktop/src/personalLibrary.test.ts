@@ -785,6 +785,61 @@ describe("game tiers", () => {
       ),
     ).toThrow("tier");
   });
+
+  // docs/tier-list-plan.md: the place in a tier is an optional number.
+  it("transfers the place in a tier in backups and rejects one that is not a number", () => {
+    useAppStore.getState().setGameTier(game, "F");
+    useAppStore.getState().placeInTier(game, "F", [], null);
+    const data = createTransferData(
+      createPersistedPayload(useAppStore.getState()),
+    );
+    expect(() => validateBackupData(data, "data")).not.toThrow();
+    const [key, journal] = Object.entries(data.gameJournals!)[0];
+    expect(journal.tierPos).toBe(1);
+    expect(() =>
+      validateBackupData(
+        { ...data, gameJournals: { [key]: { ...journal, tierPos: "1" } } },
+        "data",
+      ),
+    ).toThrow("tierPos");
+  });
+
+  it("keeps the place in a tier of the journal it takes the tier from when identities merge", () => {
+    const alias = {
+      gameId: -5,
+      source: "custom" as const,
+      igdbId: 123,
+      gameName: game.gameName,
+    };
+    const journals = {
+      "igdb:42": { ...emptyJournal(game), tier: "S" as const, tierPos: 3 },
+      "custom:-5": { ...emptyJournal(alias), tier: "B" as const, tierPos: 1 },
+    };
+    useAppStore.setState({ gameJournals: journals });
+    expect(getGameJournal(useAppStore.getState(), game)).toMatchObject({
+      tier: "S",
+      tierPos: 3,
+    });
+    useAppStore.setState({
+      gameJournals: {
+        "igdb:42": { ...emptyJournal(game), tier: "S" as const },
+        "custom:-5": journals["custom:-5"],
+      },
+    });
+    expect(getGameJournal(useAppStore.getState(), game)).not.toHaveProperty(
+      "tierPos",
+    );
+    useAppStore.setState({
+      gameJournals: {
+        "igdb:42": emptyJournal(game),
+        "custom:-5": journals["custom:-5"],
+      },
+    });
+    expect(getGameJournal(useAppStore.getState(), game)).toMatchObject({
+      tier: "B",
+      tierPos: 1,
+    });
+  });
 });
 
 describe("saved library filters", () => {

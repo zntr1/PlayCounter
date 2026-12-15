@@ -670,8 +670,10 @@ function laterOf(
   theirs: Entry,
   field: string,
   day: string,
+  ...along: string[]
 ): Entry {
-  const picked = (from: Entry) => ({ [field]: from[field], [day]: from[day] });
+  const picked = (from: Entry) =>
+    Object.fromEntries([field, day, ...along].map((key) => [key, from[key]]));
   const unset = (value: unknown) => value === undefined || value === null;
   if (unset(theirs[field])) return {};
   if (unset(mine[field])) return picked(theirs);
@@ -691,8 +693,10 @@ function joinJournals(mine: Entry, theirs: Entry, report: AddReport): Entry {
   Object.assign(
     next,
     laterOf(mine, theirs, "status", "statusAt"),
-    laterOf(mine, theirs, "tier", "tierAt"),
+    // The place in the tier goes with the tier (docs/tier-list-plan.md).
+    laterOf(mine, theirs, "tier", "tierAt", "tierPos"),
   );
+  if (next.tierPos === undefined) delete next.tierPos;
   if (Array.isArray(theirs.shelfIds)) {
     const here = Array.isArray(mine.shelfIds) ? mine.shelfIds : [];
     const both = union(here, theirs.shelfIds);

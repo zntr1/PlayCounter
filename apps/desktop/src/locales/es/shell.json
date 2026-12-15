@@ -193,5 +193,7 @@
   "Ko-fi unavailable offline": "Ko-fi no disponible sin conexión",
   "Console mode": "Modo consola",
   "Hold 2 sec · Return to game": "Mantén 2 s · Volver al juego",
-  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Mantén {{viewButton}} y {{bumper}} durante dos segundos para volver al juego en ejecución"
+  "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Mantén {{viewButton}} y {{bumper}} durante dos segundos para volver al juego en ejecución",
+  "Tier list": "Lista de tiers",
+  "Your games from S to F, in your order": "Tus juegos de S a F, en tu orden"
 }

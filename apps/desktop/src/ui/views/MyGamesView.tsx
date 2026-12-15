@@ -1497,14 +1497,16 @@ export function MyGamesView({
       return sorted
         .map((game) => {
           const facts = game.igdbId ? sortFacts.get(game.igdbId) : undefined;
+          const journal =
+            sortKey === "tier"
+              ? journalFor({ ...game, gameName: game.name })
+              : undefined;
           return {
             game,
             value: {
               ...game,
-              tier:
-                sortKey === "tier"
-                  ? journalFor({ ...game, gameName: game.name }).tier
-                  : undefined,
+              tier: journal?.tier,
+              tierPos: journal?.tierPos,
               mainStorySeconds: facts?.mainStorySeconds,
               rating: facts?.rating,
             },
@@ -1742,6 +1744,7 @@ export function MyGamesView({
           const journal = journalFor({ ...game, gameName: game.name });
           return {
             tier: journal.tier,
+            tierPos: journal.tierPos,
             status: journal.status,
             statusAt: journal.statusAt,
             favorite: journal.favorite,

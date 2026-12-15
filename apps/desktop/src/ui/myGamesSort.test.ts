@@ -221,6 +221,21 @@ describe("Tier", () => {
       ),
     ).toEqual([s, aLong, aShort, f, unrated]);
   });
+
+  // docs/tier-list-plan.md: Sort: Tier follows the Tier list page's order.
+  it("follows the player's order inside a tier, the games without a place most played first after it", () => {
+    const placedSecond = game(1, { tier: "A", tierPos: 2, totalSeconds: 60 });
+    const placedFirst = game(2, { tier: "A", tierPos: 1, totalSeconds: 10 });
+    const mostPlayed = game(3, { tier: "A", totalSeconds: 99999 });
+    const lessPlayed = game(4, { tier: "A", totalSeconds: 500 });
+    const s = game(5, { tier: "S", tierPos: 9 });
+
+    expect(
+      [lessPlayed, mostPlayed, placedSecond, s, placedFirst].sort(
+        (left, right) => compareMyGames(left, right, "tier"),
+      ),
+    ).toEqual([s, placedFirst, placedSecond, mostPlayed, lessPlayed]);
+  });
 });
 
 describe("Shortest main story", () => {

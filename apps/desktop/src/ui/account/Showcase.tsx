@@ -3,6 +3,9 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   CircleCheckBig,
   Clock3,
   Columns2,
@@ -43,7 +46,10 @@ import {
   type ShowcaseBlock,
 } from "@playcounter/core/account/profile";
 import { appLocale, formatNumericDate, getT } from "../../i18n";
-import { gameStatusLabel } from "@playcounter/core/personalLibrary";
+import {
+  gameStatusLabel,
+  type GameTier,
+} from "@playcounter/core/personalLibrary";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
@@ -380,78 +386,218 @@ function FavoritePicker({ onClose }: { onClose: () => void }) {
 
 const SHOWN_TIERS = ["S", "A", "B", "C"];
 
+/** In the app the Profile's tier block leads to the Tier list page; on the
+ *  website, which has no such page, its rows open where they are. */
+export type OpenTiers = (tier: GameTier | null) => void;
+
+/** The last place of a row that has more games than places: how many more.
+ *  In the app it opens the Tier list page at the tier, on the website it
+ *  opens the row. */
+function MoreTile({
+  tier,
+  more,
+  all,
+  onOpenTiers,
+  onExpand,
+}: {
+  tier: GameTier;
+  more: number;
+  all: number;
+  onOpenTiers?: OpenTiers;
+  onExpand: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-more-tier={tier}
+      title={
+        onOpenTiers
+          ? t("See all {{count, number}} in your tier list", { count: all })
+          : t("Show all {{count, number}} games", { count: all })
+      }
+      onClick={() => (onOpenTiers ? onOpenTiers(tier) : onExpand())}
+      className="grid aspect-[3/4] w-full place-content-center justify-items-center gap-1 rounded-[7px] bg-[rgb(var(--t)/0.16)] text-[rgb(var(--t))] transition-colors hover:bg-[rgb(var(--t)/0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <b className="text-lg font-bold tabular-nums">+{number(more)}</b>
+      <span className="flex items-center text-[11.5px] font-semibold opacity-80">
+        {onOpenTiers ? (
+          <>
+            {t("Tier list")}
+            <ChevronRight size={13} aria-hidden="true" />
+          </>
+        ) : (
+          t("Show all")
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** The last place of an opened row: closes it again (website). */
+function LessTile({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      className="grid aspect-[3/4] w-full place-content-center justify-items-center gap-1 rounded-[7px] bg-[rgb(var(--t)/0.16)] text-[rgb(var(--t))] transition-colors hover:bg-[rgb(var(--t)/0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <ChevronUp size={20} aria-hidden="true" />
+      <span className="text-[11.5px] font-semibold opacity-80">
+        {t("Show less")}
+      </span>
+    </button>
+  );
+}
+
+/** A row's covers in `places` places: "+N" in the last one when there are
+ *  more games, every game and "Show less" when the row is open. */
+function RowCovers({
+  tier,
+  games,
+  places,
+  open,
+  onOpenTiers,
+  onToggle,
+}: {
+  tier: GameTier;
+  games: readonly CardGame[];
+  places: number;
+  open: boolean;
+  onOpenTiers?: OpenTiers;
+  onToggle: (open: boolean) => void;
+}) {
+  const cover = (game: CardGame) => (
+    <Cover
+      key={game.key}
+      game={game}
+      className="aspect-[3/4] w-full rounded-[7px] shadow-raised"
+    />
+  );
+  if (open)
+    return (
+      <>
+        {games.map(cover)}
+        <LessTile onClose={() => onToggle(false)} />
+      </>
+    );
+  if (games.length <= places) return <>{games.map(cover)}</>;
+  const shown = games.slice(0, places - 1);
+  return (
+    <>
+      {shown.map(cover)}
+      <MoreTile
+        tier={tier}
+        more={games.length - shown.length}
+        all={games.length}
+        onOpenTiers={onOpenTiers}
+        onExpand={() => onToggle(true)}
+      />
+    </>
+  );
+}
+
 /** The tier list at full width: every tier is a lane in its color, the
  *  covers one size; what does not fit is the "+N" at the end. */
-function TierLanes({ card, width }: { card: PlayerCardData; width: number }) {
+function TierLanes({
+  card,
+  width,
+  onOpenTiers,
+}: {
+  card: PlayerCardData;
+  width: number;
+  onOpenTiers?: OpenTiers;
+}) {
+  const [open, setOpen] = useState<GameTier[]>([]);
   // The letter is 84 px wide, the covers have 8 px around them.
   const places = coversThatFit(width - 84 - 16, 94, 8);
   return (
     <div className="grid gap-1.5">
-      {card.tiers.map((row) => {
-        const shown =
-          row.games.length > places
-            ? row.games.slice(0, places - 1)
-            : row.games;
-        const more = row.games.length - shown.length;
-        return (
+      {card.tiers.map((row) => (
+        <div
+          key={row.tier}
+          data-tier={row.tier}
+          style={tierTone(row.tier)}
+          className="grid grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)]"
+        >
+          {/* status-on-dark: the letter's block keeps the bright colors in
+              the light theme, under the black letter. */}
           <div
-            key={row.tier}
-            data-tier={row.tier}
             style={tierTone(row.tier)}
-            className="grid grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)]"
+            className="status-on-dark grid place-content-center justify-items-center bg-[rgb(var(--t))] text-black"
           >
-            {/* status-on-dark: the letter's block keeps the bright colors in
-                the light theme, under the black letter. */}
-            <div
-              style={tierTone(row.tier)}
-              className="status-on-dark grid place-content-center justify-items-center bg-[rgb(var(--t))] text-black"
-            >
-              <b className="text-[44px] font-extrabold leading-none tracking-tight">
-                {row.tier}
-              </b>
-              <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
-                {number(row.count)}
-              </span>
-            </div>
-            <div className="grid gap-2 p-2" style={coverColumns(places, 94)}>
-              {shown.map((game) => (
-                <Cover
-                  key={game.key}
-                  game={game}
-                  className="aspect-[3/4] w-full rounded-[7px] shadow-raised"
-                />
-              ))}
-              {more > 0 ? (
-                <span className="grid aspect-[3/4] place-items-center rounded-[7px] bg-[rgb(var(--t)/0.14)] text-lg font-bold text-[rgb(var(--t))]">
-                  +{number(more)}
-                </span>
-              ) : null}
-            </div>
+            <b className="text-[44px] font-extrabold leading-none tracking-tight">
+              {row.tier}
+            </b>
+            <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
+              {number(row.count)}
+            </span>
           </div>
-        );
-      })}
+          <div className="grid gap-2 p-2" style={coverColumns(places, 94)}>
+            <RowCovers
+              tier={row.tier}
+              games={row.games}
+              places={places}
+              open={open.includes(row.tier)}
+              onOpenTiers={onOpenTiers}
+              onToggle={(next) =>
+                setOpen((current) =>
+                  next
+                    ? [...current, row.tier]
+                    : current.filter((tier) => tier !== row.tier),
+                )
+              }
+            />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-function TiersBlock({ card, size }: { card: PlayerCardData; size: BlockSize }) {
+function TiersBlock({
+  card,
+  size,
+  onOpenTiers,
+}: {
+  card: PlayerCardData;
+  size: BlockSize;
+  onOpenTiers?: OpenTiers;
+}) {
+  const [open, setOpen] = useState<GameTier[]>([]);
+  const [lowTiers, setLowTiers] = useState(false);
   const heading = (
     <BlockHeading
       block="tiers"
-      right={t("{{count, number}} games rated", { count: card.rated })}
+      right={
+        <span className="flex items-center gap-2">
+          {t("{{count, number}} games rated", { count: card.rated })}
+          {onOpenTiers ? (
+            <button
+              type="button"
+              onClick={() => onOpenTiers(null)}
+              className="-my-1 inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 font-semibold text-accent-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {t("Open")}
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      }
     />
   );
   if (size.wide)
     return (
       <>
         {heading}
-        <TierLanes card={card} width={size.width} />
+        <TierLanes card={card} width={size.width} onOpenTiers={onOpenTiers} />
       </>
     );
-  const rest = card.tiers
-    .filter((row) => !SHOWN_TIERS.includes(row.tier))
-    .reduce((sum, row) => sum + row.count, 0);
-  const shown = card.tiers.filter((row) => SHOWN_TIERS.includes(row.tier));
+  const low = card.tiers.filter((row) => !SHOWN_TIERS.includes(row.tier));
+  const rest = low.reduce((sum, row) => sum + row.count, 0);
+  // The website opens D and F below the others; the app has the page.
+  const shown = card.tiers.filter(
+    (row) => SHOWN_TIERS.includes(row.tier) || (lowTiers && !onOpenTiers),
+  );
   // One or two tiers get larger covers, so the block isn't mostly empty.
   const max = shown.length <= 2 ? 132 : 92;
   // The letter and its gap are 54 px. Fewer games than fit: fewer, larger
@@ -465,32 +611,55 @@ function TiersBlock({ card, size }: { card: PlayerCardData; size: BlockSize }) {
       {heading}
       <div className="grid gap-2.5">
         {shown.map((row) => (
-          <div key={row.tier} className="flex gap-2.5">
-            <span
-              style={tierTone(row.tier)}
-              className="grid w-11 shrink-0 place-items-center rounded-[9px] bg-[rgb(var(--t)/0.16)] text-2xl font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]"
-            >
+          <div key={row.tier} className="flex gap-2.5" style={tierTone(row.tier)}>
+            <span className="grid w-11 shrink-0 place-items-center rounded-[9px] bg-[rgb(var(--t)/0.16)] text-2xl font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]">
               {row.tier}
             </span>
             <div
               className="grid min-w-0 flex-1 gap-2"
               style={coverColumns(count, max)}
             >
-              {row.games.slice(0, count).map((game) => (
-                <Cover
-                  key={game.key}
-                  game={game}
-                  className="aspect-[3/4] w-full rounded-[7px] shadow-raised"
-                />
-              ))}
+              <RowCovers
+                tier={row.tier}
+                games={row.games}
+                places={count}
+                open={open.includes(row.tier)}
+                onOpenTiers={onOpenTiers}
+                onToggle={(next) =>
+                  setOpen((current) =>
+                    next
+                      ? [...current, row.tier]
+                      : current.filter((tier) => tier !== row.tier),
+                  )
+                }
+              />
             </div>
           </div>
         ))}
       </div>
       {rest > 0 ? (
-        <p className="mt-2 text-[12.5px] text-text-faint">
-          {t("D and F: {{count, number}} games", { count: rest })}
-        </p>
+        <button
+          type="button"
+          onClick={() =>
+            onOpenTiers
+              ? onOpenTiers(low[0].tier)
+              : setLowTiers((current) => !current)
+          }
+          className="-ml-2 mt-2 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12.5px] text-text-faint transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          {onOpenTiers
+            ? t("D and F: {{count, number}} games", { count: rest })
+            : lowTiers
+              ? t("Hide D and F")
+              : t("Show D and F: {{count, number}} games", { count: rest })}
+          {onOpenTiers ? (
+            <ChevronRight size={14} aria-hidden="true" />
+          ) : lowTiers ? (
+            <ChevronUp size={14} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} aria-hidden="true" />
+          )}
+        </button>
       ) : null}
     </>
   );
@@ -880,9 +1049,12 @@ function Tools({
 export function Showcase({
   editing,
   onDone,
+  onOpenTiers,
 }: {
   editing: boolean;
   onDone: () => void;
+  /** The app's Tier list page; the website has none. */
+  onOpenTiers?: OpenTiers;
 }) {
   const card = usePlayerCard((state) => state.card);
   const profile = useAppStore((state) => state.playerProfile);
@@ -1017,7 +1189,11 @@ export function Showcase({
                         alone={row.length === 1}
                       />
                     ) : block === "tiers" ? (
-                      <TiersBlock card={card} size={size} />
+                      <TiersBlock
+                        card={card}
+                        size={size}
+                        onOpenTiers={onOpenTiers}
+                      />
                     ) : block === "places" ? (
                       <PlacesBlock card={card} wide={size.wide} />
                     ) : block === "top" ? (

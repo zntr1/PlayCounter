@@ -490,5 +490,15 @@
   "By signing in, you accept the Terms of use.": "Al iniciar sesión, aceptas los Términos de uso.",
   "You must be at least 16.": "Debes tener al menos 16 años.",
   "If you are under 18, you need the consent of a parent or guardian.": "Si tienes menos de 18 años, necesitas el consentimiento de tu padre, madre o tutor legal.",
-  "The terms of use are available in German and English.": "Los Términos de uso están disponibles en alemán e inglés."
+  "The terms of use are available in German and English.": "Los Términos de uso están disponibles en alemán e inglés.",
+  "See all {{count, number}} in your tier list_one": "Ver el {{count, number}} juego en tu lista de tiers",
+  "See all {{count, number}} in your tier list_many": "Ver los {{count, number}} en tu lista de tiers",
+  "See all {{count, number}} in your tier list_other": "Ver los {{count, number}} en tu lista de tiers",
+  "Show D and F: {{count, number}} games_one": "Mostrar D y F: {{count, number}} juego",
+  "Show D and F: {{count, number}} games_many": "Mostrar D y F: {{count, number}} de juegos",
+  "Show D and F: {{count, number}} games_other": "Mostrar D y F: {{count, number}} juegos",
+  "Show all": "Mostrar todo",
+  "Show less": "Mostrar menos",
+  "Open": "Abrir",
+  "Hide D and F": "Ocultar D y F"
 }

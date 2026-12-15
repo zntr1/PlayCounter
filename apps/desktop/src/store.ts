@@ -486,6 +486,15 @@ export type AppState = {
     games: readonly GameIdentityRef[],
     tier: GameTier | null,
   ) => number;
+  /** The Tier list page's drop: `game` into `tier`, right before `before`
+   *  (null: at the end). `row` is that tier's games in the order the page
+   *  has them, hidden ones included. */
+  placeInTier: (
+    game: GameIdentityRef,
+    tier: GameTier,
+    row: readonly GameIdentityRef[],
+    before: GameIdentityRef | null,
+  ) => void;
   addGamesToShelf: (
     games: readonly GameIdentityRef[],
     shelfId: string,
