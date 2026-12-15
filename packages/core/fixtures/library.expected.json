@@ -18,7 +18,8 @@
       "note": "",
       "shelfIds": [],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": false
     },
     {
       "key": "community:1003",
@@ -37,7 +38,8 @@
       "note": "",
       "shelfIds": [],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": false
     },
     {
       "key": "custom:-1280780723",
@@ -56,7 +58,8 @@
       "note": "",
       "shelfIds": [],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": false
     },
     {
       "key": "igdb#113112",
@@ -79,7 +82,8 @@
       "note": "",
       "shelfIds": [],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": false
     },
     {
       "key": "igdb#119133",
@@ -101,7 +105,8 @@
         "shelf-souls"
       ],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": false
     },
     {
       "key": "igdb#1020",
@@ -120,7 +125,8 @@
       "note": "",
       "shelfIds": [],
       "filledShelfIds": [],
-      "hidden": false
+      "hidden": false,
+      "removable": true
     }
   ],
   "shelves": [
@@ -128,7 +134,8 @@
       "id": "shelf-souls",
       "name": "Soulslikes",
       "fills": false,
-      "needsPc": false
+      "needsPc": false,
+      "forHiding": false
     }
   ],
   "sessions": [
