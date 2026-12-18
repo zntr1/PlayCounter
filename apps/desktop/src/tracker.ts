@@ -7271,7 +7271,6 @@ export function evaluateAndStoreMilestones(
   for (const notification of delivered) {
     state.addToast({
       tone: "success",
-      milestone: true,
       emoji: notificationEmoji(notification.kind),
       title: notification.title,
       detail: notification.body,
