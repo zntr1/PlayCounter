@@ -273,5 +273,13 @@
   "{{count}} screenshots this session_many": "{{count}} zrzutów ekranu w tej sesji",
   "{{count}} screenshots this session_other": "{{count}} zrzutu ekranu w tej sesji",
   "Over the day": "W ciągu dnia",
-  "Played on your iPhone": "Grane na twoim iPhonie"
+  "Played on your iPhone": "Grane na twoim iPhonie",
+  "Unlinked from game": "Odłączono od gry",
+  "Unlink from game": "Odłącz od gry",
+  "Playback speed": "Prędkość odtwarzania",
+  "PlayCounter can't preview this video format directly": "PlayCounter nie może bezpośrednio odtworzyć tego formatu wideo",
+  "This clip uses a codec your browser view cannot decode. Your file is safe — open it in your default player.": "Ten klip używa kodeka, którego wbudowany podgląd nie obsługuje. Twój plik jest bezpieczny — otwórz go w domyślnym odtwarzaczu.",
+  "Open in default player": "Otwórz w domyślnym odtwarzaczu",
+  "Hide from this game": "Ukryj w tej grze",
+  "Hidden from this game": "Ukryto w tej grze"
 }

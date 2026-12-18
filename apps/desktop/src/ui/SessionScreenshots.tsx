@@ -1,8 +1,16 @@
 import clsx from "clsx";
 import { ArtImage } from "./ArtImage";
 import { cn } from "./cn";
-import { Camera, MessageSquare } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Camera, MessageSquare, Play, Video } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  formatMediaDuration,
+  isLinkedMedia,
+  isVideoMedia,
+  makeMediaPreview,
+  normalizeMediaPathKey,
+  useSessionLinkedMedia,
+} from "../media";
 import {
   gamePictures,
   makeScreenshotPreview,
@@ -14,6 +22,7 @@ import {
 import { resolvedCanonicalGameKey, type ActiveSession } from "../store";
 import { isSampleShot, useSampleScreenshots } from "../screenshotSample";
 import { getT } from "../i18n";
+import { MediaContextMenu, useMediaContextMenu } from "./MediaContextMenu";
 import { useLibraryPractice } from "./PersonalLibraryContext";
 import { HISTORY_SAMPLE } from "./tour/tourHistorySample";
 
@@ -22,7 +31,54 @@ const t = getT("history");
 /** How many small pictures a session shows before "+N". */
 const SHOWN = 4;
 
-/** A session's screenshots as small pictures; nothing when it has none. */
+/** PlayCounter screenshots + user-linked clips/screenshots for one session,
+ *  deduplicated and sorted oldest first. */
+function useSessionMedia(sessionId: number): Screenshot[] {
+  const screenshots = useSessionScreenshots(sessionId);
+  const linked = useSessionLinkedMedia(sessionId);
+  return useMemo(() => {
+    if (!linked.length) return screenshots;
+    if (!screenshots.length) return linked;
+    const seen = new Set<string>();
+    const merged: Screenshot[] = [];
+    for (const shot of screenshots) {
+      const key = normalizeMediaPathKey(shot.path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(shot);
+    }
+    for (const item of linked) {
+      const key = normalizeMediaPathKey(item.path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+    return merged.sort((left, right) => left.takenAtMs - right.takenAtMs);
+  }, [screenshots, linked]);
+}
+
+function ClipBadgeMini({ durationSeconds }: { durationSeconds?: number | null }) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 grid place-items-center"
+      >
+        <span className="grid h-5 w-5 place-items-center rounded-full border border-white/40 bg-black/70 text-white">
+          <Play size={10} className="translate-x-[0.5px] fill-current" />
+        </span>
+      </span>
+      {typeof durationSeconds === "number" && durationSeconds > 0 ? (
+        <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1 py-px font-mono text-[9.5px] font-bold leading-tight text-white">
+          {formatMediaDuration(durationSeconds)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** A session's screenshots and linked clips as small tiles; nothing when it
+ *  has none. */
 export function SessionScreenshots({
   sessionId,
   gameName,
@@ -32,7 +88,7 @@ export function SessionScreenshots({
   gameName?: string;
   className?: string;
 }) {
-  const real = useSessionScreenshots(sessionId);
+  const real = useSessionMedia(sessionId);
   // The guide's sample history has pictures of its own.
   const practice = useLibraryPractice();
   const sample = useSampleScreenshots((state) => state.shots);
@@ -54,7 +110,7 @@ export function SessionScreenshotsTableRow({
   gameName?: string;
   colSpan: number;
 }) {
-  const shots = useSessionScreenshots(sessionId);
+  const shots = useSessionMedia(sessionId);
   if (!shots.length) return null;
   return (
     <tr className="!border-t-0">
@@ -74,42 +130,56 @@ function ScreenshotStrip({
   gameName?: string;
   className?: string;
 }) {
+  const mediaMenu = useMediaContextMenu();
   const shown = shots.slice(0, SHOWN);
   const more = shots.length - shown.length;
   const tile =
     "relative block h-12 w-[86px] shrink-0 overflow-hidden rounded-md border border-border bg-surface-hover transition hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
   return (
-    <ul
-      data-tour={
-        isSampleShot(shots[0].path) ? "demo-history-screenshots" : undefined
-      }
-      aria-label={t("Screenshots")}
-      className={cn("flex flex-wrap items-center gap-1.5", className)}
-    >
-      {shown.map((shot, index) => (
-        <li key={shot.path}>
-          <button
-            type="button"
-            className={tile}
-            aria-label={t("Open screenshot {{index}} of {{total}}", {
-              index: index + 1,
-              total: shots.length,
-            })}
-            title={shot.caption ?? undefined}
-            onClick={() => openScreenshotViewer(shots, index, gameName)}
-          >
-            <ScreenshotThumb shot={shot} />
-            {shot.caption ? (
-              <span
-                data-caption-mark
-                className="absolute bottom-1 left-1 grid h-[18px] w-[18px] place-items-center rounded-[5px] bg-black/70 text-accent"
-              >
-                <MessageSquare size={11} aria-hidden />
-              </span>
-            ) : null}
-          </button>
-        </li>
-      ))}
+    <>
+      <ul
+        data-tour={
+          isSampleShot(shots[0].path) ? "demo-history-screenshots" : undefined
+        }
+        aria-label={t("Screenshots")}
+        className={cn("flex flex-wrap items-center gap-1.5", className)}
+      >
+      {shown.map((shot, index) => {
+        const video = isVideoMedia(shot);
+        return (
+          <li key={shot.path}>
+            <button
+              type="button"
+              className={tile}
+              aria-label={t("Open screenshot {{index}} of {{total}}", {
+                index: index + 1,
+                total: shots.length,
+              })}
+              title={shot.caption ?? (video ? shot.name : undefined)}
+              onClick={() => openScreenshotViewer(shots, index, gameName)}
+              onContextMenu={(event) =>
+                mediaMenu.openFor(event, {
+                  shot,
+                  onView: () => openScreenshotViewer(shots, index, gameName),
+                })
+              }
+            >
+              <ScreenshotThumb shot={shot} />
+              {video ? (
+                <ClipBadgeMini durationSeconds={shot.durationSeconds} />
+              ) : null}
+              {shot.caption ? (
+                <span
+                  data-caption-mark
+                  className="absolute bottom-1 left-1 grid h-[18px] w-[18px] place-items-center rounded-[5px] bg-black/70 text-accent"
+                >
+                  <MessageSquare size={11} aria-hidden />
+                </span>
+              ) : null}
+            </button>
+          </li>
+        );
+      })}
       {more > 0 ? (
         <li>
           <button
@@ -126,6 +196,8 @@ function ScreenshotStrip({
         </li>
       ) : null}
     </ul>
+    <MediaContextMenu state={mediaMenu.state} onClose={mediaMenu.close} />
+    </>
   );
 }
 
@@ -134,8 +206,7 @@ function ScreenshotStrip({
 const NOW_SHOWN = 6;
 
 /** Now Playing (docs/session-screenshots-plan.md): the running session's
- *  pictures, newest first. A click opens all of the game's pictures at that
- *  one, each under its session. Nothing before the first picture. */
+ *  screenshots and linked clips, newest first. A click opens the viewer. */
 export function NowPlayingScreenshots({
   session,
   className,
@@ -143,12 +214,17 @@ export function NowPlayingScreenshots({
   session: ActiveSession;
   className?: string;
 }) {
-  const own = useSessionScreenshots(session.id);
+  const own = useSessionMedia(session.id);
+  const mediaMenu = useMediaContextMenu();
   if (!own.length) return null;
   const newest = [...own].reverse();
   const shown = newest.slice(0, NOW_SHOWN);
   const more = newest.length - shown.length;
   const open = (shot: Screenshot) => {
+    if (isLinkedMedia(shot)) {
+      openScreenshotViewer(own, own.indexOf(shot), session.gameName);
+      return;
+    }
     const { shots, groups } = gamePictures(
       resolvedCanonicalGameKey(session),
       session.gameName,
@@ -167,30 +243,42 @@ export function NowPlayingScreenshots({
         {t("{{count}} screenshots this session", { count: own.length })}
       </div>
       <ul aria-label={t("Screenshots")} className="flex flex-wrap gap-1.5">
-        {shown.map((shot, index) => (
-          <li key={shot.path}>
-            <button
-              type="button"
-              className={tile}
-              aria-label={t("Open screenshot {{index}} of {{total}}", {
-                index: index + 1,
-                total: newest.length,
-              })}
-              title={shot.caption ?? undefined}
-              onClick={() => open(shot)}
-            >
-              <ScreenshotThumb shot={shot} />
-              {shot.caption ? (
-                <span
-                  data-caption-mark
-                  className="absolute bottom-1 left-1 grid h-[18px] w-[18px] place-items-center rounded-[5px] bg-black/70 text-accent"
-                >
-                  <MessageSquare size={11} aria-hidden />
-                </span>
-              ) : null}
-            </button>
-          </li>
-        ))}
+        {shown.map((shot, index) => {
+          const video = isVideoMedia(shot);
+          return (
+            <li key={shot.path}>
+              <button
+                type="button"
+                className={tile}
+                aria-label={t("Open screenshot {{index}} of {{total}}", {
+                  index: index + 1,
+                  total: newest.length,
+                })}
+                title={shot.caption ?? (video ? shot.name : undefined)}
+                onClick={() => open(shot)}
+                onContextMenu={(event) =>
+                  mediaMenu.openFor(event, {
+                    shot,
+                    onView: () => open(shot),
+                  })
+                }
+              >
+                <ScreenshotThumb shot={shot} />
+                {video ? (
+                  <ClipBadgeMini durationSeconds={shot.durationSeconds} />
+                ) : null}
+                {shot.caption ? (
+                  <span
+                    data-caption-mark
+                    className="absolute bottom-1 left-1 grid h-[18px] w-[18px] place-items-center rounded-[5px] bg-black/70 text-accent"
+                  >
+                    <MessageSquare size={11} aria-hidden />
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
         {more > 0 ? (
           <li>
             <button
@@ -207,13 +295,12 @@ export function NowPlayingScreenshots({
           </li>
         ) : null}
       </ul>
+      <MediaContextMenu state={mediaMenu.state} onClose={mediaMenu.close} />
     </div>
   );
 }
 
-/** The picture's preview, made on the spot when it has none yet. A marked up
- *  picture comes with a new preview, which starts afresh. A new caption
- *  renames the preview but leaves the picture: the one shown stays. */
+/** The media item's preview, made on the spot when it has none yet. */
 export function ScreenshotThumb({ shot }: { shot: Screenshot }) {
   return (
     <PreviewThumb
@@ -226,10 +313,14 @@ export function ScreenshotThumb({ shot }: { shot: Screenshot }) {
 function PreviewThumb({ shot }: { shot: Screenshot }) {
   const [preview, setPreview] = useState(shot.previewPath);
   const [failed, setFailed] = useState(false);
+  const linked = isLinkedMedia(shot);
+  const video = isVideoMedia(shot);
+
   useEffect(() => {
     if (preview) return;
     let current = true;
-    void makeScreenshotPreview(shot.path).then((made) => {
+    const make = linked ? makeMediaPreview : makeScreenshotPreview;
+    void make(shot.path).then((made) => {
       if (!current) return;
       if (made) setPreview(made);
       else setFailed(true);
@@ -237,14 +328,14 @@ function PreviewThumb({ shot }: { shot: Screenshot }) {
     return () => {
       current = false;
     };
-  }, [preview, shot.path]);
-  // Shimmers like a loading picture while its preview is being made.
+  }, [preview, shot.path, linked]);
+
   if (!preview && !failed)
     return <span aria-hidden className="img-shimmer block h-full w-full" />;
   if (!preview || failed)
     return (
       <span className="grid h-full w-full place-items-center text-text-muted">
-        <Camera size={15} />
+        {video ? <Video size={16} /> : <Camera size={15} />}
       </span>
     );
   return (
@@ -256,7 +347,6 @@ function PreviewThumb({ shot }: { shot: Screenshot }) {
       decoding="async"
       draggable={false}
       onError={() =>
-        // The preview was renamed (a new caption): take it by its new name.
         shot.previewPath && shot.previewPath !== preview
           ? setPreview(shot.previewPath)
           : setFailed(true)

@@ -40,6 +40,7 @@ mod process;
 mod quick_note;
 mod reset;
 mod visit;
+pub mod media;
 pub mod screenshot;
 mod session;
 mod shell_open;
@@ -1176,6 +1177,22 @@ pub fn run() {
             screenshot::commands::screenshot_delete,
             screenshot::commands::screenshot_folder,
             screenshot::commands::screenshot_open_folder,
+            media::commands::media_list_all,
+            media::commands::media_link_files,
+            media::commands::media_link_folder,
+            media::commands::media_unlink_file,
+            media::commands::media_unlink_folder,
+            media::commands::media_hide_file,
+            media::commands::media_unhide_game_files,
+            media::commands::media_delete,
+            media::commands::media_relocate_file,
+            media::commands::media_remap_game_key,
+            media::commands::media_set_caption,
+            media::commands::media_preview,
+            media::commands::media_open,
+            media::commands::media_reveal,
+            media::commands::media_open_folder,
+            media::commands::media_classify_paths,
             live_timer::live_timer_show,
             live_timer::live_timer_hide,
             live_timer::live_timer_ready,
@@ -1186,6 +1203,7 @@ pub fn run() {
         .setup(|app| {
             setup_tray(app.handle())?;
             library::battlenet_account::clean_up_profile(app.handle());
+            media::commands::authorize_saved_media(app.handle());
             // The loader (including its startup-error/retry state) and the app
             // call main_window_ready after painting. A timer must not bypass
             // that handshake: a slow WebView would expose an empty, immovable

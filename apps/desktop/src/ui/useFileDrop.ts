@@ -13,7 +13,9 @@ function pageCovered() {
 export function useFileDrop(
   enabled: boolean,
   onDrop: (paths: string[]) => void,
+  options?: { allowInDialog?: boolean },
 ) {
+  const allowInDialog = options?.allowInDialog === true;
   const [dragged, setDragged] = useState<string[] | null>(null);
   const latestOnDrop = useRef(onDrop);
   useEffect(() => {
@@ -24,15 +26,16 @@ export function useFileDrop(
     if (!enabled || !("__TAURI_INTERNALS__" in window)) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
+    const blocked = () => !allowInDialog && pageCovered();
     getCurrentWebview()
       .onDragDropEvent(({ payload }) => {
         if (disposed || payload.type === "over") return;
-        if (payload.type === "enter" && !pageCovered()) {
+        if (payload.type === "enter" && !blocked()) {
           setDragged(payload.paths);
           return;
         }
         setDragged(null);
-        if (payload.type === "drop" && !pageCovered())
+        if (payload.type === "drop" && !blocked())
           latestOnDrop.current(payload.paths);
       })
       .then((stop) => {
@@ -45,7 +48,7 @@ export function useFileDrop(
       unlisten?.();
       setDragged(null);
     };
-  }, [enabled]);
+  }, [enabled, allowInDialog]);
 
   return dragged;
 }

@@ -2,11 +2,15 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  EyeOff,
   FolderOpen,
   ImageOff,
   Pencil,
   PenLine,
+  Play,
   Trash2,
+  Unlink,
+  Video,
   X,
 } from "lucide-react";
 import {
@@ -19,6 +23,17 @@ import {
 import clsx from "clsx";
 import { createPortal } from "react-dom";
 import {
+  deleteLinkedMediaFile,
+  formatMediaDuration,
+  hideMediaFile,
+  isLinkedMedia,
+  isVideoMedia,
+  openLinkedMedia,
+  revealLinkedMedia,
+  setLinkedMediaCaption,
+  unlinkMediaFile,
+} from "../media";
+import {
   canMarkUp,
   closeScreenshotViewer,
   deleteScreenshot,
@@ -26,6 +41,7 @@ import {
   openScreenshot,
   pictureSource,
   revealScreenshot,
+  screenshotSource,
   setScreenshotCaption,
   useScreenshotViewer,
   type PictureGroup,
@@ -38,7 +54,7 @@ import { ScreenshotMarkup } from "./ScreenshotMarkup";
 import { ScreenshotThumb } from "./SessionScreenshots";
 import { isSampleShot } from "../screenshotSample";
 import { useAppStore } from "../store";
-import { IconButton, useDialogFocus, useEscapeKey } from "./primitives";
+import { Button, IconButton, useDialogFocus, useEscapeKey } from "./primitives";
 import { ModalWindowDragRegion } from "./shell/ModalWindowDragRegion";
 import { appLocale, getT } from "../i18n";
 
@@ -46,10 +62,10 @@ const t = getT("history");
 
 /** One line, like a photo caption (screenshot/caption.rs). */
 const CAPTION_LIMIT = 150;
+const PLAYBACK_SPEEDS = [0.5, 1, 1.5, 2] as const;
 
-/** Screenshots, one at a time, over the whole window: a session's own, or a
- *  game's own and IGDB's (Game Details). IGDB's have no file, so no caption
- *  or file buttons. A row of all of them runs below. */
+/** Unified media viewer: steps through PlayCounter screenshots, user-linked
+ *  screenshots & video clips, and IGDB screenshots in one lightbox. */
 export function ScreenshotViewer() {
   const shots = useScreenshotViewer((state) => state.shots);
   if (!shots.length) return null;
@@ -61,6 +77,8 @@ function OpenViewer() {
   const shot = shots[Math.min(index, shots.length - 1)];
   const panelRef = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  const [speed, setSpeed] = useState<number>(1);
   const [deleting, setDeleting] = useState(false);
   /** Mark up mode (ScreenshotMarkup), which handles Esc itself. */
   const [marking, setMarking] = useState(false);
@@ -75,39 +93,81 @@ function OpenViewer() {
     [],
   );
   const web = isWebPicture(shot);
+  const linked = isLinkedMedia(shot);
+  const video = isVideoMedia(shot);
   const shotKey = pictureKey(shot);
-  useEffect(() => setMissing(false), [shotKey]);
-  // A marked up picture keeps its path: its time makes it a new address.
-  // A new caption doesn't: the picture stays as it is.
+
+  useEffect(() => {
+    setMissing(false);
+    setVideoError(false);
+    setSpeed(1);
+    setMarking(false);
+  }, [shotKey]);
+
   const source = web ? igdbScreenshotLarge(shot.url) : pictureSource(shot);
 
-  // The title and buttons line up with the picture's edges, so they take
-  // its width as shown.
+  // Align header with the shown image or video element.
   const imageRef = useRef<HTMLImageElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [pictureWidth, setPictureWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
-    const image = imageRef.current;
-    if (!image || typeof ResizeObserver === "undefined") {
+    const target = video ? videoRef.current : imageRef.current;
+    if (!target || typeof ResizeObserver === "undefined") {
       setPictureWidth(null);
       return;
     }
     const measure = () =>
-      setPictureWidth(image.getBoundingClientRect().width || null);
+      setPictureWidth(target.getBoundingClientRect().width || null);
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(image);
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [source, missing]);
+  }, [source, missing, video, videoError]);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.playbackRate = speed;
+    }
+  }, [speed, shotKey]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || marking) return;
-      // Arrows in the caption field move the text cursor.
+      // Arrows and Space inside caption input edit text.
       if (
         event.target instanceof Element &&
         event.target.closest("input, textarea")
       )
         return;
+
+      if (video && !videoError && videoRef.current) {
+        const media = videoRef.current;
+        if (event.key === " ") {
+          event.preventDefault();
+          if (media.paused) void media.play().catch(() => {});
+          else media.pause();
+          return;
+        }
+        if (event.key === "j" || event.key === "J" || (event.shiftKey && event.key === "ArrowLeft")) {
+          event.preventDefault();
+          media.currentTime = Math.max(0, media.currentTime - 5);
+          return;
+        }
+        if (event.key === "l" || event.key === "L" || (event.shiftKey && event.key === "ArrowRight")) {
+          event.preventDefault();
+          media.currentTime = Math.min(
+            Number.isFinite(media.duration) ? media.duration : media.currentTime + 5,
+            media.currentTime + 5,
+          );
+          return;
+        }
+        if (event.key === "m" || event.key === "M") {
+          event.preventDefault();
+          media.muted = !media.muted;
+          return;
+        }
+      }
+
       if (event.key === "ArrowLeft") go(-1);
       else if (event.key === "ArrowRight") go(1);
       else return;
@@ -115,7 +175,7 @@ function OpenViewer() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [go, marking]);
+  }, [go, marking, video, videoError]);
 
   const failed = () =>
     useAppStore.getState().addToast({
@@ -124,30 +184,72 @@ function OpenViewer() {
       detail: t("The picture may have been moved or deleted."),
     });
 
+  function dropFromViewer(path: string) {
+    const rest = shots.filter(
+      (entry) => isWebPicture(entry) || entry.path !== path,
+    );
+    if (!rest.length) closeScreenshotViewer();
+    else
+      useScreenshotViewer.setState({
+        shots: rest,
+        index: Math.min(index, rest.length - 1),
+      });
+  }
+
+  async function detach() {
+    if (isWebPicture(shot) || !isLinkedMedia(shot)) return;
+    setDeleting(true);
+    try {
+      if (shot.mediaSource === "linked-folder") {
+        await hideMediaFile(shot.gameKey, shot.path);
+        dropFromViewer(shot.path);
+        useAppStore.getState().addToast({
+          tone: "success",
+          title: t("Hidden from this game"),
+        });
+      } else {
+        await unlinkMediaFile(shot.gameKey, shot.path);
+        dropFromViewer(shot.path);
+        useAppStore.getState().addToast({
+          tone: "success",
+          title: t("Unlinked from game"),
+        });
+      }
+    } catch (error) {
+      console.error("media detach failed", error);
+      failed();
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function remove() {
     if (isWebPicture(shot)) return;
     setDeleting(true);
     try {
-      await deleteScreenshot(shot.path);
-      const rest = shots.filter(
-        (entry) => isWebPicture(entry) || entry.path !== shot.path,
-      );
-      if (!rest.length) closeScreenshotViewer();
-      else
-        useScreenshotViewer.setState({
-          shots: rest,
-          index: Math.min(index, rest.length - 1),
-        });
+      if (isLinkedMedia(shot)) {
+        await deleteLinkedMediaFile(shot.gameKey, shot.path);
+      } else {
+        await deleteScreenshot(shot.path);
+      }
+      dropFromViewer(shot.path);
       useAppStore.getState().addToast({
         tone: "success",
         title: t("Moved to the Recycle Bin"),
       });
     } catch (error) {
-      console.error("screenshot delete failed", error);
+      console.error("media remove failed", error);
       failed();
     } finally {
       setDeleting(false);
     }
+  }
+
+  function cycleSpeed() {
+    const idx = PLAYBACK_SPEEDS.indexOf(
+      speed as (typeof PLAYBACK_SPEEDS)[number],
+    );
+    setSpeed(PLAYBACK_SPEEDS[(idx + 1) % PLAYBACK_SPEEDS.length]);
   }
 
   const takenAt = web
@@ -171,11 +273,9 @@ function OpenViewer() {
         if (!marking && event.target === event.currentTarget)
           closeScreenshotViewer();
       }}
+      onContextMenu={(event) => event.stopPropagation()}
     >
       <ModalWindowDragRegion />
-      {/* The panel fills the screen, so the empty space around the picture
-          is the panel itself: a click there closes the viewer, like one on
-          the backdrop. Not while marking up: a stroke may end there. */}
       <div
         ref={panelRef}
         onMouseDown={(event) => {
@@ -185,12 +285,10 @@ function OpenViewer() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="screenshot-viewer-title"
-        // A controller pages it with Left / Right (controllerBridge).
         data-controller-pager
         tabIndex={-1}
         className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-16 pb-6 pt-14 outline-none"
       >
-        {/* Lined up with the picture's edges; full width until it shows. */}
         <div
           style={
             pictureWidth ? { width: Math.max(pictureWidth, 360) } : undefined
@@ -207,7 +305,7 @@ function OpenViewer() {
             >
               {name || t("Screenshot")}
             </h2>
-            <p className="flex items-center gap-2 text-sm text-white/60">
+            <p className="flex flex-wrap items-center gap-2 text-sm text-white/60">
               {current && !marking ? (
                 <span
                   data-current-session
@@ -235,11 +333,19 @@ function OpenViewer() {
                     : takenAt}
             </p>
           </div>
-          {/* Above the window's drag region, which reaches as far down as
-              the app's title bar; the title stays draggable. While marking
-              up, Cancel and Save under the picture take their place. */}
           {marking ? null : (
-            <div className="relative z-10 flex items-center gap-3">
+            <div className="relative z-10 flex items-center gap-2.5">
+              {video && !videoError ? (
+                <button
+                  type="button"
+                  title={t("Playback speed")}
+                  aria-label={t("Playback speed")}
+                  onClick={cycleSpeed}
+                  className="h-9 rounded-lg border border-white/15 bg-white/10 px-2.5 font-mono text-xs font-bold text-white transition hover:bg-white/20"
+                >
+                  {`${speed}×`}
+                </button>
+              ) : null}
               {canMarkUp(shot) && !missing ? (
                 <IconButton
                   icon={PenLine}
@@ -253,6 +359,7 @@ function OpenViewer() {
                   shot={shot}
                   deleting={deleting}
                   onFailed={failed}
+                  onDetach={() => void detach()}
                   onRemove={() => void remove()}
                 />
               )}
@@ -266,7 +373,84 @@ function OpenViewer() {
             </div>
           )}
         </div>
-        {missing ? (
+
+        {video ? (
+          videoError ? (
+            <div className="relative flex aspect-video w-full max-w-3xl flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-white/15 bg-black/80 p-6 text-center text-white shadow-raised">
+              {!web && shot.previewPath ? (
+                <img
+                  src={screenshotSource(shot.previewPath)}
+                  alt=""
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 blur-sm"
+                />
+              ) : null}
+              <span className="relative z-10 grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent">
+                <Video size={26} aria-hidden />
+              </span>
+              <h3 className="relative z-10 text-base font-semibold">
+                {t("PlayCounter can't preview this video format directly")}
+              </h3>
+              <p className="relative z-10 max-w-md text-sm text-white/70">
+                {t(
+                  "This clip uses a codec your browser view cannot decode. Your file is safe — open it in your default player.",
+                )}
+              </p>
+              {!web ? (
+                <p className="relative z-10 max-w-md truncate font-mono text-xs text-white/55">
+                  {shot.name}
+                </p>
+              ) : null}
+              {!web ? (
+                <div className="relative z-10 mt-1 flex flex-wrap justify-center gap-2">
+                  <Button
+                    variant="primary"
+                    icon={ExternalLink}
+                    onClick={() =>
+                      void openLinkedMedia(shot.path).catch((error) => {
+                        console.error("media open failed", error);
+                        failed();
+                      })
+                    }
+                  >
+                    {t("Open in default player")}
+                  </Button>
+                  <Button
+                    icon={FolderOpen}
+                    onClick={() =>
+                      void revealLinkedMedia(shot.path).catch((error) => {
+                        console.error("media reveal failed", error);
+                        failed();
+                      })
+                    }
+                  >
+                    {t("Show in folder")}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <video
+              key={source}
+              ref={videoRef}
+              src={source}
+              poster={
+                !web && shot.previewPath
+                  ? screenshotSource(shot.previewPath)
+                  : undefined
+              }
+              controls
+              playsInline
+              preload="metadata"
+              onError={() => setVideoError(true)}
+              className={clsx(
+                "min-h-0 max-w-full rounded-lg bg-black shadow-raised outline-none",
+                shots.length > 1
+                  ? "max-h-[calc(100%-13rem)]"
+                  : "max-h-[calc(100%-8.5rem)]",
+              )}
+            />
+          )
+        ) : missing ? (
           <div className="flex flex-col items-center gap-3 text-center text-white/70">
             <ImageOff size={32} />
             <p className="max-w-sm text-sm">
@@ -274,52 +458,50 @@ function OpenViewer() {
             </p>
           </div>
         ) : (
-          <>
-            {/* Leaves room for the title above, the caption and the row of
-                all pictures below. While it loads it has no size of its own,
-                so it holds a 16:9 box as tall as it may get, and shimmers. */}
-            <ArtImage
-              key={source}
-              ref={imageRef}
-              src={source}
-              alt={
-                web
-                  ? t("Screenshot from IGDB")
-                  : t("Screenshot from {{takenAt}}", { takenAt })
-              }
-              decoding="async"
-              draggable={false}
-              onError={() => setMissing(true)}
-              className={clsx(
-                "min-h-0 max-w-full rounded-lg object-contain shadow-raised data-[img-loading]:aspect-video data-[img-loading]:h-full",
-                marking
-                  ? "max-h-[calc(100%-18rem)]"
-                  : shots.length > 1
-                    ? "max-h-[calc(100%-13rem)]"
-                    : "max-h-[calc(100%-8.5rem)]",
-              )}
-            />
-            {marking && !isWebPicture(shot) ? (
-              <ScreenshotMarkup
-                key={shotKey}
-                shot={shot}
-                image={imageRef}
-                width={pictureWidth}
-                onDone={() => setMarking(false)}
-                // A caption can come with the marks, under the tools.
-                caption={
-                  <div className="flex h-16 max-w-full shrink-0 items-start justify-center">
-                    <CaptionLine key={shotKey} shot={shot} />
-                  </div>
-                }
-              />
-            ) : (
-              <div className="mt-3 flex h-16 max-w-full shrink-0 items-start justify-center">
-                {web ? null : <CaptionLine key={shotKey} shot={shot} />}
-              </div>
+          <ArtImage
+            key={source}
+            ref={imageRef}
+            src={source}
+            alt={
+              web
+                ? t("Screenshot from IGDB")
+                : t("Screenshot from {{takenAt}}", { takenAt })
+            }
+            decoding="async"
+            draggable={false}
+            onError={() => setMissing(true)}
+            className={clsx(
+              "min-h-0 max-w-full rounded-lg object-contain shadow-raised data-[img-loading]:aspect-video data-[img-loading]:h-full",
+              marking
+                ? "max-h-[calc(100%-18rem)]"
+                : shots.length > 1
+                  ? "max-h-[calc(100%-13rem)]"
+                  : "max-h-[calc(100%-8.5rem)]",
             )}
-          </>
+          />
         )}
+
+        {marking && !web && !video ? (
+          <ScreenshotMarkup
+            key={shotKey}
+            shot={shot}
+            image={imageRef}
+            width={pictureWidth}
+            onDone={() => setMarking(false)}
+            caption={
+              <div className="flex h-16 max-w-full shrink-0 items-start justify-center">
+                <CaptionLine key={shotKey} shot={shot} />
+              </div>
+            }
+          />
+        ) : (
+          <div className="mt-3 flex h-16 max-w-full shrink-0 items-start justify-center">
+            {web || (missing && !linked) ? null : (
+              <CaptionLine key={shotKey} shot={shot} />
+            )}
+          </div>
+        )}
+
         {shots.length > 1 && !marking ? (
           <PictureRow shots={shots} index={index} groups={groups} />
         ) : null}
@@ -353,28 +535,36 @@ function pictureKey(picture: ViewerPicture) {
   return isWebPicture(picture) ? picture.url : picture.path;
 }
 
-/** Open, Show in folder and Recycle Bin: only a picture of the player's own
- *  has a file. */
+/** Open, Show in folder, Unlink/Hide, and Recycle Bin for local media. */
 function OwnPictureButtons({
   shot,
   deleting,
   onFailed: failed,
+  onDetach,
   onRemove,
 }: {
   shot: Screenshot;
   deleting: boolean;
   onFailed: () => void;
+  onDetach: () => void;
   onRemove: () => void;
 }) {
+  const linked = isLinkedMedia(shot);
+  const video = isVideoMedia(shot);
+  const openLabel = video
+    ? t("Open in default player")
+    : t("Open in your picture app");
   return (
     <>
       <IconButton
         icon={ExternalLink}
-        aria-label={t("Open in your picture app")}
-        title={t("Open in your picture app")}
+        aria-label={openLabel}
+        title={openLabel}
         onClick={() =>
-          void openScreenshot(shot.path).catch((error) => {
-            console.error("screenshot open failed", error);
+          void (
+            linked ? openLinkedMedia(shot.path) : openScreenshot(shot.path)
+          ).catch((error) => {
+            console.error("media open failed", error);
             failed();
           })
         }
@@ -384,12 +574,31 @@ function OwnPictureButtons({
         aria-label={t("Show in folder")}
         title={t("Show in folder")}
         onClick={() =>
-          void revealScreenshot(shot.path).catch((error) => {
-            console.error("screenshot reveal failed", error);
+          void (
+            linked ? revealLinkedMedia(shot.path) : revealScreenshot(shot.path)
+          ).catch((error) => {
+            console.error("media reveal failed", error);
             failed();
           })
         }
       />
+      {linked ? (
+        <IconButton
+          icon={shot.mediaSource === "linked-folder" ? EyeOff : Unlink}
+          disabled={deleting}
+          aria-label={
+            shot.mediaSource === "linked-folder"
+              ? t("Hide from this game")
+              : t("Unlink from game")
+          }
+          title={
+            shot.mediaSource === "linked-folder"
+              ? t("Hide from this game")
+              : t("Unlink from game")
+          }
+          onClick={onDetach}
+        />
+      ) : null}
       <IconButton
         icon={Trash2}
         intent="danger"
@@ -402,8 +611,7 @@ function OwnPictureButtons({
   );
 }
 
-/** Every picture as a small one, the shown one marked; a click shows it.
- *  The player's own come first, IGDB's after a line. */
+/** Filmstrip of every picture and video clip below the viewer. */
 function PictureRow({
   shots,
   index,
@@ -411,7 +619,6 @@ function PictureRow({
 }: {
   shots: ViewerPicture[];
   index: number;
-  /** Each picture's session: its label shows over the first one of it. */
   groups?: Map<string, PictureGroup>;
 }) {
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -428,6 +635,7 @@ function PictureRow({
     >
       {shots.map((picture, position) => {
         const web = isWebPicture(picture);
+        const video = isVideoMedia(picture);
         const afterOwn = position > 0 && !isWebPicture(shots[position - 1]);
         const group = web ? undefined : groups?.get(picture.path);
         const before = shots[position - 1];
@@ -491,7 +699,18 @@ function PictureRow({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <ScreenshotThumb shot={picture} />
+                  <>
+                    <ScreenshotThumb shot={picture} />
+                    {video ? (
+                      <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded bg-black/85 px-1 py-px font-mono text-[9.5px] font-bold leading-tight text-white">
+                        <Play size={8} className="fill-current" aria-hidden />
+                        {typeof picture.durationSeconds === "number" &&
+                        picture.durationSeconds > 0
+                          ? formatMediaDuration(picture.durationSeconds)
+                          : null}
+                      </span>
+                    ) : null}
+                  </>
                 )}
               </button>
             </div>
@@ -502,7 +721,7 @@ function PictureRow({
   );
 }
 
-/** The picture's caption under it: click it to change it. */
+/** Caption / clip title under the media: click to edit. */
 function CaptionLine({ shot }: { shot: Screenshot }) {
   const [editing, setEditing] = useState(false);
   const guide = isSampleShot(shot.path) ? "demo-screenshot-caption" : undefined;
@@ -544,8 +763,6 @@ function CaptionLine({ shot }: { shot: Screenshot }) {
   );
 }
 
-/** Enter saves, Escape keeps the old caption, clicking elsewhere saves too.
- *  An empty caption removes it. */
 function CaptionEditor({
   shot,
   onDone,
@@ -570,8 +787,11 @@ function CaptionEditor({
     onDone();
     const caption = draft.trim() || null;
     if (!save || caption === (shot.caption ?? null)) return;
-    void setScreenshotCaption(shot.path, caption).catch((error) => {
-      console.error("screenshot caption failed", error);
+    const saveCaption = isLinkedMedia(shot)
+      ? setLinkedMediaCaption
+      : setScreenshotCaption;
+    void saveCaption(shot.path, caption).catch((error) => {
+      console.error("media caption failed", error);
       useAppStore.getState().addToast({
         tone: "error",
         title: t("That didn't work"),
@@ -594,7 +814,6 @@ function CaptionEditor({
             event.preventDefault();
             finish(true);
           } else if (event.key === "Escape") {
-            // Only the editor closes, not the viewer.
             event.preventDefault();
             finish(false);
           }

@@ -62,6 +62,9 @@ pub async fn reset_local_data(app: tauri::AppHandle, window: WebviewWindow) -> R
         remove_owned_entry(&data, &data.join("covers"))?;
         // Screenshot previews go; the pictures in Pictures\PlayCounter stay.
         remove_owned_entry(&data, &data.join("screenshot-previews"))?;
+        // Linked media index and previews go; the user's linked files stay untouched.
+        remove_owned_entry(&data, &data.join(super::media::commands::STORE_FILE))?;
+        remove_owned_entry(&data, &data.join(super::media::commands::PREVIEWS_DIR))?;
         remove_owned_entry(&config, &super::ignored_processes::user_file_path(&handle)?)?;
         super::session::reset_install_uuid(&handle)?;
         clear_window_state(&handle)

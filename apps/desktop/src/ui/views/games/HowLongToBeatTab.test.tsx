@@ -186,6 +186,7 @@ describe("its own tab", () => {
       "game-details-tab-general",
       "game-details-tab-achievements",
       "game-details-tab-howLongToBeat",
+      "game-details-tab-screenshots",
       "game-details-tab-files",
       // docs/counters-plan.md: Counters comes last.
       "game-details-tab-counters",
