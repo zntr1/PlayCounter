@@ -380,6 +380,34 @@ it("never shows the previous game's banner behind the next game", async () => {
   expect(shownBanners()).toEqual(["https://cdn2.steamgriddb.com/hero/102.png"]);
 });
 
+it("shows no banner for games the player races past, and the one they stop at", async () => {
+  const art = (id: number) => `https://cdn2.steamgriddb.com/hero/${id}.png`;
+  await act(async () =>
+    useAppStore.setState({
+      customHeroArt: {
+        "igdb:1": art(101),
+        "igdb:2": art(102),
+        "igdb:3": art(103),
+      },
+    }),
+  );
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  // A single move: the banner comes at once.
+  key("ArrowRight");
+  expect(banner(102)).not.toBeNull();
+  // The next one right after it: only the poster follows.
+  key("ArrowRight");
+  expect(shownGame()).toBe("Balatro");
+  expect(banner(103)).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+  expect(banner(103)).not.toBeNull();
+});
+
 it("lists the game's achievements under its summary in Details: unlocked first, newest first, then locked; a hidden one keeps its secret", async () => {
   key("i");
   await vi.waitFor(() =>

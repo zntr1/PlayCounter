@@ -172,7 +172,7 @@ it("falls back to the automatic banner when the uploaded file is gone", async ()
   expect(bannerArt()).toBeNull();
   expect(
     container
-      .querySelector(".library-hero img.hero-backdrop")
-      ?.getAttribute("src"),
+      .querySelector(".library-hero .hero-backdrop")
+      ?.getAttribute("data-src"),
   ).toBe(COVER);
 });

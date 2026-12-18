@@ -379,6 +379,10 @@ import {
   type MyGamesCardSize,
 } from "@playcounter/core/ui/myGamesPresentation";
 import { useCoverGlow } from "../useCoverGlow";
+import {
+  createCardObserver,
+  useLibraryCardWindow,
+} from "../useLibraryCardWindow";
 import { useLibraryGridColumns } from "../useLibraryGridColumns";
 import { useLibraryRenderWindow } from "../useLibraryRenderWindow";
 import { libraryContextActions } from "../gameLibraryActions";
@@ -1766,6 +1770,7 @@ export function MyGamesView({
     visibleGames.length,
   );
   const renderedGames = visibleGames.slice(0, renderWindow.limit);
+  const [observeCard] = useState(createCardObserver);
   // Another search, source, shelf, filter or sort starts the list over. When
   // the start of the list is scrolled out of view, the page goes back to the
   // top: otherwise the first results sit above an empty, scrolled-down page.
@@ -2626,8 +2631,9 @@ export function MyGamesView({
                           ? `igdb#${game.igdbId}`
                           : `${game.source ?? "unknown"}:${game.gameId}`;
                       return (
-                        <MemoizedGameLibraryCard
+                        <WindowedGameLibraryCard
                           key={cardKey}
+                          observeCard={observeCard}
                           launchKey={cardKey}
                           launchBlocked={launchingGameKey !== null}
                           onAcquireLaunch={acquireLaunchLock}
@@ -3075,6 +3081,7 @@ function useOwnEntries<Value>(
 
 export function GameLibraryCard({
   game: originalGame,
+  elementRef,
   bannerShelf,
   localLinks,
   launchKey,
@@ -3100,6 +3107,7 @@ export function GameLibraryCard({
   detailsOnly,
 }: {
   game: GameSummary;
+  elementRef?: React.RefObject<HTMLElement | null>;
   bannerShelf?: PersonalShelf;
   localLinks: readonly LocalLink[];
   launchKey: string;
@@ -3266,7 +3274,8 @@ export function GameLibraryCard({
     onDragGame,
     guideSample || (selectionMode && !selected),
   );
-  const cardRef = useRef<HTMLElement | null>(null);
+  const localCardRef = useRef<HTMLElement | null>(null);
+  const cardRef = elementRef ?? localCardRef;
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
@@ -7936,6 +7945,24 @@ export function GameLibraryCard({
 }
 
 const MemoizedGameLibraryCard = memo(GameLibraryCard);
+
+const WindowedGameLibraryCard = memo(function WindowedGameLibraryCard({
+  observeCard,
+  ...props
+}: React.ComponentProps<typeof GameLibraryCard> & {
+  observeCard: ReturnType<typeof createCardObserver>;
+}) {
+  const { ref, placeholder } = useLibraryCardWindow(
+    observeCard,
+    props.view,
+    Boolean(props.demo),
+  );
+  return placeholder ? (
+    <article ref={ref} aria-hidden="true" style={placeholder} />
+  ) : (
+    <GameLibraryCard {...props} elementRef={ref} />
+  );
+});
 
 // The running session's time on its card. It reads the session and ticks on
 // its own, so a checkpoint or the second hand re-renders only this span, not

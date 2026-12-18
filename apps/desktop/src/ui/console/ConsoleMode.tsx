@@ -73,6 +73,7 @@ import { formatDuration } from "../components";
 import { ControllerButtonGlyph } from "../ControllerButtonGlyph";
 import { useLibraryJournalLookup } from "../LibraryOrganization";
 import { useLibraryLaunchLock } from "../libraryLaunchLock";
+import { SoftLight } from "../SoftLight";
 import { formatLiveTimer } from "../LiveTimerPill";
 import { useDialogFocus, useEscapeKey } from "../primitives";
 import {
@@ -753,7 +754,7 @@ function ConsoleStage({
 
   return (
     <>
-      <ConsoleBackdrop backdrop={backdrop} />
+      <ConsoleBackdrop backdrop={backdrop} selection={gameKey(game)} />
       <div className="console-covers">
         {shown.map((entry) => {
           const offset = list.indexOf(entry) - index;
@@ -879,14 +880,49 @@ function ConsoleStage({
   );
 }
 
+/** Two moves closer together than this: the player races through the shelf. */
+const RACING_MS = 260;
+
+/** Whether the player stopped at this game: at once after a single move,
+ *  after a short pause while racing. */
+function useSettled(selection: string) {
+  const [settled, setSettled] = useState(selection);
+  const last = useRef({ selection, at: -Infinity });
+  useEffect(() => {
+    if (last.current.selection === selection) return;
+    const now = performance.now();
+    const racing = now - last.current.at < RACING_MS;
+    last.current = { selection, at: now };
+    if (!racing) {
+      setSettled(selection);
+      return;
+    }
+    const timer = window.setTimeout(() => setSettled(selection), RACING_MS);
+    return () => window.clearTimeout(timer);
+  }, [selection]);
+  return settled === selection;
+}
+
 /** Behind the selected game: its own cover as a dim light, its banner over
  *  it once the banner has loaded. A switch fades the last game's pictures
- *  out at once; nothing of it stays behind the next game. */
-function ConsoleBackdrop({ backdrop }: { backdrop: Backdrop }) {
+ *  out at once; nothing of it stays behind the next game. Games the player
+ *  races past show no banner: each is a large picture in the GPU's memory,
+ *  gone before its fade is over. */
+function ConsoleBackdrop({
+  backdrop,
+  selection,
+}: {
+  backdrop: Backdrop;
+  selection: string;
+}) {
+  const settled = useSettled(selection);
   return (
     <div className="console-backdrop" aria-hidden>
-      <FadeLayers url={backdrop.ambient} className="console-ambient" />
-      <FadeLayers url={backdrop.art} className="console-art" />
+      <FadeLayers url={backdrop.ambient} className="console-ambient" light />
+      <FadeLayers
+        url={settled ? backdrop.art : null}
+        className="console-art"
+      />
       <div className="console-shade" />
     </div>
   );
@@ -897,9 +933,12 @@ function ConsoleBackdrop({ backdrop }: { backdrop: Backdrop }) {
 function FadeLayers({
   url,
   className,
+  light = false,
 }: {
   url: string | null;
   className: string;
+  /** As blurred light, not as a picture. */
+  light?: boolean;
 }) {
   const [layers, setLayers] = useState<Array<{ url: string; loaded: boolean }>>(
     [],
@@ -920,28 +959,39 @@ function FadeLayers({
   }, [url]);
   return (
     <>
-      {layers.map((layer) => (
-        <img
-          key={layer.url}
-          src={layer.url}
-          alt=""
-          className={cn(
+      {layers.map((layer) => {
+        const props = {
+          src: layer.url,
+          className: cn(
             className,
             layer.url === url && layer.loaded && "is-shown",
-          )}
-          onLoad={() =>
+          ),
+          onLoad: () =>
             setLayers((current) =>
               current.map((entry) =>
                 entry.url === layer.url ? { ...entry, loaded: true } : entry,
               ),
-            )
-          }
-          onError={() => markCoverUnavailable(layer.url)}
-        />
-      ))}
+            ),
+          onError: () => markCoverUnavailable(layer.url),
+        };
+        return light ? (
+          <SoftLight
+            key={layer.url}
+            {...props}
+            blur={80}
+            colors="saturate(1.4) brightness(0.45)"
+            top={0.2}
+          />
+        ) : (
+          <img key={layer.url} alt="" {...props} />
+        );
+      })}
     </>
   );
 }
+
+/** The room the glow needs around a cover; the same as in .console-cover-glow. */
+const GLOW_SPREAD = 120;
 
 function ConsoleCover({
   game,
@@ -984,7 +1034,14 @@ function ConsoleCover({
       onClick={onClick}
     >
       <span className="console-cover-glow" aria-hidden>
-        {url ? <img src={url} alt="" /> : null}
+        {url ? (
+          <SoftLight
+            src={url}
+            blur={48}
+            colors="saturate(1.6)"
+            spread={GLOW_SPREAD}
+          />
+        ) : null}
       </span>
       <span className="console-cover-art">
         {url ? (
