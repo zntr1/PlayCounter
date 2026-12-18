@@ -340,6 +340,16 @@ describe("the Tier list page", () => {
     expect(useAppStore.getState().activeView).toBe("games");
   });
 
+  // Phil, 2026-12-18: the page can be looked at with a controller (the
+  // right stick scrolls it), but the covers are not controller items.
+  it("gives the controller no covers to select", async () => {
+    await render();
+    expect(names(pool()).length).toBeGreaterThan(0);
+    expect(
+      container.querySelectorAll("[data-game][data-controller-item]"),
+    ).toHaveLength(0);
+  });
+
   // docs/tier-list-plan.md: Share opens the picture; empty tiers are left
   // out, so with nothing ranked there is nothing to share.
   it("shares only once a game has a tier, titled after the picked shelf", async () => {

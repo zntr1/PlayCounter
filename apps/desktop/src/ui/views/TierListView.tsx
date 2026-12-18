@@ -888,7 +888,6 @@ export function TierListView() {
       key={game.key}
       type="button"
       data-game={game.key}
-      data-controller-item="tier-game"
       title={
         isTemporary(game)
           ? t("{{game}}: only on this list, not saved", { game: game.name })
