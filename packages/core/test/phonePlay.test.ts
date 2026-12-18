@@ -262,6 +262,159 @@ describe("recordPhonePlay", () => {
     expect(again.made).toEqual(first.made);
   });
 
+  it("recovers timed play without Live events, including later imports", () => {
+    open([]);
+    const first = run([
+      game({ days: [day({ stretches: [stretch(8, 600)] })] }),
+    ]);
+    open(first.records);
+    const again = run([game()]);
+    expect(again.records).toEqual([]);
+    expect(again.made).toEqual(first.made);
+    expect(run([game({ days: [day({ made: again.made })] })]).records).toEqual(
+      [],
+    );
+    expect(run([game({ days: [day({ seconds: 10 })] })]).records).toEqual([]);
+
+    const more = run([
+      game({ days: [day({ seconds: 900, made: again.made })] }),
+    ]);
+    expect(more.records).toHaveLength(1);
+    expect(more.records[0].content).toMatchObject({
+      dayOnly: true,
+      durationSeconds: 300,
+    });
+    expect(sum(more.made)).toBe(900);
+  });
+
+  it("recovers mixed days without claiming another device's play", () => {
+    open([]);
+    const first = run([
+      game({ days: [day({ stretches: [stretch(8, 300)] })] }),
+    ]);
+    const other = phoneSessionId("elsewhere", "Subway Surf", FROM + 8 * HOUR);
+    const foreign = {
+      ...first.records[0],
+      key: String(other),
+      content: { ...first.records[0].content, id: other },
+    };
+    open([...first.records, foreign]);
+    const again = run([game()]);
+    expect(again.records).toEqual([]);
+    expect(again.made).toEqual(first.made);
+    open([foreign]);
+    expect(run([game()]).records[0].content.durationSeconds).toBe(600);
+  });
+
+  it("respects a deleted session even after losing its local snapshot", () => {
+    open([]);
+    const first = run([game()]);
+    expect(run([game()], [first.records[0].key]).records).toEqual([]);
+    const live = game({ days: [day({ stretches: [stretch(8, 600)] })] });
+    const timed = run([live]);
+    expect(run([live], [timed.records[0].key]).records).toEqual([]);
+  });
+
+  it("keeps an annotated remainder even below the clock tolerance", () => {
+    open([]);
+    const first = run([game({ days: [day({ seconds: 60 })] })]);
+    const annotated = {
+      ...first.records[0].content,
+      note: "First try",
+      counts: { deaths: 1 },
+    };
+    open([{ ...first.records[0], content: annotated }]);
+    const next = run([
+      game({
+        days: [
+          day({
+            made: first.made,
+            seconds: 660,
+            stretches: [stretch(18, 600)],
+          }),
+        ],
+      }),
+    ]);
+    expect(next.records).toHaveLength(1);
+    expect(next.records[0].content).toMatchObject({ durationSeconds: 600 });
+    expect(next.made).toContainEqual(first.made[0]);
+    expect(sum(next.made)).toBe(660);
+  });
+
+  it("does not erase a note when delayed timing covers the entire day", () => {
+    open([]);
+    const first = run([game()]);
+    open([
+      {
+        ...first.records[0],
+        content: { ...first.records[0].content, note: "First try" },
+      },
+    ]);
+    const next = run([game({ days: [day({ stretches: [stretch(8, 600)] })] })]);
+    expect(next.records).toEqual([]);
+    expect(next.made).toEqual(first.made);
+  });
+
+  it.each([
+    { hours: 40, recordedSecondsAtRead: undefined, expected: 45 },
+    { hours: 40, recordedSecondsAtRead: 5 * 3600, expected: 45 },
+    { hours: 43, recordedSecondsAtRead: 0, expected: 48 },
+  ])(
+    "counts phone sessions on top of a launcher reading ($hours hours, snapshot $recordedSecondsAtRead)",
+    ({ hours, recordedSecondsAtRead, expected }) => {
+      open([]);
+      const phone = run([game({ days: [day({ seconds: 5 * 3600 })] })]);
+      const date = new Date(NOW).toISOString();
+      const steam = {
+        kind: "import",
+        key: "steam:100",
+        content: {
+          provider: "steam",
+          externalId: "100",
+          igdbId: 6166,
+          gameId: 788149,
+          source: "igdb",
+          name: "Subway Surfers",
+          coverUrl: "",
+          importedAt: date,
+          lastReadAt: date,
+          providerSeconds: hours * 3600,
+          recordedSecondsAtRead,
+          linkedExeNames: [],
+        },
+      };
+      open([steam, ...phone.records]);
+      expect(JSON.parse(games(NOW))).toMatchObject([
+        { totalSeconds: expected * 3600 },
+      ]);
+    },
+  );
+
+  it("adds phone time independently of console and PC launchers", () => {
+    open([]);
+    const phone = run([game({ days: [day({ seconds: 5 * 3600 })] })]);
+    const date = new Date(NOW).toISOString();
+    const records = ["steam", "playstation"].map((provider) => ({
+      kind: "import",
+      key: provider + ":100",
+      content: {
+        provider,
+        externalId: "100",
+        igdbId: 6166,
+        gameId: 788149,
+        source: "igdb",
+        name: "Subway Surfers",
+        coverUrl: "",
+        importedAt: date,
+        lastReadAt: date,
+        providerSeconds: 20 * 3600,
+        linkedExeNames: [],
+      },
+    }));
+    open([...phone.records, ...records]);
+    expect(JSON.parse(games(NOW))).toMatchObject([{ totalSeconds: 45 * 3600 }]);
+  });
+
   it("takes the sessions back when it is no game", () => {
     open([]);
     const first = run([game()]);

@@ -314,7 +314,8 @@ export function moveAdjustmentsOnTop(
  * A game with a console side (PlayStation data) has two sides: this PC's
  * sessions compared with this PC's launchers, and its console sessions (PS5
  * seen live, timed or logged by hand) compared with Sony's total. The sides
- * never overlap, so they are added (docs/psn-import-plan.md).
+ * never overlap, so they are added (docs/psn-import-plan.md). iPhone
+ * sessions are independent of either launcher and always count on top.
  */
 export function recordedSecondsByGame(
   input: Pick<
@@ -330,7 +331,12 @@ export function recordedSecondsByGame(
     {
       archivedSeconds: number;
       archivedConsoleSeconds: number;
-      sessions: { startedMs: number; seconds: number; console: boolean }[];
+      sessions: {
+        startedMs: number;
+        seconds: number;
+        console: boolean;
+        phone: boolean;
+      }[];
     }
   >();
   const game = (key: string) => {
@@ -361,12 +367,13 @@ export function recordedSecondsByGame(
       startedMs: Date.parse(session.startedAt),
       seconds: Math.max(0, session.durationSeconds ?? 0),
       console: isConsoleSession(session),
+      phone: session.origin === "iphone",
     });
   }
   const sum = (
     canonicalKey: string,
     beforeMs: number,
-    consoleOnly: boolean,
+    side: "all" | "console" | "phone",
   ) => {
     const entry = games.get(canonicalKey);
     if (!entry) return 0;
@@ -374,23 +381,28 @@ export function recordedSecondsByGame(
       entry.sessions.reduce(
         (total, session) =>
           // A session without a valid start counts as before the read.
-          session.startedMs >= beforeMs || (consoleOnly && !session.console)
+          session.startedMs >= beforeMs || (side !== "all" && !session[side])
             ? total
             : total + session.seconds,
-        consoleOnly
+        side === "console"
           ? Math.min(entry.archivedConsoleSeconds, entry.archivedSeconds)
-          : entry.archivedSeconds,
+          : side === "phone"
+            ? 0
+            : entry.archivedSeconds,
       ),
     );
   };
   const secondsFor = (canonicalKey: string, beforeMs = Infinity) =>
-    sum(canonicalKey, beforeMs, false);
+    sum(canonicalKey, beforeMs, "all");
   /** Play away from this PC (see isConsoleSession). */
   const consoleSecondsFor = (canonicalKey: string, beforeMs = Infinity) =>
-    sum(canonicalKey, beforeMs, true);
-  /** This PC's side: all of it, unless the game has a console side. */
+    sum(canonicalKey, beforeMs, "console");
+  const phoneSecondsFor = (canonicalKey: string, beforeMs = Infinity) =>
+    sum(canonicalKey, beforeMs, "phone");
+  /** Exclude phone time from launcher snapshots, even for a PC-only launcher. */
   const thisPcSecondsFor = (floor: LauncherRead, beforeMs = Infinity) =>
     secondsFor(floor.canonicalKey, beforeMs) -
+    phoneSecondsFor(floor.canonicalKey, beforeMs) -
     (floor.console ? consoleSecondsFor(floor.canonicalKey, beforeMs) : 0);
   /**
    * PlayCounter's time the launcher total holds: the snapshot, but never more
@@ -416,6 +428,7 @@ export function recordedSecondsByGame(
   return {
     secondsFor,
     consoleSecondsFor,
+    phoneSecondsFor,
     thisPcSecondsFor,
     secondsAtRead,
     consoleSecondsAtRead,
@@ -427,10 +440,14 @@ export function recordedSecondsByGame(
      */
     secondsSinceRead(floor: LauncherRead | undefined, runningSeconds = 0) {
       if (!floor) return 0;
+      const phone = phoneSecondsFor(floor.canonicalKey);
       if (!floor.console)
-        return trackedSinceReadSeconds(
-          secondsAtRead(floor),
-          secondsFor(floor.canonicalKey) + runningSeconds,
+        return (
+          phone +
+          trackedSinceReadSeconds(
+            secondsAtRead(floor),
+            thisPcSecondsFor(floor) + runningSeconds,
+          )
         );
       const consoleLauncher = floor.console.seconds;
       const thisPcLauncher = Math.max(
@@ -456,7 +473,9 @@ export function recordedSecondsByGame(
         Math.max(
           0,
           thisPcSide + consoleSide - thisPcLauncher - consoleLauncher,
-        ) + Math.max(0, runningSeconds)
+        ) +
+        phone +
+        Math.max(0, runningSeconds)
       );
     },
   };

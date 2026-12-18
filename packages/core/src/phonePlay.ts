@@ -65,6 +65,8 @@ export function phoneSessions(
   device: string,
   app: string,
   day: PhoneDay,
+  // Keep the original day-only row when it has a note or counters.
+  reservedSeconds = 0,
 ): PhoneMade[] {
   const measured = Math.round(day.seconds);
   if (measured < MIN_SESSION_DURATION_SECONDS) return [];
@@ -78,7 +80,8 @@ export function phoneSessions(
   const seen = stretches.reduce((sum, it) => sum + it.seconds, 0);
   // Nobody says when the phone was locked in the middle of a game: the
   // stretches can be far too long. Their starts are true, and iOS's length.
-  const share = seen > measured ? measured / seen : 1;
+  const available = Math.max(0, measured - reservedSeconds);
+  const share = seen > available ? available / seen : 1;
   const sessions = stretches
     .map(
       (it): PhoneMade => ({
@@ -93,6 +96,7 @@ export function phoneSessions(
   const rest = measured - sessions.reduce((sum, it) => sum + it.seconds, 0);
   if (
     sessions.length > 0 &&
+    !reservedSeconds &&
     rest < Math.max(MIN_SESSION_DURATION_SECONDS, measured * 0.1)
   ) {
     // Two clocks, not more play.

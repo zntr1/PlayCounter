@@ -300,14 +300,15 @@ export function fillRecordedSecondsAtRead(
     )
       continue;
     const readAtMs = Date.parse(entry.lastReadAt);
+    const before = Number.isFinite(readAtMs) ? readAtMs : Infinity;
+    const canonicalKey = providerFloorKey(entry);
     libraryImports.set(key, {
       ...entry,
-      recordedSecondsAtRead: recorded.secondsFor(
-        providerFloorKey(entry),
-        Number.isFinite(readAtMs) ? readAtMs : Infinity,
-      ),
+      recordedSecondsAtRead:
+        recorded.secondsFor(canonicalKey, before) -
+        recorded.phoneSecondsFor(canonicalKey, before),
     });
-    filled.add(providerFloorKey(entry));
+    filled.add(canonicalKey);
   }
   return filled;
 }
