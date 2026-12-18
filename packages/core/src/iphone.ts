@@ -65,6 +65,7 @@ import {
   phoneGameId,
   phoneSession,
   phoneSessionAgain,
+  phoneSessionId,
   phoneSessions,
   type PhoneDay,
   type PhoneGameRef,
@@ -852,6 +853,122 @@ function phoneGameRef(
   } satisfies PhoneGameRef;
 }
 
+/** After sign-out or reinstall the account can still have this phone's
+ *  sessions. Only their deterministic ids prove which phone and app they
+ *  belong to. A title alone could be the same on several phones. */
+function recoveredLiveSessions(
+  device: string,
+  app: string,
+  sessions: Session[],
+) {
+  const timed: PhoneMade[] = [];
+  for (const session of sessions) {
+    if (
+      session.origin !== "iphone" ||
+      session.dayOnly ||
+      !session.durationSeconds
+    )
+      continue;
+    const startMs = Date.parse(session.startedAt);
+    if (
+      !Number.isFinite(startMs) ||
+      phoneSessionId(device, app, startMs) !== session.id
+    )
+      continue;
+    timed.push({
+      id: session.id,
+      startMs,
+      seconds: session.durationSeconds,
+      dayOnly: false,
+    });
+  }
+  return timed.sort((a, b) => a.startMs - b.startMs);
+}
+
+function previousPhonePlay(
+  device: string,
+  app: string,
+  day: PhoneDay,
+  timed: PhoneMade[],
+) {
+  if (day.made.length) return day.made;
+  const previous = timed.filter(
+    (it) => it.startMs >= day.fromMs && it.startMs < day.toMs,
+  );
+  const id = phoneSessionId(device, app, day.day);
+  const stored = held.get(`session ${id}`);
+  if (
+    isObject(stored) &&
+    stored.origin === "iphone" &&
+    stored.dayOnly === true &&
+    typeof stored.startedAt === "string" &&
+    typeof stored.durationSeconds === "number"
+  ) {
+    const startMs = Date.parse(stored.startedAt);
+    if (Number.isFinite(startMs))
+      previous.push({
+        id,
+        startMs,
+        seconds: stored.durationSeconds,
+        dayOnly: true,
+      });
+  }
+  return previous;
+}
+
+function annotated({ id }: PhoneMade) {
+  const stored = held.get(`session ${id}`);
+  return (
+    isObject(stored) && !!(stored.note || stored.counts || stored.playthroughId)
+  );
+}
+
+/** Live's event file may be missing even after the first reimport. Account
+ *  times fill those gaps. A new measurement of the same stretch takes priority. */
+function reconcilePhoneDay(
+  device: string,
+  app: string,
+  day: PhoneDay,
+  previous: PhoneMade[],
+) {
+  if (day.seconds === 0) return []; // Explicitly marked as not a game.
+  // A partial reading after a reset must not delete existing play or
+  // redistribute it into a second session.
+  if (
+    !day.made.length &&
+    previous.reduce((total, row) => total + row.seconds, 0) >
+      Math.round(day.seconds)
+  ) {
+    return previous;
+  }
+  const starts = new Set(day.stretches.map((it) => it.startMs));
+  const stretches = [...day.stretches];
+  for (const it of previous) {
+    if (it.dayOnly || starts.has(it.startMs)) continue;
+    stretches.push({
+      startMs: it.startMs,
+      endMs: it.startMs + it.seconds * 1000,
+      seconds: it.seconds,
+    });
+  }
+  const reserved = previous.find((it) => it.dayOnly && annotated(it));
+  const next = phoneSessions(
+    device,
+    app,
+    { ...day, stretches, made: previous },
+    reserved?.seconds,
+  );
+  // A corrected measurement can push a timed session below the one-minute
+  // floor. Never trade away an annotated row for a more precise estimate.
+  if (
+    previous.some(
+      (it) => !next.some((row) => row.id === it.id) && annotated(it),
+    )
+  )
+    return previous;
+  return next;
+}
+
 /**
  * The records to store for play on this iPhone, as editGame answers; a
  * content of null deletes the record. `made` is what the app has to remember
@@ -873,14 +990,18 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
   const made: { app: string; day: string; made: PhoneMade[] }[] = [];
   for (const game of games) {
     const ref = phoneGameRef(state, game, nowMs);
+    const timed = game.days.some((day) => !day.made.length)
+      ? recoveredLiveSessions(device, game.app, state.recentSessions)
+      : [];
     for (const day of game.days) {
-      const next = phoneSessions(device, game.app, day);
+      const previous = previousPhonePlay(device, game.app, day, timed);
+      const next = reconcilePhoneDay(device, game.app, day, previous);
       for (const session of next) {
         const key = String(session.id);
         const before = day.made.find((it) => it.id === session.id);
         const stored = held.get(`session ${key}`);
         if (!isObject(stored)) {
-          if (before && deleted.has(key)) continue;
+          if (deleted.has(key)) continue;
           const content = JSON.stringify(phoneSession(ref, session));
           records.push({ kind: "session", key, content });
           continue;
@@ -893,7 +1014,7 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
           content: sent("session", again),
         });
       }
-      for (const { id } of day.made) {
+      for (const { id } of previous) {
         const key = String(id);
         if (next.some((it) => it.id === id) || !held.has(`session ${key}`))
           continue;
