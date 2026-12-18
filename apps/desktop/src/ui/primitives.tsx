@@ -427,6 +427,9 @@ export function Modal({
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
+      // React portals bubble events through the React tree: keep right-clicks
+      // inside a modal from opening an underlying card's context menu.
+      onContextMenu={(event) => event.stopPropagation()}
     >
       <ModalWindowDragRegion />
       <div

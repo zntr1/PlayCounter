@@ -246,5 +246,13 @@
   "Esc takes you back to the game.": "按 Esc 返回游戏。",
   "{{count}} screenshots this session_other": "这次游玩有 {{count}} 张截图",
   "Over the day": "当天累计",
-  "Played on your iPhone": "在你的 iPhone 上游玩"
+  "Played on your iPhone": "在你的 iPhone 上游玩",
+  "Unlinked from game": "已取消与游戏的关联",
+  "Unlink from game": "取消与游戏的关联",
+  "Playback speed": "播放速度",
+  "PlayCounter can't preview this video format directly": "PlayCounter 无法直接预览此视频格式",
+  "This clip uses a codec your browser view cannot decode. Your file is safe — open it in your default player.": "此片段使用了内置视图无法解码的编码格式。您的文件完好无损，请使用默认播放器打开。",
+  "Open in default player": "在默认播放器中打开",
+  "Hide from this game": "在此游戏中隐藏",
+  "Hidden from this game": "已在此游戏中隐藏"
 }

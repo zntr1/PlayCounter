@@ -45,6 +45,13 @@ export type ScreenshotFile = {
 export type Screenshot = ScreenshotFile & {
   takenAtMs: number;
   pictureMs?: number;
+  /** Present on user-linked screenshots and video clips (media.ts). */
+  mediaKind?: "image" | "video";
+  mediaSource?: "linked-file" | "linked-folder";
+  sourceFolder?: string;
+  gameKey?: string;
+  durationSeconds?: number | null;
+  missing?: boolean;
 };
 
 /** What the screenshot key's Rust side answers. */
@@ -538,6 +545,7 @@ export function pictureSource(shot: Screenshot) {
 export function canMarkUp(picture: ViewerPicture) {
   return (
     !isWebPicture(picture) &&
+    !picture.mediaSource &&
     !isSampleShot(picture.path) &&
     /\.jpe?g$/i.test(picture.path)
   );

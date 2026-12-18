@@ -273,5 +273,13 @@
   "{{count}} screenshots this session_many": "{{count}} скриншотов за эту сессию",
   "{{count}} screenshots this session_other": "{{count}} скриншота за эту сессию",
   "Over the day": "В течение дня",
-  "Played on your iPhone": "Сыграно на вашем iPhone"
+  "Played on your iPhone": "Сыграно на вашем iPhone",
+  "Unlinked from game": "Отвязано от игры",
+  "Unlink from game": "Отвязать от игры",
+  "Playback speed": "Скорость воспроизведения",
+  "PlayCounter can't preview this video format directly": "PlayCounter не может напрямую воспроизвести этот формат видео",
+  "This clip uses a codec your browser view cannot decode. Your file is safe — open it in your default player.": "Этот клип использует кодек, который встроенный просмотр не поддерживает. Файл в порядке — откройте его в стандартном плеере.",
+  "Open in default player": "Открыть в стандартном плеере",
+  "Hide from this game": "Скрыть для этой игры",
+  "Hidden from this game": "Скрыто для этой игры"
 }

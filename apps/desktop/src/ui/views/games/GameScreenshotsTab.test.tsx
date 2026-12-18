@@ -19,6 +19,7 @@ vi.mock("../../../gameDetails", () => ({
 }));
 
 import { commitLibraryImports } from "../../../library/commit";
+import { toLinkedMedia, useLinkedMedia } from "../../../media";
 import {
   toScreenshot,
   useScreenshots,
@@ -60,6 +61,7 @@ beforeEach(() => {
     },
   });
   useScreenshots.setState({ files: [] });
+  useLinkedMedia.setState({ files: [], foldersByGame: {} });
   useScreenshotViewer.setState({ shots: [], index: 0, title: undefined });
   invokeMock.mockResolvedValue(undefined);
   detailsState.value = { status: "empty" };
@@ -230,15 +232,15 @@ describe("the Screenshots tab", () => {
       tabs.indexOf("game-details-tab-howLongToBeat") + 1,
     );
     // 4 of yours (3 from sessions, 1 from the folder) and 3 from IGDB.
-    expect(tabButton()!.textContent).toBe("Screenshots7");
+    expect(tabButton()!.textContent).toBe("Media7");
   });
 
-  it("isn't there for a game without any pictures", async () => {
+  it("stays visible with 0 for a game without any media yet, while General hides the strip", async () => {
     details({});
     await openDetails();
-    expect(tabButton()).toBeNull();
+    expect(tabButton()!.textContent).toBe("Media0");
     expect(
-      document.querySelector('[aria-label="Screenshots"][data-screenshot-strip]'),
+      document.querySelector('[data-screenshot-strip]'),
     ).toBeNull();
   });
 
@@ -250,7 +252,7 @@ describe("the Screenshots tab", () => {
     // Newest first: 22 Nov 21:14 and 20:02, 17 Nov, then 1 Nov from the
     // folder alone, whose session is no longer kept. (happy-dom can't load
     // the previews, so the order shows in the captions and session lines.)
-    const items = [...section("Your screenshots").querySelectorAll("li")];
+    const items = [...section("Your media").querySelectorAll("li")];
     expect(items).toHaveLength(4);
     expect(items[0].textContent).toContain("Finally beat Margit");
     expect(items[2].textContent).toContain("First look at the Erdtree");
@@ -266,13 +268,239 @@ describe("the Screenshots tab", () => {
     );
   });
 
-  it("says how to get pictures of your own while you have none, and still shows IGDB's", async () => {
+  it("says how to link or capture media while you have none, and still shows IGDB's", async () => {
     details({ screenshotUrls: IGDB_SHOTS });
     await openTab();
-    expect(section("Your screenshots").textContent).toContain(
-      "No screenshots of yours yet.",
+    expect(section("Your media").textContent).toContain(
+      "No media for this game yet.",
     );
     expect(images(section("From IGDB"))).toHaveLength(3);
+  });
+
+  it("mixes linked clips and screenshots with filter pills and shows missing files cleanly", async () => {
+    ownPictures();
+    useLinkedMedia.setState({
+      files: [
+        toLinkedMedia({
+          gameKey: `igdb#${IGDB_ID}`,
+          path: "C:\\Users\\Me\\Videos\\Elden Ring\\Elden Ring 2026.11.22 - 21.12.40.05.DVR.mp4",
+          name: "Elden Ring 2026.11.22 - 21.12.40.05.DVR.mp4",
+          kind: "video",
+          source: "linked-folder",
+          sourceFolder: "C:\\Users\\Me\\Videos\\Elden Ring",
+          bytes: 25_000_000,
+          modifiedMs: at(22, 21, 12),
+          encodedMs: null,
+          durationSeconds: 84,
+          previewPath: "C:\\previews\\clip1.jpg",
+          caption: "Margit no-hit",
+          missing: false,
+        }),
+        toLinkedMedia({
+          gameKey: `igdb#${IGDB_ID}`,
+          path: "E:\\PS5 Clips\\TreeSentinel.mp4",
+          name: "TreeSentinel.mp4",
+          kind: "video",
+          source: "linked-file",
+          sourceFolder: "E:\\PS5 Clips",
+          bytes: 0,
+          modifiedMs: 0,
+          encodedMs: null,
+          durationSeconds: null,
+          previewPath: null,
+          caption: null,
+          missing: true,
+        }),
+      ],
+      foldersByGame: {
+        [`igdb#${IGDB_ID}`]: [
+          { path: "C:\\Users\\Me\\Videos\\Elden Ring", recursive: true },
+        ],
+      },
+    });
+    details({ screenshotUrls: IGDB_SHOTS });
+    await openTab();
+
+    // 4 PlayCounter screenshots + 2 linked clips = 6 items in Your media.
+    expect(section("Your media").querySelectorAll("li")).toHaveLength(6);
+    expect(section("Your media").textContent).toContain("1:24");
+    expect(section("Your media").textContent).toContain("File not found");
+    expect(section("Your media").textContent).toContain(
+      "C:\\Users\\Me\\Videos\\Elden Ring",
+    );
+
+    // Filter to Clips only -> 2 items.
+    const clipsPill = [
+      ...section("Your media").querySelectorAll<HTMLButtonElement>(
+        '[aria-label="Filter media"] button',
+      ),
+    ].find((btn) => btn.textContent?.startsWith("Clips"))!;
+    await act(() => clipsPill.click());
+    expect(section("Your media").querySelectorAll("li")).toHaveLength(2);
+
+    // Clicking the playable clip opens the unified viewer with a <video>.
+    await act(() =>
+      section("Your media")
+        .querySelector<HTMLButtonElement>("button[data-shot]")!
+        .click(),
+    );
+    const box = viewer()!;
+    const videoEl = box.querySelector("video");
+    expect(videoEl).not.toBeNull();
+    // Codec error shows graceful Open in default player fallback.
+    await act(() => {
+      videoEl!.dispatchEvent(new Event("error"));
+    });
+    expect(box.textContent).toContain(
+      "PlayCounter can't preview this video format directly",
+    );
+    expect(box.textContent).toContain("Open in default player");
+  });
+
+  it("right-clicking a screenshot or clip opens the media context menu, never the game card menu", async () => {
+    ownPictures();
+    useLinkedMedia.setState({
+      files: [
+        toLinkedMedia({
+          gameKey: `igdb#${IGDB_ID}`,
+          path: "D:\\Clips\\Margit.mp4",
+          name: "Margit.mp4",
+          kind: "video",
+          source: "linked-file",
+          sourceFolder: "D:\\Clips",
+          bytes: 12_000_000,
+          modifiedMs: at(22, 21, 15),
+          encodedMs: null,
+          durationSeconds: 45,
+          previewPath: "C:\\previews\\margit.jpg",
+          caption: null,
+          missing: false,
+        }),
+      ],
+      foldersByGame: {},
+    });
+    details({ screenshotUrls: IGDB_SHOTS });
+    await openTab();
+
+    // Right-clicking blank space inside Game Details must not open the card menu.
+    await act(() => {
+      panel().dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+
+    // Right-clicking the linked video opens the media context menu with full actions.
+    const firstTile = section("Your media").querySelector<HTMLButtonElement>(
+      "button[data-shot]",
+    )!;
+    await act(() => {
+      firstTile.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 120,
+          clientY: 160,
+        }),
+      );
+    });
+    const menu = document.querySelector<HTMLElement>('[role="menu"]');
+    expect(menu).not.toBeNull();
+    expect(menu!.textContent).toContain("Margit.mp4");
+    expect(menu!.textContent).toContain("Play");
+    expect(menu!.textContent).toContain("Open in default player");
+    expect(menu!.textContent).toContain("Show in folder");
+    expect(menu!.textContent).toContain("Copy file path");
+    expect(menu!.textContent).toContain("Unlink from game");
+    expect(menu!.textContent).toContain("Move to the Recycle Bin");
+    expect(menu!.textContent).not.toContain("Open details");
+  });
+
+  it("right-clicking a linked-folder clip offers Hide, Unlink folder, and Recycle Bin", async () => {
+    useLinkedMedia.setState({
+      files: [
+        toLinkedMedia({
+          gameKey: `igdb#${IGDB_ID}`,
+          path: "C:\\Videos\\Elden Ring\\GeForce_Clip.mp4",
+          name: "GeForce_Clip.mp4",
+          kind: "video",
+          source: "linked-folder",
+          sourceFolder: "C:\\Videos\\Elden Ring",
+          bytes: 24_000_000,
+          modifiedMs: at(22, 21, 15),
+          encodedMs: null,
+          durationSeconds: 30,
+          previewPath: "C:\\previews\\gf.jpg",
+          caption: null,
+          missing: false,
+        }),
+      ],
+      foldersByGame: {
+        [`igdb#${IGDB_ID}`]: [
+          { path: "C:\\Videos\\Elden Ring", recursive: true },
+        ],
+      },
+      hiddenCountsByGame: { [`igdb#${IGDB_ID}`]: 2 },
+    });
+    details({});
+    await openTab();
+
+    expect(section("Your media").textContent).toContain("Restore 2 hidden");
+
+    const tile = section("Your media").querySelector<HTMLButtonElement>(
+      "button[data-shot]",
+    )!;
+    await act(() => {
+      tile.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 120,
+          clientY: 160,
+        }),
+      );
+    });
+    const menu = document.querySelector<HTMLElement>('[role="menu"]');
+    expect(menu).not.toBeNull();
+    expect(menu!.textContent).toContain("GeForce_Clip.mp4");
+    expect(menu!.textContent).toContain("Hide from this game");
+    expect(menu!.textContent).toContain("Unlink folder");
+    expect(menu!.textContent).toContain("Move to the Recycle Bin");
+  });
+
+  it("allows linking and right-click delete even for a game with no PlayCounter sessions yet (historyGameKey null)", async () => {
+    // Imported Steam game with 0 sessions -> historyGameKey is null, but a
+    // screenshot sits in Pictures\PlayCounter\Elden Ring.
+    useScreenshots.setState({
+      files: [toScreenshot(picture(NAME, at(1, 12)))],
+    });
+    details({});
+    await openTab();
+
+    expect(section("Your media").textContent).toContain("Add media");
+
+    const card = section("Your media").querySelector<HTMLLIElement>("li")!;
+    await act(() => {
+      card.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 120,
+          clientY: 160,
+        }),
+      );
+    });
+    const menu = document.querySelector<HTMLElement>('[role="menu"]');
+    expect(menu).not.toBeNull();
+    expect(menu!.textContent).toContain("Show in folder");
+    expect(menu!.textContent).toContain("Copy file path");
+    expect(menu!.textContent).toContain("Move to the Recycle Bin");
+
+    // Scrolling the panel behind the open menu dismisses it.
+    await act(() => {
+      panel().dispatchEvent(new Event("scroll", { bubbles: false }));
+    });
+    expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 });
 
@@ -345,7 +573,7 @@ describe("the viewer", () => {
     details({ screenshotUrls: IGDB_SHOTS });
     await openTab();
     await act(() =>
-      section("Your screenshots")
+      section("Your media")
         .querySelector<HTMLButtonElement>("button[data-shot]")!
         .click(),
     );
@@ -359,7 +587,7 @@ describe("the viewer", () => {
     details({ screenshotUrls: IGDB_SHOTS });
     await openTab();
     await act(() =>
-      section("Your screenshots")
+      section("Your media")
         .querySelector<HTMLButtonElement>("button[data-shot]")!
         .click(),
     );
@@ -457,14 +685,14 @@ describe("with a controller", () => {
 
     await act(() => tabButton()!.click());
     const tabTiles = [
-      ...section("Your screenshots").querySelectorAll("button[aria-label]"),
+      ...section("Your media").querySelectorAll("button[data-shot]"),
       ...section("From IGDB").querySelectorAll("button"),
     ];
     expect(tabTiles).toHaveLength(7);
     for (const tile of tabTiles)
       expect(tile.getAttribute("data-controller-item")).toBe("screenshot");
     const showInFolder = [
-      ...section("Your screenshots").querySelectorAll("button"),
+      ...section("Your media").querySelectorAll("button"),
     ].find((button) => button.textContent === "Show in folder")!;
     expect(showInFolder.hasAttribute("data-controller-item")).toBe(false);
   });
