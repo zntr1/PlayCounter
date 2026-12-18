@@ -63,6 +63,37 @@ const contentOf = (records: Value[], kind: string, key: string) =>
   >;
 
 describe("editGame", () => {
+  it("reuses a batch lookup only for the current library", () => {
+    open(fixture());
+    expect(edit(ELDEN, { status: "finished" })).toHaveLength(1);
+    expect(edit("igdb#113112", { tier: "B" })).toHaveLength(1);
+    open([]);
+    expect(() => edit(ELDEN, { status: "finished" })).toThrow();
+  });
+
+  it("rejects a vanished destination without losing other changes", () => {
+    open(fixture());
+    expect(() =>
+      edit(ELDEN, { favorite: true, shelfChanges: { gone: true } }),
+    ).toThrow();
+    expect(edit(ELDEN, { shelfChanges: { gone: false } })).toEqual([]);
+  });
+
+  it("preserves shelf changes from the PC while the sheet was open", () => {
+    const records = fixture();
+    records.push({
+      kind: "shelf",
+      key: "pc",
+      content: { id: "pc", name: "Added on PC" },
+    });
+    contentOf(records, "journal", ELDEN).shelfIds = ["shelf-souls", "pc"];
+    open(records);
+    const edits = edit(ELDEN, { shelfChanges: { "shelf-souls": false } });
+    expect(edits[0].content.shelfIds).toEqual(["pc"]);
+    apply(records, edits);
+    expect(edit(ELDEN, { shelfChanges: { "shelf-souls": false } })).toEqual([]);
+  });
+
   it("changes the named fields and keeps the rest, unknown ones too", () => {
     const records = fixture();
     open(records);

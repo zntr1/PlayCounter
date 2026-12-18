@@ -142,6 +142,26 @@ describe("automatic backup scheduling", () => {
     ).toMatchObject({ lastBackupAt: now, lastBackupPath: savedPath });
   });
 
+  it("preserves iPhone day totals and PC notes in an automatic backup", async () => {
+    const session = {
+      id: 4_000_000_000_000_123,
+      gameId: 42,
+      exeName: "",
+      startedAt: "2026-09-14T12:00:00.000Z",
+      endedAt: "2026-09-14T12:01:00.000Z",
+      durationSeconds: 60,
+      origin: "iphone" as const,
+      dayOnly: true as const,
+      note: "Edited on PC",
+    };
+    useAppStore.setState({ recentSessions: [session] });
+    await start({ enabled: true });
+    expect(writes()).toHaveLength(1);
+    const { data } = JSON.parse(writes()[0][1].contents);
+    expect(() => validateBackupData(data, "data")).not.toThrow();
+    expect(data.sessions).toEqual([session]);
+  });
+
   it.each(["daily", "weekly"] as const)(
     "runs a %s backup when due, once after a long sleep",
     async (interval) => {

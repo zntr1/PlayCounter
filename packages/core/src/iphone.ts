@@ -49,6 +49,7 @@ import {
   hiddenGameKeys,
   journalHiddenIn,
   journalKey,
+  journalKeysByGame,
   matchesLibraryFilters,
   matchingJournalKeys,
   NAME_LIMIT,
@@ -182,6 +183,8 @@ export type GamePatch = {
   favorite?: boolean;
   note?: string;
   shelfIds?: string[];
+  /** The memberships toggled in a sheet, relative to the latest journal. */
+  shelfChanges?: Record<string, boolean>;
 };
 
 /** A record as the app stores it: the content as JSON text. */
@@ -224,6 +227,7 @@ const identityOf = (state: HydratedState) => {
 
 /** The account's records become the library every other call reads. */
 export function load(recordsJson: string, optionsJson = "{}") {
+  editIndex = null;
   const records = JSON.parse(recordsJson) as AccountRecordValue[];
   const options = JSON.parse(optionsJson) as LoadOptions;
   setPerFolderFiles(options.perFolderFiles ?? []);
@@ -246,6 +250,7 @@ export function load(recordsJson: string, optionsJson = "{}") {
 
 /** Forgets the library, as after signing out. */
 export function unload() {
+  editIndex = null;
   loaded = null;
   held = new Map();
 }
@@ -454,24 +459,42 @@ export function withoutNotes(kind: string, contentJson: string) {
   return stripped ? JSON.stringify(stripped) : contentJson;
 }
 
-/** The game with this key. */
-function gameOf(key: string, nowMs: number) {
-  const state = library();
+/** One batch uses a single time and loaded library. Resolve all game keys
+ * once, including for hideGames and the second lookup in writeGame. */
+function indexGames(state: HydratedState, nowMs: number) {
   const identity = identityOf(state);
-  const game = ownGamesFromState(
+  const games = ownGamesFromState(
     { ...state, userIgnoredProcesses: new Set() },
     nowMs,
-  ).find((it) => identity({ ...it, gameName: it.name }) === key);
+  );
+  const byKey = new Map<string, (typeof games)[number]>();
+  for (const game of games) {
+    const key = identity({ ...game, gameName: game.name });
+    if (!byKey.has(key)) byKey.set(key, game);
+  }
+  const journals = journalKeysByGame(state.gameJournals, identity);
+  return { state, nowMs, identity, byKey, journals };
+}
+
+let editIndex: ReturnType<typeof indexGames> | null = null;
+
+function gameOf(key: string, nowMs: number) {
+  const state = library();
+  if (editIndex?.state !== state || editIndex.nowMs !== nowMs) {
+    editIndex = indexGames(state, nowMs);
+  }
+  const { identity, byKey, journals } = editIndex;
+  const game = byKey.get(key);
   // i18n-exempt: a mistake in the app's code, never shown to the player
   if (!game) throw new Error("The library has no such game.");
-  return { state, identity, game };
+  return { state, identity, game, journals };
 }
 
 /** The same with what the player keeps about it. */
 function journalOf(key: string, nowMs: number) {
-  const { state, identity, game } = gameOf(key, nowMs);
+  const { state, identity, game, journals } = gameOf(key, nowMs);
   const ref = { ...game, gameName: game.name };
-  return { state, identity, ref, before: getGameJournal(state, ref) };
+  return { state, identity, ref, journals, before: getGameJournal(state, ref) };
 }
 
 /** The game's journals with the fields `set` names for each, as editGame
@@ -481,10 +504,13 @@ function writeGame(
   nowMs: number,
   set: (stored: Record<string, unknown>) => Record<string, unknown>,
 ) {
-  const { state, identity, ref } = journalOf(key, nowMs);
-  const keys = matchingJournalKeys(state.gameJournals, ref, identity).filter(
-    (it) => isObject(held.get(`journal ${it}`)),
-  );
+  const { state, identity, ref, journals } = journalOf(key, nowMs);
+  const keys = matchingJournalKeys(
+    state.gameJournals,
+    ref,
+    identity,
+    journals,
+  ).filter((it) => isObject(held.get(`journal ${it}`)));
   if (keys.length === 0) keys.push(journalKey(ref));
   const records = [];
   for (const it of keys) {
@@ -543,6 +569,26 @@ export function editGame(key: string, patchJson: string, nowMs: number) {
       .slice(0, Math.max(NOTE_LIMIT, before.note.length))
       .trim();
     if (note !== before.note) set.note = note;
+  }
+  if (patch.shelfChanges) {
+    const updated = new Set(before.shelfIds);
+    for (const [id, on] of Object.entries(patch.shelfChanges)) {
+      if (on) {
+        if (
+          !updated.has(id) &&
+          !state.personalShelves.some(
+            (shelf) => shelf.id === id && !shelf.filters,
+          )
+        ) {
+          // i18n-exempt: the app presents the save error in its own language
+          throw new Error("The shelf is no longer available.");
+        }
+        updated.add(id);
+      } else {
+        updated.delete(id);
+      }
+    }
+    patch.shelfIds = [...updated];
   }
   if (patch.shelfIds !== undefined) {
     // A shelf that fills itself takes no game by hand.
