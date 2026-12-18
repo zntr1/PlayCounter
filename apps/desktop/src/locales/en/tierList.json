@@ -53,5 +53,11 @@
   "Found on IGDB": "Found on IGDB",
   "From your library": "From your library",
   "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.",
-  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: not on {{shelf}}, on this list until you leave this page"
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: not on {{shelf}}, on this list until you leave this page",
+  "Which list": "Which list",
+  "My ratings": "My ratings",
+  "Free list": "Free list",
+  "Changes no ratings and is not saved.": "Changes no ratings and is not saved.",
+  "Clear tier": "Clear tier",
+  "Your free list is not saved. It goes when you leave.": "Your free list is not saved. It goes when you leave."
 }

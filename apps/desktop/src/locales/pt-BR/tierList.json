@@ -58,5 +58,11 @@
   "Found on IGDB": "Encontrado no IGDB",
   "From your library": "Da sua biblioteca",
   "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Fora de {{shelf}}. A prateleira continua como está: eles ficam nesta lista até você sair desta página.",
-  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: fora de {{shelf}}, nesta lista até você sair desta página"
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: fora de {{shelf}}, nesta lista até você sair desta página",
+  "Which list": "Qual lista",
+  "My ratings": "Minhas avaliações",
+  "Free list": "Lista livre",
+  "Changes no ratings and is not saved.": "Não muda nenhuma avaliação e não é salva.",
+  "Clear tier": "Remover tier",
+  "Your free list is not saved. It goes when you leave.": "Sua lista livre não é salva. Ela some quando você sair."
 }

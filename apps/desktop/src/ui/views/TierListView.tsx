@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -51,6 +52,7 @@ import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
   useTierListEntry,
+  type FreeTierPlace,
   type TemporaryTierGame,
 } from "../tierListEntry";
 
@@ -244,6 +246,9 @@ export function TierListView() {
     then?: () => void;
   } | null>(null);
   const [sharing, setSharing] = useState(false);
+  // "My ratings": the games' own tiers. "Free list": places only here.
+  const [freeMode, setFreeMode] = useState(false);
+  const freePlaces = useTemporaryTierGames((state) => state.free);
   const [menu, setMenu] = useState<{
     game: CardGame;
     position: { x: number; y: number };
@@ -269,12 +274,39 @@ export function TierListView() {
   );
   // Games a shelf hides from All games are not on this page, so they never
   // end up in a shared picture.
+  /** In the free list every game shows its place there, not its tier. */
+  const asShown = useCallback(
+    (cards: readonly CardGame[]): CardGame[] =>
+      freeMode
+        ? cards.map((card) => {
+            const { tier: _tier, tierPos: _tierPos, ...rest } = card;
+            const place = freePlaces?.[card.key];
+            return place
+              ? {
+                  ...rest,
+                  tier: place.tier,
+                  ...(place.tierPos === undefined
+                    ? {}
+                    : { tierPos: place.tierPos }),
+                }
+              : rest;
+          })
+        : [...cards],
+    [freeMode, freePlaces],
+  );
   const games = useMemo(
     () =>
-      (card?.library ?? []).filter((game) => !hidden.has(identity(ref(game)))),
-    [card, hidden, identity],
+      asShown(
+        (card?.library ?? []).filter(
+          (game) => !hidden.has(identity(ref(game))),
+        ),
+      ),
+    [card, hidden, identity, asShown],
   );
-  const temporaryCards = useMemo(() => temporary.map(asCard), [temporary]);
+  const temporaryCards = useMemo(
+    () => asShown(temporary.map(asCard)),
+    [temporary, asShown],
+  );
   const library = useMemo(
     () =>
       shelf === "all"
@@ -302,8 +334,8 @@ export function TierListView() {
   // Every game of a tier, the ones the picked shelf leaves out included: a
   // drop leaves those where they are.
   const fullRows = useMemo(
-    () => tierRows([...(card?.library ?? []), ...temporaryCards]),
-    [card, temporaryCards],
+    () => tierRows([...asShown(card?.library ?? []), ...temporaryCards]),
+    [card, temporaryCards, asShown],
   );
   const pool = useMemo(
     () => [
@@ -418,8 +450,10 @@ export function TierListView() {
       (game.igdbId === undefined || !known.has(`igdb:${game.igdbId}`)),
   );
 
-  // Leaving with games added for this list asks first: they are not saved.
-  const hasTemporary = temporary.length > 0;
+  // Leaving with games added for this list, or with a free list, asks
+  // first: neither is saved.
+  const hasFree = Object.keys(freePlaces ?? {}).length > 0;
+  const hasTemporary = temporary.length > 0 || hasFree;
   useEffect(() => {
     if (!hasTemporary) return;
     setViewLeaveGuard((view) => {
@@ -428,11 +462,21 @@ export function TierListView() {
     });
     return () => setViewLeaveGuard(null);
   }, [hasTemporary]);
+  /** Places in the free list; null takes a game off it. */
+  const setFree = (patch: Record<string, FreeTierPlace | null>) =>
+    useTemporaryTierGames.setState((state) => {
+      const next = { ...(state.free ?? {}) };
+      for (const [key, place] of Object.entries(patch)) {
+        if (place) next[key] = place;
+        else delete next[key];
+      }
+      return { free: next };
+    });
   // Taken down while another page shows (a guide moved on): they go too.
   useEffect(
     () => () => {
       if (useAppStore.getState().activeView !== "tierList")
-        useTemporaryTierGames.setState({ games: [], borrowed: [] });
+        useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
     },
     [],
   );
@@ -440,7 +484,7 @@ export function TierListView() {
     const to = leaving;
     setLeaving(null);
     setViewLeaveGuard(null);
-    useTemporaryTierGames.setState({ games: [], borrowed: [] });
+    useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
     if (!to) return;
     to.then?.();
     useAppStore.getState().setActiveView(to.view);
@@ -462,6 +506,13 @@ export function TierListView() {
 
   /** The tier from a key or the menu; a new tier puts the game at its end. */
   const setTier = (game: CardGame, tier: GameTier | null) => {
+    if (freeMode) {
+      if (game.tier === tier) return;
+      if (isLibraryResult(game)) borrow(game);
+      const onList = isCatalog(game) ? addToList(game) : game;
+      setFree({ [onList.key]: tier ? { tier } : null });
+      return;
+    }
     if (isCatalog(game)) {
       addToList(game, tier ?? undefined);
       return;
@@ -487,6 +538,14 @@ export function TierListView() {
       moved.key,
       before?.key ?? null,
     );
+    if (freeMode) {
+      setFree(
+        Object.fromEntries(
+          [...writes].map(([key, tierPos]) => [key, { tier, tierPos }]),
+        ),
+      );
+      return;
+    }
     const saved: { game: GameIdentityRef; tierPos: number }[] = [];
     const kept = new Map<string, Partial<TemporaryTierGame>>();
     const seen = new Set<string>();
@@ -948,6 +1007,33 @@ export function TierListView() {
       style={height ? { height } : undefined}
     >
       <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          role="group"
+          aria-label={t("Which list")}
+          className="inline-flex overflow-hidden rounded-lg border border-border"
+        >
+          {[false, true].map((free) => (
+            <button
+              key={String(free)}
+              type="button"
+              aria-pressed={freeMode === free}
+              onClick={() => setFreeMode(free)}
+              className={cn(
+                "px-3 py-1.5 text-[13px] font-semibold transition-colors first:border-r first:border-border",
+                freeMode === free
+                  ? "bg-accent-tint text-accent-ink"
+                  : "text-text-muted hover:bg-surface-hover hover:text-text",
+              )}
+            >
+              {free ? t("Free list") : t("My ratings")}
+            </button>
+          ))}
+        </div>
+        {freeMode ? (
+          <span className="text-[12.5px] text-text-faint">
+            {t("Changes no ratings and is not saved.")}
+          </span>
+        ) : null}
         {fromProfile ? (
           <Button
             icon={ArrowLeft}
@@ -1172,13 +1258,27 @@ export function TierListView() {
         </section>
       </div>
 
-      {menu && (isTemporary(menu.game) || isCatalog(menu.game)) ? (
+      {menu && (freeMode || isTemporary(menu.game) || isCatalog(menu.game)) ? (
         <ContextMenu
           open
           position={menu.position}
           onClose={() => setMenu(null)}
           ariaLabel={menu.game.name}
         >
+          {freeMode && !isTemporary(menu.game) && !isCatalog(menu.game) ? (
+            <>
+              <ContextMenuItem
+                icon={Info}
+                onClick={() => {
+                  setMenu(null);
+                  openDetails(menu.game);
+                }}
+              >
+                {t("Open Details")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
           {GAME_TIERS.map((tier) => (
             <ContextMenuItem
               key={tier}
@@ -1191,6 +1291,17 @@ export function TierListView() {
               {tierMenuLabel(tier)}
             </ContextMenuItem>
           ))}
+          {freeMode && menu.game.tier ? (
+            <ContextMenuItem
+              icon={X}
+              onClick={() => {
+                setMenu(null);
+                setTier(menu.game, null);
+              }}
+            >
+              {t("Clear tier")}
+            </ContextMenuItem>
+          ) : null}
           {isTemporary(menu.game) ? (
             <>
               <ContextMenuSeparator />
@@ -1260,12 +1371,19 @@ export function TierListView() {
             </div>
           }
         >
-          <p className="text-sm text-text-muted">
-            {t(
-              "The {{count, number}} games you added only for this list are not saved. They go when you leave.",
-              { count: temporary.length },
-            )}
-          </p>
+          <div className="grid gap-2 text-sm text-text-muted">
+            {hasFree ? (
+              <p>{t("Your free list is not saved. It goes when you leave.")}</p>
+            ) : null}
+            {temporary.length ? (
+              <p>
+                {t(
+                  "The {{count, number}} games you added only for this list are not saved. They go when you leave.",
+                  { count: temporary.length },
+                )}
+              </p>
+            ) : null}
+          </div>
         </Modal>
       ) : null}
     </div>

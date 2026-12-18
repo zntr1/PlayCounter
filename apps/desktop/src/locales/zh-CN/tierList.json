@@ -48,5 +48,11 @@
   "Found on IGDB": "在 IGDB 上找到",
   "From your library": "来自你的游戏库",
   "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "不在 {{shelf}} 中。分类架保持不变：它们会留在此榜单中，直到你离开此页面。",
-  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}：不在 {{shelf}} 中，在你离开此页面前留在此榜单"
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}：不在 {{shelf}} 中，在你离开此页面前留在此榜单",
+  "Which list": "哪个榜单",
+  "My ratings": "我的评级",
+  "Free list": "自由榜单",
+  "Changes no ratings and is not saved.": "不会改变任何评级，也不会保存。",
+  "Clear tier": "清除评级",
+  "Your free list is not saved. It goes when you leave.": "你的自由榜单不会被保存，离开后就会消失。"
 }

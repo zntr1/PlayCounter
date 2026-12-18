@@ -63,5 +63,11 @@
   "Found on IGDB": "Найдено в IGDB",
   "From your library": "Из вашей библиотеки",
   "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.": "Не на полке {{shelf}}. Полка не меняется: игры остаются в этом списке, пока вы не уйдёте со страницы.",
-  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: не на полке {{shelf}}, в этом списке, пока вы не уйдёте со страницы"
+  "{{game}}: not on {{shelf}}, on this list until you leave this page": "{{game}}: не на полке {{shelf}}, в этом списке, пока вы не уйдёте со страницы",
+  "Which list": "Какой список",
+  "My ratings": "Мои оценки",
+  "Free list": "Свободный список",
+  "Changes no ratings and is not saved.": "Не меняет оценки и не сохраняется.",
+  "Clear tier": "Убрать тир",
+  "Your free list is not saved. It goes when you leave.": "Ваш свободный список не сохраняется. Он исчезнет, когда вы уйдёте."
 }

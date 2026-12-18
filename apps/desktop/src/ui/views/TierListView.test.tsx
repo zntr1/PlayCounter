@@ -87,7 +87,7 @@ beforeEach(() => {
     personalShelves: [{ id: "fav", name: "Favorites of mine" }],
   });
   useTierListEntry.setState({ fromProfile: false, tier: null });
-  useTemporaryTierGames.setState({ games: [] });
+  useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
   searchLibraryGames.mockReset();
   searchLibraryGames.mockResolvedValue([
     {
@@ -640,5 +640,82 @@ describe("library games a picked shelf leaves out", () => {
     await render();
     await typeSearch("portal");
     expect(section("From your library")).toBeNull();
+  });
+});
+
+// Phil, 2026-12-15: a list on another basis ("Soulslikes, easiest to
+// hardest") must not change the games' own tiers. (A): a free list, only on
+// the page, never saved.
+describe("the free list", () => {
+  const mode = (label: string) =>
+    act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((button) => button.textContent === label)!
+        .click(),
+    );
+  const key = (name: string, init: KeyboardEventInit) =>
+    act(async () => {
+      cover(name).focus();
+      cover(name).dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, ...init }),
+      );
+    });
+
+  it("starts empty: every game waits in Unranked, the rated ones too", async () => {
+    await rate("Elden Ring", "S");
+    await render();
+    await mode("Free list");
+    expect(names(row("S"))).toEqual([]);
+    expect(names(pool())).toContain("Elden Ring");
+  });
+
+  it("never changes a game's own tier", async () => {
+    await rate("Elden Ring", "S");
+    await render();
+    await mode("Free list");
+    await key("Elden Ring", { key: "f" });
+    expect(names(row("F"))).toEqual(["Elden Ring"]);
+    await dragTo("Hades", row("F"), 0);
+    await release();
+    expect(names(row("F"))).toEqual(["Hades", "Elden Ring"]);
+    expect(tierOf("Elden Ring")).toBe("S");
+    expect(tierOf("Hades")).toBeUndefined();
+
+    await mode("My ratings");
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+    expect(names(row("F"))).toEqual([]);
+    // Back to the free list: it is still there while the page is open.
+    await mode("Free list");
+    expect(names(row("F"))).toEqual(["Hades", "Elden Ring"]);
+  });
+
+  it("asks before the page is left, and is gone after", async () => {
+    await render();
+    await mode("Free list");
+    await key("Celeste", { key: "b" });
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("tierList");
+    expect(document.body.textContent).toContain(
+      "Your free list is not saved. It goes when you leave.",
+    );
+    await act(async () =>
+      [...document.querySelectorAll("button")]
+        .find((button) => button.textContent === "Leave")!
+        .click(),
+    );
+    expect(useAppStore.getState().activeView).toBe("history");
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => useAppStore.getState().setActiveView("tierList"));
+    await render();
+    await mode("Free list");
+    expect(names(row("B"))).toEqual([]);
+  });
+
+  it("leaves without a question while the free list is still empty", async () => {
+    await render();
+    await mode("Free list");
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("history");
   });
 });
