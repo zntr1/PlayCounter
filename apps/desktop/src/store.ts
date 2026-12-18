@@ -486,6 +486,23 @@ export type AppState = {
     games: readonly GameIdentityRef[],
     tier: GameTier | null,
   ) => number;
+  /** The Tier list page's drop: `game` into `tier`, right before `before`
+   *  (null: at the end). `row` is that tier's games in the order the page
+   *  has them, hidden ones included. */
+  placeInTier: (
+    game: GameIdentityRef,
+    tier: GameTier,
+    row: readonly GameIdentityRef[],
+    before: GameIdentityRef | null,
+  ) => void;
+  /** Places inside `tier` the page worked out itself (tierList.ts's
+   *  `placement`, with games only on the page among them). `moved` gets the
+   *  tier too. */
+  setTierPlaces: (
+    tier: GameTier,
+    moved: GameIdentityRef | null,
+    places: readonly { game: GameIdentityRef; tierPos: number }[],
+  ) => void;
   addGamesToShelf: (
     games: readonly GameIdentityRef[],
     shelfId: string,
@@ -1061,6 +1078,14 @@ function sameExceptSeenThisMinute<T extends { lastSeenAt: string }>(
   );
 }
 
+/** A page that would lose something by being left asks first (the Tier
+ *  list's games added only for one list). It returns true to stay; the page
+ *  then asks the player and changes the view itself. */
+let viewLeaveGuard: ((next: ViewId) => boolean) | null = null;
+export function setViewLeaveGuard(guard: ((next: ViewId) => boolean) | null) {
+  viewLeaveGuard = guard;
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   gameJournals: {},
   personalShelves: [],
@@ -1150,7 +1175,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   installSource: "direct",
   cleanup: null,
   settings: createDefaultSettings(),
-  setActiveView: (activeView) => set({ activeView }),
+  setActiveView: (activeView) => {
+    if (activeView !== get().activeView && viewLeaveGuard?.(activeView)) return;
+    set({ activeView });
+  },
   setSettingsGroup: (settingsGroup) => set({ settingsGroup }),
   setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
   setInstallSource: (installSource) => set({ installSource }),

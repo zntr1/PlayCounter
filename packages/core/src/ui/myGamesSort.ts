@@ -1,4 +1,5 @@
 import { tierRank, type GameTier } from "../personalLibrary";
+import { comparePositions } from "../tierList";
 
 export type MyGamesSortKey =
   | "recent"
@@ -30,6 +31,8 @@ export type MyGamesSortValue = {
   addedAt?: string;
   /** Your tier from the game's journal. Absent = not rated. */
   tier?: GameTier;
+  /** The game's place inside its tier (tierList.ts). */
+  tierPos?: number;
   /** IGDB's Main story time in seconds. Absent = unknown or not loaded. */
   mainStorySeconds?: number;
   /** IGDB's rating, 0-100. Absent = unknown or not loaded. */
@@ -150,9 +153,11 @@ export function compareMyGames(
       order = addedTime(right) - addedTime(left);
       break;
     case "tier":
-      // Unrated games come last; inside a tier, the most played first.
+      // Unrated games come last; inside a tier, the player's order from the
+      // Tier list page, then the most played first.
       order =
         tierRank(right.tier) - tierRank(left.tier) ||
+        comparePositions(left.tierPos, right.tierPos) ||
         right.totalSeconds - left.totalSeconds;
       break;
     case "timeToBeat":

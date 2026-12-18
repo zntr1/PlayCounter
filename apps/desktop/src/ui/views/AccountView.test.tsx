@@ -74,6 +74,8 @@ import { AccountButton } from "../account/AccountButton";
 import { forgetCoverWall } from "../account/profileArt";
 import { forgetInlinedCardArt } from "../account/ShareCardDialog";
 import { useProfileStageArt } from "../account/stageArt";
+import { Showcase } from "../account/Showcase";
+import { useTierListEntry } from "../tierListEntry";
 import AccountView from "./AccountView";
 import { SettingsView } from "./SettingsView";
 
@@ -756,12 +758,17 @@ describe("with an account", () => {
         (candidate) => candidate.textContent?.trim() === label,
       );
 
-    it("shows six covers of a tier and only S to C while the tier list is normal", async () => {
+    // docs/tier-list-plan.md, "The Profile's tier block": "+N" now also
+    // in the Normal block, where rows were cut without it.
+    it("shows six places of a tier, the rest as +N, and only S to C while the tier list is normal", async () => {
       await render(createElement(AccountView));
       const tiers = block("Tier list");
-      expect(tiers.querySelectorAll("img")).toHaveLength(7);
+      // S: five covers and +25; B: its one cover.
+      expect(tiers.querySelectorAll("img")).toHaveLength(6);
+      expect(
+        tiers.querySelector('[data-more-tier="S"]')?.textContent,
+      ).toBe("+25Tier list");
       expect(tiers.textContent).toContain("D and F: 1 game");
-      expect(tiers.textContent).not.toContain("+");
     });
 
     it("shows every tier at full width, with what does not fit as +N", async () => {
@@ -776,11 +783,76 @@ describe("with an account", () => {
       ]);
       // 15 places of at most 94 px: 14 covers and the rest.
       expect(lanes[0].querySelectorAll("img")).toHaveLength(14);
-      expect(lanes[0].textContent).toBe("S30+16");
+      expect(lanes[0].textContent).toBe("S30+16Tier list");
       expect(lanes[2].textContent).toBe("F1");
       expect(tiers.textContent).not.toContain("D and F");
       // Nothing else is in its row.
       expect(tiers.parentElement?.children).toHaveLength(1);
+    });
+
+    // docs/tier-list-plan.md, "The Profile's tier block".
+    it("opens the Tier list page at the tier from +N, at D or F from D and F, and from Open", async () => {
+      await render(createElement(AccountView));
+      const tiers = block("Tier list");
+      await act(async () =>
+        tiers.querySelector<HTMLElement>('[data-more-tier="S"]')!.click(),
+      );
+      expect(useAppStore.getState().activeView).toBe("tierList");
+      expect(useTierListEntry.getState()).toEqual({
+        fromProfile: true,
+        tier: "S",
+      });
+
+      useAppStore.getState().setActiveView("profile");
+      await render(createElement(AccountView));
+      await act(async () =>
+        [...block("Tier list").querySelectorAll("button")]
+          .find((button) => button.textContent?.startsWith("D and F"))!
+          .click(),
+      );
+      expect(useTierListEntry.getState().tier).toBe("F");
+
+      useAppStore.getState().setActiveView("profile");
+      await render(createElement(AccountView));
+      await act(async () => size("Tier list", "Open")!.click());
+      expect(useAppStore.getState().activeView).toBe("tierList");
+      expect(useTierListEntry.getState().tier).toBeNull();
+    });
+
+    it("on the website, which has no Tier list page, opens and closes the row where it is", async () => {
+      useAppStore.getState().updatePlayerProfile({ wide: ["tiers"] });
+      await render(
+        createElement(Showcase, { editing: false, onDone: () => undefined }),
+      );
+      const lane = () =>
+        block("Tier list").querySelector<HTMLElement>('[data-tier="S"]')!;
+      expect(block("Tier list").textContent).not.toContain("Open");
+      await act(async () =>
+        lane().querySelector<HTMLElement>('[data-more-tier="S"]')!.click(),
+      );
+      expect(useAppStore.getState().activeView).not.toBe("tierList");
+      expect(lane().querySelectorAll("img")).toHaveLength(30);
+      await act(async () =>
+        [...lane().querySelectorAll("button")]
+          .find((button) => button.textContent === "Show less")!
+          .click(),
+      );
+      expect(lane().querySelectorAll("img")).toHaveLength(14);
+    });
+
+    it("on the website shows D and F below the others on request", async () => {
+      await render(
+        createElement(Showcase, { editing: false, onDone: () => undefined }),
+      );
+      const toggle = () =>
+        [...block("Tier list").querySelectorAll("button")].find((button) =>
+          /D and F/.test(button.textContent ?? ""),
+        )!;
+      expect(toggle().textContent).toBe("Show D and F: 1 game");
+      await act(async () => toggle().click());
+      expect(block("Tier list").textContent).toContain("F");
+      expect(toggle().textContent).toBe("Hide D and F");
+      expect(block("Tier list").querySelectorAll("img")).toHaveLength(7);
     });
 
     it("picks Normal or Full width per block while the showcase is edited", async () => {

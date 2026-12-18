@@ -130,6 +130,21 @@ describe("Tier list", () => {
     expect(s.games).toHaveLength(9);
     expect(s.count).toBe(9);
   });
+
+  // docs/tier-list-plan.md: the Profile's block shows the order the player
+  // set on the Tier list page.
+  it("follows the player's order inside a tier, the games without a place after it", () => {
+    const card = build([
+      game("Hades", 212, 2, { facts: { tier: "S" } }),
+      game("Baldur's Gate 3", 186, 3, { facts: { tier: "S", tierPos: 2 } }),
+      game("Titanfall 2", 12, 6, { facts: { tier: "S", tierPos: 1 } }),
+    ]);
+    expect(card.tiers[0].games.map((entry) => entry.name)).toEqual([
+      "Titanfall 2",
+      "Baldur's Gate 3",
+      "Hades",
+    ]);
+  });
 });
 
 describe("Where you play", () => {

@@ -9,6 +9,7 @@ import { HoldsList } from "../account/HoldsList";
 import { PlayerCard } from "../account/PlayerCard";
 import { ProfileStage } from "../account/ProfileStage";
 import { Showcase } from "../account/Showcase";
+import { openTierList } from "../tierListEntry";
 import { SignInDialog } from "../account/SignInDialog";
 import { Panel } from "../components";
 import { Button } from "../primitives";
@@ -132,6 +133,7 @@ function SignedIn() {
         <Showcase
           editing={editingShowcase}
           onDone={() => setEditingShowcase(false)}
+          onOpenTiers={openTierList}
         />
       </div>
       {naming ? <NameDialog onClose={() => setNaming(false)} /> : null}

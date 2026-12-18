@@ -11,6 +11,7 @@ import {
   type GameStatus,
   type GameTier,
 } from "../personalLibrary";
+import { comparePositions } from "../tierList";
 
 /* What the player's card shows of the library (docs/profile-plan.md): the
    same games and hours My Games shows. My Games builds its list once and
@@ -19,6 +20,8 @@ import {
 /** What the player keeps about a game (its journal), as the card needs it. */
 export type CardFacts = {
   tier?: string;
+  /** The game's place inside its tier (tierList.ts). */
+  tierPos?: number;
   status?: GameStatus | null;
   /** When the status was set; absent on older statuses. */
   statusAt?: string;
@@ -41,6 +44,7 @@ export type CardGame = {
   sessions: number;
   lastPlayedAt?: string;
   tier?: GameTier;
+  tierPos?: number;
   status: GameStatus | null;
   favorite: boolean;
   shelfIds: string[];
@@ -58,7 +62,8 @@ export type PlayerCardData = {
   games: number;
   /** Every game with playtime, most played first. */
   top: CardGame[];
-  /** The rated games by tier, best tier first; most played first. */
+  /** The rated games by tier, best tier first; in the player's order, the
+   *  games without a place most played first. */
   tiers: { tier: GameTier; games: CardGame[]; count: number }[];
   /** Games with a tier. */
   rated: number;
@@ -179,6 +184,9 @@ export function buildPlayerCard<Game extends LibraryGame>(
         ? { lastPlayedAt: game.lastPlayedAt }
         : {}),
       ...(tier ? { tier } : {}),
+      ...(tier && typeof facts.tierPos === "number"
+        ? { tierPos: facts.tierPos }
+        : {}),
       status,
       favorite: facts.favorite === true,
       shelfIds: [...(facts.shelfIds ?? [])],
@@ -198,7 +206,10 @@ export function buildPlayerCard<Game extends LibraryGame>(
     games: games.length,
     top: library.filter((game) => game.seconds > 0),
     tiers: GAME_TIERS.map((tier) => {
-      const rated = library.filter((game) => game.tier === tier);
+      // The player's order from the Tier list page, then the most played.
+      const rated = library
+        .filter((game) => game.tier === tier)
+        .sort((left, right) => comparePositions(left.tierPos, right.tierPos));
       return { tier, games: rated, count: rated.length };
     }).filter((row) => row.count > 0),
     rated: library.filter((game) => game.tier).length,
