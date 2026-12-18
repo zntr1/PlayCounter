@@ -38,9 +38,42 @@ export function mergeRecord(
       merged[field] = bothNotes(base[field], theirs[field], mine[field]);
     } else if (field === NOTED_LIST) {
       merged[field] = withBothNotes(base[field], theirs[field], mine[field]);
+    } else if (
+      field === "shelfIds" &&
+      hasMemberships(base) &&
+      hasMemberships(theirs) &&
+      hasMemberships(mine)
+    ) {
+      merged[field] = mergeMemberships(
+        base.shelfIds,
+        theirs.shelfIds,
+        mine.shelfIds,
+      );
     } else merged[field] = mine[field];
   }
   return merged;
+}
+
+// Only a game's journal stores independent shelf memberships. Other arrays
+// keep the usual whole-field rule, including unfamiliar record shapes.
+function hasMemberships(
+  record: Record<string, unknown>,
+): record is Record<string, unknown> & { shelfIds: string[] } {
+  return (
+    isObject(record.game) &&
+    Array.isArray(record.shelfIds) &&
+    record.shelfIds.every((id) => typeof id === "string")
+  );
+}
+
+/** Apply only local membership changes to the server's ordered list. */
+function mergeMemberships(base: string[], theirs: string[], mine: string[]) {
+  const before = new Set(base);
+  const here = new Set(mine);
+  const merged = new Set(theirs);
+  for (const id of before) if (!here.has(id)) merged.delete(id);
+  for (const id of here) if (!before.has(id)) merged.add(id);
+  return [...merged];
 }
 
 /* A note is free text, and a PC can have one the account never saw: notes

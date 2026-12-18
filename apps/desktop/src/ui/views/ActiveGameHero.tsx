@@ -20,7 +20,7 @@ import { gameSecondsKeys } from "@playcounter/core/gameSeconds";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import type { ProviderFloor } from "@playcounter/core/library/playtimeFloor";
 import { GameCover } from "../GameCover";
-import { usePickedCovers } from "../../pickedCovers";
+import { useCoverUrl } from "../../pickedCovers";
 import {
   adjustmentSecondsFor,
   effectiveTotalSeconds,
@@ -51,10 +51,15 @@ import { getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
 import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
 import { NowPlayingCounters } from "../counters/CounterParts";
-import { openGameCounters } from "../openGameDetails";
+import {
+  openGameContextMenu,
+  openGameCounters,
+  openGameDetails,
+} from "../openGameDetails";
 import { NowPlayingScreenshots } from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
+const myGamesT = getT("myGames");
 
 type ActiveGameHeroProps = {
   session: ActiveSession;
@@ -113,7 +118,6 @@ export function ActiveGameHero({
 }: ActiveGameHeroProps) {
   const paused = Boolean(session.pausedAt);
   const journal = useGameJournal(session);
-  const pickedCovers = usePickedCovers();
   const provenance = useAppStore(
     useShallow((state) =>
       emulatorSessionProvenance(
@@ -133,7 +137,7 @@ export function ActiveGameHero({
   );
   const activeNote = journalNote(journal, session.playthroughId ?? null);
   const sessionKey = resolvedCanonicalGameKey(session, resolveIgdbId);
-  const coverUrl = pickedCovers[sessionKey] ?? session.coverUrl;
+  const coverUrl = useCoverUrl(session, session.coverUrl);
   // Counted like the import snapshot, so time since the import matches My
   // Games.
   const recordedByGame = useMemo(
@@ -259,19 +263,62 @@ export function ActiveGameHero({
       data-tour={tourAnchor}
     >
       <div className="relative grid gap-8 p-7 sm:grid-cols-[250px_minmax(0,1fr)]">
-        {coverUrl ? (
-          <GameCover
-            src={coverUrl}
-            alt=""
-            loading="eager"
-            highRes
-            large
-            className="aspect-[3/4] w-full rounded-xl bg-surface-hover object-cover shadow-card-hover ring-1 ring-white/10"
-          />
+        {tourAnchor ? (
+          coverUrl ? (
+            <GameCover
+              src={coverUrl}
+              alt=""
+              loading="eager"
+              highRes
+              large
+              className="aspect-[3/4] w-full self-start rounded-xl bg-surface-hover object-cover shadow-card-hover ring-1 ring-white/10"
+            />
+          ) : (
+            <div className="grid aspect-[3/4] w-full self-start place-items-center rounded-xl bg-surface-hover text-text-faint ring-1 ring-white/10">
+              <Gamepad2 size={36} />
+            </div>
+          )
         ) : (
-          <div className="grid aspect-[3/4] w-full place-items-center rounded-xl bg-surface-hover text-text-faint ring-1 ring-white/10">
-            <Gamepad2 size={36} />
-          </div>
+          <button
+            type="button"
+            aria-label={myGamesT("Open details for {{name}}", {
+              name: session.gameName,
+            })}
+            title={myGamesT("Open details")}
+            onClick={() => openGameDetails(session)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              // Keyboard contextmenu (ContextMenu / Shift+F10) reports (0, 0).
+              const position =
+                event.clientX === 0 && event.clientY === 0
+                  ? (() => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      return {
+                        x: rect.left + rect.width / 2,
+                        y: rect.top + rect.height / 2,
+                      };
+                    })()
+                  : { x: event.clientX, y: event.clientY };
+              openGameContextMenu(session, position);
+            }}
+            className="relative block aspect-[3/4] w-full self-start cursor-pointer overflow-hidden rounded-xl bg-surface-hover p-0 shadow-card-hover ring-1 ring-white/10 transition hover:brightness-105 hover:ring-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          >
+            {coverUrl ? (
+              <GameCover
+                src={coverUrl}
+                alt=""
+                loading="eager"
+                highRes
+                large
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="grid h-full w-full place-items-center text-text-faint">
+                <Gamepad2 size={36} aria-hidden="true" />
+              </span>
+            )}
+          </button>
         )}
 
         <div className="flex min-w-0 flex-col">

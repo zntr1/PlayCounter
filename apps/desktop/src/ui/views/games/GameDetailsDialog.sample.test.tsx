@@ -322,6 +322,7 @@ describe("other games' Details are unchanged", () => {
     expect(tabs()).toEqual([
       "General",
       "How long to beat",
+      "Media",
       "Files",
       "Counters",
     ]);
@@ -339,6 +340,7 @@ describe("other games' Details are unchanged", () => {
     expect(tabs()).toEqual([
       "General",
       "How long to beat",
+      "Media",
       "Files",
       "Counters",
     ]);

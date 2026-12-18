@@ -17,6 +17,7 @@ import { initializeQuickAdd,disposeQuickAdd } from "./quickAdd";
 import { disposeCounterKeys,initializeCounterKeys } from "./counterInput";
 import { disposeCounterBox,initializeCounterBox } from "./counterBox";
 import { initializeScreenshots,disposeScreenshots } from "./screenshots";
+import { initializeLinkedMedia, disposeLinkedMedia } from "./media";
 import { disposeScreenshotBox,initializeScreenshotBox } from "./screenshotBox";
 import {
   initializeLiveTimer,
@@ -560,6 +561,7 @@ export async function initializeTracker() {
     togglePauseSession(sessionId);
   });
   initializeScreenshots(runningGamePids);
+  initializeLinkedMedia();
   initializeScreenshotBox(runningGamePids);
   initializeAutoPause({
     gamePids: runningGamePids,
@@ -634,6 +636,7 @@ export async function stopTrackerForReset() {
   disposeCounterBox();
   disposeLiveTimer();
   disposeScreenshots();
+  disposeLinkedMedia();
   disposeScreenshotBox();
   disposeAutoPause();
   disposePhoneCompanion();
@@ -734,6 +737,7 @@ async function finishTrackerStartup() {
     disposeCounterBox();
     disposeLiveTimer();
     disposeScreenshots();
+    disposeLinkedMedia();
     disposeScreenshotBox();
     disposeAutoPause();
     disposePhoneCompanion();
@@ -7267,6 +7271,7 @@ export function evaluateAndStoreMilestones(
   for (const notification of delivered) {
     state.addToast({
       tone: "success",
+      milestone: true,
       emoji: notificationEmoji(notification.kind),
       title: notification.title,
       detail: notification.body,

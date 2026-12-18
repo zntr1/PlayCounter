@@ -8,6 +8,7 @@ import {
   games,
   hideGames,
   load,
+  merge,
   removeGame,
   setPlaytime,
   shelves,
@@ -151,6 +152,53 @@ describe("a new shelf", () => {
     expect(game(ELDEN)!.shelfIds).toEqual(["new-one"]);
     expect(addShelf("x", "  ")).toBe("[]");
     expect(addShelf("new-one", "Again")).toBe("[]");
+  });
+});
+
+describe("shelf membership changed while offline", () => {
+  const journal = (shelfIds: string[], extra = {}) =>
+    JSON.stringify({
+      game: { gameId: 1001, source: "igdb", igdbId: 119133 },
+      shelfIds,
+      ...extra,
+    });
+
+  it("keeps both additions in account order, with a shared addition only once", () => {
+    const result = merge(
+      journal(["a"]),
+      journal(["a", "pc", "both"], { favorite: true }),
+      journal(["a", "phone", "both"], { tier: "S" }),
+    );
+    expect(JSON.parse(result)).toMatchObject({
+      shelfIds: ["a", "pc", "both", "phone"],
+      favorite: true,
+      tier: "S",
+    });
+  });
+
+  it("respects removals on either device and is stable on retry", () => {
+    const base = journal(["keep", "hidden-games", "old"]);
+    const pc = journal(["keep", "old", "pc"]);
+    const phone = journal(["keep", "hidden-games", "phone"]);
+    const merged = merge(base, pc, phone);
+    expect(JSON.parse(merged).shelfIds).toEqual(["keep", "pc", "phone"]);
+    expect(merge(base, merged, phone)).toBe(merged);
+    expect(JSON.parse(merge(base, phone, pc)).shelfIds).toEqual([
+      "keep",
+      "phone",
+      "pc",
+    ]);
+  });
+
+  it("leaves other lists and non-journal records on the usual field rule", () => {
+    const result = merge(
+      journal([], { list: ["a"] }),
+      journal([], { list: ["a", "pc"] }),
+      journal([], { list: ["a", "phone"] }),
+    );
+    expect(JSON.parse(result).list).toEqual(["a", "phone"]);
+    const list = (id: string) => JSON.stringify({ shelfIds: [id] });
+    expect(merge(list("a"), list("pc"), list("phone"))).toBe(list("phone"));
   });
 });
 

@@ -6,11 +6,11 @@ import {
   Clock3,
   Download,
   ExternalLink,
+  Film,
   Flag,
   FolderOpen,
   Gamepad2,
   Hourglass,
-  Images,
   Skull,
   Info,
   Loader2,
@@ -47,6 +47,7 @@ import type {
 import type { LocalLinkRef } from "../../../localLinks";
 import {
   canCancelCommunitySuggestion,
+  canonicalGameKey,
   fileMatchSource,
   gameMetadataKey,
   selectLibraryExeCache,
@@ -84,9 +85,12 @@ import { achievementSources, GameAchievementsTab } from "./GameAchievementsTab";
 import { Figure, Panel, SkeletonBar, SourceTag } from "./detailsPanels";
 import {
   GameScreenshotsTab,
+  MediaDropOverlay,
   ScreenshotStrip,
   useDetailsScreenshots,
 } from "./GameScreenshots";
+import { linkDroppedMediaPaths } from "../../../media";
+import { useFileDrop } from "../../useFileDrop";
 import { HowLongToBeatTab } from "./HowLongToBeatTab";
 import { GameCountersTab } from "./GameCountersTab";
 import type { GameSummary } from "../MyGamesView";
@@ -486,9 +490,21 @@ export function GameDetailsDialog({
   const duration = (seconds: number) =>
     formatDuration(Math.max(0, seconds), showDurationDays);
   const resolved = details.status === "ready" ? details.details : null;
+  // Every real game has a canonical key even before its first PlayCounter
+  // session (when historyGameKey is still null), so media linking & actions
+  // work on imported/unplayed games too.
+  const mediaGameKey = demo
+    ? null
+    : (game.historyGameKey ??
+      canonicalGameKey({
+        gameId: game.gameId,
+        igdbId: game.igdbId,
+        source: game.source,
+        gameName: game.name,
+      }));
   // The player's own pictures and IGDB's (GameScreenshots).
   const screenshots = useDetailsScreenshots(
-    game.historyGameKey,
+    mediaGameKey,
     game.name,
     resolved?.screenshotUrls,
   );
@@ -540,6 +556,44 @@ export function GameDetailsDialog({
     }
   }
 
+  const draggedMedia = useFileDrop(
+    !demo && Boolean(mediaGameKey),
+    (paths) => {
+      if (!mediaGameKey) return;
+      void linkDroppedMediaPaths(mediaGameKey, paths)
+        .then(({ linkedFiles, linkedFolders }) => {
+          const total = linkedFiles + linkedFolders;
+          if (!total) {
+            addToast({
+              tone: "error",
+              title: t("No supported media files found"),
+              detail: t(
+                "Drop images (.jpg, .png, .webp, .gif) or videos (.mp4, .mkv, .webm, .mov).",
+              ),
+            });
+            return;
+          }
+          setTab("screenshots");
+          addToast({
+            tone: "success",
+            title:
+              linkedFolders > 0 && linkedFiles === 0
+                ? t("Folder linked")
+                : t("Linked {{count}} items", { count: total }),
+            detail: t("Your files stay where they are on disk."),
+          });
+        })
+        .catch((error) => {
+          console.error("drop media failed", error);
+          addToast({
+            tone: "error",
+            title: t("Could not link files"),
+          });
+        });
+    },
+    { allowInDialog: true },
+  );
+
   function showHistory() {
     if (demo) {
       onDemoHistory?.();
@@ -587,10 +641,10 @@ export function GameDetailsDialog({
         ]
       : []),
     { id: "howLongToBeat", label: t("How long to beat"), icon: Hourglass },
-    // Only for a game with pictures, own or IGDB's.
-    ...(screenshots.all.length
-      ? [{ id: "screenshots" as const, label: t("Screenshots"), icon: Images }]
-      : []),
+    // Tour sample cards don't link local media; real games always show Media.
+    ...(demo && !screenshots.all.length
+      ? []
+      : [{ id: "screenshots" as const, label: t("Media"), icon: Film }]),
     { id: "files", label: t("Files"), icon: FolderOpen },
     // The second sample game of the guides has nothing to count.
     ...(demo && !sample
@@ -763,7 +817,7 @@ export function GameDetailsDialog({
                           selected ? "text-accent-ink/80" : "text-text-faint",
                         )}
                       >
-                        {id === "files" ? fileCount : screenshots.all.length}
+                        {id === "files" ? fileCount : screenshots.totalCount}
                       </span>
                     ) : null}
                   </button>
@@ -1387,7 +1441,12 @@ export function GameDetailsDialog({
             onOpenIgdb={() => void openOnIgdb()}
           />
         ) : tab === "screenshots" ? (
-          <GameScreenshotsTab shots={screenshots} gameName={game.name} />
+          <GameScreenshotsTab
+            shots={screenshots}
+            gameKey={mediaGameKey}
+            gameName={game.name}
+            demo={demo}
+          />
         ) : tab === "files" ? (
           filesTab
         ) : tab === "counters" ? (
@@ -1407,6 +1466,9 @@ export function GameDetailsDialog({
         )}
       </div>
       {removalDialog}
+      {draggedMedia ? (
+        <MediaDropOverlay gameName={game.name} paths={draggedMedia} />
+      ) : null}
     </Modal>
   );
 }

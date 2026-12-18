@@ -23,9 +23,9 @@ import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 const openMenus: string[] = [];
 export const hasOpenContextMenu = () => openMenus.length > 0;
 
-export function useContextMenu() {
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+export function useContextMenu(initialPosition?: { x: number; y: number }) {
+  const [open, setOpen] = useState(Boolean(initialPosition));
+  const [position, setPosition] = useState(initialPosition ?? { x: 0, y: 0 });
   const anchorRef = useRef<HTMLElement | null>(null);
   const onContextMenu = useCallback((event: MouseEvent) => {
     event.preventDefault();
@@ -138,14 +138,30 @@ function OpenMenu({ onClose, anchorRef, returnFocusRef, ...props }: MenuProps) {
       }
     };
     const blur = () => dismiss();
+    const outsideScroll = (event: Event) => {
+      const target = event.target;
+      // Scrolling inside a tall menu or submenu keeps it open; scrolling the
+      // page or dialog behind it dismisses it so it never floats orphaned.
+      if (
+        target instanceof Element &&
+        target
+          .closest("[data-context-menu-tree]")
+          ?.getAttribute("data-context-menu-tree") === id
+      ) {
+        return;
+      }
+      dismiss();
+    };
     window.addEventListener("mousedown", outsideClick);
     window.addEventListener("keydown", escape);
     window.addEventListener("blur", blur);
+    window.addEventListener("scroll", outsideScroll, true);
     return () => {
       openMenus.splice(openMenus.indexOf(id), 1);
       window.removeEventListener("mousedown", outsideClick);
       window.removeEventListener("keydown", escape);
       window.removeEventListener("blur", blur);
+      window.removeEventListener("scroll", outsideScroll, true);
     };
   }, [anchorRef, dismiss, id]);
 

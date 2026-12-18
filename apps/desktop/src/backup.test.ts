@@ -407,7 +407,9 @@ describe("backup transfer data", () => {
     expect(invokeMock).toHaveBeenCalledWith(
       "pick_and_write_json_file",
       expect.objectContaining({
-        defaultName: expect.stringMatching(/^playcounter-backup-\d{4}-\d{2}-\d{2}\.json$/),
+        defaultName: expect.stringMatching(
+          /^playcounter-backup-\d{4}-\d{2}-\d{2}\.json$/,
+        ),
         filterName: "PlayCounter backup",
       }),
     );
@@ -599,7 +601,13 @@ describe("backup import", () => {
     const values = installLocalStorage(null);
     const profile = {
       picture: {
-        game: { gameId: 2, source: "igdb", igdbId: 2, name: "Hades", coverUrl: "" },
+        game: {
+          gameId: 2,
+          source: "igdb",
+          igdbId: 2,
+          name: "Hades",
+          coverUrl: "",
+        },
         x: 50,
         y: 22,
         zoom: 1.2,
@@ -641,7 +649,7 @@ describe("backup import", () => {
   );
 
   it.each([1, 2])(
-    "imports and hydrates version %s emulator and manual sessions without executable names",
+    "imports and hydrates version %s emulator, manual and iPhone sessions without executable names",
     async (version) => {
       const values = installLocalStorage(null);
       const sessions = [
@@ -669,6 +677,14 @@ describe("backup import", () => {
           },
         },
         { ...validSession, id: 3, exeName: "", origin: "manual" },
+        {
+          ...validSession,
+          id: 4_000_000_000_000_123,
+          exeName: "",
+          origin: "iphone",
+          dayOnly: true,
+          note: "Edited on PC",
+        },
       ];
       openMock.mockResolvedValue("backup.json");
       invokeMock.mockResolvedValue(backup({ sessions }, version));

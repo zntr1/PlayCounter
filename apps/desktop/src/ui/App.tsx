@@ -65,7 +65,11 @@ import {
   deactivateControllerMode,
 } from "../controllerBridge";
 import { emulatorAssetUrls } from "../emulators/assets";
-import { EMULATORS, EMULATOR_IDS, isEmulatorId } from "@playcounter/core/emulators/registry";
+import {
+  EMULATORS,
+  EMULATOR_IDS,
+  isEmulatorId,
+} from "@playcounter/core/emulators/registry";
 import { BackToTopButton } from "./BackToTopButton";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { RequestWarning } from "./RequestWarning";
@@ -92,6 +96,7 @@ import { ArtImage } from "./ArtImage";
 import { artSrcSet } from "./artSrcSet";
 import { markCoverUnavailable } from "../pickedCovers";
 import { useContextMenu } from "./ContextMenu";
+import { useGameDetailsRequest } from "./openGameDetails";
 import { useParkedInTray } from "./useParkedInTray";
 import {
   DEFAULT_CONTENT_SCALE,
@@ -558,7 +563,11 @@ export function App() {
   // Paint navigation first, then build the library in an interruptible render.
   // Keep it mounted after opening so filters, card state, and covers survive.
   // The Account page's player card shows the library's games and hours; the
-  // Tier list page shows the same list.
+  // Tier list page shows the same list. Details or a context menu opened from
+  // Now Playing also mounts the cardless host right away.
+  const gameDetailsRequested = useGameDetailsRequest(
+    (state) => state.request !== null,
+  );
   const deferredGamesRequested = useDeferredValue(
     activeView === "games" ||
       activeView === "profile" ||
@@ -568,11 +577,12 @@ export function App() {
   );
   const [gamesMounted, setGamesMounted] = useState(false);
   const [gamesOpened, setGamesOpened] = useState(false);
-  const renderGames = gamesMounted || deferredGamesRequested;
+  const renderGames =
+    gamesMounted || deferredGamesRequested || gameDetailsRequested;
   useEffect(() => {
-    if (deferredGamesRequested) setGamesMounted(true);
+    if (deferredGamesRequested || gameDetailsRequested) setGamesMounted(true);
     if (activeView === "games") setGamesOpened(true);
-  }, [activeView, deferredGamesRequested]);
+  }, [activeView, deferredGamesRequested, gameDetailsRequested]);
   const libraryImportProvider = useAppStore(
     (state) => state.libraryImportProvider,
   );
@@ -776,9 +786,7 @@ export function App() {
     activeView === "now" || activeView === "profile" ? "full" : "card";
   // The Profile's banner keeps the height its player picked.
   const artPosition =
-    activeView === "profile" && profileArt
-      ? `60% ${profileArt.y}%`
-      : undefined;
+    activeView === "profile" && profileArt ? `60% ${profileArt.y}%` : undefined;
   const libraryCount = useLibrarySources((state) =>
     state.ready ? state.gameCount : undefined,
   );
