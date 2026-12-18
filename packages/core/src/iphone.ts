@@ -28,9 +28,12 @@ import {
 import { createDefaultSettings } from "./defaultSettings";
 import {
   createGameIdentityResolver,
+  gameMetadataKey,
   getGameJournal,
   resolvedCanonicalGameKey,
 } from "./gameIdentity";
+import { gameSecondsKey, gameSecondsKeys } from "./gameSeconds";
+import type { GameMetadata } from "./gameTypes";
 import { dailyTotals, summaryStats } from "./historyStats";
 import {
   hydratePersistedState,
@@ -39,6 +42,7 @@ import {
 } from "./hydratePersistedState";
 import { ownGamesFromState } from "./library/ownGames";
 import { setPerFolderFiles } from "./library/perFolderFiles";
+import { normalizePlayCounterLibraryEntry } from "./library/playcounterLibrary";
 import { sanitizePersistedShape } from "./persistedShape";
 import {
   emptyJournal,
@@ -47,8 +51,11 @@ import {
   journalKey,
   matchesLibraryFilters,
   matchingJournalKeys,
+  NAME_LIMIT,
+  normalizeHiddenIn,
   NOTE_LIMIT,
   SESSION_NOTE_LIMIT,
+  shelfHides,
   type GameJournal,
   type GameStatus,
   type GameTier,
@@ -63,6 +70,10 @@ import {
   type PhoneGameRef,
   type PhoneMade,
 } from "./phonePlay";
+import {
+  effectiveTotalSeconds,
+  nextAdjustmentSeconds,
+} from "./playtimeAdjustments";
 import { setTextSource, type TextValues } from "./text";
 
 /* What the iPhone app asks the core for. It runs this in JavaScriptCore:
@@ -70,8 +81,9 @@ import { setTextSource, type TextValues } from "./text";
    here between calls. Nothing here writes to the account: the app keeps each
    record exactly as the server sent it and changes single fields in it
    (editGame, editSession), with mergeRecord when another device changed the
-   record too. The only records it makes are the sessions played on the iPhone
-   itself (recordPhonePlay). A record's content stays JSON text on the Swift side: reading
+   record too. It makes records of its own for the sessions played on the iPhone
+   itself (recordPhonePlay), and for what Add game, New shelf and Hide do on a
+   PC. A record's content stays JSON text on the Swift side: reading
    it there could drop what the app does not know, or write a number
    differently. */
 
@@ -107,6 +119,8 @@ export type IphoneGame = {
   filledShelfIds: string[];
   /** A shelf keeps it out of the list of all games. */
   hidden: boolean;
+  /** Only added by hand, never played or imported: it can be taken out. */
+  removable: boolean;
 };
 
 export type IphoneSession = {
@@ -137,6 +151,8 @@ export type IphoneShelf = {
   /** Its filters ask what is installed, which is different on every PC and
    *  unknown here: its games cannot be listed. */
   needsPc: boolean;
+  /** The one hideGames puts games on. */
+  forHiding: boolean;
 };
 
 export type IphoneCounter = {
@@ -180,6 +196,14 @@ let loaded: HydratedState | null = null;
 /** The contents as the app holds them, for the kinds it can change. */
 let held = new Map<string, unknown>();
 let heldNotes = true;
+const HELD_KINDS = new Set([
+  "journal",
+  "session",
+  "library",
+  "game",
+  "adjustment",
+  "shelf",
+]);
 
 function library() {
   // i18n-exempt: a mistake in the app's code, never shown to the player
@@ -205,7 +229,7 @@ export function load(recordsJson: string, optionsJson = "{}") {
   heldNotes = (options.holds ?? HOLDS_EVERYTHING).notes;
   held = new Map(
     records
-      .filter(({ kind }) => kind === "journal" || kind === "session")
+      .filter(({ kind }) => HELD_KINDS.has(kind))
       .map(({ kind, key, content }) => [`${kind} ${key}`, content]),
   );
   const saved = savedFromRecords(
@@ -269,6 +293,13 @@ export function games(nowMs: number) {
                 )
                 .map((shelf) => shelf.id),
           hidden,
+          removable:
+            held.has(`library igdb#${game.igdbId}`) &&
+            game.sessionCount === 0 &&
+            game.archivedSeconds === 0 &&
+            game.libraryImports.length === 0 &&
+            game.exeNames.length === 0 &&
+            game.emulatorIds.length === 0,
         };
       },
     ),
@@ -284,6 +315,7 @@ export function shelves() {
         name: shelf.name,
         fills: shelf.filters !== undefined,
         needsPc: needsPc(shelf),
+        forHiding: shelf.id === HIDING_SHELF_ID,
       }),
     ),
   );
@@ -421,8 +453,8 @@ export function withoutNotes(kind: string, contentJson: string) {
   return stripped ? JSON.stringify(stripped) : contentJson;
 }
 
-/** The game with this key, and what the player keeps about it. */
-function journalOf(key: string, nowMs: number) {
+/** The game with this key. */
+function gameOf(key: string, nowMs: number) {
   const state = library();
   const identity = identityOf(state);
   const game = ownGamesFromState(
@@ -431,6 +463,12 @@ function journalOf(key: string, nowMs: number) {
   ).find((it) => identity({ ...it, gameName: it.name }) === key);
   // i18n-exempt: a mistake in the app's code, never shown to the player
   if (!game) throw new Error("The library has no such game.");
+  return { state, identity, game };
+}
+
+/** The same with what the player keeps about it. */
+function journalOf(key: string, nowMs: number) {
+  const { state, identity, game } = gameOf(key, nowMs);
   const ref = { ...game, gameName: game.name };
   return { state, identity, ref, before: getGameJournal(state, ref) };
 }
@@ -493,6 +531,8 @@ export function editGame(key: string, patchJson: string, nowMs: number) {
   if (patch.tier !== undefined && patch.tier !== (before.tier ?? null)) {
     set.tier = patch.tier ?? undefined;
     set.tierAt = patch.tier === null ? undefined : at;
+    // A new tier drops the place in the old one (docs/tier-list-plan.md).
+    set.tierPos = undefined;
   }
   if (patch.favorite !== undefined && patch.favorite !== before.favorite) {
     set.favorite = patch.favorite;
@@ -519,6 +559,164 @@ export function editGame(key: string, patchJson: string, nowMs: number) {
     }
   }
   return writeGame(key, nowMs, () => set);
+}
+
+/** A game of the catalog, as the server's search answers it. */
+export type CatalogPick = {
+  gameId: number;
+  igdbId: number;
+  source: "igdb" | "community";
+  name: string;
+  coverUrl: string;
+  releaseYear?: number;
+  platforms?: string[];
+};
+
+/**
+ * The records for a game added without a file, as Add game on a PC makes them
+ * (library/manualAdd.ts there). Its key is `igdb#<igdbId>` from then on; none
+ * when the library has the entry.
+ */
+export function addGame(pickJson: string, nowMs: number) {
+  library();
+  const pick = JSON.parse(pickJson) as CatalogPick;
+  const { gameId, igdbId, source, name, coverUrl } = pick;
+  const entry = normalizePlayCounterLibraryEntry({
+    gameId,
+    igdbId,
+    source,
+    name,
+    coverUrl,
+    addedAt: new Date(nowMs).toISOString(),
+  });
+  // i18n-exempt: a mistake in the app's code, never shown to the player
+  if (!entry) throw new Error("The catalog's game is not complete.");
+  if (held.has(`library igdb#${igdbId}`)) return "[]";
+  const meta: GameMetadata = {
+    id: gameId,
+    igdbId,
+    name,
+    coverUrl,
+    ...(pick.releaseYear === undefined
+      ? {}
+      : { releaseYear: pick.releaseYear }),
+    ...(pick.platforms === undefined ? {} : { platforms: pick.platforms }),
+    source,
+  };
+  const metaKey = gameMetadataKey(meta);
+  return JSON.stringify([
+    { kind: "library", key: `igdb#${igdbId}`, content: JSON.stringify(entry) },
+    // Journals and hours name the game by id and source: this tells every
+    // device which IGDB game that is.
+    ...(held.has(`game ${metaKey}`)
+      ? []
+      : [{ kind: "game", key: metaKey, content: JSON.stringify(meta) }]),
+  ]);
+}
+
+/** Takes a game out that was only added by hand. Its journal stays: the
+ *  iPhone deletes none, and it is there again if the game is. */
+export function removeGame(key: string, nowMs: number) {
+  const { game } = gameOf(key, nowMs);
+  const records = [];
+  if (held.has(`library ${key}`)) {
+    records.push({ kind: "library", key, content: null });
+  }
+  for (const it of gameSecondsKeys(game.aliases)) {
+    if (!held.has(`adjustment ${it}`)) continue;
+    records.push({ kind: "adjustment", key: it, content: null });
+  }
+  return JSON.stringify(records);
+}
+
+/** A game's whole playtime as the player says it, like "Set total" on a PC:
+ *  a correction next to what was recorded, never a session. */
+export function setPlaytime(key: string, seconds: number, nowMs: number) {
+  const { game } = gameOf(key, nowMs);
+  const shown = effectiveTotalSeconds(
+    game.recordedSeconds,
+    0,
+    game.providerFloorSeconds,
+    game.trackedSinceImportSeconds,
+  );
+  const adjustment = nextAdjustmentSeconds(shown, Math.max(0, seconds));
+  const own = gameSecondsKey(game);
+  const records = [];
+  for (const it of new Set([own, ...gameSecondsKeys(game.aliases)])) {
+    const before = held.get(`adjustment ${it}`);
+    const next = it === own && adjustment !== 0 ? adjustment : null;
+    if ((before ?? null) === next) continue;
+    records.push({
+      kind: "adjustment",
+      key: it,
+      content: next === null ? null : JSON.stringify(next),
+    });
+  }
+  return JSON.stringify(records);
+}
+
+/** A new shelf, filled by hand. None when the name is empty. */
+export function addShelf(id: string, name: string) {
+  library();
+  const trimmed = name.trim().slice(0, NAME_LIMIT);
+  if (!trimmed || held.has(`shelf ${id}`)) return "[]";
+  // Its place is behind the others; the next PC writes the order down.
+  return JSON.stringify([
+    {
+      kind: "shelf",
+      key: id,
+      content: JSON.stringify({ id, name: trimmed } satisfies PersonalShelf),
+    },
+  ]);
+}
+
+/** The shelf hideGames makes. One id, so two devices make one shelf. */
+const HIDING_SHELF_ID = "hidden-games";
+
+/**
+ * Hides games from the library, or brings them back. A game is hidden by
+ * being on a shelf that hides (personalLibrary.ts). The player's own ones are
+ * lists with a meaning, so hiding uses a shelf of its own, named `shelfName`.
+ * Bringing back takes a game off every shelf that hides it.
+ */
+export function hideGames(
+  keysJson: string,
+  hide: boolean,
+  shelfName: string,
+  nowMs: number,
+) {
+  const state = library();
+  const records: { kind: string; key: string; content: string }[] = [];
+  const hiding = new Set(
+    state.personalShelves
+      .filter((shelf) => shelfHides(shelf, "all"))
+      .map((shelf) => shelf.id),
+  );
+  for (const key of JSON.parse(keysJson) as string[]) {
+    const { before } = journalOf(key, nowMs);
+    if (hide && before.shelfIds.some((id) => hiding.has(id))) continue;
+    const shelfIds = hide
+      ? [...before.shelfIds, HIDING_SHELF_ID]
+      : before.shelfIds.filter((id) => !hiding.has(id));
+    if (shelfIds.length === before.shelfIds.length) continue;
+    records.push(...JSON.parse(writeGame(key, nowMs, () => ({ shelfIds }))));
+  }
+  if (hide && records.length > 0 && !hiding.has(HIDING_SHELF_ID)) {
+    const stored = held.get(`shelf ${HIDING_SHELF_ID}`);
+    // A PC may have changed it so that it hides nothing any more.
+    const { filters: _filters, ...kept } = (
+      isObject(stored) ? stored : { id: HIDING_SHELF_ID, name: shelfName }
+    ) as PersonalShelf;
+    records.unshift({
+      kind: "shelf",
+      key: HIDING_SHELF_ID,
+      content: JSON.stringify({
+        ...kept,
+        hiddenIn: normalizeHiddenIn([...(kept.hiddenIn ?? []), "all", "new"]),
+      }),
+    });
+  }
+  return JSON.stringify(records);
 }
 
 /** A game's counters, the shown ones first. */

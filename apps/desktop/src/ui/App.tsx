@@ -16,6 +16,7 @@ import {
   Hourglass,
   Info,
   Image as ImageIcon,
+  Layers,
   ListChecks,
   LoaderCircle,
   MessageSquarePlus,
@@ -186,6 +187,11 @@ const SettingsView = lazy(() =>
 const SoftwareView = lazy(() =>
   import("./views/SoftwareView").then((module) => ({
     default: module.SoftwareView,
+  })),
+);
+const TierListView = lazy(() =>
+  import("./views/TierListView").then((module) => ({
+    default: module.TierListView,
   })),
 );
 const MemoryLaneView = lazy(() =>
@@ -433,6 +439,12 @@ function views(): Record<ViewId, ViewMeta> {
       icon: Trophy,
       component: <AchievementsView />,
     },
+    tierList: {
+      label: t("Tier list"),
+      subtitle: t("Your games from S to F, in your order"),
+      icon: Layers,
+      component: <TierListView />,
+    },
     settings: {
       label: t("Settings"),
       subtitle: t("Configure how PlayCounter runs"),
@@ -462,7 +474,7 @@ function sidebarSections(): Array<{
     {
       id: "discover",
       label: t("Discover"),
-      items: ["achievements", "history", "software", "memoryLane"],
+      items: ["achievements", "tierList", "history", "software", "memoryLane"],
     },
     {
       id: "system",
@@ -545,9 +557,13 @@ export function App() {
   }, [activeView]);
   // Paint navigation first, then build the library in an interruptible render.
   // Keep it mounted after opening so filters, card state, and covers survive.
-  // The Account page's player card shows the library's games and hours.
+  // The Account page's player card shows the library's games and hours; the
+  // Tier list page shows the same list.
   const deferredGamesRequested = useDeferredValue(
-    activeView === "games" || activeView === "profile" || viewBannerEnabled,
+    activeView === "games" ||
+      activeView === "profile" ||
+      activeView === "tierList" ||
+      viewBannerEnabled,
     false,
   );
   const [gamesMounted, setGamesMounted] = useState(false);

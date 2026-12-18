@@ -300,7 +300,9 @@
   "Move down": "Move down",
   "Hide": "Hide",
   "Your showcase": "Your showcase",
-  "Move, hide or add blocks. The same on all your PCs.": "Move, hide or add blocks. The same on all your PCs.",
+  "Move, resize, hide or add blocks. The same on all your PCs.": "Move, resize, hide or add blocks. The same on all your PCs.",
+  "Normal": "Normal",
+  "Full width": "Full width",
   "Done": "Done",
   "Add to your showcase": "Add to your showcase",
   "Everything is on your showcase.": "Everything is on your showcase.",
@@ -470,5 +472,13 @@
   "By signing in, you accept the Terms of use.": "By signing in, you accept the Terms of use.",
   "You must be at least 16.": "You must be at least 16.",
   "If you are under 18, you need the consent of a parent or guardian.": "If you are under 18, you need the consent of a parent or guardian.",
-  "The terms of use are available in German and English.": "The terms of use are available in German and English."
+  "The terms of use are available in German and English.": "The terms of use are available in German and English.",
+  "See all {{count, number}} in your tier list_one": "See the {{count, number}} game in your tier list",
+  "See all {{count, number}} in your tier list_other": "See all {{count, number}} in your tier list",
+  "Show D and F: {{count, number}} games_one": "Show D and F: {{count, number}} game",
+  "Show D and F: {{count, number}} games_other": "Show D and F: {{count, number}} games",
+  "Show all": "Show all",
+  "Show less": "Show less",
+  "Open": "Open",
+  "Hide D and F": "Hide D and F"
 }

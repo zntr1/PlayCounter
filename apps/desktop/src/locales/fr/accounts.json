@@ -312,7 +312,9 @@
   "Move down": "Descendre",
   "Hide": "Masquer",
   "Your showcase": "Votre vitrine",
-  "Move, hide or add blocks. The same on all your PCs.": "Déplacez, masquez ou ajoutez des blocs. Identique sur tous vos PC.",
+  "Move, resize, hide or add blocks. The same on all your PCs.": "Déplacez, redimensionnez, masquez ou ajoutez des blocs. Identique sur tous vos PC.",
+  "Normal": "Normal",
+  "Full width": "Pleine largeur",
   "Done": "Terminé",
   "Add to your showcase": "Ajouter à votre vitrine",
   "Everything is on your showcase.": "Tout est dans votre vitrine.",
@@ -488,5 +490,15 @@
   "By signing in, you accept the Terms of use.": "En vous connectant, vous acceptez les Conditions d'utilisation.",
   "You must be at least 16.": "Vous devez avoir au moins 16 ans.",
   "If you are under 18, you need the consent of a parent or guardian.": "Si vous avez moins de 18 ans, vous avez besoin de l'accord d'un parent ou d'un tuteur légal.",
-  "The terms of use are available in German and English.": "Les Conditions d'utilisation sont disponibles en allemand et en anglais."
+  "The terms of use are available in German and English.": "Les Conditions d'utilisation sont disponibles en allemand et en anglais.",
+  "See all {{count, number}} in your tier list_one": "Voir le {{count, number}} jeu dans votre liste de tiers",
+  "See all {{count, number}} in your tier list_many": "Voir les {{count, number}} dans votre liste de tiers",
+  "See all {{count, number}} in your tier list_other": "Voir les {{count, number}} dans votre liste de tiers",
+  "Show D and F: {{count, number}} games_one": "Afficher D et F : {{count, number}} jeu",
+  "Show D and F: {{count, number}} games_many": "Afficher D et F : {{count, number}} de jeux",
+  "Show D and F: {{count, number}} games_other": "Afficher D et F : {{count, number}} jeux",
+  "Show all": "Tout afficher",
+  "Show less": "Afficher moins",
+  "Open": "Ouvrir",
+  "Hide D and F": "Masquer D et F"
 }

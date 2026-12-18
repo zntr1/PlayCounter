@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, Profiler } from "react";
+import { act, Profiler, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getGameJournal, useAppStore } from "../../store";
@@ -47,6 +47,8 @@ beforeEach(() => {
   checkLibraryMatch.mockReset();
   useLibraryMatchOffers.setState({ offers: new Map() });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // The banner batches a details request even when a test only scrolls cards.
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
   vi.spyOn(document, "elementFromPoint").mockReturnValue(null);
   localStorage.clear();
   useAppStore.setState(useAppStore.getInitialState(), true);
@@ -736,28 +738,110 @@ function seedLargeLibrary(count = 120) {
   });
 }
 
+function observeLibrary() {
+  const observers: Observer[] = [];
+  class Observer {
+    targets = new Set<Element>();
+    observe = (target: Element) => this.targets.add(target);
+    unobserve = (target: Element) => this.targets.delete(target);
+    disconnect = vi.fn(() => this.targets.clear());
+    constructor(
+      public callback: IntersectionObserverCallback,
+      public options?: IntersectionObserverInit,
+    ) {
+      observers.push(this);
+    }
+
+    notify(target: Element, isIntersecting: boolean) {
+      return act(() =>
+        this.callback(
+          [{ target, isIntersecting } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        ),
+      );
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", Observer);
+  return observers;
+}
+
+it.each(["grid", "large", "covers", "list"] as const)(
+  "releases distant %s cards and restores the same game in its place",
+  async (view) => {
+    const observers = observeLibrary();
+    seedLargeLibrary();
+    useAppStore.getState().setMyGamesCardSize(view);
+    container.setAttribute("data-controller-content", "true");
+    await act(() =>
+      root.render(
+        <StrictMode>
+          <LibraryTestShell />
+        </StrictMode>,
+      ),
+    );
+    const cards = container.querySelectorAll<HTMLElement>(".game-library-card");
+    const card = cards[0];
+    const next = cards[1];
+    const observer = observers.find((item) => item.targets.has(card))!;
+    expect(observer.options?.root).toBe(container);
+    expect(observer.targets.has(next)).toBe(true);
+    card.style.width = "240px";
+    card.style.height = "420px";
+    const original = card.textContent;
+    await observer.notify(card, false);
+    expect(card.isConnected).toBe(false);
+    const spacer = next.previousElementSibling as HTMLElement;
+    expect(spacer.getAttribute("aria-hidden")).toBe("true");
+    expect(spacer.childElementCount).toBe(0);
+    expect(observer.targets.has(spacer)).toBe(true);
+    expect(observer.targets.has(card)).toBe(false);
+    if (view === "list") expect(spacer.style.height).toBe("420px");
+    else expect(spacer.style.paddingTop).toContain("100px");
+
+    await observer.notify(spacer, true);
+    expect(next.previousElementSibling?.textContent).toBe(original);
+    expect(next.previousElementSibling?.matches(".game-library-card")).toBe(
+      true,
+    );
+    expect(next.isConnected).toBe(true);
+    // A queued notification for a detached placeholder cannot hide the card.
+    await observer.notify(spacer, false);
+    expect(container.querySelectorAll(".game-library-card")).toHaveLength(12);
+  },
+);
+
+it("keeps a focused, dragged, launching or dialog-owning card alive", async () => {
+  const observers = observeLibrary();
+  await act(() => root.render(<LibraryTestShell />));
+  const card = gameCard(local.gameName);
+  const observer = observers.find((item) => item.targets.has(card))!;
+  card.style.width = "240px";
+  card.style.height = "420px";
+  card.tabIndex = -1;
+  card.focus();
+  await observer.notify(card, false);
+  expect(card.isConnected).toBe(true);
+  card.blur();
+  for (const attr of [
+    "data-library-drag-source",
+    "aria-busy",
+    "data-controller-selected",
+  ]) {
+    card.setAttribute(attr, "true");
+    await observer.notify(card, false);
+    expect(card.isConnected).toBe(true);
+    card.removeAttribute(attr);
+  }
+  const dialog = await openSessionModal();
+  await observer.notify(card, false);
+  expect(dialog.isConnected).toBe(true);
+  expect(card.isConnected).toBe(true);
+});
+
 it.each(["grid", "large", "list"] as const)(
   "loads more %s cards near the viewport, pauses while hidden, and searches the entire library",
   async (view) => {
-    const observers: Array<{
-      callback: IntersectionObserverCallback;
-      options?: IntersectionObserverInit;
-      observe: ReturnType<typeof vi.fn>;
-      disconnect: ReturnType<typeof vi.fn>;
-    }> = [];
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        observe = vi.fn();
-        disconnect = vi.fn();
-        constructor(
-          public callback: IntersectionObserverCallback,
-          public options?: IntersectionObserverInit,
-        ) {
-          observers.push(this);
-        }
-      },
-    );
+    const observers = observeLibrary();
     const intersect = async (
       observer = observers.at(-1)!,
       isIntersecting = true,

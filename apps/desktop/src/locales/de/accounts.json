@@ -300,7 +300,9 @@
   "Move down": "Nach unten",
   "Hide": "Ausblenden",
   "Your showcase": "Deine Vitrine",
-  "Move, hide or add blocks. The same on all your PCs.": "Verschieb, blende aus oder füg Blöcke hinzu. Auf allen deinen PCs gleich.",
+  "Move, resize, hide or add blocks. The same on all your PCs.": "Verschieb Blöcke, ändere ihre Größe, blende sie aus oder füg neue hinzu. Auf allen deinen PCs gleich.",
+  "Normal": "Normal",
+  "Full width": "Volle Breite",
   "Done": "Fertig",
   "Add to your showcase": "Zu deiner Vitrine hinzufügen",
   "Everything is on your showcase.": "Alles ist in deiner Vitrine.",
@@ -470,5 +472,13 @@
   "By signing in, you accept the Terms of use.": "Mit der Anmeldung akzeptierst du die Nutzungsbedingungen.",
   "You must be at least 16.": "Du musst mindestens 16 Jahre alt sein.",
   "If you are under 18, you need the consent of a parent or guardian.": "Bist du unter 18, brauchst du die Zustimmung deiner Eltern oder einer anderen sorgeberechtigten Person.",
-  "The terms of use are available in German and English.": "Die Nutzungsbedingungen gibt es auf Deutsch und Englisch."
+  "The terms of use are available in German and English.": "Die Nutzungsbedingungen gibt es auf Deutsch und Englisch.",
+  "See all {{count, number}} in your tier list_one": "Das {{count, number}} Spiel in deiner Tierliste ansehen",
+  "See all {{count, number}} in your tier list_other": "Alle {{count, number}} in deiner Tierliste ansehen",
+  "Show D and F: {{count, number}} games_one": "D und F zeigen: {{count, number}} Spiel",
+  "Show D and F: {{count, number}} games_other": "D und F zeigen: {{count, number}} Spiele",
+  "Show all": "Alle zeigen",
+  "Show less": "Weniger zeigen",
+  "Open": "Öffnen",
+  "Hide D and F": "D und F ausblenden"
 }

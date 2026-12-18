@@ -17,6 +17,7 @@ import overlays from "./de/overlays.json";
 import settings from "./de/settings.json";
 import shell from "./de/shell.json";
 import software from "./de/software.json";
+import tierList from "./de/tierList.json";
 import tour from "./de/tour.json";
 import tracker from "./de/tracker.json";
 import web from "./de/web.json";
@@ -41,6 +42,7 @@ export default {
   settings,
   shell,
   software,
+  tierList,
   tour,
   tracker,
   web,

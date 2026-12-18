@@ -379,6 +379,10 @@ import {
   type MyGamesCardSize,
 } from "@playcounter/core/ui/myGamesPresentation";
 import { useCoverGlow } from "../useCoverGlow";
+import {
+  createCardObserver,
+  useLibraryCardWindow,
+} from "../useLibraryCardWindow";
 import { useLibraryGridColumns } from "../useLibraryGridColumns";
 import { useLibraryRenderWindow } from "../useLibraryRenderWindow";
 import { libraryContextActions } from "../gameLibraryActions";
@@ -1497,14 +1501,16 @@ export function MyGamesView({
       return sorted
         .map((game) => {
           const facts = game.igdbId ? sortFacts.get(game.igdbId) : undefined;
+          const journal =
+            sortKey === "tier"
+              ? journalFor({ ...game, gameName: game.name })
+              : undefined;
           return {
             game,
             value: {
               ...game,
-              tier:
-                sortKey === "tier"
-                  ? journalFor({ ...game, gameName: game.name }).tier
-                  : undefined,
+              tier: journal?.tier,
+              tierPos: journal?.tierPos,
               mainStorySeconds: facts?.mainStorySeconds,
               rating: facts?.rating,
             },
@@ -1742,6 +1748,7 @@ export function MyGamesView({
           const journal = journalFor({ ...game, gameName: game.name });
           return {
             tier: journal.tier,
+            tierPos: journal.tierPos,
             status: journal.status,
             statusAt: journal.statusAt,
             favorite: journal.favorite,
@@ -1766,6 +1773,7 @@ export function MyGamesView({
     visibleGames.length,
   );
   const renderedGames = visibleGames.slice(0, renderWindow.limit);
+  const [observeCard] = useState(createCardObserver);
   // Another search, source, shelf, filter or sort starts the list over. When
   // the start of the list is scrolled out of view, the page goes back to the
   // top: otherwise the first results sit above an empty, scrolled-down page.
@@ -2626,8 +2634,9 @@ export function MyGamesView({
                           ? `igdb#${game.igdbId}`
                           : `${game.source ?? "unknown"}:${game.gameId}`;
                       return (
-                        <MemoizedGameLibraryCard
+                        <WindowedGameLibraryCard
                           key={cardKey}
+                          observeCard={observeCard}
                           launchKey={cardKey}
                           launchBlocked={launchingGameKey !== null}
                           onAcquireLaunch={acquireLaunchLock}
@@ -3075,6 +3084,7 @@ function useOwnEntries<Value>(
 
 export function GameLibraryCard({
   game: originalGame,
+  elementRef,
   bannerShelf,
   localLinks,
   launchKey,
@@ -3100,6 +3110,7 @@ export function GameLibraryCard({
   detailsOnly,
 }: {
   game: GameSummary;
+  elementRef?: React.RefObject<HTMLElement | null>;
   bannerShelf?: PersonalShelf;
   localLinks: readonly LocalLink[];
   launchKey: string;
@@ -3121,7 +3132,8 @@ export function GameLibraryCard({
   onToggleSelection: (key: string, range: boolean) => void;
   demo?: boolean;
   /** The New row's small card: cover, launcher icon, name, the added date
-   *  and the card's button. No badges, warnings, playtime or hover buttons.
+   *  and the card's button. No badges, warnings, Level up, playtime or
+   *  hover buttons.
    *  Grid view only. */
   compact?: boolean;
   /** The New row's ×: this game is seen, it leaves the row and its badge. */
@@ -3265,7 +3277,8 @@ export function GameLibraryCard({
     onDragGame,
     guideSample || (selectionMode && !selected),
   );
-  const cardRef = useRef<HTMLElement | null>(null);
+  const localCardRef = useRef<HTMLElement | null>(null);
+  const cardRef = elementRef ?? localCardRef;
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
@@ -4096,24 +4109,26 @@ export function GameLibraryCard({
   const playcounterMatchOffer =
     !demo && playcounterMatchEntry ? playcounterEntryMatchOffer : undefined;
   const matchOffer = libraryMatchOffer ?? playcounterMatchOffer;
-  const libraryMatchPrompt = matchOffer ? (
-    <LibraryMatchOffer
-      gameName={game.name}
-      executableMatches={matchOffer.executableMatches}
-      onCover={!isList}
-      onReview={() => setShowMatchCheck(true)}
-      onDismiss={() =>
-        libraryMatchOffer
-          ? dismissLibraryMatchOffer(
-              libraryEntryKey(
-                libraryMatchOffer.entry.provider,
-                libraryMatchOffer.entry.externalId,
-              ),
-            )
-          : dismissPlayCounterMatchOffer(matchOffer.entry.igdbId)
-      }
-    />
-  ) : null;
+  // Not on the New row's small cards: the same game's card below has it.
+  const libraryMatchPrompt =
+    matchOffer && !compact ? (
+      <LibraryMatchOffer
+        gameName={game.name}
+        executableMatches={matchOffer.executableMatches}
+        onCover={!isList}
+        onReview={() => setShowMatchCheck(true)}
+        onDismiss={() =>
+          libraryMatchOffer
+            ? dismissLibraryMatchOffer(
+                libraryEntryKey(
+                  libraryMatchOffer.entry.provider,
+                  libraryMatchOffer.entry.externalId,
+                ),
+              )
+            : dismissPlayCounterMatchOffer(matchOffer.entry.igdbId)
+        }
+      />
+    ) : null;
   const checksLibraryGame = Boolean(
     trackingUnavailable && (matchCheckImportEntry || playcounterMatchEntry),
   );
@@ -4639,8 +4654,10 @@ export function GameLibraryCard({
       setDemoAction("history");
       return;
     }
-    setHistoryQuery(game.name);
-    setHistoryGameKey(game.historyGameKey);
+    // The game shows as a chip in the search box. A game without sessions has
+    // no key to filter by, so its name is searched instead.
+    setHistoryQuery(game.historyGameKey ? "" : game.name);
+    setHistoryGameKey(game.historyGameKey, game.name);
     setActiveView("history");
     contextMenu.close();
   };
@@ -6999,7 +7016,9 @@ export function GameLibraryCard({
         </div>
       ) : null;
     const levelUpPrompt =
-      game.communitySuggestionExeName && !game.communityUpgradeExeName ? (
+      game.communitySuggestionExeName &&
+      !game.communityUpgradeExeName &&
+      !compact ? (
         <CommunityLevelUpButton
           gameName={game.name}
           variant="cover-card"
@@ -7929,6 +7948,24 @@ export function GameLibraryCard({
 }
 
 const MemoizedGameLibraryCard = memo(GameLibraryCard);
+
+const WindowedGameLibraryCard = memo(function WindowedGameLibraryCard({
+  observeCard,
+  ...props
+}: React.ComponentProps<typeof GameLibraryCard> & {
+  observeCard: ReturnType<typeof createCardObserver>;
+}) {
+  const { ref, placeholder } = useLibraryCardWindow(
+    observeCard,
+    props.view,
+    Boolean(props.demo),
+  );
+  return placeholder ? (
+    <article ref={ref} aria-hidden="true" style={placeholder} />
+  ) : (
+    <GameLibraryCard {...props} elementRef={ref} />
+  );
+});
 
 // The running session's time on its card. It reads the session and ticks on
 // its own, so a checkpoint or the second hand re-renders only this span, not

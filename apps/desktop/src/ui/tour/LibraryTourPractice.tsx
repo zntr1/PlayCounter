@@ -278,8 +278,16 @@ function PracticeLibrary({
         })
         .sort((left, right) =>
           compareMyGames(
-            { ...left, tier: journalFor(left).tier },
-            { ...right, tier: journalFor(right).tier },
+            {
+              ...left,
+              tier: journalFor(left).tier,
+              tierPos: journalFor(left).tierPos,
+            },
+            {
+              ...right,
+              tier: journalFor(right).tier,
+              tierPos: journalFor(right).tierPos,
+            },
             sortKey,
           ),
         ),

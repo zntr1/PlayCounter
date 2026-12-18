@@ -43,6 +43,8 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   duckstation: "title bar",
   ryujinx: "title bar",
   eden: "title bar",
+  yuzu: "title bar",
+  suyu: "title bar",
   azahar: "title bar",
   melonds: "title bar",
   xenia: "title bar",
@@ -57,6 +59,7 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   achievements: "title bar",
   software: "title bar",
   memoryLane: "title bar",
+  tierList: "title bar",
   settings: "title bar",
   dev: "title bar",
 };

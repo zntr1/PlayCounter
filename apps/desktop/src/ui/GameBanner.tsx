@@ -34,6 +34,7 @@ import {
   IconButton,
   useAnchoredMenu,
 } from "./primitives";
+import { SoftLight } from "./SoftLight";
 import { useGameJournal } from "./useGameJournal";
 import { openGameDetails } from "./openGameDetails";
 import { useHeroLauncher } from "./views/games/useHeroLauncher";
@@ -208,17 +209,18 @@ export function GameBanner({
         {/* The blurred cover: the art's placeholder while it loads (the art
             fades in over it), and the backdrop of a game without art. */}
         {coverUrl ? (
-          <GameCover
+          <SoftLight
+            key={coverUrl}
             src={coverUrl}
-            alt=""
-            loading="eager"
-            data-no-shimmer
+            blur={64}
+            colors="saturate(1.5)"
+            onError={() => markCoverUnavailable(coverUrl)}
             style={{
               top: "calc(var(--hero-lead, 0px) * -1)",
               height:
                 "calc(var(--banner-height) + var(--hero-lead, 0px) + var(--art-tail))",
             }}
-            className="library-banner-art hero-backdrop absolute scale-125 object-cover blur-3xl saturate-150"
+            className="library-banner-art hero-backdrop soft-light absolute scale-125"
           />
         ) : null}
         {artwork ? (
@@ -466,12 +468,12 @@ export function GameBanner({
           className="library-banner-continuation pointer-events-none absolute -z-10"
         >
           {/* A blurred copy carries the colors on down the tail. */}
-          <ArtImage
+          <SoftLight
             key={`soft:${backdropArt}`}
             src={backdropArt}
-            data-no-shimmer
-            decoding="async"
-            className="library-banner-soft absolute inset-0 h-full w-full scale-110 object-cover blur-3xl saturate-[1.3]"
+            blur={64}
+            colors="saturate(1.3)"
+            className="library-banner-soft soft-light absolute inset-0 h-full w-full scale-110"
           />
           <ArtImage
             key={backdropArt}

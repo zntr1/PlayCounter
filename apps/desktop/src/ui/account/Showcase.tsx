@@ -3,14 +3,19 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   CircleCheckBig,
   Clock3,
+  Columns2,
   EyeOff,
   Gamepad2,
   Joystick,
   Layers,
   LayoutGrid,
   Library,
+  MoveHorizontal,
   Pencil,
   Plus,
   Star,
@@ -41,7 +46,10 @@ import {
   type ShowcaseBlock,
 } from "@playcounter/core/account/profile";
 import { appLocale, formatNumericDate, getT } from "../../i18n";
-import { gameStatusLabel } from "@playcounter/core/personalLibrary";
+import {
+  gameStatusLabel,
+  type GameTier,
+} from "@playcounter/core/personalLibrary";
 import { useCoverLookup } from "../../pickedCovers";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
@@ -61,13 +69,41 @@ import {
 } from "../primitives";
 import { CoverGrid } from "./ProfileArtDialog";
 import { useWideArt } from "./profileArt";
-import { showcasePlaces, showcaseRows } from "./showcaseRows";
+import {
+  coversThatFit,
+  GAP,
+  showcasePlaces,
+  showcaseRows,
+} from "./showcaseRows";
 
 const t = getT("accounts");
 
 /* The showcase under the player's card (docs/profile-plan.md, "Showcase"):
    blocks the player picks and orders. The same on every PC. Its rows are
-   always full (docs/profile-redesign-mockups.html, showcaseRows.ts). */
+   always full (docs/profile-redesign-mockups.html, showcaseRows.ts), and the
+   covers fill their block (docs/profile-showcase-size-mockups.html). */
+
+/** How a block is shown. */
+type BlockSize = {
+  /** The width inside its padding, in px: how many covers it shows. */
+  width: number;
+  /** "Full width": the block has the row to itself and shows more. */
+  wide: boolean;
+};
+
+/** From this width on the showcase has room for "Full width"; below it (the
+ *  web page on a phone) every block is normal. */
+const ROOMY = 640;
+
+/** A block's padding and border on both sides; the favorite game has only
+ *  the border. */
+const BLOCK_EDGE = 42;
+const FAVORITE_EDGE = 2;
+
+/** Columns for covers: they fill the row, none wider than `max`. */
+const coverColumns = (count: number, max: number): CSSProperties => ({
+  gridTemplateColumns: `repeat(${count}, minmax(0, ${max}px))`,
+});
 
 function blockName(block: ShowcaseBlock): { name: string; icon: LucideIcon } {
   switch (block) {
@@ -118,22 +154,30 @@ function Cover({ game, className }: { game: CardGame; className?: string }) {
   );
 }
 
+/** As many of the games as fill the row: at least five, larger ones at full
+ *  width. */
 function CoverRow({
   games,
   label,
+  size,
 }: {
   games: readonly CardGame[];
   label: (game: CardGame) => string;
+  size: BlockSize;
 }) {
+  const max = size.wide ? 220 : 160;
+  const count = coversThatFit(size.width, max, 10, 5);
   return (
-    <div className="flex gap-2.5">
-      {games.map((game) => (
-        <div key={game.key} className="min-w-0 max-w-[148px] flex-1" title={game.name}>
+    <div className="grid gap-2.5" style={coverColumns(count, max)}>
+      {games.slice(0, count).map((game) => (
+        <div key={game.key} className="min-w-0" title={game.name}>
           <Cover
             game={game}
             className="aspect-[3/4] w-full rounded-lg shadow-raised"
           />
-          <div className="mt-1 truncate text-xs text-text-muted">{label(game)}</div>
+          <div className="mt-1 truncate text-xs text-text-muted sm:text-[13px]">
+            {label(game)}
+          </div>
         </div>
       ))}
     </div>
@@ -197,12 +241,28 @@ function useAchievementCount(game: CardGame | null) {
   return count;
 }
 
-function FavoriteBlock({ game }: { game: CardGame }) {
+/** `roomy`: the cover and the name grow with the block's height, which the
+ *  blocks next to it decide; `alone`: nothing is next to it. */
+function FavoriteBlock({
+  game,
+  roomy,
+  alone,
+}: {
+  game: CardGame;
+  roomy: boolean;
+  alone: boolean;
+}) {
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const { art, cover } = useWideArt(game);
   const achievements = useAchievementCount(game);
   return (
-    <div className="relative flex h-full min-h-[220px] items-end gap-5 overflow-hidden rounded-lg p-5">
+    <div
+      className={cn(
+        "relative flex h-full items-end gap-5 overflow-hidden rounded-lg p-5",
+        roomy && "[container-type:size]",
+        !roomy ? "min-h-[220px]" : alone ? "min-h-[340px]" : "min-h-[260px]",
+      )}
+    >
       {art ?? cover ? (
         <img
           src={art ?? cover}
@@ -217,12 +277,20 @@ function FavoriteBlock({ game }: { game: CardGame }) {
       <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 via-35% to-surface/15" />
       <Cover
         game={game}
-        className="relative aspect-[3/4] w-32 shrink-0 rounded-[10px] shadow-[0_14px_34px_rgb(0_0_0/0.6)]"
+        className={cn(
+          "relative aspect-[3/4] shrink-0 rounded-[10px] shadow-[0_14px_34px_rgb(0_0_0/0.6)]",
+          roomy ? "h-[clamp(170px,74cqh,330px)]" : "w-32",
+        )}
       />
       <div className="relative min-w-0 flex-1">
         <BlockHeading block="favorite" />
         <div className="-mt-1.5 flex items-center gap-2.5">
-          <span className="truncate text-[26px] font-bold leading-tight tracking-tight text-text">
+          <span
+            className={cn(
+              "truncate font-bold leading-tight tracking-tight text-text",
+              roomy ? "text-[clamp(26px,9cqh,38px)]" : "text-[26px]",
+            )}
+          >
             {game.name}
           </span>
           {game.tier ? (
@@ -318,54 +386,280 @@ function FavoritePicker({ onClose }: { onClose: () => void }) {
 
 const SHOWN_TIERS = ["S", "A", "B", "C"];
 
-function TiersBlock({ card }: { card: PlayerCardData }) {
-  const rest = card.tiers
-    .filter((row) => !SHOWN_TIERS.includes(row.tier))
-    .reduce((sum, row) => sum + row.count, 0);
-  const shown = card.tiers.filter((row) => SHOWN_TIERS.includes(row.tier));
-  // One or two tiers get large covers, so the block isn't mostly empty.
-  const roomy = shown.length <= 2;
+/** In the app the Profile's tier block leads to the Tier list page; on the
+ *  website, which has no such page, its rows open where they are. */
+export type OpenTiers = (tier: GameTier | null) => void;
+
+/** The last place of a row that has more games than places: how many more.
+ *  In the app it opens the Tier list page at the tier, on the website it
+ *  opens the row. */
+function MoreTile({
+  tier,
+  more,
+  all,
+  onOpenTiers,
+  onExpand,
+}: {
+  tier: GameTier;
+  more: number;
+  all: number;
+  onOpenTiers?: OpenTiers;
+  onExpand: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-more-tier={tier}
+      title={
+        onOpenTiers
+          ? t("See all {{count, number}} in your tier list", { count: all })
+          : t("Show all {{count, number}} games", { count: all })
+      }
+      onClick={() => (onOpenTiers ? onOpenTiers(tier) : onExpand())}
+      className="grid aspect-[3/4] w-full place-content-center justify-items-center gap-1 rounded-[7px] bg-[rgb(var(--t)/0.16)] text-[rgb(var(--t))] transition-colors hover:bg-[rgb(var(--t)/0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <b className="text-lg font-bold tabular-nums">+{number(more)}</b>
+      <span className="flex items-center text-[11.5px] font-semibold opacity-80">
+        {onOpenTiers ? (
+          <>
+            {t("Tier list")}
+            <ChevronRight size={13} aria-hidden="true" />
+          </>
+        ) : (
+          t("Show all")
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** The last place of an opened row: closes it again (website). */
+function LessTile({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      className="grid aspect-[3/4] w-full place-content-center justify-items-center gap-1 rounded-[7px] bg-[rgb(var(--t)/0.16)] text-[rgb(var(--t))] transition-colors hover:bg-[rgb(var(--t)/0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <ChevronUp size={20} aria-hidden="true" />
+      <span className="text-[11.5px] font-semibold opacity-80">
+        {t("Show less")}
+      </span>
+    </button>
+  );
+}
+
+/** A row's covers in `places` places: "+N" in the last one when there are
+ *  more games, every game and "Show less" when the row is open. */
+function RowCovers({
+  tier,
+  games,
+  places,
+  open,
+  onOpenTiers,
+  onToggle,
+}: {
+  tier: GameTier;
+  games: readonly CardGame[];
+  places: number;
+  open: boolean;
+  onOpenTiers?: OpenTiers;
+  onToggle: (open: boolean) => void;
+}) {
+  const cover = (game: CardGame) => (
+    <Cover
+      key={game.key}
+      game={game}
+      className="aspect-[3/4] w-full rounded-[7px] shadow-raised"
+    />
+  );
+  if (open)
+    return (
+      <>
+        {games.map(cover)}
+        <LessTile onClose={() => onToggle(false)} />
+      </>
+    );
+  if (games.length <= places) return <>{games.map(cover)}</>;
+  const shown = games.slice(0, places - 1);
   return (
     <>
-      <BlockHeading
-        block="tiers"
-        right={t("{{count, number}} games rated", { count: card.rated })}
+      {shown.map(cover)}
+      <MoreTile
+        tier={tier}
+        more={games.length - shown.length}
+        all={games.length}
+        onOpenTiers={onOpenTiers}
+        onExpand={() => onToggle(true)}
       />
-      <div className={cn("grid", roomy ? "gap-2.5" : "gap-2")}>
-        {shown.map((row) => (
-          <div key={row.tier} className="flex items-center gap-2.5">
-            <span
-              style={tierTone(row.tier)}
-              className={cn(
-                "grid shrink-0 place-items-center bg-[rgb(var(--t)/0.16)] font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]",
-                roomy
-                  ? "h-[84px] w-[46px] rounded-[10px] text-2xl"
-                  : "h-[47px] w-[34px] rounded-lg text-lg",
-              )}
+    </>
+  );
+}
+
+/** The tier list at full width: every tier is a lane in its color, the
+ *  covers one size; what does not fit is the "+N" at the end. */
+function TierLanes({
+  card,
+  width,
+  onOpenTiers,
+}: {
+  card: PlayerCardData;
+  width: number;
+  onOpenTiers?: OpenTiers;
+}) {
+  const [open, setOpen] = useState<GameTier[]>([]);
+  // The letter is 84 px wide, the covers have 8 px around them.
+  const places = coversThatFit(width - 84 - 16, 94, 8);
+  return (
+    <div className="grid gap-1.5">
+      {card.tiers.map((row) => (
+        <div
+          key={row.tier}
+          data-tier={row.tier}
+          style={tierTone(row.tier)}
+          className="grid grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)]"
+        >
+          {/* status-on-dark: the letter's block keeps the bright colors in
+              the light theme, under the black letter. */}
+          <div
+            style={tierTone(row.tier)}
+            className="status-on-dark grid place-content-center justify-items-center bg-[rgb(var(--t))] text-black"
+          >
+            <b className="text-[44px] font-extrabold leading-none tracking-tight">
+              {row.tier}
+            </b>
+            <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
+              {number(row.count)}
+            </span>
+          </div>
+          <div className="grid gap-2 p-2" style={coverColumns(places, 94)}>
+            <RowCovers
+              tier={row.tier}
+              games={row.games}
+              places={places}
+              open={open.includes(row.tier)}
+              onOpenTiers={onOpenTiers}
+              onToggle={(next) =>
+                setOpen((current) =>
+                  next
+                    ? [...current, row.tier]
+                    : current.filter((tier) => tier !== row.tier),
+                )
+              }
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TiersBlock({
+  card,
+  size,
+  onOpenTiers,
+}: {
+  card: PlayerCardData;
+  size: BlockSize;
+  onOpenTiers?: OpenTiers;
+}) {
+  const [open, setOpen] = useState<GameTier[]>([]);
+  const [lowTiers, setLowTiers] = useState(false);
+  const heading = (
+    <BlockHeading
+      block="tiers"
+      right={
+        <span className="flex items-center gap-2">
+          {t("{{count, number}} games rated", { count: card.rated })}
+          {onOpenTiers ? (
+            <button
+              type="button"
+              onClick={() => onOpenTiers(null)}
+              className="-my-1 inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 font-semibold text-accent-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
+              {t("Open")}
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      }
+    />
+  );
+  if (size.wide)
+    return (
+      <>
+        {heading}
+        <TierLanes card={card} width={size.width} onOpenTiers={onOpenTiers} />
+      </>
+    );
+  const low = card.tiers.filter((row) => !SHOWN_TIERS.includes(row.tier));
+  const rest = low.reduce((sum, row) => sum + row.count, 0);
+  // The website opens D and F below the others; the app has the page.
+  const shown = card.tiers.filter(
+    (row) => SHOWN_TIERS.includes(row.tier) || (lowTiers && !onOpenTiers),
+  );
+  // One or two tiers get larger covers, so the block isn't mostly empty.
+  const max = shown.length <= 2 ? 132 : 92;
+  // The letter and its gap are 54 px. Fewer games than fit: fewer, larger
+  // covers.
+  const count = Math.min(
+    coversThatFit(size.width - 54, max, 8, 6),
+    Math.max(1, ...shown.map((row) => row.count)),
+  );
+  return (
+    <>
+      {heading}
+      <div className="grid gap-2.5">
+        {shown.map((row) => (
+          <div key={row.tier} className="flex gap-2.5" style={tierTone(row.tier)}>
+            <span className="grid w-11 shrink-0 place-items-center rounded-[9px] bg-[rgb(var(--t)/0.16)] text-2xl font-extrabold text-[rgb(var(--t))] shadow-[inset_0_0_0_1px_rgb(var(--t)/0.4)]">
               {row.tier}
             </span>
-            <div className={cn("flex min-w-0", roomy ? "gap-2" : "gap-1.5")}>
-              {row.games.map((game) => (
-                <Cover
-                  key={game.key}
-                  game={game}
-                  className={cn(
-                    "shrink-0 shadow-raised",
-                    roomy
-                      ? "h-[84px] w-[63px] rounded-[7px]"
-                      : "h-[47px] w-[35px] rounded-[5px]",
-                  )}
-                />
-              ))}
+            <div
+              className="grid min-w-0 flex-1 gap-2"
+              style={coverColumns(count, max)}
+            >
+              <RowCovers
+                tier={row.tier}
+                games={row.games}
+                places={count}
+                open={open.includes(row.tier)}
+                onOpenTiers={onOpenTiers}
+                onToggle={(next) =>
+                  setOpen((current) =>
+                    next
+                      ? [...current, row.tier]
+                      : current.filter((tier) => tier !== row.tier),
+                  )
+                }
+              />
             </div>
           </div>
         ))}
       </div>
       {rest > 0 ? (
-        <p className="mt-2 text-[12.5px] text-text-faint">
-          {t("D and F: {{count, number}} games", { count: rest })}
-        </p>
+        <button
+          type="button"
+          onClick={() =>
+            onOpenTiers
+              ? onOpenTiers(low[0].tier)
+              : setLowTiers((current) => !current)
+          }
+          className="-ml-2 mt-2 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[12.5px] text-text-faint transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          {onOpenTiers
+            ? t("D and F: {{count, number}} games", { count: rest })
+            : lowTiers
+              ? t("Hide D and F")
+              : t("Show D and F: {{count, number}} games", { count: rest })}
+          {onOpenTiers ? (
+            <ChevronRight size={14} aria-hidden="true" />
+          ) : lowTiers ? (
+            <ChevronUp size={14} aria-hidden="true" />
+          ) : (
+            <ChevronDown size={14} aria-hidden="true" />
+          )}
+        </button>
       ) : null}
     </>
   );
@@ -394,7 +688,7 @@ function placeName(place: CardPlace) {
   return LIBRARY_PROVIDER_LABELS[place];
 }
 
-function PlacesBlock({ card }: { card: PlayerCardData }) {
+function PlacesBlock({ card, wide }: { card: PlayerCardData; wide: boolean }) {
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const total = card.places.reduce((sum, row) => sum + row.seconds, 0);
   const percent = new Intl.NumberFormat(appLocale(), {
@@ -409,7 +703,12 @@ function PlacesBlock({ card }: { card: PlayerCardData }) {
           count: card.places.length,
         })}
       />
-      <div className="mb-3 flex h-3.5 gap-0.5 overflow-hidden rounded-full">
+      <div
+        className={cn(
+          "flex shrink-0 gap-0.5 overflow-hidden rounded-full",
+          wide ? "mb-4 h-[22px]" : "mb-3 h-3.5",
+        )}
+      >
         {card.places.map((row) => (
           <i
             key={row.place}
@@ -422,9 +721,23 @@ function PlacesBlock({ card }: { card: PlayerCardData }) {
           />
         ))}
       </div>
-      <div className="grid gap-1">
+      {/* Normal: the lines share the height a taller block next to this one
+          gives it. */}
+      <div
+        className={
+          wide
+            ? "grid grid-cols-[repeat(auto-fit,minmax(330px,1fr))] gap-x-12 gap-y-3"
+            : "flex flex-1 flex-col gap-1"
+        }
+      >
         {card.places.map((row) => (
-          <div key={row.place} className="flex items-center gap-2.5 text-[13.5px]">
+          <div
+            key={row.place}
+            className={cn(
+              "flex items-center gap-2.5",
+              wide ? "text-[15px]" : "max-h-[52px] flex-1 text-sm",
+            )}
+          >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
               style={{ background: placeColor(row.place) }}
@@ -446,7 +759,7 @@ function PlacesBlock({ card }: { card: PlayerCardData }) {
   );
 }
 
-function TopBlock({ card }: { card: PlayerCardData }) {
+function TopBlock({ card, size }: { card: PlayerCardData; size: BlockSize }) {
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   return (
     <>
@@ -454,13 +767,46 @@ function TopBlock({ card }: { card: PlayerCardData }) {
       <CoverRow
         games={card.top}
         label={(game) => formatDuration(game.seconds, showDays)}
+        size={size}
       />
     </>
   );
 }
 
-function FinishedBlock({ card }: { card: PlayerCardData }) {
+function FinishedBlock({
+  card,
+  size,
+}: {
+  card: PlayerCardData;
+  size: BlockSize;
+}) {
   const count = card.finishedThisYear.length;
+  const covers = (width: number) => (
+    <CoverRow
+      games={card.finishedThisYear}
+      label={(game) => game.name}
+      size={{ ...size, width }}
+    />
+  );
+  // At full width the figure stands next to the covers.
+  if (size.wide)
+    return (
+      <>
+        <BlockHeading block="finished" />
+        <div className="flex items-center gap-8">
+          <div className="w-[200px] shrink-0 text-text-muted">
+            <span className="mb-2.5 block text-[84px] font-extrabold leading-[0.95] tracking-tight text-text">
+              {number(count)}
+            </span>
+            {t("games finished this year", { count })}
+            <span className="block text-[12.5px] text-text-faint">
+              {t("Backlog: {{count, number}} games", { count: card.backlog })}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">{covers(size.width - 232)}</div>
+        </div>
+      </>
+    );
   return (
     <>
       <BlockHeading block="finished" />
@@ -475,7 +821,7 @@ function FinishedBlock({ card }: { card: PlayerCardData }) {
           </span>
         </span>
       </div>
-      <CoverRow games={card.finishedThisYear.slice(0, 5)} label={(game) => game.name} />
+      {covers(size.width)}
     </>
   );
 }
@@ -483,9 +829,11 @@ function FinishedBlock({ card }: { card: PlayerCardData }) {
 function ShelfBlock({
   card,
   shelfId,
+  size,
 }: {
   card: PlayerCardData;
   shelfId: string | undefined;
+  size: BlockSize;
 }) {
   const shelf = useAppStore((state) =>
     state.personalShelves.find((entry) => entry.id === shelfId),
@@ -498,7 +846,7 @@ function ShelfBlock({
         block="shelf"
         right={`${shelf.name} · ${t("{{count, number}} games", { count: games.length })}`}
       />
-      <CoverRow games={games.slice(0, 5)} label={(game) => game.name} />
+      <CoverRow games={games} label={(game) => game.name} size={size} />
     </>
   );
 }
@@ -591,11 +939,48 @@ function ShelfMenu({ current }: { current: string | undefined }) {
   );
 }
 
+/** "Normal" or "Full width", both always in sight. */
+function SizePicker({
+  wide,
+  onPick,
+}: {
+  wide: boolean;
+  onPick: (wide: boolean) => void;
+}) {
+  const choices: [boolean, string, LucideIcon][] = [
+    [false, t("Normal"), Columns2],
+    [true, t("Full width"), MoveHorizontal],
+  ];
+  return (
+    <div className="mr-1 flex gap-0.5 border-r border-border pr-1">
+      {choices.map(([value, label, Icon]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={wide === value}
+          onClick={() => onPick(value)}
+          className={cn(
+            "flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-semibold",
+            wide === value
+              ? "bg-accent/20 text-accent-ink"
+              : "text-text-muted hover:bg-surface-hover hover:text-text",
+          )}
+        >
+          <Icon size={14} className="shrink-0" />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Tools({
   block,
   first,
   last,
   shelfId,
+  wide,
+  onResize,
   onMove,
   onHide,
   onPickFavorite,
@@ -604,6 +989,9 @@ function Tools({
   first: boolean;
   last: boolean;
   shelfId: string | undefined;
+  wide: boolean;
+  /** Absent: there is no room for "Full width". */
+  onResize?: (wide: boolean) => void;
   onMove: (step: -1 | 1) => void;
   onHide: () => void;
   onPickFavorite: () => void;
@@ -612,6 +1000,7 @@ function Tools({
     "grid h-[30px] w-[30px] place-items-center rounded-md hover:bg-surface-hover disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent";
   return (
     <div className="absolute -top-[19px] right-3.5 z-10 flex gap-0.5 rounded-[9px] border border-accent/45 bg-surface p-[3px] text-text shadow-raised">
+      {onResize ? <SizePicker wide={wide} onPick={onResize} /> : null}
       {block === "favorite" ? (
         <button
           type="button"
@@ -660,20 +1049,24 @@ function Tools({
 export function Showcase({
   editing,
   onDone,
+  onOpenTiers,
 }: {
   editing: boolean;
   onDone: () => void;
+  /** The app's Tier list page; the website has none. */
+  onOpenTiers?: OpenTiers;
 }) {
   const card = usePlayerCard((state) => state.card);
   const profile = useAppStore((state) => state.playerProfile);
   const update = useAppStore((state) => state.updatePlayerProfile);
   const [pickingFavorite, setPickingFavorite] = useState(false);
-  // How many blocks fit in a row: the showcase's own width decides.
+  // The showcase's own width decides how many blocks fit in a row, and how
+  // many covers in a block.
   const [rowsNode, setRowsNode] = useState<HTMLDivElement | null>(null);
-  const [places, setPlaces] = useState(2);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     if (!rowsNode) return;
-    const measure = () => setPlaces(showcasePlaces(rowsNode.clientWidth));
+    const measure = () => setWidth(rowsNode.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -692,6 +1085,30 @@ export function Showcase({
     ? blocks
     : blocks.filter((block) => hasContent(block, card, favorite, shelfGames));
   const hidden = SHOWCASE_BLOCKS.filter((block) => !blocks.includes(block));
+  const places = showcasePlaces(width);
+  const roomy = width >= ROOMY;
+  const picked = profile.wide ?? [];
+  const wide = roomy ? picked : [];
+  // The favorite game takes two places next to others.
+  const share = (row: ShowcaseBlock[], block: ShowcaseBlock) =>
+    block === "favorite" && row.length > 1 ? 2 : 1;
+  /** The width inside a block: its share of what the row has left after the
+   *  gaps and every block's edge, as flex gives it. */
+  const blockWidth = (row: ShowcaseBlock[], block: ShowcaseBlock) => {
+    let free = width - GAP * (row.length - 1);
+    let shares = 0;
+    for (const entry of row) {
+      free -= entry === "favorite" && favorite ? FAVORITE_EDGE : BLOCK_EDGE;
+      shares += share(row, entry);
+    }
+    return (free * share(row, block)) / shares;
+  };
+  const resize = (block: ShowcaseBlock, full: boolean) =>
+    update({
+      wide: full
+        ? [...picked, block]
+        : picked.filter((entry) => entry !== block),
+    });
   const move = (block: ShowcaseBlock, step: -1 | 1) => {
     const order = [...blocks];
     const at = order.indexOf(block);
@@ -709,7 +1126,7 @@ export function Showcase({
             <b className="font-semibold text-text">{t("Your showcase")}</b>
             <span className="text-text-muted">
               {" · "}
-              {t("Move, hide or add blocks. The same on all your PCs.")}
+              {t("Move, resize, hide or add blocks. The same on all your PCs.")}
             </span>
           </div>
           <Button variant="primary" icon={Check} onClick={onDone}>
@@ -722,20 +1139,23 @@ export function Showcase({
           ref={setRowsNode}
           className={cn("grid gap-4", editing && "gap-y-[30px] pt-3.5")}
         >
-          {showcaseRows(shown, places).map((row) => (
+          {showcaseRows(shown, places, wide).map((row) => (
             <div key={row.join()} className="flex items-stretch gap-4">
               {row.map((block) => {
                 const index = shown.indexOf(block);
                 const content = hasContent(block, card, favorite, shelfGames);
+                const size: BlockSize = {
+                  width: blockWidth(row, block),
+                  wide: wide.includes(block),
+                };
                 return (
                   <Panel
                     key={block}
+                    data-showcase-block={block}
                     className={cn(
                       "relative min-w-0",
-                      // The favorite game takes two places next to others.
-                      block === "favorite" && row.length > 1
-                        ? "flex-[2_1_0%]"
-                        : "flex-[1_1_0%]",
+                      share(row, block) === 2 ? "flex-[2_1_0%]" : "flex-[1_1_0%]",
+                      block === "places" && "flex flex-col",
                       block === "favorite" && content ? "p-0" : "p-5",
                       editing && "outline-dashed outline-[1.5px] outline-offset-[3px] outline-accent/55",
                     )}
@@ -746,6 +1166,10 @@ export function Showcase({
                         first={index === 0}
                         last={index === shown.length - 1}
                         shelfId={profile.shelfId}
+                        wide={size.wide}
+                        onResize={
+                          roomy ? (full) => resize(block, full) : undefined
+                        }
                         onMove={(step) => move(block, step)}
                         onHide={() =>
                           update({ showcase: blocks.filter((entry) => entry !== block) })
@@ -759,17 +1183,29 @@ export function Showcase({
                         <p className="text-sm text-text-faint">{emptyHint(block)}</p>
                       </>
                     ) : block === "favorite" && favorite ? (
-                      <FavoriteBlock game={favorite} />
+                      <FavoriteBlock
+                        game={favorite}
+                        roomy={roomy}
+                        alone={row.length === 1}
+                      />
                     ) : block === "tiers" ? (
-                      <TiersBlock card={card} />
+                      <TiersBlock
+                        card={card}
+                        size={size}
+                        onOpenTiers={onOpenTiers}
+                      />
                     ) : block === "places" ? (
-                      <PlacesBlock card={card} />
+                      <PlacesBlock card={card} wide={size.wide} />
                     ) : block === "top" ? (
-                      <TopBlock card={card} />
+                      <TopBlock card={card} size={size} />
                     ) : block === "finished" ? (
-                      <FinishedBlock card={card} />
+                      <FinishedBlock card={card} size={size} />
                     ) : (
-                      <ShelfBlock card={card} shelfId={profile.shelfId} />
+                      <ShelfBlock
+                        card={card}
+                        shelfId={profile.shelfId}
+                        size={size}
+                      />
                     )}
                   </Panel>
                 );

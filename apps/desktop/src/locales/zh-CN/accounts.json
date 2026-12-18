@@ -288,7 +288,9 @@
   "Move down": "下移",
   "Hide": "隐藏",
   "Your showcase": "你的展示柜",
-  "Move, hide or add blocks. The same on all your PCs.": "移动、隐藏或添加模块。在你所有的电脑上保持一致。",
+  "Move, resize, hide or add blocks. The same on all your PCs.": "移动、调整大小、隐藏或添加模块。在你所有的电脑上保持一致。",
+  "Normal": "标准",
+  "Full width": "全宽",
   "Done": "完成",
   "Add to your showcase": "添加到你的展示柜",
   "Everything is on your showcase.": "所有内容都已在展示柜中。",
@@ -452,5 +454,11 @@
   "By signing in, you accept the Terms of use.": "登录即表示你接受使用条款。",
   "You must be at least 16.": "你必须年满 16 岁。",
   "If you are under 18, you need the consent of a parent or guardian.": "如果你未满 18 岁，需要获得父母或监护人的同意。",
-  "The terms of use are available in German and English.": "使用条款提供德语和英语版本。"
+  "The terms of use are available in German and English.": "使用条款提供德语和英语版本。",
+  "See all {{count, number}} in your tier list_other": "在评级榜中查看全部 {{count, number}} 款",
+  "Show D and F: {{count, number}} games_other": "显示 D 和 F：{{count, number}} 款游戏",
+  "Show all": "全部显示",
+  "Show less": "收起",
+  "Open": "打开",
+  "Hide D and F": "隐藏 D 和 F"
 }

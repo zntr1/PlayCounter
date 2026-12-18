@@ -353,6 +353,7 @@ const profile = object(
     banner: object({ game: profileGame, y: number }),
     title: string,
     showcase: array(string),
+    wide: array(string),
     favorite: profileGame,
     shelfId: string,
   },
@@ -562,6 +563,7 @@ const validateBackupShape: Validator = object(
           statusAt: date,
           tier: oneOf(...GAME_TIERS),
           tierAt: date,
+          tierPos: number,
           counters: array(
             object(
               { id: nonempty, shown: boolean, createdAt: date },

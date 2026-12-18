@@ -305,6 +305,8 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
   duckstation: "PlayStation",
   ryujinx: "Nintendo Switch",
   eden: "Nintendo Switch",
+  yuzu: "Nintendo Switch",
+  suyu: "Nintendo Switch",
   azahar: "Nintendo 3DS",
   melonds: "Nintendo DS",
   xenia: "Xbox 360",

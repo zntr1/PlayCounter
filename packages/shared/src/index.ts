@@ -835,6 +835,8 @@ export type EmulatorId =
   | "duckstation"
   | "ryujinx"
   | "eden"
+  | "yuzu"
+  | "suyu"
   | "azahar"
   | "melonds"
   | "xenia"
@@ -856,6 +858,8 @@ export type DesktopViewId =
   | "software"
   /** Memory lane: find games played long ago (docs/nostalgia-discover-plan.md). */
   | "memoryLane"
+  /** Every tier as a row of covers (docs/tier-list-plan.md). */
+  | "tierList"
   | "settings"
   | "dev";
 

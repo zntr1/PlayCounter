@@ -71,6 +71,9 @@ export type GameJournal = {
   /** Absent until rated. Set and cleared together with tierAt. */
   tier?: GameTier;
   tierAt?: string;
+  /** The game's place inside its tier, small first (tierList.ts). Absent
+   *  until the player orders the tier; goes with the tier. */
+  tierPos?: number;
   /** Manual additions stay here while a shelf uses saved filters. */
   shelfIds: string[];
   /** Null selects the built-in default playthrough. */
@@ -225,9 +228,17 @@ export function mergeJournals(
   incoming: GameJournal,
 ): GameJournal {
   const notes = [...new Set([target.note, incoming.note].filter(Boolean))];
-  const { statusAt: _statusAt, ...rest } = target;
-  // The status and its date come from the same journal.
+  const {
+    statusAt: _statusAt,
+    tier: _tier,
+    tierAt: _tierAt,
+    tierPos: _tierPos,
+    ...rest
+  } = target;
+  // The status and its date come from the same journal; so do the tier, its
+  // date and its place.
   const status = target.status === null ? incoming : target;
+  const rated = target.tier ? target : incoming.tier ? incoming : undefined;
   return {
     ...rest,
     // Preserve both notes when separately organized identities are unified.
@@ -235,11 +246,8 @@ export function mergeJournals(
     favorite: target.favorite || incoming.favorite,
     status: status.status,
     ...(status.statusAt ? { statusAt: status.statusAt } : {}),
-    ...(target.tier
-      ? { tier: target.tier, tierAt: target.tierAt }
-      : incoming.tier
-        ? { tier: incoming.tier, tierAt: incoming.tierAt }
-        : {}),
+    ...(rated ? { tier: rated.tier, tierAt: rated.tierAt } : {}),
+    ...(rated?.tierPos !== undefined ? { tierPos: rated.tierPos } : {}),
     shelfIds: [...new Set([...target.shelfIds, ...incoming.shelfIds])],
     activePlaythroughId:
       target.activePlaythroughId ?? incoming.activePlaythroughId,
@@ -438,7 +446,13 @@ export function updateJournalTiers(
     const group = groups.get(canonical);
     const journal = readJournal(group ?? {}, game, identity);
     if ((journal.tier ?? null) === tier) continue;
-    const { tier: _tier, tierAt: _tierAt, ...rest } = journal;
+    // A new tier drops the place in the old one: the game goes to the end.
+    const {
+      tier: _tier,
+      tierAt: _tierAt,
+      tierPos: _tierPos,
+      ...rest
+    } = journal;
     next ??= { ...journals };
     for (const key of Object.keys(group ?? {})) delete next[key];
     next[journalKey(game)] = tier ? { ...rest, tier, tierAt } : rest;
