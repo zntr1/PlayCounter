@@ -1,12 +1,14 @@
 <p class="lede">Datenschutz</p>
 <h1>Datenschutzerklärung</h1>
 <p class="lang-jump"><a href="#en">English version below ↓</a></p>
-<p class="updated">Stand: 13. Dezember 2026</p>
+<p class="updated">Stand: 16. Dezember 2026</p>
 
 <p>
   Diese Datenschutzerklärung gilt für die Website
-  <strong>playcounter.app</strong> sowie für die
-  <strong>PlayCounter-Desktop-App</strong>. Wir gehen sorgsam mit deinen Daten
+  <strong>playcounter.app</strong>, für die
+  <strong>PlayCounter-Desktop-App</strong> und für die
+  <strong>PlayCounter-iPhone-App</strong> (siehe
+  <a href="#iphone-de">„Die iPhone-App“</a>). Wir gehen sorgsam mit deinen Daten
   um: PlayCounter benötigt kein Benutzerkonto. Ohne Konto bleibt der Großteil
   deiner Daten (Spielzeiten, Verlauf, Einstellungen) ausschließlich lokal auf
   deinem Gerät. Ein PlayCounter-Konto ist freiwillig; legst du eines an,
@@ -121,7 +123,7 @@
   Administrationsansicht zeigt zusammengefasste Zähler. Als online gilt eine
   Installation mit einer Meldung innerhalb der letzten zwei Stunden; dieser
   Zeitraum ist keine Löschfrist. Empfänger sind unser API- und
-  PostgreSQL-Hosting-Anbieter (Abschnitt 5). Auskunfts-, Löschungs- und
+  PostgreSQL-Hosting-Anbieter (Abschnitt 6). Auskunfts-, Löschungs- und
   Widerspruchsanfragen kannst du an die in Abschnitt 1 genannte E-Mail-Adresse
   richten. Ohne Serververbindung können keine Präsenzmeldungen übertragen
   werden.
@@ -522,7 +524,9 @@
   Ordner, alle übrigen Einstellungen, Screenshots, hochgeladene Cover- und
   Bannerdateien sowie die Erfolgs- und Trophäenlisten der Launcher bleiben
   auf dem jeweiligen PC. Eine laufende Sitzung wird erst gesendet, wenn sie
-  beendet ist.
+  beendet ist. Ist ein iPhone mit deinem Konto angemeldet, sendet die App das
+  laufende Spiel zusätzlich zur Anzeige dort, ohne dass es gespeichert wird
+  (siehe <a href="#iphone-de">„Die iPhone-App“</a>).
 </p>
 <p>
   <strong>Bibliothek im Browser.</strong> Unter playcounter.app/me kannst du
@@ -577,7 +581,7 @@
   abmelden“ und mit „Konto löschen“ das Konto mit allen Daten löschen. Nimmst
   du die Software-Zeit aus dem Konto, löscht der Server ihre Inhalte sofort;
   Notizen entfernt deine App beim nächsten Abgleich aus den Einträgen im
-  Konto. Wie lange Kontodaten gespeichert bleiben, steht in Abschnitt 6.
+  Konto. Wie lange Kontodaten gespeichert bleiben, steht in Abschnitt 7.
 </p>
 <p>
   Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Vertrag über die Nutzung
@@ -636,7 +640,138 @@
   6 Abs. 1 lit. f DSGVO (Darstellung von Cover-Abbildungen).
 </p>
 
-<h2>4. Kontakt per E-Mail</h2>
+<h2 id="iphone-de">4. Die iPhone-App</h2>
+<p>
+  Die iPhone-App zeigt deine PlayCounter-Bibliothek, das Spiel, das gerade auf
+  deinem PC läuft, und auf Wunsch die Spiele, die du auf dem iPhone spielst.
+  Sie funktioniert nur mit einem PlayCounter-Konto. Für das Konto gilt alles,
+  was unter <a href="#account-de">„Optionales PlayCounter-Konto“</a> steht;
+  hier steht, was beim iPhone hinzukommt oder anders ist. Die App enthält
+  keine Werbung, keine Analyse- oder Tracking-Werkzeuge und keine Bausteine
+  von Drittanbietern.
+</p>
+
+<h3>Anmeldung und Speicher auf dem iPhone</h3>
+<p>
+  Du meldest dich wie am PC mit deiner E-Mail-Adresse und einem Code an. Zum
+  iPhone speichert der Server die Gerätebezeichnung, die iOS Apps mitteilt
+  (in der Regel nur „iPhone“), die Geräteart „iPhone“, eine zufällige
+  Installations-Kennung, den Zeitpunkt der Anmeldung, wann das iPhone zuletzt
+  abgeglichen hat, und einen Hashwert des Anmeldeschlüssels. Es steht in der
+  Liste deiner Geräte und lässt sich dort entfernen; wie ein PC wird es nach 90 Tagen ohne Abgleich von selbst abgemeldet.
+</p>
+<p>
+  Den Anmeldeschlüssel und die Installations-Kennung speichert die App im
+  Schlüsselbund (Keychain) des iPhones. Die Installations-Kennung bleibt dort
+  auch, wenn du die App löschst, damit nach einer Neuinstallation dieselbe
+  Spielzeit auf dem iPhone nicht doppelt gezählt wird. Eine Kopie deiner
+  Bibliothek liegt im Speicher der App, damit sie ohne Verbindung sofort da
+  ist; die Widgets lesen daraus. Änderungen, die du in der App machst
+  (z.&nbsp;B. ein Spiel hinzufügen oder ein Regal anlegen), gehen wie bei einem PC als Einträge in dein Konto. Beim Abmelden
+  löscht die App den Anmeldeschlüssel, die Kopie der Bibliothek und alles,
+  was sie über die Spiele auf dem iPhone gespeichert hat.
+</p>
+
+<h3>Spielsuche und Infos zu Spielen</h3>
+<p>
+  Suchst du ein Spiel oder öffnest du die Seite eines Spiels, sendet die App
+  den Suchtext bzw. die IGDB-Kennungen der Spiele an unsere API. Sie
+  antwortet mit Namen, Cover, Bildern, Beschreibung und Angaben aus der
+  Spieledatenbank IGDB. Cover und Bilder lädt die App direkt von
+  <strong>images.igdb.com</strong>; dabei sieht IGDB die IP-Adresse deines
+  iPhones (siehe „Spiele-Cover (IGDB)“).
+</p>
+
+<h3>Das laufende Spiel vom PC</h3>
+<p>
+  Ist mit deinem Konto ein iPhone angemeldet, sendet die Desktop-App etwa
+  alle 30 Sekunden, welches Spiel gerade läuft: Spielname, Link zum Cover,
+  bisherige Spielzeit, ob pausiert ist, bei PlayStation-Sitzungen die
+  Konsole, und die Zähler des Spiels mit Namen und Stand. Der Server hält das
+  zusammen mit dem Namen des PCs nur im Arbeitsspeicher, schreibt es nicht in
+  die Datenbank und vergisst es, wenn der PC fünf Minuten lang nichts mehr
+  sendet. Die iPhone-App fragt es ab. Tippst du in der App oder auf der Karte
+  auf „+1“ oder Pause, geht diese Aktion über den Server an den PC.
+</p>
+
+<h3>Karte auf dem Sperrbildschirm</h3>
+<p>
+  Erlaubst du der App Live-Aktivitäten, zeigt sie das laufende Spiel als
+  Karte auf dem Sperrbildschirm und in der Dynamic Island. Damit die Karte
+  sich auch ohne geöffnete App ändert, sendet unser Server die Änderungen
+  über den <strong>Apple Push Notification Service (APNs)</strong> an dein
+  iPhone. Dafür gibt die App dem Server Kennungen, die Apple für diesen Zweck
+  ausstellt: eine Startkennung, mit der eine Karte von selbst aufgehen kann,
+  wenn auf dem PC ein Spiel startet (nur, wenn du das eingeschaltet hast),
+  und für jede offene Karte einen Kanal. Der Server speichert zu jedem iPhone
+  die Startkennung, ob die Karte von selbst aufgehen soll und ob iOS
+  Live-Aktivitäten erlaubt; zu jeder offenen Karte den Kanal und die Nummer
+  der Sitzung, nicht aber das Spiel. Über Apple gehen dabei Spielname, Link
+  zum Cover, Name des PCs bzw. der Konsole, Spielzeit, Pause sowie Namen und
+  Stand der Zähler. Endet die Karte, löscht der Server ihren Kanal; meldest
+  du das iPhone ab, auch die Startkennung.
+</p>
+
+<h3>Spiele auf dem iPhone (optional)</h3>
+<p>
+  Diese Funktion gibt es nur, wenn du sie in der App einrichtest. Dazu fügst
+  du in Apples App „Kurzbefehle“ zwei Kurzbefehle hinzu und erlaubst ihnen
+  den Zugriff.
+</p>
+<ul>
+  <li>
+    <strong>„PlayCounter“</strong> liest mit der Bildschirmzeit-Aktion von
+    Apple, wie lange du welche App an welchem Tag genutzt hast, und gibt das
+    an die App weiter: den Namen jeder App, wie er auf dem Home-Bildschirm
+    steht, und die Sekunden pro Tag. Er läuft, wenn du PlayCounter öffnest,
+    und jeden Abend um 20:00 Uhr. Die Bildschirmzeit selbst misst iOS auf
+    dem iPhone; PlayCounter bekommt nur diese Zusammenfassung.
+  </li>
+  <li>
+    <strong>„PlayCounter Live“</strong> läuft, wenn du ein Spiel öffnest oder
+    schließt, das du selbst in diesen Kurzbefehl aufgenommen hast. Er teilt
+    der App den Namen des Spiels mit; die App merkt sich auf dem iPhone, wann
+    es geöffnet und geschlossen wurde, um daraus Sitzungen mit Anfang und Ende
+    zu machen und die Karte zu öffnen.
+  </li>
+</ul>
+<p>
+  Um zu erkennen, welche Apps Spiele sind, fragt die App für jede genutzte
+  App einmal die öffentliche Suche des App Stores
+  (<strong>itunes.apple.com</strong>, Apple) mit dem Namen der App und der
+  Region deines iPhones. Apple sieht dabei die IP-Adresse deines iPhones und
+  den Namen der App; ein Konto oder eine Kennung wird nicht mitgesendet. Die
+  Antwort enthält Namen, Kategorie und einen Link zum App-Symbol, das die App
+  dann von Apples Servern lädt. Für jedes Spiel sendet die App den Namen an
+  unsere API, um es in der Spieledatenbank zu finden.
+</p>
+<p>
+  In dein Konto geht nur die Zeit in Spielen: als Sitzungen mit Spiel, Cover,
+  Beginn, Ende und Dauer, gekennzeichnet als „iPhone“. Ist für einen Teil nur
+  die Summe des Tages bekannt, ohne Uhrzeit. Welche anderen Apps du genutzt
+  hast und wie lange, bleibt nur auf dem iPhone, so lange, wie iOS diese
+  Zeiten selbst aufbewahrt (etwa vier Wochen). Erlaubst du Mitteilungen,
+  erzeugt die App sie auf dem iPhone selbst, z.&nbsp;B. für ein neu gespieltes
+  Spiel, das „PlayCounter Live“ noch nicht kennt; sie gehen nicht über
+  unseren Server.
+</p>
+<p>
+  Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, die
+  du gibst, indem du die Kurzbefehle hinzufügst und ihnen den Zugriff
+  erlaubst. Du kannst sie jederzeit widerrufen, indem du die Kurzbefehle oder
+  ihre Automationen löschst oder ausschaltest. Bereits gesendete Sitzungen
+  kannst du in PlayCounter löschen.
+</p>
+
+<h3>Rechtsgrundlage</h3>
+<p>
+  Für Anmeldung, Bibliothek, das laufende Spiel und die Karte gilt Art. 6
+  Abs. 1 lit. b DSGVO (Vertrag über die Nutzung deines Kontos nach den
+  <a href="/nutzungsbedingungen">Nutzungsbedingungen</a>), für die
+  Spiele auf dem iPhone deine Einwilligung (siehe oben).
+</p>
+
+<h2>5. Kontakt per E-Mail</h2>
 <p>
   Wenn du uns per E-Mail kontaktierst, verarbeiten wir deine E-Mail-Adresse, den
   Nachrichteninhalt und die üblichen technischen Metadaten, um die Anfrage zu
@@ -645,7 +780,7 @@
   lit. b DSGVO. Als E-Mail-Dienst wird Google Gmail eingesetzt.
 </p>
 
-<h2>5. Empfänger &amp; Übermittlung in Drittländer</h2>
+<h2>6. Empfänger &amp; Übermittlung in Drittländer</h2>
 <p>
   Empfänger bzw. eingesetzte Dienste sind
   <strong>Microsoft</strong> (Microsoft-Anmeldung, Xbox Live sowie Azure als
@@ -662,7 +797,10 @@
   <strong>Zoho</strong> (Dienst ZeptoMail; Versand der E-Mail mit dem
   Anmeldecode, nur wenn du dich bei einem PlayCounter-Konto anmeldest),
   <strong>GitHub</strong> (Updates, Downloads und Quellcode-Repository),
-  <strong>IGDB / Twitch / Amazon</strong> (Cover-Bilder) und
+  <strong>IGDB / Twitch / Amazon</strong> (Cover-Bilder),
+  <strong>Apple</strong> (Apple Push Notification Service für die Karte auf
+  dem Sperrbildschirm, die Suche des App Stores und App-Symbole, nur bei der
+  iPhone-App) und
   <strong>Google</strong> (E-Mail-Kommunikation). Diese Unternehmen haben ihren
   Sitz überwiegend in den USA oder können Daten von dort aus verarbeiten; Zoho
   gehört zu einer Unternehmensgruppe mit Sitz in Indien. Übermittlungen an
@@ -674,7 +812,7 @@
   E-Mail angefordert werden.
 </p>
 
-<h2>6. Speicherdauer</h2>
+<h2>7. Speicherdauer</h2>
 <ul>
   <li>
     Präsenzdatensätze werden nach 30 Tagen ohne Meldung bei der nächsten
@@ -686,6 +824,15 @@
   <li>
     Lokale Spielzeiten, Verläufe und Einstellungen bleiben auf deinem Gerät, bis
     du sie in der App oder über dein Betriebssystem löschst.
+  </li>
+  <li>
+    Auf dem iPhone bleiben die Kopie der Bibliothek und die Zeiten der Spiele
+    gespeichert, bis du dich abmeldest oder die App löschst; die Zeiten
+    anderer Apps, so lange iOS sie selbst aufbewahrt (etwa vier Wochen). Die
+    Installations-Kennung im Schlüsselbund bleibt, bis du das iPhone
+    zurücksetzt. Das laufende Spiel hält der Server nur im Arbeitsspeicher,
+    bis der PC fünf Minuten lang nichts mehr sendet; den Kanal einer Karte bis
+    zu ihrem Ende, die Startkennung eines iPhones bis zu seiner Abmeldung.
   </li>
   <li>
     Matching-Anfragen werden nicht als personenbezogener Spielverlauf in der
@@ -750,7 +897,7 @@
   </li>
 </ul>
 
-<h2>7. Deine Rechte</h2>
+<h2>8. Deine Rechte</h2>
 <p>Dir stehen nach der DSGVO folgende Rechte zu:</p>
 <ul>
   <li>Auskunft über die zu dir gespeicherten Daten (Art. 15)</li>
@@ -778,12 +925,12 @@
   können einzelne Datensätze nur eingeschränkt einem Nutzer zuordnen.
 </p>
 
-<h2>8. Freiwilligkeit und automatisierte Entscheidungen</h2>
+<h2>9. Freiwilligkeit und automatisierte Entscheidungen</h2>
 <p>
   Feedback, Community-Vorschläge und eine Kontaktaufnahme per E-Mail sind
   freiwillig. Auch ein PlayCounter-Konto ist freiwillig: Ohne
-  E-Mail-Adresse kann kein Konto angelegt werden, PlayCounter bleibt aber
-  ohne Konto nutzbar. Ohne eine Online-Verbindung kann PlayCounter lokal weiter
+  E-Mail-Adresse kann kein Konto angelegt werden, die Desktop-App bleibt aber
+  ohne Konto nutzbar; die iPhone-App setzt ein Konto voraus. Ohne eine Online-Verbindung kann PlayCounter lokal weiter
   verwendet werden; automatischer Spiele-Abgleich, Cover-Bilder und Updates
   stehen dann nicht zur Verfügung. Es findet keine automatisierte
   Entscheidungsfindung im Sinne von Art. 22 DSGVO und kein Profiling statt.
@@ -801,12 +948,14 @@
 <section lang="en" aria-labelledby="privacy-policy-title">
   <p class="lede" id="en">Privacy</p>
   <h2 id="privacy-policy-title">Privacy Policy</h2>
-  <p class="updated">Last updated: 13 December 2026</p>
+  <p class="updated">Last updated: 16 December 2026</p>
 
   <p>
     This privacy policy covers the
-    <strong>playcounter.app</strong> website and the
-    <strong>PlayCounter desktop app</strong>. PlayCounter does not require an
+    <strong>playcounter.app</strong> website, the
+    <strong>PlayCounter desktop app</strong> and the
+    <strong>PlayCounter iPhone app</strong> (see
+    <a href="#iphone-en">“The iPhone app”</a>). PlayCounter does not require an
     account. Without one, most of your data (playtime, history, settings)
     stays exclusively on your local device. A PlayCounter account is
     optional; if you create one, our server stores your library together
@@ -904,7 +1053,7 @@
     months PlayCounter was used. The private admin dashboard displays
     aggregate counts. An installation is online if it reported within the last
     two hours; this is not a deletion deadline. Recipients are our API and
-    PostgreSQL hosting providers (section 5). You can send access, deletion and
+    PostgreSQL hosting providers (section 6). You can send access, deletion and
     objection requests to the email address in section 1. Presence reports
     cannot be transmitted without a server connection.
   </p>
@@ -1274,7 +1423,10 @@
     (tokens and cookies), file paths, launch files, installs, ignored apps
     and folders, all other settings, screenshots, uploaded cover and banner
     files, and the launchers’ achievement and trophy lists stay on each PC.
-    A running session is sent only once it has ended.
+    A running session is sent only once it has ended. When an iPhone is
+    signed in to your account, the app also sends the running game for
+    display there, without it being stored (see
+    <a href="#iphone-en">“The iPhone app”</a>).
   </p>
   <p>
     <strong>Your library in a browser.</strong> At playcounter.app/me you
@@ -1328,7 +1480,7 @@
     take software time out of the account, the server deletes its content at
     once; notes are removed from the entries in the account by your app the
     next time it syncs. How long account data is kept is described in
-    section 6.
+    section 7.
   </p>
   <p>
     The legal basis is Art. 6(1)(b) GDPR (the contract for using the account
@@ -1381,7 +1533,134 @@
     provider. Legal basis: Art. 6(1)(f) GDPR.
   </p>
 
-  <h2>4. Contact by email</h2>
+  <h2 id="iphone-en">4. The iPhone app</h2>
+  <p>
+    The iPhone app shows your PlayCounter library, the game running on your
+    PC right now and, if you want, the games you play on the iPhone. It works
+    only with a PlayCounter account. Everything in
+    <a href="#account-en">“Optional PlayCounter account”</a> applies to that
+    account; this section covers what the iPhone adds or does differently.
+    The app contains no advertising, no analytics or tracking tools and no
+    third-party components.
+  </p>
+
+  <h3>Signing in and storage on the iPhone</h3>
+  <p>
+    You sign in as on a PC, with your email address and a code. For the
+    iPhone the server stores the device name iOS gives apps (usually just
+    “iPhone”), the device kind “iPhone”, a random installation ID, when it
+    signed in, when it last synced, and a hash of its sign-in key. It appears
+    in the list of your devices and can be removed there; like a PC it is
+    signed out automatically after 90 days without a sync.
+  </p>
+  <p>
+    The app keeps the sign-in key and the installation ID in the iPhone’s
+    Keychain. The installation ID stays there even if you delete the app, so
+    that after a reinstall the same playtime on the iPhone is not counted
+    twice. A copy of your library is kept in the app’s storage so it shows
+    at once without a connection; the widgets read from it. Changes you make
+    in the app (for example adding a game or creating a shelf) go to your
+    account as entries, as on a PC. Signing out deletes the sign-in key, the
+    copy of the library and everything the app stored about games on the
+    iPhone.
+  </p>
+
+  <h3>Game search and game details</h3>
+  <p>
+    When you search for a game or open a game’s page, the app sends the
+    search text or the games’ IGDB IDs to our API. It answers with names,
+    covers, pictures, descriptions and facts from the IGDB game database. The
+    app loads covers and pictures directly from
+    <strong>images.igdb.com</strong>, so IGDB sees your iPhone’s IP address
+    (see “Game covers (IGDB)”).
+  </p>
+
+  <h3>The running game from the PC</h3>
+  <p>
+    When an iPhone is signed in to your account, the desktop app sends about
+    every 30 seconds which game is running: the game’s name, a link to its
+    cover, the playtime so far, whether it is paused, the console for
+    PlayStation sessions, and the game’s counters with their names and
+    counts. The server keeps this, together with the PC’s name, in memory
+    only, never writes it to the database, and forgets it when the PC has
+    sent nothing for five minutes. The iPhone app fetches it. When you tap
+    “+1” or pause in the app or on the card, the action goes through the
+    server to the PC.
+  </p>
+
+  <h3>The card on the Lock Screen</h3>
+  <p>
+    If you allow Live Activities, the app shows the running game as a card on
+    the Lock Screen and in the Dynamic Island. So that the card changes even
+    when the app is closed, our server sends the changes to your iPhone
+    through the <strong>Apple Push Notification service (APNs)</strong>. For
+    this the app gives the server tokens that Apple issues for this purpose:
+    a start token, with which a card can open by itself when a game starts on
+    the PC (only if you turned that on), and a channel for each open card.
+    For each iPhone the server stores the start token, whether the card
+    should open by itself and whether iOS allows Live Activities; for each
+    open card the channel and the session number, but not the game. Sent
+    through Apple are the game’s name, a link to its cover, the name of the
+    PC or console, the playtime, the pause state, and the counters’ names and
+    counts. When the card ends, the server deletes its channel; when you sign
+    the iPhone out, the start token too.
+  </p>
+
+  <h3>Games on the iPhone (optional)</h3>
+  <p>
+    This feature exists only if you set it up in the app: you add two
+    shortcuts to Apple’s Shortcuts app and allow them access.
+  </p>
+  <ul>
+    <li>
+      <strong>“PlayCounter”</strong> uses Apple’s Screen Time action to read
+      how long you used each app on each day and hands this to the app: each
+      app’s name as shown on the Home Screen and the seconds per day. It runs
+      when you open PlayCounter and every evening at 8 pm. iOS itself
+      measures Screen Time on the iPhone; PlayCounter receives only this
+      summary.
+    </li>
+    <li>
+      <strong>“PlayCounter Live”</strong> runs when you open or close a game
+      you added to this shortcut yourself. It tells the app the game’s name;
+      the app notes on the iPhone when it was opened and closed, to make
+      sessions with a start and an end and to open the card.
+    </li>
+  </ul>
+  <p>
+    To tell which apps are games, the app asks the public App Store search
+    (<strong>itunes.apple.com</strong>, Apple) once for each app used, with
+    the app’s name and your iPhone’s region. Apple sees your iPhone’s IP
+    address and the app’s name; no account or ID is sent. The answer holds
+    the name, the category and a link to the app icon, which the app then
+    loads from Apple’s servers. For each game the app sends its name to our
+    API to find it in the game database.
+  </p>
+  <p>
+    Only time in games goes to your account: as sessions with the game,
+    cover, start, end and duration, marked as “iPhone”. Where only a day’s
+    total is known, without a time of day. Which other apps you used, and for
+    how long, stays on the iPhone only, for as long as iOS itself keeps these
+    times (about four weeks). If you allow notifications, the app creates
+    them on the iPhone itself, for example for a newly played game that
+    “PlayCounter Live” does not know yet; they do not go through our server.
+  </p>
+  <p>
+    The legal basis is your consent under Art. 6(1)(a) GDPR, which you give
+    by adding the shortcuts and allowing them access. You can withdraw it at
+    any time by deleting or switching off the shortcuts or their automations.
+    Sessions already sent can be deleted in PlayCounter.
+  </p>
+
+  <h3>Legal basis</h3>
+  <p>
+    Signing in, the library, the running game and the card rely on Art.
+    6(1)(b) GDPR (the contract for using your account under the
+    <a href="/nutzungsbedingungen#en">terms of use</a>); the games on the
+    iPhone rely on your consent (see above).
+  </p>
+
+  <h2>5. Contact by email</h2>
   <p>
     If you contact us by email, we process your email address, message and usual
     technical metadata to answer the request. Providing this data is voluntary.
@@ -1389,7 +1668,7 @@
     also Art. 6(1)(b) GDPR. Google Gmail is used as the email service.
   </p>
 
-  <h2>5. Recipients &amp; international transfers</h2>
+  <h2>6. Recipients &amp; international transfers</h2>
   <p>
     Recipients and services used are <strong>Microsoft</strong> (Microsoft
     sign-in, Xbox Live, and Azure hosting for the website and API),
@@ -1405,7 +1684,10 @@
     the email with the sign-in code, only when you sign in to a PlayCounter
     account), <strong>GitHub</strong>
     (updates, downloads and source repository),
-    <strong>IGDB / Twitch / Amazon</strong> (cover images), and
+    <strong>IGDB / Twitch / Amazon</strong> (cover images),
+    <strong>Apple</strong> (Apple Push Notification service for the Lock
+    Screen card, the App Store search and app icons, only with the iPhone
+    app), and
     <strong>Google</strong> (email communication). Most of these companies
     are based in the United States or may process data from there; Zoho
     belongs to a group of companies based in India. Transfers to certified US
@@ -1416,7 +1698,7 @@
     particular transfer can be requested by email.
   </p>
 
-  <h2>6. Retention</h2>
+  <h2>7. Retention</h2>
   <ul>
     <li>
       Presence records are deleted after 30 days without a report at the next
@@ -1428,6 +1710,15 @@
     <li>
       Local playtime, history and settings remain on your device until you
       delete them in the app or through your operating system.
+    </li>
+    <li>
+      On the iPhone, the copy of the library and the times of games stay
+      stored until you sign out or delete the app; the times of other apps
+      for as long as iOS itself keeps them (about four weeks). The
+      installation ID in the Keychain stays until you reset the iPhone. The
+      server keeps the running game in memory only, until the PC has sent
+      nothing for five minutes; a card’s channel until the card ends, and an
+      iPhone’s start token until it signs out.
     </li>
     <li>
       Matching requests are not stored in the database as a personal gaming
@@ -1489,7 +1780,7 @@
     </li>
   </ul>
 
-  <h2>7. Your rights</h2>
+  <h2>8. Your rights</h2>
   <p>Under the GDPR you have the right to:</p>
   <ul>
     <li>access (Art. 15)</li>
@@ -1516,11 +1807,12 @@
     only attribute individual records to a user to a limited extent.
   </p>
 
-  <h2>8. Voluntary provision and automated decisions</h2>
+  <h2>9. Voluntary provision and automated decisions</h2>
   <p>
     Feedback, community suggestions and contacting us by email are voluntary.
     A PlayCounter account is voluntary too: no account can be created without
-    an email address, but PlayCounter stays usable without an account.
+    an email address, but the desktop app stays usable without an account;
+    the iPhone app requires one.
     PlayCounter can continue to be used locally without an online connection;
     automatic game matching, cover images and updates are then unavailable.
     There is no automated decision-making within the meaning of Article 22 GDPR
