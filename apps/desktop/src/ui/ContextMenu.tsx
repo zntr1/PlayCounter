@@ -23,9 +23,9 @@ import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 const openMenus: string[] = [];
 export const hasOpenContextMenu = () => openMenus.length > 0;
 
-export function useContextMenu() {
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+export function useContextMenu(initialPosition?: { x: number; y: number }) {
+  const [open, setOpen] = useState(Boolean(initialPosition));
+  const [position, setPosition] = useState(initialPosition ?? { x: 0, y: 0 });
   const anchorRef = useRef<HTMLElement | null>(null);
   const onContextMenu = useCallback((event: MouseEvent) => {
     event.preventDefault();

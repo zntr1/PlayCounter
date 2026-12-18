@@ -327,11 +327,17 @@ import { controllerButtonName } from "../ControllerButtonGlyph";
 import { CloseGameDialog } from "./games/CloseGameDialog";
 import { CloseKeyHint } from "./games/CloseKeyHint";
 import { useControllerKind } from "../../controllerKind";
-import { findManualLaunchTarget, launchTargetsForGame } from "@playcounter/core/gameLaunch";
+import {
+  findManualLaunchTarget,
+  launchTargetsForGame,
+} from "@playcounter/core/gameLaunch";
 import { launchErrorDetail, launchErrorMessage } from "../../launchErrorText";
 import { resolveEmulatorLaunchTarget } from "@playcounter/core/emulatorLaunch";
 import { emulatorLaunchErrorMessage } from "../../emulatorLaunchErrorText";
-import { isLaunchable, launchableEmulatorMappings } from "@playcounter/core/launchable";
+import {
+  isLaunchable,
+  launchableEmulatorMappings,
+} from "@playcounter/core/launchable";
 import {
   findLaunchArguments,
   findLaunchWayChoice,
@@ -583,12 +589,9 @@ function sampleLaunchPath(game: GameSummary) {
     : `C:\\Games\\${game.name}\\${exeName}`; // i18n-exempt: sample path
 }
 
-
-
 function isDatabaseSource(source: GameSource | null | undefined) {
   return source === "igdb" || source === "community";
 }
-
 
 function formatLastPlayed(value: string) {
   const date = new Date(value);
@@ -706,7 +709,6 @@ function playButtonState(
     loading: false,
   };
 }
-
 
 export function MyGamesView({
   renderContent = true,
@@ -1302,8 +1304,10 @@ export function MyGamesView({
   }, [detailsRequest]);
   useEffect(() => {
     // Opened once. When the copy is built again (back from the tray, the
-    // first visit to My Games), Details stays closed.
-    if (detailsHost?.open) setDetailsHost({ ...detailsHost, open: false });
+    // first visit to My Games), Details and the menu stay closed.
+    if (detailsHost?.open || detailsHost?.menuPosition) {
+      setDetailsHost({ ...detailsHost, open: false, menuPosition: undefined });
+    }
   }, [detailsHost]);
   const detailsGame = useMemo(
     () =>
@@ -1742,27 +1746,24 @@ export function MyGamesView({
   // The player's own, also while a guide shows its sample.
   useEffect(() => {
     publishPlayerCard(
-      buildPlayerCard(
-        ownGames,
-        (game) => {
-          const journal = journalFor({ ...game, gameName: game.name });
-          return {
-            tier: journal.tier,
-            tierPos: journal.tierPos,
-            status: journal.status,
-            statusAt: journal.statusAt,
-            favorite: journal.favorite,
-            completedAt: journal.playthroughs.flatMap((playthrough) =>
-              playthrough.completedAt ? [playthrough.completedAt] : [],
-            ),
-            shelfIds: personalShelves
-              .filter((shelf) =>
-                matchesShelf(game, journal, shelf.id, personalShelves),
-              )
-              .map((shelf) => shelf.id),
-          };
-        },
-      ),
+      buildPlayerCard(ownGames, (game) => {
+        const journal = journalFor({ ...game, gameName: game.name });
+        return {
+          tier: journal.tier,
+          tierPos: journal.tierPos,
+          status: journal.status,
+          statusAt: journal.statusAt,
+          favorite: journal.favorite,
+          completedAt: journal.playthroughs.flatMap((playthrough) =>
+            playthrough.completedAt ? [playthrough.completedAt] : [],
+          ),
+          shelfIds: personalShelves
+            .filter((shelf) =>
+              matchesShelf(game, journal, shelf.id, personalShelves),
+            )
+            .map((shelf) => shelf.id),
+        };
+      }),
     );
   }, [ownGames, journalFor, personalShelves]);
   // Parking unmounts the cards and the scroll sentinel; leaving the tray
@@ -1835,7 +1836,11 @@ export function MyGamesView({
     detailsHost && detailsGame ? (
       <GameLibraryCard
         key={detailsHost.id}
-        detailsOnly={{ tab: detailsHost.tab, open: detailsHost.open }}
+        detailsOnly={{
+          tab: detailsHost.tab,
+          open: detailsHost.open && !detailsHost.menuPosition,
+          menuPosition: detailsHost.menuPosition,
+        }}
         game={detailsGame}
         localLinks={localLinks}
         launchKey="details-host"
@@ -1856,12 +1861,96 @@ export function MyGamesView({
       />
     ) : null;
 
+  const removalDialogs = (
+    <>
+      {pendingRemoval ? (
+        <RemoveGameDialog
+          game={pendingRemoval}
+          onCancel={() => setPendingRemoval(null)}
+          onConfirm={(removeHistory) => {
+            for (const entry of pendingRemoval.libraryImports) {
+              removeLibraryImport(entry.provider, entry.externalId);
+            }
+            untrackGame(
+              pendingRemoval.gameId,
+              pendingRemoval.source,
+              removeHistory,
+              pendingRemoval.aliases,
+            );
+            addToast({
+              tone: "success",
+              title: removeHistory
+                ? t("Removed from library and history cleared")
+                : t("Removed from library"),
+              detail: removeHistory
+                ? t("{{name}} was removed from your library and history.", {
+                    name: pendingRemoval.name,
+                  })
+                : t(
+                    "{{name}} was removed from your library. History was kept.",
+                    { name: pendingRemoval.name },
+                  ),
+            });
+            setPendingRemoval(null);
+          }}
+        />
+      ) : null}
+      {pendingStopTracking ? (
+        <StopTrackingDialog
+          game={pendingStopTracking}
+          onCancel={() => setPendingStopTracking(null)}
+          onConfirm={(clearHistory) => {
+            const game = pendingStopTracking;
+            setPendingStopTracking(null);
+            void doNotTrackGame(
+              game.gameId,
+              game.source,
+              game.exeNames,
+              clearHistory,
+              game.aliases,
+            )
+              .then(() => {
+                addToast({
+                  tone: "success",
+                  title: clearHistory
+                    ? t("Game ignored and history cleared")
+                    : t("Game ignored"),
+                  detail: clearHistory
+                    ? t(
+                        "{{name}} will be ignored from now on. Existing history was cleared.",
+                        { name: game.name },
+                      )
+                    : t(
+                        "{{name}} will be ignored from now on. History was kept.",
+                        { name: game.name },
+                      ),
+                });
+              })
+              .catch((error) => {
+                addToast({
+                  tone: "error",
+                  title: t("Could not ignore game"),
+                  detail: formatError(error),
+                });
+              });
+          }}
+        />
+      ) : null}
+    </>
+  );
+
   // Other views can request the shared library data without mounting cards.
   // Once My Games has been opened, App keeps its content mounted as before,
   // except while the window is parked in the tray.
   if (parked) return null;
-  // The banner on another page opens Details there.
-  if (!renderContent) return detailsCard;
+  // Now Playing and the banner open Details or the card menu on another page.
+  if (!renderContent)
+    return (
+      <>
+        {detailsCard}
+        {removalDialogs}
+      </>
+    );
 
   return (
     <div ref={bulkSelection.rootRef} onKeyDown={bulkSelection.onKeyDown}>
@@ -2799,79 +2888,7 @@ export function MyGamesView({
           onMoved={bulkSelection.finish}
         />
       ) : null}
-      {pendingRemoval ? (
-        <RemoveGameDialog
-          game={pendingRemoval}
-          onCancel={() => setPendingRemoval(null)}
-          onConfirm={(removeHistory) => {
-            for (const entry of pendingRemoval.libraryImports) {
-              removeLibraryImport(entry.provider, entry.externalId);
-            }
-            untrackGame(
-              pendingRemoval.gameId,
-              pendingRemoval.source,
-              removeHistory,
-              pendingRemoval.aliases,
-            );
-            addToast({
-              tone: "success",
-              title: removeHistory
-                ? t("Removed from library and history cleared")
-                : t("Removed from library"),
-              detail: removeHistory
-                ? t("{{name}} was removed from your library and history.", {
-                    name: pendingRemoval.name,
-                  })
-                : t(
-                    "{{name}} was removed from your library. History was kept.",
-                    { name: pendingRemoval.name },
-                  ),
-            });
-            setPendingRemoval(null);
-          }}
-        />
-      ) : null}
-      {pendingStopTracking ? (
-        <StopTrackingDialog
-          game={pendingStopTracking}
-          onCancel={() => setPendingStopTracking(null)}
-          onConfirm={(clearHistory) => {
-            const game = pendingStopTracking;
-            setPendingStopTracking(null);
-            void doNotTrackGame(
-              game.gameId,
-              game.source,
-              game.exeNames,
-              clearHistory,
-              game.aliases,
-            )
-              .then(() => {
-                addToast({
-                  tone: "success",
-                  title: clearHistory
-                    ? t("Game ignored and history cleared")
-                    : t("Game ignored"),
-                  detail: clearHistory
-                    ? t(
-                        "{{name}} will be ignored from now on. Existing history was cleared.",
-                        { name: game.name },
-                      )
-                    : t(
-                        "{{name}} will be ignored from now on. History was kept.",
-                        { name: game.name },
-                      ),
-                });
-              })
-              .catch((error) => {
-                addToast({
-                  tone: "error",
-                  title: t("Could not ignore game"),
-                  detail: formatError(error),
-                });
-              });
-          }}
-        />
-      ) : null}
+      {removalDialogs}
     </div>
   );
 }
@@ -3138,10 +3155,15 @@ export function GameLibraryCard({
   compact?: boolean;
   /** The New row's ×: this game is seen, it leaves the row and its badge. */
   onMarkSeen?: (gameKeys: readonly string[]) => void;
-  /** No card, only its dialogs: Details opened outside the grid (Now
-   *  Playing, the banner) with every action the card's own has. `open`:
-   *  Details opens on `tab` when this is built. */
-  detailsOnly?: { tab: DetailsTab; open: boolean };
+  /** No card, only its dialogs and menu: Details or the card context menu
+   *  opened outside the grid (Now Playing, the banner) with every action
+   *  the card's own has. `open`: Details opens on `tab` when this is built.
+   *  `menuPosition`: the card context menu opens here when this is built. */
+  detailsOnly?: {
+    tab: DetailsTab;
+    open: boolean;
+    menuPosition?: { x: number; y: number };
+  };
 }) {
   const [demoTotal, setDemoTotal] = useState<number | null>(null);
   const [demoIdentity, setDemoIdentity] = useState<{
@@ -3265,7 +3287,7 @@ export function GameLibraryCard({
       : state.settings.libraryFeaturedGame;
     return Boolean(featured && matchesFeaturedGame(game, featured));
   });
-  const contextMenu = useContextMenu();
+  const contextMenu = useContextMenu(detailsOnly?.menuPosition);
   const gameDragProps = libraryGameDragSourceProps(
     {
       gameId: game.gameId,
@@ -6450,6 +6472,26 @@ export function GameLibraryCard({
   // Details that Now Playing and the banner open, with every action.
   const renderDialogs = () => (
     <>
+      <input
+        ref={coverInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        disabled={coverBusy}
+        onChange={(event) => {
+          void saveCover(event.currentTarget.files?.[0] ?? null);
+        }}
+      />
+      <input
+        ref={bannerInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        disabled={bannerBusy}
+        onChange={(event) => {
+          void saveBanner(event.currentTarget.files?.[0] ?? null);
+        }}
+      />
       {renderContextMenu()}
       {renderDetailsDialog()}
       {launchFileDialog}
@@ -7417,26 +7459,6 @@ export function GameLibraryCard({
             showDurationDays={showDurationDays}
           />
         </div>
-        <input
-          ref={coverInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          disabled={coverBusy}
-          onChange={(event) => {
-            void saveCover(event.currentTarget.files?.[0] ?? null);
-          }}
-        />
-        <input
-          ref={bannerInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          disabled={bannerBusy}
-          onChange={(event) => {
-            void saveBanner(event.currentTarget.files?.[0] ?? null);
-          }}
-        />
 
         {/* Info Panel Below Cover */}
         {isCovers ? null : (
@@ -7922,26 +7944,6 @@ export function GameLibraryCard({
           ) : null}
         </div>
       </div>
-      <input
-        ref={coverInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        disabled={coverBusy}
-        onChange={(event) => {
-          void saveCover(event.currentTarget.files?.[0] ?? null);
-        }}
-      />
-      <input
-        ref={bannerInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        disabled={bannerBusy}
-        onChange={(event) => {
-          void saveBanner(event.currentTarget.files?.[0] ?? null);
-        }}
-      />
       {renderDialogs()}
     </SelectableLibraryCard>
   );
