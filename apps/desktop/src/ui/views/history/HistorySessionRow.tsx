@@ -6,6 +6,7 @@ import {
   Filter,
   Merge,
   Monitor,
+  Smartphone,
   MoreHorizontal,
   Pencil,
   RotateCcw,
@@ -173,6 +174,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
     pickedCovers[gameKey] ?? session.coverUrl ?? metadata?.coverUrl;
   const isActiveGameFilter = selectedGameKey === gameKey;
   const seconds = session.durationSeconds ?? 0;
+  const DeviceIcon = session.origin === "iphone" ? Smartphone : Monitor;
   const pc = pcNames && session.pc ? pcLabel(session.pc, pcNames) : null;
   const barWidth = `${Math.max(1.5, Math.min(100, (seconds / Math.max(1, maxSeconds, seconds)) * 100))}%`;
 
@@ -526,7 +528,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
             }
             className="ml-auto mt-[5px] flex w-fit max-w-[190px] items-center gap-[5px] text-xs text-text-faint"
           >
-            <Monitor aria-hidden="true" size={12} className="shrink-0" />
+            <DeviceIcon aria-hidden="true" size={12} className="shrink-0" />
             <span className="truncate">{pc}</span>
           </div>
         ) : null}

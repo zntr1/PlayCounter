@@ -1148,6 +1148,25 @@ describe("with an account", () => {
       }
     });
 
+    it("resolves iPhone names from the installation even for an older sign-in", async () => {
+      const device = {
+        ...useAccount.getState().devices[1],
+        id: "phone",
+        installUuid: "aabbccdd-eeff-4040-8888-0123456789ab",
+        kind: "ios" as const,
+        name: "iPhone",
+      };
+      useAccount.setState({
+        devices: [...useAccount.getState().devices, device],
+      });
+      await renderAccountSettings();
+      expect(labels(row("iPhone-AABBCCDDEEFF"))).toEqual(["Remove"]);
+      await act(() =>
+        useAppStore.getState().setPcName("iPhone-AABBCCDDEEFF", "Travel"),
+      );
+      expect(row("Travel").textContent).toContain("iPhone-AABBCCDDEEFF");
+    });
+
     it("shows the chosen name, the computer's below it, and asks with the chosen one before removing", async () => {
       await renderAccountSettings();
       await act(async () => row("LAPTOP").querySelector("button")!.click());

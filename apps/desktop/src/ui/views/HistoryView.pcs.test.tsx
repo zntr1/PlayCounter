@@ -134,3 +134,16 @@ it("is no button: a PC is not renamed here", async () => {
   await act(() => label("Hades")!.click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
+
+it("distinguishes two iPhones and resolves their account names", async () => {
+  const first = "iPhone-AABBCCDDEEFF";
+  const second = "iPhone-112233445566";
+  await show([
+    played(1, "Hades", { origin: "iphone", pc: first, dayOnly: true }),
+    played(2, "Celeste", { origin: "iphone", pc: second }),
+  ]);
+  await act(() => useAppStore.getState().setPcName(first, "Travel"));
+  expect(label("Hades")?.textContent).toBe("Travel");
+  expect(label("Hades")?.title).toContain(first);
+  expect(label("Celeste")?.textContent).toBe(second);
+});

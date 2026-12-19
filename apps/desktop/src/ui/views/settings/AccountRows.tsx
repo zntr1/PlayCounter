@@ -22,7 +22,7 @@ import {
 } from "../../../account/runtime";
 import { leftOutName } from "../../../account/leftOutName";
 import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
-import { pcLabel } from "@playcounter/core/pcNames";
+import { iphoneComputerName, pcLabel } from "@playcounter/core/pcNames";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "@playcounter/core/account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../../i18n";
@@ -315,6 +315,14 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
   const session = useAccount((state) => state.session);
   const devices = useAccount((state) => state.devices);
   const pcNames = useAppStore((state) => state.pcNames);
+  function deviceLabel(device: AccountDevice, computer: string | null) {
+    if (!computer) return device.name;
+    const label = pcLabel(computer, pcNames);
+    // Keep an older sign-in's descriptive name until the player chooses one.
+    if (device.kind === "ios" && label === computer && device.name !== "iPhone")
+      return device.name;
+    return label;
+  }
   const [removing, setRemoving] = useState<AccountDevice | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [signingOthersOut, setSigningOthersOut] = useState(false);
@@ -349,16 +357,15 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
                 const visit = device.kind === "visit";
-                // Only a PC is named: no session was played on the others.
-                // The account hears of a new computer name at the next
-                // sign-in, this PC knows its own.
+                // Older iOS sign-ins have the generic name "iPhone". Resolve
+                // the same installation key as the sessions even before a new sign-in.
                 const computer =
                   device.kind === "pc"
-                    ? ((here && thisPcName()) || device.name)
-                    : null;
-                const name = computer
-                  ? pcLabel(computer, pcNames)
-                  : device.name;
+                    ? (here && thisPcName()) || device.name
+                    : device.kind === "ios"
+                      ? iphoneComputerName(device.installUuid)
+                      : null;
+                const name = deviceLabel(device, computer);
                 const Icon =
                   browser || device.kind === "ios"
                     ? Smartphone
@@ -405,7 +412,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 })}
                       </div>
                     </div>
-                    {computer ? (
+                    {computer && device.kind === "pc" ? (
                       <Button
                         variant="ghost"
                         disabled={disabled}
@@ -436,7 +443,14 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
         <RemovePcDialog
           device={removing}
           name={
-            removing.kind === "pc" ? pcLabel(removing.name, pcNames) : undefined
+            removing.kind === "pc"
+              ? pcLabel(removing.name, pcNames)
+              : removing.kind === "ios"
+                ? deviceLabel(
+                    removing,
+                    iphoneComputerName(removing.installUuid),
+                  )
+                : undefined
           }
           onClose={() => setRemoving(null)}
         />

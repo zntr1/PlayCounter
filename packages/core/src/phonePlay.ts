@@ -134,13 +134,18 @@ const times = (made: PhoneMade) => ({
 });
 
 /** A new session of the iPhone. */
-export function phoneSession(game: PhoneGameRef, made: PhoneMade): Session {
+export function phoneSession(
+  game: PhoneGameRef,
+  made: PhoneMade,
+  pc: string,
+): Session {
   return {
     id: made.id,
     ...game,
     exeName: "",
     ...times(made),
     origin: "iphone",
+    pc,
     ...(made.dayOnly ? { dayOnly: true as const } : {}),
   };
 }

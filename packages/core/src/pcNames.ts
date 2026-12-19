@@ -10,6 +10,12 @@ export type PcNames = Record<string, { name: string }>;
 export const PC_NAME_LIMIT = 40;
 const COMPUTER_NAME_LIMIT = 64;
 
+/** iOS stores the installation UUID in a device-only Keychain item. Use
+ * the same short identifier in history and the account's device list. */
+export function iphoneComputerName(installUuid: string): string {
+  return `iPhone-${installUuid.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+}
+
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 const isName = (value: unknown, limit: number): value is string =>

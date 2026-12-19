@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  deviceNames,
   games,
+  renamePhone,
+  tagPhoneSessions,
   history,
   load,
   recordPhonePlay,
@@ -164,6 +167,7 @@ describe("recordPhonePlay", () => {
       endedAt: "2026-12-12T12:10:00.000Z",
       durationSeconds: 600,
       origin: "iphone",
+      pc: "iPhone-PHONE",
       dayOnly: true,
     });
     open(records);
@@ -179,6 +183,56 @@ describe("recordPhonePlay", () => {
       activeDays: 1,
       longestSessionSeconds: 0,
     });
+  });
+
+  it("keeps the session key through a rename and a reset", () => {
+    const device = "aabbccdd-eeff-4040-8888-0123456789ab";
+    open([]);
+    const [alias] = JSON.parse(renamePhone(device, "  Travel  "));
+    expect(alias).toEqual({
+      kind: "pc-name",
+      key: "iphone-aabbccddeeff",
+      content: '{"name":"Travel"}',
+    });
+    open([{ ...alias, content: JSON.parse(alias.content) }]);
+    expect(JSON.parse(deviceNames())[alias.key].name).toBe("Travel");
+    expect(JSON.parse(renamePhone(device, ""))).toEqual([
+      { ...alias, content: null },
+    ]);
+    const { records } = run([
+      game({ days: [day({ stretches: [stretch(8, 120)] })] }),
+    ]);
+    expect(records).toHaveLength(2);
+    for (const row of records) expect(row.content.pc).toBe("iPhone-PHONE");
+  });
+
+  it("tags only known earlier play, preserving notes, counts and edits", () => {
+    open([]);
+    const { records, made } = run([game()]);
+    const old = {
+      ...records[0].content,
+      note: "Keep",
+      counts: { a: 3 },
+      durationSeconds: 700,
+    };
+    delete old.pc;
+    open([{ ...records[0], content: old }]);
+    const edits = JSON.parse(
+      tagPhoneSessions("phone", JSON.stringify([old.id, 123])),
+    );
+    expect(edits).toHaveLength(1);
+    expect(JSON.parse(edits[0].content)).toEqual({
+      ...old,
+      pc: "iPhone-PHONE",
+    });
+    expect(run([game({ days: [day({ made })] })]).records[0].content).toEqual({
+      ...old,
+      pc: "iPhone-PHONE",
+    });
+    open([{ ...records[0], content: { ...old, pc: "iPhone-OTHER" } }]);
+    expect(
+      JSON.parse(tagPhoneSessions("phone", JSON.stringify([old.id]))),
+    ).toEqual([]);
   });
 
   it("adds to the game the PC has already", () => {
