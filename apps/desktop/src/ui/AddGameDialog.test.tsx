@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { ownGamesFromState } from "@playcounter/core/library/ownGames";
+import { untrackablePlayCounterGames } from "../library/matchOffers";
 import type { Game } from "@playcounter/shared";
 import { open } from "@tauri-apps/plugin-dialog";
 import { act, createElement } from "react";
@@ -101,11 +103,15 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function render(libraryIgdbIds: number[] = []) {
+async function render(
+  libraryIgdbIds: number[] = [],
+  mobileOnlyIgdbIds: number[] = [],
+) {
   await act(() =>
     root.render(
       createElement(AddGameDialog, {
         libraryIgdbIds: new Set(libraryIgdbIds),
+        mobileOnlyIgdbIds: new Set(mobileOnlyIgdbIds),
         onClose,
       }),
     ),
@@ -430,4 +436,52 @@ it("focuses the search bar when opened and returns focus on close", async () => 
   } finally {
     trigger.remove();
   }
+});
+
+it("suggests Mobile only for all-phone results and skips the reverse file lookup", async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      games: [
+        { ...HADES, platforms: ["iOS", "PC (Microsoft Windows)"] },
+        { ...HADES_II, platforms: ["iOS", "Android"] },
+      ],
+    }),
+  );
+  await render();
+  await search("Hades");
+  const checkbox = () =>
+    document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(checkbox().checked).toBe(false);
+  await act(async () =>
+    document.querySelectorAll<HTMLButtonElement>('[role="option"]')[1].click(),
+  );
+  expect(checkbox().checked).toBe(true);
+  expect(button("Pick game file…")).toBeUndefined();
+  await act(async () => checkbox().click());
+  expect(button("Pick game file…")).toBeDefined();
+  await act(async () => checkbox().click());
+  await click("Add game");
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(ownGamesFromState(useAppStore.getState())).toMatchObject([
+    { mobile: true, name: "Hades II", exeNames: [] },
+  ]);
+  expect(untrackablePlayCounterGames()).toEqual([]);
+  expect(
+    fetchMock.mock.calls.some(([url]) =>
+      String(url).includes("reverse-resolve"),
+    ),
+  ).toBe(false);
+});
+
+it("does not ask for a file when a phone game is found again, but still allows adding a PC copy", async () => {
+  await render([100], [100]);
+  await search("Hades");
+  expect(text()).toContain("Hades is already in your library.");
+  expect(text()).not.toContain("Pick its game file");
+  expect(button("Pick game file…")).toBeUndefined();
+  expect(button("Add game")?.disabled).toBe(true);
+  await act(async () =>
+    document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+  );
+  expect(button("Pick game file…")).toBeDefined();
 });

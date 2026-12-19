@@ -29,6 +29,7 @@ export function createLibraryTourStore(
     archivedCounts: {},
     archivedGameSeconds: {},
     archivedConsoleSeconds: {},
+    archivedPhoneGames: {},
     playtimeAdjustments: {},
     journalTarget: null,
     newShelfRequest: null,

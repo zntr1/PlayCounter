@@ -25,7 +25,11 @@ import type {
   ReadExeCache,
 } from "@playcounter/core/gameTypes";
 import { withPcName, type PcNames } from "@playcounter/core/pcNames";
-import { foldSessionsIntoArchive } from "@playcounter/core/sessionArchive";
+import {
+  foldSessionsIntoArchive,
+  mergePhoneGame,
+  type ArchivedPhoneGames,
+} from "@playcounter/core/sessionArchive";
 import { createPersonalLibraryActions } from "./personalLibraryStore";
 import type { ChangePlaythrough } from "./playthroughChanges";
 import type {
@@ -477,7 +481,7 @@ export type AppState = {
   updateGameJournal: (
     game: GameIdentityRef,
     patch: Partial<
-      Pick<GameJournal, "note" | "favorite" | "status" | "shelfIds">
+      Pick<GameJournal, "mobile" | "note" | "favorite" | "status" | "shelfIds">
     >,
   ) => void;
   /** Null clears the tier. */
@@ -629,6 +633,7 @@ export type AppState = {
    *  timed or logged by hand), so a game's PlayStation side keeps it after
    *  its sessions are archived (docs/psn-import-plan.md). */
   archivedConsoleSeconds: Record<string, number>;
+  archivedPhoneGames: ArchivedPhoneGames;
   playtimeAdjustments: Record<string, number>;
   /** Banner art picked by hand, keyed by customHeroArtKey. */
   customHeroArt: Record<string, string>;
@@ -1005,6 +1010,7 @@ export function applyPersistedProjection(result: PersistedProjection) {
       ) &&
       archivedGameSeconds === current.archivedGameSeconds &&
       archivedConsoleSeconds === current.archivedConsoleSeconds &&
+      result.archivedPhoneGames === current.archivedPhoneGames &&
       archivedCounts === current.archivedCounts
     ) {
       return current;
@@ -1016,6 +1022,7 @@ export function applyPersistedProjection(result: PersistedProjection) {
       archivedGameSeconds,
       archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
       archivedConsoleSeconds,
+      archivedPhoneGames: result.archivedPhoneGames,
       archivedCounts,
     };
   });
@@ -1037,6 +1044,7 @@ export function historyWithSession(state: AppState, session: Session) {
       state.archivedPlaythroughSeconds,
       state.archivedConsoleSeconds,
       state.archivedCounts,
+      state.archivedPhoneGames,
     ),
   };
 }
@@ -1174,6 +1182,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   archivedSeconds: 0,
   archivedGameSeconds: {},
   archivedConsoleSeconds: {},
+  archivedPhoneGames: {},
   playtimeAdjustments: {},
   customHeroArt: {},
   customCoverArt: {},
@@ -2027,6 +2036,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (from === to) return {};
       const archivedGameSeconds = { ...state.archivedGameSeconds };
       const archivedConsoleSeconds = { ...state.archivedConsoleSeconds };
+      const archivedPhoneGames = { ...state.archivedPhoneGames };
       const playtimeAdjustments = { ...state.playtimeAdjustments };
       const move = (record: Record<string, number>) => {
         const seconds = record[from];
@@ -2038,10 +2048,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
       move(archivedGameSeconds);
       move(archivedConsoleSeconds);
+      if (archivedPhoneGames[from]) {
+        const { igdbId: _oldId, ...phone } = archivedPhoneGames[from];
+        archivedPhoneGames[to] = mergePhoneGame(archivedPhoneGames[to], phone);
+        delete archivedPhoneGames[from];
+      }
       move(playtimeAdjustments);
       return {
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         playtimeAdjustments,
         archivedCounts: rekeyArchivedCounts(state.archivedCounts, from, to),
         gameJournals: rekeyJournal(state.gameJournals, from, to),
@@ -2061,6 +2077,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => {
       const archivedGameSeconds = { ...state.archivedGameSeconds };
       const archivedConsoleSeconds = { ...state.archivedConsoleSeconds };
+      const archivedPhoneGames = { ...state.archivedPhoneGames };
       const playtimeAdjustments = { ...state.playtimeAdjustments };
       const archivedPlaythroughSeconds = {
         ...state.archivedPlaythroughSeconds,
@@ -2082,6 +2099,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         removedArchivedSeconds += Math.max(0, archivedGameSeconds[key] ?? 0);
         delete archivedGameSeconds[key];
         delete archivedConsoleSeconds[key];
+        delete archivedPhoneGames[key];
         delete playtimeAdjustments[key];
       }
       return {
@@ -2091,6 +2109,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         ),
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         playtimeAdjustments,
         archivedPlaythroughSeconds,
         archivedCounts: clearArchivedCounts(state.archivedCounts, new Set(keys)),

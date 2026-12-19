@@ -79,6 +79,7 @@ export type PersonalLibraryState = PersonalLibraryActions &
     | "libraryImports"
     | "archivedGameSeconds"
     | "archivedConsoleSeconds"
+    | "archivedPhoneGames"
     | "playtimeAdjustments"
     | "settings"
     | "activeView"

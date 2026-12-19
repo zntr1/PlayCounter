@@ -810,5 +810,11 @@
   "Show in console mode": "Mostrar en el modo consola",
   "As a tab in the top bar. Its games stay on the other tabs.": "Como pestaña en la barra superior. Los juegos siguen en las demás pestañas.",
   "Return to game": "Volver al juego",
-  "Return to {{name}}": "Volver a {{name}}"
+  "Return to {{name}}": "Volver a {{name}}",
+  "Mobile": "Móvil",
+  "Mobile games": "Juegos de móvil",
+  "Mobile game": "Juego de móvil",
+  "Mark as mobile game": "Marcar como juego de móvil",
+  "Remove mobile tag": "Quitar la etiqueta de móvil",
+  "New PC sessions won't be tracked yet": "Aún no se registrarán las nuevas sesiones de PC"
 }

@@ -497,7 +497,9 @@ export function LibraryOrganizationToolbar({
       ? null
       : source === "unimported"
         ? "PlayCounter"
-        : LIBRARY_PROVIDER_LABELS[source];
+        : source === "mobile"
+          ? t("Mobile")
+          : LIBRARY_PROVIDER_LABELS[source];
   const filtersChanged =
     selected &&
     JSON.stringify(draftFilters) !==

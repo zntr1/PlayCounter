@@ -7,10 +7,12 @@ import {
   FolderSearch,
   Plus,
   Search,
+  Smartphone,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isSearchableGameQuery } from "../communityMetadataSearch";
+import { mobilePlatformsOnly } from "../searchPlatforms";
 import { formatLocalizedSearchPlatforms } from "../igdbTerms";
 import { searchLibraryGames } from "../library/gameLookup";
 import {
@@ -45,12 +47,14 @@ type Step =
 
 export function AddGameDialog({
   libraryIgdbIds,
+  mobileOnlyIgdbIds,
   forGame,
   sample,
   onClose,
 }: {
   /** Games already in My Games, so adding one again without a file is refused. */
   libraryIgdbIds?: ReadonlySet<number>;
+  mobileOnlyIgdbIds?: ReadonlySet<number>;
   /** A game in My Games without a known .exe ("Set launch file"): no search,
    *  and a file is required. */
   forGame?: GameMetadata;
@@ -77,6 +81,7 @@ export function AddGameDialog({
   // A sample's Add game: shown instead of the dialog's form.
   const [sampleAdded, setSampleAdded] = useState(false);
   const [filePath, setFilePath] = useState<string | null>(null);
+  const [mobileChoice, setMobileChoice] = useState<boolean | undefined>();
   const [fileError, setFileError] = useState("");
   const [step, setStep] = useState<Step>({ kind: "pick" });
   const [busy, setBusy] = useState(false);
@@ -89,12 +94,22 @@ export function AddGameDialog({
     selected?.igdbId !== undefined &&
     Boolean(libraryIgdbIds?.has(selected.igdbId));
 
+  const knownMobile =
+    selected?.igdbId !== undefined && mobileOnlyIgdbIds?.has(selected.igdbId);
+  const canChooseMobile =
+    selected && !forGame && (!alreadyInLibrary || knownMobile) && !sample;
+  const mobile =
+    !!canChooseMobile &&
+    !filePath &&
+    (mobileChoice ?? (knownMobile || mobilePlatformsOnly(selected.platforms)));
+
   async function runSearch() {
     if (!isSearchableGameQuery(query)) return;
     if (sample) {
       const games = tourSampleGames(query);
       setResults(games);
       setSelected(games[0] ?? null);
+      setMobileChoice(undefined);
       setMessage(
         games.length > 0
           ? ""
@@ -117,6 +132,7 @@ export function AddGameDialog({
       if (controller.signal.aborted) return;
       setResults(games);
       setSelected(games[0] ?? null);
+      setMobileChoice(undefined);
       setMessage(
         games.length > 0
           ? ""
@@ -181,8 +197,10 @@ export function AddGameDialog({
     setFileError("");
     if (!filePath) {
       try {
-        if (addGameWithoutFile(selected)) await done(selected);
-        else
+        if (addGameWithoutFile(selected, mobile)) {
+          if (mobile) finish(selected.name);
+          else await done(selected);
+        } else
           setMessage(
             t("{{name}} is already in your library.", { name: selected.name }),
           );
@@ -445,7 +463,9 @@ export function AddGameDialog({
               "Pick the .exe that starts {{name}}. PlayCounter tracks it too.",
               { name: forGame.name },
             )
-          : t("Search the game. Add its .exe so Play works right away.")
+          : mobile
+            ? undefined
+            : t("Search the game. Add its .exe so Play works right away.")
       }
       icon={forGame ? FolderSearch : Plus}
       onClose={onClose}
@@ -602,6 +622,8 @@ export function AddGameDialog({
                     role="option"
                     aria-selected={selected?.igdbId === game.igdbId}
                     onClick={() => {
+                      if (selected?.igdbId !== game.igdbId)
+                        setMobileChoice(undefined);
                       setSelected(game);
                       setMessage("");
                     }}
@@ -651,14 +673,31 @@ export function AddGameDialog({
             </p>
           ) : null}
 
-          {filePart}
+          {canChooseMobile && !filePath ? (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-sm font-medium text-text hover:bg-surface-hover">
+              <Smartphone size={16} className="text-accent-ink" />
+              {getT("myGames")("Mobile game")}
+              <input
+                type="checkbox"
+                checked={mobile}
+                disabled={busy}
+                onChange={(event) => setMobileChoice(event.target.checked)}
+                className="ml-auto h-4 w-4 accent-accent"
+              />
+            </label>
+          ) : null}
+          {mobile ? null : filePart}
 
           {alreadyInLibrary && !filePath ? (
             <p className="text-xs text-text-muted">
-              {t(
-                "{{name}} is already in your library. Pick its game file to make Play start it.",
-                { name: selected?.name },
-              )}
+              {mobile
+                ? t("{{name}} is already in your library.", {
+                    name: selected?.name,
+                  })
+                : t(
+                    "{{name}} is already in your library. Pick its game file to make Play start it.",
+                    { name: selected?.name },
+                  )}
             </p>
           ) : null}
         </div>

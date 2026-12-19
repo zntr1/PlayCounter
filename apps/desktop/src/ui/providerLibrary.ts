@@ -17,6 +17,7 @@ export type ProviderLibraryGame = {
   gameId: number;
   igdbId?: number;
   source: GameSource | null;
+  mobile?: boolean;
   libraryImports: ProviderLibraryImport[];
 };
 
@@ -33,21 +34,29 @@ export function libraryProviders(
   return [...new Set(imports.map((entry) => entry.provider))];
 }
 
-/** A game that only comes from PlayStation: no PC launcher's copy, no file
- *  and no emulator game. It plays on the console and Sony's sign-in tracks
- *  it, so PlayCounter has no file to look for or start on this PC. */
-export function isConsoleOnlyGame(game: {
+/** Phone and console play can coexist on one card. Any PC copy or emulator
+ * keeps its own matching and launching controls. */
+export function isOffPcOnlyGame(game: {
+  mobile?: boolean;
   exeNames: readonly string[];
   emulatorContentKeys: readonly string[];
   libraryImports: readonly { provider: LibraryProviderId }[];
 }) {
   return (
-    game.libraryImports.length > 0 &&
+    (game.mobile || game.libraryImports.length > 0) &&
     game.libraryImports.every((entry) => playsOnConsole(entry.provider)) &&
     // A manual session without a file leaves an empty name.
     !game.exeNames.some(Boolean) &&
     game.emulatorContentKeys.length === 0
   );
+}
+
+export function mobileOrigin(game: {
+  mobile?: boolean;
+  phoneSeconds?: number;
+}): "iphone" | "manual" | undefined {
+  if (!game.mobile) return undefined;
+  return game.phoneSeconds ? "iphone" : "manual";
 }
 
 export function trackingUnavailableMessage(

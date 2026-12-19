@@ -349,5 +349,8 @@
   "Hidden from this game": "Hidden from this game",
   "Hidden media restored": "Hidden media restored",
   "Restore {{count}} hidden_one": "Restore {{count}} hidden",
-  "Restore {{count}} hidden_other": "Restore {{count}} hidden"
+  "Restore {{count}} hidden_other": "Restore {{count}} hidden",
+  "Origin": "Origin",
+  "Recorded on iPhone": "Recorded on iPhone",
+  "Marked as a mobile game": "Marked as a mobile game"
 }

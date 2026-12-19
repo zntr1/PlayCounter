@@ -335,5 +335,8 @@
   "Hide from this game": "在此游戏中隐藏",
   "Hidden from this game": "已在此游戏中隐藏",
   "Hidden media restored": "已恢复隐藏的媒体",
-  "Restore {{count}} hidden_other": "恢复 {{count}} 个已隐藏项"
+  "Restore {{count}} hidden_other": "恢复 {{count}} 个已隐藏项",
+  "Origin": "来源",
+  "Recorded on iPhone": "在 iPhone 上记录的时长",
+  "Marked as a mobile game": "已标记为手机游戏"
 }

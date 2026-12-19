@@ -1,3 +1,4 @@
+import type { ArchivedPhoneGames } from "@playcounter/core/sessionArchive";
 import type { GameDetails, Session } from "@playcounter/shared";
 import {
   BarChart3,
@@ -75,6 +76,7 @@ type ActiveGameHeroProps = {
   exeCache: ReadonlyMap<string, ExeCacheEntry>;
   resolveIgdbId: GameIdentityResolver;
   archivedGameSeconds: Record<string, number>;
+  archivedPhoneGames?: ArchivedPhoneGames;
   /** The console part of archivedGameSeconds; none on tour cards. */
   archivedConsoleSeconds?: Record<string, number>;
   playtimeAdjustments: Record<string, number>;
@@ -114,6 +116,7 @@ export function ActiveGameHero({
   resolveIgdbId,
   archivedGameSeconds,
   archivedConsoleSeconds = NO_CONSOLE_SECONDS,
+  archivedPhoneGames,
   playtimeAdjustments,
   providerFloor,
   statusLabel,
@@ -160,10 +163,12 @@ export function ActiveGameHero({
         sessions: recentSessions,
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         resolveIgdbId,
       }),
     [
       archivedConsoleSeconds,
+      archivedPhoneGames,
       archivedGameSeconds,
       recentSessions,
       resolveIgdbId,

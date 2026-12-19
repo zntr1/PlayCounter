@@ -218,6 +218,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   const archivedGameSeconds = usePersonalLibraryState(
     (state) => state.archivedGameSeconds,
   );
+  const archivedPhoneGames = usePersonalLibraryState((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = usePersonalLibraryState(
     (state) => state.archivedConsoleSeconds,
   );
@@ -463,6 +464,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
       sessions,
       archivedGameSeconds,
       archivedConsoleSeconds,
+      archivedPhoneGames,
       playtimeAdjustments,
       providerFloors: providerFloors(libraryImports.values()),
       resolveIgdbId,
@@ -480,6 +482,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
         };
   }, [
     archivedConsoleSeconds,
+    archivedPhoneGames,
     archivedGameSeconds,
     hiddenKeys,
     libraryImports,

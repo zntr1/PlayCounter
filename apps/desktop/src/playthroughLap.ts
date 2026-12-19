@@ -42,6 +42,7 @@ function storedHistory(state: AppState) {
     archivedSeconds,
     archivedGameSeconds,
     archivedConsoleSeconds,
+    archivedPhoneGames,
     archivedCounts,
     archivedPlaythroughSeconds,
   } = state;
@@ -50,6 +51,7 @@ function storedHistory(state: AppState) {
     archivedSeconds,
     archivedGameSeconds,
     archivedConsoleSeconds,
+    archivedPhoneGames,
     archivedCounts,
     archivedPlaythroughSeconds,
   };

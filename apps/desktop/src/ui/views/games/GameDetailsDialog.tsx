@@ -14,6 +14,7 @@ import {
   Flag,
   FolderOpen,
   Gamepad2,
+  Smartphone,
   Hourglass,
   Skull,
   Info,
@@ -89,7 +90,8 @@ import {
 import {
   libraryProviders,
   hasUnknownProviderPlaytime,
-  isConsoleOnlyGame,
+  isOffPcOnlyGame,
+  mobileOrigin,
 } from "../../providerLibrary";
 import { summarizeGameSessions } from "../../gameDetailsStats";
 import { useHeroLauncher } from "./useHeroLauncher";
@@ -688,6 +690,8 @@ export function GameDetailsDialog({
   }
 
   const importedProviders = libraryProviders(game.libraryImports);
+  const offPcOnly = isOffPcOnlyGame(game);
+  const mobileOnly = game.mobile && offPcOnly;
   const duration = (seconds: number) =>
     formatDuration(Math.max(0, seconds), showDurationDays);
   const resolved = details.status === "ready" ? details.details : null;
@@ -723,7 +727,8 @@ export function GameDetailsDialog({
   const fileCount =
     game.exeNames.length +
     game.emulatorLabels.length +
-    game.libraryImports.length;
+    game.libraryImports.length +
+    (game.mobile ? 1 : 0);
 
   async function openOnIgdb() {
     if (demo) {
@@ -851,7 +856,11 @@ export function GameDetailsDialog({
     ...(demo && !screenshots.all.length
       ? []
       : [{ id: "screenshots" as const, label: t("Media"), icon: Film }]),
-    { id: "files", label: t("Files"), icon: FolderOpen },
+    {
+      id: "files",
+      label: mobileOnly ? t("Origin") : t("Files"),
+      icon: mobileOnly ? Smartphone : FolderOpen,
+    },
     // The second sample game of the guides has nothing to count.
     ...(demo && !sample
       ? []
@@ -944,6 +953,7 @@ export function GameDetailsDialog({
                     })
                   }
                   providers={importedProviders}
+                  mobile={mobileOrigin(game)}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={importedProviders.filter(
                     (provider) =>
@@ -1029,7 +1039,7 @@ export function GameDetailsDialog({
                   >
                     <Icon size={15} />
                     {label}
-                    {id === "files" ||
+                    {(id === "files" && !mobileOnly) ||
                     id === "screenshots" ||
                     (id === "playthroughs" && playthroughCount > 1) ? (
                       <span
@@ -1038,7 +1048,7 @@ export function GameDetailsDialog({
                           selected ? "text-accent-ink/80" : "text-text-faint",
                         )}
                       >
-                    {id === "files" ||
+                        {id === "files"
                           ? fileCount
                           : id === "screenshots"
                             ? screenshots.totalCount
@@ -1312,11 +1322,9 @@ export function GameDetailsDialog({
     </div>
   );
 
-  // A game that only comes from PlayStation plays on the console: it has no
-  // file names to show or look for.
   const filesTab = (
     <div className="grid gap-4">
-      {isConsoleOnlyGame(game) ? null : (
+      {offPcOnly ? null : (
         <Panel title={t("Known file matches")} icon={FolderOpen}>
           {game.exeNames.length === 0 && game.emulatorLabels.length === 0 ? (
             <p className="text-sm text-text-muted">
@@ -1491,7 +1499,7 @@ export function GameDetailsDialog({
         </Panel>
       )}
 
-      {game.libraryImports.length > 0 ? (
+      {game.mobile || game.libraryImports.length > 0 ? (
         <Panel
           title={t("Where it came from")}
           icon={CalendarDays}
@@ -1504,6 +1512,24 @@ export function GameDetailsDialog({
           }
         >
           <div className="grid gap-3">
+            {game.mobile ? (
+              <div className="rounded-lg border border-border bg-surface px-3 py-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-text">
+                  <Smartphone size={16} className="text-accent-ink" />
+                  {getT("myGames")("Mobile")}
+                </div>
+                {game.phoneSeconds ? (
+                  <Row
+                    label={t("Recorded on iPhone")}
+                    value={duration(game.phoneSeconds)}
+                  />
+                ) : (
+                  <p className="mt-1 text-xs text-text-muted">
+                    {t("Marked as a mobile game")}
+                  </p>
+                )}
+              </div>
+            ) : null}
             {game.libraryImports.map((entry) => (
               <div
                 key={`${entry.provider}:${entry.externalId}`}

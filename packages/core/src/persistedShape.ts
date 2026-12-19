@@ -48,6 +48,7 @@ const OBJECTS = [
   "archivedCounts",
   "archivedGameSeconds",
   "archivedConsoleSeconds",
+  "archivedPhoneGames",
   "playtimeAdjustments",
   "seenContributionStatus",
   "contributionCounts",

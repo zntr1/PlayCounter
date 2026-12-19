@@ -8,15 +8,17 @@ import type { FeedbackReplyCursor } from "./notifications";
 import type { AppNotification } from "@playcounter/core/notificationTypes";
 import type { DiscoveredReviewReminder } from "./discoveredReminder";
 import type { AwardedMilestone } from "@playcounter/core/milestones";
-import { gameSecondsKey, isConsoleSession } from "@playcounter/core/gameSeconds";
-import { archiveCounts, type ArchivedCounts } from "@playcounter/core/counters";
+import {
+  foldSessionsIntoArchive,
+  type ArchivedPhoneGames,
+} from "@playcounter/core/sessionArchive";
+import type { ArchivedCounts } from "@playcounter/core/counters";
 import {
   normalizeSessions,
   MAX_STORED_SESSIONS,
   isPersistableSession,
 } from "@playcounter/core/sessionPersistence";
 import {
-  archivePlaythroughSeconds,
   type GameJournal,
   type PersonalShelf,
 } from "@playcounter/core/personalLibrary";
@@ -99,6 +101,7 @@ export type PersistableAppState = {
   archivedSeconds: number;
   archivedGameSeconds: Record<string, number>;
   archivedConsoleSeconds?: Record<string, number>;
+  archivedPhoneGames?: ArchivedPhoneGames;
   playtimeAdjustments: Record<string, number>;
   customHeroArt?: Record<string, string>;
   customCoverArt?: Record<string, string>;
@@ -167,6 +170,7 @@ export type PersistedPayload = {
   archivedGameSeconds: Record<string, number>;
   /** The console part of archivedGameSeconds; absent in older saves. */
   archivedConsoleSeconds: Record<string, number>;
+  archivedPhoneGames: ArchivedPhoneGames;
   playtimeAdjustments: Record<string, number>;
   customHeroArt?: Record<string, string>;
   customCoverArt?: Record<string, string>;
@@ -196,6 +200,7 @@ export type PersistedProjection = Pick<
   | "archivedGameSeconds"
   | "archivedPlaythroughSeconds"
   | "archivedConsoleSeconds"
+  | "archivedPhoneGames"
 > & { archivedCounts: ArchivedCounts };
 
 export type PersistResult =
@@ -251,6 +256,7 @@ const PERSISTABLE_STATE_KEYS = Object.keys({
   archivedSeconds: true,
   archivedGameSeconds: true,
   archivedConsoleSeconds: true,
+  archivedPhoneGames: true,
   playtimeAdjustments: true,
   customHeroArt: true,
   customCoverArt: true,
@@ -399,6 +405,7 @@ function buildPersistedPayload(
     archivedSeconds: state.archivedSeconds,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds ?? {},
+    archivedPhoneGames: state.archivedPhoneGames ?? {},
     playtimeAdjustments: state.playtimeAdjustments,
     customHeroArt:
       state.customHeroArt && Object.keys(state.customHeroArt).length > 0
@@ -465,32 +472,21 @@ function projection(payload: PersistedPayload): PersistedProjection {
     archivedGameSeconds: payload.archivedGameSeconds,
     archivedPlaythroughSeconds: payload.archivedPlaythroughSeconds,
     archivedConsoleSeconds: payload.archivedConsoleSeconds,
+    archivedPhoneGames: payload.archivedPhoneGames,
     archivedCounts: payload.archivedCounts ?? {},
   };
 }
 
 function archiveRemovedSessions(payload: PersistedPayload, removed: Session[]) {
-  const archivedGameSeconds = { ...payload.archivedGameSeconds };
-  const archivedConsoleSeconds = { ...payload.archivedConsoleSeconds };
-  let archivedSeconds = payload.archivedSeconds;
-  for (const session of removed) {
-    const seconds = Math.max(0, session.durationSeconds ?? 0);
-    archivedSeconds += seconds;
-    const key = gameSecondsKey(session);
-    archivedGameSeconds[key] = (archivedGameSeconds[key] ?? 0) + seconds;
-    if (seconds > 0 && isConsoleSession(session))
-      archivedConsoleSeconds[key] = (archivedConsoleSeconds[key] ?? 0) + seconds;
-  }
-  return {
-    archivedSeconds,
-    archivedGameSeconds,
-    archivedConsoleSeconds,
-    archivedPlaythroughSeconds: archivePlaythroughSeconds(
-      payload.archivedPlaythroughSeconds,
-      removed,
-    ),
-    archivedCounts: archiveCounts(payload.archivedCounts ?? {}, removed),
-  };
+  return foldSessionsIntoArchive(
+    payload.archivedSeconds,
+    payload.archivedGameSeconds,
+    removed,
+    payload.archivedPlaythroughSeconds,
+    payload.archivedConsoleSeconds,
+    payload.archivedCounts,
+    payload.archivedPhoneGames,
+  );
 }
 
 type EncodedField = { value: unknown; json: string | undefined };

@@ -41,6 +41,7 @@ import {
   Flag,
   FolderOpen,
   FolderSearch,
+  Smartphone,
   Gamepad2,
   Grid2X2,
   Grid3X3,
@@ -156,6 +157,7 @@ import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
 import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
   buildOwnGames,
+  withMobileTags,
   keepUnchangedGames,
   type GameSummary,
 } from "@playcounter/core/library/ownGames";
@@ -354,7 +356,8 @@ import {
 import { nextControllerLibraryView } from "../../controllerInput";
 import {
   hasUnknownProviderPlaytime,
-  isConsoleOnlyGame,
+  isOffPcOnlyGame,
+  mobileOrigin,
   libraryProviders,
   trackingUnavailableMessage,
 } from "../providerLibrary";
@@ -725,6 +728,7 @@ export function MyGamesView({
   const personalShelves = useAppStore((s) => s.personalShelves);
   const savePersonalShelf = useAppStore((s) => s.savePersonalShelf);
   const journalFor = useLibraryJournalLookup();
+  const gameJournals = usePersonalLibraryState((state) => state.gameJournals);
   const tourDemo = useTourDemo();
   const [demoPlaytime, setDemoPlaytime] = useState({
     addedSeconds: 0,
@@ -813,6 +817,7 @@ export function MyGamesView({
     activeSessions,
     archivedGameSeconds,
     archivedConsoleSeconds,
+    archivedPhoneGames,
   } = useLibrarySessionState();
   const libraryTab = useAppStore((state) => state.libraryTab);
   const setLibraryTab = useAppStore((state) => state.setLibraryTab);
@@ -1029,9 +1034,16 @@ export function MyGamesView({
         sessions,
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         resolveIgdbId,
       }),
-    [archivedConsoleSeconds, archivedGameSeconds, resolveIgdbId, sessions],
+    [
+      archivedPhoneGames,
+      archivedConsoleSeconds,
+      archivedGameSeconds,
+      resolveIgdbId,
+      sessions,
+    ],
   );
   const localLinks = useMemo(
     () => listLocalLinks(exeCache, scopedExeLinks),
@@ -1189,6 +1201,7 @@ export function MyGamesView({
       buildOwnGames({
         activeSessions,
         archivedGameSeconds,
+        archivedPhoneGames,
         blacklist,
         exeCache,
         emulatorAutoLaunchTargets,
@@ -1213,6 +1226,7 @@ export function MyGamesView({
     [
       activeSessions,
       archivedGameSeconds,
+      archivedPhoneGames,
       blacklist,
       exeCache,
       emulatorAutoLaunchTargets,
@@ -1243,9 +1257,9 @@ export function MyGamesView({
     () =>
       (keptOwnGames.current = keepUnchangedGames(
         keptOwnGames.current,
-        builtOwnGames,
+        withMobileTags(builtOwnGames, gameJournals, resolveIgdbId),
       )),
-    [builtOwnGames],
+    [builtOwnGames, gameJournals, resolveIgdbId],
   );
 
   const demoGames = useMemo<GameSummary[]>(() => {
@@ -1455,6 +1469,10 @@ export function MyGamesView({
     () => filterByLibraryTab(games, "unimported"),
     [games],
   );
+  const mobileGames = useMemo(
+    () => filterByLibraryTab(games, "mobile"),
+    [games],
+  );
   const hasImportedGames = providerTabInputs.some(
     (provider) => provider.gameCount > 0,
   );
@@ -1465,6 +1483,7 @@ export function MyGamesView({
     hideEmptyProviders: hideEmptyProviderTabs,
     allTabCount: allLibraryGames.length,
     unimportedGameCount: unimportedGames.length,
+    mobileGameCount: mobileGames.length,
     providers: providerTabInputs,
   }).map((tab) => ({
     ...tab,
@@ -1489,12 +1508,13 @@ export function MyGamesView({
     : undefined;
   const sourceGames = useMemo(() => {
     if (activeLibraryTab === "all") return games;
+    if (activeLibraryTab === "mobile") return mobileGames;
     if (activeLibraryTab === "unimported") return unimportedGames;
     return (
       providerTabGames.find((entry) => entry.config.id === activeLibraryTab)
         ?.games ?? []
     );
-  }, [activeLibraryTab, games, providerTabGames, unimportedGames]);
+  }, [activeLibraryTab, games, providerTabGames, unimportedGames, mobileGames]);
   const shelfCounts = useMemo(
     () =>
       sourceGames === games
@@ -1509,7 +1529,11 @@ export function MyGamesView({
   const activeTabKind = activeTabDescriptor?.kind ?? "all";
   const statTabLabel =
     activeProviderConfig?.label ??
-    (activeTabKind === "unimported" ? "PlayCounter" : t("All games"));
+    (activeTabKind === "mobile"
+      ? t("Mobile")
+      : activeTabKind === "unimported"
+        ? "PlayCounter"
+        : t("All games"));
   const availableStatDefinitions = useMemo(
     () => libraryStatDefinitionsForKind(activeTabKind),
     [activeTabKind],
@@ -2173,7 +2197,9 @@ export function MyGamesView({
                         ? activeProviderConfig.headline
                         : activeTabKind === "unimported"
                           ? t("PlayCounter games")
-                          : t("All games")}
+                          : activeTabKind === "mobile"
+                            ? t("Mobile games")
+                            : t("All games")}
                     </h2>
                     <LibrarySummaryChip
                       countLabel={
@@ -2876,6 +2902,13 @@ export function MyGamesView({
       )}
       {addingGame ? (
         <AddGameDialog
+          mobileOnlyIgdbIds={
+            new Set(
+              mobileGames.flatMap((game) =>
+                game.igdbId && isOffPcOnlyGame(game) ? [game.igdbId] : [],
+              ),
+            )
+          }
           libraryIgdbIds={
             new Set(
               addGameSample
@@ -3948,10 +3981,12 @@ export function GameLibraryCard({
     (!demo &&
       canLaunchExecutables &&
       (canConfigureLaunch || gameEmulatorMappings.length > 0));
-  const showLaunchNote = !showLaunchFooter && !demo && canLaunchExecutables;
-  // A game that only comes from PlayStation plays on the console: no file to
-  // pick, look for or warn about on this PC.
-  const consoleOnly = isConsoleOnlyGame(game);
+  const offPcOnly = isOffPcOnlyGame(game);
+  const showLaunchNote =
+    !showLaunchFooter &&
+    !demo &&
+    canLaunchExecutables &&
+    !(game.mobile && offPcOnly);
   // No known .exe: an Xbox game opens in Xbox; any other database game gets
   // its .exe picked here and checked like in Add game.
   const showOpenInXbox = showLaunchNote && xboxActions.showOpenInLauncher;
@@ -3966,10 +4001,7 @@ export function GameLibraryCard({
         }
       : null;
   const showPickLaunchFile =
-    showLaunchNote &&
-    !showOpenInXbox &&
-    !consoleOnly &&
-    launchFileGame !== null;
+    showLaunchNote && !showOpenInXbox && !offPcOnly && launchFileGame !== null;
   const launchFileDialog =
     settingLaunchFile && launchFileGame ? (
       <AddGameDialog
@@ -4173,7 +4205,9 @@ export function GameLibraryCard({
         )
       : undefined;
   const trackingUnavailable =
-    game.exeNames.length === 0 && game.emulatorContentKeys.length === 0;
+    !offPcOnly &&
+    !game.exeNames.some(Boolean) &&
+    game.emulatorContentKeys.length === 0;
   const offeredImportIndex = game.libraryImports.findIndex(
     (item, index) => importMatchOffers[index]?.entry === item.entry,
   );
@@ -4194,7 +4228,7 @@ export function GameLibraryCard({
       : undefined;
   // A PlayCounter game without a file checks like a launcher game.
   const playcounterMatchEntry =
-    trackingUnavailable && !matchCheckImportEntry && !consoleOnly
+    trackingUnavailable && !matchCheckImportEntry
       ? playcounterEntry
       : undefined;
   const playcounterMatchOffer =
@@ -4229,11 +4263,10 @@ export function GameLibraryCard({
   );
   // The New row's small cards carry no badges or warnings (Phil, 2026-11-03).
   const trackingWarningVisible =
-    showTrackingWarning &&
-    trackingUnavailable &&
-    !matchOffer &&
-    !consoleOnly &&
-    !compact;
+    showTrackingWarning && trackingUnavailable && !matchOffer && !compact;
+  const trackingWarningTitle = game.mobile
+    ? t("New PC sessions won't be tracked yet")
+    : t("New sessions won't be tracked yet");
   const trackingWarningMessage = trackingUnavailableMessage(
     importedProviders,
     canCheckMatches,
@@ -5819,6 +5852,30 @@ export function GameLibraryCard({
         </ContextMenuItem>
         <ContextMenuSeparator />
         {inSampleLibrary(journalMenu)}
+        {!game.phoneSeconds ? (
+          <ContextMenuItem
+            icon={Smartphone}
+            dataTour={sampleName("demo-menu-mobile")}
+            onClick={() => {
+              if (demo) return sampleOnly("mobile", t("Mark as mobile game"));
+              contextMenu.close();
+              useAppStore
+                .getState()
+                .updateGameJournal(
+                  {
+                    gameId: game.gameId,
+                    source: game.source,
+                    igdbId: game.igdbId,
+                    gameName: game.name,
+                    coverUrl: game.coverUrl,
+                  },
+                  { mobile: !game.mobile },
+                );
+            }}
+          >
+            {game.mobile ? t("Remove mobile tag") : t("Mark as mobile game")}
+          </ContextMenuItem>
+        ) : null}
         <ContextMenuSeparator />
         {showLaunchOptions ? (
           <ContextMenuSubmenu
@@ -7155,7 +7212,7 @@ export function GameLibraryCard({
       ) : null;
     // Anything to do: a dot on the cover, the reason in the hover layer.
     const coverAttention = trackingWarningVisible
-      ? t("New sessions won't be tracked yet")
+      ? trackingWarningTitle
       : game.communityUpgradeExeName
         ? t("Match found: {{game}}", {
             game: game.communityUpgradeGameName ?? "",
@@ -7198,6 +7255,7 @@ export function GameLibraryCard({
               sources={game.sources}
               emulatorSources={game.emulatorSources}
               approval={communityApproval}
+              mobile={mobileOrigin(game)}
               providers={importedProviders}
               emulatorIds={game.emulatorIds}
               unknownDurationProviders={unknownDurationProviders}
@@ -7229,6 +7287,7 @@ export function GameLibraryCard({
               {originVisible ? (
                 <GameOriginBadges
                   className="shrink-0"
+                  mobile={mobileOrigin(game)}
                   providers={importedProviders}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={unknownDurationProviders}
@@ -7266,7 +7325,7 @@ export function GameLibraryCard({
             {trackingWarningVisible ? (
               <p className="covers-hover-meta mt-0.5 flex items-start gap-1 font-semibold leading-tight text-warning">
                 <AlertTriangle size={12} className="mt-px shrink-0" />
-                {t("New sessions won't be tracked yet")}
+                {trackingWarningTitle}
               </p>
             ) : null}
             {communityUpgradePrompt}
@@ -7411,6 +7470,7 @@ export function GameLibraryCard({
               sources={game.sources}
               emulatorSources={game.emulatorSources}
               approval={communityApproval}
+              mobile={mobileOrigin(game)}
               providers={importedProviders}
               emulatorIds={game.emulatorIds}
               unknownDurationProviders={unknownDurationProviders}
@@ -7425,7 +7485,7 @@ export function GameLibraryCard({
                 role="img"
                 tabIndex={0}
                 aria-label={trackingWarningMessage}
-                title={t("New sessions won't be tracked yet")}
+                title={trackingWarningTitle}
                 className="grid h-8 w-8 cursor-help place-items-center rounded-full border border-warning-border bg-warning-tint text-warning shadow-raised outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-warning focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
               >
                 <AlertTriangle size={16} />
@@ -7435,7 +7495,7 @@ export function GameLibraryCard({
                 className="pointer-events-none invisible absolute right-0 top-full mt-2 w-52 translate-y-1 rounded-md border border-warning-border bg-surface px-3 py-2 text-left opacity-0 shadow-raised transition group-hover/tracking-warning:visible group-hover/tracking-warning:translate-y-0 group-hover/tracking-warning:opacity-100 group-focus-within/tracking-warning:visible group-focus-within/tracking-warning:translate-y-0 group-focus-within/tracking-warning:opacity-100"
               >
                 <div className="text-xs font-semibold text-warning">
-                  {t("New sessions won't be tracked yet")}
+                  {trackingWarningTitle}
                 </div>
                 <div className="mt-1 text-[11px] leading-4 text-text-muted">
                   {trackingWarningMessage}
@@ -7539,6 +7599,7 @@ export function GameLibraryCard({
               {/* Origin leads the name: where the game came from, then what it is */}
               {originVisible ? (
                 <GameOriginBadges
+                  mobile={mobileOrigin(game)}
                   providers={importedProviders}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={
@@ -7772,6 +7833,7 @@ export function GameLibraryCard({
             {originVisible ? (
               <GameOriginBadges
                 variant="label"
+                mobile={mobileOrigin(game)}
                 providers={importedProviders}
                 emulatorIds={game.emulatorIds}
                 unknownDurationProviders={unknownDurationProviders}

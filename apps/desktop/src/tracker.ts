@@ -7257,6 +7257,7 @@ export function evaluateAndStoreMilestones(
     archivedSeconds: state.archivedSeconds,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     playtimeAdjustments: state.playtimeAdjustments,
     providerFloors: providerFloors(state.libraryImports.values()),
     verifiedContributions: state.contributionCounts.verified,
@@ -7311,6 +7312,7 @@ function currentGameTotalSeconds(session: ActiveSession) {
     archivedSeconds: state.archivedSeconds,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     playtimeAdjustments: state.playtimeAdjustments,
     providerFloors: providerFloors(state.libraryImports.values()),
     verifiedContributions: state.contributionCounts.verified,
@@ -8894,6 +8896,7 @@ export function setGamePlaytime(params: {
       sessions: state.recentSessions,
       archivedGameSeconds: state.archivedGameSeconds,
       archivedConsoleSeconds: state.archivedConsoleSeconds,
+      archivedPhoneGames: state.archivedPhoneGames,
       resolveIgdbId: createGameIdentityResolver(
         state.gameMetadata,
         state.exeCache,
@@ -8946,6 +8949,7 @@ function changeHistorySessions(
         state.archivedPlaythroughSeconds,
         state.archivedConsoleSeconds,
         state.archivedCounts,
+        state.archivedPhoneGames,
       ),
     };
   });
@@ -9201,6 +9205,7 @@ export function clearLocalLibrary() {
     archivedSeconds: 0,
     archivedGameSeconds: {},
     archivedConsoleSeconds: {},
+    archivedPhoneGames: {},
     gameJournals: {},
     personalShelves: [],
     archivedPlaythroughSeconds: {},

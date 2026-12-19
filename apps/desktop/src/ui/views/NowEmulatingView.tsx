@@ -44,6 +44,7 @@ export function NowEmulatingView() {
   const allSessions = useAppStore((state) => state.activeSessions);
   const recentSessions = useAppStore((state) => state.recentSessions);
   const archivedGameSeconds = useAppStore((state) => state.archivedGameSeconds);
+  const archivedPhoneGames = useAppStore((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = useAppStore(
     (state) => state.archivedConsoleSeconds,
   );
@@ -172,6 +173,7 @@ export function NowEmulatingView() {
           exeCache={exeCache}
           resolveIgdbId={resolveIgdbId}
           archivedGameSeconds={archivedGameSeconds}
+          archivedPhoneGames={archivedPhoneGames}
           archivedConsoleSeconds={archivedConsoleSeconds}
           playtimeAdjustments={playtimeAdjustments}
           providerFloor={

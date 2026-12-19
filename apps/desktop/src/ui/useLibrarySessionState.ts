@@ -10,6 +10,7 @@ export function useLibrarySessionState() {
       activeSessions: initial.activeSessions,
       archivedGameSeconds: initial.archivedGameSeconds,
       archivedConsoleSeconds: initial.archivedConsoleSeconds,
+      archivedPhoneGames: initial.archivedPhoneGames,
     };
     return (state: AppState) => {
       // The library stays mounted to retain its filters and scroll position.
@@ -20,6 +21,7 @@ export function useLibrarySessionState() {
         (state.recentSessions !== snapshot.recentSessions ||
           state.activeSessions !== snapshot.activeSessions ||
           state.archivedGameSeconds !== snapshot.archivedGameSeconds ||
+          state.archivedPhoneGames !== snapshot.archivedPhoneGames ||
           state.archivedConsoleSeconds !== snapshot.archivedConsoleSeconds)
       ) {
         snapshot = {
@@ -27,6 +29,7 @@ export function useLibrarySessionState() {
           activeSessions: state.activeSessions,
           archivedGameSeconds: state.archivedGameSeconds,
           archivedConsoleSeconds: state.archivedConsoleSeconds,
+          archivedPhoneGames: state.archivedPhoneGames,
         };
       }
       return snapshot;

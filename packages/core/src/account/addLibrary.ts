@@ -1,3 +1,4 @@
+import { readPhoneArchive } from "../sessionArchive";
 import type { Session } from "@playcounter/shared";
 import { gameSecondsKey, gameSecondsRefFromKey } from "../gameSeconds";
 import {
@@ -504,6 +505,7 @@ export function addLibrary(
       string,
       number
     >,
+    archivedPhoneGames: readPhoneArchive(saved.archivedPhoneGames),
     archivedConsoleSeconds: mapOf(saved.archivedConsoleSeconds) as Record<
       string,
       number
@@ -689,6 +691,7 @@ function joinJournals(mine: Entry, theirs: Entry, report: AddReport): Entry {
   const next: Entry = { ...mine };
   const note = joinNotes(mine.note, theirs.note, report);
   if (note !== mine.note) next.note = note;
+  if (theirs.mobile === true) next.mobile = true;
   if (theirs.favorite === true && mine.favorite !== true) next.favorite = true;
   Object.assign(
     next,
@@ -868,6 +871,7 @@ function heldByLaunchers(input: {
   archived: {
     archivedGameSeconds: Record<string, number>;
     archivedConsoleSeconds: Record<string, number>;
+    archivedPhoneGames: ReturnType<typeof readPhoneArchive>;
   };
   foldedAdded: boolean;
   resolveIgdbId: ReturnType<typeof createGameIdentityResolver>;
@@ -887,6 +891,7 @@ function heldByLaunchers(input: {
   const thereTime = recordedSecondsByGame({
     sessions: input.thereSessions,
     archivedGameSeconds: numbers(input.there.archivedGameSeconds),
+    archivedPhoneGames: readPhoneArchive(input.there.archivedPhoneGames),
     archivedConsoleSeconds: numbers(input.there.archivedConsoleSeconds),
     resolveIgdbId,
   });
@@ -894,6 +899,7 @@ function heldByLaunchers(input: {
   const addedTime = recordedSecondsByGame({
     sessions: input.addedSessions,
     archivedGameSeconds: numbers(input.added.archivedGameSeconds),
+    archivedPhoneGames: readPhoneArchive(input.added.archivedPhoneGames),
     archivedConsoleSeconds: numbers(input.added.archivedConsoleSeconds),
     resolveIgdbId,
   });
@@ -902,6 +908,9 @@ function heldByLaunchers(input: {
     sessions: input.newSessions,
     archivedGameSeconds: input.foldedAdded
       ? numbers(input.added.archivedGameSeconds)
+      : {},
+    archivedPhoneGames: input.foldedAdded
+      ? readPhoneArchive(input.added.archivedPhoneGames)
       : {},
     archivedConsoleSeconds: input.foldedAdded
       ? numbers(input.added.archivedConsoleSeconds)

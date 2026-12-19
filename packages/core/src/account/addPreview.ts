@@ -1,3 +1,4 @@
+import { readPhoneArchive } from "../sessionArchive";
 import type { Session } from "@playcounter/shared";
 import { gameSecondsKey, gameSecondsRefFromKey } from "../gameSeconds";
 import { providerFloorKey, providerFloors } from "../library/playtimeFloor";
@@ -110,6 +111,7 @@ function gamesOf(saved: Saved) {
       string,
       number
     >,
+    archivedPhoneGames: readPhoneArchive(saved.archivedPhoneGames),
     archivedConsoleSeconds: mapOf(saved.archivedConsoleSeconds) as Record<
       string,
       number
@@ -465,6 +467,7 @@ export function leaveOutGames(
       saved.archivedSeconds = Math.max(0, added.archivedSeconds - goneSeconds);
     }
   }
+  keepKeys("archivedPhoneGames", (key) => !out(gameOf(key)));
   keepKeys("archivedConsoleSeconds", (key) => !out(gameOf(key)));
   keepKeys("archivedPlaythroughSeconds", (id) => !playthroughsLeftOut.has(id));
 

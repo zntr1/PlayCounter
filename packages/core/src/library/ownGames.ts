@@ -9,7 +9,7 @@ import {
   emulatorSessionProvenance,
   type EmulatorMatchProvenance,
 } from "../emulators/provenance";
-import { gameSecondsKeys } from "../gameSeconds";
+import { gameSecondsKeys, gameSecondsRefFromKey } from "../gameSeconds";
 import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
 import { isLaunchable } from "../launchable";
 import { recordedSecondsByGame } from "../milestones";
@@ -79,6 +79,10 @@ export type GameSummary = {
   adjustmentSeconds: number;
   recordedSeconds: number;
   sessionCount: number;
+  /** A player can mark a phone game even before the first session. */
+  mobile?: boolean;
+  /** Measured on the device, never inferred from an import or a manual edit. */
+  phoneSeconds?: number;
   historyGameKey: string | null;
   lastPlayedAt: string;
   hasLastPlayedEvidence?: boolean;
@@ -114,6 +118,7 @@ export type OwnGamesInput = {
   sessions: HydratedState["recentSessions"];
   activeSessions: HydratedState["activeSessions"];
   archivedGameSeconds: HydratedState["archivedGameSeconds"];
+  archivedPhoneGames?: HydratedState["archivedPhoneGames"];
   blacklist: HydratedState["blacklist"];
   userIgnoredProcesses: ReadonlySet<string>;
   exeCache: ReadExeCache["exeCache"];
@@ -187,6 +192,7 @@ function activeDurationSeconds(activeSession: ActiveSession) {
 export function buildOwnGames({
   activeSessions,
   archivedGameSeconds,
+  archivedPhoneGames = {},
   blacklist,
   exeCache,
   emulatorAutoLaunchTargets,
@@ -452,6 +458,11 @@ export function buildOwnGames({
     existing.addedAt = earliestAddedAt(existing.addedAt, session.startedAt);
     existing.sessionSeconds += session.durationSeconds ?? 0;
     existing.sessionCount += 1;
+    if (session.origin === "iphone") {
+      existing.mobile = true;
+      existing.phoneSeconds =
+        (existing.phoneSeconds ?? 0) + (session.durationSeconds ?? 0);
+    }
     // Proof a file ran here. A manual session only borrows a file name, and
     // an emulator session names the emulator, not a file of this game.
     if (session.origin !== "manual" && !consoleSession && !session.emulator) {
@@ -824,6 +835,37 @@ export function buildOwnGames({
     }
   }
 
+  for (const [key, phone] of Object.entries(archivedPhoneGames)) {
+    const ref = gameSecondsRefFromKey(key);
+    if (!ref || !archivedGameSeconds[key]) continue;
+    const resolved = resolveIgdbId(ref.gameId, ref.source, phone.gameName);
+    const igdbId = resolved === null ? undefined : (phone.igdbId ?? resolved);
+    const summaryKey = canonicalGameKey({ ...ref, igdbId });
+    let summary = summaries.get(summaryKey);
+    if (!summary) {
+      summary = createSummary({
+        ...ref,
+        igdbId,
+        name: phone.gameName,
+        coverUrl: phone.coverUrl,
+        lastPlayedAt: phone.lastPlayedAt,
+        exeName: "",
+      });
+      summaries.set(summaryKey, summary);
+    }
+    addAlias(summary, ref.gameId, ref.source, null);
+    summary.lastPlayedAt = mergeLastPlayedEvidence(
+      summary.lastPlayedAt,
+      phone.lastPlayedAt,
+      summariesWithPlayEvidence.has(summaryKey),
+    );
+    summariesWithPlayEvidence.add(summaryKey);
+    summary.mobile = true;
+    summary.phoneSeconds =
+      (summary.phoneSeconds ?? 0) +
+      Math.min(phone.seconds, archivedGameSeconds[key]);
+  }
+
   const consumedKeys = new Set<string>();
   for (const summary of summaries.values()) {
     if (rejectedGameFiles.length > 0) {
@@ -910,6 +952,8 @@ export type OwnGamesState = ReadExeCache &
     HydratedState,
     | "activeSessions"
     | "archivedConsoleSeconds"
+    | "archivedPhoneGames"
+    | "gameJournals"
     | "archivedGameSeconds"
     | "blacklist"
     | "emulatorAutoLaunchTargets"
@@ -937,10 +981,11 @@ export function ownGamesFromState(
     state.exeCache,
     state.libraryImports,
   );
-  return buildOwnGames({
+  const games = buildOwnGames({
     sessions: state.recentSessions,
     activeSessions: state.activeSessions,
     archivedGameSeconds: state.archivedGameSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     blacklist: state.blacklist,
     userIgnoredProcesses: state.userIgnoredProcesses,
     exeCache: state.exeCache,
@@ -964,8 +1009,29 @@ export function ownGamesFromState(
       sessions: state.recentSessions,
       archivedGameSeconds: state.archivedGameSeconds,
       archivedConsoleSeconds: state.archivedConsoleSeconds,
+      archivedPhoneGames: state.archivedPhoneGames,
       resolveIgdbId,
     }),
     recentSortNow: now,
   });
+  return withMobileTags(games, state.gameJournals, resolveIgdbId);
+}
+
+/** Keep journal edits independent of the expensive session and file scan. */
+export function withMobileTags(
+  games: GameSummary[],
+  journals: HydratedState["gameJournals"],
+  resolve: OwnGamesInput["resolveIgdbId"],
+) {
+  const keys = new Set<string>();
+  for (const journal of Object.values(journals)) {
+    if (journal.mobile === true)
+      keys.add(resolvedCanonicalGameKey(journal.game, resolve));
+  }
+  if (!keys.size) return games;
+  return games.map((game) =>
+    !game.mobile && keys.has(canonicalGameKey(game))
+      ? { ...game, mobile: true }
+      : game,
+  );
 }

@@ -159,6 +159,8 @@ describe("one changed value makes a game count as changed", () => {
     adjustmentSeconds: 600,
     recordedSeconds: 5400,
     sessionCount: 4,
+    mobile: true,
+    phoneSeconds: 300,
     historyGameKey: "igdb#700",
     lastPlayedAt: "2026-12-06T14:00:00.000Z",
     hasLastPlayedEvidence: true,

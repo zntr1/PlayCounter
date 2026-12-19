@@ -375,6 +375,7 @@ const libraryFilters = object(
       "playstation",
       "nintendo",
       "unimported",
+      "mobile",
     ),
     status: oneOf(...Object.keys(GAME_STATUSES), "none"),
     tier: oneOf(...GAME_TIERS, "none"),
@@ -567,6 +568,7 @@ const validateBackupShape: Validator = object(
           ),
         },
         {
+          mobile: boolean,
           statusAt: date,
           defaultPlaythrough: object(
             {},
@@ -643,6 +645,17 @@ const validateBackupShape: Validator = object(
     archivedSeconds: nonnegative,
     archivedGameSeconds: dictionary(nonnegative),
     archivedConsoleSeconds: dictionary(nonnegative),
+    archivedPhoneGames: dictionary(
+      object(
+        {
+          seconds: nonnegative,
+          gameName: string,
+          coverUrl: string,
+          lastPlayedAt: date,
+        },
+        { igdbId: positiveId },
+      ),
+    ),
     playtimeAdjustments: dictionary(number),
     customHeroArt: dictionary(string),
     customCoverArt: dictionary(string),

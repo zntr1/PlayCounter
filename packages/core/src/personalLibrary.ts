@@ -70,6 +70,8 @@ export type GameJournal = {
   game: GameIdentityRef;
   note: string;
   favorite: boolean;
+  /** Explicit phone platform. Recorded iPhone play is independent of this choice. */
+  mobile?: boolean;
   status: GameStatus | null;
   /** When the status was set. Set and cleared together with the status;
    *  absent on statuses set before it existed (docs/profile-plan.md). */
@@ -119,6 +121,7 @@ export type LibraryFilters = {
     | "gog"
     | "playstation"
     | "nintendo"
+    | "mobile"
     | "unimported";
   status?: GameStatus | "none";
   tier?: GameTier | "none";
@@ -277,6 +280,7 @@ export function mergeJournals(
     // Preserve both notes when separately organized identities are unified.
     note: notes.join("\n\n"),
     favorite: target.favorite || incoming.favorite,
+    ...(target.mobile || incoming.mobile ? { mobile: true } : {}),
     status: status.status,
     ...(status.statusAt ? { statusAt: status.statusAt } : {}),
     ...(rated ? { tier: rated.tier, tierAt: rated.tierAt } : {}),
@@ -684,6 +688,7 @@ export function journalNote(
 }
 
 export type FilterableLibraryGame = {
+  mobile?: boolean;
   name: string;
   totalSeconds: number;
   lastPlayedAt: string;
@@ -710,12 +715,14 @@ export function matchesLibraryFilters(
     !game.name.toLowerCase().includes(filters.search.trim().toLowerCase())
   )
     return false;
+  if (filters.source === "mobile" && !game.mobile) return false;
   if (filters.source === "unimported" && game.libraryImports.length)
     return false;
   if (
     filters.source &&
     filters.source !== "all" &&
     filters.source !== "unimported" &&
+    filters.source !== "mobile" &&
     !game.libraryImports.some((entry) => entry.provider === filters.source)
   )
     return false;

@@ -94,6 +94,7 @@ export function NowPlayingView() {
   const ambiguousMatches = useAppStore((state) => state.ambiguousMatches);
   const recentSessions = useAppStore((state) => state.recentSessions);
   const archivedGameSeconds = useAppStore((state) => state.archivedGameSeconds);
+  const archivedPhoneGames = useAppStore((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = useAppStore(
     (state) => state.archivedConsoleSeconds,
   );
@@ -320,6 +321,7 @@ export function NowPlayingView() {
                 archivedGameSeconds={
                   isTourSession ? EMPTY_SECONDS : archivedGameSeconds
                 }
+                archivedPhoneGames={isTourSession ? undefined : archivedPhoneGames}
                 archivedConsoleSeconds={
                   isTourSession ? EMPTY_SECONDS : archivedConsoleSeconds
                 }

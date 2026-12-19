@@ -4,8 +4,8 @@ import { getT } from "../i18n";
 
 const t = getT("myGames");
 
-export type LibraryTabId = "all" | LibraryProviderId | "unimported";
-export type LibraryTabKind = "all" | "provider" | "unimported";
+export type LibraryTabId = "all" | LibraryProviderId | "unimported" | "mobile";
+export type LibraryTabKind = "all" | "provider" | "unimported" | "mobile";
 
 export type LibraryTabDescriptor = {
   id: LibraryTabId;
@@ -30,6 +30,7 @@ export function filterByLibraryTab<T extends ProviderLibraryGame>(
   tab: LibraryTabId,
 ): T[] {
   if (tab === "all") return [...games];
+  if (tab === "mobile") return games.filter((game) => game.mobile);
   if (tab === "unimported") return games.filter(isUnimportedGame);
   return games.filter((game) => hasProviderImport(game, tab));
 }
@@ -51,6 +52,7 @@ export function hasEmptyProviderTabs(
 export function visibleLibraryTabs(input: {
   allTabCount: number;
   unimportedGameCount: number;
+  mobileGameCount?: number;
   providers: readonly ProviderTabInput[];
   showProviders?: boolean;
   hideEmptyProviders?: boolean;
@@ -69,10 +71,8 @@ export function visibleLibraryTabs(input: {
     (provider) =>
       providerTabVisible(provider) && (!hideEmpty || provider.gameCount > 0),
   );
-  // Without a provider tab there is nothing to switch between: All games and
-  // PlayCounter would list the same games. Drop the whole strip instead of
-  // leaving a dead tab behind.
-  if (providers.length === 0) return [];
+  // Without another filter, All games and PlayCounter are identical.
+  if (providers.length === 0 && !input.mobileGameCount) return [];
 
   return [
     { id: "all", kind: "all", label: t("All games"), count: input.allTabCount },
@@ -82,6 +82,16 @@ export function visibleLibraryTabs(input: {
       label: "PlayCounter",
       count: input.unimportedGameCount,
     },
+    ...(input.mobileGameCount
+      ? [
+          {
+            id: "mobile",
+            kind: "mobile",
+            label: t("Mobile"),
+            count: input.mobileGameCount,
+          } as const,
+        ]
+      : []),
     ...providers.map<LibraryTabDescriptor>((provider) => ({
       id: provider.provider,
       kind: "provider",

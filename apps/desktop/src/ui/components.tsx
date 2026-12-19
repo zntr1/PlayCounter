@@ -11,6 +11,7 @@ import {
   Cpu,
   Database,
   Gamepad2,
+  Smartphone,
   PenLine,
   Users,
 } from "lucide-react";
@@ -487,10 +488,12 @@ function playCounterOrigin(): OriginEntry {
 export function gameOrigins({
   providers,
   emulatorIds,
+  mobile,
   unknownDurationProviders = [],
 }: {
   providers: readonly LibraryProviderId[];
   emulatorIds: readonly string[];
+  mobile?: "iphone" | "manual";
   unknownDurationProviders?: readonly LibraryProviderId[];
 }): OriginEntry[] {
   const entries = [
@@ -498,6 +501,22 @@ export function gameOrigins({
       providerOrigin(provider, unknownDurationProviders.includes(provider)),
     ),
     ...emulatorIds.map((emulatorId) => emulatorOrigin(emulatorId)),
+    ...(mobile
+      ? [
+          {
+            key: "mobile",
+            label: getT("myGames")("Mobile"),
+            tip:
+              mobile === "iphone"
+                ? getT("history")("Played on your iPhone")
+                : getT("games")("Marked as a mobile game"),
+            tone: "text-accent-ink",
+            coinTone: "bg-accent-tint text-accent-ink",
+            chipTone: "border-accent/40 bg-accent-tint text-accent-ink",
+            icon: Smartphone,
+          },
+        ]
+      : []),
   ];
   return entries.length > 0 ? entries : [playCounterOrigin()];
 }
@@ -630,12 +649,14 @@ export function EmulatorBadge({
 export function GameOriginBadges({
   providers,
   emulatorIds,
+  mobile,
   unknownDurationProviders = [],
   variant = "mark",
   className = "",
 }: {
   providers: readonly LibraryProviderId[];
   emulatorIds: readonly string[];
+  mobile?: "iphone" | "manual";
   unknownDurationProviders?: readonly LibraryProviderId[];
   variant?: BadgeVariant;
   className?: string;
@@ -651,6 +672,7 @@ export function GameOriginBadges({
       {gameOrigins({
         providers,
         emulatorIds,
+        mobile,
         unknownDurationProviders,
       }).map((entry) => (
         <OriginBadge key={entry.key} entry={entry} variant={variant} />
@@ -698,6 +720,7 @@ export function GameProvenanceBadges({
   approval,
   providers,
   emulatorIds,
+  mobile,
   unknownDurationProviders = [],
   describeOrigins = true,
   dataTourPrefix,
@@ -708,6 +731,7 @@ export function GameProvenanceBadges({
   approval?: SourceApproval;
   providers: readonly LibraryProviderId[];
   emulatorIds: readonly string[];
+  mobile?: "iphone" | "manual";
   unknownDurationProviders?: readonly LibraryProviderId[];
   /** False when the coins are switched off, so the legend stops naming marks
    *  the card is not showing. */
@@ -716,7 +740,7 @@ export function GameProvenanceBadges({
   className?: string;
 }) {
   const origins = describeOrigins
-    ? gameOrigins({ providers, emulatorIds, unknownDurationProviders })
+    ? gameOrigins({ providers, emulatorIds, mobile, unknownDurationProviders })
     : [];
 
   // The caller owns placement, so the positioned tooltip anchor lives one level

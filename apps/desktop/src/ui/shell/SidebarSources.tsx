@@ -5,7 +5,7 @@ import { useContextMenu } from "../ContextMenu";
 import { useLibrarySources } from "../librarySources";
 import { providerTabConfig } from "../libraryProviderTabs";
 import type { LibraryTabId } from "../libraryTabs";
-import { Layers } from "lucide-react";
+import { Layers, Smartphone } from "lucide-react";
 import { getT } from "../../i18n";
 import { SourceMenu } from "./SourceMenu";
 
@@ -65,7 +65,7 @@ export function SidebarSources() {
                 setActiveView("games");
               }}
               onContextMenu={
-                tab.kind === "all"
+                tab.kind === "all" || tab.kind === "mobile"
                   ? undefined
                   : (event) => {
                       setMenuSourceId(tab.id);
@@ -82,7 +82,13 @@ export function SidebarSources() {
                   : "text-text-muted hover:bg-surface-hover/60 hover:text-text",
               )}
             >
-              {iconUrl ? (
+              {tab.kind === "mobile" ? (
+                <Smartphone
+                  size={18}
+                  aria-hidden="true"
+                  className={clsx("shrink-0", selected && "text-accent-ink")}
+                />
+              ) : iconUrl ? (
                 <img
                   src={iconUrl}
                   alt=""
