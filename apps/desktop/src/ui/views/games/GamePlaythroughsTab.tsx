@@ -583,7 +583,8 @@ function PinnedNote({
     return (
       <button
         type="button"
-        className={`journal-pin flex w-full items-center gap-3 rounded-[9px] border px-[15px] py-[13px] text-left text-[13px] leading-[1.55] transition hover:border-accent/40 hover:bg-accent/[.06] ${run.note ? "border-accent/20 bg-accent/[.035]" : "border-text/[.075] bg-text/[.015] text-text-muted"}`}
+        data-empty={!run.note || undefined}
+        className={`journal-pin journal-sticky flex w-full items-start gap-3 px-4 py-3.5 pr-6 text-left text-[13.5px] leading-[1.6] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${run.note ? "text-text" : "text-text-muted"}`}
         onClick={() => {
           setDraft(run.note);
           onEdit(true);
@@ -591,20 +592,24 @@ function PinnedNote({
       >
         <Pin
           size={16}
-          className={`shrink-0 rotate-[22deg] ${run.note ? "text-accent-ink" : ""}`}
+          className={`mt-0.5 shrink-0 rotate-[22deg] ${run.note ? "text-accent-ink" : "text-accent-ink/70"}`}
         />
-        <span className="line-clamp-3 whitespace-pre-wrap break-words">
+        <span className="line-clamp-4 flex-1 whitespace-pre-wrap break-words">
           {run.note || t("Goals, your build, things to remember")}
         </span>
-        <Pencil size={15} className="ml-auto shrink-0 text-text-muted" />
+        <Pencil size={14} className="mt-0.5 ml-auto shrink-0 text-text-muted" />
       </button>
     );
   return (
     <div
       data-tour={practice ? "demo-journal-note" : undefined}
-      className="grid gap-2 rounded-xl border border-border bg-bg p-3"
+      className="journal-sticky grid gap-2.5 p-4"
     >
-      <h4 id="journal-note-heading" className="font-semibold">
+      <h4
+        id="journal-note-heading"
+        className="flex items-center gap-2 font-semibold text-text"
+      >
+        <Pin size={15} className="shrink-0 rotate-[22deg] text-accent-ink" />
         {t("Game notes")}
       </h4>
       <p className="text-[13px] text-text-muted">
@@ -624,9 +629,9 @@ function PinnedNote({
         onBlur={save}
         maxLength={Math.max(NOTE_LIMIT, run.note.length)}
         placeholder={t("Goals, your build, things to remember")}
-        className="w-full resize-y rounded-lg border border-border bg-surface p-3 text-sm focus:border-accent focus:outline-none"
+        className="w-full resize-y rounded-lg border border-accent/25 bg-bg/55 p-3 text-sm leading-relaxed text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
       />
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 pr-4">
         <span className="text-xs text-text-muted">
           {draft === run.note ? t("Saved") : t("Unsaved changes")} ·{" "}
           {draft.length} / {Math.max(NOTE_LIMIT, run.note.length)}

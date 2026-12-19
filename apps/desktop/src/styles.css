@@ -2928,6 +2928,82 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
 .journal-card-copy {
   max-width: 62%;
 }
+.journal-sticky {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px 4px 16px 4px;
+  border: 1px solid rgb(var(--color-accent) / 0.28);
+  border-left: 3px solid rgb(var(--color-accent) / 0.72);
+  background:
+    linear-gradient(
+      155deg,
+      rgb(var(--color-accent) / 0.14) 0%,
+      rgb(var(--color-accent) / 0.055) 100%
+    ),
+    rgb(var(--color-surface-hover) / 0.55);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgb(var(--color-accent) / 0.12);
+}
+.journal-sticky::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(var(--color-accent) / 0.26) 0%,
+    rgb(var(--color-accent) / 0.12) 48%,
+    rgb(var(--color-surface)) 50%,
+    rgb(var(--color-surface)) 100%
+  );
+  border-top-left-radius: 4px;
+  box-shadow: -2px -2px 4px rgba(0, 0, 0, 0.18);
+}
+.journal-sticky[data-empty] {
+  border-style: dashed;
+  border-left-style: solid;
+  border-color: rgb(var(--color-accent) / 0.22);
+  border-left-color: rgb(var(--color-accent) / 0.45);
+  background:
+    linear-gradient(
+      155deg,
+      rgb(var(--color-accent) / 0.075) 0%,
+      rgb(var(--color-accent) / 0.03) 100%
+    ),
+    rgb(var(--color-surface-hover) / 0.35);
+}
+.journal-pin.journal-sticky:hover {
+  border-color: rgb(var(--color-accent) / 0.5);
+  border-left-color: rgb(var(--color-accent) / 0.9);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgb(var(--color-accent) / 0.18);
+}
+:root[data-theme="light"] .journal-sticky {
+  border-color: rgba(196, 136, 22, 0.35);
+  border-left-color: rgba(214, 150, 28, 0.85);
+  background: linear-gradient(155deg, #fff7cc 0%, #fdefab 100%);
+  box-shadow:
+    0 4px 12px rgba(40, 34, 26, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+:root[data-theme="light"] .journal-sticky[data-empty] {
+  background: linear-gradient(155deg, #fffbe2 0%, #fcf4c8 100%);
+}
+:root[data-theme="light"] .journal-sticky::after {
+  background: linear-gradient(
+    135deg,
+    rgba(214, 150, 28, 0.28) 0%,
+    rgba(214, 150, 28, 0.14) 48%,
+    rgb(var(--color-surface)) 50%,
+    rgb(var(--color-surface)) 100%
+  );
+  box-shadow: -2px -2px 4px rgba(40, 34, 26, 0.1);
+}
 .journal-entry {
   --date-width: 104px;
   --rail-width: 34px;
