@@ -2,6 +2,7 @@ import { rateLimitedFetch, responseError } from "./rateLimitedFetch";
 import type { GameDetails, GameDetailsResponse } from "@playcounter/shared";
 import { useEffect, useState } from "react";
 import { isOfflineStatus, useAppStore } from "./store";
+import { LruCache } from "./lruCache";
 
 /* IGDB details for the game details view ─────────────────────────────────────
    Descriptions, genres and companies are decoration: nice to have
@@ -9,8 +10,8 @@ import { isOfflineStatus, useAppStore } from "./store";
    cached in memory only - never persisted, because the WebView storage budget
    is already spent on sessions and matches (see sessionPersistence.ts).
 
-   One promise per game id for the app's lifetime, the same shape ExeIcon.tsx
-   uses for icon extraction, so opening the same card twice costs one request.
+   One shared promise per game while loading. Recent results stay usable
+   offline, including games the server knows nothing about.
 
    Games wanted at about the same time (a grid of banners) go out in one
    request, one request at a time, at least a second apart: the server allows
@@ -36,19 +37,29 @@ const MAX_ASKS = 100;
 const TIMES_GAP_MS = 4_000;
 const TIMES_ASKS = 3;
 
-const cache = new Map<number, Promise<GameDetails | null>>();
+// Five full banner batches with room for ~8K UTF-16 characters per game
+// (summary, companies, platform names and multiple artwork URLs).
+type CachedGame = { details: GameDetails | null; token: symbol };
+const cache = new LruCache<number, CachedGame>(
+  512,
+  8 * 1024 * 1024,
+  (_, game) => JSON.stringify(game.details).length * 2,
+);
+const MAX_PENDING = 10 * MAX_PER_REQUEST;
+let cacheEndpoint: string | undefined;
 /** Who shows a game's details, to get them again when its times came. */
 const watchers = new Map<number, Set<(details: GameDetails) => void>>();
 
 type Waiting = {
-  endpoint: string;
+  promise: Promise<GameDetails | null>;
   asks: number;
   /** How often this game was asked for again for its time to beat. */
   timesAsks: number;
   resolve: (details: GameDetails | null) => void;
   reject: (error: unknown) => void;
 };
-const waiting = new Map<number, Waiting>();
+const pending = new Map<number, Waiting>();
+const waiting = new Set<number>();
 let draining = false;
 let lastRequestAt = Number.NEGATIVE_INFINITY;
 
@@ -97,16 +108,16 @@ async function drain() {
     while (waiting.size > 0) {
       const gap = lastRequestAt + REQUEST_GAP_MS - Date.now();
       if (gap > 0) await sleep(gap);
-      const endpoint = waiting.values().next().value!.endpoint;
+      if (!waiting.size) break; // Cleared during the rate-limit gap.
       const batch = [...waiting]
-        .filter(([, entry]) => entry.endpoint === endpoint)
-        .slice(0, MAX_PER_REQUEST);
+        .slice(0, MAX_PER_REQUEST)
+        .map((id) => [id, pending.get(id)!] as const);
       for (const [igdbId] of batch) waiting.delete(igdbId);
       lastRequestAt = Date.now();
       try {
         const body = await requestGameDetails(
           batch.map(([igdbId]) => igdbId),
-          endpoint,
+          cacheEndpoint!,
         );
         const found = new Map(
           (body.details ?? []).map((entry) => [entry.igdbId, entry]),
@@ -114,17 +125,32 @@ async function drain() {
         const later = new Set(body.later ?? []);
         const timesLater = new Set(body.timesLater ?? []);
         for (const [igdbId, entry] of batch) {
+          // A reset may already have queued the same id on another endpoint.
+          if (pending.get(igdbId) !== entry) continue;
           const details = found.get(igdbId);
-          if (details) {
-            entry.resolve(details);
-            if (timesLater.has(igdbId) && entry.timesAsks < TIMES_ASKS)
-              askForTimes(igdbId, entry.endpoint, entry.timesAsks + 1);
-          } else if (later.has(igdbId) && entry.asks + 1 < MAX_ASKS)
-            waiting.set(igdbId, { ...entry, asks: entry.asks + 1 });
-          else entry.resolve(null);
+          if (!details && later.has(igdbId) && ++entry.asks < MAX_ASKS) {
+            waiting.add(igdbId);
+            continue;
+          }
+          pending.delete(igdbId);
+          entry.resolve(details ?? null);
+          // A missing refresh leaves the existing banner intact.
+          if (!details && entry.timesAsks) continue;
+          const token = Symbol();
+          cache.set(igdbId, { details: details ?? null, token });
+          if (!details) continue;
+          if (timesLater.has(igdbId) && entry.timesAsks < TIMES_ASKS)
+            askForTimes(igdbId, token, entry.timesAsks + 1);
+          if (entry.timesAsks)
+            for (const watcher of watchers.get(igdbId) ?? []) watcher(details);
         }
       } catch (error) {
-        for (const [, entry] of batch) entry.reject(error);
+        for (const [id, entry] of batch) {
+          if (pending.get(id) !== entry) continue;
+          pending.delete(id);
+          waiting.delete(id);
+          entry.reject(error);
+        }
       }
     }
   } finally {
@@ -135,23 +161,11 @@ async function drain() {
 /** Asks for a game again a little later, for the time to beat the server
  *  was still looking up. Its new details replace the cached ones and go to
  *  whoever shows the game. */
-function askForTimes(igdbId: number, endpoint: string, timesAsks: number) {
+function askForTimes(igdbId: number, token: symbol, timesAsks: number) {
   window.setTimeout(() => {
-    // Forgotten meanwhile (another API), or asked for already.
-    if (!cache.has(igdbId) || waiting.has(igdbId)) return;
-    waiting.set(igdbId, {
-      endpoint,
-      asks: 0,
-      timesAsks,
-      resolve: (details) => {
-        if (!details || !cache.has(igdbId)) return;
-        cache.set(igdbId, Promise.resolve(details));
-        for (const watcher of watchers.get(igdbId) ?? []) watcher(details);
-      },
-      // The details already shown stay; nothing to tell.
-      reject: () => {},
-    });
-    void drain();
+    // The timer holds no payload and cannot refresh a replacement entry.
+    if (cache.peek(igdbId)?.token !== token) return;
+    void enqueue(igdbId, timesAsks).catch(() => {});
   }, TIMES_GAP_MS);
 }
 
@@ -171,24 +185,37 @@ export function watchGameDetails(
 }
 
 export function loadGameDetails(igdbId: number, endpoint: string) {
-  let pending = cache.get(igdbId);
-  if (!pending) {
-    pending = new Promise<GameDetails | null>((resolve, reject) => {
-      waiting.set(igdbId, { endpoint, asks: 0, timesAsks: 0, resolve, reject });
-      void drain();
-    }).catch((error) => {
-      // A failure must not be cached as "this game has no details" - drop the
-      // entry so reopening the card tries again.
-      cache.delete(igdbId);
-      throw error;
-    });
-    cache.set(igdbId, pending);
+  if (cacheEndpoint !== endpoint) {
+    clearGameDetailsCache();
+    cacheEndpoint = endpoint;
   }
-  return pending;
+  const cached = cache.get(igdbId);
+  return cached ? Promise.resolve(cached.details) : enqueue(igdbId, 0);
+}
+
+function enqueue(igdbId: number, timesAsks: number) {
+  const running = pending.get(igdbId);
+  if (running) return running.promise;
+  // Don't queue a whole library behind a stalled server. A later visit
+  // retries excess requests without a cached negative answer.
+  if (pending.size >= MAX_PENDING) return Promise.resolve(null);
+  let resolve!: Waiting["resolve"];
+  let reject!: Waiting["reject"];
+  const promise = new Promise<GameDetails | null>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  pending.set(igdbId, { promise, asks: 0, timesAsks, resolve, reject });
+  waiting.add(igdbId);
+  void drain();
+  return promise;
 }
 
 /** Forgets everything cached. Used when the API endpoint changes. */
 export function clearGameDetailsCache() {
+  for (const entry of pending.values()) entry.resolve(null);
+  pending.clear();
+  waiting.clear();
   cache.clear();
 }
 
@@ -210,7 +237,11 @@ export function useGameDetails(igdbId: number | undefined): GameDetailsState {
       return;
     }
     // A cached answer stays usable offline; only a cold read has to give up.
-    if (offline && !cache.has(igdbId)) {
+    if (
+      offline &&
+      (endpoint !== cacheEndpoint ||
+        (!cache.peek(igdbId) && !pending.has(igdbId)))
+    ) {
       setState({ status: "offline" });
       return;
     }

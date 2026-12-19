@@ -62,6 +62,49 @@ const ids = (from: number, count: number) =>
   Array.from({ length: count }, (_, index) => from + index);
 
 describe("game details for many games", () => {
+  it("keeps hot games while evicting old results from full batches", async () => {
+    const first = ids(1, 512).map((id) => loadGameDetails(id, endpoint));
+    expect(loadGameDetails(2, endpoint)).toBe(first[1]);
+    await vi.runAllTimersAsync();
+    await Promise.all(first);
+    expect(await loadGameDetails(1, endpoint)).toEqual(details(1));
+    const next = loadGameDetails(513, endpoint);
+    await vi.runAllTimersAsync();
+    await next;
+    const again = [1, 2, 513].map((id) => loadGameDetails(id, endpoint));
+    await vi.runAllTimersAsync();
+    await Promise.all(again);
+    expect(asked.slice(-2)).toEqual([[513], [2]]);
+  });
+
+  it("bounds queued games, keeps sharing pending loads and retries overflow on demand", async () => {
+    const loads = ids(1, 2000).map((id) => loadGameDetails(id, endpoint));
+    expect(loadGameDetails(1, endpoint)).toBe(loads[0]);
+    await vi.runAllTimersAsync();
+    expect((await Promise.all(loads)).filter(Boolean)).toHaveLength(1000);
+    expect(asked).toHaveLength(10);
+    const retry = loadGameDetails(2000, endpoint);
+    await vi.runAllTimersAsync();
+    expect(await retry).toEqual(details(2000));
+  });
+
+  it("settles queued and in-flight loads on reset and ignores stale later replies", async () => {
+    const batch = ids(1, 101).map((id) => loadGameDetails(id, endpoint));
+    answer = (asking) =>
+      asked.length === 1
+        ? { details: [], later: asking }
+        : { details: asking.map(details) };
+    await vi.advanceTimersToNextTimerAsync();
+    if (!asked.length) await vi.advanceTimersToNextTimerAsync();
+    expect(asked).toHaveLength(1);
+    const fresh = loadGameDetails(1, "http://other.test");
+    await vi.runAllTimersAsync();
+    expect(await Promise.all(batch)).toEqual(Array(101).fill(null));
+    expect(await fresh).toEqual(details(1));
+    expect(asked).toEqual([ids(1, 100), [1]]);
+    expect(vi.mocked(fetch).mock.calls[1][0]).toContain("http://other.test/");
+  });
+
   it("asks once for the games wanted at the same time", async () => {
     const wanted = ids(1, 30);
     const loads = wanted.map((id) => loadGameDetails(id, endpoint));
@@ -148,6 +191,23 @@ describe("game details for many games", () => {
 // beat and names those games in `timesLater`. The app asks for them again a
 // few times, and whoever looks at the game gets the details with the times.
 describe("time to beat that comes later", () => {
+  it("does not refresh replacement entries from a pre-reset timer", async () => {
+    answer = (asking) => ({
+      details: asking.map(details),
+      timesLater: asked.length === 1 ? asking : [],
+    });
+    const first = loadGameDetails(5, endpoint);
+    await vi.advanceTimersToNextTimerAsync();
+    if (!asked.length) await vi.advanceTimersToNextTimerAsync();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await first).toEqual(details(5));
+    clearGameDetailsCache();
+    const second = loadGameDetails(5, endpoint);
+    await vi.runAllTimersAsync();
+    expect(await second).toEqual(details(5));
+    expect(asked).toEqual([[5], [5]]);
+  });
+
   const withTimes = (igdbId: number) =>
     ({
       ...details(igdbId),

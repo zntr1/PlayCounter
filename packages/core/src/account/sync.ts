@@ -568,6 +568,34 @@ export function createAccountSync(deps: {
     return true;
   }
 
+  /** A small request can yield many large conflicts. Only the explicit
+   * split refusal guarantees that nothing was stored. Yield each successful
+   * part before sending the next, so a later failure keeps earlier progress. */
+  async function* pushBatches(changes: readonly PlannedChange[]) {
+    for (const batch of batches(changes, BATCH)) {
+      let size = batch.length;
+      for (let start = 0; start < batch.length; ) {
+        const part = batch.slice(start, start + size);
+        let response;
+        try {
+          response = await deps.api.push(part.map(({ change }) => change));
+        } catch (error) {
+          if (
+            !(error instanceof AccountApiError) ||
+            error.status !== 413 ||
+            error.code !== "split-push" ||
+            part.length === 1
+          )
+            throw error;
+          size = Math.floor(part.length / 2);
+          continue;
+        }
+        yield { part, response };
+        start += part.length;
+      }
+    }
+  }
+
   /**
    * Sends changes in requests the server takes, and notes each answer.
    * After every request what this PC knows is written down: an upload that
@@ -583,10 +611,7 @@ export function createAccountSync(deps: {
     },
   ) {
     let answered = 0;
-    for (const part of batches(changes, BATCH)) {
-      const response = await deps.api.push(
-        part.map((planned) => planned.change),
-      );
+    for await (const { part, response } of pushBatches(changes)) {
       // Before anything of the answer is noted: what this PC knew stays as
       // it was when the account went back.
       told(response.version);
@@ -634,10 +659,7 @@ export function createAccountSync(deps: {
           change: { kind, key, baseVersion: known.version, content: stripped },
         });
       }
-      for (const part of batches(planned, BATCH)) {
-        const response = await deps.api.push(
-          part.map((change) => change.change),
-        );
+      for await (const { part, response } of pushBatches(planned)) {
         heard(response.holds);
         part.forEach((sent, index) => {
           const result = response.results[index];
@@ -779,8 +801,7 @@ export function createAccountSync(deps: {
 
     // Sent before anything this PC knows is replaced, and noted only then.
     const versions = new Map<string, number>();
-    for (const part of batches(sendable(again).fits, BATCH)) {
-      const response = await deps.api.push(part.map(({ change }) => change));
+    for await (const { part, response } of pushBatches(sendable(again).fits)) {
       heard(response.holds);
       part.forEach((planned, index) => {
         const result = response.results[index];

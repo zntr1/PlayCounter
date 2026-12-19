@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConsoleShelf } from "./consoleShelves";
 import {
   clearPreloadedImages,
+  preloadImage,
   preloadOrder,
   setPreloadWanted,
 } from "./consolePreload";
@@ -122,5 +123,34 @@ describe("console mode background loading", () => {
     await done("a");
     setPreloadWanted(["a", "b"]);
     expect(started).toEqual(["a", "b"]);
+  });
+
+  it("limits the speculative queue and remembers only recent addresses", async () => {
+    const urls = numbered("cover", 3000);
+    setPreloadWanted(urls);
+    for (const url of urls.slice(0, 512)) await done(url);
+    expect(started).toHaveLength(512);
+    for (const url of urls.slice(512)) {
+      preloadImage(url);
+      await done(url);
+    }
+    setPreloadWanted(["cover2999", "cover0"]);
+    expect(started.slice(-2)).toEqual(["cover2999", "cover0"]);
+  });
+
+  it("does not decode a queued logo twice or count a pre-reset completion", async () => {
+    setPreloadWanted(["a", "b", "logo"]);
+    preloadImage("logo");
+    await done("a");
+    expect(started).toEqual(["a", "b", "logo"]);
+    const old = finish.get("b")!;
+    clearPreloadedImages();
+    setPreloadWanted(["b", "c", "d"]);
+    old();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(started.slice(-2)).toEqual(["b", "c"]);
+    await done("b");
+    expect(started.at(-1)).toBe("d");
   });
 });

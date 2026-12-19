@@ -9,6 +9,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
 import type { AccountHolds } from "@playcounter/shared";
 import { fakeAccountServer } from "./__fixtures__/fakeAccountServer";
+import { AccountApiError } from "@playcounter/core/account/api";
 import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
 import { createAccountSync } from "@playcounter/core/account/sync";
 import { memorySyncState } from "@playcounter/core/account/syncState";
@@ -842,6 +843,114 @@ describe("the player is asked before anything moves", () => {
     );
     expect(joined.kind).toBe("take");
   });
+});
+
+describe("a push whose conflicts would be too large", () => {
+  const refusal = () =>
+    new AccountApiError(413, "Retry in smaller batches.", {
+      code: "split-push",
+    });
+
+  it("reconciles every smaller answer once, including a concurrent edit", async () => {
+    const server = fakeAccountServer();
+    const api = server.api("DESKTOP");
+    const sync = createAccountSync({ api, store: memorySyncState() });
+    const save = desktopSave();
+    await sync.join(save);
+    const journal = server.records.get("journal igdb:113112")!;
+    await server.api("LAPTOP").push([
+      {
+        kind: journal.kind,
+        key: journal.key,
+        baseVersion: journal.version,
+        content: { note: "Laptop", tier: "S" },
+      },
+    ]);
+    server.requests.length = 0;
+    const push = api.push;
+    const sizes: number[] = [];
+    api.push = async (changes) => {
+      sizes.push(changes.length);
+      if (changes.length > 1) throw refusal();
+      return push(changes);
+    };
+    let saved = desktopSave({
+      gameJournals: { "igdb:113112": { note: "Bow build", tier: "A" } },
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    });
+    const result = await sync.run(saved, {
+      pull: false,
+      app: {
+        ready: async () => {},
+        saved: () => saved,
+        load: (next) => {
+          saved = next;
+        },
+      },
+    });
+    expect(result).toMatchObject({ sent: 2, status: { state: "synced" } });
+    expect(sizes).toEqual([2, 1, 1, 1]);
+    expect(sentKeys(server).sort()).toEqual([
+      "journal igdb:113112",
+      "journal igdb:113112",
+      "session 3",
+    ]);
+    expect(server.content("journal", "igdb:113112")).toEqual({
+      note: "Laptop",
+      tier: "A",
+    });
+    expect(saved.gameJournals).toEqual({
+      "igdb:113112": { note: "Laptop", tier: "A" },
+    });
+  });
+
+  it("persists only confirmed parts and resumes after the next part fails", async () => {
+    const server = fakeAccountServer();
+    const api = server.api("DESKTOP");
+    const store = memorySyncState();
+    const save = desktopSave();
+    const push = api.push;
+    const attempts: number[] = [];
+    api.push = async (changes) => {
+      attempts.push(changes.length);
+      if (changes.length > 2) throw refusal();
+      if (server.version > 0) throw new TypeError("offline");
+      return push(changes);
+    };
+    const sync = createAccountSync({ api, store });
+    expect(await sync.run(save)).toMatchObject({
+      sent: 2,
+      status: { state: "offline" },
+    });
+    expect(attempts).toEqual([8, 4, 2, 2]);
+    expect((await store.load()).cursor).toBe(2);
+    expect(server.version).toBe(2);
+    api.push = push;
+    const restarted = createAccountSync({ api, store });
+    expect(await restarted.run(save)).toMatchObject({
+      sent: 6,
+      status: { state: "synced" },
+    });
+    expect(new Set(sentKeys(server)).size).toBe(8);
+    expect(sentKeys(server)).toHaveLength(8);
+    expect((await store.load()).cursor).toBe(8);
+  });
+
+  it.each(["split-push", "account-full", "record-too-large"])(
+    "stops safely on %s without advancing the cursor",
+    async (code) => {
+      const server = fakeAccountServer();
+      const api = server.api("DESKTOP");
+      const store = memorySyncState();
+      const sync = createAccountSync({ api, store });
+      const push = vi
+        .spyOn(api, "push")
+        .mockRejectedValue(new AccountApiError(413, "Rejected", { code }));
+      expect((await sync.run(desktopSave())).sent).toBe(0);
+      expect(push).toHaveBeenCalledTimes(code === "split-push" ? 4 : 1);
+      expect(await store.load()).toEqual({ cursor: 0, records: new Map() });
+    },
+  );
 });
 
 describe("the first upload says how far it is", () => {

@@ -17,7 +17,7 @@ export type AccountApi = {
  *  server was not reached. */
 export class AccountApiError extends Error {
   readonly status: number;
-  /** "update-required", "account-full", "record-too-large", "wrong-code",
+  /** "update-required", "account-full", "record-too-large", "split-push", "wrong-code",
    *  "sign-in-unavailable", "code-not-sent", "code-sent-recently", when the
    *  server names one. */
   readonly code?: string;
