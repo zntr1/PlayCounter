@@ -204,22 +204,19 @@ export function ScreenshotStrip({
  *  "+N". */
 const NOW_SHOWN = 6;
 
-/** Now Playing: the player's own screenshots and linked clips for the running
- *  game (this session plus earlier sessions and linked media), newest first.
- *  A click opens the viewer. */
-export function NowPlayingScreenshots({
-  session,
-  className,
-}: {
-  session: ActiveSession;
-  className?: string;
-}) {
+export type NowPlayingMedia = {
+  newest: Screenshot[];
+  sessionOwn: Screenshot[];
+};
+
+/** The running game's own screenshots and linked clips (this session plus
+ *  earlier sessions and linked media), newest first, skipping missing files. */
+export function useNowPlayingMedia(session: ActiveSession): NowPlayingMedia {
   const sessionOwn = useSessionMedia(session.id);
   const gameMedia = useGameMedia(
     resolvedCanonicalGameKey(session),
     session.gameName,
   );
-  const mediaMenu = useMediaContextMenu();
   const newest = useMemo(() => {
     const byPath = new Map<string, Screenshot>();
     for (const entry of gameMedia) {
@@ -233,6 +230,60 @@ export function NowPlayingScreenshots({
     }
     return [...byPath.values()].sort((a, b) => b.takenAtMs - a.takenAtMs);
   }, [gameMedia, sessionOwn]);
+  return { newest, sessionOwn };
+}
+
+/** Now Playing: the player's own screenshots and linked clips for the running
+ *  game (this session plus earlier sessions and linked media), newest first.
+ *  A click opens the viewer. */
+export function NowPlayingScreenshots({
+  session,
+  media,
+  className,
+}: {
+  session: ActiveSession;
+  media?: NowPlayingMedia;
+  className?: string;
+}) {
+  if (media) {
+    return (
+      <NowPlayingScreenshotsContent
+        session={session}
+        media={media}
+        className={className}
+      />
+    );
+  }
+  return <NowPlayingScreenshotsLoaded session={session} className={className} />;
+}
+
+function NowPlayingScreenshotsLoaded({
+  session,
+  className,
+}: {
+  session: ActiveSession;
+  className?: string;
+}) {
+  const media = useNowPlayingMedia(session);
+  return (
+    <NowPlayingScreenshotsContent
+      session={session}
+      media={media}
+      className={className}
+    />
+  );
+}
+
+function NowPlayingScreenshotsContent({
+  session,
+  media: { newest, sessionOwn },
+  className,
+}: {
+  session: ActiveSession;
+  media: NowPlayingMedia;
+  className?: string;
+}) {
+  const mediaMenu = useMediaContextMenu();
   if (!newest.length) return null;
   const shown = newest.slice(0, NOW_SHOWN);
   const more = newest.length - shown.length;

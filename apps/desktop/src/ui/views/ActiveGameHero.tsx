@@ -56,7 +56,10 @@ import {
   openGameCounters,
   openGameDetails,
 } from "../openGameDetails";
-import { NowPlayingScreenshots } from "../SessionScreenshots";
+import {
+  NowPlayingScreenshots,
+  useNowPlayingMedia,
+} from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
 const dialogsT = getT("dialogs");
@@ -223,6 +226,8 @@ export function ActiveGameHero({
 
   const summary =
     details.status === "ready" ? details.details.summary : undefined;
+  const nowPlayingMedia = useNowPlayingMedia(session);
+  const hasMedia = nowPlayingMedia.newest.length > 0;
   const runSeconds =
     (playthrough
       ? playthroughSeconds(
@@ -471,12 +476,20 @@ export function ActiveGameHero({
           ) : summary ? (
             <p
               lang="en"
-              className="mt-4 line-clamp-2 max-w-xl text-[15px] leading-6 text-text/80"
+              className={
+                hasMedia
+                  ? "mt-4 line-clamp-2 max-w-xl text-[15px] leading-6 text-text/80"
+                  : "mt-4 line-clamp-4 max-w-xl text-[15px] leading-6 text-text/80"
+              }
             >
               {summary}
             </p>
           ) : null}
-          <NowPlayingScreenshots session={session} className="mt-4" />
+          <NowPlayingScreenshots
+            session={session}
+            media={nowPlayingMedia}
+            className="mt-4"
+          />
         </div>
       </div>
 
