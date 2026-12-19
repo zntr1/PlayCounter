@@ -43,6 +43,24 @@ export type AccountSession = {
  *  not carry a sign-in, and the app has to know at once, on start, whether
  *  this PC has an account. */
 const STORAGE_KEY = "playcounter:account";
+// Signing out leaves the library here. Keep only the account id alongside
+// it, outside exports, so the next sign-in can separate software usage.
+const SOFTWARE_OWNER_KEY = "playcounter:software-owner";
+
+export function softwareTimeOwner(): string | null {
+  return endedSignIn()?.accountId ?? localStorage.getItem(SOFTWARE_OWNER_KEY);
+}
+
+export function endDesktopSession() {
+  const previous = useAccount.getState().session;
+  setAccountSession(null);
+  if (!previous || previous.visit) return;
+  try {
+    localStorage.setItem(SOFTWARE_OWNER_KEY, previous.accountId);
+  } catch {
+    // When storage is unavailable the next sign-in cannot read it either.
+  }
+}
 
 function readHolds(value: unknown): AccountHolds | null {
   if (typeof value !== "object" || value === null) return null;

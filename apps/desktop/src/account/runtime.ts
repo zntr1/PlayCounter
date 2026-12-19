@@ -51,8 +51,10 @@ import {
 import { forgetDeleteCodeSent } from "./pendingCode";
 import {
   endedSignIn,
+  endDesktopSession,
   setAccountSession,
   setEndedSignIn,
+  softwareTimeOwner,
   useAccount,
   type AccountSession,
 } from "./session";
@@ -144,6 +146,7 @@ let token: string | null = null;
 let tokenRead: Promise<unknown> = Promise.resolve();
 let appVersion = "0.0.0";
 let sync: AccountSync | null = null;
+let latestRun = 0;
 let latest: Saved | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
@@ -209,9 +212,8 @@ function onSaved(payload: PersistedPayload, moved: Session[]) {
 }
 
 /**
- * The numbers of the player's card as this PC's library shows them: every
- * game, with tracked and imported playtime, the way My Games counts. Null
- * until the library's list is built (playerCard.ts).
+ * The numbers of the player's card: the All games count and the player's
+ * tracked and imported playtime. Null until the library's list is built.
  */
 function cardHere(): AccountCard | null {
   const card = usePlayerCard.getState().card;
@@ -332,18 +334,35 @@ const newSync = () =>
 let sentCard: string | null = null;
 let cardTimer: ReturnType<typeof setTimeout> | undefined;
 
+function canPublishCard() {
+  const { status, syncing } = useAccount.getState();
+  return (
+    sync !== null &&
+    token !== null &&
+    saveTimer === undefined &&
+    !isPersistenceSuspended() &&
+    !syncing &&
+    status?.state === "synced" &&
+    !status.leftOut?.length
+  );
+}
+
 /** Tells the account the card's numbers when they changed. A PC that signs
  *  in later sees them before it takes the library. */
 function sendCardSoon() {
-  if (!sync || cardTimer) return;
+  if (cardTimer || !canPublishCard()) return;
+  const owner = sync;
   cardTimer = setTimeout(async () => {
     cardTimer = undefined;
+    // A sync may have stopped since this was scheduled. In particular a
+    // partial library must never overwrite the account's last good card.
+    if (sync !== owner || !canPublishCard()) return;
     const card = cardHere();
     const text = JSON.stringify(card);
-    if (!card || !sync || !token || text === sentCard) return;
+    if (!card || text === sentCard) return;
     try {
       await server.updateCard(card);
-      sentCard = text;
+      if (sync === owner) sentCard = text;
     } catch {
       // Sent with the next change.
     }
@@ -412,7 +431,7 @@ async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
   token = null;
   forgetHolds();
   forgetDeleteCodeSent();
-  setAccountSession(null);
+  endDesktopSession();
   if (options.keepAccount && session) {
     setEndedSignIn({ accountId: session.accountId, email: session.email });
   } else {
@@ -448,6 +467,7 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
   const running = sync;
   // A reset or a failed load: what the app holds is not what was saved.
   if (!running || isPersistenceSuspended()) return null;
+  const run = ++latestRun;
   useAccount.setState({ syncing: true });
   let status: SyncStatus;
   let taken: string[] = [];
@@ -481,7 +501,11 @@ async function runSync(options: { pull?: boolean }, saved?: Saved) {
     notesToTakeOut = false;
     rememberHolds();
   }
-  useAccount.setState({ status, syncing: false });
+  // Runs complete in order. A focus or save can already have queued the
+  // next one, whose changes are visible on the card.
+  useAccount.setState({ status, syncing: run !== latestRun });
+  // The card may already have been built while the first sync was running.
+  sendCardSoon();
   logLeftOut(status);
   if (broughtForward) {
     // Nothing changed on this PC and nothing is asked: a line for whoever
@@ -575,7 +599,7 @@ export async function startAccount(app: AccountAppHooks | null = null) {
       // Signed in, but the sign-in is not on this PC (any more). What the
       // PC knows of the account stays for the next sign-in.
       setEndedSignIn({ accountId: session.accountId, email: session.email });
-      setAccountSession(null);
+      endDesktopSession();
     }
   })();
   tokenRead = reading;
@@ -603,13 +627,16 @@ export async function backUpThisPc() {
 }
 
 /** Saves what this PC took from the account and starts the app from it. */
-function loadTaken(saved: Saved) {
+function loadTaken(saved: Saved, session?: AccountSession) {
+  // Never leave the new account signed in over the previous library when
+  // writing fails (for example if localStorage is full).
+  writePersistedRecord(saved);
+  if (session) setAccountSession(withHolds(session));
   try {
     sessionStorage.setItem(SHOW_AFTER_RELOAD, "1");
   } catch {
     // The app then opens on its usual page.
   }
-  writePersistedRecord(saved);
   // Until the app has started again it still holds the old data, and a scan
   // or a cover that arrives would save that over what was just written.
   suspendPersistenceForReset();
@@ -809,7 +836,9 @@ export async function signInWithCode(
   const state = useAppStore.getState();
   let signIn;
   let ownInstall: string;
+  let previousOwner: string | null;
   try {
+    previousOwner = visit ? null : softwareTimeOwner();
     ownInstall =
       state.installUuid ??
       (await invoke<string>("install_uuid", { existing: null }));
@@ -921,14 +950,19 @@ export async function signInWithCode(
     }
   };
 
-  /** This PC's data as the app holds it at this moment, under the install
-   *  id the account knows the PC by. */
-  const thisPcNow = (): Saved =>
-    formerInstall
-      ? { ...currentSaved(), installUuid: givenInstall }
-      : currentSaved();
+  const sameAccount = previousOwner === session.accountId;
+  const switching = previousOwner !== null && !sameAccount;
+  // Apply the same boundary to the preview, the upload and the final
+  // snapshot. Adding games does not authorize moving another account's
+  // app usage. savedFromRecords can still restore this account's own time.
+  const thisPcNow = (): Saved => ({
+    ...currentSaved(),
+    ...(formerInstall ? { installUuid: givenInstall } : {}),
+    ...(switching ? { toolUsage: {} } : {}),
+  });
 
   let joined;
+  let moveBackup: string | null = null;
   /** What the window showed and the player ticked, once they said yes to
    *  adding: for the launcher games left out and the next start's card. */
   let ticked = null as Ticked | null;
@@ -937,6 +971,7 @@ export async function signInWithCode(
     joined = await joining.join(here, {
       foundHere,
       visit,
+      sameAccount,
       // A PC with a library of its own adds it to an account that has one
       // (docs/account-merge-plan.md), after a backup file.
       add: true,
@@ -966,6 +1001,9 @@ export async function signInWithCode(
         const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
         const answer = await confirm({ ...step, cards, holds: shown });
         if (!answer) return false;
+        // A new account normally needs no backup. On a switch the previous
+        // owner's local counters are about to leave this PC's active data.
+        if (switching) moveBackup = await backUpThisPc();
         // Only "add" has a second yes: any other answer here is the yes.
         const chosen =
           typeof answer === "object" && "holds" in answer
@@ -995,42 +1033,39 @@ export async function signInWithCode(
     // Not kept (other systems than Windows): signed in until the app closes.
   });
 
-  if (joined.kind === "take" && visit) {
-    // Nothing of the owner's is replaced: it waits aside, no backup needed.
-    setAccountSession(withHolds(session));
-    loadTaken(joined.saved);
-    return { kind: "reloading", backupPath: null };
-  }
-
-  if (joined.kind === "take") {
-    let backupPath: string | null;
-    try {
-      backupPath = await backUpThisPc();
-    } catch {
-      await giveUp();
-      await invoke("account_token_clear").catch(() => {});
-      return { kind: "failed", status: { state: "offline" } };
+  try {
+    if (joined.kind === "take") {
+      // A visit has already put the owner's library aside.
+      const backupPath = visit ? null : await backUpThisPc();
+      loadTaken(joined.saved, session);
+      return { kind: "reloading", backupPath };
     }
-    setAccountSession(withHolds(session));
-    loadTaken(joined.saved);
-    return { kind: "reloading", backupPath };
-  }
 
-  if (joined.kind === "added") {
-    // This PC's library is in the account, and the backup file was written
-    // before the first record went. Milestones the joined library reaches
-    // are no news of this start: held back once, as after a backup import.
-    setAccountSession(withHolds(session));
-    // With what this PC got since the question was asked: a session that
-    // ended while the window was open, or while the library was sent.
-    const library = joined.finish(thisPcNow());
-    if (ticked) afterAdding(ticked, library);
-    loadTaken({
-      ...library,
-      suppressStartupNotificationsOnce: true,
-      suppressContributionNotificationsOnce: true,
-    });
-    return { kind: "reloading", backupPath: joined.backupPath };
+    if (joined.kind === "added") {
+      // The backup was written before the first record went. Include a
+      // session that ended while the question or upload was open.
+      const library = joined.finish(thisPcNow());
+      if (ticked) afterAdding(ticked, library);
+      loadTaken(
+        {
+          ...library,
+          suppressStartupNotificationsOnce: true,
+          suppressContributionNotificationsOnce: true,
+        },
+        session,
+      );
+      return { kind: "reloading", backupPath: joined.backupPath };
+    }
+
+    if (switching) {
+      // Also start an empty account with its own software counters.
+      loadTaken(thisPcNow(), session);
+      return { kind: "reloading", backupPath: moveBackup };
+    }
+  } catch {
+    await invoke("account_token_clear").catch(() => {});
+    await giveUp();
+    return { kind: "failed", status: { state: "offline" } };
   }
 
   // The library moved in under the install id the account gave this PC:

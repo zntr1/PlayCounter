@@ -1,7 +1,10 @@
 import type { ClockFormat } from "@playcounter/shared";
 import { AccountApiError } from "@playcounter/core/account/api";
 import { buildPlayerCard } from "@playcounter/core/account/playerCard";
-import { playthroughCompletionDates } from "@playcounter/core/personalLibrary";
+import {
+  journalHiddenIn,
+  playthroughCompletionDates,
+} from "@playcounter/core/personalLibrary";
 import { publishPlayerCard } from "../account/playerCardStore";
 import { HOLDS_EVERYTHING, savedFromRecords } from "@playcounter/core/account/records";
 import { setAccountSession, useAccount } from "../account/session";
@@ -99,6 +102,7 @@ function load() {
     buildPlayerCard(ownGamesFromState(state), (game) => {
       const journal = getGameJournal(state, { ...game, gameName: game.name });
       return {
+        hidden: journalHiddenIn(journal, state.personalShelves, "all"),
         tier: journal.tier,
         tierPos: journal.tierPos,
         status: journal.status,

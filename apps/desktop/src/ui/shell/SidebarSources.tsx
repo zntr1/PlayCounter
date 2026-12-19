@@ -5,7 +5,8 @@ import { useContextMenu } from "../ContextMenu";
 import { useLibrarySources } from "../librarySources";
 import { providerTabConfig } from "../libraryProviderTabs";
 import type { LibraryTabId } from "../libraryTabs";
-import { Layers, Smartphone } from "lucide-react";
+import { PLAYCOUNTER_MOBILE } from "../providerLibrary";
+import { Layers } from "lucide-react";
 import { getT } from "../../i18n";
 import { SourceMenu } from "./SourceMenu";
 
@@ -50,7 +51,9 @@ export function SidebarSources() {
           const iconUrl =
             tab.kind === "unimported"
               ? "/brand/playcounter-mark-small.svg"
-              : config?.iconUrl;
+              : tab.kind === "mobile"
+                ? PLAYCOUNTER_MOBILE.iconUrl
+                : config?.iconUrl;
           return (
             <button
               key={tab.id}
@@ -82,13 +85,7 @@ export function SidebarSources() {
                   : "text-text-muted hover:bg-surface-hover/60 hover:text-text",
               )}
             >
-              {tab.kind === "mobile" ? (
-                <Smartphone
-                  size={18}
-                  aria-hidden="true"
-                  className={clsx("shrink-0", selected && "text-accent-ink")}
-                />
-              ) : iconUrl ? (
+              {iconUrl ? (
                 <img
                   src={iconUrl}
                   alt=""

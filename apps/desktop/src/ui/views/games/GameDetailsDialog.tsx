@@ -92,6 +92,7 @@ import {
   hasUnknownProviderPlaytime,
   isOffPcOnlyGame,
   mobileOrigin,
+  PLAYCOUNTER_MOBILE,
 } from "../../providerLibrary";
 import { summarizeGameSessions } from "../../gameDetailsStats";
 import { useHeroLauncher } from "./useHeroLauncher";
@@ -1516,8 +1517,12 @@ export function GameDetailsDialog({
             {game.mobile ? (
               <div className="rounded-lg border border-border bg-surface px-3 py-2">
                 <div className="flex items-center gap-2 text-sm font-semibold text-text">
-                  <Smartphone size={16} className="text-accent-ink" />
-                  {getT("myGames")("Mobile")}
+                  <img
+                    src={PLAYCOUNTER_MOBILE.iconUrl}
+                    alt=""
+                    className="h-[22px] w-[22px] shrink-0"
+                  />
+                  {PLAYCOUNTER_MOBILE.label}
                 </div>
                 {game.phoneSeconds ? (
                   <Row

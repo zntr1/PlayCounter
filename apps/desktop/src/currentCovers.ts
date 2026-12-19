@@ -171,7 +171,7 @@ async function ask(url: string, signal?: AbortSignal) {
   }
 }
 
-async function requestCovers(
+export async function requestCovers(
   igdbIds: number[],
   endpoint: string,
   signal?: AbortSignal,

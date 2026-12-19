@@ -166,6 +166,9 @@ export type JoinOptions = {
    *  one. Without this the account's library replaces the PC's: for a PC
    *  that fell behind, or whose data is gone. */
   add?: boolean;
+  /** This PC last tracked for the same account. Keep its offline software
+   *  time even when the player takes only the account's game library. */
+  sameAccount?: boolean;
   /** Writes this PC's saved data into a backup file and gives its path.
    *  Called after the yes and before this PC's library is added; when it
    *  throws, nothing is added. */
@@ -1051,7 +1054,10 @@ export function createAccountSync(deps: {
 
     const taken = savedFromRecords(
       live.map(({ kind, key, content }) => ({ kind, key, content })),
-      saved,
+      // On a fresh sign-in "only the account" must not keep this PC's
+      // unowned software time. The first sync would upload it as new.
+      // A repair within an existing sign-in keeps this PC's own counts.
+      options.add && !options.sameAccount ? { ...saved, toolUsage: {} } : saved,
       { foundHere: options.foundHere, holds: holdsNow() },
     );
     keepNewest(taken);

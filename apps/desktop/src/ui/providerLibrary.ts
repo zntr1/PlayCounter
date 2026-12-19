@@ -6,6 +6,11 @@ import { getT } from "../i18n";
 
 const t = getT("myGames");
 
+export const PLAYCOUNTER_MOBILE = {
+  label: "PlayCounter App",
+  iconUrl: "/brand/playcounter-mobile.svg",
+} as const;
+
 type ProviderLibraryImport = {
   provider: LibraryProviderId;
   externalId: string;

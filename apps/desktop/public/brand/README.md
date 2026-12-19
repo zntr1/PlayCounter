@@ -19,6 +19,11 @@ remains available as a raster fallback. Lettering attribution is included in
 `Bricolage-Grotesque-OFL.txt`. React components and shared wordmark styles live in
 `src/brand/`.
 
+The desktop library also uses `playcounter-mobile.svg` for the PlayCounter App
+source and game badges. This companion mark shows the desktop stopwatch on
+an amber phone screen with a camera notch and swipe bar. It was designed
+separately from the original kit.
+
 `PlayCounterAnimatedIcon` supplies the decorative symbol, including reduced-motion
 support. Its `playback` prop selects the normal loop, one cycle, or the slow loop.
 Pair pending work with visible progress text; use `PlayCounterLoader` for larger

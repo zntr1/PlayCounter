@@ -64,6 +64,7 @@ import {
 import { GAME_STATUS_LIST } from "./journalStyles";
 import { GameStatusIcon } from "./GameStatusIcon";
 import type { LibraryTabId } from "./libraryTabs";
+import { PLAYCOUNTER_MOBILE } from "./providerLibrary";
 import { LibraryGameHoverHint } from "./LibraryGameDropHint";
 import { putGameOnShelf } from "./putGameOnShelf";
 import { assignShelf } from "./libraryGameDrag";
@@ -498,7 +499,7 @@ export function LibraryOrganizationToolbar({
       : source === "unimported"
         ? "PlayCounter"
         : source === "mobile"
-          ? t("Mobile")
+          ? PLAYCOUNTER_MOBILE.label
           : LIBRARY_PROVIDER_LABELS[source];
   const filtersChanged =
     selected &&

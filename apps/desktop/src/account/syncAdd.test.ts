@@ -852,13 +852,14 @@ describe("a PC that was given a new install id adds its library", () => {
     );
   });
 
-  it("does the same when the player takes only the account's library", async () => {
+  it("preserves offline software time when returning to the same account", async () => {
     const { server } = await account({ toolUsage: discord(desktopsCount) });
     const laptop = pc(server, "LAPTOP");
 
     const joined = await laptop.sync.join(clone(), {
       add: true,
       formerInstall: DESKTOP,
+      sameAccount: true,
       confirm: async () => "replace",
     });
 
@@ -869,6 +870,23 @@ describe("a PC that was given a new install id adds its library", () => {
     // The app starts from it, and its first sync sends this PC's own count.
     await laptop.sync.run(joined.saved);
     expect(softwareTime(server)).toEqual(bothCounts);
+  });
+
+  it("does not upload unowned software time after taking only the account", async () => {
+    const { server } = await account({ toolUsage: discord(desktopsCount) });
+    const laptop = pc(server, "LAPTOP");
+    const joined = await laptop.sync.join(clone(), {
+      add: true,
+      formerInstall: DESKTOP,
+      confirm: async () => "replace",
+    });
+    if (joined.kind !== "take") throw new Error(joined.kind);
+    expect(joined.saved.toolUsage).toEqual({});
+    await laptop.restart();
+    await laptop.sync.run(joined.saved);
+    expect(softwareTime(server)).toEqual({
+      [`${DESKTOP}:2026-11:discord.exe`]: { days: desktopsCount },
+    });
   });
 
   it("does not add its totals, also when none of the backup's sessions is left on it", async () => {

@@ -22,6 +22,7 @@ export const PARKED_KEYS = [
   "playcounter:v1",
   "playcounter:v1:live",
   "playcounter:account-ended",
+  "playcounter:software-owner",
   "playcounter.watchFolders",
   "playcounter.perFolderFiles",
   "playcounter.libraryAutoAdd",

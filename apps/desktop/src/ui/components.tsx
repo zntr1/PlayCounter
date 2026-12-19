@@ -11,7 +11,6 @@ import {
   Cpu,
   Database,
   Gamepad2,
-  Smartphone,
   PenLine,
   Users,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import { adapterFor } from "@playcounter/core/emulators/registry";
 import { getT } from "../i18n";
 import { HIDDEN_DIGITS, playtimeHidden } from "../playtimeVisibility";
 import { cn } from "./cn";
+import { PLAYCOUNTER_MOBILE } from "./providerLibrary";
 
 const t = getT("common");
 
@@ -505,15 +505,15 @@ export function gameOrigins({
       ? [
           {
             key: "mobile",
-            label: getT("myGames")("Mobile"),
+            ...PLAYCOUNTER_MOBILE,
             tip:
               mobile === "iphone"
                 ? getT("history")("Played on your iPhone")
                 : getT("games")("Marked as a mobile game"),
             tone: "text-accent-ink",
-            coinTone: "bg-accent-tint text-accent-ink",
+            coinTone: "",
             chipTone: "border-accent/40 bg-accent-tint text-accent-ink",
-            icon: Smartphone,
+            coinFill: true,
           },
         ]
       : []),

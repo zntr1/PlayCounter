@@ -287,6 +287,7 @@ const ENGLISH_FILES = new Set(["ui/views/DevToolsView.tsx"]);
 
 const BRANDS = new Set([
   "PlayCounter",
+  "PlayCounter App",
   "Steam",
   "Xbox",
   "Battle.net",

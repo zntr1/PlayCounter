@@ -3,7 +3,11 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { buildCoverWall } from "../../account/coverWall";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import { usePlayerCard } from "../../account/playerCardStore";
-import { profileGame, type PlayerProfile } from "@playcounter/core/account/profile";
+import {
+  AUTOMATIC_CROP,
+  profileGame,
+  type PlayerProfile,
+} from "@playcounter/core/account/profile";
 import { useAccount } from "../../account/session";
 import { useGameDetails } from "../../gameDetails";
 import { useCoverLookup, usePickedBanner } from "../../pickedCovers";
@@ -17,8 +21,7 @@ import { GameCover } from "../GameCover";
 
 export type PictureCrop = { x: number; y: number; zoom: number };
 
-/** Today's automatic picture: the cover's upper middle. */
-export const AUTOMATIC_CROP: PictureCrop = { x: 50, y: 22, zoom: 1 };
+export { AUTOMATIC_CROP };
 
 /**
  * The picture's cover filling its round frame (which is `relative`), so

@@ -1,5 +1,9 @@
 import type { LibraryProviderId } from "@playcounter/shared";
-import { hasProviderImport, type ProviderLibraryGame } from "./providerLibrary";
+import {
+  hasProviderImport,
+  PLAYCOUNTER_MOBILE,
+  type ProviderLibraryGame,
+} from "./providerLibrary";
 import { getT } from "../i18n";
 
 const t = getT("myGames");
@@ -87,7 +91,7 @@ export function visibleLibraryTabs(input: {
           {
             id: "mobile",
             kind: "mobile",
-            label: t("Mobile"),
+            label: PLAYCOUNTER_MOBILE.label,
             count: input.mobileGameCount,
           } as const,
         ]

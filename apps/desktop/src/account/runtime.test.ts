@@ -609,7 +609,190 @@ describe("signing in, the account has a library", () => {
   });
 });
 
+describe("software time across sign-ins", () => {
+  it("does not keep a new sign-in over the old library when saving fails", async () => {
+    const server = fakeAccountServer();
+    const { signedIn } = accountServerFor(server, "DESKTOP");
+    configureAccountRuntime({ server: signedIn, stateStore: memorySyncState });
+    await server.api("LAPTOP").push([
+      {
+        kind: "session",
+        key: "2",
+        content: session(2, 2),
+        baseVersion: 0,
+      },
+    ]);
+    thisPc(DESKTOP, [session(1, 1)]);
+    const real = localStorage;
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => real.getItem(key),
+      removeItem: (key: string) => real.removeItem(key),
+      setItem(key: string, value: string) {
+        if (key === STORAGE_KEY)
+          throw new DOMException("full", "QuotaExceededError");
+        real.setItem(key, value);
+      },
+    });
+    const outcome = await signInWithCode(
+      "phil@example.com",
+      "481526",
+      async () => "replace",
+    );
+    expect(outcome.kind).toBe("failed");
+    expect(reload).not.toHaveBeenCalled();
+    expect(useAccount.getState().session).toBeNull();
+    expect(invoked("account_token_clear")).toHaveLength(1);
+    expect(readPersistedRecord().sessions).toEqual([session(1, 1)]);
+  });
+
+  it.each(["replace", "add", "new"] as const)(
+    "keeps the previous account's usage out of the next one (%s)",
+    async (choice) => {
+      const server = fakeAccountServer();
+      const known = memorySyncState();
+      const { signedIn } = accountServerFor(server, "DESKTOP");
+      configureAccountRuntime({ server: signedIn, stateStore: () => known });
+      thisPc(DESKTOP, [session(1, 1)]);
+      setAccountSession({
+        accountId: "previous",
+        email: "other@example.com",
+        displayName: null,
+        since: "2026-11-22T10:00:00.000Z",
+        deviceId: "old",
+        deviceName: "DESKTOP",
+      });
+      const previous = { "old.exe": { days: { "2026-11-22": 600 } } };
+      useToolUsage.setState({ toolUsage: previous });
+      persistAppState(persistableState());
+      await signOutOfAccount();
+      expect(useToolUsage.getState().toolUsage).toEqual(previous);
+      if (choice !== "new") {
+        await server.api("DESKTOP").push([
+          {
+            kind: "tool-time",
+            key: `${DESKTOP}:2026-11:mine.exe`,
+            content: { days: { "2026-11-21": 123 } },
+            baseVersion: 0,
+          },
+        ]);
+      }
+      const outcome = await signInWithCode(
+        "phil@example.com",
+        "481526",
+        async () =>
+          choice === "new"
+            ? { holds: { notes: true, softwareTime: true } }
+            : choice === "replace"
+              ? "replace"
+              : true,
+      );
+      expect(outcome.kind).toBe("reloading");
+      expect(invoked("backup_local_data")).toHaveLength(1);
+      expect(readPersistedRecord().toolUsage).toEqual(
+        choice === "new"
+          ? {}
+          : {
+              "mine.exe": { days: { "2026-11-21": 123 } },
+            },
+      );
+      invokeMock.mockResolvedValue("token-of-DESKTOP");
+      useAppStore.setState(useAppStore.getInitialState(), true);
+      hydrate();
+      await startAccount();
+      await syncNow();
+      expect(pushed(server).some((key) => key.endsWith(":old.exe"))).toBe(
+        false,
+      );
+    },
+  );
+});
+
 describe("the numbers of the player's card", () => {
+  it("keeps the last good card when a PC starts with a partial library", async () => {
+    const server = fakeAccountServer();
+    const known = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => known,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await known.save(
+      new Map(
+        Array.from({ length: 341 }, (_, i) => [
+          `import steam:${i}`,
+          { version: i + 1, hash: "prior", here: true },
+        ]),
+      ),
+      341,
+    );
+    server.card = { games: 354, sessions: 336, playtimeSeconds: 36_489_035 };
+    setAccountSession({
+      accountId: "account-1",
+      email: "phil@example.com",
+      displayName: null,
+      since: "2026-11-22T10:00:00.000Z",
+      deviceId: "device-DESKTOP",
+      deviceName: "DESKTOP",
+    });
+    invokeMock.mockResolvedValue("token-of-DESKTOP");
+    const partial = { ...buildPlayerCard([], () => ({})), games: 13 };
+    usePlayerCard.setState({ card: partial });
+    await startAccount();
+    expect(useAccount.getState().status).toMatchObject({
+      state: "stopped",
+      reason: "data-missing",
+    });
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(server.card.games).toBe(354);
+    usePlayerCard.setState({ card: { ...partial, games: 14 } });
+    await refreshAccount();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(server.card.games).toBe(354);
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("rechecks a queued card when sync fails and retries after recovery", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    usePlayerCard.setState({ card: library });
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.failing = "offline";
+    server.failAfter = 0;
+    await syncNow();
+    expect(useAccount.getState().status?.state).toBe("offline");
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(server.card).toBeNull();
+    server.failing = null;
+    server.failAfter = Infinity;
+    await syncNow();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(server.card?.games).toBe(library.games);
+  });
+
+  it("waits for the latest save even if the previous card timer fires first", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    usePlayerCard.setState({ card: library });
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await vi.advanceTimersByTimeAsync(4_000);
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persistAppState(persistableState());
+    usePlayerCard.setState({ card: { ...library, games: 252 } });
+    // The card is due at 5s, the new save syncs at 6s.
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(server.card).toBeNull();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(server.card).toMatchObject({ games: 252, sessions: 2 });
+  });
+
   // As My Games shows them: 251 games and 1,284 hours, most of them from
   // launcher imports, with only 2 sessions tracked here.
   const library = {

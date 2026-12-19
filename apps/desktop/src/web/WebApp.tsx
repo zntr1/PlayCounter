@@ -11,6 +11,7 @@ import i18next from "i18next";
 import { useEffect, useReducer } from "react";
 import { usePlayerCard } from "../account/playerCardStore";
 import { useAccount } from "../account/session";
+import { requestCovers, useCurrentCovers } from "../currentCovers";
 import { getT } from "../i18n";
 import { cn } from "../ui/cn";
 import { ContextMenu, ContextMenuItem, useAnchoredMenu } from "../ui/ContextMenu";
@@ -32,7 +33,7 @@ import {
   useTyping,
   type Tab,
 } from "./state";
-import { webToken } from "./webAccount";
+import { apiEndpoint, webToken } from "./webAccount";
 
 const t = getT("web");
 const myGames = getT("myGames");
@@ -60,6 +61,32 @@ export function WebApp() {
 }
 
 function Library() {
+  const loaded = useWebLibrary((state) => state.loaded);
+  const { pictureGame } = usePlayerProfileArt();
+  const coverId =
+    loaded && pictureGame?.source !== "custom"
+      ? pictureGame?.igdbId
+      : undefined;
+  useEffect(() => {
+    // Keep only this picture in memory. Signing out of the web library
+    // must not leave the player's game IDs in the desktop's disk cache.
+    if (!coverId) return;
+    const request = new AbortController();
+    void requestCovers([coverId], apiEndpoint(), request.signal)
+      .then((covers) => {
+        const cover = covers.find((entry) => entry.igdbId === coverId);
+        if (cover?.coverUrl && !request.signal.aborted) {
+          useCurrentCovers.setState({
+            byIgdbId: new Map([[coverId, cover.coverUrl]]),
+          });
+        }
+      })
+      .catch(() => {}); // The saved cover still works offline.
+    return () => {
+      request.abort();
+      useCurrentCovers.setState({ byIgdbId: new Map() });
+    };
+  }, [coverId]);
   const [tab, setTab] = useTab();
   const open = useOpenGame((state) => state.key);
   // The search field is out of sight: the header offers it.

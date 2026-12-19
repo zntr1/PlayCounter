@@ -9,6 +9,7 @@ import {
   hideGames,
   load,
   merge,
+  profilePicture,
   removeGame,
   setPlaytime,
   shelves,
@@ -68,6 +69,51 @@ const all = () => JSON.parse(games(NOW)) as IphoneGame[];
 const game = (key: string) => all().find((it) => it.key === key);
 const list = () => JSON.parse(shelves()) as IphoneShelf[];
 const add = () => apply(addGame(JSON.stringify(PICK), NOW));
+
+describe("profile picture", () => {
+  it("uses the most played game and clears the previous library on a new load", () => {
+    open(fixture());
+    expect(JSON.parse(profilePicture(NOW))).toMatchObject({
+      igdbId: 113112,
+      x: 50,
+      y: 22,
+      zoom: 1,
+    });
+    open([]);
+    expect(JSON.parse(profilePicture(NOW))).toBeNull();
+    add();
+    expect(JSON.parse(profilePicture(NOW))).toBeNull();
+  });
+
+  it("prefers the selected game's cover and crop and falls back if removed", () => {
+    open(fixture());
+    add();
+    const selected = {
+      kind: "value",
+      key: "profile",
+      content: { picture: { game: PICK, x: 20, y: 90, zoom: 2 } },
+    };
+    open([
+      ...records,
+      selected,
+      { kind: "cover", key: PORTAL, content: "https://example.org/pick.jpg" },
+    ]);
+    expect(JSON.parse(profilePicture(NOW))).toEqual({
+      igdbId: 72,
+      coverUrl: PICK.coverUrl,
+      pickedCoverUrl: "https://example.org/pick.jpg",
+      x: 20,
+      y: 90,
+      zoom: 2,
+    });
+    expect(game(PORTAL)?.coverUrl).toBe(PICK.coverUrl);
+    open([...fixture(), selected]);
+    expect(JSON.parse(profilePicture(NOW))).toMatchObject({
+      igdbId: 113112,
+      zoom: 1,
+    });
+  });
+});
 
 describe("adding a game", () => {
   it("puts it into the library, once, and takes it out again", () => {

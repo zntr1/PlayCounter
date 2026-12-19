@@ -67,6 +67,17 @@ const library = [
 ];
 
 describe("the player's card", () => {
+  it("counts the games visible in All without removing hidden games or their hours", () => {
+    const card = build([
+      game("Visible", 0, 1),
+      game("On a hidden shelf", 4, 2, { facts: { hidden: true, tier: "S" } }),
+    ]);
+    expect(card.games).toBe(1);
+    expect(card.library).toHaveLength(2);
+    expect(card.rated).toBe(1);
+    expect(card.playtimeSeconds).toBe(4 * HOUR);
+  });
+
   it("adds up the hours of every game and counts every game, played or not", () => {
     expect(build(library).playtimeSeconds).toBe(
       (97 + 212 + 186 + 141 + 88 + 12 + 3) * HOUR,
