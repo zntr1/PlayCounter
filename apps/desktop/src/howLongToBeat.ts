@@ -5,6 +5,7 @@ import type {
   Session,
 } from "@playcounter/shared";
 import {
+  defaultPlaythroughCompletion,
   isFinishedGameStatus,
   playthroughSeconds,
   type GameJournal,
@@ -163,8 +164,7 @@ export type HltbRun = {
   name: string | null;
   seconds: number;
   finished: boolean;
-  /** True when the default run has status "100% completed", so HLTB compares
-   *  against IGDB's Completionist (100%) marker. */
+  /** Compare this run against IGDB's Completionist (100%) marker. */
   completed?: boolean;
   /** Explicit finish date, falling back to the last session for a game status. */
   finishedAt?: string;
@@ -200,6 +200,9 @@ export function hltbRuns({
         archivedPlaythroughSeconds,
       ),
       finished: Boolean(playthrough.completedAt),
+      ...(playthrough.completedAt && playthrough.completion === "completed"
+        ? { completed: true }
+        : {}),
       finishedAt: playthrough.completedAt ?? undefined,
       active: journal.activePlaythroughId === playthrough.id,
       sessions: runSessions(gameSessions, playthrough.id),
@@ -222,7 +225,8 @@ export function hltbRuns({
     seconds > 0 &&
     !named.some((run) => run.finished);
   const finished = !!date || inferred;
-  const completed = finished && journal.status === "completed";
+  const completed =
+    finished && defaultPlaythroughCompletion(journal) === "completed";
   const defaultRun: HltbRun = {
     id: null,
     name: journal.defaultPlaythrough?.name ?? null,

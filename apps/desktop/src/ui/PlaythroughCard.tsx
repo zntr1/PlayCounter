@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { gameStatusLabel } from "@playcounter/core/personalLibrary";
 import {
   ArrowRight,
   Ellipsis,
@@ -6,6 +7,7 @@ import {
   Pencil,
   RotateCcw,
   Trash2,
+  Trophy,
 } from "lucide-react";
 import { formatNumericDate, getT } from "../i18n";
 import { ArtImage } from "./ArtImage";
@@ -96,8 +98,9 @@ export function PlaythroughTabs({
     >
       {runs.map((run) => {
         const selected = run.id === viewed;
+        const FinishIcon = run.completion === "completed" ? Trophy : Flag;
         const status = run.completedAt
-          ? t("Finished")
+          ? gameStatusLabel(run.completion)
           : run.id === active
             ? t("For new sessions")
             : undefined;
@@ -116,7 +119,7 @@ export function PlaythroughTabs({
             className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg px-3.5 py-3 text-sm font-semibold text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/70"
           >
             {run.completedAt ? (
-              <Flag size={14} aria-hidden="true" className="shrink-0" />
+              <FinishIcon size={14} aria-hidden="true" className="shrink-0" />
             ) : run.id === active ? (
               <span
                 className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
@@ -151,11 +154,13 @@ export function PlaythroughCard({
   const practice = useLibraryPractice();
   const menu = useAnchoredMenu();
   const finished = run.completedAt;
+  const FinishIcon = run.completion === "completed" ? Trophy : Flag;
   const canFinish =
     !finished &&
     (run.id !== null || run.sessions.length > 0 || run.archived > 0) &&
     !run.sessions.some((s) => "checkpointedAt" in s);
   const canEdit =
+    !!finished ||
     run.id !== null ||
     run.sessions.length > 0 ||
     run.archived > 0 ||
@@ -222,10 +227,17 @@ export function PlaythroughCard({
         {(finished || active) && (
           <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.12em] text-accent-ink">
             {finished ? (
-              <>
-                <Flag size={14} aria-hidden="true" />
-                {t("Finished")} · {formatNumericDate(finished)}
-              </>
+              <button
+                type="button"
+                title={t("Edit playthrough")}
+                onClick={() => onAction("rename")}
+                className="inline-flex items-center gap-2 rounded-sm uppercase tracking-[.12em] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <FinishIcon size={14} aria-hidden="true" />
+                {gameStatusLabel(run.completion)} ·{" "}
+                {formatNumericDate(finished)}
+                <Pencil size={12} aria-hidden="true" />
+              </button>
             ) : (
               <>
                 <span

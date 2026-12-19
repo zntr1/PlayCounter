@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { ArrowRight, Plus } from "lucide-react";
-import { NAME_LIMIT } from "@playcounter/core/personalLibrary";
+import { ArrowRight, Flag, Plus, Trophy } from "lucide-react";
+import {
+  gameStatusLabel,
+  NAME_LIMIT,
+  type PlaythroughCompletion,
+} from "@playcounter/core/personalLibrary";
 import { formatNumericDate, formatNumericDateTime, getT } from "../i18n";
 import type { PlaythroughChange } from "../playthroughChanges";
 import { Button, Input, Modal } from "./primitives";
@@ -13,6 +17,41 @@ import {
 import { useLibraryPractice } from "./PersonalLibraryContext";
 
 const t = getT("dialogs");
+
+export function CompletionPicker({
+  value,
+  onChange,
+}: {
+  value: PlaythroughCompletion;
+  onChange: (value: PlaythroughCompletion) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5">{t("Status")}</legend>
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-bg p-1">
+        {(["finished", "completed"] as const).map((option) => {
+          const Icon = option === "completed" ? Trophy : Flag;
+          return (
+            <label key={option} className="flex cursor-pointer">
+              <input
+                type="radio"
+                name="completion"
+                value={option}
+                checked={value === option}
+                onChange={() => onChange(option)}
+                className="peer sr-only"
+              />
+              <span className="flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-1 text-center text-[13px] font-medium text-text-muted transition hover:bg-surface-hover hover:text-text peer-checked:border-accent/40 peer-checked:bg-accent-tint peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                <Icon size={15} className="shrink-0" aria-hidden="true" />
+                {gameStatusLabel(option)}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 export function PlaythroughForm({
   run,
@@ -36,6 +75,7 @@ export function PlaythroughForm({
   const practice = useLibraryPractice();
   const [name, setName] = useState("");
   const [finish, setFinish] = useState(false);
+  const [completion, setCompletion] = useState(run.completion);
   const { sessions } = run;
   const range = (id?: number) =>
     new Set(
@@ -96,6 +136,7 @@ export function PlaythroughForm({
             source: run.id,
             name: title,
             sessions: [...selected],
+            completion: finish && canFinish ? completion : undefined,
             finishPrevious:
               finish && canFinish
                 ? completionDate(last) + "T12:00:00.000Z"
@@ -218,6 +259,9 @@ export function PlaythroughForm({
               date: formatNumericDate(completionDate(last) + "T12:00:00"),
             })}
           </label>
+        )}
+        {canFinish && finish && (
+          <CompletionPicker value={completion} onChange={setCompletion} />
         )}
         <p className="text-[13px] leading-relaxed text-text-muted">
           {t("New sessions go here. Total playtime stays the same.")}

@@ -108,6 +108,7 @@ it("preserves a completed default with only archived time when another playthrou
   expect(journal().defaultPlaythrough).toEqual({
     name: "First",
     completedAt: date,
+    completion: "finished",
   });
 });
 
@@ -167,14 +168,25 @@ it("preserves both halves of a split in backups and account records", () => {
     sessions: [3],
     name: "Second",
     finishPrevious: date,
+    completion: "completed",
   })!;
+  state().changePlaythrough(game, {
+    kind: "finish",
+    source: result.id,
+    date,
+    completion: "completed",
+  });
   const saved = {
     ...createPersistedPayload(state()),
     installUuid: "11111111-1111-4111-8111-111111111111",
   };
   validateBackupData(saved, "data");
   const restored = savedFromRecords(recordsFromSaved(saved).values(), {});
-  expect(journal().defaultPlaythrough?.completedAt).toBe(date);
+  expect(journal().defaultPlaythrough).toEqual({
+    completedAt: date,
+    completion: "completed",
+  });
+  expect(journal().playthroughs[0].completion).toBe("completed");
   expect(restored.gameJournals).toEqual(saved.gameJournals);
   expect(restored.sessions).toEqual(
     expect.arrayContaining([
@@ -285,6 +297,34 @@ it("rejects cross-game, stale and conflicting moves without partially applying t
     }),
   ).not.toBeNull();
   expect(journal().activePlaythroughId).toBe(id);
+});
+
+it("keeps a default completion with its own date across merges, reopening and undo", () => {
+  state().changePlaythrough(game, {
+    kind: "finish",
+    source: null,
+    date,
+    completion: "completed",
+  });
+  const completed = journal();
+  const resumed = state().changePlaythrough(game, {
+    kind: "resume",
+    source: null,
+  })!;
+  expect(journal().defaultPlaythrough).toEqual({ completedAt: null });
+  expect(mergeJournals(journal(), completed).defaultPlaythrough).toEqual({
+    completedAt: null,
+  });
+  expect(resumed.undo()).toBe(true);
+  expect(journal().defaultPlaythrough).toEqual({
+    completedAt: date,
+    completion: "completed",
+  });
+  state().updatePlaythrough(game, null, { completion: "finished" });
+  expect(journal().defaultPlaythrough).toEqual({
+    completedAt: date,
+    completion: "finished",
+  });
 });
 
 it("does not turn a later session into a second completion when the game was marked finished", () => {

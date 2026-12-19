@@ -35,7 +35,9 @@ import { appLocale, formatNumericDate, getT } from "../../../i18n";
 import { journalHistory } from "../../../playthroughChanges";
 import {
   defaultPlaythroughName,
+  gameStatusLabel,
   type GameStatus,
+  type PlaythroughCompletion,
 } from "@playcounter/core/personalLibrary";
 import { personalGameIdentity, useAppStore } from "../../../store";
 import { formatAnyDuration, formatDuration } from "../../components";
@@ -161,32 +163,32 @@ export function HowLongToBeatTab({
     ? timeToBeatProgress(time, run.seconds, run.finished, run.completed)
     : null;
 
-  // The status before "Mark finished" on the default playthrough, which its
-  // second click puts back. Undefined: not finished here since the tab opened.
+  // Only an imported total with no tracked playthrough uses the library status.
   const [statusBefore, setStatusBefore] = useState<GameStatus | null>();
+  const live = usePersonalLibraryState((state) =>
+    state.activeSessions.some(
+      (s) => (s.playthroughId ?? null) === run?.id && identity(s) === gameKey,
+    ),
+  );
+  const hasTrackedRun = usePersonalLibraryState(
+    (state) =>
+      !!run?.id ||
+      !!run?.sessions.length ||
+      journalHistory(state, gameRef).unassigned.archivedSeconds > 0,
+  );
+  const libraryOnly =
+    !hasTrackedRun &&
+    !journal.playthroughs.length &&
+    journal.defaultPlaythrough?.completedAt === undefined &&
+    !!run?.seconds;
+  const canToggle =
+    demo ||
+    (!live &&
+      (hasTrackedRun ||
+        libraryOnly ||
+        !!journal.defaultPlaythrough?.completedAt));
 
-  // Keep an explicit journal date separate from the game's library status.
-  // A leftover launcher total alone cannot be saved as a playthrough.
-  const separateFinish =
-    run?.id === null &&
-    (journal.defaultPlaythrough?.completedAt !== undefined ||
-      journal.playthroughs.some((p) => p.completedAt));
-  const canToggle = usePersonalLibraryState((state) => {
-    if (demo || !run || run.finished) return true;
-    if (
-      state.activeSessions.some(
-        (s) => (s.playthroughId ?? null) === run.id && identity(s) === gameKey,
-      )
-    )
-      return false;
-    return (
-      !separateFinish ||
-      !!run.sessions.length ||
-      journalHistory(state, gameRef).unassigned.archivedSeconds > 0
-    );
-  });
-
-  function toggleFinished(entry: HltbRun) {
+  function toggleCompletion(entry: HltbRun, choice: PlaythroughCompletion) {
     if (demo) {
       emitTourEvent(
         "demo.action-completed",
@@ -197,24 +199,32 @@ export function HowLongToBeatTab({
       return;
     }
     const api = libraryApi.getState();
-    if (entry.id || (separateFinish && entry.finished)) {
-      api.updatePlaythrough(gameRef, entry.id, {
-        completedAt: entry.finished ? null : new Date().toISOString(),
+    const reopen =
+      entry.finished && choice === (entry.completed ? "completed" : "finished");
+    setPickedId(entry.id);
+    if (libraryOnly) {
+      if (!entry.finished) setStatusBefore(journal.status);
+      api.updateGameJournal(gameRef, {
+        status: reopen
+          ? statusBefore === undefined
+            ? "playing"
+            : statusBefore
+          : choice,
       });
-    } else if (separateFinish) {
+      if (reopen) setStatusBefore(undefined);
+    } else if (reopen) {
+      api.updatePlaythrough(gameRef, entry.id, { completedAt: null });
+    } else if (entry.finished && !entry.inferredFinishDate) {
+      api.updatePlaythrough(gameRef, entry.id, { completion: choice });
+    } else {
       changeRun(api, gameRef, {
         kind: "finish",
-        source: null,
-        date: new Date().toISOString(),
+        source: entry.id,
+        completion: choice,
+        date:
+          (entry.id === null && runDates(entry.sessions).lastPlayedAt) ||
+          new Date().toISOString(),
       });
-    } else if (entry.finished) {
-      api.updateGameJournal(gameRef, {
-        status: statusBefore === undefined ? "playing" : statusBefore,
-      });
-      setStatusBefore(undefined);
-    } else {
-      setStatusBefore(journal.status);
-      api.updateGameJournal(gameRef, { status: "finished" });
     }
   }
 
@@ -311,6 +321,7 @@ export function HowLongToBeatTab({
               marks={marks}
               playedSeconds={run.seconds}
               finished={run.finished}
+              completed={run.completed}
               showDays={showDays}
             />
           ) : null}
@@ -349,7 +360,9 @@ export function HowLongToBeatTab({
             providers={game.libraryImports.map(({ provider }) => provider)}
             copied={copied}
             onCopy={(name, text) => void copy(name, text)}
-            onToggleFinished={canToggle ? () => toggleFinished(run) : undefined}
+            onToggleCompletion={
+              canToggle ? (choice) => toggleCompletion(run, choice) : undefined
+            }
           />
           <p className="mt-3 text-xs leading-5 text-text-muted">
             {run.finished
@@ -486,7 +499,13 @@ function RunPicker({
                   {t("Active")}
                 </span>
               ) : null}
-              {run.finished ? (
+              {run.completed ? (
+                <Trophy
+                  size={13}
+                  className="shrink-0 text-status-completed"
+                  aria-label={t("100% completed")}
+                />
+              ) : run.finished ? (
                 <Flag
                   size={12}
                   className="shrink-0 text-success"
@@ -508,13 +527,20 @@ function MarksBar({
   marks,
   playedSeconds,
   finished,
+  completed,
   showDays,
 }: {
   marks: ReadonlyArray<{ pace: Pace; seconds: number }>;
   playedSeconds: number;
   finished: boolean;
+  completed?: boolean;
   showDays: boolean;
 }) {
+  const comparison = finished
+    ? completed
+      ? "completely"
+      : "normally"
+    : undefined;
   const scale =
     Math.max(marks[marks.length - 1]?.seconds ?? 0, playedSeconds, 1) * 1.04;
   const percent = (seconds: number) => Math.min(100, (seconds / scale) * 100);
@@ -552,9 +578,11 @@ function MarksBar({
             data-hltb-mark={mark.pace}
             className={clsx(
               "absolute -bottom-1 -top-1 w-0.5 -translate-x-1/2 rounded-full",
-              playedSeconds >= mark.seconds
-                ? "bg-accent-fg ring-2 ring-accent/60"
-                : "bg-text ring-2 ring-bg",
+              mark.pace === comparison
+                ? "bg-success ring-2 ring-success/40"
+                : playedSeconds >= mark.seconds
+                  ? "bg-accent-fg ring-2 ring-accent/60"
+                  : "bg-text ring-2 ring-bg",
             )}
             style={{ left: `${percent(mark.seconds)}%` }}
           />
@@ -600,6 +628,7 @@ function MarksBar({
               key={mark.pace}
               className={clsx(
                 "absolute whitespace-nowrap",
+                mark.pace === comparison && "font-semibold text-success",
                 rows[index] ? "top-4" : "top-0",
                 left > 88 ? "-translate-x-full" : "-translate-x-1/2",
               )}
@@ -614,20 +643,19 @@ function MarksBar({
   );
 }
 
-/** What HowLongToBeat's form asks for, about the picked playthrough, with
- *  the "Mark finished" toggle in the "Finished on" row. */
+/** What HowLongToBeat's form asks for about the picked playthrough. */
 function RunValues({
   run,
   providers,
   copied,
   onCopy,
-  onToggleFinished,
+  onToggleCompletion,
 }: {
   run: HltbRun;
   providers: Parameters<typeof hltbStorefront>[0];
   copied: string | null;
   onCopy: (name: string, text: string) => void;
-  onToggleFinished?: () => void;
+  onToggleCompletion?: (choice: PlaythroughCompletion) => void;
 }) {
   const platform = hltbPlatform(run.sessions);
   const store = hltbStorefront(providers);
@@ -701,14 +729,27 @@ function RunValues({
             ) : null}
           </span>
           <span className="flex items-center gap-2">
-            {row.name === "finished" && onToggleFinished ? (
-              <Pill
-                icon={Flag}
-                selected={run.finished}
-                onClick={onToggleFinished}
-              >
-                {run.finished ? t("Finished") : t("Mark finished")}
-              </Pill>
+            {row.name === "finished" && onToggleCompletion ? (
+              <>
+                <Pill
+                  icon={Flag}
+                  selected={run.finished && !run.completed}
+                  onClick={() => onToggleCompletion("finished")}
+                >
+                  {run.finished
+                    ? gameStatusLabel("finished")
+                    : t("Mark finished")}
+                </Pill>
+                <Pill
+                  icon={Trophy}
+                  selected={!!run.completed}
+                  aria-label={t("100% completed")}
+                  title={t("100% completed")}
+                  onClick={() => onToggleCompletion("completed")}
+                >
+                  100%
+                </Pill>
+              </>
             ) : null}
             {row.copy ? (
               <button

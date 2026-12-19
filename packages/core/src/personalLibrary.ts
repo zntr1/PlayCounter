@@ -53,13 +53,19 @@ export type GameTier = (typeof GAME_TIERS)[number];
 export function tierRank(tier: GameTier | undefined) {
   return tier ? GAME_TIERS.length - GAME_TIERS.indexOf(tier) : 0;
 }
+export type PlaythroughCompletion = "finished" | "completed";
 export type Playthrough = {
   id: string;
   name: string;
   note: string;
   createdAt: string;
   completedAt: string | null;
+  /** Present on newly finished runs. Older journals only saved the date. */
+  completion?: PlaythroughCompletion;
 };
+type DefaultPlaythrough = Partial<
+  Pick<Playthrough, "name" | "completedAt" | "completion">
+>;
 export type GameJournal = {
   game: GameIdentityRef;
   note: string;
@@ -80,13 +86,28 @@ export type GameJournal = {
   activePlaythroughId: string | null;
   /** The built-in run keeps its null id, game note and unassigned time.
    *  An explicit null date means reopened, even on a finished game. */
-  defaultPlaythrough?: { name?: string; completedAt?: string | null };
+  defaultPlaythrough?: DefaultPlaythrough;
   playthroughs: Playthrough[];
   /** Absent until the player changes them: Deaths, shown (counters.ts). */
   counters?: GameCounter[];
   /** The counter View + D-pad up counts. Absent = Deaths, null = none. */
   controllerCounterId?: string | null;
 };
+
+/** Before runs had individual results, only the default run could inherit
+ *  a 100% finish from the library. An explicit choice always wins. */
+export function defaultPlaythroughCompletion(
+  journal: GameJournal,
+): PlaythroughCompletion {
+  const run = journal.defaultPlaythrough;
+  if (run?.completion) return run.completion;
+  if (journal.status !== "completed" || run?.completedAt === null)
+    return "finished";
+  return run?.completedAt || !journal.playthroughs.some((p) => p.completedAt)
+    ? "completed"
+    : "finished";
+}
+
 export type LibraryFilters = {
   search?: string;
   source?:
@@ -244,6 +265,13 @@ export function mergeJournals(
   // date and its place.
   const status = target.status === null ? incoming : target;
   const rated = target.tier ? target : incoming.tier ? incoming : undefined;
+  // Keep the result with its date, including an explicit reopening.
+  const first =
+    target.defaultPlaythrough?.completedAt !== undefined
+      ? target.defaultPlaythrough
+      : incoming.defaultPlaythrough;
+  const firstName =
+    target.defaultPlaythrough?.name ?? incoming.defaultPlaythrough?.name;
   return {
     ...rest,
     // Preserve both notes when separately organized identities are unified.
@@ -259,8 +287,8 @@ export function mergeJournals(
     ...(target.defaultPlaythrough || incoming.defaultPlaythrough
       ? {
           defaultPlaythrough: {
-            ...incoming.defaultPlaythrough,
-            ...target.defaultPlaythrough,
+            ...first,
+            ...(firstName ? { name: firstName } : {}),
           },
         }
       : {}),

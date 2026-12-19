@@ -22,7 +22,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Trans } from "react-i18next";
 import {
+  defaultPlaythroughCompletion,
   defaultPlaythroughName,
+  gameStatusLabel,
   NAME_LIMIT,
   NOTE_LIMIT,
   playthroughName,
@@ -74,7 +76,7 @@ import {
   type Entry,
   type RunId,
 } from "./journalTimeline";
-import { PlaythroughForm } from "./PlaythroughForm";
+import { CompletionPicker, PlaythroughForm } from "./PlaythroughForm";
 import type { PlaythroughChange } from "../playthroughChanges";
 import { useShallow } from "zustand/react/shallow";
 
@@ -208,6 +210,9 @@ export function SessionPlaythroughPicker({
               onClick={() => assign(null)}
             >
               {defaultPlaythroughName(journal)}
+              {journal.defaultPlaythrough?.completedAt
+                ? ` · ${gameStatusLabel(defaultPlaythroughCompletion(journal))}`
+                : ""}
             </ContextMenuItem>
             {journal.playthroughs.map((p) => (
               <ContextMenuItem
@@ -221,7 +226,9 @@ export function SessionPlaythroughPicker({
                 onClick={() => assign(p.id)}
               >
                 {p.name}
-                {p.completedAt ? ` · ${t("Finished")}` : ""}
+                {p.completedAt
+                  ? ` · ${gameStatusLabel(p.completion ?? "finished")}`
+                  : ""}
               </ContextMenuItem>
             ))}
             <ContextMenuSeparator />
@@ -729,6 +736,7 @@ function RunDialog({
   const api = usePersonalLibraryApi();
   const practice = useLibraryPractice();
   const [name, setName] = useState(run.name);
+  const [completion, setCompletion] = useState(run.completion);
   const [date, setDate] = useState(
     run.completedAt?.slice(0, 10) ?? completionDate(run.sessions[0]),
   );
@@ -761,6 +769,7 @@ function RunDialog({
               kind: "finish",
               source: run.id,
               date: completedAt,
+              completion,
             });
           else if (action === "resume")
             onCommit({ kind: "resume", source: run.id, includeLive });
@@ -770,6 +779,7 @@ function RunDialog({
             else if (action === "rename")
               api.getState().updatePlaythrough(target.game, run.id, {
                 ...(name.trim() !== run.name ? { name } : {}),
+                ...(showDate ? { completion } : {}),
                 ...(showDate && date !== run.completedAt?.slice(0, 10)
                   ? { completedAt }
                   : {}),
@@ -813,6 +823,12 @@ function RunDialog({
                       onChange={(e) => setName(e.target.value)}
                     />
                   </label>
+                )}
+                {showDate && (
+                  <CompletionPicker
+                    value={completion}
+                    onChange={setCompletion}
+                  />
                 )}
                 {showDate && (
                   <label className="grid gap-1">

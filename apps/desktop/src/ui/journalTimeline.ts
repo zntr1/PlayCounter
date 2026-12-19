@@ -1,7 +1,12 @@
 import type { Session } from "@playcounter/shared";
 import type { ActiveSession, GameIdentityRef } from "../store";
 import { playedSeconds } from "@playcounter/core/sessionTime";
-import { defaultPlaythroughName } from "@playcounter/core/personalLibrary";
+import {
+  defaultPlaythroughCompletion,
+  defaultPlaythroughName,
+  gameStatusLabel,
+  type PlaythroughCompletion,
+} from "@playcounter/core/personalLibrary";
 import { appLocale, getT } from "../i18n";
 import { formatClock, playtimeHidden } from "../playtimeVisibility";
 import type { PersonalLibraryState } from "../personalLibraryStore";
@@ -54,6 +59,7 @@ export type TimelineRun = {
   id: RunId;
   name: string;
   completedAt: string | null;
+  completion: PlaythroughCompletion;
   note: string;
   archived: number;
   sessions: Entry[];
@@ -93,12 +99,14 @@ export function timeline(
     note: string,
     completedAt: string | null,
     archived: number,
+    completion: PlaythroughCompletion = "finished",
   ) => {
     runs.set(id, {
       id,
       name,
       note,
       completedAt,
+      completion,
       archived,
       seconds: archived,
       sessions: [],
@@ -110,6 +118,7 @@ export function timeline(
     journal.note,
     journal.defaultPlaythrough?.completedAt ?? null,
     unassigned.archivedSeconds,
+    defaultPlaythroughCompletion(journal),
   );
   for (const p of journal.playthroughs)
     add(
@@ -118,6 +127,7 @@ export function timeline(
       p.note,
       p.completedAt,
       state.archivedPlaythroughSeconds[p.id] ?? 0,
+      p.completion,
     );
   for (const s of [...live, ...recent]) {
     const run = runs.get(s.playthroughId ?? null);
@@ -170,7 +180,9 @@ export function changeRun(
     tone: "success",
     title:
       change.kind === "finish"
-        ? t("Finished")
+        ? change.completion === "completed"
+          ? gameStatusLabel("completed")
+          : t("Finished")
         : change.kind === "start"
           ? change.name
           : t("Saved"),
@@ -229,6 +241,7 @@ export function suggestRecap(
           kind: "finish",
           source: null,
           date: completionDate(last) + "T12:00:00.000Z",
+          completion: journal.status === "completed" ? "completed" : "finished",
         });
         if (result)
           current.openGameJournal({

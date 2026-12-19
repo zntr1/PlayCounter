@@ -518,7 +518,9 @@ export type AppState = {
   updatePlaythrough: (
     game: GameIdentityRef,
     id: string | null,
-    patch: Partial<Pick<Playthrough, "name" | "note" | "completedAt">>,
+    patch: Partial<
+      Pick<Playthrough, "name" | "note" | "completedAt" | "completion">
+    >,
   ) => void;
   setActivePlaythrough: (game: GameIdentityRef, id: string | null) => void;
   deletePlaythrough: (game: GameIdentityRef, id: string) => void;

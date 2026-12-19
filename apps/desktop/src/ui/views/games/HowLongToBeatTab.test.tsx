@@ -344,7 +344,7 @@ describe("adding your time", () => {
 describe("marking it finished", () => {
   const journal = () => getGameJournal(useAppStore.getState(), GAME);
 
-  it("finishes the default playthrough by setting the game's status, dated by its last session", async () => {
+  it("finishes the tracked default playthrough on its last session independently of the library", async () => {
     importFromSteam();
     details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
     const last = played("2026-10-30T18:00:00.000Z", 2 * H);
@@ -356,13 +356,17 @@ describe("marking it finished", () => {
 
     await act(() => button("Mark finished")!.click());
 
-    expect(journal().status).toBe("finished");
+    expect(journal().status).toBeNull();
+    expect(journal().defaultPlaythrough).toEqual({
+      completedAt: last.endedAt,
+      completion: "finished",
+    });
     expect(value("finished")).toContain(day(last.endedAt!));
     expect(panelText()).toContain("Finished · average 85h");
     expect(button("Finished")?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("a second click puts back the status the game had before", async () => {
+  it("a second click reopens just the run and preserves the game's status", async () => {
     importFromSteam();
     details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
     useAppStore.setState({
@@ -378,7 +382,7 @@ describe("marking it finished", () => {
     expect(value("finished")).toContain("Not finished yet");
   });
 
-  it("undoing a finish from before the tab opened sets In progress", async () => {
+  it("reopens a run inferred from a legacy status without clearing that status", async () => {
     importFromSteam();
     details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
     useAppStore.setState({
@@ -389,7 +393,63 @@ describe("marking it finished", () => {
 
     await act(() => button("Finished")!.click());
 
-    expect(journal().status).toBe("playing");
+    expect(journal().status).toBe("finished");
+    expect(journal().defaultPlaythrough).toEqual({ completedAt: null });
+    expect(value("finished")).toContain("Not finished yet");
+  });
+
+  it("compares each run to its own target and can change it without changing dates or sessions", async () => {
+    importFromSteam();
+    details({ timeToBeat: TIME_TO_BEAT });
+    const api = useAppStore.getState();
+    const replay = api.createPlaythrough(GAME, "Replay")!;
+    const first = played("2026-09-10T18:00:00.000Z", 50 * H);
+    const second = played("2026-11-02T18:00:00.000Z", 120 * H, replay);
+    const recentSessions = [second, first];
+    useAppStore.setState({ recentSessions });
+    api.updateGameJournal(GAME, { status: "completed" });
+    api.changePlaythrough(GAME, {
+      kind: "finish",
+      source: null,
+      date: first.endedAt!,
+      completion: "finished",
+    });
+    api.changePlaythrough(GAME, {
+      kind: "finish",
+      source: replay,
+      date: second.endedAt!,
+      completion: "completed",
+    });
+    await openTab();
+    expect(panelText()).toContain("100% completed · average 133h");
+    expect(button("100%")?.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      panel()
+        .querySelector('[data-hltb-mark="completely"]')
+        ?.classList.contains("bg-success"),
+    ).toBe(true);
+    await act(() => runButton("Default playthrough")!.click());
+    expect(panelText()).toContain("Finished · average 85h");
+    await act(() => button("100%")!.click());
+    expect(journal().defaultPlaythrough).toEqual({
+      completedAt: first.endedAt,
+      completion: "completed",
+    });
+    expect(panelText()).toContain("100% completed · average 133h");
+    await act(() => runButton("Replay")!.click());
+    await act(() => button("Finished")!.click());
+    expect(journal().playthroughs[0]).toMatchObject({
+      completedAt: second.endedAt,
+      completion: "finished",
+    });
+    expect(panelText()).toContain("Finished · average 85h");
+    await act(() => button("100%")!.click());
+    await act(() => button("100%")!.click());
+    expect(journal().playthroughs[0].completedAt).toBeNull();
+    expect(journal().playthroughs[0]).not.toHaveProperty("completion");
+    expect(journal().defaultPlaythrough?.completion).toBe("completed");
+    expect(journal().status).toBe("completed");
+    expect(useAppStore.getState().recentSessions).toBe(recentSessions);
   });
 
   it("only offers another completion when the next playthrough has tracked time", async () => {

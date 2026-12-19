@@ -9,13 +9,16 @@ import {
   Lock,
   NotebookPen,
   Star,
+  Trophy,
   X,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { appLocale, getT } from "../i18n";
 import { launcherPlaytimes } from "@playcounter/core/library/playtimeFloor";
 import {
+  defaultPlaythroughCompletion,
   defaultPlaythroughName,
+  gameStatusLabel,
   journalNote,
 } from "@playcounter/core/personalLibrary";
 import { useGameDetails } from "../gameDetails";
@@ -82,6 +85,7 @@ export function GamePage({ id }: { id: string }) {
           id: null,
           name: defaultPlaythroughName(journal),
           completedAt: journal.defaultPlaythrough.completedAt,
+          completion: defaultPlaythroughCompletion(journal),
         },
         ...journal.playthroughs,
       ]
@@ -224,7 +228,9 @@ export function GamePage({ id }: { id: string }) {
               <Heading icon={Layers}>{history("Playthroughs")}</Heading>
               {playthroughs.map((playthrough) => (
                 <div key={playthrough.id ?? "default"} className="flex items-center gap-2.5 border-t border-border/50 py-2 text-sm first-of-type:border-t-0">
-                  {playthrough.completedAt ? (
+                  {playthrough.completedAt && playthrough.completion === "completed" ? (
+                    <Trophy size={15} className="shrink-0 text-status-completed" aria-label={gameStatusLabel("completed")} />
+                  ) : playthrough.completedAt ? (
                     <Check size={15} className="shrink-0 text-status-finished" />
                   ) : (
                     <span className="h-[15px] w-[15px] shrink-0" />

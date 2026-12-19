@@ -326,6 +326,52 @@ it("shows only the selected run and keeps the live session and destination on th
   expect(state().recentSessions[0]).toEqual(old);
 });
 
+it("marks a run 100%, then edits only its result from the card without losing the date", async () => {
+  const state = useAppStore.getState;
+  const journal = () => getGameJournal(state(), game);
+  state().updateGameJournal(game, { status: "on-hold" });
+  state().openGameJournal({ game, tab: "playthroughs", playthroughId: first });
+  await act(() => root.render(<GameJournalHost />));
+  await click("Mark finished");
+  const option = (value: string) =>
+    document.querySelector<HTMLInputElement>(
+      `input[name=completion][value=${value}]`,
+    )!;
+  expect(option("finished").checked).toBe(true);
+  await act(() => option("completed").click());
+  await act(() =>
+    document.querySelector<HTMLButtonElement>('form [type="submit"]')!.click(),
+  );
+  const completedAt = journal().playthroughs[0].completedAt;
+  expect(completedAt).toBeTruthy();
+  expect(journal().playthroughs[0].completion).toBe("completed");
+  expect(document.querySelector(".journal-card")?.textContent).toContain(
+    "100% completed",
+  );
+  expect(
+    document
+      .querySelector('[aria-selected="true"]')
+      ?.getAttribute("aria-description"),
+  ).toBe("100% completed");
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>(
+        '.journal-card button[title="Edit playthrough"]',
+      )!
+      .click(),
+  );
+  expect(option("completed").checked).toBe(true);
+  await act(() => option("finished").click());
+  await click("Save");
+  expect(journal().playthroughs[0]).toMatchObject({
+    completedAt,
+    completion: "finished",
+  });
+  expect(journal().playthroughs[1].completedAt).toBeNull();
+  expect(journal().activePlaythroughId).toBe(second);
+  expect(journal().status).toBe("on-hold");
+});
+
 it("keeps the card open through completion and falls back after deleting the viewed tab", async () => {
   const api = useAppStore.getState();
   api.openGameJournal({ game, tab: "playthroughs", playthroughId: first });
@@ -425,6 +471,7 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   expect(getGameJournal(state(), game).defaultPlaythrough).toEqual({
     name: "Solo",
     completedAt: "2026-03-19T12:00:00.000Z",
+    completion: "finished",
   });
   await click("New playthrough");
   await clickLabel("Create playthrough");
@@ -526,7 +573,22 @@ it("previews the sessions after a break and lets the user exclude one before spl
   expect(document.querySelector("form")?.textContent).toContain(
     "Custom selection",
   );
+  await act(() =>
+    document
+      .querySelector<HTMLInputElement>('form > label input[type="checkbox"]')!
+      .click(),
+  );
+  await act(() =>
+    document
+      .querySelector<HTMLInputElement>(
+        "input[name=completion][value=completed]",
+      )!
+      .click(),
+  );
   await clickLabel("Create playthrough");
+  expect(
+    getGameJournal(useAppStore.getState(), game).defaultPlaythrough?.completion,
+  ).toBe("completed");
   const id = getGameJournal(useAppStore.getState(), game).activePlaythroughId;
   expect(id).toBeTruthy();
   expect(

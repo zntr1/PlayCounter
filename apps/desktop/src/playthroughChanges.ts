@@ -10,6 +10,8 @@ import {
   defaultPlaythroughTime,
   writeJournal,
   type GameJournal,
+  type Playthrough,
+  type PlaythroughCompletion,
 } from "@playcounter/core/personalLibrary";
 import { sameData } from "@playcounter/core/sameData";
 import type { PersonalLibraryState } from "./personalLibraryStore";
@@ -22,8 +24,14 @@ export type PlaythroughChange =
       name: string;
       sessions: number[];
       finishPrevious?: string;
+      completion?: PlaythroughCompletion;
     }
-  | { kind: "finish"; source: RunId; date: string }
+  | {
+      kind: "finish";
+      source: RunId;
+      date: string;
+      completion?: PlaythroughCompletion;
+    }
   | { kind: "resume"; source: RunId; includeLive?: boolean }
   | { kind: "move"; source: RunId; target: RunId; session: number };
 
@@ -33,6 +41,21 @@ export type ChangePlaythrough = (
 ) => { id: RunId; undo: () => boolean } | null;
 
 type State = PersonalLibraryState;
+
+type CompletionPatch = Partial<Pick<Playthrough, "completedAt" | "completion">>;
+
+/** A status edit keeps the exact timestamp. Reopening clears both fields. */
+export function updateCompletion<T extends CompletionPatch>(
+  run: T,
+  patch: CompletionPatch,
+): T {
+  const next = { ...run };
+  if (patch.completedAt !== undefined) next.completedAt = patch.completedAt;
+  if (!next.completedAt) delete next.completion;
+  else if (patch.completion) next.completion = patch.completion;
+  else if (!run.completedAt) next.completion = "finished";
+  return next;
+}
 
 export function journalHistory(state: State, game: GameIdentityRef) {
   const identity = personalGameIdentity(state);
@@ -97,7 +120,11 @@ export function playthroughChanges(
     };
     const moves = new Map<number, RunId>();
     let id = source;
-    function finish(date: string, left = sourceRows) {
+    function finish(
+      date: string,
+      completion: PlaythroughCompletion = "finished",
+      left = sourceRows,
+    ) {
       if (
         !Number.isFinite(Date.parse(date)) ||
         left.some((s) => "checkpointedAt" in s) ||
@@ -108,10 +135,11 @@ export function playthroughChanges(
         next.defaultPlaythrough = {
           ...journal.defaultPlaythrough,
           completedAt: date,
+          completion,
         };
       } else {
         next.playthroughs = journal.playthroughs.map((p) =>
-          p.id === source ? { ...p, completedAt: date } : p,
+          p.id === source ? { ...p, completedAt: date, completion } : p,
         );
         if (next.activePlaythroughId === source)
           next.activePlaythroughId = null;
@@ -128,6 +156,7 @@ export function playthroughChanges(
           change.finishPrevious &&
           !finish(
             change.finishPrevious,
+            change.completion,
             sourceRows.filter((s) => !selected.has(s.id)),
           )
         )
@@ -161,18 +190,18 @@ export function playthroughChanges(
         break;
       }
       case "finish":
-        if (!finish(change.date)) return null;
+        if (!finish(change.date, change.completion)) return null;
         break;
       case "resume":
         if (source === null) {
           if (journal.defaultPlaythrough?.completedAt)
-            next.defaultPlaythrough = {
-              ...journal.defaultPlaythrough,
-              completedAt: null,
-            };
+            next.defaultPlaythrough = updateCompletion(
+              journal.defaultPlaythrough,
+              { completedAt: null },
+            );
         } else {
           next.playthroughs = journal.playthroughs.map((p) =>
-            p.id === source ? { ...p, completedAt: null } : p,
+            p.id === source ? updateCompletion(p, { completedAt: null }) : p,
           );
         }
         next.activePlaythroughId = source;

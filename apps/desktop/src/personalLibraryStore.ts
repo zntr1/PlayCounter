@@ -33,7 +33,7 @@ import {
   writeJournal,
 } from "@playcounter/core/personalLibrary";
 import { placement } from "@playcounter/core/tierList";
-import { playthroughChanges } from "./playthroughChanges";
+import { playthroughChanges, updateCompletion } from "./playthroughChanges";
 
 export type PersonalLibraryActions = Pick<
   AppState,
@@ -310,13 +310,10 @@ export function createPersonalLibraryActions(
           next.note = patch.note
             .slice(0, Math.max(NOTE_LIMIT, journal.note.length))
             .trim();
-        if (name || patch.completedAt !== undefined)
+        if (name || patch.completedAt !== undefined || patch.completion)
           next.defaultPlaythrough = {
-            ...journal.defaultPlaythrough,
+            ...updateCompletion(journal.defaultPlaythrough ?? {}, patch),
             ...(name ? { name } : {}),
-            ...(patch.completedAt !== undefined
-              ? { completedAt: patch.completedAt }
-              : {}),
           };
         set({
           gameJournals: writeJournal(
@@ -340,8 +337,7 @@ export function createPersonalLibraryActions(
             playthroughs: journal.playthroughs.map((p) =>
               p.id === id
                 ? {
-                    ...p,
-                    ...patch,
+                    ...updateCompletion(p, patch),
                     name: name ?? p.name,
                     note:
                       patch.note === undefined
