@@ -1,3 +1,4 @@
+import "../horizontalWheelScroll";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import "../brand/wordmark.css";
