@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAppStore } from "../../store";
+import * as thisPc from "../../thisPc";
 import { HistoryView } from "./HistoryView";
 
 let root: Root;
@@ -30,6 +31,7 @@ function played(id: number, game: string, extra: Partial<Session>): Session {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(thisPc, "thisPcName").mockReturnValue(DESKTOP);
   localStorage.clear();
   useAppStore.setState(useAppStore.getInitialState(), true);
   container = document.createElement("div");
@@ -40,6 +42,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -73,6 +76,23 @@ it("shows the PC once the sessions name two of them", async () => {
   expect(label("Hades")?.title).toBe(`Played on ${DESKTOP}`);
 });
 
+it("always identifies another PC even if this one has no sessions", async () => {
+  await show([played(1, "Hades", { pc: LAPTOP })]);
+  expect(labels()).toEqual([LAPTOP]);
+  await act(() => useAppStore.getState().setPcName(LAPTOP, "Travel"));
+  expect(labels()).toEqual(["Travel"]);
+  await act(() => useAppStore.getState().setPcName(LAPTOP, ""));
+  expect(labels()).toEqual([LAPTOP]);
+});
+
+it("shows a custom name even for a single local PC", async () => {
+  await show([played(1, "Hades", { pc: DESKTOP })]);
+  await act(() => useAppStore.getState().setPcName(DESKTOP, "Living room"));
+  expect(labels()).toEqual(["Living room"]);
+  await act(() => useAppStore.getState().setPcName(DESKTOP, ""));
+  expect(labels()).toEqual([]);
+});
+
 it.each([
   ["one PC", { pc: DESKTOP }],
   ["one PC, written another way", { pc: DESKTOP.toLowerCase() }],
@@ -103,6 +123,46 @@ it("shows the player's name for the PC, at once, with the computer's in the tool
   expect(label("Hades")?.textContent).toBe("Living room");
   expect(label("Hades")?.title).toBe(`Played on Living room (${DESKTOP})`);
   expect(label("Celeste")?.textContent).toBe(LAPTOP);
+});
+
+it("names each iPhone in its badge even with one PC and follows renames", async () => {
+  const phone = { origin: "iphone", exeName: "" } as const;
+  const first = "iPhone-AABBCCDDEEFF";
+  useAppStore.setState({
+    pcNames: {
+      "iphone-aabbccddeeff": { name: "Travel" },
+      "iphone-123456789abc": { name: "Pocket" },
+    },
+  });
+  await show([
+    played(1, "Hades", { pc: DESKTOP }),
+    played(2, "Threes", { ...phone, pc: first, dayOnly: true }),
+    played(3, "Balatro", { ...phone, pc: "iPhone-123456789ABC" }),
+    played(4, "Florence", phone),
+  ]);
+  const badge = (id: number) =>
+    container.querySelector<HTMLElement>(
+      `[data-history-session-id="${id}"] [data-session-iphone]`,
+    )!;
+  expect(labels()).toEqual([]);
+  expect(badge(2).textContent).toBe("Travel");
+  expect(badge(2).title).toBe(`Played on Travel (${first})`);
+  expect(badge(3).textContent).toBe("Pocket");
+  expect(badge(4).textContent).toBe("iPhone");
+  expect(badge(4).title).toBe("Played on your iPhone");
+  await act(() => useAppStore.getState().setPcName(first, "Train"));
+  expect(badge(2).textContent).toBe("Train");
+  await act(() => useAppStore.getState().setPcName(first, ""));
+  expect(badge(2).textContent).toBe(first);
+  expect(badge(2).title).toBe(`Played on ${first}`);
+  expect(badge(3).textContent).toBe("Pocket");
+});
+
+it("never displays a phone key as a PC label with multiple PCs", async () => {
+  const pc = "iPhone-AABBCCDDEEFF";
+  await show([...both(), played(3, "Florence", { origin: "iphone", pc })]);
+  expect(labels()).toEqual([DESKTOP, LAPTOP]);
+  expect(label("Florence")).toBeNull();
 });
 
 it("counts computers, not names: two called the same keep their labels", async () => {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  deviceNames,
   games,
   history,
   load,
   recordPhonePlay,
+  renamePhone,
   sessions,
+  tagPhoneSessions,
   type IphoneGame,
   type IphoneSession,
   type PhonePlayGame,
@@ -118,6 +121,8 @@ describe("the sessions of a day", () => {
 });
 
 describe("recordPhonePlay", () => {
+  const device = "aabbccdd-eeff-4040-8888-0123456789ab";
+  const pc = "iPhone-AABBCCDDEEFF";
   type Value = { kind: string; key: string; content: unknown };
   const open = (records: Value[]) => load(JSON.stringify(records));
   const game = (patch: Partial<PhonePlayGame> = {}): PhonePlayGame => ({
@@ -131,10 +136,7 @@ describe("recordPhonePlay", () => {
   });
   const run = (played: PhonePlayGame[], gone: string[] = []) => {
     const answer = JSON.parse(
-      recordPhonePlay(
-        JSON.stringify({ device: "phone", games: played, gone }),
-        NOW,
-      ),
+      recordPhonePlay(JSON.stringify({ device, games: played, gone }), NOW),
     ) as {
       records: { kind: string; key: string; content: string | null }[];
       made: { made: PhoneMade[] }[];
@@ -147,6 +149,51 @@ describe("recordPhonePlay", () => {
       made: answer.made[0].made,
     };
   };
+
+  it("names timed and day-only sessions with a single synced record", () => {
+    const played = [game({ days: [day({ stretches: [stretch(8, 300)] })] })];
+    open([]);
+    const { records } = run(played);
+    expect(records.map((row) => row.content.pc)).toEqual([pc, pc]);
+    expect(JSON.stringify(records)).not.toContain(device);
+    const key = "iphone-aabbccddeeff";
+    const alias = { kind: "pc-name", key, content: { name: "Travel" } };
+    expect(JSON.parse(renamePhone(device, " Travel "))).toEqual([
+      { ...alias, content: JSON.stringify(alias.content) },
+    ]);
+    open([...records, alias]);
+    expect(JSON.parse(deviceNames())).toEqual({ [key]: alias.content });
+    expect(JSON.parse(sessions())).toMatchObject([{ pc }, { pc }]);
+    expect(JSON.parse(renamePhone(device, "Travel"))).toEqual([]);
+    expect(JSON.parse(renamePhone(device, ""))).toEqual([
+      { ...alias, content: null },
+    ]);
+    expect(run(played).records).toEqual([]);
+  });
+
+  it("tags only unassigned iPhone sessions and preserves their edits on reimport", () => {
+    open([]);
+    const first = run([game()]);
+    const row = first.records[0];
+    const edited = { ...row.content, note: "On the train" };
+    const ids = JSON.stringify([edited.id]);
+    open([{ ...row, content: { ...edited, pc: undefined } }]);
+    const tagged = JSON.parse(tagPhoneSessions(device, ids));
+    expect(tagged).toMatchObject([{ kind: "session", key: row.key }]);
+    expect(JSON.parse(tagged[0].content)).toEqual(edited);
+    const same = game({ days: [day({ made: first.made })] });
+    expect(run([same]).records).toEqual([{ ...row, content: edited }]);
+    for (const content of [
+      { ...edited, pc: "iPhone-123456789ABC" },
+      { ...edited, pc: undefined, origin: "manual" },
+    ]) {
+      open([{ ...row, content }]);
+      expect(JSON.parse(tagPhoneSessions(device, ids))).toEqual([]);
+      expect(run([game({ days: [day({ seconds: 900 })] })]).records).toEqual(
+        [],
+      );
+    }
+  });
 
   it("makes a session every PlayCounter understands", () => {
     open([]);
@@ -164,6 +211,7 @@ describe("recordPhonePlay", () => {
       endedAt: "2026-12-12T12:10:00.000Z",
       durationSeconds: 600,
       origin: "iphone",
+      pc,
       dayOnly: true,
     });
     open(records);

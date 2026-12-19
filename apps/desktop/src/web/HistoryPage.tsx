@@ -8,7 +8,7 @@ import { formatDuration } from "../ui/components";
 import { GameCover } from "../ui/GameCover";
 import { useWebLibrary } from "./library";
 import { LibraryState, OfflineNote } from "./LibraryPage";
-import { Card, DAY, Heading, clockTime, dayLabel, startOfDay } from "./parts";
+import { Card, DAY, Heading, dayLabel, sessionDetails, startOfDay } from "./parts";
 import { gameKey, openGame, useGameOfSession } from "./state";
 import { Button } from "../ui/primitives";
 
@@ -22,6 +22,7 @@ const DAYS = 30;
 /** Sessions by day, newest first, and the last seven days on top. */
 export function HistoryPage() {
   const sessions = useAppStore((state) => state.recentSessions);
+  const pcNames = useAppStore((state) => state.pcNames);
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const loaded = useWebLibrary((state) => state.loaded);
   const gameOf = useGameOfSession();
@@ -136,8 +137,6 @@ export function HistoryPage() {
           {group.sessions.map((session) => {
             const game = gameOf(session);
             const cover = coverOf(game ?? session, game?.coverUrl ?? session.coverUrl);
-            const start = Date.parse(session.startedAt);
-            const end = session.endedAt ? Date.parse(session.endedAt) : null;
             return (
               <button
                 key={session.id}
@@ -155,8 +154,8 @@ export function HistoryPage() {
                   <b className="block truncate font-semibold">
                     {game?.name ?? session.gameName ?? session.exeName}
                   </b>
-                  <small className="block text-[12.5px] text-text-faint">
-                    {end ? `${clockTime(start)} – ${clockTime(end)}` : clockTime(start)}
+                  <small className="block break-words text-[12.5px] text-text-faint">
+                    {sessionDetails(session, pcNames)}
                   </small>
                 </span>
                 <span className="text-[13px] tabular-nums">

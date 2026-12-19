@@ -10,6 +10,7 @@ import {
   Pencil,
   RotateCcw,
   Scissors,
+  Smartphone,
   Sparkles,
   Timer,
   StickyNote,
@@ -25,7 +26,7 @@ import {
   getSessionGameKey,
   type SessionMarker,
 } from "@playcounter/core/historyStats";
-import { pcLabel, type PcNames } from "@playcounter/core/pcNames";
+import { pcLabel } from "@playcounter/core/pcNames";
 import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { usePickedCovers } from "../../../pickedCovers";
 import { GameCover } from "../../GameCover";
@@ -97,7 +98,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
   session,
   metadata,
   marker,
-  pcNames,
+  showPc = false,
   maxSeconds = 0,
   showDate = false,
   resolveIgdbId,
@@ -113,9 +114,8 @@ export const HistorySessionRow = memo(function HistorySessionRow({
   session: Session;
   metadata?: HistoryRowMetadata;
   marker?: SessionMarker;
-  /** The names of the player's PCs; absent while one PC played it all. Then
-   *  the row does not say which PC it was. */
-  pcNames?: PcNames;
+  /** Show default computer names too when another PC appears in History. */
+  showPc?: boolean;
   /** Longest session in view; the row's bar is relative to it. */
   maxSeconds?: number;
   showDate?: boolean;
@@ -174,7 +174,20 @@ export const HistorySessionRow = memo(function HistorySessionRow({
     pickedCovers[gameKey] ?? session.coverUrl ?? metadata?.coverUrl;
   const isActiveGameFilter = selectedGameKey === gameKey;
   const seconds = session.durationSeconds ?? 0;
-  const pc = pcNames && session.pc ? pcLabel(session.pc, pcNames) : null;
+  const phone = session.origin === "iphone";
+  const deviceName = useAppStore((state) => {
+    if (!session.pc) return null;
+    const name = pcLabel(session.pc, state.pcNames);
+    return phone || showPc || name !== session.pc ? name : null;
+  });
+  const deviceTitle = deviceName
+    ? deviceName === session.pc
+      ? t("Played on {{name}}", { name: deviceName })
+      : t("Played on {{name}} ({{computer}})", {
+          name: deviceName,
+          computer: session.pc,
+        })
+    : undefined;
   const barWidth = `${Math.max(1.5, Math.min(100, (seconds / Math.max(1, maxSeconds, seconds)) * 100))}%`;
 
   function requestDelete() {
@@ -473,12 +486,16 @@ export const HistorySessionRow = memo(function HistorySessionRow({
             >
               {session.console ?? "PS5"}
             </span>
-          ) : session.origin === "iphone" ? (
+          ) : phone ? (
             <span
-              title={t("Played on your iPhone")}
-              className="rounded-full border border-border bg-surface-hover px-1.5 py-px text-[10px] font-semibold tracking-wide text-text-muted"
+              data-session-iphone
+              title={deviceTitle ?? t("Played on your iPhone")}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-surface-hover px-1.5 py-px text-[10px] font-semibold tracking-wide text-text-muted"
             >
-              iPhone
+              {deviceName && deviceName !== session.pc ? (
+                <Smartphone aria-hidden="true" size={11} className="shrink-0" />
+              ) : null}
+              <span className="truncate">{deviceName ?? "iPhone"}</span>
             </span>
           ) : null}
           <SessionCountChips session={session} />
@@ -514,21 +531,14 @@ export const HistorySessionRow = memo(function HistorySessionRow({
             style={{ width: barWidth }}
           />
         </div>
-        {pc ? (
+        {!phone && deviceName ? (
           <div
             data-session-pc
-            title={
-              pc === session.pc
-                ? t("Played on {{name}}", { name: pc })
-                : t("Played on {{name}} ({{computer}})", {
-                    name: pc,
-                    computer: session.pc,
-                  })
-            }
+            title={deviceTitle}
             className="ml-auto mt-[5px] flex w-fit max-w-[190px] items-center gap-[5px] text-xs text-text-faint"
           >
             <Monitor aria-hidden="true" size={12} className="shrink-0" />
-            <span className="truncate">{pc}</span>
+            <span className="truncate">{deviceName}</span>
           </div>
         ) : null}
       </div>

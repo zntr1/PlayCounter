@@ -28,13 +28,14 @@ import {
   type HistoryHighlight,
   type HistorySelection,
 } from "@playcounter/core/historyStats";
-import { playedOnSeveralPcs } from "@playcounter/core/pcNames";
+import { hasOtherPc } from "@playcounter/core/pcNames";
 import {
   providerFloorKey,
   providerFloors,
 } from "@playcounter/core/library/playtimeFloor";
 import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { useCoverUrl, usePickedCovers } from "../../pickedCovers";
+import { thisPcName } from "../../thisPc";
 import {
   createGameIdentityResolver,
   gameMetadataKey,
@@ -201,13 +202,11 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   const storedSessions = usePersonalLibraryState(
     (state) => state.recentSessions,
   );
-  // Rows name the PC only when there is more than one to tell apart.
-  const givenPcNames = useAppStore((state) => state.pcNames);
-  const severalPcs = useMemo(
-    () => playedOnSeveralPcs(storedSessions),
-    [storedSessions],
+  const currentPc = thisPcName();
+  const showPc = useMemo(
+    () => hasOtherPc(storedSessions, currentPc),
+    [storedSessions, currentPc],
   );
-  const pcNames = severalPcs ? givenPcNames : undefined;
   const hiddenKeys = useHiddenGameKeys("history");
   const exeCache = useLibraryExeCache();
   const hydratedGameMetadata = usePersonalLibraryState(
@@ -1055,7 +1054,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
                     session={session}
                     metadata={lookupMetadata(session)}
                     marker={markers.get(session.id)}
-                    pcNames={pcNames}
+                    showPc={showPc}
                     maxSeconds={maxVisibleSeconds}
                     showDate
                     resolveIgdbId={resolveIgdbId}
@@ -1106,7 +1105,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
                               session={session}
                               metadata={lookupMetadata(session)}
                               marker={markers.get(session.id)}
-                              pcNames={pcNames}
+                              showPc={showPc}
                               maxSeconds={maxVisibleSeconds}
                               resolveIgdbId={resolveIgdbId}
                               selectedGameKey={selectedGameKey}

@@ -44,6 +44,7 @@ import { ownGamesFromState } from "./library/ownGames";
 import { setPerFolderFiles } from "./library/perFolderFiles";
 import { normalizePlayCounterLibraryEntry } from "./library/playcounterLibrary";
 import { sanitizePersistedShape } from "./persistedShape";
+import { iphoneComputerName, withPcName } from "./pcNames";
 import {
   emptyJournal,
   hiddenGameKeys,
@@ -134,6 +135,7 @@ export type IphoneSession = {
   endedAt: string | null;
   seconds: number;
   origin?: string;
+  pc?: string;
   console?: string;
   /** Only the day is known, not the time of day (phonePlay.ts). */
   dayOnly?: boolean;
@@ -338,6 +340,41 @@ const hiddenInHistory = (
     "history",
   );
 
+/** The names of PCs and phones, keyed by their lowercase identifiers. */
+export function deviceNames() {
+  return JSON.stringify(library().pcNames);
+}
+
+/** Only the name record changes. Empty resets it to the device ID. */
+export function renamePhone(device: string, name: string) {
+  const pc = iphoneComputerName(device);
+  const key = pc.toLowerCase();
+  const names = library().pcNames;
+  const next = withPcName(names, pc, name)[key];
+  if (next?.name === names[key]?.name) return "[]";
+  return JSON.stringify([
+    { kind: "pc-name", key, content: next ? JSON.stringify(next) : null },
+  ]);
+}
+
+/** The app supplies only the older sessions this phone remembers making. */
+export function tagPhoneSessions(device: string, idsJson: string) {
+  const pc = iphoneComputerName(device);
+  const records = [];
+  for (const id of JSON.parse(idsJson) as number[]) {
+    const key = String(id);
+    const row = held.get(`session ${key}`);
+    if (isObject(row) && row.origin === "iphone" && row.id === id && !row.pc) {
+      records.push({
+        kind: "session",
+        key,
+        content: sent("session", { ...row, pc }),
+      });
+    }
+  }
+  return JSON.stringify(records);
+}
+
 /** Finished sessions, newest first. */
 export function sessions() {
   const state = library();
@@ -372,6 +409,7 @@ export function sessions() {
           endedAt: session.endedAt,
           seconds: session.durationSeconds ?? 0,
           origin: session.origin,
+          pc: session.pc,
           console: session.console,
           dayOnly: session.dayOnly,
           note: session.note,
@@ -1031,6 +1069,7 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
   };
   const state = library();
   const deleted = new Set(gone);
+  const pc = iphoneComputerName(device);
   const records: { kind: "session"; key: string; content: string | null }[] =
     [];
   const made: { app: string; day: string; made: PhoneMade[] }[] = [];
@@ -1048,11 +1087,17 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
         const stored = held.get(`session ${key}`);
         if (!isObject(stored)) {
           if (deleted.has(key)) continue;
-          const content = JSON.stringify(phoneSession(ref, session));
+          const content = JSON.stringify(phoneSession(ref, session, pc));
           records.push({ kind: "session", key, content });
           continue;
         }
-        const again = phoneSessionAgain(stored, before, session);
+        if (stored.origin !== "iphone" || (stored.pc && stored.pc !== pc))
+          continue;
+        const again = phoneSessionAgain(
+          stored.pc ? stored : { ...stored, pc },
+          before,
+          session,
+        );
         if (again === stored) continue;
         records.push({
           kind: "session",

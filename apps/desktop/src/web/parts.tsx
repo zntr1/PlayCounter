@@ -1,3 +1,5 @@
+import { pcLabel, type PcNames } from "@playcounter/core/pcNames";
+import type { Session } from "@playcounter/shared";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
@@ -10,6 +12,7 @@ import { GameStatusIcon } from "../ui/GameStatusIcon";
 /* Small parts the web library's pages share. */
 
 const t = getT("web");
+const history = getT("history");
 
 /** The mark and the lettering, as the app's sidebar shows them. */
 export function Brand({ size = 20 }: { size?: number }) {
@@ -181,6 +184,22 @@ export function clockTime(time: number) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** The browser only reads sessions, so every known device is worth showing. */
+export function sessionDetails(session: Session, names: PcNames) {
+  let when = session.dayOnly
+    ? history("Over the day")
+    : clockTime(Date.parse(session.startedAt));
+  if (!session.dayOnly && session.endedAt) {
+    when += ` – ${clockTime(Date.parse(session.endedAt))}`;
+  }
+  const device = session.pc
+    ? pcLabel(session.pc, names)
+    : session.origin === "iphone"
+      ? "iPhone"
+      : session.console;
+  return device ? `${when} · ${device}` : when;
 }
 
 export function dateLabel(time: number) {

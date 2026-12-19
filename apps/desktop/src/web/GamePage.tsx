@@ -28,7 +28,7 @@ import { heroArtwork } from "../ui/GameBanner";
 import { formatDuration, ProviderBadge } from "../ui/components";
 import { GameCover } from "../ui/GameCover";
 import { matchesShelf } from "../ui/LibraryOrganization";
-import { Card, Heading, Stat, StatusChip, TierChip, clockTime, dateLabel, dayLabel } from "./parts";
+import { Card, Heading, Stat, StatusChip, TierChip, dateLabel, dayLabel, sessionDetails } from "./parts";
 import { closeGame, gameKey, useJournalOf, useOwnGames } from "./state";
 
 const t = getT("web");
@@ -42,6 +42,7 @@ export function GamePage({ id }: { id: string }) {
   const journalOf = useJournalOf();
   const shelves = useAppStore((state) => state.personalShelves);
   const sessions = useAppStore((state) => state.recentSessions);
+  const pcNames = useAppStore((state) => state.pcNames);
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const coverOf = useCoverLookup();
   const game = games.find((entry) => gameKey(entry) === id) ?? null;
@@ -255,13 +256,12 @@ export function GamePage({ id }: { id: string }) {
               </Heading>
               {own.slice(0, 20).map((session) => {
                 const start = Date.parse(session.startedAt);
-                const end = session.endedAt ? Date.parse(session.endedAt) : null;
                 return (
                   <div key={session.id} className="flex items-center gap-2.5 border-t border-border/50 py-2.5 text-sm first-of-type:border-t-0">
                     <span className="min-w-0 flex-1">
                       {dayLabel(start)}
-                      <small className="block text-xs text-text-faint">
-                        {end ? `${clockTime(start)} – ${clockTime(end)}` : clockTime(start)}
+                      <small className="block break-words text-xs text-text-faint">
+                        {sessionDetails(session, pcNames)}
                       </small>
                     </span>
                     <span className="tabular-nums">

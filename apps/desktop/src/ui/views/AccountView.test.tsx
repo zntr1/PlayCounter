@@ -1183,6 +1183,51 @@ describe("with an account", () => {
       }
     });
 
+    it("uses each iPhone's synced name in the list and when removing it", async () => {
+      const phone = {
+        ...useAccount.getState().devices[1],
+        id: "phone",
+        name: "iPhone",
+        kind: "ios" as const,
+        installUuid: "AABBCCDD-EEFF-4040-8888-0123456789AB",
+      };
+      useAccount.setState({
+        devices: [
+          phone,
+          {
+            ...phone,
+            id: "second",
+            installUuid: "12345678-9abc-4040-8888-0123456789ab",
+          },
+        ],
+      });
+      useAppStore.setState({
+        pcNames: {
+          "iphone-aabbccddeeff": { name: "Travel" },
+          iphone: { name: "Unrelated PC" },
+        },
+      });
+      await renderAccountSettings();
+      const titles = () =>
+        [...document.querySelectorAll('[data-row="accountPcs"] li b')].map(
+          (el) => el.textContent,
+        );
+      expect(titles()).toEqual(["Travel", "iPhone-123456789ABC"]);
+      expect(row("Travel").textContent).toContain(
+        "iPhone-AABBCCDDEEFF · Last seen",
+      );
+      await act(() =>
+        useAppStore.getState().setPcName("iphone-aabbccddeeff", ""),
+      );
+      expect(titles()).toEqual(["iPhone-AABBCCDDEEFF", "iPhone-123456789ABC"]);
+      await act(() =>
+        useAppStore.getState().setPcName("iphone-aabbccddeeff", "Pocket"),
+      );
+      await act(() => row("Pocket").querySelector("button")!.click());
+      expect(text()).toContain("Remove Pocket?");
+      expect(text()).not.toContain("iphone-aabbccddeeff");
+    });
+
     it("shows the chosen name, the computer's below it, and asks with the chosen one before removing", async () => {
       await renderAccountSettings();
       await act(async () => row("LAPTOP").querySelector("button")!.click());

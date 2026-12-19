@@ -22,7 +22,11 @@ import {
 } from "../../../account/runtime";
 import { leftOutName } from "../../../account/leftOutName";
 import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
-import { pcLabel } from "@playcounter/core/pcNames";
+import {
+  iphoneComputerName,
+  pcLabel,
+  type PcNames,
+} from "@playcounter/core/pcNames";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "@playcounter/core/account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../../i18n";
@@ -312,6 +316,21 @@ export function HoldsRow({ level, disabled, searchResult }: SettingsRowProps) {
   );
 }
 
+function deviceLabels(device: AccountDevice, names: PcNames, here = false) {
+  if (device.kind === "pc") {
+    // The account hears of a new computer name at the next sign-in.
+    const original = (here && thisPcName()) || device.name;
+    return { original, name: pcLabel(original, names) };
+  }
+  if (device.kind === "ios" && device.installUuid) {
+    // Older sign-ins can still say "iPhone" or have a personal device name.
+    const original = iphoneComputerName(device.installUuid);
+    const fallback = device.name === "iPhone" ? original : device.name;
+    return { original, name: names[original.toLowerCase()]?.name ?? fallback };
+  }
+  return { original: device.name, name: device.name };
+}
+
 /** The PCs of the account, with a way to remove the others or sign them
  *  all out. Asks the server for the list each time it shows. */
 export function PcsRow({ level, disabled }: SettingsRowProps) {
@@ -352,16 +371,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
                 const visit = device.kind === "visit";
-                // Only a PC is named: no session was played on the others.
-                // The account hears of a new computer name at the next
-                // sign-in, this PC knows its own.
-                const computer =
-                  device.kind === "pc"
-                    ? ((here && thisPcName()) || device.name)
-                    : null;
-                const name = computer
-                  ? pcLabel(computer, pcNames)
-                  : device.name;
+                const { original, name } = deviceLabels(device, pcNames, here);
                 const Icon =
                   browser || device.kind === "ios"
                     ? Smartphone
@@ -398,9 +408,9 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 date: formatNumericDate(device.createdAt),
                                 seen: formatNumericDate(device.lastSeenAt),
                               })
-                            : computer && name !== computer
+                            : name !== original
                               ? t("{{computer}} · Last seen {{date}}", {
-                                  computer,
+                                  computer: original,
                                   date: formatNumericDate(device.lastSeenAt),
                                 })
                               : t("Last seen {{date}}", {
@@ -408,12 +418,12 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 })}
                       </div>
                     </div>
-                    {computer ? (
+                    {device.kind === "pc" ? (
                       <Button
                         variant="ghost"
                         disabled={disabled}
                         className="h-[30px] px-2.5 text-[13px]"
-                        onClick={() => setRenaming(computer)}
+                        onClick={() => setRenaming(original)}
                       >
                         {t("Rename")}
                       </Button>
@@ -438,9 +448,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
       {removing ? (
         <RemovePcDialog
           device={removing}
-          name={
-            removing.kind === "pc" ? pcLabel(removing.name, pcNames) : undefined
-          }
+          name={deviceLabels(removing, pcNames).name}
           onClose={() => setRemoving(null)}
         />
       ) : null}
