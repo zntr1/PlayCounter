@@ -43,6 +43,7 @@ pub fn default_backup_directory(
     window: tauri::Window,
 ) -> Result<String, String> {
     crate::main_window_only(&window)?;
+    crate::visit::owner_only(&app)?;
     Ok(backup_directory(&app, None)?.to_string_lossy().into_owned())
 }
 
@@ -53,6 +54,7 @@ pub async fn open_backup_directory(
     directory: Option<String>,
 ) -> Result<(), String> {
     crate::main_window_only(&window)?;
+    crate::visit::owner_only(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let directory = backup_directory(&app, directory)?;
         fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
@@ -71,6 +73,7 @@ pub async fn write_automatic_backup(
     keep_count: usize,
 ) -> Result<BackupResult, String> {
     crate::main_window_only(&window)?;
+    crate::visit::owner_only(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = BACKUP_WRITE_LOCK
             .lock()

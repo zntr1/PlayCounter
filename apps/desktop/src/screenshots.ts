@@ -1,4 +1,6 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invokeMedia } from "./mediaAccess";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Session } from "@playcounter/shared";
 import { useMemo } from "react";
@@ -413,7 +415,7 @@ export async function setScreenshotCaption(
     }));
     return sample;
   }
-  const file = await invoke<ScreenshotFile>("screenshot_caption", {
+  const file = await invokeMedia<ScreenshotFile>("screenshot_caption", {
     path,
     caption,
   });
@@ -440,9 +442,10 @@ export async function setScreenshotCaption(
 /** Reads Pictures\PlayCounter again: pictures added or deleted in Explorer
  *  show up or go. */
 export async function loadScreenshots() {
+  if (isVisiting()) return;
   const current = lifecycle;
   try {
-    const files = await invoke<ScreenshotFile[]>("screenshot_list");
+    const files = await invokeMedia<ScreenshotFile[]>("screenshot_list");
     if (current && current.disposed) return;
     useScreenshots.setState({ files: (files ?? []).map(toScreenshot) });
   } catch (error) {
@@ -459,6 +462,7 @@ export async function takeScreenshot({
 }: {
   markUp?: (path: string) => Promise<boolean>;
 } = {}) {
+  if (isVisiting()) return;
   const state = useAppStore.getState();
   const sessions = state.activeSessions
     .filter(onThisPc)
@@ -470,7 +474,7 @@ export async function takeScreenshot({
   }));
   if (!candidates.length) {
     // Rust answers anyway, so the "didn't work" sound plays.
-    await invoke("screenshot_take", { candidates }).catch((error) =>
+    await invokeMedia("screenshot_take", { candidates }).catch((error) =>
       console.error("screenshot failed", error),
     );
     showCurrentSessionOverlay();
@@ -482,7 +486,7 @@ export async function takeScreenshot({
   });
   let result: TakeResult;
   try {
-    result = await invoke<TakeResult>("screenshot_take", { candidates });
+    result = await invokeMedia<TakeResult>("screenshot_take", { candidates });
   } catch (error) {
     console.error("screenshot failed", error);
     showScreenshotOverlay({ outcome: "failed", ...game(sessions[0]) });
@@ -563,7 +567,7 @@ export function canMarkUp(picture: ViewerPicture) {
  *  for good; the picture without them goes to the Recycle Bin. Updates the
  *  list and the viewer. */
 export async function markUpScreenshot(path: string, marks: Uint8Array) {
-  const file = await invoke<ScreenshotFile>("screenshot_markup", {
+  const file = await invokeMedia<ScreenshotFile>("screenshot_markup", {
     path,
     marks: Array.from(marks),
   });
@@ -585,7 +589,7 @@ export async function markUpScreenshot(path: string, marks: Uint8Array) {
 /** The preview of a picture that has none yet, made now. Null on failure. */
 export async function makeScreenshotPreview(path: string) {
   try {
-    return await invoke<string>("screenshot_preview", { path });
+    return await invokeMedia<string>("screenshot_preview", { path });
   } catch (error) {
     console.error("screenshot preview failed", error);
     return null;
@@ -594,12 +598,12 @@ export async function makeScreenshotPreview(path: string) {
 
 export function openScreenshot(path: string) {
   if (isSampleShot(path)) return Promise.resolve();
-  return invoke("screenshot_open", { path });
+  return invokeMedia("screenshot_open", { path });
 }
 
 export function revealScreenshot(path: string) {
   if (isSampleShot(path)) return Promise.resolve();
-  return invoke("screenshot_reveal", { path });
+  return invokeMedia("screenshot_reveal", { path });
 }
 
 /** Moves the picture to the Recycle Bin and drops it from the list. */
@@ -610,18 +614,18 @@ export async function deleteScreenshot(path: string) {
     }));
     return;
   }
-  await invoke("screenshot_delete", { path });
+  await invokeMedia("screenshot_delete", { path });
   useScreenshots.setState((current) => ({
     files: current.files.filter((entry) => entry.path !== path),
   }));
 }
 
 export function screenshotsFolder() {
-  return invoke<string>("screenshot_folder");
+  return invokeMedia<string>("screenshot_folder");
 }
 
 export function openScreenshotsFolder() {
-  return invoke("screenshot_open_folder");
+  return invokeMedia("screenshot_open_folder");
 }
 
 /** A picture from the web, such as IGDB's screenshots of a game, shown in

@@ -287,6 +287,7 @@ const ENGLISH_FILES = new Set(["ui/views/DevToolsView.tsx"]);
 
 const BRANDS = new Set([
   "PlayCounter",
+  "PlayCounter App",
   "Steam",
   "Xbox",
   "Battle.net",
@@ -693,6 +694,10 @@ const RUST_ENGLISH_ON_PURPOSE = new Set([
   // PC out again; an unreadable kept sign-out is forgotten.
   "A visit is already on this PC.",
   "Could not open the visit's sign-in.",
+  // The boot screen shows its own translated recovery message. Media
+  // commands and backup writers are disabled before reaching these guards.
+  "Could not read the parked PlayCounter library.",
+  "Unavailable during a visit.",
   // An end of a visit that cannot finish: the next start tries again.
   "The folder {name} waits aside and is in place too.",
   // Auto pause: the check logs it and tries again in a few seconds.
@@ -764,6 +769,10 @@ const RUST_ENGLISH_ON_PURPOSE = new Set([
   "Invalid Steam launch mode.",
   "Invalid Xbox launch mode.",
   "Invalid Xbox title ID.",
+  // Internal XML diagnostics. The scanner reports the translated Xbox
+  // configuration warning and launch verification keeps uncertain matches.
+  "Incomplete MicrosoftGame.config",
+  "Incomplete appxmanifest.xml",
   "Invalid banner key.",
   "Invalid cover key.",
   "Invalid field size.",

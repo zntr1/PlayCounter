@@ -1004,20 +1004,40 @@ describe("with an account", () => {
   // about keeping a library here: nothing of the guest's stays.
   it("ends a visit at sign-out, after saying what is removed and what the account keeps", async () => {
     setAccountSession({ ...phil, visit: true });
-    runtime.endVisitHere.mockResolvedValue(undefined);
+    runtime.endVisitHere.mockResolvedValue(true);
     await render(createElement(AccountView));
     await click("Sign out");
     expect(text()).toContain("End your visit");
     expect(text()).toContain(
       "Your data is removed from this PC, and its owner's PlayCounter comes back. PlayCounter then starts again.",
     );
-    expect(text()).toContain("Your account keeps everything, with what you played here.");
+    expect(text()).toContain(
+      "Sign-out ends active sessions and uploads your play before removing this visit.",
+    );
+    expect(text()).not.toContain("Discard unsent changes and sign out");
     expect(text()).not.toContain("Keep tracking locally");
 
     await click("Sign out and remove my data");
     expect(runtime.endVisitHere).toHaveBeenCalledOnce();
+    expect(runtime.endVisitHere).toHaveBeenCalledWith({ discard: false });
     expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
     expect(resetMock).not.toHaveBeenCalled();
+  });
+
+  it("offers a retry and requires a separate choice to discard unsent play", async () => {
+    setAccountSession({ ...phil, visit: true });
+    runtime.endVisitHere.mockResolvedValue(false);
+    await render(createElement(AccountView));
+    await click("Sign out");
+    await click("Sign out and remove my data");
+    expect(text()).toContain("Recent play and edits may still be on this PC only.");
+    await click("Retry upload");
+    expect(runtime.endVisitHere).toHaveBeenLastCalledWith({ discard: false });
+    expect(runtime.endVisitHere).toHaveBeenCalledTimes(2);
+    runtime.endVisitHere.mockResolvedValue(true);
+    await click("Discard unsent changes and sign out");
+    expect(runtime.endVisitHere).toHaveBeenLastCalledWith({ discard: true });
+    expect(runtime.signOutOfAccount).not.toHaveBeenCalled();
   });
 
   // docs/visit-mode-plan.md: during a visit no backup, export or import,
@@ -1097,11 +1117,21 @@ describe("with an account", () => {
       "accountSignOut",
       "accountPcs",
     ]);
-    expect(rows[1].textContent).toContain(phil.email);
+    expect(rows[1].textContent).toContain(`${phil.displayName} (${phil.email})`);
     const picture = rows[1].querySelector("img");
     expect(picture?.src).toBe("https://images.example/hades.jpg");
     expect(picture?.style.objectPosition).toBe("45% 30%");
     expect(picture?.style.transform).toBe("scale(1.5)");
+  });
+
+  it("shows only the email in Account settings when no profile name is set", async () => {
+    setAccountSession({ ...phil, displayName: null });
+    await renderAccountSettings();
+    const row = container.querySelector<HTMLElement>(
+      '[data-row="accountSignOut"]',
+    )!;
+    expect(row.textContent).toContain(phil.email);
+    expect(row.textContent).not.toContain(`(${phil.email})`);
   });
 
   // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other

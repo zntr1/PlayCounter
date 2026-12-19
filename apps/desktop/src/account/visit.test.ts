@@ -126,7 +126,7 @@ async function visiting(apiEndpoint = "https://api.playcounter.app") {
       settings: { apiEndpoint },
     }),
   );
-  localStorage.setItem("playcounter:account", "guest's session");
+  localStorage.setItem("playcounter:account", JSON.stringify({ visit: true }));
   token = "guest-token";
 }
 
@@ -230,6 +230,34 @@ describe("the next start of PlayCounter", () => {
     expect(await checkVisitAtStart()).toBe("visiting");
     expect(signOuts).toEqual([]);
     expect(relaunchMock).not.toHaveBeenCalled();
+  });
+
+  it("restores a guest whose visit marker went missing without opening the guest library", async () => {
+    await visiting();
+    localStorage.removeItem("playcounter:visit");
+    expect(await checkVisitAtStart()).toBe("ended");
+    expect(localStorage.getItem("playcounter:account")).toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({ sessions: ["owner's"] });
+  });
+
+  it("blocks an orphaned guest session even without a visit marker", async () => {
+    await visiting();
+    localStorage.removeItem("playcounter:visit");
+    parked = null;
+    marked = false;
+    await expect(checkVisitAtStart()).rejects.toThrow("Missing parked visit");
+    expect(invokeMock).not.toHaveBeenCalledWith("visit_unpark");
+  });
+
+  it("never resumes an interrupted restore on a same-process reload", async () => {
+    await visiting();
+    const saved = parked;
+    parked = "{";
+    await expect(endVisit()).rejects.toThrow();
+    await expect(checkVisitAtStart()).rejects.toThrow();
+    parked = saved;
+    expect(await checkVisitAtStart()).toBe("ended");
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({ sessions: ["owner's"] });
   });
 
   it("tells the server about a visit that ended offline, and then forgets it", async () => {
@@ -357,6 +385,15 @@ describe("a step of a visit fails", () => {
     expect(parked).toBeNull();
   });
 
+  it("refuses to start with an unreadable owner save", async () => {
+    ownersPc();
+    localStorage.setItem(STORAGE_KEY, "{");
+    await expect(parkForVisit()).rejects.toThrow();
+    expect(parked).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("{");
+    expect(isVisiting()).toBe(false);
+  });
+
   it("puts the owner's storage back once: an end that could not finish at sign-out does not undo what the owner plays after it", async () => {
     await visiting();
     unparkFails = true;
@@ -369,8 +406,8 @@ describe("a step of a visit fails", () => {
     expect(relaunchMock).toHaveBeenCalledOnce();
     expect(parked).not.toBeNull();
 
-    // The new start tries again, and fails again: PlayCounter loads as it
-    // is, and its owner plays.
+    // A previous version still let the owner play after a failed retry.
+    // Preserve those edits even though a new failure blocks startup.
     marked = false;
     relaunchMock.mockReset();
     await expect(checkVisitAtStart()).rejects.toThrow();
@@ -411,8 +448,38 @@ describe("a step of a visit fails", () => {
       return null;
     });
 
-    await checkVisitAtStart();
-
+    await expect(checkVisitAtStart()).rejects.toThrow();
+    await expect(checkVisitAtStart()).rejects.toThrow();
+    expect(isVisiting()).toBe(true);
+    expect(invokeMock).not.toHaveBeenCalledWith("visit_unpark");
     expect(ownersSessions()).toEqual(["guest's"]);
   });
+});
+
+it.each(["{", "null", "[]", '{"playcounter:v1":"{"}', '{"playcounter:v1":35}'])(
+  "preserves the marker and retries a damaged owner snapshot %s",
+  async (damaged) => {
+    await visiting();
+    const saved = parked;
+    marked = false;
+    parked = damaged;
+    await expect(checkVisitAtStart()).rejects.toThrow();
+    expect(isVisiting()).toBe(true);
+    expect(parked).toBe(damaged);
+    parked = saved;
+    expect(await checkVisitAtStart()).toBe("ended");
+    expect(await checkVisitAtStart()).toBe("none");
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({ sessions: ["owner's"] });
+  },
+);
+
+it("fails closed when the status cannot be read or the parked directory is missing", async () => {
+  await visiting();
+  invokeMock.mockRejectedValueOnce(new Error("read error"));
+  await expect(checkVisitAtStart()).rejects.toThrow();
+  parked = null;
+  marked = false;
+  await expect(checkVisitAtStart()).rejects.toThrow();
+  expect(isVisiting()).toBe(true);
+  expect(relaunchMock).not.toHaveBeenCalled();
 });

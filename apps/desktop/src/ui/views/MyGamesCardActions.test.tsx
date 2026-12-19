@@ -1171,22 +1171,33 @@ const phoneSession: Session = {
   durationSeconds: 1800,
 };
 
-it("shows phone play in Mobile without PC warnings or file actions", async () => {
+it("shows phone play in PlayCounter App without PC warnings or file actions", async () => {
   useAppStore.setState({ recentSessions: [phoneSession] });
   addGameWithoutFile(DRAGON_AGE);
   await act(() => root.render(<LibraryTestShell />));
   const tab = container.querySelector<HTMLButtonElement>("#library-tab-mobile");
-  expect(tab?.textContent).toContain("Mobile");
+  expect(tab?.textContent).toContain("PlayCounter App");
+  const mobileMark = 'img[src="/brand/playcounter-mobile.svg"]';
+  expect(tab?.querySelector(mobileMark)).not.toBeNull();
   await act(async () => tab!.click());
+  expect(
+    container.querySelector('[data-tour="games-toolbar"] h2')?.textContent,
+  ).toBe("PlayCounter App");
   expect(container.querySelectorAll(".game-library-card")).toHaveLength(1);
   expect(card().textContent).toContain("Angry Birds");
   expect(
-    card().querySelector('[title="Mobile: Played on your iPhone"]'),
+    card().querySelector(
+      `[title="PlayCounter App: Played on your iPhone"] ${mobileMark}`,
+    ),
   ).not.toBeNull();
   expect(trackingWarning()).toBeNull();
   expect(cardButton("Set launch file")).toBeUndefined();
-  expect(card().textContent).not.toContain("Not launchable");
+  expect(card().textContent).toContain("Not launchable");
   await openFilesTab("Angry Birds", "Origin");
+  expect(filesPanel()).toContain("PlayCounter App");
+  expect(
+    document.querySelector(`#game-details-panel-files ${mobileMark}`),
+  ).not.toBeNull();
   expect(filesPanel()).toContain("Recorded on iPhone");
   expect(filesPanel()).not.toContain("Known file matches");
 });
@@ -1199,9 +1210,12 @@ it("marks and unmarks a game in the menu without changing its sessions", async (
   await clickButtonWith("Mark as mobile game");
   expect(trackingWarning()).toBeNull();
   expect(cardButton("Set launch file")).toBeUndefined();
+  expect(card().textContent).toContain("Not launchable");
   expect(container.querySelector("#library-tab-mobile")).not.toBeNull();
   expect(
-    card().querySelector('[title="Mobile: Marked as a mobile game"]'),
+    card().querySelector(
+      '[title="PlayCounter App: Marked as a mobile game"]',
+    ),
   ).not.toBeNull();
   await openCardMenu();
   expect(menuText()).not.toContain("Check for Matches");
@@ -1226,7 +1240,7 @@ it("keeps the PC controls for a mobile game with an Epic copy", async () => {
   await act(() => root.render(<LibraryTestShell />));
   expect(container.querySelectorAll(".game-library-card")).toHaveLength(1);
   expect(
-    card().querySelector('[title="Mobile: Played on your iPhone"]'),
+    card().querySelector('[title="PlayCounter App: Played on your iPhone"]'),
   ).not.toBeNull();
   expect(card().querySelector('[title^="New PC sessions"]')).not.toBeNull();
   expect(cardButton("Set launch file")).toBeDefined();

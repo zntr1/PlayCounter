@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invokeMedia } from "./mediaAccess";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
+
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Session } from "@playcounter/shared";
 import { useMemo } from "react";
@@ -287,10 +289,11 @@ export function disposeLinkedMedia() {
 }
 
 export async function loadLinkedMedia() {
+  if (isVisiting()) return;
   const current = lifecycle;
   lastRefreshAt = Date.now();
   try {
-    const snapshot = await invoke<MediaSnapshot>("media_list_all");
+    const snapshot = await invokeMedia<MediaSnapshot>("media_list_all");
     if (current && current.disposed) return;
     applySnapshot(snapshot);
   } catch (error) {
@@ -299,7 +302,7 @@ export async function loadLinkedMedia() {
 }
 
 export async function linkMediaFiles(gameKey: string, paths: string[]) {
-  const snapshot = await invoke<MediaSnapshot>("media_link_files", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_link_files", {
     gameKey,
     paths,
   });
@@ -312,7 +315,7 @@ export async function linkMediaFolder(
   path: string,
   recursive = true,
 ) {
-  const snapshot = await invoke<MediaSnapshot>("media_link_folder", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_link_folder", {
     gameKey,
     path,
     recursive,
@@ -322,7 +325,7 @@ export async function linkMediaFolder(
 }
 
 export async function unlinkMediaFile(gameKey: string, path: string) {
-  const snapshot = await invoke<MediaSnapshot>("media_unlink_file", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_unlink_file", {
     gameKey,
     path,
   });
@@ -331,7 +334,7 @@ export async function unlinkMediaFile(gameKey: string, path: string) {
 }
 
 export async function unlinkMediaFolder(gameKey: string, path: string) {
-  const snapshot = await invoke<MediaSnapshot>("media_unlink_folder", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_unlink_folder", {
     gameKey,
     path,
   });
@@ -340,7 +343,7 @@ export async function unlinkMediaFolder(gameKey: string, path: string) {
 }
 
 export async function hideMediaFile(gameKey: string, path: string) {
-  const snapshot = await invoke<MediaSnapshot>("media_hide_file", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_hide_file", {
     gameKey,
     path,
   });
@@ -349,7 +352,7 @@ export async function hideMediaFile(gameKey: string, path: string) {
 }
 
 export async function unhideGameMediaFiles(gameKey: string) {
-  const snapshot = await invoke<MediaSnapshot>("media_unhide_game_files", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_unhide_game_files", {
     gameKey,
   });
   applySnapshot(snapshot);
@@ -357,7 +360,7 @@ export async function unhideGameMediaFiles(gameKey: string) {
 }
 
 export async function deleteLinkedMediaFile(gameKey: string, path: string) {
-  const snapshot = await invoke<MediaSnapshot>("media_delete", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_delete", {
     gameKey,
     path,
   });
@@ -370,7 +373,7 @@ export async function relocateMediaFile(
   oldPath: string,
   newPath: string,
 ) {
-  const snapshot = await invoke<MediaSnapshot>("media_relocate_file", {
+  const snapshot = await invokeMedia<MediaSnapshot>("media_relocate_file", {
     gameKey,
     oldPath,
     newPath,
@@ -383,9 +386,9 @@ export async function remapLinkedMediaGameKey(
   oldGameKey: string,
   newGameKey: string,
 ) {
-  if (!oldGameKey || !newGameKey || oldGameKey === newGameKey) return;
+  if (isVisiting() || !oldGameKey || !newGameKey || oldGameKey === newGameKey) return;
   try {
-    const snapshot = await invoke<MediaSnapshot>("media_remap_game_key", {
+    const snapshot = await invokeMedia<MediaSnapshot>("media_remap_game_key", {
       oldGameKey,
       newGameKey,
     });
@@ -399,7 +402,7 @@ export async function setLinkedMediaCaption(
   path: string,
   caption: string | null,
 ) {
-  const saved = await invoke<string | null>("media_set_caption", {
+  const saved = await invokeMedia<string | null>("media_set_caption", {
     path,
     caption,
   });
@@ -423,7 +426,7 @@ export async function setLinkedMediaCaption(
 
 export async function makeMediaPreview(path: string): Promise<string | null> {
   try {
-    return await invoke<string>("media_preview", { path });
+    return await invokeMedia<string>("media_preview", { path });
   } catch (error) {
     console.error("media preview failed", error);
     return null;
@@ -431,15 +434,15 @@ export async function makeMediaPreview(path: string): Promise<string | null> {
 }
 
 export function openLinkedMedia(path: string) {
-  return invoke("media_open", { path });
+  return invokeMedia("media_open", { path });
 }
 
 export function revealLinkedMedia(path: string) {
-  return invoke("media_reveal", { path });
+  return invokeMedia("media_reveal", { path });
 }
 
 export function openLinkedMediaFolder(path: string) {
-  return invoke("media_open_folder", { path });
+  return invokeMedia("media_open_folder", { path });
 }
 
 /** Opens the native File Explorer multi-file picker for screenshots & video clips. */
@@ -500,7 +503,7 @@ export async function linkDroppedMediaPaths(
   paths: string[],
 ): Promise<{ linkedFiles: number; linkedFolders: number }> {
   if (!paths.length) return { linkedFiles: 0, linkedFolders: 0 };
-  const [files, folders] = await invoke<[string[], string[]]>(
+  const [files, folders] = await invokeMedia<[string[], string[]]>(
     "media_classify_paths",
     { paths },
   );

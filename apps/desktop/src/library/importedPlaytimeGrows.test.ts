@@ -4,7 +4,7 @@ import {
   milestoneMetrics,
   recordedSecondsByGame,
 } from "@playcounter/core/milestones";
-import { persistAppState, STORAGE_KEY } from "../persistence";
+import { persistAppState, readPersistedRecord, STORAGE_KEY } from "../persistence";
 import {
   effectiveTotalSeconds,
   trackedSinceReadSeconds,
@@ -272,6 +272,50 @@ function xboxRead(hours: number, readAt: string): LibraryImportCommit {
     entry: { ...read.entry, provider: "xbox", externalId: "200" },
   };
 }
+
+it("serializes separate PC and console snapshots for every copy of a canonical game", () => {
+  const read = steamRead(25);
+  const copies = (["steam", "xbox", "playstation", "nintendo", "gog"] as const)
+    .map((provider, i) => ({
+      ...read,
+      entry: {
+        ...read.entry,
+        provider,
+        gameId: i + 1,
+        providerSeconds: provider === "gog" ? null : read.entry.providerSeconds,
+      },
+    }));
+  const time = "2026-09-10T12:00:00.000Z";
+  useAppStore.setState({
+    recentSessions: [
+      session(2, time),
+      { ...session(3, time), origin: "playstation", console: "PS5" },
+      { ...session(4, time), origin: "iphone" },
+    ],
+  });
+  const snapshots = () =>
+    (readPersistedRecord().libraryImports as LibraryImportEntry[]).map(
+      ({ provider, recordedSecondsAtRead }) => [provider, recordedSecondsAtRead],
+    );
+  commitLibraryImports(copies);
+  expect(snapshots()).toEqual([
+    ["steam", 2 * H],
+    ["xbox", 2 * H],
+    ["playstation", 3 * H],
+    ["nintendo", 3 * H],
+    ["gog", undefined],
+  ]);
+
+  play(1, "2026-10-02T12:00:00.000Z");
+  commitLibraryImports([steamRead(26, "2026-10-03T12:00:00.000Z")]);
+  expect(snapshots()).toEqual([
+    ["steam", 3 * H],
+    ["xbox", 3 * H],
+    ["playstation", 3 * H],
+    ["nintendo", 3 * H],
+    ["gog", undefined],
+  ]);
+});
 
 describe("Hitman: Steam first, then Game Pass", () => {
   it("adds the Game Pass hours when Xbox is imported later and keeps growing", () => {

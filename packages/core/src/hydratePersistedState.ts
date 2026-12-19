@@ -664,13 +664,49 @@ export function hydratePersistedState(
     ].some((values) => Array.isArray(values) && values.length > 0);
   const exeCacheMap = new Map(
     (persisted.exeCache ?? []).map((entry) => {
-      const { runningSince: _runningSince, ...rest } = entry;
+      const { runningSince, folderRuntime, ...fields } = entry;
+      const rest: ExeCacheEntry = fields;
+      if (options.whileRunning && runningSince)
+        rest.runningSince = runningSince;
+      if (entry.state === "unmatched" && Array.isArray(folderRuntime)) {
+        const seen = new Set<string>();
+        const copies = folderRuntime.flatMap((copy) => {
+          if (
+            typeof copy?.exePath !== "string" ||
+            !isWindowsExecutablePath(copy.exePath)
+          )
+            return [];
+          const path = normalizeWindowsDir(copy.exePath);
+          if (
+            !path ||
+            seen.has(path) ||
+            !path.endsWith("\\" + entry.exeName.toLowerCase())
+          )
+            return [];
+          seen.add(path);
+          const seconds = copy.trackedSeconds;
+          return [
+            {
+              exePath: copy.exePath,
+              ...(seconds && Number.isFinite(seconds) && seconds > 0
+                ? { trackedSeconds: seconds }
+                : {}),
+              ...(options.whileRunning &&
+              copy.runningSince &&
+              Number.isFinite(Date.parse(copy.runningSince))
+                ? { runningSince: copy.runningSince }
+                : {}),
+            },
+          ];
+        });
+        if (copies.length) rest.folderRuntime = copies;
+      }
       // Came in with a backup before its time was marked (backup.ts), and has
       // not run here: the other PC counted all of it.
       if (rest.fromBackup && rest.trackedSeconds) rest.countedElsewhere = true;
       const normalized = normalizeApprovedCommunityIdentifierSource(
         // While the app runs, an app that runs keeps its open window.
-        inferSuggestionStatus(options.whileRunning ? entry : rest),
+        inferSuggestionStatus(rest),
       );
       return [entry.exeName.toLowerCase(), normalized] as const;
     }),

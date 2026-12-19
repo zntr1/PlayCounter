@@ -503,6 +503,9 @@ export function WebLibraryRow({ level, disabled }: SettingsRowProps) {
 /** The address this PC is signed in with, and signing out. */
 export function SignOutRow({ level, disabled }: SettingsRowProps) {
   const email = useAccount((state) => state.session?.email ?? "");
+  const displayName = useAccount(
+    (state) => state.session?.displayName?.trim() || null,
+  );
   const art = usePlayerProfileArt();
   const [signingOut, setSigningOut] = useState(false);
   return (
@@ -511,10 +514,29 @@ export function SignOutRow({ level, disabled }: SettingsRowProps) {
         id="accountSignOut"
         level={level}
         disabled={disabled}
-        icon={
-          <ProfileAvatar art={art} className="h-8 w-8 ring-1 ring-border" />
+        leading={
+          <ProfileAvatar
+            art={art}
+            iconSize={26}
+            className="h-14 w-14 ring-1 ring-border"
+          />
         }
-        title={<span className="[overflow-wrap:anywhere]">{email}</span>}
+        title={
+          <span className="[overflow-wrap:anywhere]">
+            {displayName ? (
+              email ? (
+                <>
+                  {displayName}{" "}
+                  <span className="font-normal text-text-muted">({email})</span>
+                </>
+              ) : (
+                displayName
+              )
+            ) : (
+              email
+            )}
+          </span>
+        }
         description={t(
           "Settings, launcher sign-ins, paths and launch files stay on each PC.",
         )}

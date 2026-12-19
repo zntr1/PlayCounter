@@ -220,6 +220,50 @@ const images = (scope: ParentNode) =>
 const viewer = () => document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="screenshot-viewer-title"]');
 
 describe("the Screenshots tab", () => {
+  it("renders a moving window while keeping the full viewer list", async () => {
+    details({});
+    useScreenshots.setState({
+      files: Array.from({ length: 2000 }, (_, i) =>
+        toScreenshot(picture(NAME, at(1, 0) + i * 60_000)),
+      ),
+    });
+    let top = 0;
+    const zoom = 1.25;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return new DOMRect(
+          0,
+          this.tagName === "UL" ? top * zoom : 0,
+          300 * zoom,
+          this.tagName === "LI" ? 200 * zoom : 800,
+        );
+      },
+    );
+    await openTab();
+    const list = section("Your media").querySelector("ul")!;
+    list.style.width = "300px";
+    list.style.rowGap = "10px";
+    list.style.gridTemplateColumns = "300px";
+    const tiles = () => [
+      ...list.querySelectorAll<HTMLButtonElement>("[data-shot]"),
+    ];
+    expect(tiles().length).toBeLessThan(30);
+    expect(tiles()[0].closest("li")!.getAttribute("aria-posinset")).toBe("1");
+    top = -21_000;
+    await act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    const first = tiles()[0];
+    const index =
+      Number(first.closest("li")!.getAttribute("aria-posinset")) - 1;
+    expect(index).toBe(98);
+    expect(list.style.paddingTop).toBe("20580px");
+    expect(tiles().length).toBeLessThan(30);
+    await act(() => first.click());
+    expect(useScreenshotViewer.getState().shots).toHaveLength(2000);
+    expect(useScreenshotViewer.getState().index).toBe(index);
+  });
+
   it("sits after How long to beat and counts your pictures and IGDB's", async () => {
     ownPictures();
     details({ screenshotUrls: IGDB_SHOTS });
@@ -505,6 +549,40 @@ describe("the Screenshots tab", () => {
 });
 
 describe("the strip on General", () => {
+  it("keeps the scrollport narrow and opens the last IGDB picture at the end of a long strip", async () => {
+    details({ screenshotUrls: IGDB_SHOTS });
+    useScreenshots.setState({
+      files: Array.from({ length: 2000 }, (_, i) =>
+        toScreenshot(picture(NAME, at(1, 0) + i * 60_000)),
+      ),
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return new DOMRect(0, 0, this.tagName === "LI" ? 220 : 680, 125);
+      },
+    );
+    await openDetails();
+    const strip = document.querySelector<HTMLElement>(
+      "[data-screenshot-strip]",
+    )!;
+    Object.defineProperty(strip, "clientWidth", { value: 680 });
+    strip.style.width = "680px";
+    strip.style.columnGap = "10px";
+    await act(() => {
+      strip.scrollLeft = 2000 * 230;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(strip.children.length).toBeLessThan(12);
+    expect(strip.style.paddingLeft).toBeFalsy();
+    expect(
+      (strip.firstElementChild as HTMLElement).style.marginInlineStart,
+    ).toBe("459540px");
+    const last = strip.lastElementChild!;
+    expect(last.getAttribute("aria-posinset")).toBe("2003");
+    await act(() => last.querySelector("button")!.click());
+    expect(useScreenshotViewer.getState().index).toBe(2002);
+  });
+
   it("shows yours first, marked as yours, then IGDB's, and Show all opens the tab", async () => {
     ownPictures();
     details({ screenshotUrls: IGDB_SHOTS });

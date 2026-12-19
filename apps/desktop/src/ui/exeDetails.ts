@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { createExeCache } from "./exeCache";
 
 /* Product name and publisher from an executable's version info, read on this
-   PC only. One read per path for the app's lifetime, like ExeIcon; failures
-   are cached as null so odd binaries are not retried on every render. */
+   PC only. Budget up to 1 KiB per path on average for three short labels. */
 
 export type ExeDetails = {
   productName?: string;
@@ -11,28 +11,21 @@ export type ExeDetails = {
   companyName?: string;
 };
 
-const pending = new Map<string, Promise<ExeDetails | null>>();
-const resolved = new Map<string, ExeDetails | null>();
+const cache = createExeCache(
+  (exePath) => invoke<ExeDetails>("get_exe_details", { exePath }),
+  1024,
+  1024 * 1024,
+  (details) =>
+    (details.productName?.length ?? 0) +
+    (details.fileDescription?.length ?? 0) +
+    (details.companyName?.length ?? 0),
+);
 
-export function loadExeDetails(exePath: string) {
-  const key = exePath.toLowerCase();
-  let request = pending.get(key);
-  if (!request) {
-    request = invoke<ExeDetails>("get_exe_details", { exePath })
-      .then((details) => details ?? null)
-      .catch(() => null)
-      .then((details) => {
-        resolved.set(key, details);
-        return details;
-      });
-    pending.set(key, request);
-  }
-  return request;
-}
+export const loadExeDetails = cache.load;
 
 /** Details already read for a path, without waiting. */
 export function peekExeDetails(exePath: string | null | undefined) {
-  return exePath ? (resolved.get(exePath.toLowerCase()) ?? null) : null;
+  return exePath ? cache.peek(exePath) : null;
 }
 
 export function useExeDetails(exePath: string | null | undefined) {

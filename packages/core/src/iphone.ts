@@ -41,6 +41,8 @@ import {
   type PersistedState,
 } from "./hydratePersistedState";
 import { ownGamesFromState } from "./library/ownGames";
+import { AUTOMATIC_CROP } from "./account/profile";
+import { providerFloorKey } from "./library/playtimeFloor";
 import { setPerFolderFiles } from "./library/perFolderFiles";
 import { normalizePlayCounterLibraryEntry } from "./library/playcounterLibrary";
 import { sanitizePersistedShape } from "./persistedShape";
@@ -230,6 +232,7 @@ const identityOf = (state: HydratedState) => {
 /** The account's records become the library every other call reads. */
 export function load(recordsJson: string, optionsJson = "{}") {
   editIndex = null;
+  summaries = null;
   const records = JSON.parse(recordsJson) as AccountRecordValue[];
   const options = JSON.parse(optionsJson) as LoadOptions;
   setPerFolderFiles(options.perFolderFiles ?? []);
@@ -253,12 +256,69 @@ export function load(recordsJson: string, optionsJson = "{}") {
 /** Forgets the library, as after signing out. */
 export function unload() {
   editIndex = null;
+  summaries = null;
   loaded = null;
   held = new Map();
 }
 
 const needsPc = (shelf: PersonalShelf) =>
   shelf.filters?.installed !== undefined;
+
+// Games and the profile are read together in one CoreEngine turn.
+let summaries: {
+  at: number;
+  games: ReturnType<typeof ownGamesFromState>;
+} | null = null;
+function libraryGames(nowMs: number) {
+  if (summaries?.at !== nowMs) {
+    summaries = {
+      at: nowMs,
+      games: ownGamesFromState(
+        { ...library(), userIgnoredProcesses: new Set() },
+        nowMs,
+      ),
+    };
+  }
+  return summaries.games;
+}
+
+/** The same manual pick or most-played game as the desktop profile.
+ * The iPhone resolves current IGDB art without changing a game's identity. */
+export function profilePicture(nowMs: number) {
+  const state = library();
+  const games = libraryGames(nowMs);
+  const picture = state.playerProfile.picture;
+  const key = picture && providerFloorKey(picture.game);
+  const picked = key && games.find((game) => providerFloorKey(game) === key);
+  let game = picked || undefined;
+  if (!game) {
+    for (const candidate of games) {
+      if (candidate.totalSeconds <= 0) continue;
+      if (
+        !game ||
+        candidate.totalSeconds > game.totalSeconds ||
+        (candidate.totalSeconds === game.totalSeconds &&
+          candidate.name.localeCompare(game.name) < 0)
+      ) {
+        game = candidate;
+      }
+    }
+  }
+  if (!game) return "null";
+  const identity = identityOf(state)({ ...game, gameName: game.name });
+  const { x, y, zoom } = picked && picture ? picture : AUTOMATIC_CROP;
+  return JSON.stringify({
+    pickedCoverUrl: state.customCoverArt[identity],
+    igdbId:
+      game.source !== "custom" && identity.startsWith("igdb#")
+        ? Number(identity.slice(5))
+        : undefined,
+    coverUrl: game.coverUrl,
+    x,
+    y,
+    zoom,
+  });
+}
 
 export function games(nowMs: number) {
   const state = library();
@@ -267,50 +327,48 @@ export function games(nowMs: number) {
     (shelf) => shelf.filters && !needsPc(shelf),
   );
   return JSON.stringify(
-    ownGamesFromState({ ...state, userIgnoredProcesses: new Set() }, nowMs).map(
-      (game): IphoneGame => {
-        const journal = getGameJournal(state, { ...game, gameName: game.name });
-        const hidden = journalHiddenIn(journal, state.personalShelves, "all");
-        return {
-          key: identity({ ...game, gameName: game.name }),
-          gameId: game.gameId,
-          source: game.source,
-          igdbId: game.igdbId,
-          name: game.name,
-          coverUrl: game.coverUrl,
-          totalSeconds: game.totalSeconds,
-          sessionCount: game.sessionCount,
-          lastPlayedAt:
-            game.hasLastPlayedEvidence || game.sessionCount > 0
-              ? game.lastPlayedAt
-              : undefined,
-          addedAt: game.addedAt,
-          providers: [...new Set(game.libraryImports.map((it) => it.provider))],
-          emulators: game.emulatorIds,
-          status: journal.status,
-          tier: journal.tier,
-          favorite: journal.favorite,
-          note: journal.note,
-          shelfIds: journal.shelfIds,
-          // A shelf that narrows all games leaves out what is hidden there.
-          filledShelfIds: hidden
-            ? []
-            : filling
-                .filter((shelf) =>
-                  matchesLibraryFilters(game, journal, shelf.filters!, nowMs),
-                )
-                .map((shelf) => shelf.id),
-          hidden,
-          removable:
-            held.has(`library igdb#${game.igdbId}`) &&
-            game.sessionCount === 0 &&
-            game.archivedSeconds === 0 &&
-            game.libraryImports.length === 0 &&
-            game.exeNames.length === 0 &&
-            game.emulatorIds.length === 0,
-        };
-      },
-    ),
+    libraryGames(nowMs).map((game): IphoneGame => {
+      const journal = getGameJournal(state, { ...game, gameName: game.name });
+      const hidden = journalHiddenIn(journal, state.personalShelves, "all");
+      return {
+        key: identity({ ...game, gameName: game.name }),
+        gameId: game.gameId,
+        source: game.source,
+        igdbId: game.igdbId,
+        name: game.name,
+        coverUrl: game.coverUrl,
+        totalSeconds: game.totalSeconds,
+        sessionCount: game.sessionCount,
+        lastPlayedAt:
+          game.hasLastPlayedEvidence || game.sessionCount > 0
+            ? game.lastPlayedAt
+            : undefined,
+        addedAt: game.addedAt,
+        providers: [...new Set(game.libraryImports.map((it) => it.provider))],
+        emulators: game.emulatorIds,
+        status: journal.status,
+        tier: journal.tier,
+        favorite: journal.favorite,
+        note: journal.note,
+        shelfIds: journal.shelfIds,
+        // A shelf that narrows all games leaves out what is hidden there.
+        filledShelfIds: hidden
+          ? []
+          : filling
+              .filter((shelf) =>
+                matchesLibraryFilters(game, journal, shelf.filters!, nowMs),
+              )
+              .map((shelf) => shelf.id),
+        hidden,
+        removable:
+          held.has(`library igdb#${game.igdbId}`) &&
+          game.sessionCount === 0 &&
+          game.archivedSeconds === 0 &&
+          game.libraryImports.length === 0 &&
+          game.exeNames.length === 0 &&
+          game.emulatorIds.length === 0,
+      };
+    }),
   );
 }
 

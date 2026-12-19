@@ -173,22 +173,43 @@ fn scan_local_games_windows() -> XboxLocalScan {
 
 #[cfg(windows)]
 fn xbox_game_roots() -> Vec<PathBuf> {
+    roots_with_status().0
+}
+
+#[cfg(windows)]
+fn roots_with_status() -> (Vec<PathBuf>, bool) {
     let mut roots = Vec::new();
     let drive_mask = unsafe { GetLogicalDrives() };
+    let mut complete = drive_mask != 0;
     for index in 0..26u8 {
         if drive_mask & (1u32 << index) == 0 {
             continue;
         }
         let drive = PathBuf::from(format!("{}:\\", char::from(b'A' + index)));
         roots.push(drive.join("XboxGames"));
-        if let Some(relative) = read_gaming_root(&drive.join(".GamingRoot")) {
+        let marker = drive.join(".GamingRoot");
+        if let Some(relative) = read_gaming_root(&marker) {
             roots.push(drive.join(relative));
+        } else if !matches!(marker.try_exists(), Ok(false)) {
+            complete = false;
         }
     }
 
     let mut seen = BTreeSet::new();
-    roots.retain(|root| seen.insert(path_string(root).to_ascii_lowercase()) && root.is_dir());
-    roots
+    roots.retain(|root| {
+        if !seen.insert(path_string(root).to_ascii_lowercase()) {
+            return false;
+        }
+        match fs::metadata(root) {
+            Ok(info) => info.is_dir(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => {
+                complete = false;
+                false
+            }
+        }
+    });
+    (roots, complete)
 }
 
 #[cfg(windows)]
@@ -327,9 +348,11 @@ fn read_game_config(path: &Path) -> Result<GameConfig, String> {
     let mut config = GameConfig::default();
     let mut reading_title_id = false;
 
+    let mut depth = 0usize;
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) => {
+                depth += 1;
                 let name = element.local_name();
                 if name.as_ref().eq_ignore_ascii_case("TitleId") {
                     reading_title_id = true;
@@ -342,14 +365,17 @@ fn read_game_config(path: &Path) -> Result<GameConfig, String> {
             Ok(Event::Text(text)) if reading_title_id && config.title_id.is_none() => {
                 config.title_id = Some(text.xml_content(XmlVersion::Implicit1_0).into_owned());
             }
-            Ok(Event::End(element))
+            Ok(Event::End(element)) => {
+                depth -= 1;
                 if element
                     .local_name()
                     .as_ref()
-                    .eq_ignore_ascii_case("TitleId") =>
-            {
-                reading_title_id = false;
+                    .eq_ignore_ascii_case("TitleId")
+                {
+                    reading_title_id = false;
+                }
             }
+            Ok(Event::Eof) if depth != 0 => return Err("Incomplete MicrosoftGame.config".into()),
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(error) => return Err(error.to_string()),
@@ -370,11 +396,13 @@ fn read_app_identity(
     let xml = fs::read_to_string(path).map_err(|error| error.to_string())?;
     let mut reader = Reader::from_str(xml.trim_start_matches('\u{feff}'));
     reader.config_mut().trim_text(true);
+    reader.config_mut().expand_empty_elements = true;
     let mut identity = AppIdentity::default();
-
+    let mut depth = 0usize;
     loop {
         match reader.read_event() {
-            Ok(Event::Start(element) | Event::Empty(element)) => {
+            Ok(Event::Start(element)) => {
+                depth += 1;
                 let name = element.local_name();
                 if name.as_ref().eq_ignore_ascii_case("Identity") {
                     identity.package_name = attribute_value(&element, "Name")?;
@@ -390,6 +418,8 @@ fn read_app_identity(
                     }
                 }
             }
+            Ok(Event::End(_)) => depth -= 1,
+            Ok(Event::Eof) if depth != 0 => return Err("Incomplete appxmanifest.xml".into()),
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(error) => return Err(error.to_string()),
@@ -513,22 +543,115 @@ pub fn installed_games() -> Vec<InstalledGame> {
     }
 }
 
-/// Whether Windows still has this Xbox title registered. Off Windows the answer
-/// is unknown, which must not be read as uninstalled.
-pub fn is_installed(external_id: &str) -> bool {
-    let Ok(title_id) = parse_external_id(external_id, "play") else {
-        return false;
-    };
+/// One verification pass over the mounted Xbox roots. A positive match
+/// wins even if a different root is unreadable. Absence only proves an
+/// uninstall when all possible locations were checked.
+#[derive(Default)]
+pub struct InstalledTitles {
+    registered: BTreeSet<u32>,
+    uncertain: BTreeSet<u32>,
+    complete: bool,
+}
 
-    #[cfg(windows)]
-    {
-        find_application_user_model_id(title_id).is_some()
+impl InstalledTitles {
+    pub fn read() -> Self {
+        #[cfg(windows)]
+        {
+            let (roots, complete) = roots_with_status();
+            Self::scan(roots, complete, |name, publisher| {
+                let family = package_family_name(name, publisher).ok()?;
+                package_family_is_registered(&family)
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            Self::default()
+        }
     }
 
-    #[cfg(not(windows))]
-    {
-        let _ = title_id;
-        true
+    pub fn state(&self, external_id: &str) -> Option<bool> {
+        let id = parse_external_id(external_id, "play").ok()?;
+        if self.registered.contains(&id) {
+            Some(true)
+        } else if !self.complete || self.uncertain.contains(&id) {
+            None
+        } else {
+            Some(false)
+        }
+    }
+
+    #[cfg(any(windows, test))]
+    fn scan(
+        roots: Vec<PathBuf>,
+        complete: bool,
+        mut registered: impl FnMut(&str, &str) -> Option<bool>,
+    ) -> Self {
+        let mut titles = Self {
+            complete,
+            ..Self::default()
+        };
+        for root in roots {
+            let Ok(entries) = fs::read_dir(root) else {
+                titles.complete = false;
+                continue;
+            };
+            for entry in entries {
+                let Ok((entry, kind)) = entry.and_then(|e| Ok((e.path(), e.file_type()?))) else {
+                    titles.complete = false;
+                    continue;
+                };
+                if !kind.is_dir() {
+                    continue;
+                }
+                let Some(config_path) = game_config_path(&entry) else {
+                    // Inaccessible metadata and a partly installed game
+                    // cannot justify removing any stored launch target.
+                    titles.complete = false;
+                    continue;
+                };
+                let Ok(config) = read_game_config(&config_path) else {
+                    titles.complete = false;
+                    continue;
+                };
+                let Some(id) = config
+                    .title_id
+                    .as_deref()
+                    .and_then(|value| {
+                        u32::from_str_radix(value.trim().trim_start_matches("0x"), 16).ok()
+                    })
+                    .filter(|id| *id != 0)
+                else {
+                    titles.complete = false;
+                    continue;
+                };
+                // Match the exact application launch_app would activate.
+                let status = config_path.parent().and_then(|folder| {
+                    let identity = read_app_identity(
+                        &folder.join("appxmanifest.xml"),
+                        config.application_id.as_deref(),
+                    )
+                    .ok()?;
+                    identity
+                        .application_id
+                        .as_deref()
+                        .filter(|id| !id.trim().is_empty())?;
+                    registered(
+                        identity.package_name.as_deref()?,
+                        identity.publisher.as_deref()?,
+                    )
+                });
+                match status {
+                    Some(true) => {
+                        titles.registered.insert(id);
+                    }
+                    None => {
+                        titles.uncertain.insert(id);
+                    }
+                    Some(false) => {}
+                }
+            }
+        }
+        titles
     }
 }
 
@@ -764,6 +887,81 @@ mod tests {
             "playcounter-xbox-missing-{}",
             uuid::Uuid::new_v4()
         ))));
+    }
+
+    fn verification_fixture(root: &Path, id: u32) -> PathBuf {
+        let path = root.join(format!("Game-{id}")).join("Content");
+        fs::create_dir_all(&path).unwrap();
+        fs::write(
+            path.join("MicrosoftGame.config"),
+            format!(r#"<Game><TitleId>{id:X}</TitleId><Executable Id="Play" /></Game>"#),
+        )
+        .unwrap();
+        fs::write(
+            path.join("appxmanifest.xml"),
+            format!(r#"<Package><Identity Name="Game-{id}" Publisher="CN=Example"/><Application Id="Play"/></Package>"#),
+        ).unwrap();
+        path
+    }
+
+    #[test]
+    fn verifies_a_batch_once_and_distinguishes_unregistered_from_unknown() {
+        let root =
+            std::env::temp_dir().join(format!("playcounter-verify-{}", uuid::Uuid::new_v4()));
+        for id in 1..=100 {
+            verification_fixture(&root, id);
+        }
+        let mut calls = 0;
+        let titles = InstalledTitles::scan(vec![root.clone()], true, |name, publisher| {
+            assert_eq!(publisher, "CN=Example");
+            calls += 1;
+            match name {
+                "Game-1" => Some(false),
+                "Game-2" => None,
+                _ => Some(true),
+            }
+        });
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(calls, 100);
+        for id in 3..=100 {
+            assert_eq!(titles.state(&id.to_string()), Some(true));
+        }
+        assert_eq!(titles.state("1"), Some(false));
+        assert_eq!(titles.state("2"), None);
+        assert_eq!(titles.state("101"), Some(false));
+        assert_eq!(titles.state("invalid"), None);
+    }
+
+    #[test]
+    fn incomplete_configs_and_missing_roots_do_not_prove_an_uninstall() {
+        let root =
+            std::env::temp_dir().join(format!("playcounter-verify-{}", uuid::Uuid::new_v4()));
+        let path = verification_fixture(&root, 77);
+        let config = path.join("MicrosoftGame.config");
+        let manifest = path.join("appxmanifest.xml");
+        fs::rename(&manifest, path.join("unavailable.xml")).unwrap();
+        let verify = || InstalledTitles::scan(vec![root.clone()], true, |_, _| Some(true));
+        assert_eq!(verify().state("77"), None);
+        for bad in [
+            r#"<Package><Identity Name="X" Publisher="Y"/><Application Id="Helper"/></Package>"#,
+            r#"<Package><Identity Name="X" Publisher="Y"/><Application Id="Play"/>"#,
+        ] {
+            fs::write(&manifest, bad).unwrap();
+            assert_eq!(verify().state("77"), None);
+        }
+        verification_fixture(&root, 77);
+        assert_eq!(verify().state("77"), Some(true));
+        for bad in [
+            "<Game><TitleId>4D</TitleId>",
+            "<Game><TitleId>bad id</TitleId></Game>",
+        ] {
+            fs::write(&config, bad).unwrap();
+            assert_eq!(verify().state("77"), None);
+        }
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(verify().state("77"), None);
+        let missing_drive = InstalledTitles::scan(vec![], false, |_, _| Some(false));
+        assert_eq!(missing_drive.state("77"), None);
     }
 
     #[test]

@@ -56,6 +56,20 @@ export function VisitNotice() {
 /** Signing out of a visit ends it: what goes, what stays, then the end. */
 export function EndVisitDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+
+  async function finish(discard = false) {
+    setBusy(true);
+    try {
+      if (!(await endVisitHere({ discard }))) {
+        setUnsent(true);
+        setBusy(false);
+      }
+    } catch {
+      // Recovery runs before the library is mounted.
+      window.location.reload();
+    }
+  }
   const holds = useAccount((state) => state.session?.holds ?? null);
   const line = (Icon: LucideIcon, tone: string, text: string) => (
     <li className="flex gap-2.5">
@@ -71,21 +85,22 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
       icon={DoorOpen}
       onClose={busy ? () => {} : onClose}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t("Cancel")}
           </Button>
+          {unsent && (
+            <Button variant="ghost" disabled={busy} onClick={() => void finish(true)}>
+              {t("Discard unsent changes and sign out")}
+            </Button>
+          )}
           <Button
             variant="primary"
             icon={LogOut}
             loading={busy}
-            onClick={() => {
-              setBusy(true);
-              // PlayCounter starts again with its owner's data.
-              void endVisitHere();
-            }}
+            onClick={() => void finish()}
           >
-            {t("Sign out and remove my data")}
+            {unsent ? t("Retry upload") : t("Sign out and remove my data")}
           </Button>
         </div>
       }
@@ -104,10 +119,14 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
               "Removed from this PC: your library, play history and notes from this visit.",
             ),
           )}
-          {line(
+          {unsent ? (
+            <li role="alert" className="font-medium text-danger">
+              {t("Upload unconfirmed. Recent play and edits may still be on this PC only. Retry before leaving. Discarding or quitting deletes unsent changes.")}
+            </li>
+          ) : line(
             ShieldCheck,
             "text-success",
-            t("Your account keeps everything, with what you played here."),
+            t("Sign-out ends active sessions and uploads your play before removing this visit."),
           )}
         </ul>
         {holds && !holds.notes ? (

@@ -33,14 +33,12 @@ const windowControlsReady = setupBootWindowControls();
 
 // A new start during a visit ends it first (docs/visit-mode-plan.md): the
 // app then starts again with its owner's data and never loads the guest's.
-// A failed check loads the app as it is.
+// A failed check must never run the tracker over an unresolved library.
+let checkingVisit = true;
 async function startApp() {
-  try {
-    const { checkVisitAtStart } = await import("../account/visit");
-    if ((await checkVisitAtStart()) === "ended") return;
-  } catch (error) {
-    console.error("visit check failed", error);
-  }
+  const { checkVisitAtStart } = await import("../account/visit");
+  if ((await checkVisitAtStart()) === "ended") return;
+  checkingVisit = false;
   await import("../main");
 }
 
@@ -52,8 +50,9 @@ void startApp().catch((error: unknown) => {
   document.documentElement.setAttribute("data-pc-boot-failed", "true");
   const label = document.querySelector<HTMLElement>(".pc-boot-status");
   if (label)
-    label.textContent =
-      bootTexts["PlayCounter couldn't start. Please try again."];
+    label.textContent = checkingVisit
+      ? bootTexts["Visit recovery paused. Check access to the owner's data and try again."]
+      : bootTexts["PlayCounter couldn't start. Please try again."];
   const retry = document.querySelector<HTMLButtonElement>("#pc-boot-retry");
   if (retry) {
     retry.hidden = false;

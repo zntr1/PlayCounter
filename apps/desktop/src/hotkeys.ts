@@ -1,3 +1,4 @@
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { create } from "zustand";
@@ -109,6 +110,7 @@ function errorText(error: unknown) {
 }
 
 function register(key: HotkeySetting, shortcut: string | null) {
+  if (key.startsWith("screenshot") && isVisiting()) shortcut = null;
   return invoke("set_global_hotkey", { action: actions[key], shortcut });
 }
 

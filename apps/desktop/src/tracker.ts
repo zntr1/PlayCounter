@@ -1,3 +1,5 @@
+import { ProcessScanQueue } from "./processScanQueue";
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { requestJsonResponse,requestWithTimeout } from "./requestJson";
 import { RateLimitError,responseError } from "./rateLimitedFetch";
 import {
@@ -258,6 +260,11 @@ import {
 } from "./emulators/share";
 import { toPublicSnapshots } from "./emulators/publicProjection";
 import { customLocalGameId } from "@playcounter/core/library/localGameIds";
+import {
+  updateFolderRuntime,
+  withoutFolderRuntime,
+  runtimeSeconds,
+} from "./library/folderRuntime";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
 import {
@@ -460,9 +467,8 @@ let trayTimer: number | undefined;
 let unsubscribeTraySync: (() => void) | undefined;
 let stopLibraryImportMatchChecks: (() => void) | undefined;
 let nextSessionSequence = 0;
-let scanInFlight: Promise<void> | undefined;
+const scans = new ProcessScanQueue(runProcessScan);
 let installPresencePingInFlight: Promise<void> | undefined;
-let scanQueued = false;
 let canonicalBackfillDone = false;
 let canonicalBackfillInFlight: Promise<boolean> | undefined;
 const canonicalMetadataCheckedIds = new Set<number>();
@@ -532,6 +538,7 @@ export async function initializeTracker() {
   if (loaded) {
     void startAccount({
       ready: whenNoScanRuns,
+      finishVisitPlay,
       load: loadSavedDataWhileRunning,
     }).catch((error) =>
       logRuntime(`account sync could not start: ${formatError(error)}`),
@@ -563,9 +570,11 @@ export async function initializeTracker() {
   initializeLiveTimer(runningGamePids, (sessionId) => {
     togglePauseSession(sessionId);
   });
-  initializeScreenshots(runningGamePids);
-  initializeLinkedMedia();
-  initializeScreenshotBox(runningGamePids);
+  if (!isVisiting()) {
+    initializeScreenshots(runningGamePids);
+    initializeLinkedMedia();
+    initializeScreenshotBox(runningGamePids);
+  }
   initializeAutoPause({
     gamePids: runningGamePids,
     pause: (sessionId, at) => pauseSession(sessionId, { at, kind: "away" }),
@@ -647,7 +656,8 @@ export async function stopTrackerForReset() {
   disposeNintendoRefresh();
   disposePlaytimeReminder();
   disposeControllerBridge();
-  await scanInFlight;
+  resetMatchLookups();
+  await scans.cancelWaiting();
 }
 
 async function finishTrackerStartup() {
@@ -695,6 +705,8 @@ async function finishTrackerStartup() {
 
   useAppStore.getState().setCleanup(() => {
     logRuntime("tracker cleanup running");
+    resetMatchLookups();
+    void scans.cancelWaiting();
     disposePostGameAchievementRefresh();
     stopFocusLaunchVerification?.();
     stopFocusLaunchVerification = undefined;
@@ -767,7 +779,9 @@ async function finishTrackerStartup() {
       evaluateAndStoreMilestones({
         suppressNotifications: suppressStartupNotifications,
       });
-      await recheckPendingCommunityApprovals("startup");
+      void recheckPendingCommunityApprovals("startup").catch((error) =>
+        logRuntime(`startup approval check failed: ${formatError(error)}`),
+      );
       await requestProcessScan("startup");
       await verifyLaunchTargets("startup");
       await syncLibraryInstalls("startup");
@@ -793,6 +807,7 @@ async function finishTrackerStartup() {
     // install's again (docs/account-facts-plan.md).
     stopAccountContributions = useAccount.subscribe((state, before) => {
       if (state.session?.accountId !== before.session?.accountId) {
+        resetMatchLookups();
         void pollContributions("account changed");
       }
     });
@@ -816,12 +831,17 @@ function noteReplacedApiEndpoint(saved: string | undefined) {
  * Puts the saved data into the app. `whileRunning`: the app already runs
  * (loadSavedDataWhileRunning); what belongs to this run is kept then.
  */
-export function hydrate(options: { whileRunning?: boolean } = {}) {
+export function hydrate(options: {
+  whileRunning?: boolean;
+  /** The read-only web library never reads or writes the desktop save. */
+  webCopy?: PersistedState;
+} = {}) {
+  resetMatchLookups(!options.whileRunning);
   const running = options.whileRunning ? useAppStore.getState() : null;
   const hadPersistedStateOnStartup = running
     ? running.hadPersistedStateOnStartup
-    : localStorage.getItem(STORAGE_KEY) !== null;
-  const persisted = readPersisted();
+    : options.webCopy !== undefined || localStorage.getItem(STORAGE_KEY) !== null;
+  const persisted = options.webCopy ?? readPersisted();
   noteReplacedApiEndpoint(persisted.settings?.apiEndpoint);
   const { state: library, needsSave } = hydratePersistedState(persisted, {
     // While running the app's own settings are no base: a setting that is
@@ -930,12 +950,12 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     discordInviteDone: persisted.discordInviteDone === true,
   });
   useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
-  if (needsSave || seededSeenContributionStatus) persist();
+  if (!options.webCopy && (needsSave || seededSeenContributionStatus)) persist();
 }
 
 /** Resolves once no process scan runs. */
 async function whenNoScanRuns() {
-  while (scanInFlight) await scanInFlight;
+  await scans.whenIdle();
 }
 
 /**
@@ -1855,7 +1875,10 @@ export async function startEmulatorGame(
   return outcome;
 }
 
-async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
+async function handleProcessSnapshot(
+  processes: ProcessSnapshot[],
+  reason: string,
+) {
   const startedAt = Date.now();
   const normalized = uniqueProcesses(processes);
   const detectionEnabled =
@@ -1892,7 +1915,10 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
     `scan handling total=${processes.length}, unique=${normalized.length}, ignored=${ignored.length}, candidates=${candidates.length}`,
   );
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
-  const matches = [...(await resolveProcesses(candidates)), ...emulatorMatches];
+  const matches = [
+    ...(await resolveProcesses(candidates, { reason })),
+    ...emulatorMatches,
+  ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
 
@@ -1949,9 +1975,7 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
   const unmatchedCandidates = candidates.filter(
     (process) => !matchedProcesses.has(process),
   );
-  const runningProcessKeys = new Set(
-    unmatchedCandidates.map((process) => process.exeName.toLowerCase()),
-  );
+  const runningProcessKeys = new Set(unmatchedCandidates.map(pickerProcessKey));
 
   for (const current of currentSessions) {
     // A timer counts play away from this PC: no process ends it, only Stop.
@@ -2006,12 +2030,16 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
       );
       continue;
     }
-    if (!runningProcessKeys.has(ambiguous.exeName.toLowerCase())) {
+    if (!runningProcessKeys.has(pickerProcessKey(ambiguous))) {
       useAppStore.getState().setAmbiguousMatch({
         ...ambiguous,
         endedAt: ambiguous.endedAt ?? new Date().toISOString(),
       });
       logRuntime(`ambiguous match stopped running ${ambiguous.exeName}`);
+    } else if (ambiguous.endedAt) {
+      useAppStore
+        .getState()
+        .setAmbiguousMatch({ ...ambiguous, endedAt: undefined });
     }
   }
 
@@ -2043,15 +2071,7 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
     logRuntime("scan no match; app remains idle");
   }
 
-  accumulateUnmatchedRuntime(
-    runningProcessKeys,
-    new Map(
-      unmatchedCandidates.map((process) => [
-        processCacheKey(process),
-        process.exePath,
-      ]),
-    ),
-  );
+  accumulateUnmatchedRuntime(unmatchedCandidates);
   creditRunningTools(candidates);
   syncDiscoveredReviewReminder();
 
@@ -2790,7 +2810,7 @@ type CachedResolution =
 
 async function resolveProcesses(
   processes: ProcessSnapshot[],
-  options: { forceQueryKeys?: Set<string> } = {},
+  options: { forceQueryKeys?: Set<string>; reason?: string } = {},
 ): Promise<ProcessMatch[]> {
   const state = useAppStore.getState();
   const now = Date.now();
@@ -2853,8 +2873,9 @@ async function resolveProcesses(
     const ambiguous = ambiguousByKey.get(processCacheKey(process));
     if (
       ambiguous &&
-      now - Date.parse(ambiguous.lastCheckedAt ?? ambiguous.detectedAt) <
-        PENDING_COMMUNITY_RETRY_MS
+      (pickerProcessKey(ambiguous) !== pickerProcessKey(process) ||
+        now - Date.parse(ambiguous.lastCheckedAt ?? ambiguous.detectedAt) <
+          PENDING_COMMUNITY_RETRY_MS)
     ) {
       cacheSkippedCount += 1;
       continue;
@@ -2897,71 +2918,44 @@ async function resolveProcesses(
   );
   verboseRuntime(`match batch query exes: ${formatExeSample(queryProcesses)}`);
 
+  const context = matchContext();
+  // A completed lookup belongs to exactly one fresh native snapshot. Do
+  // not keep it around for an executable that might start days later.
+  const ready = options.reason ? context.ready : undefined;
+  if (options.reason) context.ready = undefined;
   if (queryProcesses.length === 0) {
     logRuntime("match resolve completed without API call");
     return matches;
   }
 
-  const resultsByExe = new Map<
-    string,
-    MatchProcessesResponse["matches"][number]
-  >();
-  for (const batch of processLookupBatches(queryProcesses)) {
-    try {
-      const requestStartedAt = Date.now();
-      logRuntime(`match API batch request started count=${batch.length}`);
-      const response = await requestJsonResponse<MatchProcessesResponse>(
-        `${state.settings.apiEndpoint}/api/match-processes`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          timeoutMs: API_REQUEST_TIMEOUT_MS,
-          body: JSON.stringify({ processes: batch, supportsTools: true }),
-        },
+  const automatic =
+    options.reason === "polling" ||
+    options.reason === "startup" ||
+    options.reason === "enrichment";
+  let resultsByExe: MatchResults;
+  if (automatic) {
+    // Network work never holds the local polling loop. A response is
+    // consumed only after a fresh scan has checked paths and local links.
+    resultsByExe = ready?.results ?? new Map();
+    if (
+      options.reason !== "enrichment" &&
+      !ready &&
+      !context.background &&
+      now >= context.retryAt
+    ) {
+      void enrichProcesses(queryProcesses, context, now).catch((error) =>
+        logRuntime(`process enrichment failed: ${formatError(error)}`),
       );
-      if (!response.ok) throw responseError(response);
-
-      const body = response.data;
-      const matchedCount = body.matches.filter((match) => match.game).length;
-      logRuntime(
-        `match API batch response ok count=${body.matches.length}, matched=${matchedCount}, durationMs=${Date.now() - requestStartedAt}`,
-      );
-      for (const result of body.matches) {
-        resultsByExe.set(result.key.toLowerCase(), result);
-      }
-    } catch (error) {
-      logRuntime(
-        `match API batch failed count=${batch.length}: ${error instanceof RateLimitError ? "429 Too Many Requests" : formatError(error)}`,
-      );
-      state.addApiRequestLogEntry({
-        endpoint: state.settings.apiEndpoint,
-        exeName: `${batch.length} executables`,
-        status: "error",
-        detail:
-          error instanceof RateLimitError
-            ? "429 Too Many Requests"
-            : formatError(error),
-      });
-      // The live cooldown notice explains throttling and clears itself.
-      // Keep pending executables uncached for a later automatic scan.
-      if (error instanceof RateLimitError) break;
-      if (
-        state.backendHealth.status === "offline" ||
-        state.backendHealth.status === "reconnecting"
-      ) {
-        verboseRuntime(
-          "match API unavailable; leaving uncached executables pending",
-        );
-      } else {
-        matchLookupError = t("Match API failed: {{error}}", {
-          error: formatError(error),
-        });
-        state.setRuntimeError(matchLookupError);
-      }
     }
+  } else {
+    // An explicit retry supersedes any automatic lookup in progress.
+    if (options.reason) context.background?.abort();
+    resultsByExe = await queryProcessMatches(queryProcesses, context);
+    if (!isCurrentMatchContext(context)) return matches;
   }
 
   for (const process of queryProcesses) {
+    if (automatic && !ready?.instances.has(lookupInstance(process))) continue;
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.
     if (!found) continue;
@@ -3018,7 +3012,15 @@ async function resolveProcesses(
     const game = result.game;
     if (game) {
       linkExecutableGame(process, game);
-      matches.push({ process, game });
+      // New processes began at the scan that requested the match. A
+      // previously discovered file has already accumulated that interval.
+      const startedAt =
+        automatic && ready && !cachedEntry
+          ? new Date(
+              Math.min(now, Math.max(ready.requestedAt, context.lastWake)),
+            ).toISOString()
+          : undefined;
+      matches.push({ process, game, startedAt });
       continue;
     }
     // Someone else's pending tool says nothing about a game for this exe.
@@ -3037,7 +3039,170 @@ async function resolveProcesses(
   return matches;
 }
 
+type MatchResults = Map<string, MatchProcessesResponse["matches"][number]>;
+
+function newMatchContext() {
+  const session = useAccount.getState().session;
+  return {
+    owner: session?.accountId,
+    device: session?.deviceId,
+    visiting: isVisiting(),
+    endpoint: useAppStore.getState().settings.apiEndpoint,
+    abort: new AbortController(),
+    ready: undefined as
+      | { results: MatchResults; instances: Set<string>; requestedAt: number }
+      | undefined,
+    lastWake: 0,
+    background: undefined as AbortController | undefined,
+    failures: 0,
+    retryAt: 0,
+  };
+}
+
+type MatchContext = ReturnType<typeof newMatchContext>;
+let currentMatches: MatchContext | undefined;
+
+function resetMatchLookups(clearUpgrades = true) {
+  currentMatches?.background?.abort();
+  currentMatches?.abort.abort();
+  currentMatches = undefined;
+  if (clearUpgrades) communityUpgradeCheckedAt.clear();
+}
+
+function isCurrentMatchContext(context: MatchContext) {
+  const session = useAccount.getState().session;
+  return (
+    context === currentMatches &&
+    !endingVisitPlay &&
+    !isPersistenceSuspended() &&
+    context.owner === session?.accountId &&
+    context.device === session?.deviceId &&
+    context.visiting === isVisiting() &&
+    context.endpoint === useAppStore.getState().settings.apiEndpoint
+  );
+}
+
+function matchContext() {
+  if (currentMatches && !isCurrentMatchContext(currentMatches))
+    resetMatchLookups();
+  return (currentMatches ??= newMatchContext());
+}
+
+function lookupInstance(process: ProcessSnapshot) {
+  return JSON.stringify([
+    processCacheKey(process),
+    process.exePath,
+    process.pid,
+    process.startedAtUnix,
+  ]);
+}
+
+async function enrichProcesses(
+  processes: ProcessSnapshot[],
+  context: MatchContext,
+  now: number,
+) {
+  const request = new AbortController();
+  context.background = request;
+  try {
+    const results = await queryProcessMatches(
+      processes,
+      context,
+      request.signal,
+    );
+    if (
+      !isCurrentMatchContext(context) ||
+      request.signal.aborted ||
+      !results.size
+    )
+      return;
+    context.ready = {
+      results,
+      instances: new Set(processes.map(lookupInstance)),
+      requestedAt: now,
+    };
+    void requestProcessScan("enrichment");
+  } finally {
+    if (context.background === request) context.background = undefined;
+  }
+}
+
+async function queryProcessMatches(
+  queryProcesses: ProcessSnapshot[],
+  context: MatchContext,
+  signal = context.abort.signal,
+): Promise<MatchResults> {
+  const state = useAppStore.getState();
+  const resultsByExe: MatchResults = new Map();
+  let failed = false;
+  for (const batch of processLookupBatches(queryProcesses)) {
+    try {
+      const requestStartedAt = Date.now();
+      logRuntime(`match API batch request started count=${batch.length}`);
+      const response = await requestJsonResponse<MatchProcessesResponse>(
+        `${state.settings.apiEndpoint}/api/match-processes`,
+        {
+          method: "POST",
+          signal,
+          headers: { "content-type": "application/json" },
+          timeoutMs: API_REQUEST_TIMEOUT_MS,
+          body: JSON.stringify({ processes: batch, supportsTools: true }),
+        },
+      );
+      if (signal.aborted || !isCurrentMatchContext(context)) return new Map();
+      if (!response.ok) throw responseError(response);
+
+      const body = response.data;
+      const matchedCount = body.matches.filter((match) => match.game).length;
+      logRuntime(
+        `match API batch response ok count=${body.matches.length}, matched=${matchedCount}, durationMs=${Date.now() - requestStartedAt}`,
+      );
+      for (const result of body.matches) {
+        resultsByExe.set(result.key.toLowerCase(), result);
+      }
+    } catch (error) {
+      if (signal.aborted || !isCurrentMatchContext(context)) return new Map();
+      failed = true;
+      logRuntime(
+        `match API batch failed count=${batch.length}: ${error instanceof RateLimitError ? "429 Too Many Requests" : formatError(error)}`,
+      );
+      state.addApiRequestLogEntry({
+        endpoint: state.settings.apiEndpoint,
+        exeName: `${batch.length} executables`,
+        status: "error",
+        detail:
+          error instanceof RateLimitError
+            ? "429 Too Many Requests"
+            : formatError(error),
+      });
+      // Throttling applies to the whole request. Otherwise keep checking
+      // later batches and retry only unresolved files after the cooldown.
+      if (error instanceof RateLimitError) break;
+      if (
+        state.backendHealth.status === "offline" ||
+        state.backendHealth.status === "reconnecting"
+      ) {
+        verboseRuntime(
+          "match API unavailable; leaving uncached executables pending",
+        );
+      } else {
+        matchLookupError = t("Match API failed: {{error}}", {
+          error: formatError(error),
+        });
+        state.setRuntimeError(matchLookupError);
+      }
+    }
+  }
+
+  context.failures = failed ? Math.min(context.failures + 1, 5) : 0;
+  context.retryAt = failed
+    ? Date.now() + 15_000 * 2 ** (context.failures - 1)
+    : 0;
+  return resultsByExe;
+}
+
 async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
+  const context = matchContext();
   const state = useAppStore.getState();
   // Recorded before the request so a failing backend is not retried on every
   // scan either; the next attempt waits a full interval.
@@ -3054,11 +3219,13 @@ async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
         `${state.settings.apiEndpoint}/api/match-processes`,
         {
           method: "POST",
+          signal: context.abort.signal,
           headers: { "content-type": "application/json" },
           timeoutMs: API_REQUEST_TIMEOUT_MS,
           body: JSON.stringify({ processes: batch, supportsTools: true }),
         },
       );
+      if (!isCurrentMatchContext(context)) return;
       if (!response.ok) throw responseError(response);
 
       const body = response.data;
@@ -4647,6 +4814,8 @@ function cachePendingCommunityMatch(exeName: string, game: Game) {
     pendingCommunityGame: game,
     lastCheckedAt: checkedAt,
     // Keep accumulated discovered runtime while it awaits approval.
+    folderRuntime:
+      existing?.state === "unmatched" ? existing.folderRuntime : undefined,
     trackedSeconds:
       existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
     countedElsewhere:
@@ -4693,6 +4862,14 @@ function firstCandidates(candidates: readonly Game[]) {
     : { candidates: [...candidates], hiddenCandidateCount: undefined };
 }
 
+// A picker belongs to the exact copy that opened it. Other copies accumulate
+// their own Discovered time until the picker is available again.
+function pickerProcessKey(file: { exeName: string; exePath?: string | null }) {
+  return file.exePath && genericExeFolder(file)
+    ? normalizeProcessPath(file.exePath)
+    : file.exeName.toLowerCase();
+}
+
 function cacheAmbiguousMatch(
   process: ProcessSnapshot,
   candidates: Game[],
@@ -4702,6 +4879,8 @@ function cacheAmbiguousMatch(
   const existing = state.ambiguousMatches.find(
     (match) => match.exeName.toLowerCase() === process.exeName.toLowerCase(),
   );
+  if (existing && pickerProcessKey(existing) !== pickerProcessKey(process))
+    return;
   state.setAmbiguousMatch({
     exeName: process.exeName,
     exePath: process.exePath,
@@ -5247,11 +5426,26 @@ function applyToolContributions(
 // on each scan. Running exes accumulate; stopped exes have their open window
 // closed; ignored exes have any accumulated time deleted. The accumulated time
 // is later credited to a game by backfillTrackedRuntime when the exe is matched.
-function accumulateUnmatchedRuntime(
-  runningKeys: Set<string>,
-  runningPaths: ReadonlyMap<string, string | null> = new Map(),
-) {
+function accumulateUnmatchedRuntime(unmatched: ProcessSnapshot[]) {
   const state = useAppStore.getState();
+  const runningKeys = new Set<string>();
+  const runningPaths = new Map<string, string[]>();
+  // The pending picker accounts for its own time while open.
+  const pickers = new Map(
+    state.ambiguousMatches.map((item) => [
+      item.exeName.toLowerCase(),
+      pickerProcessKey(item),
+    ]),
+  );
+  for (const process of unmatched) {
+    const key = processCacheKey(process);
+    runningKeys.add(key);
+    if (!process.exePath || pickers.get(key) === pickerProcessKey(process))
+      continue;
+    const paths = runningPaths.get(key);
+    if (paths) paths.push(process.exePath);
+    else runningPaths.set(key, [process.exePath]);
+  }
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
   let exeCache: Map<string, ExeCacheEntry> | null = null;
@@ -5265,12 +5459,38 @@ function accumulateUnmatchedRuntime(
     matchesProcessPatternSet(key, state.blacklist) ||
     matchesProcessPatternSet(key, state.ignoredProcesses);
 
+  // A picker can be the first sighting of this name, with no cache row yet.
+  // Let the next scan check the waiting copy as soon as the picker closes.
+  for (const [key, paths] of runningPaths) {
+    if (
+      !pickers.has(key) ||
+      state.exeCache.has(key) ||
+      !isGenericExeName(key) ||
+      isIgnored(key)
+    )
+      continue;
+    setEntry(
+      key,
+      updateFolderRuntime(
+        {
+          exeName: key,
+          exePath: paths.at(-1),
+          state: "unmatched",
+          lastCheckedAt: new Date(0).toISOString(),
+        },
+        paths,
+        now,
+        SESSION_CHECKPOINT_INTERVAL_MS,
+      ),
+    );
+  }
   for (const [key, entry] of state.exeCache) {
     if (entry.state !== "unmatched") continue;
 
     if (isIgnored(key)) {
-      if (entry.trackedSeconds || entry.runningSince) {
+      if (entry.trackedSeconds || entry.runningSince || entry.folderRuntime) {
         const {
+          folderRuntime: _folders,
           trackedSeconds: _t,
           runningSince: _r,
           countedElsewhere: _c,
@@ -5281,12 +5501,27 @@ function accumulateUnmatchedRuntime(
       continue;
     }
 
+    const paths = runningPaths.get(key) ?? [];
+    if (isGenericExeName(entry.exeName)) {
+      let next = updateFolderRuntime(
+        entry,
+        paths,
+        now,
+        SESSION_CHECKPOINT_INTERVAL_MS,
+      );
+      const exePath = paths.at(-1);
+      if (exePath && (exePath !== entry.exePath || entry.fromBackup)) {
+        next = { ...next, exePath, fromBackup: undefined };
+      }
+      if (next !== entry) setEntry(key, next);
+      continue;
+    }
     const running = runningKeys.has(key);
     if (running) {
       let next = entry;
       // Remember where it runs from: Discovered shows the folder, icon and
       // product name after the app has stopped too.
-      const exePath = runningPaths.get(key);
+      const exePath = paths.at(-1);
       if (exePath && entry.exePath !== exePath) next = { ...next, exePath };
       // It runs here: an app from a backup belongs in Discovered now.
       if (entry.fromBackup) {
@@ -5331,15 +5566,21 @@ function accumulateUnmatchedRuntime(
 // Credits runtime accumulated while an executable was unmatched to the game it
 // was just matched to, as a single completed history session. Must be called
 // with the still-unmatched cache entry present (before it is overwritten).
-function backfillTrackedRuntime(exeName: string, game: Game) {
+function backfillTrackedRuntime(exeName: string, game: Game, exePath?: string) {
   const entry = useAppStore.getState().exeCache.get(exeName.toLowerCase());
-  if (!entry) return;
-
+  if (!entry || entry.state !== "unmatched") return;
   const now = Date.now();
-  const openDelta = entry.runningSince
-    ? Math.max(0, (now - Date.parse(entry.runningSince)) / 1000)
-    : 0;
-  const total = Math.round((entry.trackedSeconds ?? 0) + openDelta);
+  // Only an observed copy is evidence for a generic executable. Pathless
+  // and legacy name totals cannot be assigned to any particular game.
+  if (!exePath && isGenericExeName(exeName)) return;
+  const runtime = exePath
+    ? entry.folderRuntime?.find(
+        (copy) =>
+          normalizeProcessPath(copy.exePath) === normalizeProcessPath(exePath),
+      )
+    : entry;
+  if (!runtime) return;
+  const total = Math.round(runtimeSeconds(runtime, now));
   if (total < MIN_BACKFILL_SECONDS) return;
 
   useAppStore.getState().addSession({
@@ -5353,7 +5594,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
     startedAt: new Date(now - total * 1000).toISOString(),
     endedAt: new Date(now).toISOString(),
     durationSeconds: total,
-    ...(entry.countedElsewhere ? {} : playedHere()),
+    ...(!exePath && entry.countedElsewhere ? {} : playedHere()),
   });
   logRuntime(
     `backfilled discovered runtime ${exeName} -> ${game.name} seconds=${total}`,
@@ -5362,8 +5603,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
 
 // A game the user said a file doesn't belong to never comes back for that
 // file from the server: not as its match, not in a picker, not as a pending
-// or colliding game. One game left of a picker is the match, as the server
-// does it, unless the file is flagged (then it stays a picker).
+// or colliding game. Local filtering cannot turn a picker into a trusted match.
 function withoutRejectedGames(
   result: MatchProcessesResponse["matches"][number],
   exeName: string,
@@ -5373,15 +5613,10 @@ function withoutRejectedGames(
   const keep = (game: Game) =>
     game.kind === "tool" || !isRejectedGameFile(rejected, exeName, game);
   const ambiguousGames = result.ambiguousGames?.filter(keep);
-  const single =
-    ambiguousGames?.length === 1 && !result.flaggedIdentifier
-      ? ambiguousGames[0]
-      : undefined;
   return {
     ...result,
-    game: single ?? (result.game && keep(result.game) ? result.game : null),
-    ambiguousGames:
-      single || !ambiguousGames?.length ? undefined : ambiguousGames,
+    game: result.game && keep(result.game) ? result.game : null,
+    ambiguousGames: ambiguousGames?.length ? ambiguousGames : undefined,
     pendingCommunityGame:
       result.pendingCommunityGame && keep(result.pendingCommunityGame)
         ? result.pendingCommunityGame
@@ -5544,6 +5779,8 @@ function cacheMatchResult(
       lastCheckedAt: checkedAt,
       // Preserve any runtime already accumulated for this discovered exe so a
       // periodic re-check does not reset it.
+      folderRuntime:
+        existing?.state === "unmatched" ? existing.folderRuntime : undefined,
       trackedSeconds:
         existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
       countedElsewhere:
@@ -5599,12 +5836,15 @@ function linkExecutableGame(
   // Discovered's entry for this name waited for this folder: its time goes to
   // the game. An entry from another folder keeps waiting.
   const discovered = state.exeCache.get(key);
-  if (
-    discovered?.state === "unmatched" &&
-    mayBeInLinkFolder(discovered.exePath, link)
-  ) {
-    backfillTrackedRuntime(file.exeName, game);
-    state.removeExeCacheEntry(file.exeName);
+  if (discovered?.state === "unmatched" && link.exePath) {
+    backfillTrackedRuntime(file.exeName, game, link.exePath);
+    const linkedPath = normalizeProcessPath(link.exePath);
+    const waiting = withoutFolderRuntime(
+      discovered,
+      (path) => normalizeProcessPath(path) === linkedPath,
+    );
+    if (waiting) state.setExeCacheEntry(waiting);
+    else state.removeExeCacheEntry(file.exeName);
   }
   const ambiguous = state.ambiguousMatches.find(
     (match) => match.exeName.toLowerCase() === key,
@@ -6203,11 +6443,12 @@ function ignoreExeFoldersLocally(
       state.removeScopedExeLink(linkKey);
     }
     const discovered = state.exeCache.get(key);
-    if (
-      discovered?.state === "unmatched" &&
-      isInFolder(discovered.exePath, folder)
-    ) {
-      state.removeExeCacheEntry(exeName);
+    if (discovered?.state === "unmatched") {
+      const waiting = withoutFolderRuntime(discovered, (path) =>
+        isInFolder(path, folder),
+      );
+      if (waiting) state.setExeCacheEntry(waiting);
+      else state.removeExeCacheEntry(exeName);
     }
     const ambiguous = state.ambiguousMatches.find(
       (match) => match.exeName.toLowerCase() === key,
@@ -6565,7 +6806,28 @@ export async function ignoreTrackedProcessLocally(
   return outcome;
 }
 
+let endingVisitPlay = false;
+
+export async function finishVisitPlay() {
+  endingVisitPlay = true;
+  resetMatchLookups();
+  const resume = () => { endingVisitPlay = false; };
+  try {
+    await whenNoScanRuns();
+    skipTimeAsleep();
+    for (const active of useAppStore.getState().activeSessions) {
+      await endSession(active, undefined, "visit-ended");
+    }
+    persist();
+    return resume;
+  } catch (error) {
+    resume();
+    throw error;
+  }
+}
+
 type SessionEndReason =
+  | "visit-ended"
   | "process-ended"
   | "recovered-checkpoint"
   | "settings-change"
@@ -6818,13 +7080,23 @@ function setBackendHealth(
 function skipTimeAsleep() {
   const gap = noticeSleep(Date.now());
   if (!gap) return;
+  // A lookup can finish on wake, before there is an active session to pause.
+  if (currentMatches) currentMatches.lastWake = gap.toMs;
   logRuntime(
     `pc slept from ${new Date(gap.fromMs).toISOString()} to ${new Date(gap.toMs).toISOString()}; not counted`,
   );
   useAppStore.setState((state) => {
     const exeCache = new Map(state.exeCache);
     for (const [key, entry] of exeCache) {
-      if (entry.runningSince) exeCache.set(key, skipSleepInStretch(entry, gap));
+      const updated = skipSleepInStretch(entry, gap);
+      if (entry.folderRuntime) {
+        exeCache.set(key, {
+          ...updated,
+          folderRuntime: entry.folderRuntime.map((copy) =>
+            skipSleepInStretch(copy, gap),
+          ),
+        });
+      } else if (entry.runningSince) exeCache.set(key, updated);
     }
     return {
       activeSessions: state.activeSessions.map((session) =>
@@ -6914,9 +7186,18 @@ export function persist() {
 export function recheckUnmatched() {
   const state = useAppStore.getState();
   const previousSize = state.exeCache.size;
-  const exeCache = new Map(
-    [...state.exeCache].filter(([, entry]) => entry.state !== "unmatched"),
-  );
+  const exeCache = new Map(state.exeCache);
+  for (const [key, entry] of exeCache) {
+    if (entry.state !== "unmatched") continue;
+    if (
+      entry.trackedSeconds ||
+      entry.runningSince ||
+      entry.folderRuntime?.length
+    ) {
+      // Expire the lookup without throwing away uncredited playtime.
+      exeCache.set(key, { ...entry, lastCheckedAt: new Date(0).toISOString() });
+    } else exeCache.delete(key);
+  }
   useAppStore.setState({ exeCache });
   logRuntime(
     `unmatched cache recheck requested removed=${previousSize - exeCache.size}`,
@@ -6926,6 +7207,7 @@ export function recheckUnmatched() {
 }
 
 async function recheckPendingCommunityApprovals(reason: string) {
+  const context = matchContext();
   const entries = [...useAppStore.getState().exeCache.values()];
   const pendingProcesses = entries
     .filter(
@@ -6961,10 +7243,11 @@ async function recheckPendingCommunityApprovals(reason: string) {
       ),
     });
   }
+  if (!isCurrentMatchContext(context)) return;
   if (pendingCustomProcesses.length > 0) {
     await checkCommunityUpgrades(pendingCustomProcesses);
   }
-  persist();
+  if (isCurrentMatchContext(context)) persist();
 }
 
 /**
@@ -9515,28 +9798,21 @@ async function backfillCanonicalGameIds() {
 }
 
 async function requestProcessScan(reason: string) {
-  if (isPersistenceSuspended()) return;
-  // Before anything ends a session or folds a running app's time.
-  skipTimeAsleep();
-  if (scanInFlight) {
-    scanQueued = true;
-    logRuntime(`scan ${reason} queued; scan already running`);
-    return scanInFlight;
-  }
-
-  scanInFlight = runQueuedProcessScans(reason);
-  return scanInFlight;
+  if (endingVisitPlay || isPersistenceSuspended()) return;
+  return scans.request(reason);
 }
 
-async function runQueuedProcessScans(initialReason: string) {
-  let reason = initialReason;
+async function runProcessScan(reason: string) {
+  if (endingVisitPlay || isPersistenceSuspended()) return;
   try {
-    do {
-      scanQueued = false;
-      await runProcessScan(reason);
-      reason = "queued";
-    } while (scanQueued && !isPersistenceSuspended());
+    skipTimeAsleep();
+    logRuntime(`scan ${reason} requested`);
+    const processes = await invoke<ProcessSnapshot[]>("scan_processes");
+    if (endingVisitPlay || isPersistenceSuspended()) return;
+    logRuntime(`scan ${reason} returned ${processes.length}`);
+    await handleProcessSnapshot(processes, reason);
   } catch (error) {
+    if (currentMatches) currentMatches.ready = undefined;
     logRuntime(`scan ${reason} failed: ${formatError(error)}`);
     useAppStore.getState().setProcessScanError(formatError(error));
     useAppStore
@@ -9544,16 +9820,7 @@ async function runQueuedProcessScans(initialReason: string) {
       .setRuntimeError(
         t("Process scan failed: {{error}}", { error: formatError(error) }),
       );
-  } finally {
-    scanInFlight = undefined;
   }
-}
-
-async function runProcessScan(reason: string) {
-  logRuntime(`scan ${reason} requested`);
-  const processes = await invoke<ProcessSnapshot[]>("scan_processes");
-  logRuntime(`scan ${reason} returned ${processes.length}`);
-  await handleProcessSnapshot(processes);
 }
 
 function readPersisted(): PersistedState {

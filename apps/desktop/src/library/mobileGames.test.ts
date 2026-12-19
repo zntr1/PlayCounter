@@ -170,7 +170,7 @@ it("distinguishes adding a PC game without a file from actually playing on the p
   ]);
 });
 
-it("shows Mobile only with phone games, even without importable launchers", () => {
+it("shows PlayCounter App only with phone games, even without importable launchers", () => {
   const tabs = (mobileGameCount: number) =>
     visibleLibraryTabs({
       allTabCount: 1,
@@ -182,7 +182,7 @@ it("shows Mobile only with phone games, even without importable launchers", () =
   expect(tabs(1)).toContainEqual({
     id: "mobile",
     kind: "mobile",
-    label: "Mobile",
+    label: "PlayCounter App",
     count: 1,
   });
 });

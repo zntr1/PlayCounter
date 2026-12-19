@@ -918,6 +918,9 @@ pub fn quick_note_open(
     payload: QuickNotePayload,
 ) -> Result<bool, String> {
     main_only(&window)?;
+    if payload.screenshots.is_some() {
+        crate::visit::owner_only(&app)?;
+    }
     imp::open(&app, &state, sanitize(payload))
 }
 
@@ -1082,6 +1085,7 @@ pub fn screenshot_box_action(
     action: ScreenshotBoxAction,
 ) -> Result<(), String> {
     screenshot_box_only(&window, &state)?;
+    crate::visit::owner_only(&app)?;
     use tauri::Emitter;
     app.emit_to(
         crate::notification_overlay::MAIN_LABEL,
@@ -1101,6 +1105,7 @@ pub fn screenshot_box_update(
     update: ScreenshotBox,
 ) -> Result<bool, String> {
     main_only(&window)?;
+    crate::visit::owner_only(&app)?;
     if !screenshot_box_open(&state)? {
         return Ok(false);
     }

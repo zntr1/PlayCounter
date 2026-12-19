@@ -137,6 +137,7 @@ export function SettingsRow({
   disabled = false,
   dataTour,
   icon,
+  leading,
 }: {
   id: string;
   title: ReactNode;
@@ -147,7 +148,21 @@ export function SettingsRow({
   disabled?: boolean;
   dataTour?: string;
   icon?: ReactNode;
+  leading?: ReactNode;
 }) {
+  const body = (
+    <>
+      <div className="flex items-center gap-2 text-[15px] font-medium text-text">
+        {icon}
+        <span className="min-w-0">{title}</span>
+      </div>
+      {description ? (
+        <div className="mt-0.5 max-w-[74ch] text-sm leading-[1.45] text-text-muted">
+          {description}
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <div
       data-row={id}
@@ -158,17 +173,14 @@ export function SettingsRow({
         disabled && "settings-row-off",
       )}
     >
-      <div className="settings-row-text min-w-0">
-        <div className="flex items-center gap-2 text-[15px] font-medium text-text">
-          {icon}
-          <span className="min-w-0">{title}</span>
+      {leading ? (
+        <div className="settings-row-text flex min-w-0 items-center gap-3.5">
+          {leading}
+          <div className="min-w-0">{body}</div>
         </div>
-        {description ? (
-          <div className="mt-0.5 max-w-[74ch] text-sm leading-[1.45] text-text-muted">
-            {description}
-          </div>
-        ) : null}
-      </div>
+      ) : (
+        <div className="settings-row-text min-w-0">{body}</div>
+      )}
       {control ? <div className="settings-row-control">{control}</div> : null}
       {below ? <div className="settings-row-below">{below}</div> : null}
     </div>

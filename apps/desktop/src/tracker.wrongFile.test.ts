@@ -266,7 +266,7 @@ describe("It doesn't belong to the game", () => {
     expect(state.activeSessions).toEqual([]);
   });
 
-  it("drops the game from a picker; the one game left is the match", async () => {
+  it("keeps the picker after a local rejection leaves one game", async () => {
     const { exeName, key } = nextExe();
     reject(exeName);
     running = [{ exeName, exePath: `C:\\Games\\${exeName}`, pid: 1 }];
@@ -276,11 +276,9 @@ describe("It doesn't belong to the game", () => {
     await flush();
 
     const state = useAppStore.getState();
-    expect(state.exeCache.get(key)).toMatchObject({
-      state: "matched",
-      gameId: other.id,
-    });
-    expect(state.ambiguousMatches).toEqual([]);
+    expect(state.exeCache.get(key)?.state).not.toBe("matched");
+    expect(state.activeSessions).toEqual([]);
+    expect(state.ambiguousMatches).toMatchObject([{ candidates: [other] }]);
   });
 
   it("the server's known files and a launcher import leave it off", () => {

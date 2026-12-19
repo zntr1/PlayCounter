@@ -8,6 +8,7 @@
    shows is not held decoded in memory. */
 
 import type { GameSummary } from "@playcounter/core/library/ownGames";
+import { LruCache } from "../lruCache";
 import { preloadRange } from "./consoleLayout";
 import { consoleGameKey, type ConsoleShelf } from "./consoleShelves";
 
@@ -43,56 +44,70 @@ export function preloadOrder(
   });
 }
 
-const done = new Set<string>();
-const running = new Set<string>();
+// About 680 games with cover, banner and logo at 256 characters per URL.
+// The queue holds two images per game for the open shelf and ~20 others.
+const done = new LruCache<string, true>(
+  2048,
+  1024 * 1024,
+  (url) => 2 * url.length,
+);
+const MAX_WAITING = 512;
+const running = new Map<string, HTMLImageElement>();
+const logos = new Map<string, HTMLImageElement>();
 let waiting: string[] = [];
+
+function alreadyLoaded(url: string) {
+  return done.get(url) || running.has(url) || logos.has(url);
+}
 
 /** The pictures to load, most needed first. Replaces the last list: what is
  *  already loading finishes, the rest follows the new order. */
 export function setPreloadWanted(urls: readonly (string | null | undefined)[]) {
   const seen = new Set<string>();
-  waiting = urls.filter((url): url is string => {
-    if (!url || done.has(url) || running.has(url) || seen.has(url))
-      return false;
+  for (const url of urls) {
+    if (!url || alreadyLoaded(url)) continue;
     seen.add(url);
-    return true;
-  });
+    if (seen.size >= MAX_WAITING) break;
+  }
+  waiting = [...seen];
   pump();
 }
 
 function pump() {
   while (running.size < PRELOAD_AT_ONCE && waiting.length > 0) {
     const url = waiting.shift()!;
-    running.add(url);
-    const image = new Image();
-    image.decoding = "async";
-    image.src = url;
-    // A broken address is the game's own business: its art falls back where
-    // it is drawn.
-    void image
-      .decode()
-      .catch(() => {})
-      .finally(() => {
-        running.delete(url);
-        done.add(url);
-        pump();
-      });
+    if (!alreadyLoaded(url)) decode(url, running);
   }
 }
 
-/** A small picture right away, outside the queue (logos). */
-export function preloadImage(url: string | null | undefined) {
-  if (!url || done.has(url) || running.has(url)) return;
-  done.add(url);
+function decode(url: string, active: Map<string, HTMLImageElement>) {
   const image = new Image();
+  active.set(url, image);
   image.decoding = "async";
   image.src = url;
-  void image.decode().catch(() => {});
+  // Broken addresses fall back where the image is drawn.
+  void image
+    .decode()
+    .catch(() => {})
+    .finally(() => {
+      if (active.get(url) !== image) return;
+      active.delete(url);
+      done.set(url, true);
+      pump();
+    });
+}
+
+/** Small logos load immediately, up to a full screen and several shelves
+ * ahead. Skipping speculative work never prevents drawing a visible logo. */
+export function preloadImage(url: string | null | undefined) {
+  if (!url || alreadyLoaded(url) || logos.size >= 128) return;
+  decode(url, logos);
 }
 
 /** For tests. */
 export function clearPreloadedImages() {
   done.clear();
   running.clear();
+  logos.clear();
   waiting = [];
 }

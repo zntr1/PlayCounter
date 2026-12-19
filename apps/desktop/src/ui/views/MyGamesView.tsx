@@ -1529,13 +1529,7 @@ export function MyGamesView({
     [shelfGames, activeLibraryTab],
   );
   const activeTabKind = activeTabDescriptor?.kind ?? "all";
-  const statTabLabel =
-    activeProviderConfig?.label ??
-    (activeTabKind === "mobile"
-      ? t("Mobile")
-      : activeTabKind === "unimported"
-        ? "PlayCounter"
-        : t("All games"));
+  const activeTabLabel = activeTabDescriptor?.label ?? t("All games");
   const availableStatDefinitions = useMemo(
     () => libraryStatDefinitionsForKind(activeTabKind),
     [activeTabKind],
@@ -1817,6 +1811,7 @@ export function MyGamesView({
       buildPlayerCard(ownGames, (game) => {
         const journal = journalFor({ ...game, gameName: game.name });
         return {
+          hidden: journalHiddenIn(journal, personalShelves, "all"),
           tier: journal.tier,
           tierPos: journal.tierPos,
           status: journal.status,
@@ -2199,9 +2194,7 @@ export function MyGamesView({
                         ? activeProviderConfig.headline
                         : activeTabKind === "unimported"
                           ? t("PlayCounter games")
-                          : activeTabKind === "mobile"
-                            ? t("Mobile games")
-                            : t("All games")}
+                          : activeTabLabel}
                     </h2>
                     <LibrarySummaryChip
                       countLabel={
@@ -2533,7 +2526,7 @@ export function MyGamesView({
                         <fieldset className="py-2.5">
                           <legend className="text-[13px] font-medium text-text">
                             {t("Numbers on the {{statTabLabel}} tab", {
-                              statTabLabel,
+                              statTabLabel: activeTabLabel,
                             })}
                           </legend>
                           <p className="text-xs leading-4 text-text-faint">
@@ -3984,11 +3977,7 @@ export function GameLibraryCard({
       canLaunchExecutables &&
       (canConfigureLaunch || gameEmulatorMappings.length > 0));
   const offPcOnly = isOffPcOnlyGame(game);
-  const showLaunchNote =
-    !showLaunchFooter &&
-    !demo &&
-    canLaunchExecutables &&
-    !(game.mobile && offPcOnly);
+  const showLaunchNote = !showLaunchFooter && !demo && canLaunchExecutables;
   // No known .exe: an Xbox game opens in Xbox; any other database game gets
   // its .exe picked here and checked like in Add game.
   const showOpenInXbox = showLaunchNote && xboxActions.showOpenInLauncher;

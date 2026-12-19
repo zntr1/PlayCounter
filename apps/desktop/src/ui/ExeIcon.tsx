@@ -1,21 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { createExeCache } from "./exeCache";
 
-// One extraction per exe path for the app's lifetime; failures are cached as
-// null so missing/odd binaries are not retried on every render.
-const iconCache = new Map<string, Promise<string | null>>();
-
-function loadExeIcon(exePath: string) {
-  const key = exePath.toLowerCase();
-  let pending = iconCache.get(key);
-  if (!pending) {
-    pending = invoke<string>("get_exe_icon", { exePath })
-      .then((png) => `data:image/png;base64,${png}`)
-      .catch(() => null);
-    iconCache.set(key, pending);
-  }
-  return pending;
-}
+// Rust requests 32px icons. Even 512 incompressible 32x32 RGBA PNGs
+// (roughly 5.5 KiB each as base64) fit in an 8 MiB UTF-16 budget.
+const { load: loadExeIcon } = createExeCache(
+  async (exePath) => {
+    const png = await invoke<string>("get_exe_icon", { exePath });
+    return `data:image/png;base64,${png}`;
+  },
+  512,
+  8 * 1024 * 1024,
+  (url) => url.length,
+);
 
 export function ExeIcon({
   exePath,

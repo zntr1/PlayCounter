@@ -41,6 +41,7 @@ pub(crate) fn clear_window_state(app: &tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn reset_local_data(app: tauri::AppHandle, window: WebviewWindow) -> Result<(), String> {
+    crate::visit::owner_only(&app)?;
     if window.label() != super::notification_overlay::MAIN_LABEL {
         return Err("Reset is only available in the main PlayCounter window.".into());
     }

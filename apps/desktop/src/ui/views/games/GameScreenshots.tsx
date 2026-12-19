@@ -57,6 +57,7 @@ import { cn } from "../../cn";
 import { formatDuration } from "../../components";
 import { Button } from "../../primitives";
 import { MediaContextMenu, useMediaContextMenu } from "../../MediaContextMenu";
+import { useMediaWindow } from "../../useMediaWindow";
 import { ScreenshotThumb } from "../../SessionScreenshots";
 import { Panel } from "./detailsPanels";
 
@@ -181,6 +182,7 @@ export function ScreenshotStrip({
   const { own, igdb, all } = shots;
   const playableOwn = own.filter(({ shot }) => !shot.missing);
   const mediaMenu = useMediaContextMenu();
+  const strip = useMediaWindow(all.length, true);
   if (!all.length) return null;
 
   const clipCount = playableOwn.filter(({ shot }) => isVideoMedia(shot)).length;
@@ -220,14 +222,23 @@ export function ScreenshotStrip({
       }
     >
       <ul
+        ref={strip.ref}
+        style={strip.style}
         data-screenshot-strip
         aria-label={t("Media")}
         className="flex gap-2.5 overflow-x-auto pb-1.5"
       >
-        {playableOwn.map(({ shot }, index) => {
+        {playableOwn.slice(strip.start, strip.end).map(({ shot }, offset) => {
+          const index = strip.start + offset;
           const video = isVideoMedia(shot);
           return (
-            <li key={shot.path} className="w-[220px] shrink-0">
+            <li
+              key={shot.path}
+              style={strip.stripItemStyle(index)}
+              aria-setsize={all.length}
+              aria-posinset={index + 1}
+              className="w-[220px] shrink-0"
+            >
               <button
                 type="button"
                 data-controller-item="screenshot"
@@ -269,8 +280,13 @@ export function ScreenshotStrip({
           );
         })}
         {igdb.map((url, index) => (
+          playableOwn.length + index >= strip.start &&
+          playableOwn.length + index < strip.end &&
           <li
             key={url}
+            style={strip.stripItemStyle(playableOwn.length + index)}
+            aria-setsize={all.length}
+            aria-posinset={playableOwn.length + index + 1}
             className={cn(
               "w-[220px] shrink-0",
               index === 0 &&
@@ -366,6 +382,8 @@ export function GameScreenshotsTab({
     });
     return sort === "newest" ? filtered : [...filtered].reverse();
   }, [own, filter, sort]);
+
+  const grid = useMediaWindow(visibleOwn.length);
 
   // Index of each playable own item in `all` (so clicking opens the viewer at it).
   const viewerIndexByPath = useMemo(() => {
@@ -737,8 +755,12 @@ export function GameScreenshotsTab({
               </div>
 
               {visibleOwn.length > 0 ? (
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {visibleOwn.map(({ shot, session }) => {
+                <ul
+                  ref={grid.ref}
+                  style={grid.style}
+                  className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                >
+                  {visibleOwn.slice(grid.start, grid.end).map(({ shot, session }, index) => {
                     const video = isVideoMedia(shot);
                     const linked = isLinkedMedia(shot);
                     const seconds =
@@ -763,6 +785,8 @@ export function GameScreenshotsTab({
                     return (
                       <li
                         key={shot.path}
+                        aria-setsize={visibleOwn.length}
+                        aria-posinset={grid.start + index + 1}
                         className="group/card min-w-0"
                         onContextMenu={(event) =>
                           mediaMenu.openFor(event, {

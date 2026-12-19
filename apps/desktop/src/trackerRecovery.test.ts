@@ -48,6 +48,7 @@ import { schedulePostGameAchievementRefresh } from "./achievements/backgroundRef
 import {
   closeRunningGame,
   focusRunningGame,
+  finishVisitPlay,
   ignoreTrackedProcessLocally,
   initializeTracker,
   markTrackedExecutableAsSoftware,
@@ -152,6 +153,161 @@ async function restart(at: string, overrides: Record<string, unknown> = {}) {
     invokeMock.mock.calls.some(([command]) => command === "scan_processes"),
   ).toBe(false);
 }
+
+it("tracks local changes during a stalled startup lookup and backs off only automatic retries", async () => {
+  const unknown = { exeName: "Unseen.exe", exePath: null };
+  processes = [
+    { ...runningProcess, exeName: "Known.exe", exePath: null },
+    unknown,
+  ];
+  await restart(startedAt, {
+    settings: { ...useAppStore.getState().settings, pollingIntervalSeconds: 2 },
+    activeSessions: [],
+    exeCache: [
+      {
+        exeName: "Known.exe",
+        state: "matched",
+        gameId: original.gameId,
+        gameName: original.gameName,
+        source: "custom",
+        lastCheckedAt: startedAt,
+      },
+    ],
+  });
+  let fail!: (reason: Error) => void;
+  const remote = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+    )
+    .mockImplementation(async () =>
+      Response.json({
+        matches: [
+          {
+            key: "unseen.exe",
+            game: { id: 41, name: "Unseen", source: "igdb", coverUrl: "" },
+          },
+        ],
+      }),
+    );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (
+        url.endsWith("/api/match-processes") &&
+        String(init?.body).includes("unseen.exe")
+      ) {
+        return remote();
+      }
+      throw new Error("Offline");
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(useAppStore.getState().activeSessions[0]?.gameId).toBe(
+    original.gameId,
+  );
+  processes = [unknown];
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(useAppStore.getState().activeSessions).toHaveLength(0);
+  expect(remote).toHaveBeenCalledOnce();
+  fail(new Error("Unavailable"));
+  await vi.advanceTimersByTimeAsync(6_000);
+  expect(remote).toHaveBeenCalledOnce();
+  await scanProcessesNow();
+  expect(remote).toHaveBeenCalledTimes(2);
+  expect(useAppStore.getState().activeSessions[0]?.gameId).toBe(41);
+});
+
+it.each([false, true])(
+  "counts time waiting for a match only while awake (slept: %s)",
+  async (slept) => {
+    processes = [
+      { exeName: "Unseen.exe", exePath: "C:/Games/A/Unseen.exe", pid: 24 },
+    ];
+    await restart(startedAt, { activeSessions: [], exeCache: [] });
+    let answer!: (response: Response) => void;
+    const remote = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    let requested = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/match-processes")) {
+          requested = Date.now();
+          return remote;
+        }
+        throw new Error("Offline");
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(requested).toBeGreaterThan(0);
+    if (slept) vi.setSystemTime(new Date(Date.now() + 3_600_000));
+    const answered = Date.now();
+    answer(
+      Response.json({
+        matches: [
+          {
+            key: "unseen.exe",
+            game: { id: 41, name: "Unseen", source: "igdb", coverUrl: "" },
+          },
+        ],
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    const [active] = useAppStore.getState().activeSessions;
+    expect(active.gameId).toBe(41);
+    expect(Date.parse(active.startedAt)).toBe(slept ? answered : requested);
+  },
+);
+
+it.each(["new copy", "stopped", "signed out"] as const)(
+  "discards a late automatic match after the original process is gone (%s)",
+  async (change) => {
+    const unseen = {
+      exeName: "Unseen.exe",
+      exePath: "C:/Games/A/Unseen.exe",
+      pid: 24,
+    };
+    processes = [unseen];
+    await restart(startedAt, { activeSessions: [], exeCache: [] });
+    let answer!: (response: Response) => void;
+    const remote = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/api/match-processes")) return remote;
+        throw new Error("Offline");
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(2_000);
+    if (change === "new copy")
+      processes = [{ ...unseen, exePath: "D:/Games/B/Unseen.exe" }];
+    else if (change === "stopped") processes = [];
+    else {
+      const resume = await finishVisitPlay();
+      resume();
+    }
+    answer(
+      Response.json({
+        matches: [
+          {
+            key: "unseen.exe",
+            game: { id: 41, name: "Unseen", source: "igdb", coverUrl: "" },
+          },
+        ],
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    expect(useAppStore.getState().activeSessions).toHaveLength(0);
+    expect(useAppStore.getState().exeCache.has("unseen.exe")).toBe(false);
+  },
+);
 
 /** Most tests jump the clock to stand for time PlayCounter ran awake; the
  *  sleep watch (sleepGap.ts) must not take such a jump for a sleep. */

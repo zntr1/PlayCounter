@@ -57,11 +57,8 @@ pub struct MediaSnapshot {
 }
 
 fn main_only(window: &tauri::Window) -> Result<(), String> {
-    if window.label() == crate::notification_overlay::MAIN_LABEL {
-        Ok(())
-    } else {
-        Err("unauthorized window".into())
-    }
+    crate::main_window_only(window)?;
+    crate::visit::owner_only(window.app_handle())
 }
 
 fn text(error: impl ToString) -> String {
@@ -128,29 +125,55 @@ fn save_meta_cache(previews: &Path, cache: &MetaCache) {
 /// Grants Tauri's asset protocol read access for all saved linked files and
 /// linked folders so `<video>` and `<img>` elements can load them directly.
 pub fn authorize_store_paths(app: &tauri::AppHandle, store: &GameMediaStore) {
+    let mut grants = MEDIA_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
+    if crate::visit::owner_only(app).is_err() {
+        return;
+    }
     let scope = app.asset_protocol_scope();
     for path in store.files_by_game.values().flatten() {
         let p = Path::new(path);
-        if p.is_file() {
-            let _ = scope.allow_file(p);
+        if p.is_file() && scope.allow_file(p).is_ok() {
+            grants.insert((p.to_owned(), None));
         }
     }
     for folder in store.folders_by_game.values().flatten() {
         let p = Path::new(&folder.path);
-        if p.is_dir() {
-            let _ = scope.allow_directory(p, folder.recursive);
+        if p.is_dir() && scope.allow_directory(p, folder.recursive).is_ok() {
+            grants.insert((p.to_owned(), Some(folder.recursive)));
         }
     }
 }
 
-/// Called during app setup to authorize previously linked media paths.
-pub fn authorize_saved_media(app: &tauri::AppHandle) {
-    let Ok(path) = store_path(app) else {
-        return;
-    };
-    let store = GameMediaStore::load(&path);
-    authorize_store_paths(app, &store);
+// Tauri keeps grants even for links since removed or relocated. Remember
+// every grant in this process, including the precise recursion flag.
+type MediaGrants = HashSet<(PathBuf, Option<bool>)>;
+static MEDIA_GRANTS: std::sync::LazyLock<Mutex<MediaGrants>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashSet::new()));
+
+pub(crate) fn block_visit_assets(app: &tauri::AppHandle) -> Result<(), String> {
+    let grants = MEDIA_GRANTS.lock().unwrap_or_else(|e| e.into_inner());
+    let scope = app.asset_protocol_scope();
+    let data = app.path().app_data_dir().map_err(text)?;
+    for folder in [data.join(PREVIEWS_DIR), data.join("screenshot-previews")] {
+        scope.forbid_directory(folder, true).map_err(text)?;
+    }
+    if let Ok(pictures) = app.path().picture_dir() {
+        scope.forbid_directory(pictures.join("PlayCounter"), true).map_err(text)?;
+    }
+    for (path, directory) in grants.iter() {
+        match directory {
+            Some(recursive) => scope.forbid_directory(path, *recursive),
+            None => scope.forbid_file(path),
+        }
+        .map_err(text)?;
+    }
+    Ok(())
 }
+
+// Bound decoding across both native thumbnail commands. Acquire before
+// dispatching so a backlog never occupies the blocking thread pool.
+pub(crate) static PREVIEW_WORKERS: tokio::sync::Semaphore =
+    tokio::sync::Semaphore::const_new(3);
 
 fn build_snapshot(store: &GameMediaStore, previews: &Path) -> MediaSnapshot {
     let existing_previews: HashSet<String> = fs::read_dir(previews)
@@ -620,7 +643,10 @@ pub async fn media_preview(
     main_only(&window)?;
     let s_path = store_path(&app)?;
     let p_dir = previews_dir(&app)?;
+    let permit = PREVIEW_WORKERS.acquire().await.map_err(text)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        crate::visit::owner_only(&app)?;
         let store = {
             let _guard = STORE_LOCK
                 .lock()

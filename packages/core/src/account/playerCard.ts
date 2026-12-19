@@ -19,6 +19,8 @@ import { comparePositions } from "../tierList";
 
 /** What the player keeps about a game (its journal), as the card needs it. */
 export type CardFacts = {
+  /** Hidden from All games by a shelf. Still available for tiers and hours. */
+  hidden?: boolean;
   tier?: string;
   /** The game's place inside its tier (tierList.ts). */
   tierPos?: number;
@@ -59,6 +61,7 @@ export type CardPlace = LibraryProviderId | "emulators" | "none";
 
 export type PlayerCardData = {
   playtimeSeconds: number;
+  /** Visible in All games, before search or filters. */
   games: number;
   /** Every game with playtime, most played first. */
   top: CardGame[];
@@ -143,10 +146,12 @@ export function buildPlayerCard<Game extends LibraryGame>(
   const year = now.getFullYear();
   const places = new Map<CardPlace, number>();
   const emulators = new Set<string>();
+  let visible = 0;
   let finished = 0;
   let backlog = 0;
   const library = games.map((game): CardGame => {
     const facts = factsOf(game);
+    if (!facts.hidden) visible += 1;
     for (const [place, seconds] of gamePlaces(game)) {
       places.set(place, (places.get(place) ?? 0) + seconds);
     }
@@ -203,7 +208,7 @@ export function buildPlayerCard<Game extends LibraryGame>(
   );
   return {
     playtimeSeconds: games.reduce((sum, game) => sum + game.totalSeconds, 0),
-    games: games.length,
+    games: visible,
     top: library.filter((game) => game.seconds > 0),
     tiers: GAME_TIERS.map((tier) => {
       // The player's order from the Tier list page, then the most played.

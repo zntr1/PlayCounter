@@ -32,18 +32,28 @@ function done(transaction: IDBTransaction) {
 
 /** "Reset local data" clears all webview storage, this database included. */
 export function indexedDbSyncState(): SyncStateStore {
+  const name = visitDatabase(DATABASE);
   let opening: Promise<IDBDatabase> | undefined;
   const database = () =>
     (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(visitDatabase(DATABASE), VERSION);
+      const request = indexedDB.open(name, VERSION);
       request.onupgradeneeded = () => {
         const existing = request.result.objectStoreNames;
         for (const name of [RECORDS, META, CONTENTS]) {
           if (!existing.contains(name)) request.result.createObjectStore(name);
         }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
       request.onerror = () => reject(request.error);
+    }).catch((error: unknown) => {
+      // Share a pending open, but let a later sync retry a transient failure.
+      // The store stays bound to its original database across visit changes.
+      opening = undefined;
+      throw error;
     }));
 
   return {

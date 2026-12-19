@@ -86,6 +86,12 @@ export type GameMetadata = {
   source: Exclude<GameSource, "custom">;
 };
 
+export type FolderRuntime = {
+  exePath: string;
+  trackedSeconds?: number;
+  runningSince?: string;
+};
+
 export type ExeCacheEntry = {
   exeName: string;
   /** "tool": software such as Discord or a launcher. Never "matched", so no
@@ -117,6 +123,9 @@ export type ExeCacheEntry = {
   /** When this exe first became a matched game, for "Recently added". A
    *  rematch keeps it; entries matched before it existed have none. */
   addedAt?: string;
+  /** Per-copy time for generic names. The last seen path below is only
+   * for display and never proves which copy earned an old name total. */
+  folderRuntime?: FolderRuntime[];
   // Runtime accumulated while this exe is discovered but not yet matched to a
   // game. Folded forward on every scan and credited to the game when the exe is
   // taken over. Deleted when the exe is ignored.
@@ -141,7 +150,7 @@ export type ExeCacheEntry = {
  *  Discovered counts for a program that has no game yet. */
 export type LibraryExeEntry = Omit<
   ExeCacheEntry,
-  "trackedSeconds" | "runningSince"
+  "trackedSeconds" | "runningSince" | "folderRuntime"
 >;
 
 export type LibraryExeCache = ReadonlyMap<string, LibraryExeEntry>;

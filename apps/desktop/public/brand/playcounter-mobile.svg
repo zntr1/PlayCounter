@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>PlayCounter App</title>
+  <defs>
+    <linearGradient id="frame" x2=".7" y2="1">
+      <stop stop-color="#654821"/>
+      <stop offset=".55" stop-color="#3b2b18"/>
+      <stop offset="1" stop-color="#271e15"/>
+    </linearGradient>
+    <linearGradient id="amber" x1=".2" x2=".65" y2="1">
+      <stop stop-color="#fff18a"/>
+      <stop offset=".32" stop-color="#ffce46"/>
+      <stop offset=".73" stop-color="#f6a408"/>
+      <stop offset="1" stop-color="#d97908"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2=".3" y2="1">
+      <stop stop-color="#ffd94a"/>
+      <stop offset="1" stop-color="#f27703"/>
+    </linearGradient>
+    <linearGradient id="dial" x2=".65" y2="1">
+      <stop stop-color="#fffff8"/>
+      <stop offset=".54" stop-color="#fff8e8"/>
+      <stop offset="1" stop-color="#f7e9cc"/>
+    </linearGradient>
+    <linearGradient id="hand" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#ffbd40"/>
+      <stop offset="1" stop-color="#e95c09"/>
+    </linearGradient>
+    <clipPath id="screen">
+      <rect x="35" y="9" width="58" height="110" rx="11"/>
+    </clipPath>
+  </defs>
+
+  <g transform="rotate(11 64 64)" fill="url(#frame)">
+    <rect x="28.5" y="28" width="5" height="12" rx="2.5"/>
+    <rect x="28.5" y="44" width="5" height="12" rx="2.5"/>
+    <rect x="94" y="35" width="5.5" height="21" rx="2.75"/>
+    <rect x="31" y="5" width="66" height="118" rx="15"/>
+    <g clip-path="url(#screen)">
+      <rect x="35" y="9" width="58" height="110" fill="url(#amber)"/>
+      <path d="M26 5H98C86 33 45 32 26 58Z" fill="#ffffdd" opacity=".24"/>
+      <path d="M27 109C48 74 67 106 103 63V130H27Z" fill="#ffe66a" opacity=".53"/>
+      <path d="M24 111C60 85 64 119 106 80V130H24Z" fill="url(#sunset)"/>
+    </g>
+    <path d="M44 8.5h40c-8 0-5 9-12 9H56c-7 0-4-9-12-9Z" fill="#302119"/>
+    <rect x="56" y="10" width="12" height="2.5" rx="1.25" fill="#654832"/>
+    <circle cx="73" cy="11.25" r="1.5" fill="#161114"/>
+    <rect x="49" y="110" width="30" height="4.5" rx="2.25"/>
+
+    <rect x="51.5" y="34" width="25" height="12" rx="6"/>
+    <rect x="55" y="37.5" width="18" height="5" rx="2.5" fill="url(#amber)"/>
+    <circle cx="64" cy="70" r="25"/>
+    <circle cx="64" cy="70" r="20" fill="url(#dial)"/>
+    <rect x="62.25" y="52" width="3.5" height="6.5" rx="1.75"/>
+    <path d="M60 68Q61 65 74 57.5C76.5 56 78 57.5 76.5 60Q69 73 66 74Z" fill="url(#hand)"/>
+    <circle cx="64" cy="70" r="5"/>
+  </g>
+</svg>

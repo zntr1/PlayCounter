@@ -1,3 +1,4 @@
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import type { Settings } from "@playcounter/shared";
 import {
   Bell,
@@ -169,7 +170,8 @@ function hotkey(
       macText={macText?.()}
     />
   );
-  return { id: setting, title, description, Row };
+  const available = setting.startsWith("screenshot") ? () => !isVisiting() : undefined;
+  return { id: setting, title, description, Row, available };
 }
 
 const desktopPopupsOn = (settings: Settings) =>
@@ -555,6 +557,7 @@ const GROUPS: SettingsGroupDef[] = [
           counterUndoKey,
           {
             id: "screenshotFolder",
+            available: () => !isVisiting(),
             title: () => t("Screenshots"),
             description: () =>
               t(
@@ -571,7 +574,7 @@ const GROUPS: SettingsGroupDef[] = [
               t(
                 "Saves a picture like the screenshot key. The game gets these buttons too.",
               ),
-            available: onWindows,
+            available: () => onWindows() && !isVisiting(),
             Row: ControllerScreenshotRow,
           },
           screenshotViewerKey,
