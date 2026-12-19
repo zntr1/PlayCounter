@@ -76,9 +76,11 @@ export function usePlayerProfileArt() {
 export function ProfileAvatar({
   art,
   className,
+  iconSize = 18,
 }: {
   art: ReturnType<typeof usePlayerProfileArt>;
   className: string;
+  iconSize?: number;
 }) {
   return (
     <span
@@ -96,7 +98,7 @@ export function ProfileAvatar({
           style={cropStyle(art.crop)}
         />
       ) : (
-        <UserRound size={18} />
+        <UserRound size={iconSize} />
       )}
     </span>
   );

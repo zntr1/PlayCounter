@@ -1097,11 +1097,21 @@ describe("with an account", () => {
       "accountSignOut",
       "accountPcs",
     ]);
-    expect(rows[1].textContent).toContain(phil.email);
+    expect(rows[1].textContent).toContain(`${phil.displayName} (${phil.email})`);
     const picture = rows[1].querySelector("img");
     expect(picture?.src).toBe("https://images.example/hades.jpg");
     expect(picture?.style.objectPosition).toBe("45% 30%");
     expect(picture?.style.transform).toBe("scale(1.5)");
+  });
+
+  it("shows only the email in Account settings when no profile name is set", async () => {
+    setAccountSession({ ...phil, displayName: null });
+    await renderAccountSettings();
+    const row = container.querySelector<HTMLElement>(
+      '[data-row="accountSignOut"]',
+    )!;
+    expect(row.textContent).toContain(phil.email);
+    expect(row.textContent).not.toContain(`(${phil.email})`);
   });
 
   // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other
