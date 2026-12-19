@@ -425,6 +425,7 @@ export function GamePlaythroughsTab({
                 active={active}
                 showDays={showDays}
                 onSelect={view}
+                onActivate={resume}
                 onContextAction={(id, action) =>
                   setPanel({ kind: action, id })
                 }

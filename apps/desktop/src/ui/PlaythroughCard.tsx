@@ -49,6 +49,7 @@ export function PlaythroughTabs({
   active,
   showDays = false,
   onSelect,
+  onActivate,
   onContextAction,
 }: {
   runs: TimelineRun[];
@@ -56,6 +57,7 @@ export function PlaythroughTabs({
   active: RunId;
   showDays?: boolean;
   onSelect: (id: RunId) => void;
+  onActivate?: (run: TimelineRun) => void;
   onContextAction?: (id: RunId, action: "rename" | "delete") => void;
 }) {
   const practice = useLibraryPractice();
@@ -127,6 +129,11 @@ export function PlaythroughTabs({
               title={titleParts.join(" · ")}
               tabIndex={selected ? 0 : -1}
               onClick={() => onSelect(run.id)}
+              onDoubleClick={() => {
+                if (onActivate && (run.id !== active || run.completedAt)) {
+                  onActivate(run);
+                }
+              }}
               onContextMenu={(event) => {
                 if (!onContextAction || !canEditRun(run)) return;
                 event.preventDefault();
@@ -168,6 +175,23 @@ export function PlaythroughTabs({
           dataTour={practice ? "demo-library-menu" : undefined}
           onClose={() => setPillMenu(null)}
         >
+          {onActivate &&
+          (pillMenu.run.id !== active || pillMenu.run.completedAt) ? (
+            <ContextMenuItem
+              icon={pillMenu.run.completedAt ? RotateCcw : ArrowRight}
+              onClick={() => {
+                const targetRun = pillMenu.run;
+                setPillMenu(null);
+                onActivate(targetRun);
+              }}
+            >
+              {pillMenu.run.completedAt
+                ? pillMenu.run.id === active
+                  ? t("Undo completion")
+                  : t("Resume playthrough")
+                : t("Use for new sessions")}
+            </ContextMenuItem>
+          ) : null}
           <ContextMenuItem
             icon={Pencil}
             onClick={() => {

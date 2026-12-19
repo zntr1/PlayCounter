@@ -495,12 +495,13 @@ it("shows a tooltip hint explaining why Finish/100% status is disabled on an emp
     ...game,
     id: 99,
     exeName: "game.exe",
+    coverUrl: "",
     startedAt: "2026-03-19T14:00:00Z",
     checkpointedAt: "2026-03-19T14:15:00Z",
-    durationSeconds: 900,
-    playthroughId: null,
   };
-  useAppStore.setState({ activeSessions: [running] });
+  await act(() => {
+    useAppStore.setState({ activeSessions: [running] });
+  });
   await act(() =>
     document
       .querySelector<HTMLButtonElement>(
@@ -517,7 +518,7 @@ it("shows a tooltip hint explaining why Finish/100% status is disabled on an emp
   );
 });
 
-it("offers Edit playthrough and Delete in a right-click context menu on playthrough pills", async () => {
+it("offers activation, Edit playthrough and Delete in a right-click context menu and activates on double-click", async () => {
   const api = useAppStore.getState();
   api.openGameJournal({ game, tab: "playthroughs", playthroughId: second });
   await act(() => root.render(<GameJournalHost />));
@@ -528,7 +529,24 @@ it("offers Edit playthrough and Delete in a right-click context menu on playthro
       ),
     ].find((el) => el.textContent?.trim() === name)!;
 
-  // Default playthrough can be edited, not deleted.
+  // Already-active Replay pill does not repeat "Use for new sessions".
+  await act(() => {
+    pillNamed("Replay").dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 160,
+        clientY: 40,
+      }),
+    );
+  });
+  expect(
+    [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
+      el.textContent?.trim(),
+    ),
+  ).toEqual(["Edit playthrough", "Delete"]);
+
+  // Inactive default playthrough can be made active or edited, not deleted.
   await act(() => {
     pillNamed("Default playthrough").dispatchEvent(
       new MouseEvent("contextmenu", {
@@ -542,9 +560,34 @@ it("offers Edit playthrough and Delete in a right-click context menu on playthro
   const defaultItems = [
     ...document.querySelectorAll('[role="menuitem"]'),
   ].map((el) => el.textContent?.trim());
-  expect(defaultItems).toEqual(["Edit playthrough"]);
+  expect(defaultItems).toEqual(["Use for new sessions", "Edit playthrough"]);
+  const activateDefault = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ].find((el) => el.textContent?.trim() === "Use for new sessions")!;
+  await act(() => activateDefault.click());
+  expect(getGameJournal(useAppStore.getState(), game).activePlaythroughId).toBeNull();
 
-  // Right-click a named pill -> Edit playthrough opens the Edit playthrough dialog.
+  // Double-clicking an inactive pill makes it active immediately.
+  await act(() => {
+    pillNamed("First run").dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+    );
+  });
+  expect(getGameJournal(useAppStore.getState(), game).activePlaythroughId).toBe(
+    first,
+  );
+
+  // Switch active back to Replay via double-click so First run shows Use for new sessions in menu.
+  await act(() => {
+    pillNamed("Replay").dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+    );
+  });
+  expect(getGameJournal(useAppStore.getState(), game).activePlaythroughId).toBe(
+    second,
+  );
+
+  // Right-click a named inactive pill -> Edit playthrough opens the Edit playthrough dialog.
   await act(() => {
     pillNamed("First run").dispatchEvent(
       new MouseEvent("contextmenu", {
@@ -558,12 +601,15 @@ it("offers Edit playthrough and Delete in a right-click context menu on playthro
   const namedItems = [...document.querySelectorAll('[role="menuitem"]')].map(
     (el) => el.textContent?.trim(),
   );
-  expect(namedItems).toEqual(["Edit playthrough", "Delete"]);
-  await act(() => {
-    document
-      .querySelector<HTMLButtonElement>('[role="menuitem"]')!
-      .click();
-  });
+  expect(namedItems).toEqual([
+    "Use for new sessions",
+    "Edit playthrough",
+    "Delete",
+  ]);
+  const editItem = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ].find((el) => el.textContent?.trim() === "Edit playthrough")!;
+  await act(() => editItem.click());
   const input = document.querySelector<HTMLInputElement>(
     "form input[data-autofocus]",
   )!;
