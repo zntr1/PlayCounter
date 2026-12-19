@@ -1,3 +1,4 @@
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
@@ -251,6 +252,7 @@ async function openBox(
 
 /** The "Show screenshots" key. */
 export async function openScreenshotBox() {
+  if (isVisiting()) return;
   if (currentPlatform() === "macos") return;
   const sessions = runningGames();
   if (!sessions.length) {

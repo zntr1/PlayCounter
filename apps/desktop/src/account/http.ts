@@ -33,6 +33,7 @@ export type AccountConnection = {
   token: () => string | null;
   /** This PlayCounter's version, sent with every request that syncs. */
   appVersion: () => string;
+  signal?: () => AbortSignal;
 };
 
 // A first upload sends hundreds of records in one request.
@@ -64,6 +65,8 @@ export function accountServer(connection: AccountConnection) {
           ? {}
           : { body: JSON.stringify(options.body) }),
         timeoutMs: TIMEOUT_MS,
+        // The sign-out request must outlive the session it ends.
+        signal: path === "/api/account/sign-out" ? undefined : connection.signal?.(),
         // A refused sync must not pause the app's other requests.
         rateLimitScope: "endpoint",
       },

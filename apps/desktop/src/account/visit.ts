@@ -3,10 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { AccountApiError } from "@playcounter/core/account/api";
 import { accountServer } from "./http";
-import {
-  isVisiting,
-  VISIT_STORAGE_KEY,
-} from "@playcounter/core/account/visitFlag";
+import { VISIT_STORAGE_KEY } from "@playcounter/core/account/visitFlag";
 
 /* A visit: signing in on someone else's PC (docs/visit-mode-plan.md). The
    owner's PlayCounter is put aside while it lasts (Rust: visit.rs) and comes
@@ -40,6 +37,31 @@ const PC_KEYS = [
 
 /** The IndexedDB databases a visit has of its own (visitFlag.ts). */
 const VISIT_DATABASES = ["playcounter-account", "playcounter-achievements"];
+const RESTORING = "restoring";
+
+// Read the session without importing the app's stores during bootstrap.
+// The session survives a lost visit marker, but is always removed before
+// the marker during a successful restore.
+function hasGuestSession() {
+  const raw = localStorage.getItem("playcounter:account");
+  if (!raw) return false;
+  try {
+    return JSON.parse(raw)?.visit === true;
+  } catch {
+    return false;
+  }
+}
+
+// Check both when parking and restoring. A broken save on this PC must
+// never become the only copy waiting for the owner at the end of a visit.
+function checkOwnerSave(saved: string | undefined) {
+  if (saved === undefined) return;
+  const library: unknown = JSON.parse(saved);
+  if (!library || typeof library !== "object" || Array.isArray(library)) {
+    // i18n-exempt: diagnostic for the localized recovery screen
+    throw new Error("Invalid parked save");
+  }
+}
 
 /** Puts the owner's storage aside (Rust moves their folders next to it) and
  *  starts the visit's own. Throws when that could not be done; then nothing
@@ -50,14 +72,20 @@ export async function parkForVisit(): Promise<void> {
     const value = localStorage.getItem(key);
     if (value !== null) aside[key] = value;
   }
+  checkOwnerSave(aside["playcounter:v1"]);
   await invoke("visit_park", { state: JSON.stringify(aside) });
   // The mark first: from it an end knows that this storage is the visit's
   // and puts the owner's back. Without it nothing here is ever replaced.
-  localStorage.setItem(
-    VISIT_STORAGE_KEY,
-    JSON.stringify({ since: new Date().toISOString() }),
-  );
-  for (const key of PARKED_KEYS) localStorage.removeItem(key);
+  try {
+    localStorage.setItem(
+      VISIT_STORAGE_KEY,
+      JSON.stringify({ since: new Date().toISOString() }),
+    );
+    for (const key of PARKED_KEYS) localStorage.removeItem(key);
+  } catch (error) {
+    await undoVisitStart();
+    throw error;
+  }
 }
 
 /**
@@ -70,18 +98,33 @@ export async function parkForVisit(): Promise<void> {
  * owner tracked since is not undone. Without a copy nothing is cleared.
  */
 async function bringOwnerBack() {
-  const state = await invoke<string | null>("visit_parked_state");
-  if (state !== null && isVisiting()) {
+  // A retry after both guest markers were removed only needs to finish
+  // the native folder moves. Preserve any newer owner data in that case.
+  if (localStorage.getItem(VISIT_STORAGE_KEY) !== null || hasGuestSession()) {
+    localStorage.setItem(VISIT_STORAGE_KEY, RESTORING);
+    const state = await invoke<string | null>("visit_parked_state");
+    // i18n-exempt: diagnostic for the localized recovery screen
+    if (state === null) throw new Error("Missing parked library");
     const back = JSON.parse(state) as Record<string, string>;
-    for (const key of PC_KEYS) {
-      const value = localStorage.getItem(key);
-      if (value !== null) back[key] = value;
+    if (
+      !back ||
+      typeof back !== "object" ||
+      Array.isArray(back) ||
+      Object.entries(back).some(
+        ([key, value]) =>
+          !PARKED_KEYS.includes(key) || typeof value !== "string",
+      )
+    ) {
+      // i18n-exempt: diagnostic for the localized recovery screen
+      throw new Error("Invalid parked library");
     }
-    // The guest's goes, the owner's comes, the mark goes last: an end that
-    // stops in between runs again and finds the same copy.
+    checkOwnerSave(back["playcounter:v1"]);
+    // Free all guest storage first. Even a key the owner also has can
+    // otherwise take up the space needed to restore the owner's save.
+    // Keep the marker until every write has succeeded so a retry is safe.
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index);
-      if (key !== null && key !== VISIT_STORAGE_KEY && !(key in back)) {
+      if (key !== null && key !== VISIT_STORAGE_KEY && !PC_KEYS.includes(key)) {
         localStorage.removeItem(key);
       }
     }
@@ -109,7 +152,12 @@ function deleteVisitDatabases() {
 
 /** Undoes a visit that could not start: nothing of the guest's was saved. */
 export async function undoVisitStart(): Promise<void> {
-  await bringOwnerBack();
+  try {
+    await bringOwnerBack();
+  } catch (error) {
+    await relaunch();
+    throw error;
+  }
 }
 
 const PRODUCTION_API_ORIGIN = "https://api.playcounter.app";
@@ -210,8 +258,8 @@ async function signOutAtServer(token: string, endpoint: string) {
  * tells the server, or keeps the sign-in sealed only to tell it later;
  * erases the guest's; brings the owner's PlayCounter back; starts it again.
  * `serverTold`: the server knows already (it removed the visit, or the app's
- * sign-out reached it). `atStart`: called before the app loads; when the end
- * cannot finish, the app then loads as it is instead of starting once more.
+ * sign-out reached it). At startup a failed restore stays on the retry
+ * screen so the tracker never runs over an unresolved library.
  */
 export async function endVisit(
   options: { serverTold?: boolean; atStart?: boolean } = {},
@@ -231,8 +279,8 @@ export async function endVisit(
     await bringOwnerBack();
   } catch (error) {
     // The folders could not be moved. The next start tries again; it never
-    // touches a storage that is the owner's again. At a start PlayCounter
-    // loads as it is: starting again from here would never end.
+    // touches storage that is the owner's again. During startup let the
+    // boot screen offer a manual retry instead of relaunching in a loop.
     if (!options.atStart) await relaunch();
     throw error;
   }
@@ -282,14 +330,28 @@ export async function checkVisitAtStart(): Promise<
   if (!isTauri()) return "none";
   const status = await invoke<{ parked: boolean; marked: boolean }>(
     "visit_status",
-  ).catch(() => null);
-  if (!status) return "none";
-  if (status.parked && !status.marked) {
+  );
+  const marker = localStorage.getItem(VISIT_STORAGE_KEY);
+  const guest = hasGuestSession();
+  if (
+    !status ||
+    typeof status.parked !== "boolean" ||
+    typeof status.marked !== "boolean"
+  ) {
+    // i18n-exempt: diagnostic for the localized recovery screen
+    throw new Error("Unknown visit status");
+  }
+  if (!status.parked && (marker !== null || guest || status.marked)) {
+    // i18n-exempt: diagnostic for the localized recovery screen
+    throw new Error("Missing parked visit");
+  }
+  if (status.parked) {
+    if (status.marked && guest && marker !== null && marker !== RESTORING) {
+      return "visiting";
+    }
     await endVisit({ atStart: true });
     return "ended";
   }
-  if (status.parked) return "visiting";
-  if (isVisiting()) localStorage.removeItem(VISIT_STORAGE_KEY);
   deleteVisitDatabases();
   void sendKeptSignOut();
   return "none";

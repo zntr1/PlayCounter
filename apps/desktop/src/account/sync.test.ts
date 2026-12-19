@@ -2602,3 +2602,33 @@ describe("two running PCs both saw the same play on the PlayStation", () => {
     expect(inAccount(server)).toEqual([1, 2, 61, 62, 63]);
   });
 });
+
+it("retries the entire failed transaction before advancing the durable cursor", async () => {
+  const server = fakeAccountServer();
+  const desktop = pc(server, "DESKTOP");
+  const store = memorySyncState();
+  const make = () => createAccountSync({ api: server.api("LAPTOP"), store });
+  const laptop = make();
+  await desktop.sync.join(desktopSave());
+  const joined = await laptop.join({ installUuid: LAPTOP });
+  if (joined.kind !== "take") throw new Error("expected download");
+  let current = joined.saved;
+  const app = { saved: () => current, load: (next: Save) => { current = next; } };
+  await laptop.run(current, { app, pull: true });
+  await desktop.sync.run(desktopSave({
+    sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+    gameJournals: { "igdb:113112": { note: "updated" } },
+  }));
+  vi.spyOn(store, "save").mockRejectedValueOnce(new Error("transaction aborted"));
+  await expect(laptop.run(current, { app, pull: true })).rejects.toThrow("aborted");
+  expect((await store.load()).cursor).toBeLessThan(server.version);
+  expect((await laptop.run(current, { app, pull: true })).status.state).toBe("synced");
+  const durable = await store.load();
+  expect(durable.cursor).toBe(server.version);
+  for (const id of ["session 3", "journal igdb:113112"]) {
+    expect(durable.records.get(id)?.version).toBe(server.records.get(id)?.version);
+    expect((await store.contents([id])).get(id)).toEqual(server.records.get(id)?.content);
+  }
+  const restart = make();
+  expect((await restart.run(current, { app, pull: true })).sent).toBe(0);
+});

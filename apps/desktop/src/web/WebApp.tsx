@@ -19,7 +19,7 @@ import { GameCover } from "../ui/GameCover";
 import { usePlayerProfileArt } from "../ui/account/profileArt";
 import { GamePage } from "./GamePage";
 import { HistoryPage } from "./HistoryPage";
-import { refreshLibrary, showCopy, signOut, useWebLibrary } from "./library";
+import { refreshLibrary, signOut, useWebLibrary } from "./library";
 import { LibraryPage } from "./LibraryPage";
 import { Brand } from "./parts";
 import { ProfilePage } from "./ProfilePage";
@@ -33,7 +33,7 @@ import {
   useTyping,
   type Tab,
 } from "./state";
-import { apiEndpoint, webToken } from "./webAccount";
+import { apiEndpoint, webOwner } from "./webAccount";
 
 const t = getT("web");
 const myGames = getT("myGames");
@@ -49,19 +49,20 @@ function tabs(): { id: Tab; icon: typeof Gamepad2; label: string }[] {
 
 /** The library in the browser (docs/web-library-plan.md). */
 export function WebApp() {
-  const signedIn = useAccount((state) => Boolean(state.session)) && webToken() !== null;
+  const owner = useAccount((state) => state.session && webOwner());
   // The account's language arrives with the library: draw everything anew.
   const [language, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     i18next.on("languageChanged", redraw);
     return () => i18next.off("languageChanged", redraw);
   }, []);
-  if (!signedIn) return <SignInPage key={language} />;
-  return <Library key={language} />;
+  if (!owner) return <SignInPage key={language} />;
+  return <Library key={owner + language} />;
 }
 
 function Library() {
   const loaded = useWebLibrary((state) => state.loaded);
+  const offline = useWebLibrary((state) => state.offline);
   const { pictureGame } = usePlayerProfileArt();
   const coverId =
     loaded && pictureGame?.source !== "custom"
@@ -97,7 +98,6 @@ function Library() {
 
   // The copy at once, then what changed; again whenever the page comes back.
   useEffect(() => {
-    showCopy();
     void refreshLibrary();
     const back = () => {
       if (document.visibilityState === "visible") void refreshLibrary();
@@ -144,7 +144,17 @@ function Library() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1120px] px-4 pb-[calc(env(safe-area-inset-bottom)+96px)] md:px-7 md:pb-12">
-        {tab === "history" ? <HistoryPage /> : tab === "profile" ? <ProfilePage /> : <LibraryPage />}
+        {!loaded && offline ? (
+          <div className="grid justify-items-center gap-4 py-24 text-sm">
+            <p role="status" className="text-text-muted">{t("Offline")}</p>
+            <button className="font-semibold text-accent" onClick={() => void refreshLibrary()}>
+              {t("Look for changes")}
+            </button>
+            <button className="text-text-muted hover:text-text" onClick={() => void signOut()}>
+              {accounts("Sign out")}
+            </button>
+          </div>
+        ) : tab === "history" ? <HistoryPage /> : tab === "profile" ? <ProfilePage /> : <LibraryPage />}
       </main>
       <nav
         className={cn(
@@ -178,7 +188,7 @@ function Library() {
           <ArrowUp size={20} />
         </button>
       ) : null}
-      {open ? <GamePage id={open} /> : null}
+      {loaded && open ? <GamePage id={open} /> : null}
     </div>
   );
 }

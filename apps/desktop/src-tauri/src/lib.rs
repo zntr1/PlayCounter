@@ -600,6 +600,7 @@ async fn pick_and_write_json_file(
     contents: String,
 ) -> Result<Option<String>, String> {
     picked_files_window(&window)?;
+    visit::owner_only(&app)?;
     let default_name = sanitize_default_file_name(&default_name, "playcounter-backup", "json");
     let filter_name = sanitize_filter_name(filter_name, "JSON");
     let Some(path) = pick_save_file(&app, &window, &default_name, &filter_name, "json").await?
@@ -642,6 +643,7 @@ fn backup_local_data(
     contents: String,
 ) -> Result<String, String> {
     main_window_only(&window)?;
+    visit::owner_only(&app)?;
     let backup_dir = app
         .path()
         .app_data_dir()

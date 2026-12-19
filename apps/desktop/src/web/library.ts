@@ -1,33 +1,39 @@
-import type { ClockFormat } from "@playcounter/shared";
 import { AccountApiError } from "@playcounter/core/account/api";
 import { buildPlayerCard } from "@playcounter/core/account/playerCard";
 import {
   journalHiddenIn,
   playthroughCompletionDates,
 } from "@playcounter/core/personalLibrary";
-import { publishPlayerCard } from "../account/playerCardStore";
-import { HOLDS_EVERYTHING, savedFromRecords } from "@playcounter/core/account/records";
-import { setAccountSession, useAccount } from "../account/session";
+import { publishPlayerCard, usePlayerCard } from "../account/playerCardStore";
+import {
+  HOLDS_EVERYTHING,
+  savedFromRecords,
+} from "@playcounter/core/account/records";
+import { useAccount } from "../account/session";
 import { applyFormats, applyLanguage } from "../i18n";
 import { ownGamesFromState } from "@playcounter/core/library/ownGames";
-import { STORAGE_KEY } from "../persistence";
-import { getGameJournal, useAppStore } from "../store";
+import { getGameJournal, useAppStore, useToolUsage } from "../store";
 import { hydrate } from "../tracker";
 import { matchesShelf } from "../ui/LibraryOrganization";
 import { create } from "zustand";
-import { forgetRecords, keepRecords, keptRecords } from "./recordCache";
+import { resetWebView } from "./state";
+import {
+  forgetRecords,
+  keepRecords,
+  keptRecords,
+  type Kept,
+} from "./recordCache";
 import {
   apiEndpoint,
   forgetSignIn,
   sessionFrom,
   webServer,
+  webOwner,
 } from "./webAccount";
 
 /* The library in the browser: the account's records, turned into the saved
  * data a PC would have, loaded the way the app loads at its start (hydrate),
  * so every number is counted by the app's own code (docs/web-library-plan.md). */
-
-const COPY_AT_KEY = "playcounter:web:copy-at";
 
 export type WebLibraryState = {
   /** The library is shown: from the copy or fresh from the account. */
@@ -44,50 +50,30 @@ export const useWebLibrary = create<WebLibraryState>(() => ({
   loaded: false,
   loading: false,
   offline: false,
-  copyAt: readCopyAt(),
+  copyAt: null,
 }));
 
-function readCopyAt() {
-  try {
-    return localStorage.getItem(COPY_AT_KEY);
-  } catch {
-    return null;
-  }
+function clearLibrary() {
+  resetWebView();
+  useAppStore.setState(useAppStore.getInitialState(), true);
+  useToolUsage.setState(useToolUsage.getInitialState(), true);
+  usePlayerCard.setState({ card: null });
+  useWebLibrary.setState(useWebLibrary.getInitialState(), true);
 }
 
-/** The language and formats the account holds, as the last copy had them:
- *  read before the first paint. The browser's language before any copy. */
-export function readCopySettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as {
-      settings?: Record<string, unknown>;
-    } | null;
-    const settings = saved?.settings ?? {};
-    return {
-      language:
-        typeof settings.language === "string" ? settings.language : undefined,
-      formatRegion:
-        typeof settings.formatRegion === "string"
-          ? settings.formatRegion
-          : null,
-      clockFormat: (settings.clockFormat === "24h" ||
-      settings.clockFormat === "12h"
-        ? settings.clockFormat
-        : "auto") as ClockFormat,
-    };
-  } catch {
-    return {
-      language: undefined,
-      formatRegion: null,
-      clockFormat: "auto" as ClockFormat,
-    };
-  }
-}
+// Every transition passes through null, including sign-ins in another tab.
+useAccount.subscribe(({ session }) => {
+  if (!session) clearLibrary();
+});
+void forgetRecords().catch(() => undefined);
 
-/** Loads the saved data the way the app does at its start, then what the
- *  pages need beside it. */
-function load() {
-  hydrate();
+function load({ records, holds, copyAt }: Kept) {
+  const saved = savedFromRecords(
+    records,
+    {},
+    { holds: holds ?? HOLDS_EVERYTHING },
+  );
+  hydrate({ webCopy: saved });
   // Game details (banners, artworks) go to the API this page reaches. The
   // build's own address is "localhost" in development, which a phone in the
   // Wi-Fi does not reach (webAccount.ts, apiEndpoint).
@@ -117,30 +103,37 @@ function load() {
       };
     }),
   );
-  useWebLibrary.setState({ loaded: true });
+  useWebLibrary.setState({ loaded: true, copyAt });
 }
 
-/** The library as this browser last had it, at once. */
-export function showCopy() {
-  try {
-    if (localStorage.getItem(STORAGE_KEY) === null) return;
-  } catch {
-    return;
-  }
-  load();
-}
-
-/** Asks the account what changed since the copy, and shows it. */
+/** Read the copy even offline. Only the same sign-in may use its cursor. */
 export async function refreshLibrary() {
-  if (useWebLibrary.getState().loading) return;
+  const owner = webOwner();
+  if (!owner || useWebLibrary.getState().loading) return;
   useWebLibrary.setState({ loading: true });
   try {
-    const [kept] = await Promise.all([keptRecords(), refreshAccount()]);
+    const kept = await keptRecords(owner);
+    if (owner !== webOwner()) return;
+    if (kept.copyAt && kept.copyAt !== useWebLibrary.getState().copyAt)
+      load(kept);
+    const [account, contributions] = await Promise.all([
+      webServer.account(),
+      webServer.contributions().catch(() => null),
+    ]);
+    if (owner !== webOwner()) return;
+    if (account.account.id !== useAccount.getState().session?.accountId) {
+      await forgetLibrary();
+      return;
+    }
+    useAccount.setState({
+      session: sessionFrom(account.account, account.device),
+    });
     let after = kept.version;
     let holds = kept.holds;
     const changes = [];
     for (;;) {
       const page = await webServer.pull(after);
+      if (owner !== webOwner()) return;
       changes.push(...page.records);
       holds = page.holds;
       after = page.hasMore
@@ -148,71 +141,47 @@ export async function refreshLibrary() {
         : page.version;
       if (!page.hasMore) break;
     }
-    const fresh = !useWebLibrary.getState().loaded;
-    const changed = changes.length > 0 || holds !== kept.holds;
-    await keepRecords(changes, after, holds);
-    if (changed || fresh) {
-      const { records } = await keptRecords();
-      const saved = savedFromRecords(records, {}, {
-        holds: holds ?? HOLDS_EVERYTHING,
+    const copyAt = await keepRecords(owner, changes, after, holds);
+    if (owner !== webOwner()) return;
+    // A routine refresh with no changes only advances the offline timestamp.
+    // If another tab won the write, read back its newer records instead.
+    if (
+      copyAt &&
+      kept.copyAt &&
+      changes.length === 0 &&
+      holds?.notes === kept.holds?.notes &&
+      holds?.softwareTime === kept.holds?.softwareTime
+    ) {
+      useWebLibrary.setState({ copyAt });
+    } else {
+      const fresh = await keptRecords(owner);
+      if (owner !== webOwner()) return;
+      load(fresh);
+    }
+    if (contributions) {
+      useAppStore.setState({
+        contributionCounts: contributions.counts,
+        emulatorContributionCounts: contributions.emulator?.counts,
       });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-      load();
     }
-    const copyAt = new Date().toISOString();
-    try {
-      localStorage.setItem(COPY_AT_KEY, copyAt);
-    } catch {
-      // The time is only shown while offline.
-    }
-    useWebLibrary.setState({ loading: false, offline: false, copyAt });
+    useWebLibrary.setState({ loading: false, offline: false });
   } catch (error) {
+    if (owner !== webOwner()) return;
     useWebLibrary.setState({ loading: false, offline: true });
-    // The sign-in ended (signed out from a PC, or three months away).
     if (error instanceof AccountApiError && error.status === 401) {
       await forgetLibrary();
     }
   }
 }
 
-/** Who the player is, as the account says now: name, title, "since", the
- *  helper count. */
-async function refreshAccount() {
-  const [account, contributions] = await Promise.all([
-    webServer.account(),
-    webServer.contributions().catch(() => null),
-  ]);
-  if (useAccount.getState().session) {
-    setAccountSession(sessionFrom(account.account, account.device));
-  }
-  if (contributions) {
-    useAppStore.setState({
-      contributionCounts: contributions.counts,
-      emulatorContributionCounts: contributions.emulator?.counts,
-    });
-  }
-}
-
-/** Signs this browser out: the server forgets its sign-in, the browser its
- *  copy of the library. */
 export async function signOut() {
-  try {
-    await webServer.signOut();
-  } catch {
-    // Signed out here all the same; the server ends it after three months.
-  }
-  await forgetLibrary();
+  // Capture the old token synchronously. Invalidate this generation before
+  // waiting for either the server or the browser to finish cleaning up.
+  const remote = webServer.signOut().catch(() => undefined);
+  await Promise.all([forgetLibrary(), remote]);
 }
 
 async function forgetLibrary() {
   forgetSignIn();
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(COPY_AT_KEY);
-  } catch {
-    // Nothing kept then.
-  }
   await forgetRecords().catch(() => undefined);
-  useAppStore.setState(useAppStore.getInitialState(), true);
-  useWebLibrary.setState({ loaded: false, loading: false, offline: false, copyAt: null });
 }

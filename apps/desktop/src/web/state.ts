@@ -191,3 +191,14 @@ export function setView(change: Partial<View>) {
     // Kept until the page closes.
   }
 }
+
+export function resetWebView() {
+  useOpenGame.setState({ key: null });
+  useView.setState(DEFAULT_VIEW, true);
+  if (history.state?.game) history.replaceState(null, "");
+  try {
+    localStorage.removeItem(VIEW_KEY);
+  } catch {
+    // No persistent view settings.
+  }
+}

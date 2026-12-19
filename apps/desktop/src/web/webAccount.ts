@@ -1,6 +1,7 @@
 import type { AccountDevice, AccountProfile } from "@playcounter/shared";
 import { accountServer } from "../account/http";
-import { setAccountSession, type AccountSession } from "../account/session";
+import { useAccount, type AccountSession } from "../account/session";
+import { STORAGE_KEY } from "../persistence";
 import { appLanguage } from "../i18n";
 
 /* The browser's sign-in to the account (docs/web-library-plan.md). A browser
@@ -17,7 +18,8 @@ export function apiEndpoint() {
     import.meta.env.VITE_PLAYCOUNTER_API_URL || "https://api.playcounter.app";
   try {
     const url = new URL(configured);
-    const local = (host: string) => host === "localhost" || host === "127.0.0.1";
+    const local = (host: string) =>
+      host === "localhost" || host === "127.0.0.1";
     if (local(url.hostname) && !local(location.hostname)) {
       url.hostname = location.hostname;
     }
@@ -27,21 +29,82 @@ export function apiEndpoint() {
   }
 }
 
-export function webToken() {
+// A single storage write changes both credentials and identity. The random
+// generation also separates two successive sign-ins to the same account.
+type SignIn = { token: string; owner: string; session: AccountSession };
+
+function readSignIn(): SignIn | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    const raw = localStorage.getItem(TOKEN_KEY);
+    if (!raw) return null;
+    if (!raw.startsWith("{")) {
+      // A pre-upgrade token can still refresh online. Its unowned copy
+      // cannot be trusted, even if an account name was saved beside it.
+      const session = useAccount.getState().session;
+      if (!session) return null;
+      const migrated = newSignIn(raw, session);
+      localStorage.setItem(TOKEN_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+    const value = JSON.parse(raw) as SignIn;
+    return value.token && value.owner && value.session?.accountId
+      ? value
+      : null;
   } catch {
     return null;
   }
 }
 
-function setWebToken(token: string | null) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // Without storage the sign-in lasts as long as the page.
+function newSignIn(token: string, session: AccountSession): SignIn {
+  const generation = crypto.getRandomValues(new Uint32Array(4)).join("-");
+  return { token, session, owner: session.accountId + "/" + generation };
+}
+
+let active = readSignIn();
+let requests = new AbortController();
+useAccount.setState({ session: active?.session ?? null });
+// Remove the previous implementation's unscoped copies on upgrade.
+try {
+  for (const key of [
+    STORAGE_KEY,
+    "playcounter:web:copy-at",
+    "playcounter:account",
+  ]) {
+    localStorage.removeItem(key);
   }
+} catch {
+  // A browser with blocked storage has no readable copy.
+}
+
+function transition(next: SignIn | null) {
+  requests.abort();
+  requests = new AbortController();
+  active = next;
+  useAccount.setState({ session: null });
+  if (next) useAccount.setState({ session: next.session });
+}
+
+function reconcile() {
+  const next = readSignIn();
+  if (next?.owner !== active?.owner) transition(next);
+}
+
+window.addEventListener("storage", (event) => {
+  if (!event.key || event.key === TOKEN_KEY) reconcile();
+});
+window.addEventListener("pageshow", reconcile);
+
+export function storedOwner() {
+  return readSignIn()?.owner ?? null;
+}
+
+export function webOwner() {
+  // Another tab can have signed out before its storage event arrives.
+  return active && storedOwner() === active.owner ? active.owner : null;
+}
+
+export function webToken() {
+  return webOwner() ? (active?.token ?? null) : null;
 }
 
 /** A random id the browser keeps. Not `crypto.randomUUID`: that exists only
@@ -109,6 +172,7 @@ export function browserName(userAgent = navigator.userAgent) {
 export const webServer = accountServer({
   endpoint: apiEndpoint,
   token: webToken,
+  signal: () => requests.signal,
   // A browser syncs nothing: the server reads no version from it.
   appVersion: () => "0.0.0",
 });
@@ -136,6 +200,7 @@ export function sendCode(email: string) {
 /** Signs this browser in. The server answers 404 "no-account" for an
  *  address without an account: a browser makes none. */
 export async function signIn(email: string, code: string) {
+  const attempt = requests;
   const result = await webServer.finishSignIn({
     email,
     code,
@@ -143,12 +208,18 @@ export async function signIn(email: string, code: string) {
     deviceName: browserName(),
     kind: "web",
   });
-  setWebToken(result.token);
-  setAccountSession(sessionFrom(result.account, result.device));
+  if (attempt !== requests || active?.owner !== readSignIn()?.owner) return;
+  const next = newSignIn(
+    result.token,
+    sessionFrom(result.account, result.device),
+  );
+  localStorage.setItem(TOKEN_KEY, JSON.stringify(next));
+  transition(next);
 }
 
 /** Forgets the sign-in here; the library's copy goes with it (library.ts). */
 export function forgetSignIn() {
-  setWebToken(null);
-  setAccountSession(null);
+  if (webOwner()) localStorage.removeItem(TOKEN_KEY);
+  transition(null);
+  reconcile();
 }

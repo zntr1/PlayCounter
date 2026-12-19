@@ -383,11 +383,11 @@ export function createAccountSync(deps: {
     ) {
       return;
     }
-    const changed = new Map(unsaved);
+    // All mutations run inTurn. Keep the entire batch pending until the
+    // transaction commits, so a failed write cannot leave a cursor alone.
+    await deps.store.save(new Map(unsaved), cursor, new Map(unsavedContents));
     unsaved.clear();
-    const contents = new Map(unsavedContents);
     unsavedContents.clear();
-    await deps.store.save(changed, cursor, contents);
     savedCursor = cursor;
   }
 
@@ -1263,7 +1263,9 @@ export function createAccountSync(deps: {
      * what they changed goes into the running app.
      */
     run: (
-      saved: Record<string, unknown>,
+      // A live save must be read after earlier turns applied their pulls.
+      // Explicit snapshots (joins and imports) keep their original meaning.
+      saved: Record<string, unknown> | (() => Record<string, unknown>),
       options: {
         pull?: boolean;
         app?: RunningApp;
@@ -1271,7 +1273,7 @@ export function createAccountSync(deps: {
          *  this PC does not hold too. Done when the result says so. */
         takeOutNotes?: boolean;
       } = {},
-    ) => inTurn(() => runOnce(saved, options)),
+    ) => inTurn(() => runOnce(typeof saved === "function" ? saved() : saved, options)),
 
     /**
      * The save took these sessions out of this PC's list and put them into

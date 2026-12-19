@@ -1,3 +1,4 @@
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import type { GameSource, LibraryProviderId } from "@playcounter/shared";
 import {
   ArrowRight,
@@ -698,7 +699,8 @@ export function GameDetailsDialog({
   // Every real game has a canonical key even before its first PlayCounter
   // session (when historyGameKey is still null), so media linking & actions
   // work on imported/unplayed games too.
-  const mediaGameKey = demo
+  const visiting = isVisiting();
+  const mediaGameKey = demo || visiting
     ? null
     : (game.historyGameKey ??
       canonicalGameKey({
@@ -711,7 +713,7 @@ export function GameDetailsDialog({
   const screenshots = useDetailsScreenshots(
     mediaGameKey,
     game.name,
-    resolved?.screenshotUrls,
+    visiting ? undefined : resolved?.screenshotUrls,
   );
   const artwork = heroArtwork(demo ? undefined : pickedArt, resolved);
   const igdbUrl =
@@ -853,7 +855,7 @@ export function GameDetailsDialog({
       : []),
     { id: "howLongToBeat", label: t("How long to beat"), icon: Hourglass },
     // Tour sample cards don't link local media; real games always show Media.
-    ...(demo && !screenshots.all.length
+    ...(visiting || (demo && !screenshots.all.length)
       ? []
       : [{ id: "screenshots" as const, label: t("Media"), icon: Film }]),
     {
@@ -1741,7 +1743,7 @@ export function GameDetailsDialog({
             demo={demo}
             onOpenIgdb={() => void openOnIgdb()}
           />
-        ) : tab === "screenshots" ? (
+        ) : tab === "screenshots" && !visiting ? (
           <GameScreenshotsTab
             shots={screenshots}
             gameKey={mediaGameKey}

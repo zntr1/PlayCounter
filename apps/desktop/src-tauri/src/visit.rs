@@ -21,6 +21,7 @@ use crate::library::kept_logins::{seal, unseal};
 pub struct VisitMark(AtomicBool);
 
 const STATE_FILE: &str = "state.json";
+const RECOVERY_FILE: &str = "state-recovery.json";
 /// The names of the owner's folders, one per line. Written before any of
 /// them is moved: an end knows from it alone which folders were the owner's.
 const OWNED_FILE: &str = "owned.txt";
@@ -79,6 +80,9 @@ pub(crate) fn park_at(places: &Places, state: &str) -> Result<(), String> {
     let aside = (|| {
         fs::create_dir_all(&places.parked).map_err(text)?;
         fs::write(places.parked.join(STATE_FILE), state).map_err(text)?;
+        // Local storage will be overwritten by the visit. Keep a second
+        // recovery copy alongside it until the owner has been restored.
+        fs::write(places.parked.join(RECOVERY_FILE), state).map_err(text)?;
         let owned: Vec<&str> = places
             .folders
             .iter()
@@ -121,11 +125,35 @@ pub(crate) fn parked_state_at(places: &Places) -> Result<Option<String>, String>
     if !started_at(places) {
         return Ok(None);
     }
-    match fs::read_to_string(places.parked.join(STATE_FILE)) {
-        Ok(state) => Ok(Some(state)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(text(error)),
+    for name in [STATE_FILE, RECOVERY_FILE] {
+        let Ok(state) = fs::read_to_string(places.parked.join(name)) else {
+            continue;
+        };
+        let Ok(back) = serde_json::from_str::<std::collections::HashMap<String, String>>(&state) else {
+            continue;
+        };
+        if let Some(saved) = back.get("playcounter:v1") {
+            if serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(saved).is_err() {
+                continue;
+            }
+        }
+        return Ok(Some(state));
     }
+    Err("Could not read the parked PlayCounter library.".to_string())
+}
+
+fn owner_access_at(places: &Places, marked: bool) -> Result<(), String> {
+    if marked || places.parked.try_exists().map_err(text)? {
+        return Err("Unavailable during a visit.".into());
+    }
+    Ok(())
+}
+
+/// Native commands cannot rely on the webview's marker. A parked directory
+/// also protects the owner during crash recovery, before a webview starts.
+pub(crate) fn owner_only(app: &AppHandle) -> Result<(), String> {
+    let marked = app.state::<VisitMark>().0.load(Ordering::SeqCst);
+    owner_access_at(&places(app)?, marked)
 }
 
 /// Ends a visit's folders: the guest's go, the owner's come back, and the
@@ -186,10 +214,14 @@ pub fn visit_status(
     mark: State<VisitMark>,
 ) -> Result<VisitStatus, String> {
     crate::main_window_only(&window)?;
-    Ok(VisitStatus {
-        parked: places(&app)?.parked.exists(),
-        marked: mark.0.load(Ordering::SeqCst),
-    })
+    let parked = places(&app)?.parked.try_exists().map_err(text)?;
+    let marked = mark.0.load(Ordering::SeqCst);
+    if parked || marked {
+        // Asset grants live across a webview reload. Revoke them before
+        // the guest UI mounts. The owner's return restarts the process.
+        crate::media::commands::block_visit_assets(&app)?;
+    }
+    Ok(VisitStatus { parked, marked })
 }
 
 #[tauri::command]
@@ -309,14 +341,14 @@ mod tests {
         put(covers, "igdb-1.jpg", "owner's cover");
         put(logins, "epic.bin", "owner's Epic");
 
-        park_at(&places, "{\"playcounter:v1\":\"owner\"}").unwrap();
+        park_at(&places, "{\"playcounter:v1\":\"{}\"}").unwrap();
 
         // Out of the guest's reach.
         assert!(!covers.exists());
         assert!(!logins.exists());
         assert_eq!(
             parked_state_at(&places).unwrap().as_deref(),
-            Some("{\"playcounter:v1\":\"owner\"}")
+            Some("{\"playcounter:v1\":\"{}\"}")
         );
     }
 
@@ -345,9 +377,9 @@ mod tests {
     #[test]
     fn a_second_visit_is_refused_while_one_is_aside() {
         let (_temp, places) = setup();
-        park_at(&places, "{\"first\":true}").unwrap();
+        park_at(&places, "{\"first\":\"true\"}").unwrap();
         assert!(park_at(&places, "{\"second\":true}").is_err());
-        assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some("{\"first\":true}"));
+        assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some("{\"first\":\"true\"}"));
     }
 
     #[test]
@@ -394,7 +426,7 @@ mod tests {
         put(covers, "igdb-1.jpg", "owner's cover");
         put(logins, "epic.bin", "owner's Epic");
 
-        assert!(park_at(&places, "{\"playcounter:v1\":\"owner\"}").is_err());
+        assert!(park_at(&places, "{\"playcounter:v1\":\"{}\"}").is_err());
 
         assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
         assert_eq!(read(logins, "epic.bin").as_deref(), Some("owner's Epic"));
@@ -466,19 +498,47 @@ mod tests {
         let covers = &places.folders[0].1;
         let previews = &places.folders[1].1;
         put(&places.parked.join("covers"), "igdb-1.jpg", "owner's cover");
-        fs::write(places.parked.join(STATE_FILE), "{\"playcounter:v1\":\"owner\"}").unwrap();
+        fs::write(places.parked.join(STATE_FILE), "{\"playcounter:v1\":\"{}\"}").unwrap();
         fs::write(places.parked.join(MOVED_FILE), "covers").unwrap();
         put(covers, "igdb-1.jpg", "guest's cover");
         put(previews, "shot.jpg", "guest's preview");
 
         assert_eq!(
             parked_state_at(&places).unwrap().as_deref(),
-            Some("{\"playcounter:v1\":\"owner\"}")
+            Some("{\"playcounter:v1\":\"{}\"}")
         );
         unpark_at(&places).unwrap();
 
         assert_eq!(read(covers, "igdb-1.jpg").as_deref(), Some("owner's cover"));
         assert!(!previews.exists());
         assert!(!places.parked.exists());
+    }
+
+    #[test]
+    fn a_missing_or_broken_snapshot_never_means_an_unstarted_visit() {
+        let (_temp, places) = setup();
+        park_at(&places, "{}").unwrap();
+        for broken in [r#"{"playcounter:v1":"{"}"#, r#"{"playcounter:v1":35}"#] {
+            fs::write(places.parked.join(STATE_FILE), broken).unwrap();
+            assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some("{}"));
+        }
+        fs::remove_file(places.parked.join(STATE_FILE)).unwrap();
+        assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some("{}"));
+        fs::write(places.parked.join(RECOVERY_FILE), "{").unwrap();
+        for _ in 0..2 {
+            assert!(parked_state_at(&places).is_err());
+            assert!(places.parked.join(STARTED_FILE).exists());
+        }
+    }
+
+    #[test]
+    fn permanent_backups_and_media_are_owner_only_even_after_a_crash() {
+        let (_temp, places) = setup();
+        assert!(owner_access_at(&places, false).is_ok());
+        park_at(&places, "{}").unwrap();
+        assert!(owner_access_at(&places, true).is_err());
+        assert!(owner_access_at(&places, false).is_err());
+        unpark_at(&places).unwrap();
+        assert!(owner_access_at(&places, false).is_ok());
     }
 }

@@ -1,3 +1,4 @@
+import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { requestJsonResponse,requestWithTimeout } from "./requestJson";
 import { RateLimitError,responseError } from "./rateLimitedFetch";
 import {
@@ -532,6 +533,7 @@ export async function initializeTracker() {
   if (loaded) {
     void startAccount({
       ready: whenNoScanRuns,
+      finishVisitPlay,
       load: loadSavedDataWhileRunning,
     }).catch((error) =>
       logRuntime(`account sync could not start: ${formatError(error)}`),
@@ -563,9 +565,11 @@ export async function initializeTracker() {
   initializeLiveTimer(runningGamePids, (sessionId) => {
     togglePauseSession(sessionId);
   });
-  initializeScreenshots(runningGamePids);
-  initializeLinkedMedia();
-  initializeScreenshotBox(runningGamePids);
+  if (!isVisiting()) {
+    initializeScreenshots(runningGamePids);
+    initializeLinkedMedia();
+    initializeScreenshotBox(runningGamePids);
+  }
   initializeAutoPause({
     gamePids: runningGamePids,
     pause: (sessionId, at) => pauseSession(sessionId, { at, kind: "away" }),
@@ -816,12 +820,16 @@ function noteReplacedApiEndpoint(saved: string | undefined) {
  * Puts the saved data into the app. `whileRunning`: the app already runs
  * (loadSavedDataWhileRunning); what belongs to this run is kept then.
  */
-export function hydrate(options: { whileRunning?: boolean } = {}) {
+export function hydrate(options: {
+  whileRunning?: boolean;
+  /** The read-only web library never reads or writes the desktop save. */
+  webCopy?: PersistedState;
+} = {}) {
   const running = options.whileRunning ? useAppStore.getState() : null;
   const hadPersistedStateOnStartup = running
     ? running.hadPersistedStateOnStartup
-    : localStorage.getItem(STORAGE_KEY) !== null;
-  const persisted = readPersisted();
+    : options.webCopy !== undefined || localStorage.getItem(STORAGE_KEY) !== null;
+  const persisted = options.webCopy ?? readPersisted();
   noteReplacedApiEndpoint(persisted.settings?.apiEndpoint);
   const { state: library, needsSave } = hydratePersistedState(persisted, {
     // While running the app's own settings are no base: a setting that is
@@ -930,7 +938,7 @@ export function hydrate(options: { whileRunning?: boolean } = {}) {
     discordInviteDone: persisted.discordInviteDone === true,
   });
   useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
-  if (needsSave || seededSeenContributionStatus) persist();
+  if (!options.webCopy && (needsSave || seededSeenContributionStatus)) persist();
 }
 
 /** Resolves once no process scan runs. */
@@ -6565,7 +6573,27 @@ export async function ignoreTrackedProcessLocally(
   return outcome;
 }
 
+let endingVisitPlay = false;
+
+export async function finishVisitPlay() {
+  endingVisitPlay = true;
+  const resume = () => { endingVisitPlay = false; };
+  try {
+    await whenNoScanRuns();
+    skipTimeAsleep();
+    for (const active of useAppStore.getState().activeSessions) {
+      await endSession(active, undefined, "visit-ended");
+    }
+    persist();
+    return resume;
+  } catch (error) {
+    resume();
+    throw error;
+  }
+}
+
 type SessionEndReason =
+  | "visit-ended"
   | "process-ended"
   | "recovered-checkpoint"
   | "settings-change"
@@ -9515,7 +9543,7 @@ async function backfillCanonicalGameIds() {
 }
 
 async function requestProcessScan(reason: string) {
-  if (isPersistenceSuspended()) return;
+  if (endingVisitPlay || isPersistenceSuspended()) return;
   // Before anything ends a session or folds a running app's time.
   skipTimeAsleep();
   if (scanInFlight) {

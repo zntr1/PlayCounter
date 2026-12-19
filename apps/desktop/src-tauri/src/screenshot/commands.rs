@@ -77,6 +77,9 @@ struct Early {
 /// right away, so what you see when you press is what you get. Which session
 /// it belongs to comes after.
 pub fn key_pressed(app: &tauri::AppHandle) {
+    if crate::visit::owner_only(app).is_err() {
+        return;
+    }
     let state = app.state::<ScreenshotState>();
     let foreground = window::foreground();
     if let Ok(mut slot) = state.foreground.lock() {
@@ -144,11 +147,8 @@ pub enum TakeResult {
 }
 
 fn main_only(window: &tauri::Window) -> Result<(), String> {
-    if window.label() == crate::notification_overlay::MAIN_LABEL {
-        Ok(())
-    } else {
-        Err("unauthorized window".into())
-    }
+    crate::main_window_only(window)?;
+    crate::visit::owner_only(window.app_handle())
 }
 
 fn text(error: impl ToString) -> String {
