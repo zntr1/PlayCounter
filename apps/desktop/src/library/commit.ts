@@ -240,19 +240,10 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
   const floorsAfter = providerFloorsByKey(
     providerFloors(libraryImports.values()),
   );
-  // One snapshot per game and side: this PC's launchers form one combined
-  // total, the console side (PlayStation) another.
-  const setSnapshot = (gameKey: string, console: boolean, snapshot: number) => {
-    for (const [key, entry] of libraryImports) {
-      if (
-        entry.providerSeconds === null ||
-        providerFloorKey(entry) !== gameKey ||
-        CONSOLE_PROVIDERS.has(entry.provider) !== console
-      )
-        continue;
-      libraryImports.set(key, { ...entry, recordedSecondsAtRead: snapshot });
-    }
-  };
+  // Every copy on one side of a game shares the snapshot, including
+  // launchers that did not supply a reading in this batch.
+  const pcSnapshots = new Map<string, number>();
+  const consoleSnapshots = new Map<string, number>();
   const firstReadGames = new Set<string>();
   for (const gameKey of new Set([...readGames, ...consoleReadGames])) {
     const floor = floorsAfter[gameKey];
@@ -260,9 +251,8 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     const before = floorsBefore[gameKey];
     if (!before) firstReadGames.add(gameKey);
     if (readGames.has(gameKey)) {
-      setSnapshot(
+      pcSnapshots.set(
         gameKey,
-        false,
         recordedSecondsAtRead(
           before && {
             seconds: before.seconds - (before.console?.seconds ?? 0),
@@ -274,9 +264,8 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
       );
     }
     if (consoleReadGames.has(gameKey) && floor.console) {
-      setSnapshot(
+      consoleSnapshots.set(
         gameKey,
-        true,
         recordedSecondsAtRead(
           before?.console && {
             seconds: before.console.seconds,
@@ -286,6 +275,16 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
           recorded.consoleSecondsFor(gameKey),
         ),
       );
+    }
+  }
+  for (const [key, entry] of libraryImports) {
+    if (entry.providerSeconds === null) continue;
+    const snapshots = CONSOLE_PROVIDERS.has(entry.provider)
+      ? consoleSnapshots
+      : pcSnapshots;
+    const snapshot = snapshots.get(providerFloorKey(entry));
+    if (snapshot !== undefined) {
+      libraryImports.set(key, { ...entry, recordedSecondsAtRead: snapshot });
     }
   }
   // Hours typed in by hand before the first launcher read are not counted

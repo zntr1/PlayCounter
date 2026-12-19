@@ -1,3 +1,4 @@
+import { ProcessScanQueue } from "./processScanQueue";
 import { isVisiting } from "@playcounter/core/account/visitFlag";
 import { requestJsonResponse,requestWithTimeout } from "./requestJson";
 import { RateLimitError,responseError } from "./rateLimitedFetch";
@@ -466,9 +467,8 @@ let trayTimer: number | undefined;
 let unsubscribeTraySync: (() => void) | undefined;
 let stopLibraryImportMatchChecks: (() => void) | undefined;
 let nextSessionSequence = 0;
-let scanInFlight: Promise<void> | undefined;
+const scans = new ProcessScanQueue(runProcessScan);
 let installPresencePingInFlight: Promise<void> | undefined;
-let scanQueued = false;
 let canonicalBackfillDone = false;
 let canonicalBackfillInFlight: Promise<boolean> | undefined;
 const canonicalMetadataCheckedIds = new Set<number>();
@@ -656,7 +656,8 @@ export async function stopTrackerForReset() {
   disposeNintendoRefresh();
   disposePlaytimeReminder();
   disposeControllerBridge();
-  await scanInFlight;
+  resetMatchLookups();
+  await scans.cancelWaiting();
 }
 
 async function finishTrackerStartup() {
@@ -704,6 +705,8 @@ async function finishTrackerStartup() {
 
   useAppStore.getState().setCleanup(() => {
     logRuntime("tracker cleanup running");
+    resetMatchLookups();
+    void scans.cancelWaiting();
     disposePostGameAchievementRefresh();
     stopFocusLaunchVerification?.();
     stopFocusLaunchVerification = undefined;
@@ -776,7 +779,9 @@ async function finishTrackerStartup() {
       evaluateAndStoreMilestones({
         suppressNotifications: suppressStartupNotifications,
       });
-      await recheckPendingCommunityApprovals("startup");
+      void recheckPendingCommunityApprovals("startup").catch((error) =>
+        logRuntime(`startup approval check failed: ${formatError(error)}`),
+      );
       await requestProcessScan("startup");
       await verifyLaunchTargets("startup");
       await syncLibraryInstalls("startup");
@@ -802,6 +807,7 @@ async function finishTrackerStartup() {
     // install's again (docs/account-facts-plan.md).
     stopAccountContributions = useAccount.subscribe((state, before) => {
       if (state.session?.accountId !== before.session?.accountId) {
+        resetMatchLookups();
         void pollContributions("account changed");
       }
     });
@@ -830,6 +836,7 @@ export function hydrate(options: {
   /** The read-only web library never reads or writes the desktop save. */
   webCopy?: PersistedState;
 } = {}) {
+  resetMatchLookups(!options.whileRunning);
   const running = options.whileRunning ? useAppStore.getState() : null;
   const hadPersistedStateOnStartup = running
     ? running.hadPersistedStateOnStartup
@@ -948,7 +955,7 @@ export function hydrate(options: {
 
 /** Resolves once no process scan runs. */
 async function whenNoScanRuns() {
-  while (scanInFlight) await scanInFlight;
+  await scans.whenIdle();
 }
 
 /**
@@ -1868,7 +1875,10 @@ export async function startEmulatorGame(
   return outcome;
 }
 
-async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
+async function handleProcessSnapshot(
+  processes: ProcessSnapshot[],
+  reason: string,
+) {
   const startedAt = Date.now();
   const normalized = uniqueProcesses(processes);
   const detectionEnabled =
@@ -1905,7 +1915,10 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
     `scan handling total=${processes.length}, unique=${normalized.length}, ignored=${ignored.length}, candidates=${candidates.length}`,
   );
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
-  const matches = [...(await resolveProcesses(candidates)), ...emulatorMatches];
+  const matches = [
+    ...(await resolveProcesses(candidates, { reason })),
+    ...emulatorMatches,
+  ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
 
@@ -2797,7 +2810,7 @@ type CachedResolution =
 
 async function resolveProcesses(
   processes: ProcessSnapshot[],
-  options: { forceQueryKeys?: Set<string> } = {},
+  options: { forceQueryKeys?: Set<string>; reason?: string } = {},
 ): Promise<ProcessMatch[]> {
   const state = useAppStore.getState();
   const now = Date.now();
@@ -2905,71 +2918,44 @@ async function resolveProcesses(
   );
   verboseRuntime(`match batch query exes: ${formatExeSample(queryProcesses)}`);
 
+  const context = matchContext();
+  // A completed lookup belongs to exactly one fresh native snapshot. Do
+  // not keep it around for an executable that might start days later.
+  const ready = options.reason ? context.ready : undefined;
+  if (options.reason) context.ready = undefined;
   if (queryProcesses.length === 0) {
     logRuntime("match resolve completed without API call");
     return matches;
   }
 
-  const resultsByExe = new Map<
-    string,
-    MatchProcessesResponse["matches"][number]
-  >();
-  for (const batch of processLookupBatches(queryProcesses)) {
-    try {
-      const requestStartedAt = Date.now();
-      logRuntime(`match API batch request started count=${batch.length}`);
-      const response = await requestJsonResponse<MatchProcessesResponse>(
-        `${state.settings.apiEndpoint}/api/match-processes`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          timeoutMs: API_REQUEST_TIMEOUT_MS,
-          body: JSON.stringify({ processes: batch, supportsTools: true }),
-        },
+  const automatic =
+    options.reason === "polling" ||
+    options.reason === "startup" ||
+    options.reason === "enrichment";
+  let resultsByExe: MatchResults;
+  if (automatic) {
+    // Network work never holds the local polling loop. A response is
+    // consumed only after a fresh scan has checked paths and local links.
+    resultsByExe = ready?.results ?? new Map();
+    if (
+      options.reason !== "enrichment" &&
+      !ready &&
+      !context.background &&
+      now >= context.retryAt
+    ) {
+      void enrichProcesses(queryProcesses, context, now).catch((error) =>
+        logRuntime(`process enrichment failed: ${formatError(error)}`),
       );
-      if (!response.ok) throw responseError(response);
-
-      const body = response.data;
-      const matchedCount = body.matches.filter((match) => match.game).length;
-      logRuntime(
-        `match API batch response ok count=${body.matches.length}, matched=${matchedCount}, durationMs=${Date.now() - requestStartedAt}`,
-      );
-      for (const result of body.matches) {
-        resultsByExe.set(result.key.toLowerCase(), result);
-      }
-    } catch (error) {
-      logRuntime(
-        `match API batch failed count=${batch.length}: ${error instanceof RateLimitError ? "429 Too Many Requests" : formatError(error)}`,
-      );
-      state.addApiRequestLogEntry({
-        endpoint: state.settings.apiEndpoint,
-        exeName: `${batch.length} executables`,
-        status: "error",
-        detail:
-          error instanceof RateLimitError
-            ? "429 Too Many Requests"
-            : formatError(error),
-      });
-      // The live cooldown notice explains throttling and clears itself.
-      // Keep pending executables uncached for a later automatic scan.
-      if (error instanceof RateLimitError) break;
-      if (
-        state.backendHealth.status === "offline" ||
-        state.backendHealth.status === "reconnecting"
-      ) {
-        verboseRuntime(
-          "match API unavailable; leaving uncached executables pending",
-        );
-      } else {
-        matchLookupError = t("Match API failed: {{error}}", {
-          error: formatError(error),
-        });
-        state.setRuntimeError(matchLookupError);
-      }
     }
+  } else {
+    // An explicit retry supersedes any automatic lookup in progress.
+    if (options.reason) context.background?.abort();
+    resultsByExe = await queryProcessMatches(queryProcesses, context);
+    if (!isCurrentMatchContext(context)) return matches;
   }
 
   for (const process of queryProcesses) {
+    if (automatic && !ready?.instances.has(lookupInstance(process))) continue;
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.
     if (!found) continue;
@@ -3026,7 +3012,15 @@ async function resolveProcesses(
     const game = result.game;
     if (game) {
       linkExecutableGame(process, game);
-      matches.push({ process, game });
+      // New processes began at the scan that requested the match. A
+      // previously discovered file has already accumulated that interval.
+      const startedAt =
+        automatic && ready && !cachedEntry
+          ? new Date(
+              Math.min(now, Math.max(ready.requestedAt, context.lastWake)),
+            ).toISOString()
+          : undefined;
+      matches.push({ process, game, startedAt });
       continue;
     }
     // Someone else's pending tool says nothing about a game for this exe.
@@ -3045,7 +3039,170 @@ async function resolveProcesses(
   return matches;
 }
 
+type MatchResults = Map<string, MatchProcessesResponse["matches"][number]>;
+
+function newMatchContext() {
+  const session = useAccount.getState().session;
+  return {
+    owner: session?.accountId,
+    device: session?.deviceId,
+    visiting: isVisiting(),
+    endpoint: useAppStore.getState().settings.apiEndpoint,
+    abort: new AbortController(),
+    ready: undefined as
+      | { results: MatchResults; instances: Set<string>; requestedAt: number }
+      | undefined,
+    lastWake: 0,
+    background: undefined as AbortController | undefined,
+    failures: 0,
+    retryAt: 0,
+  };
+}
+
+type MatchContext = ReturnType<typeof newMatchContext>;
+let currentMatches: MatchContext | undefined;
+
+function resetMatchLookups(clearUpgrades = true) {
+  currentMatches?.background?.abort();
+  currentMatches?.abort.abort();
+  currentMatches = undefined;
+  if (clearUpgrades) communityUpgradeCheckedAt.clear();
+}
+
+function isCurrentMatchContext(context: MatchContext) {
+  const session = useAccount.getState().session;
+  return (
+    context === currentMatches &&
+    !endingVisitPlay &&
+    !isPersistenceSuspended() &&
+    context.owner === session?.accountId &&
+    context.device === session?.deviceId &&
+    context.visiting === isVisiting() &&
+    context.endpoint === useAppStore.getState().settings.apiEndpoint
+  );
+}
+
+function matchContext() {
+  if (currentMatches && !isCurrentMatchContext(currentMatches))
+    resetMatchLookups();
+  return (currentMatches ??= newMatchContext());
+}
+
+function lookupInstance(process: ProcessSnapshot) {
+  return JSON.stringify([
+    processCacheKey(process),
+    process.exePath,
+    process.pid,
+    process.startedAtUnix,
+  ]);
+}
+
+async function enrichProcesses(
+  processes: ProcessSnapshot[],
+  context: MatchContext,
+  now: number,
+) {
+  const request = new AbortController();
+  context.background = request;
+  try {
+    const results = await queryProcessMatches(
+      processes,
+      context,
+      request.signal,
+    );
+    if (
+      !isCurrentMatchContext(context) ||
+      request.signal.aborted ||
+      !results.size
+    )
+      return;
+    context.ready = {
+      results,
+      instances: new Set(processes.map(lookupInstance)),
+      requestedAt: now,
+    };
+    void requestProcessScan("enrichment");
+  } finally {
+    if (context.background === request) context.background = undefined;
+  }
+}
+
+async function queryProcessMatches(
+  queryProcesses: ProcessSnapshot[],
+  context: MatchContext,
+  signal = context.abort.signal,
+): Promise<MatchResults> {
+  const state = useAppStore.getState();
+  const resultsByExe: MatchResults = new Map();
+  let failed = false;
+  for (const batch of processLookupBatches(queryProcesses)) {
+    try {
+      const requestStartedAt = Date.now();
+      logRuntime(`match API batch request started count=${batch.length}`);
+      const response = await requestJsonResponse<MatchProcessesResponse>(
+        `${state.settings.apiEndpoint}/api/match-processes`,
+        {
+          method: "POST",
+          signal,
+          headers: { "content-type": "application/json" },
+          timeoutMs: API_REQUEST_TIMEOUT_MS,
+          body: JSON.stringify({ processes: batch, supportsTools: true }),
+        },
+      );
+      if (signal.aborted || !isCurrentMatchContext(context)) return new Map();
+      if (!response.ok) throw responseError(response);
+
+      const body = response.data;
+      const matchedCount = body.matches.filter((match) => match.game).length;
+      logRuntime(
+        `match API batch response ok count=${body.matches.length}, matched=${matchedCount}, durationMs=${Date.now() - requestStartedAt}`,
+      );
+      for (const result of body.matches) {
+        resultsByExe.set(result.key.toLowerCase(), result);
+      }
+    } catch (error) {
+      if (signal.aborted || !isCurrentMatchContext(context)) return new Map();
+      failed = true;
+      logRuntime(
+        `match API batch failed count=${batch.length}: ${error instanceof RateLimitError ? "429 Too Many Requests" : formatError(error)}`,
+      );
+      state.addApiRequestLogEntry({
+        endpoint: state.settings.apiEndpoint,
+        exeName: `${batch.length} executables`,
+        status: "error",
+        detail:
+          error instanceof RateLimitError
+            ? "429 Too Many Requests"
+            : formatError(error),
+      });
+      // Throttling applies to the whole request. Otherwise keep checking
+      // later batches and retry only unresolved files after the cooldown.
+      if (error instanceof RateLimitError) break;
+      if (
+        state.backendHealth.status === "offline" ||
+        state.backendHealth.status === "reconnecting"
+      ) {
+        verboseRuntime(
+          "match API unavailable; leaving uncached executables pending",
+        );
+      } else {
+        matchLookupError = t("Match API failed: {{error}}", {
+          error: formatError(error),
+        });
+        state.setRuntimeError(matchLookupError);
+      }
+    }
+  }
+
+  context.failures = failed ? Math.min(context.failures + 1, 5) : 0;
+  context.retryAt = failed
+    ? Date.now() + 15_000 * 2 ** (context.failures - 1)
+    : 0;
+  return resultsByExe;
+}
+
 async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
+  const context = matchContext();
   const state = useAppStore.getState();
   // Recorded before the request so a failing backend is not retried on every
   // scan either; the next attempt waits a full interval.
@@ -3062,11 +3219,13 @@ async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
         `${state.settings.apiEndpoint}/api/match-processes`,
         {
           method: "POST",
+          signal: context.abort.signal,
           headers: { "content-type": "application/json" },
           timeoutMs: API_REQUEST_TIMEOUT_MS,
           body: JSON.stringify({ processes: batch, supportsTools: true }),
         },
       );
+      if (!isCurrentMatchContext(context)) return;
       if (!response.ok) throw responseError(response);
 
       const body = response.data;
@@ -6651,6 +6810,7 @@ let endingVisitPlay = false;
 
 export async function finishVisitPlay() {
   endingVisitPlay = true;
+  resetMatchLookups();
   const resume = () => { endingVisitPlay = false; };
   try {
     await whenNoScanRuns();
@@ -6920,6 +7080,8 @@ function setBackendHealth(
 function skipTimeAsleep() {
   const gap = noticeSleep(Date.now());
   if (!gap) return;
+  // A lookup can finish on wake, before there is an active session to pause.
+  if (currentMatches) currentMatches.lastWake = gap.toMs;
   logRuntime(
     `pc slept from ${new Date(gap.fromMs).toISOString()} to ${new Date(gap.toMs).toISOString()}; not counted`,
   );
@@ -7045,6 +7207,7 @@ export function recheckUnmatched() {
 }
 
 async function recheckPendingCommunityApprovals(reason: string) {
+  const context = matchContext();
   const entries = [...useAppStore.getState().exeCache.values()];
   const pendingProcesses = entries
     .filter(
@@ -7080,10 +7243,11 @@ async function recheckPendingCommunityApprovals(reason: string) {
       ),
     });
   }
+  if (!isCurrentMatchContext(context)) return;
   if (pendingCustomProcesses.length > 0) {
     await checkCommunityUpgrades(pendingCustomProcesses);
   }
-  persist();
+  if (isCurrentMatchContext(context)) persist();
 }
 
 /**
@@ -9635,27 +9799,20 @@ async function backfillCanonicalGameIds() {
 
 async function requestProcessScan(reason: string) {
   if (endingVisitPlay || isPersistenceSuspended()) return;
-  // Before anything ends a session or folds a running app's time.
-  skipTimeAsleep();
-  if (scanInFlight) {
-    scanQueued = true;
-    logRuntime(`scan ${reason} queued; scan already running`);
-    return scanInFlight;
-  }
-
-  scanInFlight = runQueuedProcessScans(reason);
-  return scanInFlight;
+  return scans.request(reason);
 }
 
-async function runQueuedProcessScans(initialReason: string) {
-  let reason = initialReason;
+async function runProcessScan(reason: string) {
+  if (endingVisitPlay || isPersistenceSuspended()) return;
   try {
-    do {
-      scanQueued = false;
-      await runProcessScan(reason);
-      reason = "queued";
-    } while (scanQueued && !isPersistenceSuspended());
+    skipTimeAsleep();
+    logRuntime(`scan ${reason} requested`);
+    const processes = await invoke<ProcessSnapshot[]>("scan_processes");
+    if (endingVisitPlay || isPersistenceSuspended()) return;
+    logRuntime(`scan ${reason} returned ${processes.length}`);
+    await handleProcessSnapshot(processes, reason);
   } catch (error) {
+    if (currentMatches) currentMatches.ready = undefined;
     logRuntime(`scan ${reason} failed: ${formatError(error)}`);
     useAppStore.getState().setProcessScanError(formatError(error));
     useAppStore
@@ -9663,16 +9820,7 @@ async function runQueuedProcessScans(initialReason: string) {
       .setRuntimeError(
         t("Process scan failed: {{error}}", { error: formatError(error) }),
       );
-  } finally {
-    scanInFlight = undefined;
   }
-}
-
-async function runProcessScan(reason: string) {
-  logRuntime(`scan ${reason} requested`);
-  const processes = await invoke<ProcessSnapshot[]>("scan_processes");
-  logRuntime(`scan ${reason} returned ${processes.length}`);
-  await handleProcessSnapshot(processes);
 }
 
 function readPersisted(): PersistedState {

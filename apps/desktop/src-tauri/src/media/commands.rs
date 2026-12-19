@@ -170,17 +170,10 @@ pub(crate) fn block_visit_assets(app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Called during app setup to authorize previously linked media paths.
-pub fn authorize_saved_media(app: &tauri::AppHandle) {
-    if crate::visit::owner_only(app).is_err() {
-        return;
-    }
-    let Ok(path) = store_path(app) else {
-        return;
-    };
-    let store = GameMediaStore::load(&path);
-    authorize_store_paths(app, &store);
-}
+// Bound decoding across both native thumbnail commands. Acquire before
+// dispatching so a backlog never occupies the blocking thread pool.
+pub(crate) static PREVIEW_WORKERS: tokio::sync::Semaphore =
+    tokio::sync::Semaphore::const_new(3);
 
 fn build_snapshot(store: &GameMediaStore, previews: &Path) -> MediaSnapshot {
     let existing_previews: HashSet<String> = fs::read_dir(previews)
@@ -650,7 +643,10 @@ pub async fn media_preview(
     main_only(&window)?;
     let s_path = store_path(&app)?;
     let p_dir = previews_dir(&app)?;
+    let permit = PREVIEW_WORKERS.acquire().await.map_err(text)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        crate::visit::owner_only(&app)?;
         let store = {
             let _guard = STORE_LOCK
                 .lock()

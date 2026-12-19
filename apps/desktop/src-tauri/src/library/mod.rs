@@ -183,6 +183,10 @@ pub async fn library_verify_installs(
             .any(|install| install.provider == "steam")
             .then(steam::Installs::read)
             .flatten();
+        let xbox = installs
+            .iter()
+            .any(|install| install.provider == "xbox")
+            .then(xbox::InstalledTitles::read);
         let battlenet = installs
             .iter()
             .any(|install| install.provider == "battlenet")
@@ -201,6 +205,7 @@ pub async fn library_verify_installs(
                 let status = install_status(
                     &install,
                     steam.as_ref(),
+                    xbox.as_ref(),
                     battlenet.as_ref(),
                     epic.as_ref(),
                     gog.as_ref(),
@@ -220,6 +225,7 @@ pub async fn library_verify_installs(
 fn install_status(
     install: &InstallCheckRequest,
     steam: Option<&steam::Installs>,
+    xbox: Option<&xbox::InstalledTitles>,
     battlenet: Option<&battlenet::InstalledProducts>,
     epic: Option<&epic::InstalledApps>,
     gog: Option<&gog::InstalledApps>,
@@ -236,7 +242,7 @@ fn install_status(
     }
     let installed = match install.provider.as_str() {
         "steam" => steam.and_then(|installs| installs.state(&install.external_id)),
-        "xbox" => Some(xbox::is_installed(&install.external_id)),
+        "xbox" => xbox.and_then(|titles| titles.state(&install.external_id)),
         "battlenet" => {
             let folder_exists = match fs::metadata(path) {
                 Ok(metadata) => Some(metadata.is_dir()),

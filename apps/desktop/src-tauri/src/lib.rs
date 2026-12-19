@@ -1205,7 +1205,8 @@ pub fn run() {
         .setup(|app| {
             setup_tray(app.handle())?;
             library::battlenet_account::clean_up_profile(app.handle());
-            media::commands::authorize_saved_media(app.handle());
+            // media_list_all grants access on its blocking worker before
+            // exposing any files. Never wait here for disconnected drives.
             // The loader (including its startup-error/retry state) and the app
             // call main_window_ready after painting. A timer must not bypass
             // that handshake: a slow WebView would expose an empty, immovable

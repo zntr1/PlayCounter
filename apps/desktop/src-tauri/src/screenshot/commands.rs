@@ -465,7 +465,13 @@ pub async fn screenshot_preview(
     main_only(&window)?;
     let picture = own_picture(&app, &path)?;
     let (root, previews) = (root(&app)?, previews(&app)?);
+    let permit = crate::media::commands::PREVIEW_WORKERS
+        .acquire()
+        .await
+        .map_err(text)?;
     tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        crate::visit::owner_only(&app)?;
         let root = fs::canonicalize(&root).map_err(text)?;
         let metadata = fs::metadata(&picture).map_err(text)?;
         let preview = preview_path_for(&root, &previews, &picture, &metadata);

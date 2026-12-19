@@ -2,7 +2,8 @@ import clsx from "clsx";
 import { ArtImage } from "./ArtImage";
 import { cn } from "./cn";
 import { Camera, MessageSquare, Play, Video } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { requestPreview } from "./previewQueue";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   formatMediaDuration,
   isLinkedMedia,
@@ -380,36 +381,64 @@ function NowPlayingScreenshotsContent({
 
 /** The media item's preview, made on the spot when it has none yet. */
 export function ScreenshotThumb({ shot }: { shot: Screenshot }) {
-  return (
-    <PreviewThumb
-      key={`${shot.path}|${shot.pictureMs ?? shot.modifiedMs}`}
-      shot={shot}
-    />
-  );
+  // Editing a screenshot's caption can change its byte count and rename
+  // its preview without changing the picture. Linked files use disk metadata.
+  const version = isLinkedMedia(shot)
+    ? `linked|${shot.modifiedMs}|${shot.bytes}`
+    : `shot|${shot.pictureMs ?? shot.modifiedMs}`;
+  const id = `${normalizeMediaPathKey(shot.path)}|${version}`;
+  return <PreviewThumb key={id} id={id} shot={shot} />;
 }
 
-function PreviewThumb({ shot }: { shot: Screenshot }) {
+function PreviewThumb({ id, shot }: { id: string; shot: Screenshot }) {
   const [preview, setPreview] = useState(shot.previewPath);
   const [failed, setFailed] = useState(false);
   const linked = isLinkedMedia(shot);
   const video = isVideoMedia(shot);
 
+  const placeholder = useRef<HTMLSpanElement>(null);
+
   useEffect(() => {
-    if (preview) return;
-    let current = true;
+    const element = placeholder.current;
+    if (!element || preview || failed) return;
     const make = linked ? makeMediaPreview : makeScreenshotPreview;
-    void make(shot.path).then((made) => {
-      if (!current) return;
-      if (made) setPreview(made);
-      else setFailed(true);
-    });
+    function start() {
+      return requestPreview(
+        id,
+        () => make(shot.path),
+        (made) => {
+          if (made) setPreview(made);
+          else setFailed(true);
+        },
+      );
+    }
+    if (typeof IntersectionObserver === "undefined") return start();
+    let cancel: (() => void) | undefined;
+    let disposed = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (disposed) return;
+        cancel?.();
+        cancel = entries.at(-1)?.isIntersecting ? start() : undefined;
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(element);
     return () => {
-      current = false;
+      disposed = true;
+      observer.disconnect();
+      cancel?.();
     };
-  }, [preview, shot.path, linked]);
+  }, [id, preview, failed, shot.path, linked]);
 
   if (!preview && !failed)
-    return <span aria-hidden className="img-shimmer block h-full w-full" />;
+    return (
+      <span
+        ref={placeholder}
+        aria-hidden
+        className="img-shimmer block h-full w-full"
+      />
+    );
   if (!preview || failed)
     return (
       <span className="grid h-full w-full place-items-center text-text-muted">
