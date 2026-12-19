@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Flag, Plus, Trophy } from "lucide-react";
+import { ArrowRight, Flag, Play, Plus, Trophy } from "lucide-react";
 import {
   gameStatusLabel,
   NAME_LIMIT,
@@ -18,27 +18,52 @@ import { useLibraryPractice } from "./PersonalLibraryContext";
 
 const t = getT("dialogs");
 
-export function CompletionPicker({
+export type PlaythroughStatusChoice = "playing" | PlaythroughCompletion;
+
+export function CompletionPicker<T extends PlaythroughStatusChoice>({
   value,
   onChange,
+  allowInProgress = false,
+  disableFinish = false,
+  disableFinishReason,
 }: {
-  value: PlaythroughCompletion;
-  onChange: (value: PlaythroughCompletion) => void;
+  value: T;
+  onChange: (value: T) => void;
+  allowInProgress?: boolean;
+  disableFinish?: boolean;
+  disableFinishReason?: string;
 }) {
+  const options: readonly PlaythroughStatusChoice[] = allowInProgress
+    ? ["playing", "finished", "completed"]
+    : ["finished", "completed"];
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5">{t("Status")}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-bg p-1">
-        {(["finished", "completed"] as const).map((option) => {
-          const Icon = option === "completed" ? Trophy : Flag;
+      <div
+        className={`grid gap-1 rounded-xl border border-border bg-bg p-1 ${allowInProgress ? "grid-cols-3" : "grid-cols-2"}`}
+      >
+        {options.map((option) => {
+          const Icon =
+            option === "completed"
+              ? Trophy
+              : option === "finished"
+                ? Flag
+                : Play;
+          const disabled = disableFinish && option !== "playing";
           return (
-            <label key={option} className="flex cursor-pointer">
+            <label
+              key={option}
+              title={disabled ? disableFinishReason : undefined}
+              className={`flex ${disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer"}`}
+            >
               <input
                 type="radio"
                 name="completion"
                 value={option}
+                disabled={disabled}
+                aria-description={disabled ? disableFinishReason : undefined}
                 checked={value === option}
-                onChange={() => onChange(option)}
+                onChange={() => onChange(option as T)}
                 className="peer sr-only"
               />
               <span className="flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-1 text-center text-[13px] font-medium text-text-muted transition hover:bg-surface-hover hover:text-text peer-checked:border-accent/40 peer-checked:bg-accent-tint peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">

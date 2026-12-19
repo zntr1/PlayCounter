@@ -248,7 +248,6 @@
   "Finish playthrough": "Concluir jogada",
   "Media without a session": "Mídia sem sessão associada",
   "Playthroughs": "Jogadas",
-  "Playthrough options": "Opções da jogada",
   "Edit playthrough": "Editar jogada",
   "For new sessions": "Para novas sessões",
   "Resume playthrough": "Retomar jogada",
@@ -257,5 +256,7 @@
   "Longest session · {{duration}}": "Sessão mais longa · {{duration}}",
   "Include the running session": "Incluir a sessão em andamento",
   "Break · {{weeks}} wk": "Pausa de {{weeks}} sem.",
-  "Show more sessions": "Mostrar mais sessões"
+  "Show more sessions": "Mostrar mais sessões",
+  "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "Há uma sessão em andamento nesta jogada. Feche o jogo ou mova a sessão para outra jogada primeiro.",
+  "No sessions recorded in this playthrough yet. Play or log a session first.": "Ainda não há sessões registradas nesta jogada. Jogue ou adicione uma sessão primeiro."
 }

@@ -247,7 +247,6 @@
   "Finish playthrough": "Durchgang abschließen",
   "Media without a session": "Medien ohne Sitzungszuordnung",
   "Playthroughs": "Durchgänge",
-  "Playthrough options": "Optionen für den Durchgang",
   "Edit playthrough": "Durchgang bearbeiten",
   "For new sessions": "Für neue Sitzungen",
   "Resume playthrough": "Hier weiterspielen",
@@ -256,5 +255,7 @@
   "Longest session · {{duration}}": "Längste Sitzung · {{duration}}",
   "Include the running session": "Laufende Sitzung mitnehmen",
   "Break · {{weeks}} wk": "{{weeks}} Wochen Pause",
-  "Show more sessions": "Weitere Sitzungen anzeigen"
+  "Show more sessions": "Weitere Sitzungen anzeigen",
+  "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "Für diesen Durchgang läuft gerade eine Sitzung. Beende zuerst das Spiel oder verschiebe die Sitzung in einen anderen Durchgang.",
+  "No sessions recorded in this playthrough yet. Play or log a session first.": "In diesem Durchgang gibt es noch keine Sitzungen. Spiele oder trage zuerst eine Sitzung nach."
 }

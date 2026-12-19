@@ -1,8 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { gameStatusLabel } from "@playcounter/core/personalLibrary";
 import {
   ArrowRight,
-  Ellipsis,
   Flag,
   Pencil,
   RotateCcw,
@@ -12,13 +11,7 @@ import {
 import { formatNumericDate, getT } from "../i18n";
 import { ArtImage } from "./ArtImage";
 import { useLibraryPractice } from "./PersonalLibraryContext";
-import {
-  Button,
-  ContextMenu,
-  ContextMenuItem,
-  IconButton,
-  useAnchoredMenu,
-} from "./primitives";
+import { Button, ContextMenu, ContextMenuItem } from "./primitives";
 import {
   entrySeconds,
   journalDuration,
@@ -27,6 +20,11 @@ import {
 } from "./journalTimeline";
 
 const t = getT("dialogs");
+const gamesT = getT("games");
+
+function canEditRun(_run: TimelineRun) {
+  return true;
+}
 
 export function JournalBackdrop({ src }: { src: string }) {
   return (
@@ -51,14 +49,21 @@ export function PlaythroughTabs({
   active,
   showDays = false,
   onSelect,
+  onContextAction,
 }: {
   runs: TimelineRun[];
   viewed: RunId;
   active: RunId;
   showDays?: boolean;
   onSelect: (id: RunId) => void;
+  onContextAction?: (id: RunId, action: "rename" | "delete") => void;
 }) {
+  const practice = useLibraryPractice();
   const list = useRef<HTMLDivElement>(null);
+  const [pillMenu, setPillMenu] = useState<{
+    run: TimelineRun;
+    position: { x: number; y: number };
+  } | null>(null);
   useLayoutEffect(() => {
     const row = list.current;
     if (row && row.scrollWidth > row.clientWidth)
@@ -67,86 +72,128 @@ export function PlaythroughTabs({
         ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [viewed, runs.length]);
   return (
-    <div
-      role="tablist"
-      aria-label={t("Playthroughs")}
-      ref={list}
-      className="journal-tabs flex min-w-0 flex-1 flex-wrap items-center gap-2"
-      onKeyDown={(e) => {
-        const index = runs.findIndex((r) => r.id === viewed);
-        const count = runs.length;
-        let next: number;
-        switch (e.key) {
-          case "ArrowRight":
-            next = (index + 1) % count;
-            break;
-          case "ArrowLeft":
-            next = (index + count - 1) % count;
-            break;
-          case "Home":
-            next = 0;
-            break;
-          case "End":
-            next = count - 1;
-            break;
-          default:
-            return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        (e.currentTarget.children[next] as HTMLButtonElement).focus();
-        onSelect(runs[next].id);
-      }}
-    >
-      {runs.map((run) => {
-        const selected = run.id === viewed;
-        const FinishIcon = run.completion === "completed" ? Trophy : Flag;
-        const status = run.completedAt
-          ? gameStatusLabel(run.completion)
-          : run.id === active
-            ? t("For new sessions")
-            : undefined;
-        const duration =
-          run.seconds > 0 ? journalDuration(run.seconds, showDays) : undefined;
-        const titleParts = [run.name, status, duration].filter(Boolean);
-        return (
-          <button
-            type="button"
-            role="tab"
-            key={run.id ?? "default"}
-            id={selected ? "journal-selected-tab" : undefined}
-            aria-controls="journal-playthrough"
-            aria-selected={selected}
-            aria-description={status}
-            title={titleParts.join(" · ")}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onSelect(run.id)}
-            className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-bg px-3.5 py-1.5 text-[13px] font-semibold text-text-muted transition hover:border-accent/40 hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+    <>
+      <div
+        role="tablist"
+        aria-label={t("Playthroughs")}
+        ref={list}
+        className="journal-tabs flex min-w-0 flex-1 flex-wrap items-center gap-2"
+        onKeyDown={(e) => {
+          const index = runs.findIndex((r) => r.id === viewed);
+          const count = runs.length;
+          let next: number;
+          switch (e.key) {
+            case "ArrowRight":
+              next = (index + 1) % count;
+              break;
+            case "ArrowLeft":
+              next = (index + count - 1) % count;
+              break;
+            case "Home":
+              next = 0;
+              break;
+            case "End":
+              next = count - 1;
+              break;
+            default:
+              return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          (e.currentTarget.children[next] as HTMLButtonElement).focus();
+          onSelect(runs[next].id);
+        }}
+      >
+        {runs.map((run) => {
+          const selected = run.id === viewed;
+          const FinishIcon = run.completion === "completed" ? Trophy : Flag;
+          const status = run.completedAt
+            ? gameStatusLabel(run.completion)
+            : run.id === active
+              ? t("For new sessions")
+              : undefined;
+          const duration =
+            run.seconds > 0 ? journalDuration(run.seconds, showDays) : undefined;
+          const titleParts = [run.name, status, duration].filter(Boolean);
+          return (
+            <button
+              type="button"
+              role="tab"
+              key={run.id ?? "default"}
+              id={selected ? "journal-selected-tab" : undefined}
+              aria-controls="journal-playthrough"
+              aria-selected={selected}
+              aria-description={status}
+              title={titleParts.join(" · ")}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onSelect(run.id)}
+              onContextMenu={(event) => {
+                if (!onContextAction || !canEditRun(run)) return;
+                event.preventDefault();
+                setPillMenu({
+                  run,
+                  position: { x: event.clientX, y: event.clientY },
+                });
+              }}
+              className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-bg px-3.5 py-1.5 text-[13px] font-semibold text-text-muted transition hover:border-accent/40 hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+            >
+              {run.completedAt ? (
+                <FinishIcon
+                  size={13}
+                  aria-hidden="true"
+                  className="shrink-0 text-accent-ink"
+                />
+              ) : run.id === active ? (
+                <span
+                  className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="truncate">{run.name}</span>
+              {duration ? (
+                <span
+                  aria-hidden="true"
+                  data-duration={duration}
+                  className="journal-tab-duration shrink-0 font-mono text-[11px] font-medium tabular-nums before:content-[attr(data-duration)]"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      {pillMenu ? (
+        <ContextMenu
+          open
+          position={pillMenu.position}
+          dataTour={practice ? "demo-library-menu" : undefined}
+          onClose={() => setPillMenu(null)}
+        >
+          <ContextMenuItem
+            icon={Pencil}
+            onClick={() => {
+              const targetId = pillMenu.run.id;
+              setPillMenu(null);
+              onContextAction?.(targetId, "rename");
+            }}
           >
-            {run.completedAt ? (
-              <FinishIcon
-                size={13}
-                aria-hidden="true"
-                className="shrink-0 text-accent-ink"
-              />
-            ) : run.id === active ? (
-              <span
-                className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
-                aria-hidden="true"
-              />
-            ) : null}
-            <span className="truncate">{run.name}</span>
-            {duration ? (
-              <span
-                aria-hidden="true"
-                data-duration={duration}
-                className="journal-tab-duration shrink-0 font-mono text-[11px] font-medium tabular-nums before:content-[attr(data-duration)]"
-              />
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
+            {t("Edit playthrough")}
+          </ContextMenuItem>
+          {pillMenu.run.id !== null ? (
+            <ContextMenuItem
+              icon={Trash2}
+              danger
+              onClick={() => {
+                const targetId = pillMenu.run.id;
+                setPillMenu(null);
+                onContextAction?.(targetId, "delete");
+              }}
+            >
+              {gamesT("Delete")}
+            </ContextMenuItem>
+          ) : null}
+        </ContextMenu>
+      ) : null}
+    </>
   );
 }
 
@@ -168,19 +215,13 @@ export function PlaythroughCard({
   onAction: (action: "rename" | "finish" | "delete") => void;
 }) {
   const practice = useLibraryPractice();
-  const menu = useAnchoredMenu();
   const finished = run.completedAt;
   const FinishIcon = run.completion === "completed" ? Trophy : Flag;
   const canFinish =
     !finished &&
     (run.id !== null || run.sessions.length > 0 || run.archived > 0) &&
     !run.sessions.some((s) => "checkpointedAt" in s);
-  const canEdit =
-    !!finished ||
-    run.id !== null ||
-    run.sessions.length > 0 ||
-    run.archived > 0 ||
-    !!run.note;
+  const canEdit = canEditRun(run);
   const first = run.sessions.at(-1);
   const last = run.sessions[0];
   const start = first && formatNumericDate(first.startedAt);
@@ -196,64 +237,15 @@ export function PlaythroughCard({
       data-tour={practice ? "demo-playthrough-actions" : undefined}
     >
       {artwork && <JournalBackdrop src={artwork} />}
-      {canEdit && (
-        <>
-          <IconButton
-            ref={menu.anchorRef}
-            icon={Ellipsis}
-            className="absolute right-3 top-3 border-text/10 bg-surface/80 text-text"
-            aria-label={t("Playthrough options")}
-            title={t("Playthrough options")}
-            aria-haspopup="menu"
-            aria-expanded={menu.open}
-            onClick={menu.toggle}
-          />
-          <ContextMenu
-            open={menu.open}
-            position={menu.position}
-            anchorRef={menu.anchorRef}
-            dataTour={practice ? "demo-library-menu" : undefined}
-            onClose={menu.close}
-          >
-            <ContextMenuItem
-              icon={Pencil}
-              onClick={() => {
-                menu.close();
-                onAction("rename");
-              }}
-            >
-              {t("Edit playthrough")}
-            </ContextMenuItem>
-            {run.id && (
-              <ContextMenuItem
-                icon={Trash2}
-                danger
-                onClick={() => {
-                  menu.close();
-                  onAction("delete");
-                }}
-              >
-                {t("Delete playthrough")}
-              </ContextMenuItem>
-            )}
-          </ContextMenu>
-        </>
-      )}
       <div className="journal-card-copy">
         {(finished || active) && (
           <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.12em] text-accent-ink">
             {finished ? (
-              <button
-                type="button"
-                title={t("Edit playthrough")}
-                onClick={() => onAction("rename")}
-                className="inline-flex items-center gap-2 rounded-sm uppercase tracking-[.12em] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
+              <>
                 <FinishIcon size={14} aria-hidden="true" />
                 {gameStatusLabel(run.completion)} ·{" "}
                 {formatNumericDate(finished)}
-                <Pencil size={12} aria-hidden="true" />
-              </button>
+              </>
             ) : (
               <>
                 <span
@@ -265,9 +257,27 @@ export function PlaythroughCard({
             )}
           </div>
         )}
-        <h3 className="break-words text-2xl font-[650] tracking-tight text-text">
-          {run.name}
-        </h3>
+        {canEdit ? (
+          <button
+            type="button"
+            title={t("Edit playthrough")}
+            onClick={() => onAction("rename")}
+            className="group inline-flex max-w-full items-center gap-2 rounded-md text-left text-text transition hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <h3 className="min-w-0 break-words text-2xl font-[650] tracking-tight text-current">
+              {run.name}
+            </h3>
+            <Pencil
+              size={14}
+              aria-hidden="true"
+              className="shrink-0 text-text-muted transition group-hover:text-accent-ink"
+            />
+          </button>
+        ) : (
+          <h3 className="break-words text-2xl font-[650] tracking-tight text-text">
+            {run.name}
+          </h3>
+        )}
         <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-text/80">
           <strong className="text-[15px] font-semibold tabular-nums text-text">
             {journalDuration(run.seconds, showDays)}

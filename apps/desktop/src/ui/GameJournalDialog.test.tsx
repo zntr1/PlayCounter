@@ -142,7 +142,12 @@ it("starts a second playthrough without moving earlier sessions or archived time
   });
   useAppStore.getState().openGameJournal({ game, tab: "playthroughs" });
   await act(() => root.render(<GameJournalHost />));
-  expect(document.body.textContent).not.toContain("Default playthrough");
+  expect(
+    document.querySelectorAll('.journal-tabs [role="tab"]'),
+  ).toHaveLength(0);
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Default playthrough",
+  );
   expect(document.body.textContent).toContain("1 hr 15 min");
   await click("New playthrough");
   await type(
@@ -391,8 +396,23 @@ it("keeps the card open through completion and falls back after deleting the vie
     document.querySelector('.journal-tabs [aria-selected="true"]')?.textContent,
   ).toBe("First run");
   expect(document.querySelectorAll(".journal-card")).toHaveLength(1);
-  await clickLabel("Playthrough options");
-  await click("Delete playthrough");
+  const firstPill = [
+    ...document.querySelectorAll<HTMLButtonElement>('.journal-tabs [role="tab"]'),
+  ].find((el) => el.textContent?.trim() === "First run")!;
+  await act(() => {
+    firstPill.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 100,
+        clientY: 40,
+      }),
+    );
+  });
+  const deleteMenuItem = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ].find((el) => el.textContent?.trim() === "Delete")!;
+  await act(() => deleteMenuItem.click());
   await click("Delete playthrough");
   expect(document.querySelector(".journal-card h3")?.textContent).toBe(
     "Replay",
@@ -403,6 +423,181 @@ it("keeps the card open through completion and falls back after deleting the vie
   expect(
     document.querySelectorAll('.journal-tabs [role="tab"]'),
   ).toHaveLength(2);
+});
+
+it("opens the Edit playthrough dialog when clicking the playthrough title and can revert a finished run to In progress", async () => {
+  const api = useAppStore.getState();
+  api.updatePlaythrough(game, first, {
+    completedAt: "2026-03-19T12:00:00.000Z",
+    completion: "finished",
+  });
+  api.openGameJournal({ game, tab: "playthroughs", playthroughId: first });
+  await act(() => root.render(<GameJournalHost />));
+  // No top-right "..." options button; pencil icon next to title is permanently visible.
+  expect(
+    document.querySelector('[aria-label="Playthrough options"]'),
+  ).toBeNull();
+  const titleButton = document.querySelector<HTMLButtonElement>(
+    '.journal-card button[title="Edit playthrough"]',
+  )!;
+  const pencil = titleButton.querySelector("svg")!;
+  expect(pencil).not.toBeNull();
+  expect(pencil.getAttribute("class")).not.toContain("opacity-0");
+  await act(() => titleButton.click());
+  const input = document.querySelector<HTMLInputElement>(
+    "form input[data-autofocus]",
+  )!;
+  expect(input).not.toBeNull();
+  expect(input.value).toBe("First run");
+  await type(input, "Blind run");
+  // Revert finished status back to In progress -> date input disappears and completedAt clears.
+  const playingOption = document.querySelector<HTMLInputElement>(
+    'input[name=completion][value="playing"]',
+  )!;
+  expect(playingOption).not.toBeNull();
+  await act(() => playingOption.click());
+  expect(document.querySelector('form input[type="date"]')).toBeNull();
+  await click("Save");
+  expect(getGameJournal(useAppStore.getState(), game).playthroughs[0]).toMatchObject(
+    {
+      name: "Blind run",
+      completedAt: null,
+    },
+  );
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Blind run",
+  );
+});
+
+it("shows a tooltip hint explaining why Finish/100% status is disabled on an empty default or live playthrough", async () => {
+  const api = useAppStore.getState();
+  // Empty default playthrough: no sessions yet.
+  api.openGameJournal({ game, tab: "playthroughs", playthroughId: null });
+  await act(() => root.render(<GameJournalHost />));
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>(
+        '.journal-card button[title="Edit playthrough"]',
+      )!
+      .click(),
+  );
+  const finishedInput = document.querySelector<HTMLInputElement>(
+    'input[name=completion][value="finished"]',
+  )!;
+  expect(finishedInput.disabled).toBe(true);
+  expect(finishedInput.closest("label")?.getAttribute("title")).toContain(
+    "No sessions recorded in this playthrough yet",
+  );
+  await click("Cancel");
+
+  // Running live session on the playthrough: disabled with stop/move hint.
+  const running: ActiveSession = {
+    ...game,
+    id: 99,
+    exeName: "game.exe",
+    startedAt: "2026-03-19T14:00:00Z",
+    checkpointedAt: "2026-03-19T14:15:00Z",
+    durationSeconds: 900,
+    playthroughId: null,
+  };
+  useAppStore.setState({ activeSessions: [running] });
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>(
+        '.journal-card button[title="Edit playthrough"]',
+      )!
+      .click(),
+  );
+  const finishedLive = document.querySelector<HTMLInputElement>(
+    'input[name=completion][value="finished"]',
+  )!;
+  expect(finishedLive.disabled).toBe(true);
+  expect(finishedLive.closest("label")?.getAttribute("title")).toContain(
+    "A session is running on this playthrough",
+  );
+});
+
+it("offers Edit playthrough and Delete in a right-click context menu on playthrough pills", async () => {
+  const api = useAppStore.getState();
+  api.openGameJournal({ game, tab: "playthroughs", playthroughId: second });
+  await act(() => root.render(<GameJournalHost />));
+  const pillNamed = (name: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '.journal-tabs [role="tab"]',
+      ),
+    ].find((el) => el.textContent?.trim() === name)!;
+
+  // Default playthrough can be edited, not deleted.
+  await act(() => {
+    pillNamed("Default playthrough").dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 40,
+        clientY: 40,
+      }),
+    );
+  });
+  const defaultItems = [
+    ...document.querySelectorAll('[role="menuitem"]'),
+  ].map((el) => el.textContent?.trim());
+  expect(defaultItems).toEqual(["Edit playthrough"]);
+
+  // Right-click a named pill -> Edit playthrough opens the Edit playthrough dialog.
+  await act(() => {
+    pillNamed("First run").dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 120,
+        clientY: 40,
+      }),
+    );
+  });
+  const namedItems = [...document.querySelectorAll('[role="menuitem"]')].map(
+    (el) => el.textContent?.trim(),
+  );
+  expect(namedItems).toEqual(["Edit playthrough", "Delete"]);
+  await act(() => {
+    document
+      .querySelector<HTMLButtonElement>('[role="menuitem"]')!
+      .click();
+  });
+  const input = document.querySelector<HTMLInputElement>(
+    "form input[data-autofocus]",
+  )!;
+  expect(input.value).toBe("First run");
+  await type(input, "Challenge run");
+  await click("Save");
+  expect(getGameJournal(useAppStore.getState(), game).playthroughs[0].name).toBe(
+    "Challenge run",
+  );
+
+  // Right-click -> Delete opens the delete confirmation dialog for that pill.
+  await act(() => {
+    pillNamed("Challenge run").dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 120,
+        clientY: 40,
+      }),
+    );
+  });
+  const deleteItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (el) => el.textContent?.trim() === "Delete",
+  ) as HTMLButtonElement;
+  await act(() => deleteItem.click());
+  expect(document.querySelector("form")?.textContent).toContain(
+    "Delete “Challenge run”",
+  );
+  await click("Delete playthrough");
+  expect(
+    getGameJournal(useAppStore.getState(), game).playthroughs.map(
+      (p) => p.name,
+    ),
+  ).toEqual(["Replay"]);
 });
 
 it("keeps the only playthrough, its screenshot and notes together on finish, reopen and rename", async () => {
@@ -438,7 +633,10 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   const open = () => state().openGameJournal({ game, tab: "playthroughs" });
   open();
   await act(() => root.render(<GameJournalHost />));
-  await click("Finish playthrough");
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Default playthrough",
+  );
+  await click("Mark finished");
   expect(document.querySelector('form input[type="date"]')).not.toBeNull();
   expect(document.querySelector("form")?.textContent).not.toContain(
     "Playthrough name",
@@ -446,7 +644,9 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   expect(document.querySelector("form")?.textContent).toContain(
     "Default playthrough",
   );
-  await click("Mark finished");
+  await act(() =>
+    document.querySelector<HTMLButtonElement>('form [type="submit"]')!.click(),
+  );
   await clickLabel("Close");
   await act(open);
   expect(
@@ -469,8 +669,13 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   ).toBe("Credits");
   expect(state().recentSessions[0]).toBe(session);
   expect(getGameJournal(state(), game).playthroughs).toEqual([]);
-  await clickLabel("Playthrough options");
-  await click("Edit playthrough");
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>(
+        '.journal-card button[title="Edit playthrough"]',
+      )!
+      .click(),
+  );
   await type(
     document.querySelector<HTMLInputElement>("form input[data-autofocus]")!,
     "Solo",

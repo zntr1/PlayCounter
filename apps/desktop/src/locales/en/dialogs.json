@@ -247,7 +247,6 @@
   "Finish playthrough": "Finish playthrough",
   "Media without a session": "Media without a session",
   "Playthroughs": "Playthroughs",
-  "Playthrough options": "Playthrough options",
   "Edit playthrough": "Edit playthrough",
   "For new sessions": "For new sessions",
   "Resume playthrough": "Resume playthrough",
@@ -256,5 +255,7 @@
   "Longest session · {{duration}}": "Longest session · {{duration}}",
   "Include the running session": "Include the running session",
   "Break · {{weeks}} wk": "Break · {{weeks}} wk",
-  "Show more sessions": "Show more sessions"
+  "Show more sessions": "Show more sessions",
+  "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "A session is running on this playthrough. Stop the game or move the session to another playthrough first.",
+  "No sessions recorded in this playthrough yet. Play or log a session first.": "No sessions recorded in this playthrough yet. Play or log a session first."
 }

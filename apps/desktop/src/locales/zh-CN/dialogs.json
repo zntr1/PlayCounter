@@ -246,7 +246,6 @@
   "Finish playthrough": "结束本轮游玩",
   "Media without a session": "未关联游戏记录的媒体",
   "Playthroughs": "游玩周目",
-  "Playthrough options": "周目选项",
   "Edit playthrough": "编辑周目",
   "For new sessions": "用于新游戏记录",
   "Resume playthrough": "继续本轮游玩",
@@ -255,5 +254,7 @@
   "Longest session · {{duration}}": "最长单次游戏 · {{duration}}",
   "Include the running session": "包含当前游戏记录",
   "Break · {{weeks}} wk": "间隔 {{weeks}} 周",
-  "Show more sessions": "显示更多游戏记录"
+  "Show more sessions": "显示更多游戏记录",
+  "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "当前周目有一场正在进行的游玩记录。请先关闭游戏，或将该游玩记录移至其他周目。",
+  "No sessions recorded in this playthrough yet. Play or log a session first.": "此周目还没有游玩记录。请先游玩或补记一场游玩记录。"
 }

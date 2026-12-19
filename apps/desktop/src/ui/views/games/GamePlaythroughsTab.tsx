@@ -10,7 +10,6 @@ import {
   ChevronDown,
   Clock3,
   Ellipsis,
-  Flag,
   NotebookPen,
   Pencil,
   Pin,
@@ -64,7 +63,11 @@ import {
   type Entry,
   type RunId,
 } from "../../journalTimeline";
-import { CompletionPicker, PlaythroughForm } from "../../PlaythroughForm";
+import {
+  CompletionPicker,
+  PlaythroughForm,
+  type PlaythroughStatusChoice,
+} from "../../PlaythroughForm";
 import type { PlaythroughChange } from "../../../playthroughChanges";
 import { useShallow } from "zustand/react/shallow";
 
@@ -350,10 +353,9 @@ export function GamePlaythroughsTab({
     }
   }
   const showTabs = journal.playthroughs.length > 0;
-  const simple = !showTabs && !journal.defaultPlaythrough;
   const run = runs.get(viewed) ?? runs.get(active) ?? implicit;
   const shot =
-    !simple && !practice && !demo
+    !practice && !demo
       ? pictures.find(
           (p) =>
             p.session &&
@@ -396,8 +398,6 @@ export function GamePlaythroughsTab({
       from: current?.id,
     });
   }
-  const finish = (id: RunId) => setPanel({ kind: "finish", id });
-  const finishable = implicit.sessions.length || implicit.archived;
   const names = new Set(ordered.map((p) => p.name));
   let index = 1;
   while (names.has(numberedRun(index))) index++;
@@ -425,32 +425,17 @@ export function GamePlaythroughsTab({
                 active={active}
                 showDays={showDays}
                 onSelect={view}
+                onContextAction={(id, action) =>
+                  setPanel({ kind: action, id })
+                }
               />
             </>
           ) : (
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="text-lg font-[650] leading-[1.35] tracking-tight">
-                {t("Timeline")}
-              </h3>
-              {(run.seconds > 0 || run.sessions.length > 0) && (
-                <span className="text-xs tabular-nums text-text-muted">
-                  {journalDuration(run.seconds, showDays)} ·{" "}
-                  {t("{{count}} sessions", { count: run.sessions.length })}
-                </span>
-              )}
-            </div>
+            <h3 className="text-lg font-[650] leading-[1.35] tracking-tight">
+              {t("Timeline")}
+            </h3>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {simple && !!finishable && !live.length && (
-              <Button
-                variant="ghost"
-                icon={Flag}
-                className="min-h-[36px] rounded-lg px-3.5 text-[13px] font-[550] text-text/90"
-                onClick={() => finish(null)}
-              >
-                {t("Finish playthrough")}
-              </Button>
-            )}
             <div
               data-tour={
                 practice && !panel ? "demo-new-playthrough" : undefined
@@ -478,17 +463,15 @@ export function GamePlaythroughsTab({
           role={showTabs ? "tabpanel" : undefined}
           aria-labelledby={showTabs ? "journal-selected-tab" : undefined}
         >
-          {!simple && (
-            <PlaythroughCard
-              run={run}
-              active={active === run.id}
-              artwork={cardArt}
-              now={now}
-              showDays={showDays}
-              onResume={() => resume(run)}
-              onAction={(kind) => setPanel({ kind, id: run.id })}
-            />
-          )}
+          <PlaythroughCard
+            run={run}
+            active={active === run.id}
+            artwork={cardArt}
+            now={now}
+            showDays={showDays}
+            onResume={() => resume(run)}
+            onAction={(kind) => setPanel({ kind, id: run.id })}
+          />
           {!!run.archived && (
             <p className="mb-2 text-xs text-text-muted">
               {t("includes {{duration}} from archived sessions", {
@@ -683,11 +666,29 @@ function RunDialog({
   const api = usePersonalLibraryApi();
   const practice = useLibraryPractice();
   const [name, setName] = useState(run.name);
-  const [completion, setCompletion] = useState(run.completion);
+  const [status, setStatus] = useState<PlaythroughStatusChoice>(() =>
+    action === "finish"
+      ? run.completion
+      : run.completedAt
+        ? run.completion
+        : "playing",
+  );
   const [date, setDate] = useState(
     run.completedAt?.slice(0, 10) ?? completionDate(run.sessions[0]),
   );
   const [includeLive, setIncludeLive] = useState(true);
+  const hasLiveSession = run.sessions.some((s) => "checkpointedAt" in s);
+  const emptyDefault =
+    run.id === null && !run.sessions.length && !run.archived && !run.completedAt;
+  const disableFinishReason = hasLiveSession
+    ? t(
+        "A session is running on this playthrough. Stop the game or move the session to another playthrough first.",
+      )
+    : emptyDefault
+      ? t(
+          "No sessions recorded in this playthrough yet. Play or log a session first.",
+        )
+      : undefined;
   const title =
     action === "finish"
       ? t("Finish playthrough")
@@ -696,8 +697,9 @@ function RunDialog({
         : action === "resume"
           ? t("Use for new sessions")
           : t("Edit playthrough");
+  const showStatus = action === "finish" || action === "rename";
   const showDate =
-    action === "finish" || (action === "rename" && !!run.completedAt);
+    action === "finish" || (action === "rename" && status !== "playing");
   return (
     <Modal
       title={title}
@@ -716,21 +718,43 @@ function RunDialog({
               kind: "finish",
               source: run.id,
               date: completedAt,
-              completion,
+              completion: status === "completed" ? "completed" : "finished",
             });
           else if (action === "resume")
             onCommit({ kind: "resume", source: run.id, includeLive });
           else {
             if (action === "delete" && run.id)
               api.getState().deletePlaythrough(game, run.id);
-            else if (action === "rename")
-              api.getState().updatePlaythrough(game, run.id, {
-                ...(name.trim() !== run.name ? { name } : {}),
-                ...(showDate ? { completion } : {}),
-                ...(showDate && date !== run.completedAt?.slice(0, 10)
-                  ? { completedAt }
-                  : {}),
-              });
+            else if (action === "rename") {
+              const nameChanged = name.trim() !== run.name;
+              if (status === "playing") {
+                api.getState().updatePlaythrough(game, run.id, {
+                  ...(nameChanged ? { name } : {}),
+                  ...(run.completedAt ? { completedAt: null } : {}),
+                });
+                onClose();
+              } else if (!run.completedAt) {
+                if (nameChanged) {
+                  api.getState().updatePlaythrough(game, run.id, { name });
+                }
+                onCommit({
+                  kind: "finish",
+                  source: run.id,
+                  date: completedAt,
+                  completion: status,
+                });
+              } else {
+                api.getState().updatePlaythrough(game, run.id, {
+                  ...(nameChanged ? { name } : {}),
+                  completion: status,
+                  ...(date !== run.completedAt.slice(0, 10)
+                    ? { completedAt }
+                    : {}),
+                });
+                onClose();
+              }
+              return;
+            }
             onClose();
           }
         }}
@@ -771,10 +795,15 @@ function RunDialog({
                     />
                   </label>
                 )}
-                {showDate && (
+                {showStatus && (
                   <CompletionPicker
-                    value={completion}
-                    onChange={setCompletion}
+                    value={status}
+                    onChange={setStatus}
+                    allowInProgress={action === "rename"}
+                    disableFinish={
+                      action === "rename" && Boolean(disableFinishReason)
+                    }
+                    disableFinishReason={disableFinishReason}
                   />
                 )}
                 {showDate && (

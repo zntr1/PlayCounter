@@ -367,14 +367,24 @@ it("focuses direct launching without allowing the adjacent path-removal setting"
 it("lets a learner cancel and confirm deletion inside the private journal", async () => {
   await start("notes-playthroughs", "finish-run");
   const clickDelete = async () => {
-    await act(() =>
-      document
-        .querySelector<HTMLButtonElement>('[aria-label="Playthrough options"]')!
-        .click(),
-    );
+    const pvpPill = [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '.journal-tabs [role="tab"]',
+      ),
+    ].find((el) => el.textContent?.trim() === "PvP")!;
+    await act(() => {
+      pvpPill.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 120,
+          clientY: 40,
+        }),
+      );
+    });
     await act(() =>
       [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-        .find((el) => el.textContent === "Delete playthrough")!
+        .find((el) => el.textContent?.trim() === "Delete")!
         .click(),
     );
   };
