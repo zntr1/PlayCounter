@@ -195,7 +195,7 @@
   "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "Dieser PC wurde von {{email}} abgemeldet. Melde dich wieder an, dann macht er dort weiter, wo er aufgehört hat: Was er seitdem erfasst hat, kommt in dein Konto.",
   "Delete your account?": "Dein Konto löschen?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Alles in deinem Konto wird auf unserem Server gelöscht, für jeden PC. Dieser PC behält seine Bibliothek und läuft ohne Konto weiter.",
-  "Type {{email}} to confirm": "Gib zur Bestätigung {{email}} ein",
+  "To confirm, we send a 6-digit code to {{email}}.": "Zur Bestätigung schicken wir einen 6-stelligen Code an {{email}}.",
   "Your account is deleted": "Dein Konto wurde gelöscht",
   "Games": "Spiele",
   "Playtime": "Spielzeit",

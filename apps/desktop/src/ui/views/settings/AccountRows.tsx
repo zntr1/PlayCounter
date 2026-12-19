@@ -39,6 +39,7 @@ import {
 import type { HoldId } from "../../account/HoldsParts";
 import { HoldsList } from "../../account/HoldsList";
 import { SignInDialog } from "../../account/SignInDialog";
+import { useVisiting } from "../../account/VisitParts";
 import { syncDot, syncLine } from "../../account/syncText";
 import { cn } from "../../cn";
 import { Button } from "../../primitives";
@@ -564,7 +565,9 @@ export function DownloadDataRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
-export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
+export function DeleteAccountRow({ level, disabled: off }: SettingsRowProps) {
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const [deleting, setDeleting] = useState(false);
   return (
     <>
@@ -573,9 +576,13 @@ export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
         level={level}
         disabled={disabled}
         title={t("Delete account")}
-        description={t(
-          "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
-        )}
+        description={
+          visiting
+            ? t("Not during a visit")
+            : t(
+                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+              )
+        }
         control={
           <Button
             icon={Trash2}
@@ -587,7 +594,7 @@ export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
           </Button>
         }
       />
-      {deleting ? (
+      {deleting && !visiting ? (
         <DeleteAccountDialog onClose={() => setDeleting(false)} />
       ) : null}
     </>

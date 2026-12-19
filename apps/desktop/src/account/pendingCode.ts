@@ -43,3 +43,35 @@ export function codeSentTo(now = Date.now()): string | null {
 export function codeSentForVisit(now = Date.now()): boolean {
   return codeSentTo(now) !== null && sent!.visit;
 }
+
+/* An account-deletion code that was sent and still works. Bound to the
+   signed-in account id so switching accounts never carries it over. */
+
+let deleteSent: { accountId: string; at: number } | null = null;
+
+/** Remembers that a deletion code is on its way for `accountId`. */
+export function rememberDeleteCodeSent(accountId: string, now = Date.now()) {
+  if (!accountId) return;
+  deleteSent = { accountId, at: now };
+}
+
+/** The deletion code was used or the sign-in ended. */
+export function forgetDeleteCodeSent() {
+  deleteSent = null;
+}
+
+/** Whether a deletion code sent for `accountId` is still within its window. */
+export function deleteCodePendingFor(
+  accountId: string,
+  now = Date.now(),
+): boolean {
+  if (!deleteSent || !accountId) return false;
+  if (
+    deleteSent.accountId !== accountId ||
+    now - deleteSent.at >= CODE_VALID_MS
+  ) {
+    deleteSent = null;
+    return false;
+  }
+  return true;
+}

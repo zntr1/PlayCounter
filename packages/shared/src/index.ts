@@ -1094,6 +1094,17 @@ export interface AccountSignInStartPayload {
   language?: string;
 }
 
+export interface AccountDeleteStartPayload {
+  /** The language PlayCounter runs in on this device: the deletion code's
+   *  email is written in it. English when absent or unknown. */
+  language?: string;
+}
+
+export interface AccountDeleteFinishPayload {
+  /** The 6-digit confirmation code sent to the account's email address. */
+  code: string;
+}
+
 export interface AccountSignInFinishPayload {
   email: string;
   /** The 6-digit code sent to that address. */

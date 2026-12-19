@@ -283,15 +283,43 @@ describe("the player's name and the account's PCs", () => {
 });
 
 describe("signing out and deleting the account", () => {
-  it("tells the server, with the token", async () => {
+  it("tells the server to sign out and runs the 2-step code delete with the token", async () => {
     const calls = answering(() => ({ status: 204 }));
     await server().signOut();
-    await server().deleteAccount();
+    await server().startAccountDelete("de");
+    await server().deleteAccount("481526");
     expect(calls.map((call) => [call.init.method, call.url])).toEqual([
       ["POST", "https://api.example.test/api/account/sign-out"],
-      ["DELETE", "https://api.example.test/api/account"],
+      ["POST", "https://api.example.test/api/account/delete/start"],
+      ["POST", "https://api.example.test/api/account/delete/finish"],
     ]);
     expect(header(calls[0], "authorization")).toBe("Bearer token-of-this-pc");
     expect(header(calls[1], "authorization")).toBe("Bearer token-of-this-pc");
+    expect(JSON.parse(String(calls[1].init.body))).toEqual({ language: "de" });
+    expect(header(calls[2], "authorization")).toBe("Bearer token-of-this-pc");
+    expect(JSON.parse(String(calls[2].init.body))).toEqual({ code: "481526" });
+  });
+
+  it("surfaces wrong-code and cooldown errors from account deletion routes", async () => {
+    answering(() => ({
+      status: 429,
+      body: { message: "Code sent recently.", code: "code-sent-recently" },
+    }));
+    await expect(server().startAccountDelete("en")).rejects.toMatchObject({
+      status: 429,
+      code: "code-sent-recently",
+    });
+
+    answering(() => ({
+      status: 400,
+      body: {
+        message: "This code is wrong or no longer valid.",
+        code: "wrong-code",
+      },
+    }));
+    await expect(server().deleteAccount("000000")).rejects.toMatchObject({
+      status: 400,
+      code: "wrong-code",
+    });
   });
 });

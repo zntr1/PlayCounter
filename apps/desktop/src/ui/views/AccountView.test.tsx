@@ -9,6 +9,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     signInWithCode: vi.fn(),
     signOutOfAccount: vi.fn(),
     endVisitHere: vi.fn(),
+    requestDeleteAccountCode: vi.fn(),
     deleteAccount: vi.fn(),
     renameAccount: vi.fn(),
     removeAccountPc: vi.fn(),
@@ -56,7 +57,11 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
   disable: vi.fn(),
 }));
 
-import { forgetCodeSent } from "../../account/pendingCode";
+import { AccountApiError } from "@playcounter/core/account/api";
+import {
+  forgetCodeSent,
+  forgetDeleteCodeSent,
+} from "../../account/pendingCode";
 import { resetWishesForTests } from "../../account/wishes";
 import { buildPlayerCard } from "@playcounter/core/account/playerCard";
 import { publishPlayerCard } from "../../account/playerCardStore";
@@ -201,6 +206,7 @@ beforeEach(() => {
   setEndedSignIn(null);
   // A code a test before asked for is not this test's.
   forgetCodeSent();
+  forgetDeleteCodeSent();
   publishPlayerCard(
     buildPlayerCard(
       [
@@ -1409,18 +1415,78 @@ describe("with an account", () => {
     });
   });
 
-  it("deletes the account only once the email address is typed", async () => {
-    runtime.deleteAccount.mockResolvedValue(undefined);
+  it("requires a 6-digit email confirmation code to delete the account", async () => {
+    runtime.requestDeleteAccountCode.mockResolvedValue(undefined);
+    runtime.deleteAccount
+      .mockRejectedValueOnce(
+        new AccountApiError(400, "wrong", { code: "wrong-code" }),
+      )
+      .mockResolvedValueOnce(undefined);
     await renderAccountSettings();
     await click("Delete account");
-    expect(button("Delete account").disabled).toBe(true);
-    await type(
-      document.querySelector<HTMLInputElement>('input[type="email"]')!,
-      "Phil@Example.com",
+    expect(text()).toContain(
+      "To confirm, we send a 6-digit code to phil@example.com.",
     );
-    expect(button("Delete account").disabled).toBe(false);
+    expect(document.querySelector('input[type="email"]')).toBeNull();
+
+    await click("Send code");
+    expect(runtime.requestDeleteAccountCode).toHaveBeenCalledOnce();
+    expect(text()).toContain(
+      "We sent 6 digits to phil@example.com. The code works for 10 minutes.",
+    );
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const confirmButton = () =>
+      Array.from(dialog.querySelectorAll("button")).find(
+        (item) => item.textContent?.trim() === "Delete account",
+      ) as HTMLButtonElement;
+    expect(confirmButton().disabled).toBe(true);
+
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[inputmode="numeric"]',
+    )!;
+    await type(input, "000000");
+    expect(confirmButton().disabled).toBe(false);
+    await act(async () => {
+      confirmButton().click();
+    });
+    expect(runtime.deleteAccount).toHaveBeenCalledWith("000000");
+    expect(text()).toContain("This code is wrong or no longer valid.");
+
+    await type(input, "481526");
+    await act(async () => {
+      confirmButton().click();
+    });
+    expect(runtime.deleteAccount).toHaveBeenLastCalledWith("481526");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("moves straight to the code step on cooldown and remembers a pending code", async () => {
+    runtime.requestDeleteAccountCode.mockRejectedValueOnce(
+      new AccountApiError(429, "recent", { code: "code-sent-recently" }),
+    );
+    await renderAccountSettings();
     await click("Delete account");
-    expect(runtime.deleteAccount).toHaveBeenCalledOnce();
+    await click("Send code");
+    expect(text()).toContain("A code was sent a moment ago.");
+    expect(
+      document.querySelector('input[inputmode="numeric"]'),
+    ).not.toBeNull();
+
+    // Closing and reopening while the code still works goes right back to it.
+    await click("Back");
+    await click("Cancel");
+    await click("Delete account");
+    expect(
+      document.querySelector('input[inputmode="numeric"]'),
+    ).not.toBeNull();
+  });
+
+  it("disables account deletion during a visit", async () => {
+    setAccountSession({ ...phil, visit: true });
+    await renderAccountSettings();
+    expect(button("Delete account").disabled).toBe(true);
+    expect(text()).toContain("Not during a visit");
   });
 
   it("says to update when a newer PlayCounter has synced, with both versions", async () => {

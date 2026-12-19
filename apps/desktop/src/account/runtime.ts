@@ -48,6 +48,7 @@ import {
   NEW_ACCOUNT_HOLDS,
   TOOL_TIME_KIND,
 } from "@playcounter/core/account/records";
+import { forgetDeleteCodeSent } from "./pendingCode";
 import {
   endedSignIn,
   setAccountSession,
@@ -410,6 +411,7 @@ async function endLocalSignIn(options: { keepAccount?: boolean } = {}) {
   sync = null;
   token = null;
   forgetHolds();
+  forgetDeleteCodeSent();
   setAccountSession(null);
   if (options.keepAccount && session) {
     setEndedSignIn({ accountId: session.accountId, email: session.email });
@@ -1059,6 +1061,7 @@ export async function endVisitHere(options: { serverTold?: boolean } = {}) {
     ));
   stopListening();
   sync = null;
+  forgetDeleteCodeSent();
   // Nothing of the guest's may be saved over the owner's data now.
   suspendPersistenceForReset();
   await endVisit({ serverTold: told });
@@ -1073,9 +1076,30 @@ export async function signOutOfAccount() {
   await endLocalSignIn();
 }
 
-/** Deletes the account with everything in it. This PC keeps its data. */
-export async function deleteAccount() {
-  await server.deleteAccount();
+/** Has a 6-digit account deletion code sent to the signed-in account's
+ *  address, in the language PlayCounter runs in. Throws AccountApiError. */
+export function requestDeleteAccountCode() {
+  if (isVisiting() || useAccount.getState().session?.visit) {
+    // i18n-exempt: a diagnostic; the UI disables account deletion during a visit
+    return Promise.reject(
+      new AccountApiError(403, "Account deletion is disabled during a visit."),
+    );
+  }
+  return server.startAccountDelete(appLanguage());
+}
+
+/** Deletes the account with everything in it, using the 6-digit code sent to
+ *  its address. This PC keeps its data. */
+export async function deleteAccount(code: string) {
+  if (isVisiting() || useAccount.getState().session?.visit) {
+    // i18n-exempt: a diagnostic; the UI disables account deletion during a visit
+    throw new AccountApiError(
+      403,
+      "Account deletion is disabled during a visit.",
+    );
+  }
+  await server.deleteAccount(code);
+  forgetDeleteCodeSent();
   await endLocalSignIn();
 }
 
