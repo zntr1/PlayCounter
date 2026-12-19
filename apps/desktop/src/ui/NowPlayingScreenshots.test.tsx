@@ -106,13 +106,21 @@ afterEach(async () => {
 
 const tiles = () => [...container.querySelectorAll("li button")];
 
-it("shows nothing before the first picture of this session", async () => {
-  await show([saturdayShot]);
+it("shows nothing when the game has no own media yet", async () => {
+  await show([]);
   expect(container.innerHTML).toBe("");
 });
 
-it("shows this session's pictures newest first, six, then how many more", async () => {
+it("shows existing own screenshots from earlier sessions even before a new one is taken", async () => {
+  await show([saturdayShot]);
+  expect(container.textContent).toContain("Your media · 1");
+  expect(tiles()).toHaveLength(1);
+  expect(tiles()[0].getAttribute("title")).toBe("Fork past the bridge");
+});
+
+it("shows the game's own pictures newest first, six, then how many more", async () => {
   await show([saturdayShot, ...tonight]);
+  expect(container.textContent).toContain("Your media");
   expect(container.textContent).toContain("8 screenshots this session");
   const shown = tiles().slice(0, 6);
   expect(
@@ -124,7 +132,7 @@ it("shows this session's pictures newest first, six, then how many more", async 
       .map((entry) => `asset://${entry.previewPath}`),
   );
   expect(tiles()[0].getAttribute("title")).toBe("Sunrise");
-  expect(tiles()[6].textContent).toBe("+2");
+  expect(tiles()[6].textContent).toBe("+3");
   expect(tiles()).toHaveLength(7);
 });
 

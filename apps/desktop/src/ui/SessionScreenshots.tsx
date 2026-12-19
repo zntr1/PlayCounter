@@ -9,6 +9,7 @@ import {
   isVideoMedia,
   makeMediaPreview,
   normalizeMediaPathKey,
+  useGameMedia,
   useSessionLinkedMedia,
 } from "../media";
 import {
@@ -27,6 +28,7 @@ import { useLibraryPractice } from "./PersonalLibraryContext";
 import { HISTORY_SAMPLE } from "./tour/tourHistorySample";
 
 const t = getT("history");
+const gamesT = getT("games");
 
 /** How many small pictures a session shows before "+N". */
 const SHOWN = 4;
@@ -202,8 +204,9 @@ export function ScreenshotStrip({
  *  "+N". */
 const NOW_SHOWN = 6;
 
-/** Now Playing (docs/session-screenshots-plan.md): the running session's
- *  screenshots and linked clips, newest first. A click opens the viewer. */
+/** Now Playing: the player's own screenshots and linked clips for the running
+ *  game (this session plus earlier sessions and linked media), newest first.
+ *  A click opens the viewer. */
 export function NowPlayingScreenshots({
   session,
   className,
@@ -211,15 +214,33 @@ export function NowPlayingScreenshots({
   session: ActiveSession;
   className?: string;
 }) {
-  const own = useSessionMedia(session.id);
+  const sessionOwn = useSessionMedia(session.id);
+  const gameMedia = useGameMedia(
+    resolvedCanonicalGameKey(session),
+    session.gameName,
+  );
   const mediaMenu = useMediaContextMenu();
-  if (!own.length) return null;
-  const newest = [...own].reverse();
+  const newest = useMemo(() => {
+    const byPath = new Map<string, Screenshot>();
+    for (const entry of gameMedia) {
+      if (entry.shot.missing) continue;
+      byPath.set(normalizeMediaPathKey(entry.shot.path), entry.shot);
+    }
+    for (const shot of sessionOwn) {
+      if (shot.missing) continue;
+      const key = normalizeMediaPathKey(shot.path);
+      if (!byPath.has(key)) byPath.set(key, shot);
+    }
+    return [...byPath.values()].sort((a, b) => b.takenAtMs - a.takenAtMs);
+  }, [gameMedia, sessionOwn]);
+  if (!newest.length) return null;
   const shown = newest.slice(0, NOW_SHOWN);
   const more = newest.length - shown.length;
+  const oldestFirst = [...newest].reverse();
   const open = (shot: Screenshot) => {
     if (isLinkedMedia(shot)) {
-      openScreenshotViewer(own, own.indexOf(shot), session.gameName);
+      const idx = oldestFirst.findIndex((entry) => entry.path === shot.path);
+      openScreenshotViewer(oldestFirst, Math.max(0, idx), session.gameName);
       return;
     }
     const { shots, groups } = gamePictures(
@@ -229,17 +250,26 @@ export function NowPlayingScreenshots({
     const index = shots.findIndex((entry) => entry.path === shot.path);
     if (index >= 0)
       openScreenshotViewer(shots, index, session.gameName, groups);
-    else openScreenshotViewer(own, own.indexOf(shot), session.gameName);
+    else {
+      const idx = oldestFirst.findIndex((entry) => entry.path === shot.path);
+      openScreenshotViewer(oldestFirst, Math.max(0, idx), session.gameName);
+    }
   };
   const tile =
-    "relative block h-12 w-[86px] shrink-0 overflow-hidden rounded-md border border-border bg-surface-hover transition hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+    "relative block h-20 w-[142px] shrink-0 overflow-hidden rounded-lg border border-border bg-surface-hover shadow-sm transition hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+  const heading =
+    sessionOwn.length > 0 && sessionOwn.length === newest.length
+      ? t("{{count}} screenshots this session", { count: sessionOwn.length })
+      : sessionOwn.length > 0
+        ? `${gamesT("Your media")} · ${t("{{count}} screenshots this session", { count: sessionOwn.length })}`
+        : `${gamesT("Your media")} · ${newest.length}`;
   return (
     <div className={className}>
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text-muted">
+      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-text-muted">
         <Camera size={14} aria-hidden />
-        {t("{{count}} screenshots this session", { count: own.length })}
+        {heading}
       </div>
-      <ul aria-label={t("Screenshots")} className="flex flex-wrap gap-1.5">
+      <ul aria-label={t("Screenshots")} className="flex flex-wrap gap-2">
         {shown.map((shot, index) => {
           const video = isVideoMedia(shot);
           return (

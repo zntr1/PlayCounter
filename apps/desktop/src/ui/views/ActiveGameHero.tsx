@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   Clock3,
+  Film,
   Flag,
   Gamepad2,
   Pause,
@@ -16,9 +17,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { Trans } from "react-i18next";
-import { useShallow } from "zustand/react/shallow";
 import { useGameDetails } from "../../gameDetails";
-import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { gameSecondsKeys } from "@playcounter/core/gameSeconds";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import type { ProviderFloor } from "@playcounter/core/library/playtimeFloor";
@@ -36,11 +35,7 @@ import {
   type ExeCacheEntry,
   type GameIdentityResolver,
 } from "../../store";
-import {
-  CommunityApprovalBadge,
-  SourceBadge,
-  formatDuration,
-} from "../components";
+import { formatDuration } from "../components";
 import { Button, IconButton } from "../primitives";
 import { sessionHotkeyTooltip } from "../../hotkeyFormat";
 import { shortcutsForSession } from "../../sessionHotkeys";
@@ -65,6 +60,7 @@ import { NowPlayingScreenshots } from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
 const dialogsT = getT("dialogs");
+const gamesT = getT("games");
 const myGamesT = getT("myGames");
 const settingsT = getT("settings");
 
@@ -135,16 +131,6 @@ export function ActiveGameHero({
   const lapLabel = settingsT("Start next playthrough");
   const restartLabel = settingsT("Restart session");
   const canSplit = !session.recoveredFromCheckpoint && elapsedSeconds >= 1;
-  const provenance = useAppStore(
-    useShallow((state) =>
-      emulatorSessionProvenance(
-        session,
-        session.emulator
-          ? state.emulatorMappings.get(session.emulator.contentKey)
-          : undefined,
-      ),
-    ),
-  );
   const openJournal = useAppStore((s) => s.openGameJournal);
   const archivedPlaythroughSeconds = useAppStore(
     (s) => s.archivedPlaythroughSeconds,
@@ -192,29 +178,6 @@ export function ActiveGameHero({
         resolveIgdbId,
       ) === sessionKey,
   );
-  const sources = [
-    ...new Set(
-      (session.emulator
-        ? [provenance.source]
-        : [session.source, ...matchingEntries.map((entry) => entry.source)]
-      ).filter((source): source is NonNullable<typeof source> =>
-        Boolean(source),
-      ),
-    ),
-  ].sort((left, right) => {
-    const rank = (source: string) =>
-      source === "igdb" ? 0 : source === "community" ? 1 : 2;
-    return rank(left) - rank(right);
-  });
-  const suggestionEntry = matchingEntries.find(
-    (entry) => entry.communitySuggestionId !== undefined,
-  );
-  const exeNames = [
-    ...new Set([
-      session.exeName,
-      ...matchingEntries.map((entry) => entry.exeName),
-    ]),
-  ];
   const keys = gameSecondsKeys([
     { gameId: session.gameId, source: session.source },
     ...matchingEntries.map((entry) => ({
@@ -449,56 +412,40 @@ export function ActiveGameHero({
               {dialogsT("Playthroughs")}
             </Button>
             {showCounters ? (
-              <Button
-                variant="secondary"
-                icon={Skull}
-                onClick={() => openGameCounters(session)}
-                className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
-              >
-                {t("Counters")}
-              </Button>
+              <>
+                <Button
+                  variant="secondary"
+                  icon={Film}
+                  onClick={() => openGameDetails(session, "screenshots")}
+                  className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
+                >
+                  {gamesT("Media")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon={Skull}
+                  onClick={() => openGameCounters(session)}
+                  className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
+                >
+                  {t("Counters")}
+                </Button>
+              </>
             ) : null}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {sources.map((source) => (
-              <SourceBadge
-                key={source}
-                source={source}
-                approval={session.emulator ? provenance.approval : undefined}
-                emulator={Boolean(session.emulator)}
-              />
-            ))}
-            {!session.emulator && sources.includes("custom") ? (
-              <CommunityApprovalBadge
-                suggestionId={
-                  suggestionEntry?.communitySuggestionId ??
-                  session.communitySuggestionId
-                }
-                verified={
-                  suggestionEntry?.communitySuggestionVerified ??
-                  session.communitySuggestionVerified
-                }
-                status={
-                  suggestionEntry?.communitySuggestionStatus ??
-                  session.communitySuggestionStatus
-                }
-              />
-            ) : null}
-            {session.emulator ? (
-              <span className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent-ink">
-                {session.emulator.label} · {session.emulator.display}
-              </span>
-            ) : session.console ? (
-              <span className="rounded-lg border border-[#0070d1]/50 bg-[#06203d] px-2.5 py-1 text-xs font-semibold text-[#8cc8ff]">
-                {t("Playing on {{console}}", { console: session.console })}
-              </span>
-            ) : session.timer ? null : (
-              <span className="truncate rounded-lg border border-border/60 bg-bg/40 px-2.5 py-1 font-mono text-[12px] font-medium tracking-wide text-text-muted backdrop-blur">
-                {exeNames.join(", ")}
-              </span>
-            )}
-          </div>
+          {session.emulator || session.console ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {session.emulator ? (
+                <span className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent-ink">
+                  {session.emulator.label} · {session.emulator.display}
+                </span>
+              ) : session.console ? (
+                <span className="rounded-lg border border-[#0070d1]/50 bg-[#06203d] px-2.5 py-1 text-xs font-semibold text-[#8cc8ff]">
+                  {t("Playing on {{console}}", { console: session.console })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* The note answers "where did I leave off?", so the hero answers it
               without asking for a click first. */}

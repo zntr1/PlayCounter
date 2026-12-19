@@ -98,19 +98,36 @@ const selectedTab = () =>
     ?.textContent?.trim();
 
 // Phil, 2026-11-09: a "Counters" button next to "Playthroughs" on Now Playing.
-it("a running game has a Counters button next to Playthroughs", async () => {
+it("a running game has Media and Counters buttons next to Playthroughs and hides source/exe badges", async () => {
   await renderHero(true);
   const playthroughs = buttonNamed(container, "Playthroughs");
+  const media = buttonNamed(container, "Media");
   const counters = buttonNamed(container, "Counters");
   expect(playthroughs).toBeDefined();
+  expect(media).toBeDefined();
   expect(counters).toBeDefined();
+  expect(media!.parentElement).toBe(playthroughs!.parentElement);
   expect(counters!.parentElement).toBe(playthroughs!.parentElement);
+  expect(container.textContent).not.toContain("eldenring.exe");
+  expect(container.querySelector('[aria-label^="IGDB:"]')).toBeNull();
 });
 
-// Tour cards show no counters (sample games have nothing to count).
-it("a tour card has no Counters button", async () => {
+it("Media opens Game Details on the Media tab without leaving Now Playing", async () => {
+  addEldenRing();
+  await renderHero(true);
+  await act(async () => buttonNamed(container, "Media")!.click());
+  expect(useAppStore.getState().activeView).toBe("now");
+  expect(useGameDetailsRequest.getState().request).toMatchObject({
+    gameId: 7,
+    tab: "screenshots",
+  });
+});
+
+// Tour cards show no counters or media button (sample games have nothing to count).
+it("a tour card has no Counters or Media button", async () => {
   await renderHero(false);
   expect(buttonNamed(container, "Playthroughs")).toBeDefined();
+  expect(buttonNamed(container, "Media")).toBeUndefined();
   expect(buttonNamed(container, "Counters")).toBeUndefined();
 });
 
