@@ -284,7 +284,7 @@
   "A reminder to take a break": "A reminder to take a break",
   "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.": "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.",
   "Keys that work inside the game": "Keys that work inside the game",
-  "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.": "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.",
+  "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.": "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.",
   "Resumed. The paused time was not counted.": "Resumed. The paused time was not counted.",
   "The sample timer stopped. A real one is saved to My History.": "The sample timer stopped. A real one is saved to My History.",
   "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.": "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.",

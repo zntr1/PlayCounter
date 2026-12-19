@@ -234,6 +234,8 @@
   "Playthrough {{number}}": "Partie {{number}}",
   "The journal has changed. Check the sessions and try again.": "Le journal a changé. Vérifie les sessions et réessaie.",
   "New playthrough": "Nouvelle partie",
+  "Started {{name}}": "Début de la partie « {{name}} »",
+  "New session started · {{name}}": "Nouvelle session lancée · {{name}}",
   "Name (optional)": "Nom (facultatif)",
   "When did you start again?": "Quand as-tu recommencé ?",
   "From the next session": "À partir de la prochaine session",

@@ -12,12 +12,14 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 pub struct HotkeyState(Mutex<HashMap<String, Shortcut>>);
 
 /// What a hotkey can do.
-const ACTIONS: [&str; 11] = [
+const ACTIONS: [&str; 13] = [
     "show-window",
     "current-session",
     "quick-note",
     "live-timer",
     "pause-timer",
+    "next-playthrough",
+    "restart-session",
     "screenshot",
     "screenshot-viewer",
     "screenshot-markup",
@@ -61,6 +63,12 @@ pub(crate) fn fire(app: &tauri::AppHandle, action: &str) {
         }
         "pause-timer" => {
             let _ = app.emit_to("main", "playcounter:pause-timer-hotkey", ());
+        }
+        "next-playthrough" => {
+            let _ = app.emit_to("main", "playcounter:next-playthrough-hotkey", ());
+        }
+        "restart-session" => {
+            let _ = app.emit_to("main", "playcounter:restart-session-hotkey", ());
         }
         "counter-undo" => {
             let _ = app.emit_to("main", "playcounter:counter-undo-hotkey", ());
@@ -196,6 +204,8 @@ mod tests {
             "quick-note",
             "live-timer",
             "pause-timer",
+            "next-playthrough",
+            "restart-session",
             "screenshot",
             "screenshot-viewer",
             "screenshot-markup",

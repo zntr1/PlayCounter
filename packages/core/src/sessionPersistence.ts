@@ -4,14 +4,21 @@ export const MIN_SESSION_DURATION_SECONDS = 60;
 // leaving substantial headroom under both 5 MiB and 10 MiB WebView budgets.
 export const MAX_STORED_SESSIONS = 2_500;
 
+export function isPersistableSession(session: {
+  durationSeconds: number | null;
+  playthroughLap?: true;
+}) {
+  const duration = session.durationSeconds ?? 0;
+  return (
+    duration >= MIN_SESSION_DURATION_SECONDS ||
+    (session.playthroughLap === true && duration > 0)
+  );
+}
+
 export function filterPersistableSessions<
   T extends { durationSeconds: number | null },
 >(sessions: T[]): T[] {
-  return sessions.filter(
-    (session) =>
-      session.durationSeconds !== null &&
-      session.durationSeconds >= MIN_SESSION_DURATION_SECONDS,
-  );
+  return sessions.filter(isPersistableSession);
 }
 
 export function normalizeSessions<

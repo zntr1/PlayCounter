@@ -66,7 +66,7 @@ import { isVideoMedia, useGameMedia } from "../media";
 import {
   changeRun,
   completionDate,
-  entrySeconds,
+  entryDuration,
   journalDuration,
   numberedRun,
   timeline,
@@ -83,10 +83,12 @@ const t = getT("dialogs");
 export function SessionPlaythroughPicker({
   session,
   compact = false,
+  showDefault = false,
   onSplit,
 }: {
   session: Entry;
   compact?: boolean;
+  showDefault?: boolean;
   onSplit?: () => void;
 }) {
   const practice = useLibraryPractice();
@@ -129,7 +131,7 @@ export function SessionPlaythroughPicker({
         fromSessionId: session.id,
       });
   }
-  if (!onSplit && !journal.playthroughs.length) {
+  if (!showDefault && !onSplit && !journal.playthroughs.length) {
     if (compact) return null;
     if (playing)
       return (
@@ -961,7 +963,7 @@ function SessionList({
                   </div>
                   <span className="journal-length mt-[5px] flex items-center gap-1.5 text-xs leading-normal tabular-nums text-text-muted">
                     <Clock3 size={13} aria-hidden="true" />
-                    {journalDuration(entrySeconds(s, now), showDays)}
+                    {entryDuration(s, now, showDays)}
                   </span>
                 </div>
                 <SessionScreenshots

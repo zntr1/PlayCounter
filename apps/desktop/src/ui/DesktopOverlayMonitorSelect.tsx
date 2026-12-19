@@ -20,6 +20,8 @@ export function DesktopOverlayMonitorSelect() {
       !!state.settings.currentSessionHotkey ||
       !!state.settings.quickNoteHotkey ||
       !!state.settings.pauseTimerHotkey ||
+      !!state.settings.nextPlaythroughHotkey ||
+      !!state.settings.restartSessionHotkey ||
       !!state.settings.screenshotHotkey ||
       !!state.settings.screenshotViewerHotkey ||
       !!state.settings.screenshotMarkUpHotkey ||

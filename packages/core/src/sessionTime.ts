@@ -4,6 +4,7 @@
 
 type PausableSession = {
   startedAt: string;
+  lapCarryMs?: number;
   /** Set while paused: when the pause began. */
   pausedAt?: string;
   /** Finished pauses, added up. */
@@ -13,7 +14,11 @@ type PausableSession = {
 /** The moment the clock would have started without the finished pauses. A
  *  window that ticks on its own counts up from here. */
 export function countFromMs(session: PausableSession) {
-  return Date.parse(session.startedAt) + Math.max(0, session.pausedMs ?? 0);
+  return (
+    Date.parse(session.startedAt) +
+    Math.max(0, session.pausedMs ?? 0) -
+    (session.lapCarryMs ?? 0)
+  );
 }
 
 /** When the running pause began, or null while the session counts. */

@@ -232,6 +232,8 @@
   "Playthrough {{number}}": "第 {{number}} 次游玩",
   "The journal has changed. Check the sessions and try again.": "日志已更改。请检查游戏记录后重试。",
   "New playthrough": "新一轮游玩",
+  "Started {{name}}": "已开始{{name}}",
+  "New session started · {{name}}": "已开始新会话 · {{name}}",
   "Name (optional)": "名称（可选）",
   "When did you start again?": "你从何时开始了新一轮游玩？",
   "From the next session": "从下次游戏开始",

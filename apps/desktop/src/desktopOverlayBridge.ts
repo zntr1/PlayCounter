@@ -83,6 +83,25 @@ export function showPlaytimeReminderOverlay(todaySeconds: number) {
   state.queue.push(message);
 }
 
+/** Confirm a hotkey lap over the game without taking focus. */
+export function showLapOverlay(session: ActiveSession, title: string) {
+  const state = bridge;
+  if (!state || state.disposed) return;
+  state.queue.showImmediately(
+    buildOverlayMessage(
+      "current-session",
+      {
+        type: "lap-started",
+        title,
+        gameName: session.gameName,
+        coverUrl:
+          coverOverride(useAppStore.getState(), session) ?? session.coverUrl,
+      },
+      renderContext(),
+    ),
+  );
+}
+
 /** The pause hotkey's answer while no live timer shows the change. Shown at
  *  once, also with automatic popups off: it answers a key press. */
 export function showPauseToggledOverlay(

@@ -284,7 +284,7 @@
   "A reminder to take a break": "Напоминание о перерыве",
   "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.": "<b>Напоминание о времени в игре</b> выключено, пока вы не выберете промежуток. Затем окно появляется каждый раз, когда время в играх за сегодня, по всем играм вместе, вырастает на эту величину.",
   "Keys that work inside the game": "Клавиши, работающие в игре",
-  "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.": "Сочетания в разделе <b>Во время игры</b> показывают время сессии, открывают поле для заметки, двигают часы и ставят паузу, не выходя из игры. Клавиши выбираете вы: щёлкните поле и нажмите их.",
+  "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.": "В разделе <b>Во время игры</b> можно назначить клавиши, чтобы посмотреть время сессии, открыть заметку, переместить часы, приостановить таймер, перезапустить сессию или начать следующее прохождение. Нажми на поле и задай сочетание клавиш.",
   "Resumed. The paused time was not counted.": "Продолжено. Время паузы не учтено.",
   "The sample timer stopped. A real one is saved to My History.": "Таймер-пример остановлен. Настоящий сохраняется в «Мою историю».",
   "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.": "Пример учтён как {{name}}. В приложении этот выбор запоминается на этом ПК.",

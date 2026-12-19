@@ -692,6 +692,8 @@ export interface Session {
   /** Local organization only; absent for the game's default playthrough.
    *  Never included in tracking API payloads. */
   playthroughId?: string;
+  /** Deliberately split while playing. Keep even a sub-minute run. */
+  playthroughLap?: true;
   gameId: number;
   igdbId?: number;
   gameName?: string;
@@ -882,6 +884,8 @@ export interface Settings {
   liveTimerHotkey?: string | null;
   /** Pauses or resumes the running game's clock. */
   pauseTimerHotkey?: string | null;
+  nextPlaythroughHotkey?: string | null;
+  restartSessionHotkey?: string | null;
   screenshotHotkey?: string | null;
   /** Opens the running game's pictures over the game
    *  (docs/session-screenshots-plan.md). */

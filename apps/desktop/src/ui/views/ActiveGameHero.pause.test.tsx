@@ -44,6 +44,8 @@ async function renderHero(
   session: ActiveSession,
   props: {
     onTogglePause?: () => void;
+    onNextPlaythrough?: () => void;
+    onRestartSession?: () => void;
     onStopTimer?: () => void;
     pausedForSeconds?: number;
   },
@@ -71,6 +73,41 @@ const button = (label: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 // docs/pause-timer-plan.md, "What the player sees".
+it("offers a one-click lap next to the picker and shows the configured shortcut", async () => {
+  const onNextPlaythrough = vi.fn();
+  useAppStore.getState().setHotkey("nextPlaythroughHotkey", "Control+F8");
+  await renderHero(running, { onNextPlaythrough });
+  const picker = button("Playthrough for session 1")!;
+  const lap = button("Start next playthrough")!;
+  expect(picker.textContent).toContain("Default playthrough");
+  expect(picker.nextElementSibling).toBe(lap);
+  expect(lap.title).toContain("Ctrl+F8");
+  act(() => lap.click());
+  expect(onNextPlaythrough).toHaveBeenCalledOnce();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("keeps the session restart beside Pause and independent of the playthrough shortcut", async () => {
+  const onNextPlaythrough = vi.fn();
+  const onRestartSession = vi.fn();
+  const onTogglePause = vi.fn();
+  useAppStore.getState().setHotkey("restartSessionHotkey", "Control+F7");
+  await renderHero(running, {
+    onNextPlaythrough,
+    onRestartSession,
+    onTogglePause,
+  });
+  const restart = button("Restart session")!;
+  expect(button("Pause the timer for Elden Ring")!.nextElementSibling).toBe(
+    restart,
+  );
+  expect(restart.title).toContain("Ctrl+F7");
+  act(() => restart.click());
+  expect(onRestartSession).toHaveBeenCalledOnce();
+  expect(onTogglePause).not.toHaveBeenCalled();
+  expect(onNextPlaythrough).not.toHaveBeenCalled();
+});
+
 it("a running game has a pause button next to its clock", async () => {
   const onTogglePause = vi.fn();
   await renderHero(running, { onTogglePause });

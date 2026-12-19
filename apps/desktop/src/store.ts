@@ -863,6 +863,8 @@ export type AppState = {
       | "quickNoteHotkey"
       | "liveTimerHotkey"
       | "pauseTimerHotkey"
+      | "nextPlaythroughHotkey"
+      | "restartSessionHotkey"
       | "screenshotHotkey"
       | "screenshotViewerHotkey"
       | "screenshotMarkUpHotkey"
@@ -1015,6 +1017,26 @@ export function applyPersistedProjection(result: PersistedProjection) {
       archivedCounts,
     };
   });
+}
+
+// A lap saves the previous session and switches the live one in a single
+// store update, with exactly the same history limits as a normal game exit.
+export function historyWithSession(state: AppState, session: Session) {
+  const { kept, removed } = splitStoredSessions([
+    session,
+    ...state.recentSessions,
+  ]);
+  return {
+    recentSessions: kept,
+    ...foldSessionsIntoArchive(
+      state.archivedSeconds,
+      state.archivedGameSeconds,
+      removed,
+      state.archivedPlaythroughSeconds,
+      state.archivedConsoleSeconds,
+      state.archivedCounts,
+    ),
+  };
 }
 
 let persistSoonPending = false;
@@ -1487,22 +1509,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       knownEmulators.set(emulator.emulatorId, next);
       return { knownEmulators };
     }),
-  addSession: (session) =>
-    set((state) => {
-      const { kept, removed } = splitStoredSessions([
-        session,
-        ...state.recentSessions,
-      ]);
-      const archive = foldSessionsIntoArchive(
-        state.archivedSeconds,
-        state.archivedGameSeconds,
-        removed,
-        state.archivedPlaythroughSeconds,
-        state.archivedConsoleSeconds,
-        state.archivedCounts,
-      );
-      return { recentSessions: kept, ...archive };
-    }),
+  addSession: (session) => set((state) => historyWithSession(state, session)),
   setGameMetadata: (games) =>
     set((state) => {
       const gameMetadata = new Map(state.gameMetadata);

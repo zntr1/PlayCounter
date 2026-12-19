@@ -27,6 +27,8 @@ import {
   suggestTrackedGameToCommunity,
   rejectFileForGame,
   stopGameTimer,
+  startNextPlaythrough,
+  restartSession,
   togglePauseSession,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
@@ -338,6 +340,16 @@ export function NowPlayingView() {
                     : isTourSession
                       ? stopTourTimer
                       : () => void stopGameTimer(activeSession.id)
+                }
+                onRestartSession={
+                  isTourSession
+                    ? undefined
+                    : () => restartSession(activeSession.id)
+                }
+                onNextPlaythrough={
+                  isTourSession
+                    ? undefined
+                    : () => startNextPlaythrough(activeSession.id)
                 }
                 onTogglePause={
                   isTourSession

@@ -284,7 +284,7 @@
   "A reminder to take a break": "Przypomnienie o przerwie",
   "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.": "<b>Przypomnienie o czasie gry</b> jest wyłączone, dopóki nie wybierzesz odstępu. Wtedy okienko pojawia się za każdym razem, gdy dzisiejszy czas gry, wszystkich gier razem, wzrośnie o tyle.",
   "Keys that work inside the game": "Klawisze działające w grze",
-  "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.": "Skróty w <b>Podczas gry</b> pokazują czas sesji, otwierają okienko notatki, przesuwają zegar i wstrzymują, a wszystko bez wychodzenia z gry. Klawisze wybierasz sam: kliknij pole i naciśnij je.",
+  "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.": "W sekcji <b>Podczas gry</b> ustaw skróty do wyświetlania czasu sesji, otwierania notatki, przesuwania zegara, wstrzymywania licznika czasu, ponownego rozpoczynania sesji lub rozpoczęcia kolejnego podejścia. Kliknij pole i naciśnij wybrane klawisze.",
   "Resumed. The paused time was not counted.": "Wznowiono. Czas pauzy nie został policzony.",
   "The sample timer stopped. A real one is saved to My History.": "Przykładowy stoper zatrzymany. Prawdziwy zapisuje się w Mojej historii.",
   "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.": "Przykład śledzony jako {{name}}. W aplikacji ten wybór jest zapamiętany na tym PC.",

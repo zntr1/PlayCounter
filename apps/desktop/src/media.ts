@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { getT } from "./i18n";
 import {
   SCREENSHOT_GRACE_MS,
+  sessionMediaSpan,
   useGameScreenshots,
   useScreenshotViewer,
   isWebPicture,
@@ -521,18 +522,6 @@ type SessionLike = (Session | ActiveSession) & {
   endedAt?: string | null;
 };
 
-function sessionSpan(session: SessionLike, nowMs: number) {
-  const startMs = Date.parse(session.startedAt);
-  const endMs =
-    typeof session.durationSeconds === "number" &&
-    Number.isFinite(session.durationSeconds)
-      ? startMs + Math.max(0, session.durationSeconds) * 1000
-      : session.endedAt
-        ? Date.parse(session.endedAt)
-        : nowMs;
-  return { session, startMs, endMs: Number.isFinite(endMs) ? endMs : nowMs };
-}
-
 /** Matches linked media items strictly to sessions of the same game
  *  (`resolvedCanonicalGameKey(session) === item.gameKey`). */
 export function linkedMediaBySession(
@@ -548,7 +537,7 @@ export function linkedMediaBySession(
     Array<{ session: SessionLike; startMs: number; endMs: number }>
   >();
   for (const session of sessions) {
-    const span = sessionSpan(session, nowMs);
+    const span = sessionMediaSpan(session, nowMs);
     if (!Number.isFinite(span.startMs)) continue;
     const key = resolvedCanonicalGameKey(session);
     const list = spansByGame.get(key) ?? [];

@@ -64,6 +64,7 @@ type TakeResult =
 type SessionLike = {
   id: number;
   startedAt: string;
+  playthroughLap?: true;
   gameName?: string;
   durationSeconds?: number | null;
   endedAt?: string | null;
@@ -110,15 +111,22 @@ function listed(path: string) {
   return useScreenshots.getState().files.find((entry) => entry.path === path);
 }
 
-function sessionSpan(session: SessionLike, nowMs: number) {
+export function sessionMediaSpan<T extends SessionLike>(
+  session: T,
+  nowMs: number,
+) {
   const startMs = Date.parse(session.startedAt);
+  // A lap's end is the actual button press. Time spent paused can make its
+  // played duration much shorter than the interval containing the pictures.
   const endMs =
-    typeof session.durationSeconds === "number" &&
-    Number.isFinite(session.durationSeconds)
-      ? startMs + Math.max(0, session.durationSeconds) * 1000
-      : session.endedAt
-        ? Date.parse(session.endedAt)
-        : nowMs;
+    session.playthroughLap && session.endedAt
+      ? Date.parse(session.endedAt)
+      : typeof session.durationSeconds === "number" &&
+          Number.isFinite(session.durationSeconds)
+        ? startMs + Math.max(0, session.durationSeconds) * 1000
+        : session.endedAt
+          ? Date.parse(session.endedAt)
+          : nowMs;
   return { session, startMs, endMs: Number.isFinite(endMs) ? endMs : nowMs };
 }
 
@@ -139,7 +147,7 @@ export function screenshotsBySession(
   const result = new Map<number, Screenshot[]>();
   if (!shots.length || !sessions.length) return result;
   const spans = sessions
-    .map((session) => sessionSpan(session, nowMs))
+    .map((session) => sessionMediaSpan(session, nowMs))
     .filter((span) => Number.isFinite(span.startMs))
     .sort((left, right) => left.startMs - right.startMs);
   const longest = spans.reduce(

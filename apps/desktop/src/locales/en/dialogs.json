@@ -233,6 +233,8 @@
   "Playthrough {{number}}": "Playthrough {{number}}",
   "The journal has changed. Check the sessions and try again.": "The journal has changed. Check the sessions and try again.",
   "New playthrough": "New playthrough",
+  "Started {{name}}": "Started {{name}}",
+  "New session started · {{name}}": "New session started · {{name}}",
   "Name (optional)": "Name (optional)",
   "When did you start again?": "When did you start again?",
   "From the next session": "From the next session",

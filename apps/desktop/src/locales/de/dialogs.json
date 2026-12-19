@@ -233,6 +233,8 @@
   "Playthrough {{number}}": "{{number}}. Durchgang",
   "The journal has changed. Check the sessions and try again.": "Das Tagebuch hat sich geändert. Prüfe die Sitzungen und versuche es erneut.",
   "New playthrough": "Neuer Durchgang",
+  "Started {{name}}": "{{name}} gestartet",
+  "New session started · {{name}}": "Neue Sitzung gestartet · {{name}}",
   "Name (optional)": "Name (optional)",
   "When did you start again?": "Wann hast du neu angefangen?",
   "From the next session": "Ab der nächsten Sitzung",

@@ -455,6 +455,24 @@ const GROUPS: SettingsGroupDef[] = [
           ),
           liveTimerKey,
           pauseTimerKey,
+          hotkey(
+            "restartSessionHotkey",
+            () => t("Restart session"),
+            () =>
+              t(
+                "Save this session and start a new one in the same playthrough. The game keeps running.",
+              ),
+            popupsUnsupported,
+          ),
+          hotkey(
+            "nextPlaythroughHotkey",
+            () => t("Start next playthrough"),
+            () =>
+              t(
+                "Split the current session now. Time so far stays in the previous playthrough. The game keeps running.",
+              ),
+            popupsUnsupported,
+          ),
         ],
       },
       {

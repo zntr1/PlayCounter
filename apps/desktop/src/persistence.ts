@@ -13,7 +13,7 @@ import { archiveCounts, type ArchivedCounts } from "@playcounter/core/counters";
 import {
   normalizeSessions,
   MAX_STORED_SESSIONS,
-  MIN_SESSION_DURATION_SECONDS,
+  isPersistableSession,
 } from "@playcounter/core/sessionPersistence";
 import {
   archivePlaythroughSeconds,
@@ -442,9 +442,7 @@ function buildPersistedPayload(
   if (state.recentSessions.length > MAX_STORED_SESSIONS) {
     const kept = new Set(sessions);
     const removed = state.recentSessions.filter(
-      (session) =>
-        !kept.has(session) &&
-        (session.durationSeconds ?? 0) >= MIN_SESSION_DURATION_SECONDS,
+      (session) => !kept.has(session) && isPersistableSession(session),
     );
     if (removed.length)
       Object.assign(payload, archiveRemovedSessions(payload, removed));

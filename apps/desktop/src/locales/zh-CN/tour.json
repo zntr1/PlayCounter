@@ -284,7 +284,7 @@
   "A reminder to take a break": "休息提醒",
   "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.": "在你选择一个时间间隔之前，<b>游戏时长提醒</b>是关闭的。选择后，今天所有游戏的总时长每增加这么多，就会弹出一次提醒。",
   "Keys that work inside the game": "在游戏中也能用的按键",
-  "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.": "<b>游戏时</b>下的快捷键可以显示游玩时间、打开笔记框、移动时钟和暂停，都不用离开游戏。按键由你决定：点击一个输入框，然后按下按键。",
+  "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.": "在<b>游戏时</b>可设置快捷键，用来显示本次游戏时长、打开笔记、移动时钟、暂停计时、重新开始会话或开始下一周目。点击输入框，然后按下所需的组合键。",
   "Resumed. The paused time was not counted.": "已继续。暂停的时间没有计入。",
   "The sample timer stopped. A real one is saved to My History.": "示例计时器已停止。真实的计时器会保存到“我的历史”。",
   "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.": "示例已记录为 {{name}}。在应用中，这个选择会记在这台电脑上。",

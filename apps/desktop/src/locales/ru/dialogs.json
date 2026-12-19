@@ -235,6 +235,8 @@
   "Playthrough {{number}}": "Прохождение {{number}}",
   "The journal has changed. Check the sessions and try again.": "Дневник изменился. Проверьте сессии и повторите попытку.",
   "New playthrough": "Новое прохождение",
+  "Started {{name}}": "Начато прохождение «{{name}}»",
+  "New session started · {{name}}": "Начата новая сессия · {{name}}",
   "Name (optional)": "Название (необязательно)",
   "When did you start again?": "Когда вы начали заново?",
   "From the next session": "Со следующей сессии",

@@ -3,7 +3,7 @@ import type { ActiveSession, GameIdentityRef } from "../store";
 import { playedSeconds } from "@playcounter/core/sessionTime";
 import { defaultPlaythroughName } from "@playcounter/core/personalLibrary";
 import { appLocale, getT } from "../i18n";
-import { playtimeHidden } from "../playtimeVisibility";
+import { formatClock, playtimeHidden } from "../playtimeVisibility";
 import type { PersonalLibraryState } from "../personalLibraryStore";
 import { journalHistory, type PlaythroughChange } from "../playthroughChanges";
 import { localDateTimeValue } from "./dateTimeInput";
@@ -14,7 +14,12 @@ const t = getT("dialogs");
 // Use the locale's short unit names in the journal. Keep the app's privacy
 // mask and optional day count, including in the split preview.
 let units:
-  | { locale: string; hour: Intl.NumberFormat; minute: Intl.NumberFormat }
+  | {
+      locale: string;
+      hour: Intl.NumberFormat;
+      minute: Intl.NumberFormat;
+      second: Intl.NumberFormat;
+    }
   | undefined;
 export function journalDuration(seconds: number, showDays: boolean) {
   if (playtimeHidden() || (showDays && seconds >= 86400))
@@ -28,8 +33,14 @@ export function journalDuration(seconds: number, showDays: boolean) {
         unitDisplay: "short",
         useGrouping: false,
       });
-    units = { locale, hour: unit("hour"), minute: unit("minute") };
+    units = {
+      locale,
+      hour: unit("hour"),
+      minute: unit("minute"),
+      second: unit("second"),
+    };
   }
+  if (seconds > 0 && seconds < 60) return units.second.format(seconds);
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   if (!hours) return units.minute.format(minutes);
@@ -52,6 +63,14 @@ export function entrySeconds(s: Entry, now: number) {
   return "checkpointedAt" in s
     ? playedSeconds(s, now)
     : Math.max(0, s.durationSeconds ?? 0);
+}
+export function entryDuration(s: Entry, now: number, showDays: boolean) {
+  const seconds = entrySeconds(s, now);
+  const lap =
+    "checkpointedAt" in s ? s.lapCarryMs !== undefined : s.playthroughLap;
+  return lap && !playtimeHidden()
+    ? formatClock(seconds)
+    : journalDuration(seconds, showDays);
 }
 export function completionDate(entry?: Entry) {
   const at =

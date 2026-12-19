@@ -10,6 +10,8 @@ import {
   Skull,
   Square,
   StickyNote,
+  Timer,
+  TimerReset,
 } from "lucide-react";
 import { useMemo } from "react";
 import { Trans } from "react-i18next";
@@ -38,7 +40,8 @@ import {
   SourceBadge,
   formatDuration,
 } from "../components";
-import { Button } from "../primitives";
+import { Button, IconButton } from "../primitives";
+import { formatHotkey } from "../../hotkeyFormat";
 import { SessionPlaythroughPicker } from "../GameJournalDialog";
 import { notePreview } from "../journalStyles";
 import { useGameJournal } from "../useGameJournal";
@@ -49,7 +52,7 @@ import {
 } from "@playcounter/core/personalLibrary";
 import { getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
-import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
+import { formatClock, playtimeHidden } from "../../playtimeVisibility";
 import { NowPlayingCounters } from "../counters/CounterParts";
 import {
   openGameContextMenu,
@@ -60,6 +63,7 @@ import { NowPlayingScreenshots } from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
 const myGamesT = getT("myGames");
+const settingsT = getT("settings");
 
 type ActiveGameHeroProps = {
   session: ActiveSession;
@@ -80,6 +84,8 @@ type ActiveGameHeroProps = {
   onStopTimer?: () => void;
   /** Pause / Resume next to the clock. */
   onTogglePause?: () => void;
+  onNextPlaythrough?: () => void;
+  onRestartSession?: () => void;
   /** How long the running pause has lasted, while paused. */
   pausedForSeconds?: number;
   /** The game's counters under the figures; absent on tour cards. */
@@ -112,12 +118,19 @@ export function ActiveGameHero({
   onReport,
   onStopTimer,
   onTogglePause,
+  onNextPlaythrough,
+  onRestartSession,
   pausedForSeconds = 0,
   showCounters = false,
   tourAnchor,
 }: ActiveGameHeroProps) {
   const paused = Boolean(session.pausedAt);
   const journal = useGameJournal(session);
+  const lapKey = useAppStore((s) => s.settings.nextPlaythroughHotkey);
+  const lapLabel = settingsT("Start next playthrough");
+  const restartKey = useAppStore((s) => s.settings.restartSessionHotkey);
+  const restartLabel = settingsT("Restart session");
+  const canSplit = !session.recoveredFromCheckpoint && elapsedSeconds >= 1;
   const provenance = useAppStore(
     useShallow((state) =>
       emulatorSessionProvenance(
@@ -241,7 +254,7 @@ export function ActiveGameHero({
 
   const summary =
     details.status === "ready" ? details.details.summary : undefined;
-  const playthroughTime = formatDuration(
+  const runSeconds =
     (playthrough
       ? playthroughSeconds(
           playthrough.id,
@@ -253,9 +266,11 @@ export function ActiveGameHero({
           priorSessions,
           archivedSeconds,
           archivedPlaythroughSeconds,
-        ).seconds) + elapsedSeconds,
-    showDurationDays,
-  );
+        ).seconds) + elapsedSeconds;
+  const playthroughTime =
+    runSeconds < 60 && !playtimeHidden()
+      ? formatClock(runSeconds)
+      : formatDuration(runSeconds, showDurationDays);
 
   return (
     <section
@@ -373,10 +388,30 @@ export function ActiveGameHero({
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <SessionPlaythroughPicker session={session} />
+            <div className="inline-flex max-w-full items-center gap-1">
+              <SessionPlaythroughPicker
+                session={session}
+                showDefault={!!onNextPlaythrough}
+              />
+              {onNextPlaythrough && (
+                <IconButton
+                  aria-label={lapLabel}
+                  title={[
+                    lapKey ? `${lapLabel} (${formatHotkey(lapKey)})` : lapLabel,
+                    settingsT(
+                      "Split the current session now. Time so far stays in the previous playthrough. The game keeps running.",
+                    ),
+                  ].join("\n")}
+                  className="h-9 w-9 rounded-lg border-border/70 bg-bg/40 text-accent-ink backdrop-blur hover:border-accent/50 hover:bg-accent-tint hover:text-accent-ink"
+                  disabled={!canSplit}
+                  onClick={onNextPlaythrough}
+                >
+                  <Timer size={17} aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
             {journal.playthroughs.length > 0 && (
-              <span className="inline-flex h-9 items-center gap-2 px-1.5 text-sm text-text-muted">
-                <Clock3 size={15} className="text-text-faint" />
+              <span className="inline-flex h-9 items-center gap-2 pr-1.5 text-sm text-text-muted">
                 <Trans
                   t={t}
                   i18nKey="<time>{{time}}</time> this playthrough"
@@ -501,7 +536,7 @@ export function ActiveGameHero({
               </span>
             ) : null}
           </div>
-          {/* A narrow window puts Pause and Stop under the clock, so they
+          {/* A narrow window puts the controls under the clock, so they
               never spill into Total playtime. */}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <div
@@ -542,6 +577,24 @@ export function ActiveGameHero({
                   )}
                 </button>
               ) : null}
+              {onRestartSession && (
+                <IconButton
+                  aria-label={restartLabel}
+                  title={[
+                    restartKey
+                      ? `${restartLabel} (${formatHotkey(restartKey)})`
+                      : restartLabel,
+                    settingsT(
+                      "Save this session and start a new one in the same playthrough. The game keeps running.",
+                    ),
+                  ].join("\n")}
+                  disabled={!canSplit}
+                  onClick={onRestartSession}
+                  className="h-10 w-10 rounded-full border-border bg-bg/40 text-text-muted hover:border-accent/50 hover:bg-accent-tint hover:text-accent-ink"
+                >
+                  <TimerReset size={19} aria-hidden="true" />
+                </IconButton>
+              )}
               {onStopTimer ? (
                 <button
                   type="button"
@@ -606,12 +659,4 @@ function igdbFacts(details: GameDetails) {
   ].filter((part): part is string => Boolean(part));
 }
 
-export function formatClock(seconds: number) {
-  if (sessionTimeHidden()) return `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
-  const mm = String(minutes).padStart(2, "0");
-  const ss = String(secs).padStart(2, "0");
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
+export { formatClock };

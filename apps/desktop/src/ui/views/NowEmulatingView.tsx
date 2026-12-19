@@ -21,7 +21,11 @@ import {
 } from "@playcounter/core/library/playtimeFloor";
 import { resolvedCanonicalGameKey } from "../../store";
 import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
-import { togglePauseSession } from "../../tracker";
+import {
+  restartSession,
+  startNextPlaythrough,
+  togglePauseSession,
+} from "../../tracker";
 import { getT } from "../../i18n";
 
 const t = getT("nowPlaying");
@@ -160,6 +164,8 @@ export function NowEmulatingView() {
           elapsedSeconds={playedSeconds(session, now)}
           pausedForSeconds={pausedForSeconds(session, now)}
           onTogglePause={() => void togglePauseSession(session.id)}
+          onNextPlaythrough={() => startNextPlaythrough(session.id)}
+          onRestartSession={() => restartSession(session.id)}
           showCounters
           recentSessions={recentSessions}
           showDurationDays={showDurationDays}

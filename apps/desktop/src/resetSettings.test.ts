@@ -121,6 +121,8 @@ it("restores defaults and native preferences while keeping saved data, running s
   expect(enable).toHaveBeenCalledOnce();
   expect(saveHotkey).toHaveBeenCalledWith("showWindowHotkey", null);
   expect(saveHotkey).toHaveBeenCalledWith("currentSessionHotkey", null);
+  expect(saveHotkey).toHaveBeenCalledWith("nextPlaythroughHotkey", null);
+  expect(saveHotkey).toHaveBeenCalledWith("restartSessionHotkey", null);
   expect(after.activeSessions).toBe(before.activeSessions);
   expect(after.gameJournals).toBe(before.gameJournals);
   expect(after.personalShelves).toBe(before.personalShelves);

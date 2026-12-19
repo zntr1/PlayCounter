@@ -129,6 +129,12 @@ export type OverlayEvent =
       coverUrl?: string;
       durationSeconds: number;
     }
+  | {
+      type: "lap-started";
+      title: string;
+      gameName: string;
+      coverUrl?: string;
+    }
   /** A counter hotkey's answer while the live timer doesn't show it. */
   | {
       type: "counter-changed";
@@ -174,6 +180,7 @@ export type TrackerOverlayEvent = Exclude<
       | "live-timer"
       | "screenshot"
       | "pause-toggled"
+      | "lap-started"
       | "counter-changed"
       | "counter-missing";
   }
@@ -192,7 +199,8 @@ export function overlayGate(
   // Requested explicitly by a hotkey; automatic notification preferences do not apply.
   if (event.type === "current-session") return "current-session";
   // A hotkey's answer, shown like the current session card.
-  if (event.type === "pause-toggled") return "current-session";
+  if (event.type === "pause-toggled" || event.type === "lap-started")
+    return "current-session";
   if (event.type === "counter-changed" || event.type === "counter-missing")
     return "current-session";
   // Switched on by the player for themselves, apart from the popup settings.
@@ -282,6 +290,13 @@ function overlayCopy(
             )
           : undefined,
       showClock: event.showClock,
+    };
+  }
+  if (event.type === "lap-started") {
+    return {
+      kicker: event.title,
+      title: event.gameName,
+      coverUrl: event.coverUrl,
     };
   }
   if (event.type === "pause-toggled") {

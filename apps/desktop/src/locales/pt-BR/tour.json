@@ -284,7 +284,7 @@
   "A reminder to take a break": "Um lembrete para fazer uma pausa",
   "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.": "O <b>Lembrete de tempo de jogo</b> fica desligado até você escolher um intervalo. Depois, um pop-up aparece toda vez que o tempo de jogo de hoje, de todos os jogos juntos, cresce esse tanto.",
   "Keys that work inside the game": "Teclas que funcionam dentro do jogo",
-  "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.": "Os atalhos em <b>Enquanto você joga</b> mostram o tempo da sessão, abrem uma caixa de notas, movem o relógio e pausam, tudo sem sair do jogo. Você escolhe as teclas: clique num campo e pressione-as.",
+  "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.": "Em <b>Enquanto você joga</b>, defina atalhos para mostrar a duração da sessão, abrir uma nota, mover o relógio, pausar o cronômetro, reiniciar a sessão ou iniciar a próxima jogada. Clique em um campo e pressione as teclas que preferir.",
   "Resumed. The paused time was not counted.": "Retomado. O tempo em pausa não foi contado.",
   "The sample timer stopped. A real one is saved to My History.": "O cronômetro de exemplo parou. Um real é salvo em Meu histórico.",
   "Sample tracked as {{name}}. In the app, this choice is remembered on this PC.": "Exemplo registrado como {{name}}. No app, essa escolha fica lembrada neste PC.",
