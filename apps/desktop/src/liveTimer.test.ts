@@ -72,6 +72,7 @@ it("times the game started last, not one waiting after a crash", () => {
     targetPids: [200],
     pauseLabel: "Pause the timer for Game 2",
     resumeLabel: "Resume the timer for Game 2",
+    pauseTooltip: "Pause (set a shortcut in Settings)",
     counts: [],
     pulse: null,
     hideTime: false,
@@ -84,6 +85,30 @@ it("times the game started last, not one waiting after a crash", () => {
       pidsById,
     ),
   ).toBeNull();
+});
+
+it("refreshes the floating timer tooltip on shortcut and pause changes", async () => {
+  const game = session(1, "2026-10-28T10:00:00Z");
+  useAppStore.setState({ activeSessions: [game] });
+  const store = useAppStore.getState();
+  store.setDesktopOverlaySetting("liveTimerEnabled", true);
+  initializeLiveTimer(pidsById);
+  store.setHotkey("pauseTimerHotkey", "Control+KeyP");
+  useAppStore.setState({
+    activeSessions: [{ ...game, pausedAt: "2026-10-28T10:05:00Z" }],
+  });
+  store.setHotkey("pauseTimerHotkey", null);
+  await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(4));
+  expect(invokeMock.mock.calls.map(([, args]) => args)).toEqual(
+    [
+      "Pause (set a shortcut in Settings)",
+      "Pause (Ctrl+P)",
+      "Resume (Ctrl+P)",
+      "Resume (set a shortcut in Settings)",
+    ].map((pauseTooltip) => ({
+      payload: expect.objectContaining({ pauseTooltip }),
+    })),
+  );
 });
 
 it("shows dots on the pill only when all playtime is hidden", () => {

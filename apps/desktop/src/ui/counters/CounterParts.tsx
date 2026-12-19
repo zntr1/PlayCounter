@@ -23,12 +23,15 @@ import {
   type GameCounter,
 } from "@playcounter/core/counters";
 import {
+  counterButtonTitles,
   counterKeyConflict,
   sessionTallies,
+  undoCounterId,
   useCounterKeyStatus,
 } from "../../counterInput";
 import { formatHotkey } from "../../hotkeyFormat";
 import { getT } from "../../i18n";
+import { shortcutsForSession } from "../../sessionHotkeys";
 import { recordsOnKeyUp, shortcutFromKey } from "../../shortcutKeys";
 import {
   useAppStore,
@@ -270,10 +273,12 @@ export function CounterKeyButton({
 
 export function CountButtons({
   counter,
+  titles,
   onCount,
   plusTour,
 }: {
   counter: GameCounter;
+  titles: ReturnType<typeof counterButtonTitles>;
   onCount: (delta: 1 | -1) => void;
   /** The `data-tour` name of "Add one", for a guide that rings it. */
   plusTour?: string;
@@ -283,7 +288,7 @@ export function CountButtons({
     <span className="flex shrink-0 gap-1.5">
       <button
         type="button"
-        title={t("Take one back")}
+        title={titles.undoTitle}
         aria-label={t("Take one back: {{counter}}", { counter: name })}
         onClick={() => onCount(-1)}
         className="grid h-8 w-8 place-items-center rounded-full border border-border bg-bg/50 text-text-muted transition hover:border-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
@@ -292,7 +297,7 @@ export function CountButtons({
       </button>
       <button
         type="button"
-        title={t("Add one")}
+        title={titles.addTitle}
         data-tour={plusTour}
         aria-label={t("Add one: {{counter}}", { counter: name })}
         onClick={() => onCount(1)}
@@ -413,6 +418,7 @@ export function useSessionCounters(session: ActiveSession) {
   return {
     counters: orderedCounters(journal),
     controller: controllerCounterId(journal),
+    undoId: undoCounterId(journal, current.lastCounterId),
     tallies,
   };
 }
@@ -457,7 +463,8 @@ function SessionCounters({
   tourPlus?: boolean;
 }) {
   const api = usePersonalLibraryApi();
-  const { counters, controller, tallies } = useSessionCounters(session);
+  const { counters, controller, tallies, undoId } = useSessionCounters(session);
+  const shortcuts = useAppStore((s) => shortcutsForSession(s, session.id));
   const controllerCounting = useControllerCounting();
   const [adding, setAdding] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
@@ -498,6 +505,7 @@ function SessionCounters({
             {first ? (
               <CountButtons
                 counter={first}
+                titles={counterButtonTitles(first, undoId, shortcuts)}
                 onCount={(delta) => count(first.id, delta)}
                 plusTour={tourPlus ? "demo-session-counter-plus" : undefined}
               />
@@ -549,6 +557,7 @@ function SessionCounters({
               <span className="ml-auto">
                 <CountButtons
                   counter={counter}
+                  titles={counterButtonTitles(counter, undoId, shortcuts)}
                   onCount={(delta) => count(counter.id, delta)}
                   plusTour={
                     tourPlus && index === 0 ? "demo-session-counter-plus" : undefined

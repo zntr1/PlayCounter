@@ -269,6 +269,7 @@
   "Win / Cmd": "Win / Cmd",
   "Press a key combination…": "按下组合键…",
   "Not set": "未设置",
+  "set a shortcut in Settings": "可在设置中指定快捷键",
   "Keep": "保留",
   "Backup error: {{error}} PlayCounter tries again in 15 minutes. You can also click Back up now.": "备份错误：{{error}} PlayCounter 会在 15 分钟后重试。你也可以点击“立即备份”。",
   "Backup error: {{error}}": "备份错误：{{error}}",

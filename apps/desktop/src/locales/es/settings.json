@@ -269,6 +269,7 @@
   "Win / Cmd": "Win / Cmd",
   "Press a key combination…": "Pulsa una combinación de teclas…",
   "Not set": "Sin configurar",
+  "set a shortcut in Settings": "configura un atajo en Configuración",
   "Keep": "Conservar",
   "Backup error: {{error}} PlayCounter tries again in 15 minutes. You can also click Back up now.": "Error de copia de seguridad: {{error}} PlayCounter lo vuelve a intentar en 15 minutos. También puedes hacer clic en “Hacer copia de seguridad ahora”.",
   "Backup error: {{error}}": "Error de copia de seguridad: {{error}}",

@@ -15,6 +15,7 @@ import {
 import { initializeQuickNotes,disposeQuickNotes } from "./quickNote";
 import { initializeQuickAdd,disposeQuickAdd } from "./quickAdd";
 import { disposeCounterKeys,initializeCounterKeys } from "./counterInput";
+import { hotkeySession } from "./sessionHotkeys";
 import { disposeCounterBox,initializeCounterBox } from "./counterBox";
 import { initializeScreenshots,disposeScreenshots } from "./screenshots";
 import { initializeLinkedMedia, disposeLinkedMedia } from "./media";
@@ -221,7 +222,6 @@ import {
   disposeDesktopOverlays,
   emitOverlayEvent,
   initializeDesktopOverlays,
-  newestSession,
   noteDiscoveredExecutable,
   showCurrentSessionOverlay,
   showPauseToggledOverlay,
@@ -8612,15 +8612,8 @@ function startLap(sessionId: number, kind: LapKind) {
   return title;
 }
 
-function timerHotkeySession() {
-  const sessions = useAppStore.getState().activeSessions;
-  return (
-    newestSession(sessions.filter((s) => !s.console)) ?? newestSession(sessions)
-  );
-}
-
 export function startLapFromHotkey(kind: LapKind) {
-  const session = timerHotkeySession();
+  const session = hotkeySession(useAppStore.getState().activeSessions);
   if (!session) return showCurrentSessionOverlay();
   const title = startLap(session.id, kind);
   if (title) showLapOverlay(session, title);
@@ -8631,7 +8624,7 @@ export function startLapFromHotkey(kind: LapKind) {
  *  change itself; without it a popup says what happened. */
 export function togglePauseFromHotkey() {
   const state = useAppStore.getState();
-  const session = timerHotkeySession();
+  const session = hotkeySession(state.activeSessions);
   if (!session) {
     showCurrentSessionOverlay();
     return;

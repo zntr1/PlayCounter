@@ -41,7 +41,8 @@ import {
   formatDuration,
 } from "../components";
 import { Button, IconButton } from "../primitives";
-import { formatHotkey } from "../../hotkeyFormat";
+import { sessionHotkeyTooltip } from "../../hotkeyFormat";
+import { shortcutsForSession } from "../../sessionHotkeys";
 import { SessionPlaythroughPicker } from "../GameJournalDialog";
 import { notePreview } from "../journalStyles";
 import { useGameJournal } from "../useGameJournal";
@@ -126,9 +127,8 @@ export function ActiveGameHero({
 }: ActiveGameHeroProps) {
   const paused = Boolean(session.pausedAt);
   const journal = useGameJournal(session);
-  const lapKey = useAppStore((s) => s.settings.nextPlaythroughHotkey);
+  const shortcuts = useAppStore((s) => shortcutsForSession(s, session.id));
   const lapLabel = settingsT("Start next playthrough");
-  const restartKey = useAppStore((s) => s.settings.restartSessionHotkey);
   const restartLabel = settingsT("Restart session");
   const canSplit = !session.recoveredFromCheckpoint && elapsedSeconds >= 1;
   const provenance = useAppStore(
@@ -397,7 +397,11 @@ export function ActiveGameHero({
                 <IconButton
                   aria-label={lapLabel}
                   title={[
-                    lapKey ? `${lapLabel} (${formatHotkey(lapKey)})` : lapLabel,
+                    sessionHotkeyTooltip(
+                      lapLabel,
+                      shortcuts,
+                      "nextPlaythroughHotkey",
+                    ),
                     settingsT(
                       "Split the current session now. Time so far stays in the previous playthrough. The game keeps running.",
                     ),
@@ -561,7 +565,11 @@ export function ActiveGameHero({
                           gameName: session.gameName,
                         })
                   }
-                  title={paused ? t("Resume") : t("Pause")}
+                  title={sessionHotkeyTooltip(
+                    paused ? t("Resume") : t("Pause"),
+                    shortcuts,
+                    "pauseTimerHotkey",
+                  )}
                   data-tour={tourAnchor ? "demo-session-pause" : undefined}
                   onClick={onTogglePause}
                   className={
@@ -581,9 +589,11 @@ export function ActiveGameHero({
                 <IconButton
                   aria-label={restartLabel}
                   title={[
-                    restartKey
-                      ? `${restartLabel} (${formatHotkey(restartKey)})`
-                      : restartLabel,
+                    sessionHotkeyTooltip(
+                      restartLabel,
+                      shortcuts,
+                      "restartSessionHotkey",
+                    ),
                     settingsT(
                       "Save this session and start a new one in the same playthrough. The game keeps running.",
                     ),

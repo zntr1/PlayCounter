@@ -269,6 +269,7 @@
   "Win / Cmd": "Win / Cmd",
   "Press a key combination…": "Нажмите сочетание клавиш…",
   "Not set": "Не задано",
+  "set a shortcut in Settings": "задайте сочетание клавиш в настройках",
   "Keep": "Хранить",
   "Backup error: {{error}} PlayCounter tries again in 15 minutes. You can also click Back up now.": "Ошибка резервного копирования: {{error}} PlayCounter попробует снова через 15 минут. Можно также нажать «Создать копию сейчас».",
   "Backup error: {{error}}": "Ошибка резервного копирования: {{error}}",

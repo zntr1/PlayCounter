@@ -6,9 +6,10 @@ import {
   orderedCounters,
 } from "@playcounter/core/counters";
 import {
+  counterButtonTitles,
   counterKeyConflict,
-  countingSession,
   sessionTallies,
+  undoCounterId,
   useCounterKeyStatus,
 } from "./counterInput";
 import { showCurrentSessionOverlay } from "./desktopOverlayBridge";
@@ -18,6 +19,7 @@ import { coverOverride } from "./pickedCovers";
 import { playthroughName } from "@playcounter/core/personalLibrary";
 import { currentPlatform } from "./platform";
 import { boxLook } from "./quickNote";
+import { hotkeySession, shortcutsForSession } from "./sessionHotkeys";
 import { getGameJournal, useAppStore, type ActiveSession } from "./store";
 
 const t = getT("nowPlaying");
@@ -41,6 +43,8 @@ export type CounterBoxRow = {
   keyLabel: string | null;
   /** Why its key doesn't work right now. */
   keyError: string | null;
+  addTitle: string;
+  undoTitle: string;
   session: number;
   playthrough: number;
 };
@@ -144,7 +148,9 @@ export function counterBoxState(
   const journal = getGameJournal(state, session);
   const tallies = sessionTallies(state, session);
   const keyErrors = useCounterKeyStatus.getState().errors;
-  const undoKey = state.settings.counterUndoHotkey;
+  const shortcuts = shortcutsForSession(state, sessionId);
+  const undoKey = shortcuts?.counterUndoHotkey;
+  const undoId = undoCounterId(journal, session.lastCounterId);
   const controller = controllerCounterId(journal);
   return {
     sessionId,
@@ -161,6 +167,7 @@ export function counterBoxState(
         key: counter.key ?? null,
         keyLabel: counter.key ? formatHotkey(counter.key) : null,
         keyError: keyErrors[counter.id] ?? null,
+        ...counterButtonTitles(counter, undoId, shortcuts),
         session: tally?.session ?? 0,
         playthrough: tally?.playthrough ?? 0,
       };
@@ -198,7 +205,7 @@ function refresh(notice: string | null = null) {
 /** The counter box hotkey: the box over the game counted for. */
 export function openCounterBox() {
   if (currentPlatform() === "macos") return;
-  const session = countingSession(useAppStore.getState().activeSessions);
+  const session = hotkeySession(useAppStore.getState().activeSessions);
   if (!session) {
     showCurrentSessionOverlay();
     return;

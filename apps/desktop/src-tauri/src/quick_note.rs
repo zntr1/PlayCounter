@@ -203,6 +203,10 @@ pub struct CounterRow {
     key: Option<String>,
     key_label: Option<String>,
     key_error: Option<String>,
+    #[serde(default)]
+    add_title: String,
+    #[serde(default)]
+    undo_title: String,
     session: u32,
     playthrough: u32,
 }
@@ -407,6 +411,8 @@ fn sanitize_counter_box(mut counter_box: CounterBox) -> CounterBox {
         row.key = row.key.take().map(|key| truncate(key, 64));
         row.key_label = row.key_label.take().map(|label| truncate(label, 64));
         row.key_error = row.key_error.take().map(|error| truncate(error, 500));
+        row.add_title = truncate(std::mem::take(&mut row.add_title), 200);
+        row.undo_title = truncate(std::mem::take(&mut row.undo_title), 200);
         row.session = row.session.min(COUNT_LIMIT);
         row.playthrough = row.playthrough.min(COUNT_LIMIT);
     }
@@ -1162,6 +1168,8 @@ mod tests {
             key: Some("k".repeat(100)),
             key_label: Some("l".repeat(100)),
             key_error: Some("e".repeat(1000)),
+            add_title: "a".repeat(300),
+            undo_title: "u".repeat(300),
             session: u32::MAX,
             playthrough: 3,
         }
@@ -1182,6 +1190,8 @@ mod tests {
                     "key": null,
                     "keyLabel": null,
                     "keyError": null,
+                    "addTitle": "Add one (F5)",
+                    "undoTitle": "Take one back (Ctrl+Z)",
                     "session": 14,
                     "playthrough": 313
                 }],
@@ -1220,7 +1230,9 @@ mod tests {
     #[test]
     fn a_counter_box_keeps_no_note_session() {
         let counter_box = counter_box_payload();
-        assert!(counter_box.counter_box.is_some());
+        let row = &counter_box.counter_box.as_ref().unwrap().rows[0];
+        assert_eq!(row.add_title, "Add one (F5)");
+        assert_eq!(row.undo_title, "Take one back (Ctrl+Z)");
         assert_eq!(session_of(&counter_box), None);
     }
 
@@ -1254,6 +1266,8 @@ mod tests {
         assert_eq!(row.id.chars().count(), 64);
         assert_eq!(row.name.chars().count(), COUNTER_NAME_LIMIT);
         assert_eq!(row.key_error.as_ref().unwrap().chars().count(), 500);
+        assert_eq!(row.add_title.chars().count(), 200);
+        assert_eq!(row.undo_title.chars().count(), 200);
         assert_eq!(row.session, COUNT_LIMIT);
     }
 

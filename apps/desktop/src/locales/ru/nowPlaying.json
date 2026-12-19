@@ -134,6 +134,7 @@
   "Set a key that counts {{counter}} while the game runs.": "Назначьте клавишу, которая считает «{{counter}}», пока игра запущена.",
   "Set a key that counts this counter while the game runs.": "Назначьте клавишу, которая считает этот счётчик, пока игра запущена.",
   "Click to change the key.": "Нажмите, чтобы изменить клавишу.",
+  "set a key with the keyboard icon": "нажмите значок клавиатуры, чтобы назначить клавишу",
   "Remove the key from {{counter}}": "Убрать клавишу у «{{counter}}»",
   "Count {{counter}} here, or give it a key of its own.": "Считайте «{{counter}}» здесь или назначьте ему свою клавишу.",
   "{{key}} takes the last one back.": "{{key}} убирает последний.",

@@ -8,6 +8,7 @@ import {
 import { currentPlatform } from "./platform";
 import { countFromMs, pausedAtMs } from "@playcounter/core/sessionTime";
 import { getT } from "./i18n";
+import { sessionHotkeyTooltip } from "./hotkeyFormat";
 import {
   DEATHS_COUNTER_ID,
   counterName,
@@ -31,6 +32,7 @@ export type LiveTimerPayload = {
   /** The pill's button, in the app's language. */
   pauseLabel: string;
   resumeLabel: string;
+  pauseTooltip?: string | null;
   /** The game's counters shown while playing, this playthrough's numbers. */
   counts: LiveTimerCount[];
   /** The count a press just changed: it pulses once per new seq. */
@@ -71,6 +73,7 @@ export function pillCounts(session: ActiveSession): LiveTimerCount[] {
 }
 
 const t = getT("overlays");
+const nowPlayingT = getT("nowPlaying");
 
 /** Sent by the pill when its button is clicked. */
 const TOGGLE_PAUSE_EVENT = "playcounter:live-timer-toggle-pause";
@@ -91,9 +94,10 @@ export function liveTimerPayload(
   const session = pillSession(activeSessions);
   const fromMs = session ? countFromMs(session) : Number.NaN;
   if (!session || !Number.isFinite(fromMs)) return null;
+  const pausedAt = pausedAtMs(session);
   return {
     countFromMs: fromMs,
-    pausedAtMs: pausedAtMs(session),
+    pausedAtMs: pausedAt,
     corner: settings.liveTimerCorner ?? "top-left",
     monitor: settings.overlayMonitor ?? "primary",
     accentColor: settings.accentColor,
@@ -105,6 +109,11 @@ export function liveTimerPayload(
     resumeLabel: t("Resume the timer for {{gameName}}", {
       gameName: session.gameName,
     }),
+    pauseTooltip: sessionHotkeyTooltip(
+      pausedAt === null ? nowPlayingT("Pause") : nowPlayingT("Resume"),
+      settings,
+      "pauseTimerHotkey",
+    ),
     counts: counts(session),
     pulse,
     hideTime: settings.playtimeShown === "none",
@@ -126,6 +135,7 @@ function samePayload(
       left.accentColor === right.accentColor &&
       left.pauseLabel === right.pauseLabel &&
       left.resumeLabel === right.resumeLabel &&
+      left.pauseTooltip === right.pauseTooltip &&
       left.targetPids.join() === right.targetPids.join() &&
       JSON.stringify(left.counts) === JSON.stringify(right.counts) &&
       left.pulse?.seq === right.pulse?.seq)

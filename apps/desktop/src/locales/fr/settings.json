@@ -269,6 +269,7 @@
   "Win / Cmd": "Win / Cmd",
   "Press a key combination…": "Appuyez sur une combinaison de touches…",
   "Not set": "Non défini",
+  "set a shortcut in Settings": "définissez un raccourci dans les Paramètres",
   "Keep": "Conserver",
   "Backup error: {{error}} PlayCounter tries again in 15 minutes. You can also click Back up now.": "Erreur de sauvegarde : {{error}} PlayCounter réessaie dans 15 minutes. Vous pouvez aussi cliquer sur Sauvegarder maintenant.",
   "Backup error: {{error}}": "Erreur de sauvegarde : {{error}}",

@@ -269,6 +269,7 @@
   "Win / Cmd": "Win / Cmd",
   "Press a key combination…": "Naciśnij kombinację klawiszy…",
   "Not set": "Nie ustawiono",
+  "set a shortcut in Settings": "ustaw skrót w Ustawieniach",
   "Keep": "Zachowuj",
   "Backup error: {{error}} PlayCounter tries again in 15 minutes. You can also click Back up now.": "Błąd kopii zapasowej: {{error}} PlayCounter spróbuje ponownie za 15 minut. Możesz też kliknąć „Utwórz kopię teraz”.",
   "Backup error: {{error}}": "Błąd kopii zapasowej: {{error}}",

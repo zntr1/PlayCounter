@@ -132,6 +132,7 @@
   "Set a key that counts {{counter}} while the game runs.": "Defina uma tecla que conta {{counter}} enquanto o jogo está aberto.",
   "Set a key that counts this counter while the game runs.": "Defina uma tecla que conta este contador enquanto o jogo está aberto.",
   "Click to change the key.": "Clique para mudar a tecla.",
+  "set a key with the keyboard icon": "clique no ícone do teclado para definir uma tecla",
   "Remove the key from {{counter}}": "Remover a tecla de {{counter}}",
   "Count {{counter}} here, or give it a key of its own.": "Conte {{counter}} aqui ou dê a ele uma tecla própria.",
   "{{key}} takes the last one back.": "{{key}} tira o último.",

@@ -128,6 +128,7 @@
   "Set a key that counts {{counter}} while the game runs.": "设置一个按键，在游戏运行时为“{{counter}}”计数。",
   "Set a key that counts this counter while the game runs.": "设置一个按键，在游戏运行时为这个计数器计数。",
   "Click to change the key.": "点击更改按键。",
+  "set a key with the keyboard icon": "点击键盘图标设置按键",
   "Remove the key from {{counter}}": "移除“{{counter}}”的按键",
   "Count {{counter}} here, or give it a key of its own.": "在这里为“{{counter}}”计数，或给它设置专属按键。",
   "{{key}} takes the last one back.": "{{key}} 撤销上一次计数。",
