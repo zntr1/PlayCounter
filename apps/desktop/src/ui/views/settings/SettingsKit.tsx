@@ -11,9 +11,12 @@ const t = getT("settings");
 
 export type RowLevel = 0 | 1 | 2;
 
-/** What every row gets from its page: how deep it sits under the switches it
- *  needs, and whether one of them is off. */
-export type SettingsRowProps = { level: RowLevel; disabled: boolean };
+export type SettingsRowProps = {
+  level: RowLevel;
+  disabled: boolean;
+  /** Show matching settings even if their section normally starts closed. */
+  searchResult?: boolean;
+};
 
 const levelClass = (level: RowLevel, kind: "row" | "hint") =>
   level === 1

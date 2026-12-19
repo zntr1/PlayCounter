@@ -4,6 +4,7 @@ import {
   Award,
   CalendarDays,
   Check,
+  ChevronRight,
   Cloud,
   Gamepad2,
   Gem,
@@ -29,7 +30,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { setWish, useWishes } from "../../account/wishes";
 import { appLocale, getT } from "../../i18n";
 import { useAppStore } from "../../store";
@@ -186,10 +187,12 @@ export function HoldsList({
   holds,
   onChoose,
   disabled,
+  defaultExpanded = true,
 }: {
   holds?: AccountHolds;
   onChoose?: (id: HoldId, inAccount: boolean) => void;
   disabled?: boolean;
+  defaultExpanded?: boolean;
 }) {
   const signedIn = holds !== undefined;
   const coming = comingItems();
@@ -250,6 +253,7 @@ export function HoldsList({
         title={t("Planned")}
         count={planned.length}
         aside={t("Tell us what you want first")}
+        defaultExpanded={defaultExpanded}
       >
         <ComingRows items={planned} />
       </Section>
@@ -258,6 +262,7 @@ export function HoldsList({
         title={t("Ideas")}
         count={ideas.length}
         aside={t("Not planned yet")}
+        defaultExpanded={defaultExpanded}
       >
         <ComingRows items={ideas} />
       </Section>
@@ -270,31 +275,61 @@ function Section({
   title,
   count,
   aside,
+  defaultExpanded,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   count?: number;
   aside?: string;
+  defaultExpanded?: boolean;
   children: ReactNode;
 }) {
+  const collapsible = defaultExpanded !== undefined;
+  const [expanded, setExpanded] = useState(defaultExpanded ?? true);
+  const contentId = useId();
+  const heading = (
+    <>
+      <Icon size={15} aria-hidden="true" className="shrink-0 text-text-muted" />
+      {title}
+      {count !== undefined ? (
+        <span className="font-medium text-text-faint">
+          {count.toLocaleString(appLocale())}
+        </span>
+      ) : null}
+      {aside ? (
+        <span className="ml-auto text-right text-[12.5px] font-medium text-text-faint">
+          {aside}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <section className="border-t border-border/55 pt-4 [&:not(:first-child)]:mt-4 first:border-t-0 first:pt-0">
-      <h4 className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-text/90">
-        <Icon size={15} className="shrink-0 text-text-muted" />
-        {title}
-        {count !== undefined ? (
-          <span className="font-medium text-text-faint">
-            {count.toLocaleString(appLocale())}
-          </span>
-        ) : null}
-        {aside ? (
-          <span className="ml-auto text-[12.5px] font-medium text-text-faint">
-            {aside}
-          </span>
-        ) : null}
+      <h4 className="flex items-center gap-2 text-[13px] font-semibold text-text/90">
+        {collapsible ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            onClick={() => setExpanded((open) => !open)}
+            className="-m-1.5 flex flex-1 items-center gap-2 rounded-lg p-1.5 text-left hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {heading}
+            <ChevronRight
+              size={16}
+              aria-hidden="true"
+              className={cn(
+                "shrink-0 text-text-muted motion-safe:transition-transform",
+                expanded && "rotate-90",
+              )}
+            />
+          </button>
+        ) : heading}
       </h4>
-      {children}
+      <div id={contentId} hidden={!expanded} className="mt-2.5">
+        {children}
+      </div>
     </section>
   );
 }

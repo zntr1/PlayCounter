@@ -1075,6 +1075,35 @@ describe("with an account", () => {
     ).toHaveLength(1);
   });
 
+  it("shows the cropped profile picture beside the email between sync and the device list", async () => {
+    useAppStore.getState().updatePlayerProfile({
+      picture: {
+        game: {
+          gameId: 1,
+          igdbId: 1,
+          source: "igdb",
+          name: "Hades",
+          coverUrl: "https://images.example/hades.jpg",
+        },
+        x: 45,
+        y: 30,
+        zoom: 1.5,
+      },
+    });
+    await renderAccountSettings();
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-row]")];
+    expect(rows.slice(0, 3).map((row) => row.dataset.row)).toEqual([
+      "accountSync",
+      "accountSignOut",
+      "accountPcs",
+    ]);
+    expect(rows[1].textContent).toContain(phil.email);
+    const picture = rows[1].querySelector("img");
+    expect(picture?.src).toBe("https://images.example/hades.jpg");
+    expect(picture?.style.objectPosition).toBe("45% 30%");
+    expect(picture?.style.transform).toBe("scale(1.5)");
+  });
+
   // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other
   // PCs can be signed out".
   // docs/accounts-plan.md, "Profiles": the card shows how far the account
@@ -2184,14 +2213,15 @@ describe("what is coming to the account", () => {
     );
   });
 
-  /** The words of a section of the list, by its heading. */
-  const section = (heading: string) => {
-    const head = [...document.body.querySelectorAll("h4")].find((candidate) =>
-      candidate.textContent?.startsWith(heading),
-    );
-    if (!head) throw new Error(`no section "${heading}"`);
-    return head.parentElement!.textContent ?? "";
+  const toggle = (heading: string) => {
+    const button = [
+      ...document.querySelectorAll<HTMLButtonElement>("h4 button"),
+    ].find((candidate) => candidate.textContent?.startsWith(heading));
+    if (!button) throw new Error(`no section "${heading}"`);
+    return button;
   };
+  const section = (heading: string) =>
+    document.getElementById(toggle(heading).getAttribute("aria-controls")!)!;
   const wantButton = (name: string) => {
     const row = [...document.body.querySelectorAll("li")].find((candidate) =>
       candidate.textContent?.startsWith(name),
@@ -2200,13 +2230,39 @@ describe("what is coming to the account", () => {
     return row.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
   };
 
-  it("lists what is planned and what is an idea in Settings, under what the account holds", async () => {
+  it("opens and closes Planned and Ideas independently in Settings", async () => {
     setAccountSession(phil);
     await renderAccountSettings();
-    for (const name of PLANNED) expect(section("Planned")).toContain(name);
-    for (const name of IDEAS) expect(section("Ideas")).toContain(name);
-    expect(section("Planned")).not.toContain("Shared shelves");
+    for (const name of ["Planned", "Ideas"]) {
+      expect(toggle(name).getAttribute("aria-expanded")).toBe("false");
+      expect(section(name).hidden).toBe(true);
+    }
+    await act(() => toggle("Planned").click());
+    expect(toggle("Planned").getAttribute("aria-expanded")).toBe("true");
+    expect(section("Planned").hidden).toBe(false);
+    expect(section("Ideas").hidden).toBe(true);
+    for (const name of PLANNED)
+      expect(section("Planned").textContent).toContain(name);
+    expect(section("Planned").textContent).not.toContain("Shared shelves");
     expect(wantButton("Friends").textContent).toBe("I want this");
+    await act(() => toggle("Ideas").click());
+    expect(section("Planned").hidden).toBe(false);
+    await act(() => toggle("Planned").click());
+    expect(section("Planned").hidden).toBe(true);
+    expect(section("Ideas").hidden).toBe(false);
+    for (const name of IDEAS)
+      expect(section("Ideas").textContent).toContain(name);
+  });
+
+  it("reveals upcoming items in Settings search results", async () => {
+    setAccountSession(phil);
+    await renderAccountSettings();
+    await type(
+      container.querySelector<HTMLInputElement>('input[type="search"]')!,
+      "Shared shelves",
+    );
+    expect(section("Ideas").hidden).toBe(false);
+    expect(section("Ideas").textContent).toContain("Shared shelves");
   });
 
   it("lists them on the page of a PC without an account, without the choices", async () => {

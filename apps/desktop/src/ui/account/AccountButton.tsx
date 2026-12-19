@@ -5,10 +5,9 @@ import { rememberAccountPicture, useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
-import { GameCover } from "../GameCover";
 import { IconButton } from "../primitives";
 import { pictureColorStyle, usePictureColor } from "./pictureColor";
-import { cropStyle, PICTURE_FILL, usePlayerProfileArt } from "./profileArt";
+import { ProfileAvatar, usePlayerProfileArt } from "./profileArt";
 import { syncDot, syncLine } from "./syncText";
 
 const t = getT("accounts");
@@ -65,18 +64,10 @@ export function AccountButton() {
         style={{ width: "2.75rem", height: "2.75rem" }}
         className="relative grid place-items-center border transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
-        <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-hover text-text-muted shadow-[0_0_0_2px_rgb(var(--pa)/0.75)]">
-          {picture ? (
-            <GameCover
-              src={picture}
-              alt=""
-              className={PICTURE_FILL}
-              style={cropStyle(art.crop)}
-            />
-          ) : (
-            <UserRound size={18} />
-          )}
-        </span>
+        <ProfileAvatar
+          art={art}
+          className="h-9 w-9 shadow-[0_0_0_2px_rgb(var(--pa)/0.75)]"
+        />
         <span
           className={cn(
             "absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full ring-2 ring-bg",

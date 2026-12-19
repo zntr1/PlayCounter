@@ -1018,36 +1018,17 @@ const GROUPS: SettingsGroupDef[] = [
         ],
       },
       {
-        id: "account-holds",
-        nodes: [
-          {
-            id: "accountHolds",
-            title: () => accountsT("What your account holds"),
-            description: () =>
-              accountsT("The same on every PC of your account."),
-            keywords: () => [
-              ...alwaysHeld(),
-              ...comingItems().map((item) => item.name),
-              ...HOLD_IDS.map((id) => holdText(id).name),
-            ],
-            available: signedIn,
-            Row: HoldsRow,
-          },
-        ],
-      },
-      {
         id: "account-pcs",
         nodes: [
           {
-            id: "accountWeb",
-            title: () => accountsT("Your library on your phone"),
+            id: "accountSignOut",
+            title: () => accountsT("Sign out"),
             description: () =>
               accountsT(
-                "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+                "Settings, launcher sign-ins, paths and launch files stay on each PC.",
               ),
-            keywords: () => [accountsT("Open in browser")],
             available: signedIn,
-            Row: WebLibraryRow,
+            Row: SignOutRow,
           },
           {
             id: "accountPcs",
@@ -1067,17 +1048,38 @@ const GROUPS: SettingsGroupDef[] = [
         ],
       },
       {
+        id: "account-holds",
+        nodes: [
+          {
+            id: "accountHolds",
+            title: () => accountsT("What your account holds"),
+            description: () =>
+              accountsT("The same on every PC of your account."),
+            keywords: () => [
+              ...alwaysHeld(),
+              accountsT("Planned"),
+              accountsT("Ideas"),
+              ...comingItems().map((item) => item.name),
+              ...HOLD_IDS.map((id) => holdText(id).name),
+            ],
+            available: signedIn,
+            Row: HoldsRow,
+          },
+        ],
+      },
+      {
         id: "account-data",
         nodes: [
           {
-            id: "accountSignOut",
-            title: () => accountsT("Sign out"),
+            id: "accountWeb",
+            title: () => accountsT("Your library on your phone"),
             description: () =>
               accountsT(
-                "Settings, launcher sign-ins, paths and launch files stay on each PC.",
+                "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
               ),
+            keywords: () => [accountsT("Open in browser")],
             available: signedIn,
-            Row: SignOutRow,
+            Row: WebLibraryRow,
           },
           {
             id: "accountDownload",

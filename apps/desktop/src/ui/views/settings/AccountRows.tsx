@@ -38,6 +38,7 @@ import {
 } from "../../account/AccountDialogs";
 import type { HoldId } from "../../account/HoldsParts";
 import { HoldsList } from "../../account/HoldsList";
+import { ProfileAvatar, usePlayerProfileArt } from "../../account/profileArt";
 import { SignInDialog } from "../../account/SignInDialog";
 import { useVisiting } from "../../account/VisitParts";
 import { syncDot, syncLine } from "../../account/syncText";
@@ -274,7 +275,7 @@ const pill =
 
 /** What the account holds: what is always in it, the player's choices,
  *  and what is coming (HoldsList). */
-export function HoldsRow({ level, disabled }: SettingsRowProps) {
+export function HoldsRow({ level, disabled, searchResult }: SettingsRowProps) {
   // Everything while nobody chose: an account from before there was a choice.
   const holds = useAccount((state) => state.session?.holds) ?? HOLDS_EVERYTHING;
   // The answer the player clicked; the dialog says what it does first.
@@ -294,6 +295,7 @@ export function HoldsRow({ level, disabled }: SettingsRowProps) {
           <HoldsList
             holds={holds}
             disabled={disabled}
+            defaultExpanded={searchResult ?? false}
             onChoose={(id, inAccount) => setChanging({ id, inAccount })}
           />
         }
@@ -493,6 +495,7 @@ export function WebLibraryRow({ level, disabled }: SettingsRowProps) {
 /** The address this PC is signed in with, and signing out. */
 export function SignOutRow({ level, disabled }: SettingsRowProps) {
   const email = useAccount((state) => state.session?.email ?? "");
+  const art = usePlayerProfileArt();
   const [signingOut, setSigningOut] = useState(false);
   return (
     <>
@@ -500,7 +503,10 @@ export function SignOutRow({ level, disabled }: SettingsRowProps) {
         id="accountSignOut"
         level={level}
         disabled={disabled}
-        title={email}
+        icon={
+          <ProfileAvatar art={art} className="h-8 w-8 ring-1 ring-border" />
+        }
+        title={<span className="[overflow-wrap:anywhere]">{email}</span>}
         description={t(
           "Settings, launcher sign-ins, paths and launch files stay on each PC.",
         )}
