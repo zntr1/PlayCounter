@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Flag, Play, Plus, Trophy } from "lucide-react";
+import { ArrowRight, Play, Plus } from "lucide-react";
 import {
   gameStatusLabel,
   NAME_LIMIT,
@@ -8,6 +8,7 @@ import {
 import { formatNumericDate, formatNumericDateTime, getT } from "../i18n";
 import type { PlaythroughChange } from "../playthroughChanges";
 import { Button, Input, Modal } from "./primitives";
+import { FinishedStatusIcon } from "./PlaythroughCard";
 import {
   completionDate,
   entrySeconds,
@@ -43,12 +44,6 @@ export function CompletionPicker<T extends PlaythroughStatusChoice>({
         className={`grid gap-1 rounded-xl border border-border bg-bg p-1 ${allowInProgress ? "grid-cols-3" : "grid-cols-2"}`}
       >
         {options.map((option) => {
-          const Icon =
-            option === "completed"
-              ? Trophy
-              : option === "finished"
-                ? Flag
-                : Play;
           const disabled = disableFinish && option !== "playing";
           return (
             <label
@@ -67,7 +62,20 @@ export function CompletionPicker<T extends PlaythroughStatusChoice>({
                 className="peer sr-only"
               />
               <span className="flex min-h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-1 text-center text-[13px] font-medium text-text-muted transition hover:bg-surface-hover hover:text-text peer-checked:border-accent/40 peer-checked:bg-accent-tint peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                <Icon size={15} className="shrink-0" aria-hidden="true" />
+                {option === "playing" ? (
+                  <Play
+                    size={15}
+                    fill="currentColor"
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <FinishedStatusIcon
+                    completion={option}
+                    size={15}
+                    className="shrink-0"
+                  />
+                )}
                 {gameStatusLabel(option)}
               </span>
             </label>

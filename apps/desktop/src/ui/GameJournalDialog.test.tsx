@@ -116,7 +116,9 @@ it("keeps shelves in the context menu while showing header status/favorite in Ga
   expect(dialog.textContent).toContain("Timeline");
   expect(dialog.textContent).not.toMatch(/Weekend|Add to shelf/);
   expect(dialog.textContent).toContain("On hold");
-  expect(dialog.textContent).toContain("Favorite");
+  expect(
+    dialog.querySelector('button[aria-label="Remove from Favorites"]'),
+  ).not.toBeNull();
   expect(dialog.querySelector("textarea")).toBeNull();
   await clickLabel("Close");
   expect(getGameJournal(useAppStore.getState(), game)).toMatchObject({
@@ -1468,7 +1470,7 @@ it("shows only the running session's playthrough note when switching assignments
   await click("Playthroughs");
   expect(document.querySelector("textarea")).toBeNull();
   expect(document.body.textContent).toContain(
-    "Goals, your build, things to remember",
+    "Add a note — goals, plans, or reminders…",
   );
   expect(useAppStore.getState().journalTarget?.playthroughId).toBe(second);
   await clickLabel("Close");

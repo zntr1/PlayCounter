@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { gameStatusLabel } from "@playcounter/core/personalLibrary";
+import {
+  gameStatusLabel,
+  type PlaythroughCompletion,
+} from "@playcounter/core/personalLibrary";
 import {
   ArrowRight,
   Flag,
   Pencil,
   RotateCcw,
   Trash2,
-  Trophy,
 } from "lucide-react";
 import { formatNumericDate, getT } from "../i18n";
 import { ArtImage } from "./ArtImage";
@@ -24,6 +26,49 @@ const gamesT = getT("games");
 
 function canEditRun(_run: TimelineRun) {
   return true;
+}
+
+/** Filled status glyph for finished playthroughs: solid flag cloth for
+ *  "finished", solid trophy cup with open handles for "100% completed". */
+export function FinishedStatusIcon({
+  completion,
+  size = 13,
+  className,
+}: {
+  completion: PlaythroughCompletion;
+  size?: number;
+  className?: string;
+}) {
+  if (completion === "completed") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+      >
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" fill="currentColor" />
+        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22h10c0-1.76-.85-3.25-2.03-3.79-.5-.23-.97-.66-.97-1.21v-2.34" fill="currentColor" />
+        <path d="M4 22h16" />
+      </svg>
+    );
+  }
+  return (
+    <Flag
+      size={size}
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    />
+  );
 }
 
 export function JournalBackdrop({ src }: { src: string }) {
@@ -108,7 +153,6 @@ export function PlaythroughTabs({
       >
         {runs.map((run) => {
           const selected = run.id === viewed;
-          const FinishIcon = run.completion === "completed" ? Trophy : Flag;
           const status = run.completedAt
             ? gameStatusLabel(run.completion)
             : run.id === active
@@ -145,9 +189,9 @@ export function PlaythroughTabs({
               className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-bg px-3.5 py-1.5 text-[13px] font-semibold text-text-muted transition hover:border-accent/40 hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
             >
               {run.completedAt ? (
-                <FinishIcon
+                <FinishedStatusIcon
+                  completion={run.completion}
                   size={13}
-                  aria-hidden="true"
                   className="shrink-0 text-accent-ink"
                 />
               ) : run.id === active ? (
@@ -240,7 +284,6 @@ export function PlaythroughCard({
 }) {
   const practice = useLibraryPractice();
   const finished = run.completedAt;
-  const FinishIcon = run.completion === "completed" ? Trophy : Flag;
   const canFinish =
     !finished &&
     (run.id !== null || run.sessions.length > 0 || run.archived > 0) &&
@@ -266,7 +309,7 @@ export function PlaythroughCard({
           <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.12em] text-accent-ink">
             {finished ? (
               <>
-                <FinishIcon size={14} aria-hidden="true" />
+                <FinishedStatusIcon completion={run.completion} size={14} />
                 {gameStatusLabel(run.completion)} ·{" "}
                 {formatNumericDate(finished)}
               </>

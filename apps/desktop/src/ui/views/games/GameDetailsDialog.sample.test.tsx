@@ -383,8 +383,10 @@ describe("other games' Details are unchanged", () => {
     expect(dialog().textContent).toContain("Beat Malenia solo");
     expect(dialog().textContent).toContain("In progress");
 
-    // Toggle favorite right from the header.
-    await click(button("Favorite"));
+    // Toggle favorite right from the star button beside Tier.
+    await click(
+      dialog().querySelector('button[aria-label="Add to Favorites"]')!,
+    );
     expect(
       store().gameJournals[
         Object.keys(store().gameJournals)[0]!

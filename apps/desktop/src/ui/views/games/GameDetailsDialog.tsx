@@ -349,33 +349,32 @@ function HeaderStatusPill({ game }: { game: GameIdentityRef }) {
   );
 }
 
-/** Compact favorite toggle button for the Game Details header. */
-function HeaderFavoritePill({ game }: { game: GameIdentityRef }) {
+/** Star button tile beside Tier in the Game Details header. */
+function FavoriteTile({ game }: { game: GameIdentityRef }) {
   const journal = useGameJournal(game);
   const update = usePersonalLibraryState((s) => s.updateGameJournal);
+  const label = journal.favorite
+    ? dialogsT("Remove from Favorites")
+    : dialogsT("Add to Favorites");
   return (
     <button
       type="button"
+      aria-label={label}
       aria-pressed={journal.favorite}
-      title={
-        journal.favorite
-          ? dialogsT("Remove from Favorites")
-          : dialogsT("Add to Favorites")
-      }
+      title={label}
       onClick={() => update(game, { favorite: !journal.favorite })}
       className={clsx(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+        "flex shrink-0 items-center justify-center rounded-lg border px-3 py-2 backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
         journal.favorite
-          ? "border-favorite/35 bg-surface/85 text-text hover:border-favorite/60"
-          : "border-border bg-surface/80 text-text-muted hover:border-accent/40 hover:bg-surface-hover hover:text-text",
+          ? "border-favorite/40 bg-surface/85 text-favorite hover:border-favorite/65 hover:bg-surface-hover"
+          : "border-border bg-surface/80 text-text-muted hover:border-accent/40 hover:bg-surface-hover hover:text-favorite",
       )}
     >
       <Star
-        size={13}
+        size={19}
         fill={journal.favorite ? "currentColor" : "none"}
-        className={journal.favorite ? "text-favorite" : "text-text-faint"}
+        aria-hidden="true"
       />
-      <span>{dialogsT("Favorite")}</span>
     </button>
   );
 }
@@ -970,16 +969,18 @@ export function GameDetailsDialog({
                     </span>
                   ) : null}
                   {!demo && !practice ? (
-                    <>
-                      <HeaderStatusPill game={gameRef} />
-                      <HeaderFavoritePill game={gameRef} />
-                    </>
+                    <HeaderStatusPill game={gameRef} />
                   ) : null}
                 </div>
               ) : null}
             </div>
             <div className="flex shrink-0 items-stretch gap-2">
-              {!demo && !practice ? <TierTile game={gameRef} /> : null}
+              {!demo && !practice ? (
+                <>
+                  <FavoriteTile game={gameRef} />
+                  <TierTile game={gameRef} />
+                </>
+              ) : null}
               {resolved?.rating !== undefined ? (
                 <div
                   className="flex shrink-0 items-center gap-3 rounded-lg border border-border bg-surface/80 px-3 py-2 backdrop-blur"
@@ -1150,24 +1151,24 @@ export function GameDetailsDialog({
     // minmax(0,1fr): the screenshot strip scrolls inside the dialog
     // instead of widening every panel to its full length.
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      {!demo && !practice && (activeRunNote || journal.playthroughs.length > 0) ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent/[.045] px-4 py-3">
+      {!demo && !practice && activeRunNote ? (
+        <div className="journal-sticky flex flex-wrap items-center justify-between gap-3 px-4 py-3 pr-6">
           <button
             type="button"
             onClick={() =>
               openPlaythroughsTab({
                 playthroughId: activeRunId,
-                editNote: Boolean(activeRunNote),
+                editNote: true,
               })
             }
-            className="min-w-0 flex-1 text-left transition hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 rounded"
+            className="min-w-0 flex-1 rounded text-left transition hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent-ink">
               <Pin size={12} className="shrink-0 rotate-[22deg]" />
               <span className="truncate">{activeRunName}</span>
             </div>
             <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-sm text-text">
-              {activeRunNote || dialogsT("Goals, your build, things to remember")}
+              {activeRunNote}
             </p>
           </button>
           <Button

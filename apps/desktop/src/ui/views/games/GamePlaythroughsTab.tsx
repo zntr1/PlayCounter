@@ -594,8 +594,10 @@ function PinnedNote({
           size={16}
           className={`mt-0.5 shrink-0 rotate-[22deg] ${run.note ? "text-accent-ink" : "text-accent-ink/70"}`}
         />
-        <span className="line-clamp-4 flex-1 whitespace-pre-wrap break-words">
-          {run.note || t("Goals, your build, things to remember")}
+        <span
+          className={`line-clamp-4 flex-1 whitespace-pre-wrap break-words ${run.note ? "" : "italic text-text-faint"}`}
+        >
+          {run.note || t("Add a note — goals, plans, or reminders…")}
         </span>
         <Pencil size={14} className="mt-0.5 ml-auto shrink-0 text-text-muted" />
       </button>
@@ -628,7 +630,7 @@ function PinnedNote({
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
         maxLength={Math.max(NOTE_LIMIT, run.note.length)}
-        placeholder={t("Goals, your build, things to remember")}
+        placeholder={t("Add a note — goals, plans, or reminders…")}
         className="w-full resize-y rounded-lg border border-accent/25 bg-bg/55 p-3 text-sm leading-relaxed text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
       />
       <div className="flex items-center justify-between gap-2 pr-4">
