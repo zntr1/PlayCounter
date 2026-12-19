@@ -769,6 +769,10 @@ const RUST_ENGLISH_ON_PURPOSE = new Set([
   "Invalid Steam launch mode.",
   "Invalid Xbox launch mode.",
   "Invalid Xbox title ID.",
+  // Internal XML diagnostics. The scanner reports the translated Xbox
+  // configuration warning and launch verification keeps uncertain matches.
+  "Incomplete MicrosoftGame.config",
+  "Incomplete appxmanifest.xml",
   "Invalid banner key.",
   "Invalid cover key.",
   "Invalid field size.",
