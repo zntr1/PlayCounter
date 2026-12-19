@@ -44,7 +44,9 @@ export function SourceMenu({
     (config) => config.id === source.id,
   );
   const provider: LibraryProviderId | null =
-    source.id === "all" || source.id === "unimported" ? null : source.id;
+    source.id === "all" || source.id === "mobile" || source.id === "unimported"
+      ? null
+      : source.id;
   const hasImports = useAppStore((state) => {
     if (!provider) return false;
     for (const entry of state.libraryImports.values())

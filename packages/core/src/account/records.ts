@@ -1,3 +1,4 @@
+import { readPhoneArchive, mergePhoneGame } from "../sessionArchive";
 import type { AccountHolds } from "@playcounter/shared";
 import { isVisiting } from "./visitFlag";
 import { createTransferData } from "../transferData";
@@ -191,6 +192,7 @@ export const FOLDED_FIELDS = [
   "archivedSeconds",
   "archivedGameSeconds",
   "archivedConsoleSeconds",
+  "archivedPhoneGames",
   "archivedPlaythroughSeconds",
   "archivedCounts",
 ];
@@ -718,7 +720,13 @@ export function hasFoldedTotals(data: Record<string, unknown>) {
 /** Adds numbers, and objects of numbers to any depth, into `total`. */
 export function addInto(total: Entry, more: Entry) {
   for (const [key, value] of Object.entries(more)) {
-    if (typeof value === "number" && Number.isFinite(value)) {
+    if (key === "archivedPhoneGames") {
+      // Only duration adds up. A catalog id, title or cover belongs to one game.
+      const games = readPhoneArchive(total[key]);
+      for (const [id, row] of Object.entries(readPhoneArchive(value)))
+        games[id] = mergePhoneGame(games[id], row);
+      total[key] = games;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
       const before = total[key];
       total[key] = (typeof before === "number" ? before : 0) + value;
     } else if (isEntry(value)) {

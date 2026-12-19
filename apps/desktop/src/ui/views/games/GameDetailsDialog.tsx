@@ -1,8 +1,12 @@
 import type { GameSource, LibraryProviderId } from "@playcounter/shared";
 import {
+  ArrowRight,
   BarChart3,
+  BookOpen,
   Building2,
   CalendarDays,
+  ChevronDown,
+  CircleDot,
   Clock3,
   Download,
   ExternalLink,
@@ -10,13 +14,16 @@ import {
   Flag,
   FolderOpen,
   Gamepad2,
+  Smartphone,
   Hourglass,
   Skull,
   Info,
   Loader2,
   Medal,
   MoveRight,
+  Pin,
   Play,
+  Star,
   Trash2,
   Trophy,
   Users,
@@ -28,6 +35,11 @@ import {
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { invoke } from "@tauri-apps/api/core";
+import {
+  gameStatusLabel,
+  journalNote,
+  playthroughName,
+} from "@playcounter/core/personalLibrary";
 import { useGameDetails, type GameDetailsState } from "../../../gameDetails";
 import {
   markCoverUnavailable,
@@ -62,10 +74,12 @@ import { heroArtwork } from "../../GameBanner";
 import { GameCover } from "../../GameCover";
 import { ExeIcon } from "../../ExeIcon";
 import { Button, IconButton, Modal } from "../../primitives";
-import { ContextMenu, useAnchoredMenu } from "../../ContextMenu";
+import { ContextMenu, ContextMenuItem, useAnchoredMenu } from "../../ContextMenu";
 import { GameTierMenuItems } from "../../GameJournalActions";
+import { GameStatusIcon } from "../../GameStatusIcon";
+import { suggestRecap } from "../../journalTimeline";
 import { useGameJournal } from "../../useGameJournal";
-import { TIER_TONES } from "../../journalStyles";
+import { GAME_STATUS_LIST, TIER_TONES } from "../../journalStyles";
 import {
   formatDuration,
   GameProvenanceBadges,
@@ -76,7 +90,8 @@ import {
 import {
   libraryProviders,
   hasUnknownProviderPlaytime,
-  isConsoleOnlyGame,
+  isOffPcOnlyGame,
+  mobileOrigin,
 } from "../../providerLibrary";
 import { summarizeGameSessions } from "../../gameDetailsStats";
 import { useHeroLauncher } from "./useHeroLauncher";
@@ -93,16 +108,26 @@ import { linkDroppedMediaPaths } from "../../../media";
 import { useFileDrop } from "../../useFileDrop";
 import { HowLongToBeatTab } from "./HowLongToBeatTab";
 import { GameCountersTab } from "./GameCountersTab";
+import {
+  GamePlaythroughsTab,
+  type PlaythroughTargetOptions,
+} from "./GamePlaythroughsTab";
 import type { GameSummary } from "../MyGamesView";
 import { emitTourEvent } from "../../tour/TourUI";
 import { tourSessionsForGame } from "../../tour/tourDemoGame";
 import { tourCounters, tourDemoDetails } from "../../tour/tourDemoDetails";
-import { PersonalLibraryContext } from "../../PersonalLibraryContext";
+import {
+  PersonalLibraryContext,
+  useLibraryPractice,
+  usePersonalLibraryApi,
+  usePersonalLibraryState,
+} from "../../PersonalLibraryContext";
 import { appLanguage, formatNumericDate, getT } from "../../../i18n";
 import { igdbTerm } from "../../../igdbTerms";
 import { TabBumperHint } from "../../TabBumperHint";
 
 const t = getT("games");
+const dialogsT = getT("dialogs");
 
 /* The game details dialog ────────────────────────────────────────────────────
    A hero header (the same artwork the library banner shows) with the cover,
@@ -151,6 +176,7 @@ type AccountRemoval = {
 
 export type DetailsTab =
   | "general"
+  | "playthroughs"
   | "howLongToBeat"
   | "screenshots"
   | "files"
@@ -251,6 +277,108 @@ export function TierTile({ game }: { game: GameIdentityRef }) {
   );
 }
 
+/** Compact status picker pill for the Game Details header. */
+function HeaderStatusPill({ game }: { game: GameIdentityRef }) {
+  const journal = useGameJournal(game);
+  const update = usePersonalLibraryState((s) => s.updateGameJournal);
+  const libraryApi = usePersonalLibraryApi();
+  const menu = useAnchoredMenu();
+  const label = journal.status
+    ? gameStatusLabel(journal.status)
+    : dialogsT("Status");
+  return (
+    <>
+      <button
+        ref={menu.anchorRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={menu.toggle}
+        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface/80 px-2.5 py-1 text-xs font-semibold text-text backdrop-blur transition hover:border-accent/40 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        {journal.status ? (
+          <GameStatusIcon status={journal.status} size={13} />
+        ) : (
+          <CircleDot size={13} className="text-text-muted" />
+        )}
+        <span>{label}</span>
+        <ChevronDown size={12} className="text-text-faint" />
+      </button>
+      <ContextMenu
+        open={menu.open}
+        position={menu.position}
+        anchorRef={menu.anchorRef}
+        onClose={menu.close}
+      >
+        {GAME_STATUS_LIST.map((status) => (
+          <ContextMenuItem
+            key={status}
+            selected={journal.status === status}
+            onClick={() => {
+              menu.close();
+              update(game, { status });
+              if (
+                status === "finished" &&
+                journal.status !== status &&
+                !journal.playthroughs.length
+              ) {
+                suggestRecap(libraryApi.getState, game);
+              }
+            }}
+          >
+            <GameStatusIcon
+              status={status}
+              className="mr-2 inline-block align-middle"
+            />
+            {gameStatusLabel(status)}
+          </ContextMenuItem>
+        ))}
+        {journal.status ? (
+          <ContextMenuItem
+            icon={X}
+            onClick={() => {
+              menu.close();
+              update(game, { status: null });
+            }}
+          >
+            {dialogsT("Clear status")}
+          </ContextMenuItem>
+        ) : null}
+      </ContextMenu>
+    </>
+  );
+}
+
+/** Star button tile beside Tier in the Game Details header. */
+function FavoriteTile({ game }: { game: GameIdentityRef }) {
+  const journal = useGameJournal(game);
+  const update = usePersonalLibraryState((s) => s.updateGameJournal);
+  const label = journal.favorite
+    ? dialogsT("Remove from Favorites")
+    : dialogsT("Add to Favorites");
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={journal.favorite}
+      title={label}
+      onClick={() => update(game, { favorite: !journal.favorite })}
+      className={clsx(
+        "flex shrink-0 items-center justify-center rounded-lg border px-3 py-2 backdrop-blur transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+        journal.favorite
+          ? "border-favorite/40 bg-surface/85 text-favorite hover:border-favorite/65 hover:bg-surface-hover"
+          : "border-border bg-surface/80 text-text-muted hover:border-accent/40 hover:bg-surface-hover hover:text-favorite",
+      )}
+    >
+      <Star
+        size={19}
+        fill={journal.favorite ? "currentColor" : "none"}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
 export function GameDetailsDialog({
   game,
   launchKey,
@@ -262,10 +390,13 @@ export function GameDetailsDialog({
   onDemoHistory,
   onReportFile,
   initialTab = "general",
+  playthroughTarget,
 }: {
   game: GameSummary;
   /** "achievements" falls back to General for a game without them. */
   initialTab?: DetailsTab;
+  /** Deep-link target when opening the Playthroughs tab. */
+  playthroughTarget?: PlaythroughTargetOptions;
   /** Own lock key, distinct from the opener's, so closing the dialog never
    *  releases a launch the card or banner still has in flight. */
   launchKey: string;
@@ -279,6 +410,12 @@ export function GameDetailsDialog({
   onReportFile?: (exeName: string) => void;
 }) {
   const demo = game.kind === "tour-demo";
+  const practice = useLibraryPractice();
+  const gameRef = useMemo(
+    () => ({ ...game, gameName: game.name }),
+    [game],
+  );
+  const journal = useGameJournal(gameRef);
   const showDurationDays = useAppStore(
     (state) => state.settings.showDurationDays,
   );
@@ -308,14 +445,16 @@ export function GameDetailsDialog({
   const setHistoryGameKey = useAppStore((state) => state.setHistoryGameKey);
   const addToast = useAppStore((state) => state.addToast);
   const pickedArt = usePickedBanner(game);
-  const coverUrl = useCoverUrl({ ...game, gameName: game.name }, game.coverUrl);
+  const coverUrl = useCoverUrl(gameRef, game.coverUrl);
   // The sample game of the guides shows bundled facts, times and
   // achievements like a well-known game; nothing is asked from anywhere.
   const sample = useMemo(
     () => (demo ? tourDemoDetails(game) : null),
     [demo, game.gameId],
   );
-  const realDetails = useGameDetails(demo ? undefined : game.igdbId);
+  const realDetails = useGameDetails(
+    demo || practice ? undefined : game.igdbId,
+  );
   const details: GameDetailsState = sample
     ? { status: "ready", details: sample.details }
     : realDetails;
@@ -335,15 +474,16 @@ export function GameDetailsDialog({
     onAcquireLaunch,
     onReleaseLaunch,
   });
-  const launcher = demo
-    ? {
-        ...realLauncher,
-        canLaunch: false,
-        canInstall: false,
-        canReturnToGame: false,
-        launchTargets: [],
-      }
-    : realLauncher;
+  const launcher =
+    demo || practice
+      ? {
+          ...realLauncher,
+          canLaunch: false,
+          canInstall: false,
+          canReturnToGame: false,
+          launchTargets: [],
+        }
+      : realLauncher;
   // The store's own achievements: only games with a Steam or Xbox entry.
   const gameAchievementSources = useMemo(
     () => achievementSources(game),
@@ -354,14 +494,76 @@ export function GameDetailsDialog({
       ? "general"
       : initialTab,
   );
+  const [localPlaythroughTarget, setLocalPlaythroughTarget] = useState<
+    PlaythroughTargetOptions | undefined
+  >(playthroughTarget);
+  const [seenTargetKey, setSeenTargetKey] = useState(
+    playthroughTarget?.requestKey,
+  );
+  if (playthroughTarget && playthroughTarget.requestKey !== seenTargetKey) {
+    setSeenTargetKey(playthroughTarget.requestKey);
+    setLocalPlaythroughTarget(playthroughTarget);
+    if (initialTab === "playthroughs") setTab("playthroughs");
+  }
   const tabRefs = useRef<Record<DetailsTab, HTMLButtonElement | null>>({
     general: null,
+    playthroughs: null,
     howLongToBeat: null,
     screenshots: null,
     files: null,
     achievements: null,
     counters: null,
   });
+
+  function flushNote() {
+    if (document.activeElement?.id === "journal-note") {
+      (document.activeElement as HTMLTextAreaElement).blur();
+    }
+  }
+
+  function handleClose() {
+    flushNote();
+    onClose();
+  }
+
+  function changeTab(next: DetailsTab) {
+    flushNote();
+    setTab(next);
+  }
+
+  function openPlaythroughsTab(options?: {
+    playthroughId?: string | null;
+    editNote?: boolean;
+  }) {
+    setLocalPlaythroughTarget({
+      playthroughId: options?.playthroughId,
+      editNote: options?.editNote,
+      requestKey: Date.now(),
+    });
+    changeTab("playthroughs");
+  }
+
+  const activeRunId = journal.activePlaythroughId ?? null;
+  const activeRunNote = journalNote(journal, activeRunId);
+  const activeRunName = playthroughName(journal, activeRunId);
+  const playthroughCount =
+    journal.playthroughs.length > 0
+      ? journal.playthroughs.length +
+        (journal.activePlaythroughId === null ||
+        Boolean(journal.defaultPlaythrough) ||
+        Boolean(journal.note) ||
+        sessions.some(
+          (s) =>
+            !s.playthroughId &&
+            game.aliases.some(
+              (alias) =>
+                alias.gameId === s.gameId &&
+                alias.source === (s.source ?? null),
+            ),
+        )
+          ? 1
+          : 0)
+      : 0;
 
   const stats = useMemo(
     () =>
@@ -487,6 +689,8 @@ export function GameDetailsDialog({
   }
 
   const importedProviders = libraryProviders(game.libraryImports);
+  const offPcOnly = isOffPcOnlyGame(game);
+  const mobileOnly = game.mobile && offPcOnly;
   const duration = (seconds: number) =>
     formatDuration(Math.max(0, seconds), showDurationDays);
   const resolved = details.status === "ready" ? details.details : null;
@@ -522,7 +726,8 @@ export function GameDetailsDialog({
   const fileCount =
     game.exeNames.length +
     game.emulatorLabels.length +
-    game.libraryImports.length;
+    game.libraryImports.length +
+    (game.mobile ? 1 : 0);
 
   async function openOnIgdb() {
     if (demo) {
@@ -607,7 +812,7 @@ export function GameDetailsDialog({
   }
 
   function selectTab(next: DetailsTab) {
-    setTab(next);
+    changeTab(next);
     tabRefs.current[next]?.focus();
   }
 
@@ -631,6 +836,11 @@ export function GameDetailsDialog({
 
   const tabs: Array<{ id: DetailsTab; label: string; icon: LucideIcon }> = [
     { id: "general", label: t("General"), icon: Info },
+    {
+      id: "playthroughs",
+      label: dialogsT("Playthroughs"),
+      icon: BookOpen,
+    },
     ...(gameAchievementSources.length
       ? [
           {
@@ -645,7 +855,11 @@ export function GameDetailsDialog({
     ...(demo && !screenshots.all.length
       ? []
       : [{ id: "screenshots" as const, label: t("Media"), icon: Film }]),
-    { id: "files", label: t("Files"), icon: FolderOpen },
+    {
+      id: "files",
+      label: mobileOnly ? t("Origin") : t("Files"),
+      icon: mobileOnly ? Smartphone : FolderOpen,
+    },
     // The second sample game of the guides has nothing to count.
     ...(demo && !sample
       ? []
@@ -688,7 +902,7 @@ export function GameDetailsDialog({
       <IconButton
         icon={X}
         aria-label={t("Close")}
-        onClick={onClose}
+        onClick={handleClose}
         className="absolute right-4 top-4 z-10 bg-bg/40 backdrop-blur"
       />
 
@@ -738,6 +952,7 @@ export function GameDetailsDialog({
                     })
                   }
                   providers={importedProviders}
+                  mobile={mobileOrigin(game)}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={importedProviders.filter(
                     (provider) =>
@@ -745,16 +960,26 @@ export function GameDetailsDialog({
                   )}
                 />
               </div>
-              {releaseLabel ? (
-                <p className="mt-3 flex items-center gap-2 text-sm text-text-muted">
-                  <CalendarDays size={15} />
-                  {t("Released {{releaseLabel}}", { releaseLabel })}
-                </p>
+              {(releaseLabel || (!demo && !practice)) ? (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-muted">
+                  {releaseLabel ? (
+                    <span className="flex items-center gap-2">
+                      <CalendarDays size={15} />
+                      {t("Released {{releaseLabel}}", { releaseLabel })}
+                    </span>
+                  ) : null}
+                  {!demo && !practice ? (
+                    <HeaderStatusPill game={gameRef} />
+                  ) : null}
+                </div>
               ) : null}
             </div>
             <div className="flex shrink-0 items-stretch gap-2">
-              {!demo ? (
-                <TierTile game={{ ...game, gameName: game.name }} />
+              {!demo && !practice ? (
+                <>
+                  <FavoriteTile game={gameRef} />
+                  <TierTile game={gameRef} />
+                </>
               ) : null}
               {resolved?.rating !== undefined ? (
                 <div
@@ -796,11 +1021,16 @@ export function GameDetailsDialog({
                     role="tab"
                     id={`game-details-tab-${id}`}
                     aria-selected={selected}
-                    data-autofocus={selected || undefined}
+                    data-autofocus={
+                      selected &&
+                      !(tab === "playthroughs" && localPlaythroughTarget?.editNote)
+                        ? true
+                        : undefined
+                    }
                     aria-controls={`game-details-panel-${id}`}
                     data-tour={demo ? `demo-details-tab-${id}` : undefined}
                     tabIndex={selected ? 0 : -1}
-                    onClick={() => setTab(id)}
+                    onClick={() => changeTab(id)}
                     className={clsx(
                       "relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60",
                       selected
@@ -810,14 +1040,20 @@ export function GameDetailsDialog({
                   >
                     <Icon size={15} />
                     {label}
-                    {id === "files" || id === "screenshots" ? (
+                    {(id === "files" && !mobileOnly) ||
+                    id === "screenshots" ||
+                    (id === "playthroughs" && playthroughCount > 1) ? (
                       <span
                         className={clsx(
                           "font-mono text-[11px] tabular-nums",
                           selected ? "text-accent-ink/80" : "text-text-faint",
                         )}
                       >
-                        {id === "files" ? fileCount : screenshots.totalCount}
+                        {id === "files"
+                          ? fileCount
+                          : id === "screenshots"
+                            ? screenshots.totalCount
+                            : playthroughCount}
                       </span>
                     ) : null}
                   </button>
@@ -915,6 +1151,38 @@ export function GameDetailsDialog({
     // minmax(0,1fr): the screenshot strip scrolls inside the dialog
     // instead of widening every panel to its full length.
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      {!demo && !practice && activeRunNote ? (
+        <div className="journal-sticky flex flex-wrap items-center justify-between gap-3 px-4 py-3 pr-6">
+          <button
+            type="button"
+            onClick={() =>
+              openPlaythroughsTab({
+                playthroughId: activeRunId,
+                editNote: true,
+              })
+            }
+            className="min-w-0 flex-1 rounded text-left transition hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent-ink">
+              <Pin size={12} className="shrink-0 rotate-[22deg]" />
+              <span className="truncate">{activeRunName}</span>
+            </div>
+            <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-sm text-text">
+              {activeRunNote}
+            </p>
+          </button>
+          <Button
+            variant="secondary"
+            icon={ArrowRight}
+            onClick={() =>
+              openPlaythroughsTab({ playthroughId: activeRunId })
+            }
+            className="shrink-0"
+          >
+            {dialogsT("Playthroughs")}
+          </Button>
+        </div>
+      ) : null}
       <Panel
         title={t("About this game")}
         icon={Info}
@@ -1055,11 +1323,9 @@ export function GameDetailsDialog({
     </div>
   );
 
-  // A game that only comes from PlayStation plays on the console: it has no
-  // file names to show or look for.
   const filesTab = (
     <div className="grid gap-4">
-      {isConsoleOnlyGame(game) ? null : (
+      {offPcOnly ? null : (
         <Panel title={t("Known file matches")} icon={FolderOpen}>
           {game.exeNames.length === 0 && game.emulatorLabels.length === 0 ? (
             <p className="text-sm text-text-muted">
@@ -1234,7 +1500,7 @@ export function GameDetailsDialog({
         </Panel>
       )}
 
-      {game.libraryImports.length > 0 ? (
+      {game.mobile || game.libraryImports.length > 0 ? (
         <Panel
           title={t("Where it came from")}
           icon={CalendarDays}
@@ -1247,6 +1513,24 @@ export function GameDetailsDialog({
           }
         >
           <div className="grid gap-3">
+            {game.mobile ? (
+              <div className="rounded-lg border border-border bg-surface px-3 py-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-text">
+                  <Smartphone size={16} className="text-accent-ink" />
+                  {getT("myGames")("Mobile")}
+                </div>
+                {game.phoneSeconds ? (
+                  <Row
+                    label={t("Recorded on iPhone")}
+                    value={duration(game.phoneSeconds)}
+                  />
+                ) : (
+                  <p className="mt-1 text-xs text-text-muted">
+                    {t("Marked as a mobile game")}
+                  </p>
+                )}
+              </div>
+            ) : null}
             {game.libraryImports.map((entry) => (
               <div
                 key={`${entry.provider}:${entry.externalId}`}
@@ -1412,8 +1696,10 @@ export function GameDetailsDialog({
 
   return (
     <Modal
-      dataTour={demo ? "demo-game-details" : undefined}
-      backdropDataTour={demo ? "demo-library-modal" : undefined}
+      dataTour={
+        demo ? "demo-game-details" : practice ? "demo-journal" : undefined
+      }
+      backdropDataTour={practice || demo ? "demo-library-modal" : undefined}
       className="game-details-dialog max-w-6xl"
       // As tall as the tab shown (90vh at most, then it scrolls), with its
       // top edge fixed: switching tabs or a tab loading only moves the bottom.
@@ -1422,7 +1708,7 @@ export function GameDetailsDialog({
       labelId="game-details-title"
       title={game.name}
       header={header}
-      onClose={onClose}
+      onClose={handleClose}
     >
       <div
         role="tabpanel"
@@ -1432,6 +1718,16 @@ export function GameDetailsDialog({
       >
         {tab === "general" ? (
           generalTab
+        ) : tab === "playthroughs" ? (
+          <GamePlaythroughsTab
+            game={gameRef}
+            target={localPlaythroughTarget}
+            artwork={artwork ?? coverUrl}
+            readyDetails={resolved}
+            demo={demo}
+            onCloseDialog={handleClose}
+            onDemoHistory={onDemoHistory}
+          />
         ) : tab === "howLongToBeat" ? (
           <HowLongToBeatTab
             game={game}

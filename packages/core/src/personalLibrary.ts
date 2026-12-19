@@ -12,8 +12,8 @@ const t = getT("myGames");
 export const NOTE_LIMIT = 4000;
 export const SESSION_NOTE_LIMIT = 1000;
 export const NAME_LIMIT = 80;
-export function defaultPlaythroughName() {
-  return t("Default playthrough");
+export function defaultPlaythroughName(journal?: GameJournal) {
+  return journal?.defaultPlaythrough?.name ?? t("Default playthrough");
 }
 export const GAME_STATUSES = {
   playing: "In progress",
@@ -53,17 +53,25 @@ export type GameTier = (typeof GAME_TIERS)[number];
 export function tierRank(tier: GameTier | undefined) {
   return tier ? GAME_TIERS.length - GAME_TIERS.indexOf(tier) : 0;
 }
+export type PlaythroughCompletion = "finished" | "completed";
 export type Playthrough = {
   id: string;
   name: string;
   note: string;
   createdAt: string;
   completedAt: string | null;
+  /** Present on newly finished runs. Older journals only saved the date. */
+  completion?: PlaythroughCompletion;
 };
+type DefaultPlaythrough = Partial<
+  Pick<Playthrough, "name" | "completedAt" | "completion">
+>;
 export type GameJournal = {
   game: GameIdentityRef;
   note: string;
   favorite: boolean;
+  /** Explicit phone platform. Recorded iPhone play is independent of this choice. */
+  mobile?: boolean;
   status: GameStatus | null;
   /** When the status was set. Set and cleared together with the status;
    *  absent on statuses set before it existed (docs/profile-plan.md). */
@@ -78,12 +86,30 @@ export type GameJournal = {
   shelfIds: string[];
   /** Null selects the built-in default playthrough. */
   activePlaythroughId: string | null;
+  /** The built-in run keeps its null id, game note and unassigned time.
+   *  An explicit null date means reopened, even on a finished game. */
+  defaultPlaythrough?: DefaultPlaythrough;
   playthroughs: Playthrough[];
   /** Absent until the player changes them: Deaths, shown (counters.ts). */
   counters?: GameCounter[];
   /** The counter View + D-pad up counts. Absent = Deaths, null = none. */
   controllerCounterId?: string | null;
 };
+
+/** Before runs had individual results, only the default run could inherit
+ *  a 100% finish from the library. An explicit choice always wins. */
+export function defaultPlaythroughCompletion(
+  journal: GameJournal,
+): PlaythroughCompletion {
+  const run = journal.defaultPlaythrough;
+  if (run?.completion) return run.completion;
+  if (journal.status !== "completed" || run?.completedAt === null)
+    return "finished";
+  return run?.completedAt || !journal.playthroughs.some((p) => p.completedAt)
+    ? "completed"
+    : "finished";
+}
+
 export type LibraryFilters = {
   search?: string;
   source?:
@@ -95,6 +121,7 @@ export type LibraryFilters = {
     | "gog"
     | "playstation"
     | "nintendo"
+    | "mobile"
     | "unimported";
   status?: GameStatus | "none";
   tier?: GameTier | "none";
@@ -198,6 +225,8 @@ export type JournalTarget = {
   playthroughId?: string | null;
   /** Opens with the new-playthrough form. */
   create?: boolean;
+  /** First session to include when opening the form from History. */
+  fromSessionId?: number;
 };
 
 export function journalKey(game: GameIdentityRef) {
@@ -239,11 +268,19 @@ export function mergeJournals(
   // date and its place.
   const status = target.status === null ? incoming : target;
   const rated = target.tier ? target : incoming.tier ? incoming : undefined;
+  // Keep the result with its date, including an explicit reopening.
+  const first =
+    target.defaultPlaythrough?.completedAt !== undefined
+      ? target.defaultPlaythrough
+      : incoming.defaultPlaythrough;
+  const firstName =
+    target.defaultPlaythrough?.name ?? incoming.defaultPlaythrough?.name;
   return {
     ...rest,
     // Preserve both notes when separately organized identities are unified.
     note: notes.join("\n\n"),
     favorite: target.favorite || incoming.favorite,
+    ...(target.mobile || incoming.mobile ? { mobile: true } : {}),
     status: status.status,
     ...(status.statusAt ? { statusAt: status.statusAt } : {}),
     ...(rated ? { tier: rated.tier, tierAt: rated.tierAt } : {}),
@@ -251,6 +288,14 @@ export function mergeJournals(
     shelfIds: [...new Set([...target.shelfIds, ...incoming.shelfIds])],
     activePlaythroughId:
       target.activePlaythroughId ?? incoming.activePlaythroughId,
+    ...(target.defaultPlaythrough || incoming.defaultPlaythrough
+      ? {
+          defaultPlaythrough: {
+            ...first,
+            ...(firstName ? { name: firstName } : {}),
+          },
+        }
+      : {}),
     playthroughs: [
       ...new Map(
         [...incoming.playthroughs, ...target.playthroughs].map((p) => [
@@ -587,8 +632,16 @@ export function playthroughName(
 ) {
   return (
     journal.playthroughs.find((p) => p.id === id)?.name ??
-    defaultPlaythroughName()
+    defaultPlaythroughName(journal)
   );
+}
+
+export function playthroughCompletionDates(journal: GameJournal) {
+  const dates = journal.playthroughs.flatMap((p) =>
+    p.completedAt ? [p.completedAt] : [],
+  );
+  const first = journal.defaultPlaythrough?.completedAt;
+  return first ? [first, ...dates] : dates;
 }
 
 /** Sessions without a named assignment belong to this game's default playthrough.
@@ -635,6 +688,7 @@ export function journalNote(
 }
 
 export type FilterableLibraryGame = {
+  mobile?: boolean;
   name: string;
   totalSeconds: number;
   lastPlayedAt: string;
@@ -661,12 +715,14 @@ export function matchesLibraryFilters(
     !game.name.toLowerCase().includes(filters.search.trim().toLowerCase())
   )
     return false;
+  if (filters.source === "mobile" && !game.mobile) return false;
   if (filters.source === "unimported" && game.libraryImports.length)
     return false;
   if (
     filters.source &&
     filters.source !== "all" &&
     filters.source !== "unimported" &&
+    filters.source !== "mobile" &&
     !game.libraryImports.some((entry) => entry.provider === filters.source)
   )
     return false;

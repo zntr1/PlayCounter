@@ -18,7 +18,7 @@ import { openQuickNoteForCurrentSession } from "./quickNote";
 import { openScreenshotBox, openToMarkUp } from "./screenshotBox";
 import { openQuickAdd } from "./quickAdd";
 import { takeScreenshot } from "./screenshots";
-import { togglePauseFromHotkey } from "./tracker";
+import { startLapFromHotkey, togglePauseFromHotkey } from "./tracker";
 import { useAppStore } from "./store";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -36,7 +36,10 @@ vi.mock("./screenshotBox", () => ({
   openScreenshotBox: vi.fn(),
   openToMarkUp: vi.fn(),
 }));
-vi.mock("./tracker", () => ({ togglePauseFromHotkey: vi.fn() }));
+vi.mock("./tracker", () => ({
+  togglePauseFromHotkey: vi.fn(),
+  startLapFromHotkey: vi.fn(),
+}));
 const invokeMock = vi.mocked(invoke);
 const listenMock = vi.mocked(listen);
 
@@ -58,6 +61,8 @@ beforeEach(() => {
       quickNoteHotkey: null,
       liveTimerHotkey: null,
       pauseTimerHotkey: null,
+      nextPlaythroughHotkey: null,
+      restartSessionHotkey: null,
       screenshotHotkey: null,
       screenshotViewerHotkey: null,
       screenshotMarkUpHotkey: null,
@@ -81,6 +86,8 @@ describe("global hotkeys", () => {
         quickNoteHotkey: "Alt+F9",
         liveTimerHotkey: "Alt+F10",
         pauseTimerHotkey: "Alt+F6",
+        nextPlaythroughHotkey: "Alt+F12",
+        restartSessionHotkey: "Alt+F3",
         screenshotHotkey: "Alt+F11",
         screenshotViewerHotkey: "Alt+F5",
         screenshotMarkUpHotkey: "Alt+F4",
@@ -101,6 +108,8 @@ describe("global hotkeys", () => {
       "playcounter:quick-add-hotkey",
       "playcounter:counter-undo-hotkey",
       "playcounter:counter-box-hotkey",
+      "playcounter:next-playthrough-hotkey",
+      "playcounter:restart-session-hotkey",
     ]);
     expect(invokeMock.mock.calls).toEqual([
       [
@@ -123,6 +132,11 @@ describe("global hotkeys", () => {
       ["set_global_hotkey", { action: "quick-add", shortcut: "Alt+F7" }],
       ["set_global_hotkey", { action: "counter-undo", shortcut: null }],
       ["set_global_hotkey", { action: "counter-box", shortcut: null }],
+      [
+        "set_global_hotkey",
+        { action: "next-playthrough", shortcut: "Alt+F12" },
+      ],
+      ["set_global_hotkey", { action: "restart-session", shortcut: "Alt+F3" }],
     ]);
     listenMock.mock.calls[0][1]({ payload: null } as never);
     expect(showCurrentSessionOverlay).toHaveBeenCalledOnce();
@@ -140,6 +154,10 @@ describe("global hotkeys", () => {
     // docs/pause-timer-plan.md: the pause hotkey.
     listenMock.mock.calls[3][1]({ payload: null } as never);
     expect(togglePauseFromHotkey).toHaveBeenCalledOnce();
+    listenMock.mock.calls[10][1]({ payload: null } as never);
+    expect(startLapFromHotkey).toHaveBeenCalledExactlyOnceWith("playthrough");
+    listenMock.mock.calls[11][1]({ payload: null } as never);
+    expect(startLapFromHotkey).toHaveBeenLastCalledWith("session");
     listenMock.mock.calls[4][1]({ payload: null } as never);
     expect(takeScreenshot).toHaveBeenCalledOnce();
     expect(takeScreenshot).toHaveBeenLastCalledWith();
@@ -233,6 +251,8 @@ describe("global hotkeys", () => {
       ["set_global_hotkey", { action: "quick-add", shortcut: null }],
       ["set_global_hotkey", { action: "counter-undo", shortcut: null }],
       ["set_global_hotkey", { action: "counter-box", shortcut: null }],
+      ["set_global_hotkey", { action: "next-playthrough", shortcut: null }],
+      ["set_global_hotkey", { action: "restart-session", shortcut: null }],
     ]);
   });
 });

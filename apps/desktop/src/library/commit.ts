@@ -178,11 +178,13 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     state.archivedPlaythroughSeconds,
     state.archivedConsoleSeconds,
     state.archivedCounts,
+    state.archivedPhoneGames,
   );
   const recorded = recordedSecondsByGame({
     sessions: split.kept,
     archivedGameSeconds: archive.archivedGameSeconds,
     archivedConsoleSeconds: archive.archivedConsoleSeconds,
+    archivedPhoneGames: archive.archivedPhoneGames,
     resolveIgdbId,
   });
   const floorsAfter = providerFloorsByKey(
@@ -243,6 +245,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     sessions: split.kept,
     archivedGameSeconds: archive.archivedGameSeconds,
     archivedConsoleSeconds: archive.archivedConsoleSeconds,
+    archivedPhoneGames: archive.archivedPhoneGames,
     providerFloors: providerFloors(libraryImports.values()),
     resolveIgdbId,
   });
@@ -251,6 +254,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     archivedSeconds: archive.archivedSeconds,
     archivedGameSeconds: archive.archivedGameSeconds,
     archivedConsoleSeconds: archive.archivedConsoleSeconds,
+    archivedPhoneGames: archive.archivedPhoneGames,
     playtimeAdjustments,
     providerFloors: providerFloors(libraryImports.values()),
     verifiedContributions: state.contributionCounts.verified,
@@ -280,6 +284,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     archivedGameSeconds: archive.archivedGameSeconds,
     archivedPlaythroughSeconds: archive.archivedPlaythroughSeconds,
     archivedConsoleSeconds: archive.archivedConsoleSeconds,
+    archivedPhoneGames: archive.archivedPhoneGames,
     archivedCounts: archive.archivedCounts,
   };
   const result = persistAppState(candidate);
@@ -301,6 +306,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     archivedGameSeconds: result.archivedGameSeconds,
     archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
     archivedConsoleSeconds: result.archivedConsoleSeconds,
+    archivedPhoneGames: result.archivedPhoneGames,
     archivedCounts: result.archivedCounts,
   });
   // Importing a game again takes back an earlier removal.

@@ -119,6 +119,7 @@ const provider = oneOf(
   "nintendo",
 );
 const gameStatus = oneOf(...Object.keys(GAME_STATUSES));
+const playthroughCompletion = oneOf("finished", "completed");
 const contributionStatus = oneOf("pending", "verified", "rejected");
 const contentKind = oneOf("conf", "program", "folder", "rom", "title_id");
 const trust = oneOf("recognized", "weak");
@@ -168,6 +169,7 @@ const session = object(
     pc: string,
     emulator: emulatorContext,
     playthroughId: nonempty,
+    playthroughLap: oneOf(true),
     note: string,
     counts: dictionary(positiveId),
   },
@@ -373,6 +375,7 @@ const libraryFilters = object(
       "playstation",
       "nintendo",
       "unimported",
+      "mobile",
     ),
     status: oneOf(...Object.keys(GAME_STATUSES), "none"),
     tier: oneOf(...GAME_TIERS, "none"),
@@ -390,6 +393,8 @@ const settings = object({}, {
   quickNoteHotkey: nullable(string),
   liveTimerHotkey: nullable(string),
   pauseTimerHotkey: nullable(string),
+  nextPlaythroughHotkey: nullable(string),
+  restartSessionHotkey: nullable(string),
   screenshotHotkey: nullable(string),
   screenshotViewerHotkey: nullable(string),
   screenshotMarkUpHotkey: nullable(string),
@@ -550,17 +555,29 @@ const validateBackupShape: Validator = object(
           shelfIds: array(nonempty),
           activePlaythroughId: nullable(nonempty),
           playthroughs: array(
-            object({
-              id: nonempty,
-              name: nonempty,
-              note: string,
-              createdAt: date,
-              completedAt: nullable(date),
-            }),
+            object(
+              {
+                id: nonempty,
+                name: nonempty,
+                note: string,
+                createdAt: date,
+                completedAt: nullable(date),
+              },
+              { completion: playthroughCompletion },
+            ),
           ),
         },
         {
+          mobile: boolean,
           statusAt: date,
+          defaultPlaythrough: object(
+            {},
+            {
+              name: nonempty,
+              completedAt: nullable(date),
+              completion: playthroughCompletion,
+            },
+          ),
           tier: oneOf(...GAME_TIERS),
           tierAt: date,
           tierPos: number,
@@ -628,6 +645,17 @@ const validateBackupShape: Validator = object(
     archivedSeconds: nonnegative,
     archivedGameSeconds: dictionary(nonnegative),
     archivedConsoleSeconds: dictionary(nonnegative),
+    archivedPhoneGames: dictionary(
+      object(
+        {
+          seconds: nonnegative,
+          gameName: string,
+          coverUrl: string,
+          lastPlayedAt: date,
+        },
+        { igdbId: positiveId },
+      ),
+    ),
     playtimeAdjustments: dictionary(number),
     customHeroArt: dictionary(string),
     customCoverArt: dictionary(string),
@@ -676,7 +704,16 @@ export const validateBackupData: Validator = (value, path) => {
   for (const [key, journal] of Object.entries(journals)) {
     if (journalKey(journal.game) !== key)
       invalid(`${path}.gameJournals.${key}.game`);
+    if (
+      journal.defaultPlaythrough?.completion &&
+      !journal.defaultPlaythrough.completedAt
+    )
+      invalid(`${path}.gameJournals.${key}.defaultPlaythrough.completion`);
     for (const playthrough of journal.playthroughs) {
+      if (playthrough.completion && !playthrough.completedAt)
+        invalid(
+          `${path}.gameJournals.${key}.playthroughs (completion without date)`,
+        );
       if (playthroughIds.has(playthrough.id))
         invalid(`${path}.gameJournals.${key}.playthroughs (duplicate id)`);
       playthroughIds.add(playthrough.id);

@@ -299,8 +299,6 @@
   "Launch options": "Opções de inicialização",
   "Change launch file…": "Alterar arquivo de inicialização…",
   "Appearance": "Aparência",
-  "Journal": "Diário",
-  "Open journal for {{name}}": "Abrir o diário de {{name}}",
   "More actions for {{name}}": "Mais ações de {{name}}",
   "Matching": "Associação",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "Exemplo analisado como {{name}}. Nada foi enviado nem salvo na sua biblioteca.",
@@ -812,5 +810,11 @@
   "Show in console mode": "Mostrar no modo console",
   "As a tab in the top bar. Its games stay on the other tabs.": "Como aba na barra superior. Os jogos continuam nas outras abas.",
   "Return to game": "Voltar ao jogo",
-  "Return to {{name}}": "Voltar para {{name}}"
+  "Return to {{name}}": "Voltar para {{name}}",
+  "Mobile": "Celular",
+  "Mobile games": "Jogos de celular",
+  "Mobile game": "Jogo de celular",
+  "Mark as mobile game": "Marcar como jogo de celular",
+  "Remove mobile tag": "Remover marca de celular",
+  "New PC sessions won't be tracked yet": "Novas sessões no PC ainda não serão registradas"
 }

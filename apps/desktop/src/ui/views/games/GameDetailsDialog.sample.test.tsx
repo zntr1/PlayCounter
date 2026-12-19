@@ -148,10 +148,11 @@ afterEach(async () => {
 });
 
 describe("the sample game's Details", () => {
-  it("has all five tabs, in the order a real game has them", async () => {
+  it("has all six tabs, in the order a real game has them", async () => {
     await open(sampleGame);
     expect(tabs()).toEqual([
       "General",
+      "Playthroughs",
       "Achievements",
       "How long to beat",
       "Files",
@@ -321,6 +322,7 @@ describe("other games' Details are unchanged", () => {
     await open(summary({ gameId: 119133, igdbId: 119133, name: "Elden Ring" }));
     expect(tabs()).toEqual([
       "General",
+      "Playthroughs",
       "How long to beat",
       "Media",
       "Files",
@@ -339,6 +341,7 @@ describe("other games' Details are unchanged", () => {
     );
     expect(tabs()).toEqual([
       "General",
+      "Playthroughs",
       "How long to beat",
       "Media",
       "Files",
@@ -356,8 +359,49 @@ describe("other games' Details are unchanged", () => {
         source: "igdb",
       }),
     );
-    expect(tabs()).toEqual(["General", "How long to beat", "Files"]);
+    expect(tabs()).toEqual([
+      "General",
+      "Playthroughs",
+      "How long to beat",
+      "Files",
+    ]);
     expect(dialog().textContent).toContain("not linked to an IGDB entry");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the active playthrough note on General and jumps to Playthroughs editor on click", async () => {
+    const realGame = summary({
+      gameId: 119133,
+      igdbId: 119133,
+      name: "Elden Ring",
+    });
+    store().updateGameJournal(
+      { ...realGame, gameName: realGame.name },
+      { note: "Beat Malenia solo", status: "playing", favorite: false },
+    );
+    await open(realGame);
+    expect(dialog().textContent).toContain("Beat Malenia solo");
+    expect(dialog().textContent).toContain("In progress");
+
+    // Toggle favorite right from the star button beside Tier.
+    await click(
+      dialog().querySelector('button[aria-label="Add to Favorites"]')!,
+    );
+    expect(
+      store().gameJournals[
+        Object.keys(store().gameJournals)[0]!
+      ]?.favorite,
+    ).toBe(true);
+
+    // Click the pinned note strip to jump to Playthroughs with editor open.
+    const noteBtn = [...dialog().querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Beat Malenia solo"),
+    )!;
+    await click(noteBtn);
+    const textarea = dialog().querySelector<HTMLTextAreaElement>(
+      "#journal-note",
+    );
+    expect(textarea).not.toBeNull();
+    expect(textarea!.value).toBe("Beat Malenia solo");
   });
 });

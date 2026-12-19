@@ -3,7 +3,9 @@ import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  closeScreenshotViewer,
   toScreenshot,
+  useScreenshotViewer,
   useScreenshots,
   type ScreenshotFile,
 } from "../screenshots";
@@ -69,8 +71,25 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  closeScreenshotViewer();
   useScreenshots.setState({ files: [] });
   vi.unstubAllGlobals();
+});
+
+it("shows one journal preview with the remaining count and opens every picture", async () => {
+  await act(() =>
+    root.render(
+      <SessionScreenshots sessionId={1} gameName="Elden Ring" singlePreview />,
+    ),
+  );
+  const tiles = container.querySelectorAll<HTMLButtonElement>("li button");
+  expect(tiles).toHaveLength(1);
+  expect(tiles[0].textContent).toBe("+1");
+  expect(tiles[0].getAttribute("aria-label")).toBe("Open screenshot 1 of 2");
+  await act(() => tiles[0].click());
+  const { shots, index } = useScreenshotViewer.getState();
+  expect(index).toBe(0);
+  expect(shots).toEqual(useScreenshots.getState().files);
 });
 
 it("shows a picture's new preview once it was marked up", async () => {

@@ -297,8 +297,6 @@
   "Launch options": "Starteinstellungen",
   "Change launch file…": "Startdatei ändern…",
   "Appearance": "Darstellung",
-  "Journal": "Tagebuch",
-  "Open journal for {{name}}": "Tagebuch für {{name}} öffnen",
   "More actions for {{name}}": "Weitere Aktionen für {{name}}",
   "Matching": "Zuordnung",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "Beispiel als {{name}} geprüft. Es wurde nichts eingereicht oder in deiner Bibliothek gespeichert.",
@@ -779,5 +777,11 @@
   "Show in console mode": "Im Konsolenmodus zeigen",
   "As a tab in the top bar. Its games stay on the other tabs.": "Als Tab in der oberen Leiste. Die Spiele bleiben in den anderen Tabs.",
   "Return to game": "Zurück zum Spiel",
-  "Return to {{name}}": "Zurück zu {{name}}"
+  "Return to {{name}}": "Zurück zu {{name}}",
+  "Mobile": "Handy",
+  "Mobile games": "Handyspiele",
+  "Mobile game": "Handyspiel",
+  "Mark as mobile game": "Als Handyspiel markieren",
+  "Remove mobile tag": "Handy-Markierung entfernen",
+  "New PC sessions won't be tracked yet": "Neue PC-Sitzungen werden noch nicht erfasst"
 }

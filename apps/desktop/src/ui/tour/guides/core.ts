@@ -44,14 +44,13 @@ export function coreGuide(): TourDefinition {
         view: "games",
         anchor: a("demo-card-details"),
         additionalAnchors: [
-          a("demo-card-journal"),
           a("demo-card-log-session"),
           a("demo-card-more"),
           a("title-search"),
         ],
         title: t("My Games"),
         body: t(
-          "Every game you play gets a card. Point at one for <b>Open details</b>, <b>Journal</b>, <b>Log missed session</b> and <b>More</b>. The search in the title bar finds a game by name.",
+          "Every game you play gets a card. Point at one for <b>Open details</b>, <b>Log missed session</b> and <b>More</b>. The search in the title bar finds a game by name.",
         ),
       },
       {

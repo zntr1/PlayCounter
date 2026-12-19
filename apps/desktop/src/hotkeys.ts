@@ -9,7 +9,7 @@ import { openQuickNoteForCurrentSession } from "./quickNote";
 import { openQuickAdd } from "./quickAdd";
 import { takeScreenshot } from "./screenshots";
 import { openScreenshotBox, openToMarkUp } from "./screenshotBox";
-import { togglePauseFromHotkey } from "./tracker";
+import { startLapFromHotkey, togglePauseFromHotkey } from "./tracker";
 import { useAppStore } from "./store";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
@@ -22,6 +22,8 @@ export type HotkeySetting =
   | "quickNoteHotkey"
   | "liveTimerHotkey"
   | "pauseTimerHotkey"
+  | "nextPlaythroughHotkey"
+  | "restartSessionHotkey"
   | "screenshotHotkey"
   | "screenshotViewerHotkey"
   | "screenshotMarkUpHotkey"
@@ -40,6 +42,8 @@ const actions: Record<HotkeySetting, string> = {
   quickAddHotkey: "quick-add",
   counterUndoHotkey: "counter-undo",
   counterBoxHotkey: "counter-box",
+  nextPlaythroughHotkey: "next-playthrough",
+  restartSessionHotkey: "restart-session",
 };
 /** Hotkeys the main window handles itself; they need its event listeners. */
 const listened: Partial<Record<HotkeySetting, () => void>> = {
@@ -60,6 +64,8 @@ const listened: Partial<Record<HotkeySetting, () => void>> = {
   // With nothing running, the session popup says so.
   counterUndoHotkey: () => takeOneBack(),
   counterBoxHotkey: () => openCounterBox(),
+  nextPlaythroughHotkey: () => startLapFromHotkey("playthrough"),
+  restartSessionHotkey: () => startLapFromHotkey("session"),
 };
 const hotkeyEvents: Partial<Record<HotkeySetting, string>> = {
   currentSessionHotkey: "playcounter:current-session-hotkey",
@@ -72,6 +78,8 @@ const hotkeyEvents: Partial<Record<HotkeySetting, string>> = {
   quickAddHotkey: "playcounter:quick-add-hotkey",
   counterUndoHotkey: "playcounter:counter-undo-hotkey",
   counterBoxHotkey: "playcounter:counter-box-hotkey",
+  nextPlaythroughHotkey: "playcounter:next-playthrough-hotkey",
+  restartSessionHotkey: "playcounter:restart-session-hotkey",
 };
 
 export const useHotkeyStatus = create<{

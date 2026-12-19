@@ -5,6 +5,7 @@ import type {
   Session,
 } from "@playcounter/shared";
 import {
+  defaultPlaythroughCompletion,
   isFinishedGameStatus,
   playthroughSeconds,
   type GameJournal,
@@ -163,21 +164,20 @@ export type HltbRun = {
   name: string | null;
   seconds: number;
   finished: boolean;
-  /** True when the default run has status "100% completed", so HLTB compares
-   *  against IGDB's Completionist (100%) marker. */
+  /** Compare this run against IGDB's Completionist (100%) marker. */
   completed?: boolean;
-  /** A named playthrough's finish date; the default one's last session. */
+  /** Explicit finish date, falling back to the last session for a game status. */
   finishedAt?: string;
+  inferredFinishDate?: boolean;
   /** New sessions count towards this playthrough. */
   active: boolean;
   sessions: Session[];
 };
 
 /**
- * Every playthrough "Add your time" can be about. The default one has no
- * finish date of its own: it counts as finished while the game's status is
- * Finished, on the day of its last session. It is left out when it has no
- * hours, is not active and named playthroughs exist.
+ * Every playthrough "Add your time" can be about. For older journals without
+ * an explicit completion or reopening, the game's status can date a finish
+ * to the last session. Omit an empty, inactive default with no finish date.
  */
 export function hltbRuns({
   journal,
@@ -200,6 +200,9 @@ export function hltbRuns({
         archivedPlaythroughSeconds,
       ),
       finished: Boolean(playthrough.completedAt),
+      ...(playthrough.completedAt && playthrough.completion === "completed"
+        ? { completed: true }
+        : {}),
       finishedAt: playthrough.completedAt ?? undefined,
       active: journal.activePlaythroughId === playthrough.id,
       sessions: runSessions(gameSessions, playthrough.id),
@@ -213,19 +216,30 @@ export function hltbRuns({
     archivedPlaythroughSeconds,
     gameTotalSeconds,
   });
-  const finished = isFinishedGameStatus(journal.status) && seconds > 0;
-  const completed = journal.status === "completed" && seconds > 0;
+  // Once a run has its own completion, the library status must not also
+  // finish later unassigned sessions or leftover imported hours.
+  const date = journal.defaultPlaythrough?.completedAt;
+  const inferred =
+    date === undefined &&
+    isFinishedGameStatus(journal.status) &&
+    seconds > 0 &&
+    !named.some((run) => run.finished);
+  const finished = !!date || inferred;
+  const completed =
+    finished && defaultPlaythroughCompletion(journal) === "completed";
   const defaultRun: HltbRun = {
     id: null,
-    name: null,
+    name: journal.defaultPlaythrough?.name ?? null,
     seconds,
     finished,
     ...(completed ? { completed: true } : {}),
-    finishedAt: finished ? runDates(sessions).lastPlayedAt : undefined,
+    finishedAt:
+      date ?? (inferred ? runDates(sessions).lastPlayedAt : undefined),
+    ...(inferred ? { inferredFinishDate: true } : {}),
     active: journal.activePlaythroughId === null,
     sessions,
   };
-  return named.length === 0 || seconds > 0 || defaultRun.active
+  return named.length === 0 || seconds > 0 || defaultRun.active || !!date
     ? [defaultRun, ...named]
     : named;
 }

@@ -195,7 +195,7 @@
   "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.": "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
   "Delete your account?": "Delete your account?",
   "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.": "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
-  "Type {{email}} to confirm": "Type {{email}} to confirm",
+  "To confirm, we send a 6-digit code to {{email}}.": "To confirm, we send a 6-digit code to {{email}}.",
   "Your account is deleted": "Your account is deleted",
   "Games": "Games",
   "Playtime": "Playtime",

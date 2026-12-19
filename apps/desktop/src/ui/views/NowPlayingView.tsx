@@ -27,6 +27,8 @@ import {
   suggestTrackedGameToCommunity,
   rejectFileForGame,
   stopGameTimer,
+  startNextPlaythrough,
+  restartSession,
   togglePauseSession,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
@@ -92,6 +94,7 @@ export function NowPlayingView() {
   const ambiguousMatches = useAppStore((state) => state.ambiguousMatches);
   const recentSessions = useAppStore((state) => state.recentSessions);
   const archivedGameSeconds = useAppStore((state) => state.archivedGameSeconds);
+  const archivedPhoneGames = useAppStore((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = useAppStore(
     (state) => state.archivedConsoleSeconds,
   );
@@ -318,6 +321,7 @@ export function NowPlayingView() {
                 archivedGameSeconds={
                   isTourSession ? EMPTY_SECONDS : archivedGameSeconds
                 }
+                archivedPhoneGames={isTourSession ? undefined : archivedPhoneGames}
                 archivedConsoleSeconds={
                   isTourSession ? EMPTY_SECONDS : archivedConsoleSeconds
                 }
@@ -338,6 +342,16 @@ export function NowPlayingView() {
                     : isTourSession
                       ? stopTourTimer
                       : () => void stopGameTimer(activeSession.id)
+                }
+                onRestartSession={
+                  isTourSession
+                    ? undefined
+                    : () => restartSession(activeSession.id)
+                }
+                onNextPlaythrough={
+                  isTourSession
+                    ? undefined
+                    : () => startNextPlaythrough(activeSession.id)
                 }
                 onTogglePause={
                   isTourSession

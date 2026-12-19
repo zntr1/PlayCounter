@@ -297,8 +297,6 @@
   "Launch options": "Launch options",
   "Change launch file…": "Change launch file…",
   "Appearance": "Appearance",
-  "Journal": "Journal",
-  "Open journal for {{name}}": "Open journal for {{name}}",
   "More actions for {{name}}": "More actions for {{name}}",
   "Matching": "Matching",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.",
@@ -779,5 +777,11 @@
   "Show in console mode": "Show in console mode",
   "As a tab in the top bar. Its games stay on the other tabs.": "As a tab in the top bar. Its games stay on the other tabs.",
   "Return to game": "Return to game",
-  "Return to {{name}}": "Return to {{name}}"
+  "Return to {{name}}": "Return to {{name}}",
+  "Mobile": "Mobile",
+  "Mobile games": "Mobile games",
+  "Mobile game": "Mobile game",
+  "Mark as mobile game": "Mark as mobile game",
+  "Remove mobile tag": "Remove mobile tag",
+  "New PC sessions won't be tracked yet": "New PC sessions won't be tracked yet"
 }

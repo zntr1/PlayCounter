@@ -377,5 +377,8 @@
   "Restore {{count}} hidden_one": "Przywróć {{count}} ukryty",
   "Restore {{count}} hidden_few": "Przywróć {{count}} ukryte",
   "Restore {{count}} hidden_many": "Przywróć {{count}} ukrytych",
-  "Restore {{count}} hidden_other": "Przywróć {{count}} ukrytych"
+  "Restore {{count}} hidden_other": "Przywróć {{count}} ukrytych",
+  "Origin": "Pochodzenie",
+  "Recorded on iPhone": "Zarejestrowano na iPhonie",
+  "Marked as a mobile game": "Oznaczono jako grę mobilną"
 }

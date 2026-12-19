@@ -1,6 +1,8 @@
 import {
   ACCOUNT_APP_VERSION_HEADER,
   type AccountCard,
+  type AccountDeleteFinishPayload,
+  type AccountDeleteStartPayload,
   type AccountHolds,
   type AccountProfile,
   type AccountRecordChange,
@@ -112,8 +114,19 @@ export function accountServer(connection: AccountConnection) {
       }),
     signOut: () =>
       call<null>("POST", "/api/account/sign-out", { signedIn: true }),
-    deleteAccount: () =>
-      call<null>("DELETE", "/api/account", { signedIn: true }),
+    /** Has a 6-digit account deletion code sent to the signed-in account's
+     *  address, in a mail in `language`. */
+    startAccountDelete: (language: string) =>
+      call<null>("POST", "/api/account/delete/start", {
+        body: { language } satisfies AccountDeleteStartPayload,
+        signedIn: true,
+      }),
+    /** Deletes the signed-in account using the 6-digit deletion code. */
+    deleteAccount: (code: string) =>
+      call<null>("POST", "/api/account/delete/finish", {
+        body: { code } satisfies AccountDeleteFinishPayload,
+        signedIn: true,
+      }),
     /** The name on the player's card; null takes it away. */
     rename: (displayName: string | null) =>
       call<AccountProfile>("PATCH", "/api/account", {

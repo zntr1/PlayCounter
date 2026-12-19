@@ -6,8 +6,11 @@ import { create } from "zustand";
 import { getT } from "./i18n";
 import {
   SCREENSHOT_GRACE_MS,
+  sessionMediaSpan,
+  useGameScreenshots,
   useScreenshotViewer,
   isWebPicture,
+  type GameScreenshot,
   type Screenshot,
   type ViewerPicture,
 } from "./screenshots";
@@ -519,18 +522,6 @@ type SessionLike = (Session | ActiveSession) & {
   endedAt?: string | null;
 };
 
-function sessionSpan(session: SessionLike, nowMs: number) {
-  const startMs = Date.parse(session.startedAt);
-  const endMs =
-    typeof session.durationSeconds === "number" &&
-    Number.isFinite(session.durationSeconds)
-      ? startMs + Math.max(0, session.durationSeconds) * 1000
-      : session.endedAt
-        ? Date.parse(session.endedAt)
-        : nowMs;
-  return { session, startMs, endMs: Number.isFinite(endMs) ? endMs : nowMs };
-}
-
 /** Matches linked media items strictly to sessions of the same game
  *  (`resolvedCanonicalGameKey(session) === item.gameKey`). */
 export function linkedMediaBySession(
@@ -546,7 +537,7 @@ export function linkedMediaBySession(
     Array<{ session: SessionLike; startMs: number; endMs: number }>
   >();
   for (const session of sessions) {
-    const span = sessionSpan(session, nowMs);
+    const span = sessionMediaSpan(session, nowMs);
     if (!Number.isFinite(span.startMs)) continue;
     const key = resolvedCanonicalGameKey(session);
     const list = spansByGame.get(key) ?? [];
@@ -667,4 +658,24 @@ export function useGameLinkedMedia(
       }))
       .sort((a, b) => b.shot.takenAtMs - a.shot.takenAtMs);
   }, [files, recent, active, gameKey]);
+}
+
+/** The player's screenshots and clips, newest first. PlayCounter's own
+ *  file wins when its folder has also been linked in Game Details. */
+export function useGameMedia(gameKey: string | null, gameName: string) {
+  const screenshots = useGameScreenshots(gameKey, gameName);
+  const linked = useGameLinkedMedia(gameKey);
+  return useMemo(() => {
+    const items = new Map<string, GameScreenshot>();
+    for (const entry of [...screenshots, ...linked]) {
+      const path = normalizeMediaPathKey(entry.shot.path);
+      const known = items.get(path);
+      if (!known) items.set(path, entry);
+      else if (!known.session && entry.session)
+        items.set(path, { shot: known.shot, session: entry.session });
+    }
+    return [...items.values()].sort(
+      (a, b) => b.shot.takenAtMs - a.shot.takenAtMs,
+    );
+  }, [screenshots, linked]);
 }

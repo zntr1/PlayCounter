@@ -40,6 +40,7 @@ beforeEach(() => {
     settings: {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: true,
+      libraryCardSize: "grid",
       libraryShowShelves: false,
       // These are the list's cards; the New row is MyGamesNewRow.test.tsx.
       libraryShowNewRow: false,
@@ -128,7 +129,7 @@ it("offers Open in Xbox for an Xbox game without a known .exe", async () => {
   expect(card().textContent).not.toContain("Not launchable");
 });
 
-async function openMatchingMenu() {
+async function openCardMenu() {
   await act(() =>
     card().dispatchEvent(
       new MouseEvent("contextmenu", {
@@ -139,6 +140,10 @@ async function openMatchingMenu() {
       }),
     ),
   );
+}
+
+async function openMatchingMenu() {
+  await openCardMenu();
   const matching = [...document.querySelectorAll("button")].find(
     (button) => button.textContent?.trim() === "Matching",
   );
@@ -350,7 +355,7 @@ const DATABASE_FILE = {
   lastCheckedAt: DATE,
 };
 
-async function openFilesTab(name: string) {
+async function openFilesTab(name: string, label = "Files") {
   const details = card().querySelector<HTMLButtonElement>(
     `[aria-label="Open details for ${name}"]`,
   );
@@ -358,7 +363,7 @@ async function openFilesTab(name: string) {
   await act(async () => details!.click());
   const files = [
     ...document.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-  ].find((tab) => tab.textContent?.startsWith("Files"));
+  ].find((tab) => tab.textContent?.startsWith(label));
   expect(files, "missing Files tab").toBeDefined();
   await act(async () => files!.click());
 }
@@ -1151,4 +1156,81 @@ it("offers no Check for Matches for a PlayStation game that was also added by ha
   await openMatchingMenu();
   expect(menuText()).toContain("Move to PlayCounter");
   expect(menuText()).not.toContain("Check for Matches");
+});
+
+const phoneSession: Session = {
+  id: 501,
+  gameId: 101,
+  igdbId: 1101,
+  gameName: "Angry Birds",
+  source: "igdb",
+  origin: "iphone",
+  exeName: "",
+  startedAt: DATE,
+  endedAt: DATE,
+  durationSeconds: 1800,
+};
+
+it("shows phone play in Mobile without PC warnings or file actions", async () => {
+  useAppStore.setState({ recentSessions: [phoneSession] });
+  addGameWithoutFile(DRAGON_AGE);
+  await act(() => root.render(<LibraryTestShell />));
+  const tab = container.querySelector<HTMLButtonElement>("#library-tab-mobile");
+  expect(tab?.textContent).toContain("Mobile");
+  await act(async () => tab!.click());
+  expect(container.querySelectorAll(".game-library-card")).toHaveLength(1);
+  expect(card().textContent).toContain("Angry Birds");
+  expect(
+    card().querySelector('[title="Mobile: Played on your iPhone"]'),
+  ).not.toBeNull();
+  expect(trackingWarning()).toBeNull();
+  expect(cardButton("Set launch file")).toBeUndefined();
+  expect(card().textContent).not.toContain("Not launchable");
+  await openFilesTab("Angry Birds", "Origin");
+  expect(filesPanel()).toContain("Recorded on iPhone");
+  expect(filesPanel()).not.toContain("Known file matches");
+});
+
+it("marks and unmarks a game in the menu without changing its sessions", async () => {
+  addGameWithoutFile(DRAGON_AGE);
+  await act(() => root.render(<LibraryTestShell />));
+  expect(trackingWarning()).not.toBeNull();
+  await openCardMenu();
+  await clickButtonWith("Mark as mobile game");
+  expect(trackingWarning()).toBeNull();
+  expect(cardButton("Set launch file")).toBeUndefined();
+  expect(container.querySelector("#library-tab-mobile")).not.toBeNull();
+  expect(
+    card().querySelector('[title="Mobile: Marked as a mobile game"]'),
+  ).not.toBeNull();
+  await openCardMenu();
+  expect(menuText()).not.toContain("Check for Matches");
+  await clickButtonWith("Remove mobile tag");
+  expect(trackingWarning()).not.toBeNull();
+  expect(container.querySelector("#library-tab-mobile")).toBeNull();
+  expect(useAppStore.getState().recentSessions).toEqual([]);
+});
+
+it("keeps the PC controls for a mobile game with an Epic copy", async () => {
+  importFrom("epic", "Sugar", ROCKET_LEAGUE);
+  useAppStore.setState({
+    recentSessions: [
+      {
+        ...phoneSession,
+        gameId: ROCKET_LEAGUE.id,
+        igdbId: ROCKET_LEAGUE.igdbId,
+        gameName: ROCKET_LEAGUE.name,
+      },
+    ],
+  });
+  await act(() => root.render(<LibraryTestShell />));
+  expect(container.querySelectorAll(".game-library-card")).toHaveLength(1);
+  expect(
+    card().querySelector('[title="Mobile: Played on your iPhone"]'),
+  ).not.toBeNull();
+  expect(card().querySelector('[title^="New PC sessions"]')).not.toBeNull();
+  expect(cardButton("Set launch file")).toBeDefined();
+  await openFilesTab(ROCKET_LEAGUE.name);
+  expect(filesPanel()).toContain("Recorded on iPhone");
+  expect(filesPanel()).toContain("Known file matches");
 });

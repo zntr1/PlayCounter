@@ -75,6 +75,7 @@ export type TourStep = {
 /** The tabs of Game Details (DetailsTab in GameDetailsDialog.tsx). */
 export type SampleDetailsTab =
   | "general"
+  | "playthroughs"
   | "achievements"
   | "howLongToBeat"
   | "files"

@@ -1268,6 +1268,38 @@ describe("another PC's changes arrive while the app runs", () => {
     });
   });
 
+  it("pulls an iPhone name and its reset without rewriting the session", async () => {
+    const { server, desktop } = await desktopAndLaptop({ sessions: [] });
+    const phone = server.api("iPhone");
+    const key = "iphone-aabbccddeeff";
+    const played = {
+      ...session(4_000_000_000_000_123, day(1)),
+      exeName: "",
+      origin: "iphone",
+      pc: "iPhone-AABBCCDDEEFF",
+    };
+    const name = { kind: "pc-name", key };
+    const saved = await phone.push([
+      {
+        kind: "session",
+        key: String(played.id),
+        content: played,
+        baseVersion: 0,
+      },
+      { ...name, content: { name: "Travel" }, baseVersion: 0 },
+    ]);
+    await desktop.syncNow();
+    expect(desktop.app.saved.pcNames).toEqual({ [key]: { name: "Travel" } });
+    expect(desktop.app.saved.sessions).toEqual([played]);
+
+    await phone.push([{ ...name, deleted: true, baseVersion: saved.version }]);
+    server.requests.length = 0;
+    await desktop.syncNow();
+    expect(desktop.app.saved.pcNames).toEqual({});
+    expect(desktop.app.saved.sessions).toEqual([played]);
+    expect(pushes(server)).toEqual([]);
+  });
+
   // docs/session-pc-plan.md, rules 17 and 21 to 23.
   describe("two PCs name the same PC", () => {
     const named = (name?: string) => ({

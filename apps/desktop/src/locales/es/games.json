@@ -363,5 +363,8 @@
   "Hidden media restored": "Multimedia oculta restaurada",
   "Restore {{count}} hidden_one": "Restaurar {{count}} oculto",
   "Restore {{count}} hidden_many": "Restaurar {{count}} ocultos",
-  "Restore {{count}} hidden_other": "Restaurar {{count}} ocultos"
+  "Restore {{count}} hidden_other": "Restaurar {{count}} ocultos",
+  "Origin": "Origen",
+  "Recorded on iPhone": "Registrado en el iPhone",
+  "Marked as a mobile game": "Marcado como juego de móvil"
 }

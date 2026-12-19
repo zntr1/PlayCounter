@@ -26,6 +26,9 @@ export type ActiveSession = {
   communitySuggestionNote?: string;
   startedAt: string;
   checkpointedAt: string;
+  /** A running lap carries fractional seconds from the previous one.
+   *  Zero still marks an intentional split for the short-session filter. */
+  lapCarryMs?: number;
   recoveredFromCheckpoint?: boolean;
   emulator?: EmulatorLaunchContext;
   /** Written while playing; moves to the finished session. */

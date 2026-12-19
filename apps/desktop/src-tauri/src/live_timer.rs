@@ -56,6 +56,7 @@ pub struct LiveTimerPayload {
     pause_label: String,
     #[serde(default)]
     resume_label: String,
+    pause_tooltip: Option<String>,
     /// The game's counters shown while playing (docs/counters-plan.md).
     #[serde(default)]
     counts: Vec<LiveTimerCount>,
@@ -128,6 +129,7 @@ fn sanitize(mut payload: LiveTimerPayload) -> LiveTimerPayload {
     payload.target_pids.truncate(16);
     payload.pause_label = truncate(payload.pause_label, 200);
     payload.resume_label = truncate(payload.resume_label, 200);
+    payload.pause_tooltip = payload.pause_tooltip.map(|text| truncate(text, 200));
     payload.counts.truncate(COUNT_LIMIT);
     for count in &mut payload.counts {
         count.id = truncate(std::mem::take(&mut count.id), 64);
@@ -712,12 +714,14 @@ mod tests {
             target_pids: vec![30, 0, 7, 30],
             pause_label: "p".repeat(500),
             resume_label: String::new(),
+            pause_tooltip: Some("t".repeat(300)),
             counts: Vec::new(),
             pulse: None,
             hide_time: false,
         });
         assert_eq!(payload.corner, "top-left");
         assert_eq!(payload.pause_label.chars().count(), 200);
+        assert_eq!(payload.pause_tooltip.unwrap().chars().count(), 200);
         assert_eq!(
             payload.monitor.map(|value| value.chars().count()),
             Some(200)

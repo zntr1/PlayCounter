@@ -1,8 +1,10 @@
+import type { ArchivedPhoneGames } from "@playcounter/core/sessionArchive";
 import type { GameDetails, Session } from "@playcounter/shared";
 import {
   BarChart3,
   BookOpen,
   Clock3,
+  Film,
   Flag,
   Gamepad2,
   Pause,
@@ -10,12 +12,12 @@ import {
   Skull,
   Square,
   StickyNote,
+  Timer,
+  TimerReset,
 } from "lucide-react";
 import { useMemo } from "react";
 import { Trans } from "react-i18next";
-import { useShallow } from "zustand/react/shallow";
 import { useGameDetails } from "../../gameDetails";
-import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { gameSecondsKeys } from "@playcounter/core/gameSeconds";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import type { ProviderFloor } from "@playcounter/core/library/playtimeFloor";
@@ -33,12 +35,10 @@ import {
   type ExeCacheEntry,
   type GameIdentityResolver,
 } from "../../store";
-import {
-  CommunityApprovalBadge,
-  SourceBadge,
-  formatDuration,
-} from "../components";
-import { Button } from "../primitives";
+import { formatDuration } from "../components";
+import { Button, IconButton } from "../primitives";
+import { sessionHotkeyTooltip } from "../../hotkeyFormat";
+import { shortcutsForSession } from "../../sessionHotkeys";
 import { SessionPlaythroughPicker } from "../GameJournalDialog";
 import { notePreview } from "../journalStyles";
 import { useGameJournal } from "../useGameJournal";
@@ -49,7 +49,7 @@ import {
 } from "@playcounter/core/personalLibrary";
 import { getT } from "../../i18n";
 import { igdbTerm } from "../../igdbTerms";
-import { HIDDEN_DIGITS, sessionTimeHidden } from "../../playtimeVisibility";
+import { formatClock, playtimeHidden } from "../../playtimeVisibility";
 import { NowPlayingCounters } from "../counters/CounterParts";
 import {
   openGameContextMenu,
@@ -59,7 +59,10 @@ import {
 import { NowPlayingScreenshots } from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
+const dialogsT = getT("dialogs");
+const gamesT = getT("games");
 const myGamesT = getT("myGames");
+const settingsT = getT("settings");
 
 type ActiveGameHeroProps = {
   session: ActiveSession;
@@ -69,6 +72,7 @@ type ActiveGameHeroProps = {
   exeCache: ReadonlyMap<string, ExeCacheEntry>;
   resolveIgdbId: GameIdentityResolver;
   archivedGameSeconds: Record<string, number>;
+  archivedPhoneGames?: ArchivedPhoneGames;
   /** The console part of archivedGameSeconds; none on tour cards. */
   archivedConsoleSeconds?: Record<string, number>;
   playtimeAdjustments: Record<string, number>;
@@ -80,6 +84,8 @@ type ActiveGameHeroProps = {
   onStopTimer?: () => void;
   /** Pause / Resume next to the clock. */
   onTogglePause?: () => void;
+  onNextPlaythrough?: () => void;
+  onRestartSession?: () => void;
   /** How long the running pause has lasted, while paused. */
   pausedForSeconds?: number;
   /** The game's counters under the figures; absent on tour cards. */
@@ -106,28 +112,25 @@ export function ActiveGameHero({
   resolveIgdbId,
   archivedGameSeconds,
   archivedConsoleSeconds = NO_CONSOLE_SECONDS,
+  archivedPhoneGames,
   playtimeAdjustments,
   providerFloor,
   statusLabel,
   onReport,
   onStopTimer,
   onTogglePause,
+  onNextPlaythrough,
+  onRestartSession,
   pausedForSeconds = 0,
   showCounters = false,
   tourAnchor,
 }: ActiveGameHeroProps) {
   const paused = Boolean(session.pausedAt);
   const journal = useGameJournal(session);
-  const provenance = useAppStore(
-    useShallow((state) =>
-      emulatorSessionProvenance(
-        session,
-        session.emulator
-          ? state.emulatorMappings.get(session.emulator.contentKey)
-          : undefined,
-      ),
-    ),
-  );
+  const shortcuts = useAppStore((s) => shortcutsForSession(s, session.id));
+  const lapLabel = settingsT("Start next playthrough");
+  const restartLabel = settingsT("Restart session");
+  const canSplit = !session.recoveredFromCheckpoint && elapsedSeconds >= 1;
   const openJournal = useAppStore((s) => s.openGameJournal);
   const archivedPlaythroughSeconds = useAppStore(
     (s) => s.archivedPlaythroughSeconds,
@@ -146,10 +149,12 @@ export function ActiveGameHero({
         sessions: recentSessions,
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         resolveIgdbId,
       }),
     [
       archivedConsoleSeconds,
+      archivedPhoneGames,
       archivedGameSeconds,
       recentSessions,
       resolveIgdbId,
@@ -173,29 +178,6 @@ export function ActiveGameHero({
         resolveIgdbId,
       ) === sessionKey,
   );
-  const sources = [
-    ...new Set(
-      (session.emulator
-        ? [provenance.source]
-        : [session.source, ...matchingEntries.map((entry) => entry.source)]
-      ).filter((source): source is NonNullable<typeof source> =>
-        Boolean(source),
-      ),
-    ),
-  ].sort((left, right) => {
-    const rank = (source: string) =>
-      source === "igdb" ? 0 : source === "community" ? 1 : 2;
-    return rank(left) - rank(right);
-  });
-  const suggestionEntry = matchingEntries.find(
-    (entry) => entry.communitySuggestionId !== undefined,
-  );
-  const exeNames = [
-    ...new Set([
-      session.exeName,
-      ...matchingEntries.map((entry) => entry.exeName),
-    ]),
-  ];
   const keys = gameSecondsKeys([
     { gameId: session.gameId, source: session.source },
     ...matchingEntries.map((entry) => ({
@@ -241,7 +223,7 @@ export function ActiveGameHero({
 
   const summary =
     details.status === "ready" ? details.details.summary : undefined;
-  const playthroughTime = formatDuration(
+  const runSeconds =
     (playthrough
       ? playthroughSeconds(
           playthrough.id,
@@ -253,9 +235,11 @@ export function ActiveGameHero({
           priorSessions,
           archivedSeconds,
           archivedPlaythroughSeconds,
-        ).seconds) + elapsedSeconds,
-    showDurationDays,
-  );
+        ).seconds) + elapsedSeconds;
+  const playthroughTime =
+    runSeconds < 60 && !playtimeHidden()
+      ? formatClock(runSeconds)
+      : formatDuration(runSeconds, showDurationDays);
 
   return (
     <section
@@ -373,20 +357,46 @@ export function ActiveGameHero({
           ) : null}
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <SessionPlaythroughPicker session={session} />
-            <span className="inline-flex h-9 items-center gap-2 px-1.5 text-sm text-text-muted">
-              <Clock3 size={15} className="text-text-faint" />
-              <Trans
-                t={t}
-                i18nKey="<time>{{time}}</time> this playthrough"
-                values={{ time: playthroughTime }}
-                components={{
-                  time: (
-                    <span className="font-mono font-semibold tabular-nums text-text" />
-                  ),
-                }}
+            <div className="inline-flex max-w-full items-center gap-1">
+              <SessionPlaythroughPicker
+                session={session}
+                showDefault={!!onNextPlaythrough}
               />
-            </span>
+              {onNextPlaythrough && (
+                <IconButton
+                  aria-label={lapLabel}
+                  title={[
+                    sessionHotkeyTooltip(
+                      lapLabel,
+                      shortcuts,
+                      "nextPlaythroughHotkey",
+                    ),
+                    settingsT(
+                      "Split the current session now. Time so far stays in the previous playthrough. The game keeps running.",
+                    ),
+                  ].join("\n")}
+                  className="h-9 w-9 rounded-lg border-border/70 bg-bg/40 text-accent-ink backdrop-blur hover:border-accent/50 hover:bg-accent-tint hover:text-accent-ink"
+                  disabled={!canSplit}
+                  onClick={onNextPlaythrough}
+                >
+                  <Timer size={17} aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
+            {journal.playthroughs.length > 0 && (
+              <span className="inline-flex h-9 items-center gap-2 pr-1.5 text-sm text-text-muted">
+                <Trans
+                  t={t}
+                  i18nKey="<time>{{time}}</time> this playthrough"
+                  values={{ time: playthroughTime }}
+                  components={{
+                    time: (
+                      <span className="font-mono font-semibold tabular-nums text-text" />
+                    ),
+                  }}
+                />
+              </span>
+            )}
             <Button
               variant="secondary"
               icon={BookOpen}
@@ -399,59 +409,43 @@ export function ActiveGameHero({
               }
               className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
             >
-              {t("Journal")}
+              {dialogsT("Playthroughs")}
             </Button>
             {showCounters ? (
-              <Button
-                variant="secondary"
-                icon={Skull}
-                onClick={() => openGameCounters(session)}
-                className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
-              >
-                {t("Counters")}
-              </Button>
+              <>
+                <Button
+                  variant="secondary"
+                  icon={Film}
+                  onClick={() => openGameDetails(session, "screenshots")}
+                  className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
+                >
+                  {gamesT("Media")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  icon={Skull}
+                  onClick={() => openGameCounters(session)}
+                  className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
+                >
+                  {t("Counters")}
+                </Button>
+              </>
             ) : null}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {sources.map((source) => (
-              <SourceBadge
-                key={source}
-                source={source}
-                approval={session.emulator ? provenance.approval : undefined}
-                emulator={Boolean(session.emulator)}
-              />
-            ))}
-            {!session.emulator && sources.includes("custom") ? (
-              <CommunityApprovalBadge
-                suggestionId={
-                  suggestionEntry?.communitySuggestionId ??
-                  session.communitySuggestionId
-                }
-                verified={
-                  suggestionEntry?.communitySuggestionVerified ??
-                  session.communitySuggestionVerified
-                }
-                status={
-                  suggestionEntry?.communitySuggestionStatus ??
-                  session.communitySuggestionStatus
-                }
-              />
-            ) : null}
-            {session.emulator ? (
-              <span className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent-ink">
-                {session.emulator.label} · {session.emulator.display}
-              </span>
-            ) : session.console ? (
-              <span className="rounded-lg border border-[#0070d1]/50 bg-[#06203d] px-2.5 py-1 text-xs font-semibold text-[#8cc8ff]">
-                {t("Playing on {{console}}", { console: session.console })}
-              </span>
-            ) : session.timer ? null : (
-              <span className="truncate rounded-lg border border-border/60 bg-bg/40 px-2.5 py-1 font-mono text-[12px] font-medium tracking-wide text-text-muted backdrop-blur">
-                {exeNames.join(", ")}
-              </span>
-            )}
-          </div>
+          {session.emulator || session.console ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {session.emulator ? (
+                <span className="rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent-ink">
+                  {session.emulator.label} · {session.emulator.display}
+                </span>
+              ) : session.console ? (
+                <span className="rounded-lg border border-[#0070d1]/50 bg-[#06203d] px-2.5 py-1 text-xs font-semibold text-[#8cc8ff]">
+                  {t("Playing on {{console}}", { console: session.console })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* The note answers "where did I leave off?", so the hero answers it
               without asking for a click first. */}
@@ -499,7 +493,7 @@ export function ActiveGameHero({
               </span>
             ) : null}
           </div>
-          {/* A narrow window puts Pause and Stop under the clock, so they
+          {/* A narrow window puts the controls under the clock, so they
               never spill into Total playtime. */}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <div
@@ -524,7 +518,11 @@ export function ActiveGameHero({
                           gameName: session.gameName,
                         })
                   }
-                  title={paused ? t("Resume") : t("Pause")}
+                  title={sessionHotkeyTooltip(
+                    paused ? t("Resume") : t("Pause"),
+                    shortcuts,
+                    "pauseTimerHotkey",
+                  )}
                   data-tour={tourAnchor ? "demo-session-pause" : undefined}
                   onClick={onTogglePause}
                   className={
@@ -540,6 +538,26 @@ export function ActiveGameHero({
                   )}
                 </button>
               ) : null}
+              {onRestartSession && (
+                <IconButton
+                  aria-label={restartLabel}
+                  title={[
+                    sessionHotkeyTooltip(
+                      restartLabel,
+                      shortcuts,
+                      "restartSessionHotkey",
+                    ),
+                    settingsT(
+                      "Save this session and start a new one in the same playthrough. The game keeps running.",
+                    ),
+                  ].join("\n")}
+                  disabled={!canSplit}
+                  onClick={onRestartSession}
+                  className="h-10 w-10 rounded-full border-border bg-bg/40 text-text-muted hover:border-accent/50 hover:bg-accent-tint hover:text-accent-ink"
+                >
+                  <TimerReset size={19} aria-hidden="true" />
+                </IconButton>
+              )}
               {onStopTimer ? (
                 <button
                   type="button"
@@ -604,12 +622,4 @@ function igdbFacts(details: GameDetails) {
   ].filter((part): part is string => Boolean(part));
 }
 
-export function formatClock(seconds: number) {
-  if (sessionTimeHidden()) return `${HIDDEN_DIGITS}:${HIDDEN_DIGITS}`;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
-  const mm = String(minutes).padStart(2, "0");
-  const ss = String(secs).padStart(2, "0");
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
+export { formatClock };

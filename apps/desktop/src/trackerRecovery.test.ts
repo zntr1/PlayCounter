@@ -56,6 +56,7 @@ import {
   scanProcessesNow,
   selectAmbiguousMatch,
   startGameTimer,
+  startNextPlaythrough,
   stopGameTimer,
   togglePauseFromHotkey,
 } from "./tracker";
@@ -167,6 +168,39 @@ async function stopAt(at: string) {
 }
 
 describe("session recovery through startup and process scans", () => {
+  it("keeps a lap through the next process scan, recovery and a short final session", async () => {
+    processes = [runningProcess];
+    await restart("2026-09-06T12:00:00.000Z");
+    await scanProcessesNow();
+    startNextPlaythrough(original.id);
+    const next = useAppStore.getState().activeSessions[0];
+    expect(next.id).not.toBe(original.id);
+    expect(next.playthroughId).toBeTruthy();
+    const saved = readPersistedRecord()!;
+    expect(saved).toMatchObject({
+      sessions: [{ id: original.id, durationSeconds: 7200 }],
+      activeSessions: [
+        { id: next.id, playthroughId: next.playthroughId, lapCarryMs: 0 },
+      ],
+    });
+    useAppStore.getState().cleanup?.();
+    invokeMock.mockClear();
+    await restart("2026-09-06T12:00:10.000Z", saved);
+    await scanProcessesNow();
+    expect(useAppStore.getState().activeSessions).toMatchObject([
+      {
+        id: next.id,
+        playthroughId: next.playthroughId,
+        startedAt: next.startedAt,
+      },
+    ]);
+    await stopAt("2026-09-06T12:00:25.000Z");
+    expect(useAppStore.getState().recentSessions).toMatchObject([
+      { id: next.id, playthroughId: next.playthroughId, durationSeconds: 25 },
+      { id: original.id, durationSeconds: 7200 },
+    ]);
+  });
+
   it("skips unchanged scans but saves minute checkpoints and session endings", async () => {
     processes = [runningProcess];
     await restart("2026-09-06T12:00:00.000Z");

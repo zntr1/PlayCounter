@@ -214,6 +214,7 @@ describe("the playthroughs to pick from", () => {
         seconds: 35 * HOUR,
         finished: true,
         finishedAt: played.endedAt,
+        inferredFinishDate: true,
         active: true,
         sessions: [played],
       },
@@ -271,6 +272,27 @@ describe("the playthroughs to pick from", () => {
         active: true,
       },
     ]);
+  });
+
+  it("keeps the legacy 100% comparison only on the default run of a date-only journal", () => {
+    const date = "2026-09-10T18:00:00.000Z";
+    const [first, replay] = hltbRuns({
+      journal: journal({
+        status: "completed",
+        defaultPlaythrough: { completedAt: date },
+        playthroughs: [playthrough("Replay", date)],
+      }),
+      gameSessions: [session(1), session(2, { playthroughId: "Replay" })],
+      archivedPlaythroughSeconds: {},
+      gameTotalSeconds: 2 * HOUR,
+    });
+    expect(first).toMatchObject({
+      finished: true,
+      completed: true,
+      finishedAt: date,
+    });
+    expect(replay.finished).toBe(true);
+    expect(replay.completed).toBeUndefined();
   });
 
   it("marks a 100% completed default run as completed and DLC / Updates left as finished", () => {

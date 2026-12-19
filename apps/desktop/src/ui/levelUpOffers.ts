@@ -1,3 +1,4 @@
+import { isOffPcOnlyGame } from "./providerLibrary";
 import type { GameSource } from "@playcounter/shared";
 import type { PlayCounterMatchOffer } from "../library/matchOffers";
 import type { LibraryExecutableMatch } from "../library/recheck";
@@ -44,6 +45,7 @@ export type LevelUpOffer =
     };
 
 type LevelUpGame = {
+  mobile?: boolean;
   name: string;
   igdbId?: number;
   exeNames: readonly string[];
@@ -100,7 +102,11 @@ export function collectLevelUpOffers(
     }
 
     // Same rule as the card's "Match found - Review to start tracking".
-    if (game.exeNames.length > 0 || game.emulatorContentKeys.length > 0) {
+    if (
+      isOffPcOnlyGame(game) ||
+      game.exeNames.some(Boolean) ||
+      game.emulatorContentKeys.length > 0
+    ) {
       continue;
     }
     let offered = false;

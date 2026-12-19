@@ -22,7 +22,11 @@ import {
 } from "../../../account/runtime";
 import { leftOutName } from "../../../account/leftOutName";
 import { HOLDS_EVERYTHING } from "@playcounter/core/account/records";
-import { pcLabel } from "@playcounter/core/pcNames";
+import {
+  iphoneComputerName,
+  pcLabel,
+  type PcNames,
+} from "@playcounter/core/pcNames";
 import { useAccount } from "../../../account/session";
 import type { SyncStatus } from "@playcounter/core/account/sync";
 import { formatNumericDate, formatNumericDateTime, getT } from "../../../i18n";
@@ -38,7 +42,9 @@ import {
 } from "../../account/AccountDialogs";
 import type { HoldId } from "../../account/HoldsParts";
 import { HoldsList } from "../../account/HoldsList";
+import { ProfileAvatar, usePlayerProfileArt } from "../../account/profileArt";
 import { SignInDialog } from "../../account/SignInDialog";
+import { useVisiting } from "../../account/VisitParts";
 import { syncDot, syncLine } from "../../account/syncText";
 import { cn } from "../../cn";
 import { Button } from "../../primitives";
@@ -273,7 +279,7 @@ const pill =
 
 /** What the account holds: what is always in it, the player's choices,
  *  and what is coming (HoldsList). */
-export function HoldsRow({ level, disabled }: SettingsRowProps) {
+export function HoldsRow({ level, disabled, searchResult }: SettingsRowProps) {
   // Everything while nobody chose: an account from before there was a choice.
   const holds = useAccount((state) => state.session?.holds) ?? HOLDS_EVERYTHING;
   // The answer the player clicked; the dialog says what it does first.
@@ -293,6 +299,7 @@ export function HoldsRow({ level, disabled }: SettingsRowProps) {
           <HoldsList
             holds={holds}
             disabled={disabled}
+            defaultExpanded={searchResult ?? false}
             onChoose={(id, inAccount) => setChanging({ id, inAccount })}
           />
         }
@@ -307,6 +314,21 @@ export function HoldsRow({ level, disabled }: SettingsRowProps) {
       ) : null}
     </>
   );
+}
+
+function deviceLabels(device: AccountDevice, names: PcNames, here = false) {
+  if (device.kind === "pc") {
+    // The account hears of a new computer name at the next sign-in.
+    const original = (here && thisPcName()) || device.name;
+    return { original, name: pcLabel(original, names) };
+  }
+  if (device.kind === "ios" && device.installUuid) {
+    // Older sign-ins can still say "iPhone" or have a personal device name.
+    const original = iphoneComputerName(device.installUuid);
+    const fallback = device.name === "iPhone" ? original : device.name;
+    return { original, name: names[original.toLowerCase()]?.name ?? fallback };
+  }
+  return { original: device.name, name: device.name };
 }
 
 /** The PCs of the account, with a way to remove the others or sign them
@@ -349,16 +371,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                 const here = device.id === session?.deviceId;
                 const browser = device.kind === "web";
                 const visit = device.kind === "visit";
-                // Only a PC is named: no session was played on the others.
-                // The account hears of a new computer name at the next
-                // sign-in, this PC knows its own.
-                const computer =
-                  device.kind === "pc"
-                    ? ((here && thisPcName()) || device.name)
-                    : null;
-                const name = computer
-                  ? pcLabel(computer, pcNames)
-                  : device.name;
+                const { original, name } = deviceLabels(device, pcNames, here);
                 const Icon =
                   browser || device.kind === "ios"
                     ? Smartphone
@@ -395,9 +408,9 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 date: formatNumericDate(device.createdAt),
                                 seen: formatNumericDate(device.lastSeenAt),
                               })
-                            : computer && name !== computer
+                            : name !== original
                               ? t("{{computer}} · Last seen {{date}}", {
-                                  computer,
+                                  computer: original,
                                   date: formatNumericDate(device.lastSeenAt),
                                 })
                               : t("Last seen {{date}}", {
@@ -405,12 +418,12 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                                 })}
                       </div>
                     </div>
-                    {computer ? (
+                    {device.kind === "pc" ? (
                       <Button
                         variant="ghost"
                         disabled={disabled}
                         className="h-[30px] px-2.5 text-[13px]"
-                        onClick={() => setRenaming(computer)}
+                        onClick={() => setRenaming(original)}
                       >
                         {t("Rename")}
                       </Button>
@@ -435,9 +448,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
       {removing ? (
         <RemovePcDialog
           device={removing}
-          name={
-            removing.kind === "pc" ? pcLabel(removing.name, pcNames) : undefined
-          }
+          name={deviceLabels(removing, pcNames).name}
           onClose={() => setRemoving(null)}
         />
       ) : null}
@@ -492,6 +503,7 @@ export function WebLibraryRow({ level, disabled }: SettingsRowProps) {
 /** The address this PC is signed in with, and signing out. */
 export function SignOutRow({ level, disabled }: SettingsRowProps) {
   const email = useAccount((state) => state.session?.email ?? "");
+  const art = usePlayerProfileArt();
   const [signingOut, setSigningOut] = useState(false);
   return (
     <>
@@ -499,7 +511,10 @@ export function SignOutRow({ level, disabled }: SettingsRowProps) {
         id="accountSignOut"
         level={level}
         disabled={disabled}
-        title={email}
+        icon={
+          <ProfileAvatar art={art} className="h-8 w-8 ring-1 ring-border" />
+        }
+        title={<span className="[overflow-wrap:anywhere]">{email}</span>}
         description={t(
           "Settings, launcher sign-ins, paths and launch files stay on each PC.",
         )}
@@ -564,7 +579,9 @@ export function DownloadDataRow({ level, disabled }: SettingsRowProps) {
   );
 }
 
-export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
+export function DeleteAccountRow({ level, disabled: off }: SettingsRowProps) {
+  const visiting = useVisiting();
+  const disabled = off || visiting;
   const [deleting, setDeleting] = useState(false);
   return (
     <>
@@ -573,9 +590,13 @@ export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
         level={level}
         disabled={disabled}
         title={t("Delete account")}
-        description={t(
-          "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
-        )}
+        description={
+          visiting
+            ? t("Not during a visit")
+            : t(
+                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+              )
+        }
         control={
           <Button
             icon={Trash2}
@@ -587,7 +608,7 @@ export function DeleteAccountRow({ level, disabled }: SettingsRowProps) {
           </Button>
         }
       />
-      {deleting ? (
+      {deleting && !visiting ? (
         <DeleteAccountDialog onClose={() => setDeleting(false)} />
       ) : null}
     </>

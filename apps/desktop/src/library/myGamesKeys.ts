@@ -1,3 +1,4 @@
+import { gameSecondsRefFromKey } from "@playcounter/core/gameSeconds";
 import { adapterFor } from "@playcounter/core/emulators/registry";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import {
@@ -12,6 +13,7 @@ import {
 type MyGamesSources = Pick<
   AppState,
   | "recentSessions"
+  | "archivedPhoneGames"
   | "activeSessions"
   | "exeCache"
   | "scopedExeLinks"
@@ -63,6 +65,11 @@ export function myGamesKeys(state: MyGamesSources): Set<string> {
         coverUrl: session.coverUrl,
       }),
     );
+  }
+
+  for (const [key, phone] of Object.entries(state.archivedPhoneGames ?? {})) {
+    const ref = gameSecondsRefFromKey(key);
+    if (ref) keys.add(resolvedCanonicalGameKey({ ...ref, ...phone }, resolveIgdbId));
   }
 
   const files = [

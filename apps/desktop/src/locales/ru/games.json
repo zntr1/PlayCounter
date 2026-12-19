@@ -377,5 +377,8 @@
   "Restore {{count}} hidden_one": "Показать {{count}} скрытый",
   "Restore {{count}} hidden_few": "Показать {{count}} скрытых",
   "Restore {{count}} hidden_many": "Показать {{count}} скрытых",
-  "Restore {{count}} hidden_other": "Показать {{count}} скрытых"
+  "Restore {{count}} hidden_other": "Показать {{count}} скрытых",
+  "Origin": "Источник",
+  "Recorded on iPhone": "Учтено на iPhone",
+  "Marked as a mobile game": "Отмечено как мобильная игра"
 }

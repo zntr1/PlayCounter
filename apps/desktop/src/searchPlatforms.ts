@@ -153,3 +153,19 @@ export function formatSearchPlatforms(
     hasPc: pcEntries.length > 0,
   };
 }
+
+// Suggest a platform only for an unambiguous catalog result. A phone port
+// alone says nothing about which version the player owns.
+const PHONE_PLATFORMS = new Set([
+  "ios",
+  "android",
+  "windows phone",
+  "legacy mobile device",
+  "n-gage",
+]);
+export function mobilePlatformsOnly(platforms?: readonly string[]) {
+  return (
+    !!platforms?.length &&
+    platforms.every((name) => PHONE_PLATFORMS.has(name.trim().toLowerCase()))
+  );
+}

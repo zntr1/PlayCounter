@@ -1,6 +1,27 @@
+import type { Settings } from "@playcounter/shared";
+import type { HotkeySetting } from "./hotkeys";
 import { getT } from "./i18n";
+import { currentPlatform } from "./platform";
 
 const t = getT("settings");
+
+export function hotkeyTooltip(
+  label: string,
+  shortcut: string | null | undefined,
+  unsetHint: string,
+) {
+  return `${label} (${shortcut ? formatHotkey(shortcut) : unsetHint})`;
+}
+
+/** Only suggest shortcuts the player can configure for this session. */
+export function sessionHotkeyTooltip(
+  label: string,
+  shortcuts: Settings | null,
+  setting: HotkeySetting,
+) {
+  if (!shortcuts || currentPlatform() === "macos") return label;
+  return hotkeyTooltip(label, shortcuts[setting], t("set a shortcut in Settings"));
+}
 
 /** A saved shortcut as the player reads it, in the app's language. */
 export function formatHotkey(shortcut: string | null | undefined) {

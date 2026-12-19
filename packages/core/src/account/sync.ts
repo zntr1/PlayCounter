@@ -4,7 +4,7 @@ import {
   MAX_STORED_SESSIONS,
   splitStoredSessions,
 } from "../sessionPersistence";
-import { foldSessionsIntoArchive } from "../sessionArchive";
+import { foldSessionsIntoArchive, readPhoneArchive } from "../sessionArchive";
 import { addLibrary, type Added, type AddReport } from "./addLibrary";
 import { leaveOutGames } from "./addPreview";
 import { AccountApiError, type AccountApi } from "./api";
@@ -235,6 +235,7 @@ export function keepNewestSessions(
         asRecord<number>(saved.archivedPlaythroughSeconds),
         asRecord<number>(saved.archivedConsoleSeconds),
         asRecord(saved.archivedCounts) as ArchivedCounts,
+        readPhoneArchive(saved.archivedPhoneGames),
       ),
     );
   }

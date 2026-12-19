@@ -1,3 +1,4 @@
+import type { ArchivedPhoneGames } from "./sessionArchive";
 import { VERIFIED_COUNTS, type Session } from "@playcounter/shared";
 import { dailyTotals, getSessionGameKey, summaryStats } from "./historyStats";
 import {
@@ -84,6 +85,7 @@ export type MilestoneInput = {
   archivedGameSeconds: Record<string, number>;
   /** The console part of archivedGameSeconds (see isConsoleSession). */
   archivedConsoleSeconds?: Record<string, number>;
+  archivedPhoneGames?: ArchivedPhoneGames;
   playtimeAdjustments: Record<string, number>;
   verifiedContributions: number;
   verifiedEmulatorContributions?: number;
@@ -197,6 +199,7 @@ export function gameLifetimeTotals(
     | "sessions"
     | "archivedGameSeconds"
     | "archivedConsoleSeconds"
+    | "archivedPhoneGames"
     | "playtimeAdjustments"
     | "providerFloors"
     | "resolveIgdbId"
@@ -212,8 +215,16 @@ export function gameLifetimeTotals(
   for (const [key, seconds] of Object.entries(input.archivedGameSeconds)) {
     const ref = gameSecondsRefFromKey(key);
     if (!ref) continue;
-    const canonicalKey = resolvedCanonicalGameKey(ref, input.resolveIgdbId);
+    const phone = input.archivedPhoneGames?.[key];
+    const canonicalKey = resolvedCanonicalGameKey(
+      { ...ref, ...phone },
+      input.resolveIgdbId,
+    );
     const game = games.get(canonicalKey) ?? emptyGame();
+    if (phone) {
+      game.name ||= phone.gameName;
+      game.coverUrl ||= phone.coverUrl;
+    }
     game.recordedSeconds += Math.max(0, seconds);
     games.set(canonicalKey, game);
     rememberAlias(canonicalKey, key);
@@ -323,6 +334,7 @@ export function recordedSecondsByGame(
     | "sessions"
     | "archivedGameSeconds"
     | "archivedConsoleSeconds"
+    | "archivedPhoneGames"
     | "resolveIgdbId"
   >,
 ) {
@@ -331,6 +343,7 @@ export function recordedSecondsByGame(
     {
       archivedSeconds: number;
       archivedConsoleSeconds: number;
+      archivedPhoneSeconds: number;
       sessions: {
         startedMs: number;
         seconds: number;
@@ -342,7 +355,12 @@ export function recordedSecondsByGame(
   const game = (key: string) => {
     let entry = games.get(key);
     if (!entry) {
-      entry = { archivedSeconds: 0, archivedConsoleSeconds: 0, sessions: [] };
+      entry = {
+        archivedSeconds: 0,
+        archivedConsoleSeconds: 0,
+        archivedPhoneSeconds: 0,
+        sessions: [],
+      };
       games.set(key, entry);
     }
     return entry;
@@ -350,8 +368,15 @@ export function recordedSecondsByGame(
   for (const [key, seconds] of Object.entries(input.archivedGameSeconds)) {
     const ref = gameSecondsRefFromKey(key);
     if (!ref) continue;
-    game(resolvedCanonicalGameKey(ref, input.resolveIgdbId)).archivedSeconds +=
-      Math.max(0, seconds);
+    const phone = input.archivedPhoneGames?.[key];
+    const row = game(
+      resolvedCanonicalGameKey({ ...ref, ...phone }, input.resolveIgdbId),
+    );
+    row.archivedSeconds += Math.max(0, seconds);
+    row.archivedPhoneSeconds += Math.min(
+      Math.max(0, seconds),
+      phone?.seconds ?? 0,
+    );
   }
   for (const [key, seconds] of Object.entries(
     input.archivedConsoleSeconds ?? {},
@@ -359,7 +384,10 @@ export function recordedSecondsByGame(
     const ref = gameSecondsRefFromKey(key);
     if (!ref) continue;
     game(
-      resolvedCanonicalGameKey(ref, input.resolveIgdbId),
+      resolvedCanonicalGameKey(
+        { ...ref, ...input.archivedPhoneGames?.[key] },
+        input.resolveIgdbId,
+      ),
     ).archivedConsoleSeconds += Math.max(0, seconds);
   }
   for (const session of input.sessions) {
@@ -387,7 +415,7 @@ export function recordedSecondsByGame(
         side === "console"
           ? Math.min(entry.archivedConsoleSeconds, entry.archivedSeconds)
           : side === "phone"
-            ? 0
+            ? entry.archivedPhoneSeconds
             : entry.archivedSeconds,
       ),
     );

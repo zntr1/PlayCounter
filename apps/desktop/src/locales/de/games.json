@@ -349,5 +349,8 @@
   "Hidden from this game": "Für dieses Spiel ausgeblendet",
   "Hidden media restored": "Ausgeblendete Medien wiederhergestellt",
   "Restore {{count}} hidden_one": "{{count}} ausgeblendetes wiederherstellen",
-  "Restore {{count}} hidden_other": "{{count}} ausgeblendete wiederherstellen"
+  "Restore {{count}} hidden_other": "{{count}} ausgeblendete wiederherstellen",
+  "Origin": "Herkunft",
+  "Recorded on iPhone": "Auf dem iPhone erfasst",
+  "Marked as a mobile game": "Als Handyspiel markiert"
 }

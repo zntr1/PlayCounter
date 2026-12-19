@@ -692,6 +692,8 @@ export interface Session {
   /** Local organization only; absent for the game's default playthrough.
    *  Never included in tracking API payloads. */
   playthroughId?: string;
+  /** Deliberately split while playing. Keep even a sub-minute run. */
+  playthroughLap?: true;
   gameId: number;
   igdbId?: number;
   gameName?: string;
@@ -714,10 +716,10 @@ export interface Session {
   dayOnly?: true;
   /** The console of a "playstation" session. */
   console?: "PS5" | "PS4";
-  /** The computer name of the PC that recorded it. Absent where no PC did or
-   *  nobody can tell: entered by hand, a PlayStation session, a visit, time
-   *  that came in with a backup, sessions from before this was kept. Never
-   *  included in tracking API payloads. */
+  /** Key for the device's synced name. The computer name on PCs, or
+   *  iPhone- plus the first 12 uppercase hex digits of the installation id.
+   *  Absent on manual, PlayStation, visit and older sessions without a known
+   *  device. Never included in tracking API payloads. */
   pc?: string;
   emulator?: EmulatorLaunchContext;
   /** What the player wrote about this session. Local only, never included in
@@ -882,6 +884,8 @@ export interface Settings {
   liveTimerHotkey?: string | null;
   /** Pauses or resumes the running game's clock. */
   pauseTimerHotkey?: string | null;
+  nextPlaythroughHotkey?: string | null;
+  restartSessionHotkey?: string | null;
   screenshotHotkey?: string | null;
   /** Opens the running game's pictures over the game
    *  (docs/session-screenshots-plan.md). */
@@ -1088,6 +1092,17 @@ export interface AccountSignInStartPayload {
   /** The language PlayCounter runs in on this PC: the code's email is
    *  written in it. English when absent or unknown. */
   language?: string;
+}
+
+export interface AccountDeleteStartPayload {
+  /** The language PlayCounter runs in on this device: the deletion code's
+   *  email is written in it. English when absent or unknown. */
+  language?: string;
+}
+
+export interface AccountDeleteFinishPayload {
+  /** The 6-digit confirmation code sent to the account's email address. */
+  code: string;
 }
 
 export interface AccountSignInFinishPayload {

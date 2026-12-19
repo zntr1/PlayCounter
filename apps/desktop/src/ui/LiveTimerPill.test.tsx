@@ -67,7 +67,11 @@ it("paused: stands still and keeps Resume in sight", async () => {
   await act(() =>
     root.render(
       <LiveTimerPill
-        payload={{ ...payload, pausedAtMs: start + 50 * 60_000 }}
+        payload={{
+          ...payload,
+          pausedAtMs: start + 50 * 60_000,
+          pauseTooltip: "Resume (Ctrl+P)",
+        }}
         onTogglePause={vi.fn()}
       />,
     ),
@@ -75,6 +79,7 @@ it("paused: stands still and keeps Resume in sight", async () => {
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(container.textContent).toBe("0:50:00");
   expect(container.querySelector(".live-timer-paused")).not.toBeNull();
+  expect(button()!.title).toBe("Resume (Ctrl+P)");
   expect(button()!.getAttribute("aria-label")).toBe(
     "Resume the timer for Elden Ring",
   );

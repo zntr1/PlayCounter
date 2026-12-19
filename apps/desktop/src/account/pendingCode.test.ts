@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   CODE_VALID_MS,
   codeSentTo,
+  deleteCodePendingFor,
   forgetCodeSent,
+  forgetDeleteCodeSent,
   rememberCodeSent,
+  rememberDeleteCodeSent,
 } from "./pendingCode";
 
 // docs/accounts-plan.md, "The sign-in window comes back to the code".
@@ -37,5 +40,32 @@ describe("a code that was sent and still works", () => {
     rememberCodeSent("phil@example.com", START);
     forgetCodeSent();
     expect(codeSentTo(START + 1)).toBeNull();
+  });
+});
+
+describe("a deletion code that was sent and still works", () => {
+  afterEach(() => forgetDeleteCodeSent());
+
+  it("is remembered for its account until it expires", () => {
+    expect(deleteCodePendingFor("account-1", START)).toBe(false);
+    rememberDeleteCodeSent("account-1", START);
+    expect(deleteCodePendingFor("account-1", START + 1)).toBe(true);
+    expect(deleteCodePendingFor("account-1", START + CODE_VALID_MS - 1)).toBe(
+      true,
+    );
+    expect(deleteCodePendingFor("account-1", START + CODE_VALID_MS)).toBe(
+      false,
+    );
+    expect(deleteCodePendingFor("account-1", START + 1)).toBe(false);
+  });
+
+  it("does not carry over to another account and can be forgotten", () => {
+    rememberDeleteCodeSent("account-1", START);
+    expect(deleteCodePendingFor("account-2", START + 1)).toBe(false);
+    expect(deleteCodePendingFor("account-1", START + 1)).toBe(false);
+
+    rememberDeleteCodeSent("account-1", START);
+    forgetDeleteCodeSent();
+    expect(deleteCodePendingFor("account-1", START + 1)).toBe(false);
   });
 });

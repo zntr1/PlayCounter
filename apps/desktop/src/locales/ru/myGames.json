@@ -301,8 +301,6 @@
   "Launch options": "Параметры запуска",
   "Change launch file…": "Сменить файл запуска…",
   "Appearance": "Внешний вид",
-  "Journal": "Дневник",
-  "Open journal for {{name}}": "Открыть дневник {{name}}",
   "More actions for {{name}}": "Другие действия с {{name}}",
   "Matching": "Привязка",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "Пример проверен как {{name}}. Ничего не отправлено и не сохранено в библиотеке.",
@@ -845,5 +843,11 @@
   "Show in console mode": "Показывать в режиме консоли",
   "As a tab in the top bar. Its games stay on the other tabs.": "Как вкладка на верхней панели. Игры остаются на других вкладках.",
   "Return to game": "Вернуться в игру",
-  "Return to {{name}}": "Вернуться в {{name}}"
+  "Return to {{name}}": "Вернуться в {{name}}",
+  "Mobile": "Телефон",
+  "Mobile games": "Мобильные игры",
+  "Mobile game": "Мобильная игра",
+  "Mark as mobile game": "Отметить как мобильную игру",
+  "Remove mobile tag": "Снять отметку мобильной игры",
+  "New PC sessions won't be tracked yet": "Новые сеансы на ПК пока не учитываются"
 }

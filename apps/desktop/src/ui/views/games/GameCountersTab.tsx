@@ -143,7 +143,7 @@ export function GameCountersTab({ game }: { game: GameSummary }) {
   };
 
   const playthroughs = [
-    { id: null as string | null, name: defaultPlaythroughName() },
+    { id: null as string | null, name: defaultPlaythroughName(journal) },
     ...journal.playthroughs.map((p) => ({
       id: p.id as string | null,
       name: p.name,

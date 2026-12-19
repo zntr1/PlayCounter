@@ -144,6 +144,7 @@ export function AchievementsView() {
   const sessions = useAppStore((state) => state.recentSessions);
   const archivedSeconds = useAppStore((state) => state.archivedSeconds);
   const archivedGameSeconds = useAppStore((state) => state.archivedGameSeconds);
+  const archivedPhoneGames = useAppStore((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = useAppStore(
     (state) => state.archivedConsoleSeconds,
   );
@@ -168,6 +169,7 @@ export function AchievementsView() {
         archivedSeconds,
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         playtimeAdjustments,
         providerFloors: providerFloors(libraryImports.values()),
         verifiedContributions,
@@ -176,6 +178,7 @@ export function AchievementsView() {
       }),
     [
       archivedConsoleSeconds,
+      archivedPhoneGames,
       archivedGameSeconds,
       archivedSeconds,
       playtimeAdjustments,

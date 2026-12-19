@@ -1,3 +1,4 @@
+import { gameSecondsRefFromKey } from "@playcounter/core/gameSeconds";
 import { create } from "zustand";
 import { rateLimitDelay } from "../rateLimitedFetch";
 import {
@@ -70,14 +71,18 @@ export function untrackableLibraryImports() {
  *  its own check. */
 export function untrackablePlayCounterGames() {
   const state = useAppStore.getState();
-  const skip = trackedIgdbIds(state);
+  if (!state.playcounterLibrary.size) return [];
+  const skip = trackedIgdbIds(state, { includeMobile: true });
   for (const entry of state.libraryImports.values()) skip.add(entry.igdbId);
   return [...state.playcounterLibrary.values()].filter(
     (entry) => !skip.has(entry.igdbId),
   );
 }
 
-function trackedIgdbIds(state: AppState) {
+function trackedIgdbIds(
+  state: AppState,
+  options: { includeMobile?: boolean } = {},
+) {
   const resolve = createGameIdentityResolver(
     state.gameMetadata,
     state.exeCache,
@@ -87,7 +92,7 @@ function trackedIgdbIds(state: AppState) {
   const add = (game: {
     gameId?: number;
     igdbId?: number;
-    source?: "igdb" | "community" | "custom";
+    source?: "igdb" | "community" | "custom" | null;
     gameName?: string;
   }) => {
     const id =
@@ -103,6 +108,18 @@ function trackedIgdbIds(state: AppState) {
   for (const link of state.scopedExeLinks.values()) add(link);
   for (const mapping of state.emulatorMappings.values()) {
     if (mapping.decision === "game") add(mapping);
+  }
+  // Only for the standalone PlayCounter entry. An actual PC import of the
+  // same game must still get its own matching offers.
+  if (options.includeMobile) {
+    for (const journal of Object.values(state.gameJournals))
+      if (journal.mobile === true) add(journal.game);
+    for (const session of state.recentSessions)
+      if (session.origin === "iphone") add(session);
+    for (const [key, phone] of Object.entries(state.archivedPhoneGames)) {
+      const ref = gameSecondsRefFromKey(key);
+      if (ref) add({ ...ref, ...phone });
+    }
   }
   return tracked;
 }

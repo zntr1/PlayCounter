@@ -287,7 +287,7 @@ describe("the steps in Settings", () => {
     });
   });
 
-  it("show the four keys for playing, none of them preset", async () => {
+  it("shows all six keys for playing, none of them preset", async () => {
     await start();
     await goTo("keys");
     const section = container.querySelector(
@@ -302,8 +302,10 @@ describe("the steps in Settings", () => {
       "quickNoteHotkey",
       "liveTimerHotkey",
       "pauseTimerHotkey",
+      "restartSessionHotkey",
+      "nextPlaythroughHotkey",
     ]);
-    expect(section.textContent!.match(/Not set/g)).toHaveLength(4);
+    expect(section.textContent!.match(/Not set/g)).toHaveLength(6);
   });
 
   it("only point: the guide changes no setting", async () => {

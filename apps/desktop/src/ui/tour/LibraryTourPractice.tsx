@@ -396,7 +396,7 @@ function PracticeLibrary({
             state().updatePlaythrough(LIBRARY_TOUR_GAME, run.id, {
               completedAt: null,
             });
-          // "Click Default playthrough, then Make active" starts from here.
+          // The learner chooses the default for future sessions.
           if (stepId === "active-run")
             state().setActivePlaythrough(LIBRARY_TOUR_GAME, run.id);
         }
@@ -418,7 +418,7 @@ function PracticeLibrary({
             stepId === "session-note"
               ? // A playthrough that has a session to write the note for.
                 (own()[0]?.playthroughId ?? null)
-              : ["active-run", "run-note", "finish-run"].includes(stepId)
+              : ["run-note", "finish-run"].includes(stepId)
                 ? run?.id
                 : null,
         };

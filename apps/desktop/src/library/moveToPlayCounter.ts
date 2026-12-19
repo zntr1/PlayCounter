@@ -100,6 +100,7 @@ export function moveGamesToPlayCounter(games: readonly MoveTarget[]) {
     archivedGameSeconds: result.archivedGameSeconds,
     archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
     archivedConsoleSeconds: result.archivedConsoleSeconds,
+    archivedPhoneGames: result.archivedPhoneGames,
     archivedCounts: result.archivedCounts,
   });
   // A game moved away from its launcher must not come back as a new game.
@@ -200,6 +201,7 @@ function applyGameMove(
     sessions: state.recentSessions,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     resolveIgdbId: createGameIdentityResolver(
       state.gameMetadata,
       state.exeCache,

@@ -127,7 +127,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("Keys that work inside the game"),
         body: t(
-          "The shortcuts under <b>While you play</b> show the session time, open a note box, move the clock and pause, all without leaving the game. You pick the keys: click a field and press them.",
+          "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.",
         ),
       },
       finish,

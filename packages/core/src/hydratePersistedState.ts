@@ -85,7 +85,11 @@ import {
   type PersonalShelf,
 } from "./personalLibrary";
 import { sanitizeRejectedGameFiles } from "./rejectedGameFiles";
-import { foldSessionsIntoArchive } from "./sessionArchive";
+import {
+  foldSessionsIntoArchive,
+  readPhoneArchive,
+  type ArchivedPhoneGames,
+} from "./sessionArchive";
 import { splitStoredSessions } from "./sessionPersistence";
 import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
 
@@ -147,6 +151,7 @@ export type PersistedState = {
   archivedSeconds?: number;
   archivedGameSeconds?: Record<string, number>;
   archivedConsoleSeconds?: Record<string, number>;
+  archivedPhoneGames?: ArchivedPhoneGames;
   playtimeAdjustments?: Record<string, number>;
   customHeroArt?: unknown;
   customCoverArt?: unknown;
@@ -952,6 +957,7 @@ export function hydratePersistedState(
       signed: false,
     }),
     sanitizeArchivedCounts(persisted.archivedCounts),
+    readPhoneArchive(persisted.archivedPhoneGames),
   );
   const hydratedResolver = createGameIdentityResolver(
     gameMetadataMap,
@@ -964,6 +970,7 @@ export function hydratePersistedState(
       sessions: hydratedSessions,
       archivedGameSeconds: hydratedArchive.archivedGameSeconds,
       archivedConsoleSeconds: hydratedArchive.archivedConsoleSeconds,
+      archivedPhoneGames: hydratedArchive.archivedPhoneGames,
       resolveIgdbId: hydratedResolver,
     }),
   );
@@ -976,6 +983,7 @@ export function hydratePersistedState(
       sessions: hydratedSessions,
       archivedGameSeconds: hydratedArchive.archivedGameSeconds,
       archivedConsoleSeconds: hydratedArchive.archivedConsoleSeconds,
+      archivedPhoneGames: hydratedArchive.archivedPhoneGames,
       providerFloors: providerFloors(libraryImports.values()),
       resolveIgdbId: hydratedResolver,
     }) ||
@@ -1134,6 +1142,7 @@ export function hydratePersistedState(
       archivedSeconds: hydratedArchive.archivedSeconds,
       archivedGameSeconds: hydratedArchive.archivedGameSeconds,
       archivedConsoleSeconds: hydratedArchive.archivedConsoleSeconds,
+      archivedPhoneGames: hydratedArchive.archivedPhoneGames,
       playtimeAdjustments,
       customHeroArt: sanitizeCustomHeroArt(persisted.customHeroArt),
       customCoverArt: sanitizeCustomCoverArt(persisted.customCoverArt),

@@ -1,3 +1,4 @@
+import { UserRound } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { buildCoverWall } from "../../account/coverWall";
 import type { CardGame } from "@playcounter/core/account/playerCard";
@@ -66,6 +67,36 @@ export function useProfileArt(profile: PlayerProfile) {
 export function usePlayerProfileArt() {
   const profile = useAppStore((state) => state.playerProfile);
   return useProfileArt(profile);
+}
+
+/** The small round picture in the title bar and next to the account email. */
+export function ProfileAvatar({
+  art,
+  className,
+}: {
+  art: ReturnType<typeof usePlayerProfileArt>;
+  className: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-hover text-text-muted",
+        className,
+      )}
+    >
+      {art.picture ? (
+        <GameCover
+          src={art.picture}
+          alt=""
+          className={PICTURE_FILL}
+          style={cropStyle(art.crop)}
+        />
+      ) : (
+        <UserRound size={18} />
+      )}
+    </span>
+  );
 }
 
 /** A game's wide art (the banner's sources, ui/GameBanner.tsx), or its cover

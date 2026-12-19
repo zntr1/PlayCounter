@@ -28,7 +28,6 @@ import clsx from "clsx";
 import {
   AlertTriangle,
   Ban,
-  BookOpen,
   CalendarDays,
   Clipboard,
   Check,
@@ -42,6 +41,7 @@ import {
   Flag,
   FolderOpen,
   FolderSearch,
+  Smartphone,
   Gamepad2,
   Grid2X2,
   Grid3X3,
@@ -157,6 +157,7 @@ import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
 import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
   buildOwnGames,
+  withMobileTags,
   keepUnchangedGames,
   type GameSummary,
 } from "@playcounter/core/library/ownGames";
@@ -234,6 +235,7 @@ import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { GameDetailsDialog, type DetailsTab } from "./games/GameDetailsDialog";
+import type { PlaythroughTargetOptions } from "./games/GamePlaythroughsTab";
 import {
   type GameDetailsRequest,
   useGameDetailsRequest,
@@ -274,6 +276,7 @@ import { LibraryGameDropHint } from "../LibraryGameDropHint";
 import { useEscapeClearsSearch } from "../useEscapeClearsSearch";
 import {
   defaultPlaythroughName,
+  playthroughCompletionDates,
   journalHiddenIn,
   matchesLibraryFilters,
   normalizeLibraryFilters,
@@ -304,7 +307,7 @@ import { cn } from "../cn";
 import { createLibraryTourStore } from "../tour/libraryTourStore";
 import { TourSampleSearch } from "../tour/TourSampleSearch";
 import { StatsPractice } from "../tour/TourStatsPractice";
-import { GameJournalHost } from "../GameJournalDialog";
+import { summaryForJournalGame } from "../GameJournalDialog";
 import {
   LAST_PLAYED_PROMOTION_DELAY_MS,
   compareMyGames,
@@ -353,7 +356,8 @@ import {
 import { nextControllerLibraryView } from "../../controllerInput";
 import {
   hasUnknownProviderPlaytime,
-  isConsoleOnlyGame,
+  isOffPcOnlyGame,
+  mobileOrigin,
   libraryProviders,
   trackingUnavailableMessage,
 } from "../providerLibrary";
@@ -382,6 +386,7 @@ import {
 import {
   COVER_GAP,
   coverGapStyle,
+  DEFAULT_MY_GAMES_PRESENTATION,
   type MyGamesCardSize,
 } from "@playcounter/core/ui/myGamesPresentation";
 import { useCoverGlow } from "../useCoverGlow";
@@ -724,6 +729,7 @@ export function MyGamesView({
   const personalShelves = useAppStore((s) => s.personalShelves);
   const savePersonalShelf = useAppStore((s) => s.savePersonalShelf);
   const journalFor = useLibraryJournalLookup();
+  const gameJournals = usePersonalLibraryState((state) => state.gameJournals);
   const tourDemo = useTourDemo();
   const [demoPlaytime, setDemoPlaytime] = useState({
     addedSeconds: 0,
@@ -812,6 +818,7 @@ export function MyGamesView({
     activeSessions,
     archivedGameSeconds,
     archivedConsoleSeconds,
+    archivedPhoneGames,
   } = useLibrarySessionState();
   const libraryTab = useAppStore((state) => state.libraryTab);
   const setLibraryTab = useAppStore((state) => state.setLibraryTab);
@@ -840,7 +847,8 @@ export function MyGamesView({
     (state) => state.settings.showDurationDays,
   );
   const cardSize = useAppStore(
-    (state) => state.settings.libraryCardSize ?? "grid",
+    (state) =>
+      state.settings.libraryCardSize ?? DEFAULT_MY_GAMES_PRESENTATION.cardSize,
   );
   const gridColumns = useAppStore(
     (state) => state.settings.libraryGridColumns ?? null,
@@ -1028,9 +1036,16 @@ export function MyGamesView({
         sessions,
         archivedGameSeconds,
         archivedConsoleSeconds,
+        archivedPhoneGames,
         resolveIgdbId,
       }),
-    [archivedConsoleSeconds, archivedGameSeconds, resolveIgdbId, sessions],
+    [
+      archivedPhoneGames,
+      archivedConsoleSeconds,
+      archivedGameSeconds,
+      resolveIgdbId,
+      sessions,
+    ],
   );
   const localLinks = useMemo(
     () => listLocalLinks(exeCache, scopedExeLinks),
@@ -1188,6 +1203,7 @@ export function MyGamesView({
       buildOwnGames({
         activeSessions,
         archivedGameSeconds,
+        archivedPhoneGames,
         blacklist,
         exeCache,
         emulatorAutoLaunchTargets,
@@ -1212,6 +1228,7 @@ export function MyGamesView({
     [
       activeSessions,
       archivedGameSeconds,
+      archivedPhoneGames,
       blacklist,
       exeCache,
       emulatorAutoLaunchTargets,
@@ -1242,9 +1259,9 @@ export function MyGamesView({
     () =>
       (keptOwnGames.current = keepUnchangedGames(
         keptOwnGames.current,
-        builtOwnGames,
+        withMobileTags(builtOwnGames, gameJournals, resolveIgdbId),
       )),
-    [builtOwnGames],
+    [builtOwnGames, gameJournals, resolveIgdbId],
   );
 
   const demoGames = useMemo<GameSummary[]>(() => {
@@ -1284,13 +1301,17 @@ export function MyGamesView({
   const sampleOnly = tourDemo.active;
   const games = sampleOnly ? demoGames : ownGames;
 
-  // Details opened outside the grid (Now Playing's "Counters", the banner).
+  // Details opened outside the grid (Now Playing's "Counters", the banner,
+  // or any Playthroughs/Note deep-link via openGameJournal).
   // Not on the game's card, which may not be built yet or is hidden by a
   // search, filter, tab or shelf: a copy of the card without the card
   // (detailsOnly) opens it, so it has every action the card's Details has.
   const detailsRequest = useGameDetailsRequest((state) => state.request);
+  const journalTarget = useAppStore((state) => state.journalTarget);
+  const journalSeqRef = useRef(0);
   const [detailsHost, setDetailsHost] = useState<
-    (GameDetailsRequest & { id: number; open: boolean }) | null
+    | (GameDetailsRequest & { id: number; open: boolean; fromJournal?: boolean })
+    | null
   >(null);
   useEffect(() => {
     if (!detailsRequest) return;
@@ -1300,8 +1321,41 @@ export function MyGamesView({
       ...detailsRequest,
       id: (current?.id ?? 0) + 1,
       open: true,
+      fromJournal: false,
     }));
   }, [detailsRequest]);
+  useEffect(() => {
+    if (sampleOnly) return;
+    if (!journalTarget) {
+      setDetailsHost((current) => (current?.fromJournal ? null : current));
+      return;
+    }
+    journalSeqRef.current += 1;
+    const playthroughTarget: PlaythroughTargetOptions = {
+      playthroughId: journalTarget.playthroughId,
+      editNote: journalTarget.tab === "note",
+      create: journalTarget.create,
+      fromSessionId: journalTarget.fromSessionId,
+      requestKey: journalSeqRef.current,
+    };
+    const targetSource = journalTarget.game.source ?? null;
+    setDetailsHost((current) => {
+      const sameGame =
+        current &&
+        current.gameId === journalTarget.game.gameId &&
+        current.source === targetSource;
+      return {
+        gameId: journalTarget.game.gameId,
+        source: targetSource,
+        tab: "playthroughs",
+        journal: playthroughTarget,
+        fallbackGame: journalTarget.game,
+        id: sameGame ? current.id : (current?.id ?? 0) + 1,
+        open: true,
+        fromJournal: true,
+      };
+    });
+  }, [journalTarget, sampleOnly]);
   useEffect(() => {
     // Opened once. When the copy is built again (back from the tray, the
     // first visit to My Games), Details and the menu stay closed.
@@ -1309,19 +1363,23 @@ export function MyGamesView({
       setDetailsHost({ ...detailsHost, open: false, menuPosition: undefined });
     }
   }, [detailsHost]);
-  const detailsGame = useMemo(
-    () =>
-      detailsHost
-        ? ownGames.find((game) =>
-            game.aliases.some(
-              (alias) =>
-                alias.gameId === detailsHost.gameId &&
-                alias.source === detailsHost.source,
-            ),
-          )
-        : undefined,
-    [detailsHost, ownGames],
-  );
+  const detailsGame = useMemo(() => {
+    if (!detailsHost) return undefined;
+    const found = ownGames.find(
+      (game) =>
+        game.aliases.some(
+          (alias) =>
+            alias.gameId === detailsHost.gameId &&
+            alias.source === detailsHost.source,
+        ) ||
+        (detailsHost.fallbackGame?.igdbId !== undefined &&
+          game.igdbId === detailsHost.fallbackGame.igdbId),
+    );
+    if (found) return found;
+    return detailsHost.fallbackGame
+      ? summaryForJournalGame(useAppStore.getState(), detailsHost.fallbackGame)
+      : undefined;
+  }, [detailsHost, ownGames]);
   useEffect(() => {
     // Not in the library: nothing to open, and nothing to open later either.
     if (detailsHost && !detailsGame) setDetailsHost(null);
@@ -1413,6 +1471,10 @@ export function MyGamesView({
     () => filterByLibraryTab(games, "unimported"),
     [games],
   );
+  const mobileGames = useMemo(
+    () => filterByLibraryTab(games, "mobile"),
+    [games],
+  );
   const hasImportedGames = providerTabInputs.some(
     (provider) => provider.gameCount > 0,
   );
@@ -1423,6 +1485,7 @@ export function MyGamesView({
     hideEmptyProviders: hideEmptyProviderTabs,
     allTabCount: allLibraryGames.length,
     unimportedGameCount: unimportedGames.length,
+    mobileGameCount: mobileGames.length,
     providers: providerTabInputs,
   }).map((tab) => ({
     ...tab,
@@ -1447,12 +1510,13 @@ export function MyGamesView({
     : undefined;
   const sourceGames = useMemo(() => {
     if (activeLibraryTab === "all") return games;
+    if (activeLibraryTab === "mobile") return mobileGames;
     if (activeLibraryTab === "unimported") return unimportedGames;
     return (
       providerTabGames.find((entry) => entry.config.id === activeLibraryTab)
         ?.games ?? []
     );
-  }, [activeLibraryTab, games, providerTabGames, unimportedGames]);
+  }, [activeLibraryTab, games, providerTabGames, unimportedGames, mobileGames]);
   const shelfCounts = useMemo(
     () =>
       sourceGames === games
@@ -1467,7 +1531,11 @@ export function MyGamesView({
   const activeTabKind = activeTabDescriptor?.kind ?? "all";
   const statTabLabel =
     activeProviderConfig?.label ??
-    (activeTabKind === "unimported" ? "PlayCounter" : t("All games"));
+    (activeTabKind === "mobile"
+      ? t("Mobile")
+      : activeTabKind === "unimported"
+        ? "PlayCounter"
+        : t("All games"));
   const availableStatDefinitions = useMemo(
     () => libraryStatDefinitionsForKind(activeTabKind),
     [activeTabKind],
@@ -1754,9 +1822,7 @@ export function MyGamesView({
           status: journal.status,
           statusAt: journal.statusAt,
           favorite: journal.favorite,
-          completedAt: journal.playthroughs.flatMap((playthrough) =>
-            playthrough.completedAt ? [playthrough.completedAt] : [],
-          ),
+          completedAt: playthroughCompletionDates(journal),
           shelfIds: personalShelves
             .filter((shelf) =>
               matchesShelf(game, journal, shelf.id, personalShelves),
@@ -1840,6 +1906,12 @@ export function MyGamesView({
           tab: detailsHost.tab,
           open: detailsHost.open && !detailsHost.menuPosition,
           menuPosition: detailsHost.menuPosition,
+          journal: detailsHost.journal,
+          onDetailsClose: () => {
+            if (useAppStore.getState().journalTarget) {
+              useAppStore.getState().openGameJournal(null);
+            }
+          },
         }}
         game={detailsGame}
         localLinks={localLinks}
@@ -2127,7 +2199,9 @@ export function MyGamesView({
                         ? activeProviderConfig.headline
                         : activeTabKind === "unimported"
                           ? t("PlayCounter games")
-                          : t("All games")}
+                          : activeTabKind === "mobile"
+                            ? t("Mobile games")
+                            : t("All games")}
                     </h2>
                     <LibrarySummaryChip
                       countLabel={
@@ -2830,6 +2904,13 @@ export function MyGamesView({
       )}
       {addingGame ? (
         <AddGameDialog
+          mobileOnlyIgdbIds={
+            new Set(
+              mobileGames.flatMap((game) =>
+                game.igdbId && isOffPcOnlyGame(game) ? [game.igdbId] : [],
+              ),
+            )
+          }
           libraryIgdbIds={
             new Set(
               addGameSample
@@ -3163,6 +3244,8 @@ export function GameLibraryCard({
     tab: DetailsTab;
     open: boolean;
     menuPosition?: { x: number; y: number };
+    journal?: PlaythroughTargetOptions;
+    onDetailsClose?: () => void;
   };
 }) {
   const [demoTotal, setDemoTotal] = useState<number | null>(null);
@@ -3203,11 +3286,27 @@ export function GameLibraryCard({
   const [sampleLibrary] = useState(() =>
     guideSample ? createSampleLibrary(originalGame) : null,
   );
-  const openLibraryJournal = usePersonalLibraryState((s) => s.openGameJournal);
-  const openGameJournal: typeof openLibraryJournal = (target) =>
-    sampleLibrary
-      ? sampleLibrary.getState().openGameJournal(target)
-      : openLibraryJournal(target);
+  const [samplePlaythroughTarget, setSamplePlaythroughTarget] = useState<
+    PlaythroughTargetOptions | undefined
+  >(undefined);
+  const sampleJournalSeq = useRef(0);
+  useEffect(() => {
+    if (!sampleLibrary) return;
+    return sampleLibrary.subscribe((next, prev) => {
+      if (next.journalTarget === prev.journalTarget) return;
+      if (!next.journalTarget) return;
+      sampleJournalSeq.current += 1;
+      setSamplePlaythroughTarget({
+        playthroughId: next.journalTarget.playthroughId,
+        editNote: next.journalTarget.tab === "note",
+        create: next.journalTarget.create,
+        fromSessionId: next.journalTarget.fromSessionId,
+        requestKey: sampleJournalSeq.current,
+      });
+      setDetailsTab("playthroughs");
+      setShowDetails(true);
+    });
+  }, [sampleLibrary]);
   const controllerKind = useControllerKind();
   // The tour walks through both halves, so its demo card always shows them.
   const originVisible = guideSample || showOrigin;
@@ -3345,6 +3444,11 @@ export function GameLibraryCard({
   const [detailsTab, setDetailsTab] = useState<DetailsTab>(
     detailsOnly?.tab ?? stage.details ?? "general",
   );
+  useEffect(() => {
+    if (!detailsOnly?.open) return;
+    setDetailsTab(detailsOnly.tab);
+    setShowDetails(true);
+  }, [detailsOnly?.open, detailsOnly?.tab, detailsOnly?.journal?.requestKey]);
   const openDetails = (tab: DetailsTab = "general") => {
     setDetailsTab(tab);
     setShowDetails(true);
@@ -3879,10 +3983,12 @@ export function GameLibraryCard({
     (!demo &&
       canLaunchExecutables &&
       (canConfigureLaunch || gameEmulatorMappings.length > 0));
-  const showLaunchNote = !showLaunchFooter && !demo && canLaunchExecutables;
-  // A game that only comes from PlayStation plays on the console: no file to
-  // pick, look for or warn about on this PC.
-  const consoleOnly = isConsoleOnlyGame(game);
+  const offPcOnly = isOffPcOnlyGame(game);
+  const showLaunchNote =
+    !showLaunchFooter &&
+    !demo &&
+    canLaunchExecutables &&
+    !(game.mobile && offPcOnly);
   // No known .exe: an Xbox game opens in Xbox; any other database game gets
   // its .exe picked here and checked like in Add game.
   const showOpenInXbox = showLaunchNote && xboxActions.showOpenInLauncher;
@@ -3897,10 +4003,7 @@ export function GameLibraryCard({
         }
       : null;
   const showPickLaunchFile =
-    showLaunchNote &&
-    !showOpenInXbox &&
-    !consoleOnly &&
-    launchFileGame !== null;
+    showLaunchNote && !showOpenInXbox && !offPcOnly && launchFileGame !== null;
   const launchFileDialog =
     settingLaunchFile && launchFileGame ? (
       <AddGameDialog
@@ -4104,7 +4207,9 @@ export function GameLibraryCard({
         )
       : undefined;
   const trackingUnavailable =
-    game.exeNames.length === 0 && game.emulatorContentKeys.length === 0;
+    !offPcOnly &&
+    !game.exeNames.some(Boolean) &&
+    game.emulatorContentKeys.length === 0;
   const offeredImportIndex = game.libraryImports.findIndex(
     (item, index) => importMatchOffers[index]?.entry === item.entry,
   );
@@ -4125,7 +4230,7 @@ export function GameLibraryCard({
       : undefined;
   // A PlayCounter game without a file checks like a launcher game.
   const playcounterMatchEntry =
-    trackingUnavailable && !matchCheckImportEntry && !consoleOnly
+    trackingUnavailable && !matchCheckImportEntry
       ? playcounterEntry
       : undefined;
   const playcounterMatchOffer =
@@ -4160,11 +4265,10 @@ export function GameLibraryCard({
   );
   // The New row's small cards carry no badges or warnings (Phil, 2026-11-03).
   const trackingWarningVisible =
-    showTrackingWarning &&
-    trackingUnavailable &&
-    !matchOffer &&
-    !consoleOnly &&
-    !compact;
+    showTrackingWarning && trackingUnavailable && !matchOffer && !compact;
+  const trackingWarningTitle = game.mobile
+    ? t("New PC sessions won't be tracked yet")
+    : t("New sessions won't be tracked yet");
   const trackingWarningMessage = trackingUnavailableMessage(
     importedProviders,
     canCheckMatches,
@@ -5576,38 +5680,52 @@ export function GameLibraryCard({
         onClose={() => setShowMoveToPlayCounter(false)}
       />
     ) : showDetails ? (
-      <GameDetailsDialog
-        // A guide's step can ask for another tab while Details is open.
-        key={demo ? detailsTab : undefined}
-        game={game}
-        initialTab={detailsTab}
-        launchKey={`${launchKey}:details`}
-        launchBlocked={launchBlocked}
-        onAcquireLaunch={onAcquireLaunch}
-        onReleaseLaunch={onReleaseLaunch}
-        onClose={() => {
-          setShowDetails(false);
-          // Looked at and closed: that is what a guide asks for.
-          finishSample();
-        }}
-        onDemoHistory={() => {
-          setShowDetails(false);
-          setDemoAction("history");
-        }}
-        onMoveToPlayCounter={
-          !demo && game.libraryImports.length > 0
-            ? requestMoveToPlayCounter
-            : undefined
-        }
-        onReportFile={
-          demo
-            ? undefined
-            : (exeName) => {
-                setShowDetails(false);
-                openReport(exeName);
-              }
-        }
-      />
+      (() => {
+        const dialog = (
+          <GameDetailsDialog
+            // A guide's step can ask for another tab while Details is open.
+            key={demo ? detailsTab : undefined}
+            game={game}
+            initialTab={detailsTab}
+            playthroughTarget={detailsOnly?.journal ?? samplePlaythroughTarget}
+            launchKey={`${launchKey}:details`}
+            launchBlocked={launchBlocked}
+            onAcquireLaunch={onAcquireLaunch}
+            onReleaseLaunch={onReleaseLaunch}
+            onClose={() => {
+              setShowDetails(false);
+              sampleLibrary?.getState().openGameJournal(null);
+              detailsOnly?.onDetailsClose?.();
+              // Looked at and closed: that is what a guide asks for.
+              finishSample();
+            }}
+            onDemoHistory={() => {
+              setShowDetails(false);
+              setDemoAction("history");
+            }}
+            onMoveToPlayCounter={
+              !demo && game.libraryImports.length > 0
+                ? requestMoveToPlayCounter
+                : undefined
+            }
+            onReportFile={
+              demo
+                ? undefined
+                : (exeName) => {
+                    setShowDetails(false);
+                    openReport(exeName);
+                  }
+            }
+          />
+        );
+        return sampleLibrary ? (
+          <PersonalLibraryContext.Provider value={sampleLibrary}>
+            {dialog}
+          </PersonalLibraryContext.Provider>
+        ) : (
+          dialog
+        );
+      })()
     ) : null;
 
   // One menu for real cards and for both kinds of sample cards: an entry
@@ -5736,6 +5854,30 @@ export function GameLibraryCard({
         </ContextMenuItem>
         <ContextMenuSeparator />
         {inSampleLibrary(journalMenu)}
+        {!game.phoneSeconds ? (
+          <ContextMenuItem
+            icon={Smartphone}
+            dataTour={sampleName("demo-menu-mobile")}
+            onClick={() => {
+              if (demo) return sampleOnly("mobile", t("Mark as mobile game"));
+              contextMenu.close();
+              useAppStore
+                .getState()
+                .updateGameJournal(
+                  {
+                    gameId: game.gameId,
+                    source: game.source,
+                    igdbId: game.igdbId,
+                    gameName: game.name,
+                    coverUrl: game.coverUrl,
+                  },
+                  { mobile: !game.mobile },
+                );
+            }}
+          >
+            {game.mobile ? t("Remove mobile tag") : t("Mark as mobile game")}
+          </ContextMenuItem>
+        ) : null}
         <ContextMenuSeparator />
         {showLaunchOptions ? (
           <ContextMenuSubmenu
@@ -6511,12 +6653,6 @@ export function GameLibraryCard({
       ) : null}
       {closeGameDialog}
       {renderDemoAction()}
-      {sampleLibrary ? (
-        // The sample's own journal, opened from its menu or cover.
-        <PersonalLibraryContext.Provider value={sampleLibrary}>
-          <GameJournalHost />
-        </PersonalLibraryContext.Provider>
-      ) : null}
       {showAddPlaytime ? (
         <AddPlaytimeDialog
           game={game}
@@ -7078,7 +7214,7 @@ export function GameLibraryCard({
       ) : null;
     // Anything to do: a dot on the cover, the reason in the hover layer.
     const coverAttention = trackingWarningVisible
-      ? t("New sessions won't be tracked yet")
+      ? trackingWarningTitle
       : game.communityUpgradeExeName
         ? t("Match found: {{game}}", {
             game: game.communityUpgradeGameName ?? "",
@@ -7121,6 +7257,7 @@ export function GameLibraryCard({
               sources={game.sources}
               emulatorSources={game.emulatorSources}
               approval={communityApproval}
+              mobile={mobileOrigin(game)}
               providers={importedProviders}
               emulatorIds={game.emulatorIds}
               unknownDurationProviders={unknownDurationProviders}
@@ -7152,6 +7289,7 @@ export function GameLibraryCard({
               {originVisible ? (
                 <GameOriginBadges
                   className="shrink-0"
+                  mobile={mobileOrigin(game)}
                   providers={importedProviders}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={unknownDurationProviders}
@@ -7189,7 +7327,7 @@ export function GameLibraryCard({
             {trackingWarningVisible ? (
               <p className="covers-hover-meta mt-0.5 flex items-start gap-1 font-semibold leading-tight text-warning">
                 <AlertTriangle size={12} className="mt-px shrink-0" />
-                {t("New sessions won't be tracked yet")}
+                {trackingWarningTitle}
               </p>
             ) : null}
             {communityUpgradePrompt}
@@ -7334,6 +7472,7 @@ export function GameLibraryCard({
               sources={game.sources}
               emulatorSources={game.emulatorSources}
               approval={communityApproval}
+              mobile={mobileOrigin(game)}
               providers={importedProviders}
               emulatorIds={game.emulatorIds}
               unknownDurationProviders={unknownDurationProviders}
@@ -7348,7 +7487,7 @@ export function GameLibraryCard({
                 role="img"
                 tabIndex={0}
                 aria-label={trackingWarningMessage}
-                title={t("New sessions won't be tracked yet")}
+                title={trackingWarningTitle}
                 className="grid h-8 w-8 cursor-help place-items-center rounded-full border border-warning-border bg-warning-tint text-warning shadow-raised outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-warning focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
               >
                 <AlertTriangle size={16} />
@@ -7358,7 +7497,7 @@ export function GameLibraryCard({
                 className="pointer-events-none invisible absolute right-0 top-full mt-2 w-52 translate-y-1 rounded-md border border-warning-border bg-surface px-3 py-2 text-left opacity-0 shadow-raised transition group-hover/tracking-warning:visible group-hover/tracking-warning:translate-y-0 group-hover/tracking-warning:opacity-100 group-focus-within/tracking-warning:visible group-focus-within/tracking-warning:translate-y-0 group-focus-within/tracking-warning:opacity-100"
               >
                 <div className="text-xs font-semibold text-warning">
-                  {t("New sessions won't be tracked yet")}
+                  {trackingWarningTitle}
                 </div>
                 <div className="mt-1 text-[11px] leading-4 text-text-muted">
                   {trackingWarningMessage}
@@ -7403,21 +7542,6 @@ export function GameLibraryCard({
                   startSample("details");
                   openDetails();
                 }}
-                className="bg-bg text-text-muted shadow-raised border-bg hover:bg-accent hover:border-accent hover:text-accent-fg"
-              />
-              <IconButton
-                icon={BookOpen}
-                data-tour={sampleName("demo-card-journal")}
-                aria-label={t("Open journal for {{name}}", {
-                  name: game.name,
-                })}
-                title={t("Journal")}
-                onClick={() =>
-                  openGameJournal({
-                    game: { ...game, gameName: game.name },
-                    tab: "note",
-                  })
-                }
                 className="bg-bg text-text-muted shadow-raised border-bg hover:bg-accent hover:border-accent hover:text-accent-fg"
               />
               <IconButton
@@ -7477,6 +7601,7 @@ export function GameLibraryCard({
               {/* Origin leads the name: where the game came from, then what it is */}
               {originVisible ? (
                 <GameOriginBadges
+                  mobile={mobileOrigin(game)}
                   providers={importedProviders}
                   emulatorIds={game.emulatorIds}
                   unknownDurationProviders={
@@ -7710,6 +7835,7 @@ export function GameLibraryCard({
             {originVisible ? (
               <GameOriginBadges
                 variant="label"
+                mobile={mobileOrigin(game)}
                 providers={importedProviders}
                 emulatorIds={game.emulatorIds}
                 unknownDurationProviders={unknownDurationProviders}
@@ -8357,7 +8483,7 @@ function AddPlaytimeDialog({
               value={playthroughId}
               onChange={(event) => setPlaythroughId(event.target.value)}
             >
-              <option value="">{defaultPlaythroughName()}</option>
+              <option value="">{defaultPlaythroughName(journal)}</option>
               {journal.playthroughs.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

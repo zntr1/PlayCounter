@@ -138,7 +138,7 @@ describe("Progress & card layout", () => {
     expect(finish).not.toContain("Journal");
   });
 
-  it("shows the sample cards in My Games' default grid, not three per row", async () => {
+  it("shows the sample games in the responsive Standard cards grid", async () => {
     await startGuide("library-progress");
     expect(columns()).toBe("");
     expect(q("demo-library-cards").className).toContain(

@@ -21,7 +21,11 @@ import {
 } from "@playcounter/core/library/playtimeFloor";
 import { resolvedCanonicalGameKey } from "../../store";
 import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
-import { togglePauseSession } from "../../tracker";
+import {
+  restartSession,
+  startNextPlaythrough,
+  togglePauseSession,
+} from "../../tracker";
 import { getT } from "../../i18n";
 
 const t = getT("nowPlaying");
@@ -40,6 +44,7 @@ export function NowEmulatingView() {
   const allSessions = useAppStore((state) => state.activeSessions);
   const recentSessions = useAppStore((state) => state.recentSessions);
   const archivedGameSeconds = useAppStore((state) => state.archivedGameSeconds);
+  const archivedPhoneGames = useAppStore((state) => state.archivedPhoneGames);
   const archivedConsoleSeconds = useAppStore(
     (state) => state.archivedConsoleSeconds,
   );
@@ -160,12 +165,15 @@ export function NowEmulatingView() {
           elapsedSeconds={playedSeconds(session, now)}
           pausedForSeconds={pausedForSeconds(session, now)}
           onTogglePause={() => void togglePauseSession(session.id)}
+          onNextPlaythrough={() => startNextPlaythrough(session.id)}
+          onRestartSession={() => restartSession(session.id)}
           showCounters
           recentSessions={recentSessions}
           showDurationDays={showDurationDays}
           exeCache={exeCache}
           resolveIgdbId={resolveIgdbId}
           archivedGameSeconds={archivedGameSeconds}
+          archivedPhoneGames={archivedPhoneGames}
           archivedConsoleSeconds={archivedConsoleSeconds}
           playtimeAdjustments={playtimeAdjustments}
           providerFloor={

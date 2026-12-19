@@ -86,7 +86,7 @@ export type LibraryStatCard = {
 export const RECENT_PLAY_WINDOW_DAYS = 30;
 const RECENT_PLAY_WINDOW_MS = RECENT_PLAY_WINDOW_DAYS * 86_400_000;
 
-const ALL_KINDS = ["all", "provider", "unimported"] as const;
+const ALL_KINDS = ["all", "provider", "unimported", "mobile"] as const;
 
 export function libraryStatDefinitions(): readonly LibraryStatDefinition[] {
   return [

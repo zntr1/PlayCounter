@@ -1,4 +1,5 @@
 import "./disableBrowserContextMenu";
+import "./horizontalWheelScroll";
 import "./pauseIdleAnimations";
 import React from "react";
 import { createRoot } from "react-dom/client";

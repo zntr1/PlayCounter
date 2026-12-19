@@ -9,6 +9,7 @@ const { runtime, resetMock } = vi.hoisted(() => ({
     signInWithCode: vi.fn(),
     signOutOfAccount: vi.fn(),
     endVisitHere: vi.fn(),
+    requestDeleteAccountCode: vi.fn(),
     deleteAccount: vi.fn(),
     renameAccount: vi.fn(),
     removeAccountPc: vi.fn(),
@@ -56,7 +57,11 @@ vi.mock("@tauri-apps/plugin-autostart", () => ({
   disable: vi.fn(),
 }));
 
-import { forgetCodeSent } from "../../account/pendingCode";
+import { AccountApiError } from "@playcounter/core/account/api";
+import {
+  forgetCodeSent,
+  forgetDeleteCodeSent,
+} from "../../account/pendingCode";
 import { resetWishesForTests } from "../../account/wishes";
 import { buildPlayerCard } from "@playcounter/core/account/playerCard";
 import { publishPlayerCard } from "../../account/playerCardStore";
@@ -201,6 +206,7 @@ beforeEach(() => {
   setEndedSignIn(null);
   // A code a test before asked for is not this test's.
   forgetCodeSent();
+  forgetDeleteCodeSent();
   publishPlayerCard(
     buildPlayerCard(
       [
@@ -1069,6 +1075,35 @@ describe("with an account", () => {
     ).toHaveLength(1);
   });
 
+  it("shows the cropped profile picture beside the email between sync and the device list", async () => {
+    useAppStore.getState().updatePlayerProfile({
+      picture: {
+        game: {
+          gameId: 1,
+          igdbId: 1,
+          source: "igdb",
+          name: "Hades",
+          coverUrl: "https://images.example/hades.jpg",
+        },
+        x: 45,
+        y: 30,
+        zoom: 1.5,
+      },
+    });
+    await renderAccountSettings();
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-row]")];
+    expect(rows.slice(0, 3).map((row) => row.dataset.row)).toEqual([
+      "accountSync",
+      "accountSignOut",
+      "accountPcs",
+    ]);
+    expect(rows[1].textContent).toContain(phil.email);
+    const picture = rows[1].querySelector("img");
+    expect(picture?.src).toBe("https://images.example/hades.jpg");
+    expect(picture?.style.objectPosition).toBe("45% 30%");
+    expect(picture?.style.transform).toBe("scale(1.5)");
+  });
+
   // docs/accounts-plan.md, "Step 6, third part: a sign-in ends, and all other
   // PCs can be signed out".
   // docs/accounts-plan.md, "Profiles": the card shows how far the account
@@ -1146,6 +1181,51 @@ describe("with an account", () => {
       for (const name of ["Safari", "Phil's iPhone", "PCBANG-23"]) {
         expect(labels(row(name))).toEqual(["Remove"]);
       }
+    });
+
+    it("uses each iPhone's synced name in the list and when removing it", async () => {
+      const phone = {
+        ...useAccount.getState().devices[1],
+        id: "phone",
+        name: "iPhone",
+        kind: "ios" as const,
+        installUuid: "AABBCCDD-EEFF-4040-8888-0123456789AB",
+      };
+      useAccount.setState({
+        devices: [
+          phone,
+          {
+            ...phone,
+            id: "second",
+            installUuid: "12345678-9abc-4040-8888-0123456789ab",
+          },
+        ],
+      });
+      useAppStore.setState({
+        pcNames: {
+          "iphone-aabbccddeeff": { name: "Travel" },
+          iphone: { name: "Unrelated PC" },
+        },
+      });
+      await renderAccountSettings();
+      const titles = () =>
+        [...document.querySelectorAll('[data-row="accountPcs"] li b')].map(
+          (el) => el.textContent,
+        );
+      expect(titles()).toEqual(["Travel", "iPhone-123456789ABC"]);
+      expect(row("Travel").textContent).toContain(
+        "iPhone-AABBCCDDEEFF · Last seen",
+      );
+      await act(() =>
+        useAppStore.getState().setPcName("iphone-aabbccddeeff", ""),
+      );
+      expect(titles()).toEqual(["iPhone-AABBCCDDEEFF", "iPhone-123456789ABC"]);
+      await act(() =>
+        useAppStore.getState().setPcName("iphone-aabbccddeeff", "Pocket"),
+      );
+      await act(() => row("Pocket").querySelector("button")!.click());
+      expect(text()).toContain("Remove Pocket?");
+      expect(text()).not.toContain("iphone-aabbccddeeff");
     });
 
     it("shows the chosen name, the computer's below it, and asks with the chosen one before removing", async () => {
@@ -1409,18 +1489,78 @@ describe("with an account", () => {
     });
   });
 
-  it("deletes the account only once the email address is typed", async () => {
-    runtime.deleteAccount.mockResolvedValue(undefined);
+  it("requires a 6-digit email confirmation code to delete the account", async () => {
+    runtime.requestDeleteAccountCode.mockResolvedValue(undefined);
+    runtime.deleteAccount
+      .mockRejectedValueOnce(
+        new AccountApiError(400, "wrong", { code: "wrong-code" }),
+      )
+      .mockResolvedValueOnce(undefined);
     await renderAccountSettings();
     await click("Delete account");
-    expect(button("Delete account").disabled).toBe(true);
-    await type(
-      document.querySelector<HTMLInputElement>('input[type="email"]')!,
-      "Phil@Example.com",
+    expect(text()).toContain(
+      "To confirm, we send a 6-digit code to phil@example.com.",
     );
-    expect(button("Delete account").disabled).toBe(false);
+    expect(document.querySelector('input[type="email"]')).toBeNull();
+
+    await click("Send code");
+    expect(runtime.requestDeleteAccountCode).toHaveBeenCalledOnce();
+    expect(text()).toContain(
+      "We sent 6 digits to phil@example.com. The code works for 10 minutes.",
+    );
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const confirmButton = () =>
+      Array.from(dialog.querySelectorAll("button")).find(
+        (item) => item.textContent?.trim() === "Delete account",
+      ) as HTMLButtonElement;
+    expect(confirmButton().disabled).toBe(true);
+
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[inputmode="numeric"]',
+    )!;
+    await type(input, "000000");
+    expect(confirmButton().disabled).toBe(false);
+    await act(async () => {
+      confirmButton().click();
+    });
+    expect(runtime.deleteAccount).toHaveBeenCalledWith("000000");
+    expect(text()).toContain("This code is wrong or no longer valid.");
+
+    await type(input, "481526");
+    await act(async () => {
+      confirmButton().click();
+    });
+    expect(runtime.deleteAccount).toHaveBeenLastCalledWith("481526");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("moves straight to the code step on cooldown and remembers a pending code", async () => {
+    runtime.requestDeleteAccountCode.mockRejectedValueOnce(
+      new AccountApiError(429, "recent", { code: "code-sent-recently" }),
+    );
+    await renderAccountSettings();
     await click("Delete account");
-    expect(runtime.deleteAccount).toHaveBeenCalledOnce();
+    await click("Send code");
+    expect(text()).toContain("A code was sent a moment ago.");
+    expect(
+      document.querySelector('input[inputmode="numeric"]'),
+    ).not.toBeNull();
+
+    // Closing and reopening while the code still works goes right back to it.
+    await click("Back");
+    await click("Cancel");
+    await click("Delete account");
+    expect(
+      document.querySelector('input[inputmode="numeric"]'),
+    ).not.toBeNull();
+  });
+
+  it("disables account deletion during a visit", async () => {
+    setAccountSession({ ...phil, visit: true });
+    await renderAccountSettings();
+    expect(button("Delete account").disabled).toBe(true);
+    expect(text()).toContain("Not during a visit");
   });
 
   it("says to update when a newer PlayCounter has synced, with both versions", async () => {
@@ -2118,14 +2258,15 @@ describe("what is coming to the account", () => {
     );
   });
 
-  /** The words of a section of the list, by its heading. */
-  const section = (heading: string) => {
-    const head = [...document.body.querySelectorAll("h4")].find((candidate) =>
-      candidate.textContent?.startsWith(heading),
-    );
-    if (!head) throw new Error(`no section "${heading}"`);
-    return head.parentElement!.textContent ?? "";
+  const toggle = (heading: string) => {
+    const button = [
+      ...document.querySelectorAll<HTMLButtonElement>("h4 button"),
+    ].find((candidate) => candidate.textContent?.startsWith(heading));
+    if (!button) throw new Error(`no section "${heading}"`);
+    return button;
   };
+  const section = (heading: string) =>
+    document.getElementById(toggle(heading).getAttribute("aria-controls")!)!;
   const wantButton = (name: string) => {
     const row = [...document.body.querySelectorAll("li")].find((candidate) =>
       candidate.textContent?.startsWith(name),
@@ -2134,13 +2275,39 @@ describe("what is coming to the account", () => {
     return row.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
   };
 
-  it("lists what is planned and what is an idea in Settings, under what the account holds", async () => {
+  it("opens and closes Planned and Ideas independently in Settings", async () => {
     setAccountSession(phil);
     await renderAccountSettings();
-    for (const name of PLANNED) expect(section("Planned")).toContain(name);
-    for (const name of IDEAS) expect(section("Ideas")).toContain(name);
-    expect(section("Planned")).not.toContain("Shared shelves");
+    for (const name of ["Planned", "Ideas"]) {
+      expect(toggle(name).getAttribute("aria-expanded")).toBe("false");
+      expect(section(name).hidden).toBe(true);
+    }
+    await act(() => toggle("Planned").click());
+    expect(toggle("Planned").getAttribute("aria-expanded")).toBe("true");
+    expect(section("Planned").hidden).toBe(false);
+    expect(section("Ideas").hidden).toBe(true);
+    for (const name of PLANNED)
+      expect(section("Planned").textContent).toContain(name);
+    expect(section("Planned").textContent).not.toContain("Shared shelves");
     expect(wantButton("Friends").textContent).toBe("I want this");
+    await act(() => toggle("Ideas").click());
+    expect(section("Planned").hidden).toBe(false);
+    await act(() => toggle("Planned").click());
+    expect(section("Planned").hidden).toBe(true);
+    expect(section("Ideas").hidden).toBe(false);
+    for (const name of IDEAS)
+      expect(section("Ideas").textContent).toContain(name);
+  });
+
+  it("reveals upcoming items in Settings search results", async () => {
+    setAccountSession(phil);
+    await renderAccountSettings();
+    await type(
+      container.querySelector<HTMLInputElement>('input[type="search"]')!,
+      "Shared shelves",
+    );
+    expect(section("Ideas").hidden).toBe(false);
+    expect(section("Ideas").textContent).toContain("Shared shelves");
   });
 
   it("lists them on the page of a PC without an account, without the choices", async () => {

@@ -78,17 +78,17 @@ describe("the sample reply", () => {
     expect(panel()).toBeNull();
   });
 
-  it("sends the player to Journal, the item the card menu has", async () => {
+  it("sends the player to Playthroughs, the item the card menu has", async () => {
     await start();
     await goTo("bell");
     const reply = container.querySelector(
       '[data-tour="demo-feedback-reply"]',
     )!.textContent!;
-    expect(reply).toContain("choose Journal");
-    expect(reply).not.toMatch(/choose Playthroughs/);
-    // The card menu's item and the Journal's button, in the app's words.
-    expect(reply).toContain(dialogsEnglish["Journal"]);
-    expect(reply).toContain(`click ${dialogsEnglish["Add playthrough"]}`);
+    expect(reply).toContain("choose Playthroughs");
+    expect(reply).not.toMatch(/choose Journal/);
+    // The card menu's item and the Playthroughs button, in the app's words.
+    expect(reply).toContain(dialogsEnglish["Playthroughs"]);
+    expect(reply).toContain(`click ${dialogsEnglish["New playthrough"]}`);
   });
 
   it("names the menu item in the app's language, whatever a translation says", async () => {
@@ -100,8 +100,8 @@ describe("the sample reply", () => {
     )!.textContent!;
     const { default: dialogsGerman } =
       await import("../../../locales/de/dialogs.json");
-    expect(reply).toContain(dialogsGerman["Journal"]);
-    expect(reply).toContain(dialogsGerman["Add playthrough"]);
+    expect(reply).toContain(dialogsGerman["Playthroughs"]);
+    expect(reply).toContain(dialogsGerman["New playthrough"]);
   });
 
   it("leaves the player's own notifications and unread count alone", async () => {

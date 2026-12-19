@@ -31,13 +31,20 @@ import { usePlayerCard } from "./playerCardStore";
 import { AccountApiError } from "@playcounter/core/account/api";
 import type { AccountServer } from "./http";
 import {
+  deleteCodePendingFor,
+  forgetDeleteCodeSent,
+  rememberDeleteCodeSent,
+} from "./pendingCode";
+import {
   accountHolds,
   addBackupToLibrary,
   configureAccountRuntime,
+  deleteAccount,
   downloadAccountData,
   endVisitHere,
   fetchAccountContributions,
   refreshAccount,
+  requestDeleteAccountCode,
   requestSignInCode,
   setAccountHolds,
   setAccountTitle,
@@ -132,6 +139,7 @@ function accountServerFor(
       calls.push("signOut");
       return null;
     },
+    startAccountDelete: async () => null,
     deleteAccount: async () => null,
     rename: async () => {
       throw new Error("not in this test");
@@ -2612,5 +2620,84 @@ describe("the account's data as a file", () => {
 
     invokeMock.mockResolvedValue(null);
     await expect(downloadAccountData()).resolves.toBe(false);
+  });
+});
+
+describe("deleting the account with a confirmation code", () => {
+  afterEach(() => forgetDeleteCodeSent());
+
+  it("requests a code in the app language and deletes only once the code is accepted", async () => {
+    const startAccountDelete = vi.fn(async () => null);
+    const deleteOnServer = vi.fn(async (code: string) => {
+      if (code !== "481526") {
+        throw new AccountApiError(400, "wrong", { code: "wrong-code" });
+      }
+      return null;
+    });
+    configureAccountRuntime({
+      server: {
+        ...accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+        startAccountDelete,
+        deleteAccount: deleteOnServer,
+      },
+      stateStore: memorySyncState,
+    });
+    setAccountSession({
+      accountId: "account-1",
+      email: "phil@example.com",
+      displayName: null,
+      since: "2026-08-25T09:36:36.527Z",
+      deviceId: "device-DESKTOP",
+      deviceName: "DESKTOP",
+    });
+
+    await requestDeleteAccountCode();
+    expect(startAccountDelete).toHaveBeenCalledWith(expect.any(String));
+
+    rememberDeleteCodeSent("account-1");
+    await expect(deleteAccount("000000")).rejects.toMatchObject({
+      status: 400,
+      code: "wrong-code",
+    });
+    // A rejected code keeps the PC signed in.
+    expect(useAccount.getState().session?.accountId).toBe("account-1");
+    expect(deleteCodePendingFor("account-1")).toBe(true);
+
+    await deleteAccount("481526");
+    expect(deleteOnServer).toHaveBeenLastCalledWith("481526");
+    expect(useAccount.getState().session).toBeNull();
+    expect(deleteCodePendingFor("account-1")).toBe(false);
+  });
+
+  it("refuses to request a deletion code or delete the account during a visit", async () => {
+    const startAccountDelete = vi.fn(async () => null);
+    const deleteOnServer = vi.fn(async () => null);
+    configureAccountRuntime({
+      server: {
+        ...accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+        startAccountDelete,
+        deleteAccount: deleteOnServer,
+      },
+      stateStore: memorySyncState,
+    });
+    setAccountSession({
+      accountId: "account-1",
+      email: "phil@example.com",
+      displayName: null,
+      since: "2026-08-25T09:36:36.527Z",
+      deviceId: "device-VISIT",
+      deviceName: "FRIEND-PC",
+      visit: true,
+    });
+
+    await expect(requestDeleteAccountCode()).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(deleteAccount("481526")).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(startAccountDelete).not.toHaveBeenCalled();
+    expect(deleteOnServer).not.toHaveBeenCalled();
+    expect(useAccount.getState().session?.visit).toBe(true);
   });
 });

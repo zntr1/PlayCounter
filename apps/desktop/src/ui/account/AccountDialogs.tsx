@@ -1,7 +1,9 @@
+import { AccountApiError } from "@playcounter/core/account/api";
 import type { AccountDevice, AccountHolds } from "@playcounter/shared";
 import {
   Cloud,
   CloudDownload,
+  KeyRound,
   LogOut,
   Monitor,
   Pencil,
@@ -10,10 +12,16 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  deleteCodePendingFor,
+  forgetDeleteCodeSent,
+  rememberDeleteCodeSent,
+} from "../../account/pendingCode";
+import {
   backUpThisPc,
   deleteAccount,
   removeAccountPc,
   renameAccount,
+  requestDeleteAccountCode,
   setAccountHolds,
   signOutOfAccount,
   signOutOtherPcs,
@@ -22,6 +30,7 @@ import {
 } from "../../account/runtime";
 import { useAccount } from "../../account/session";
 import { getT } from "../../i18n";
+import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { resetLocalData } from "../../resetLocalData";
 import { useAppStore } from "../../store";
 import { cn } from "../cn";
@@ -235,56 +244,154 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The address has to be typed: nothing brings a deleted account back. */
+function deleteCodeError(error: unknown) {
+  if (error instanceof RateLimitError) return rateLimitMessage();
+  if (error instanceof AccountApiError) {
+    if (error.code === "wrong-code") {
+      return t("This code is wrong or no longer valid.");
+    }
+    if (error.code === "code-sent-recently") {
+      return t(
+        "A code was sent a moment ago. Look in your inbox and your spam folder, or try again in a minute.",
+      );
+    }
+    if (
+      error.code === "code-not-sent" ||
+      error.code === "sign-in-unavailable"
+    ) {
+      return t("The code could not be sent. Try again in a moment.");
+    }
+    if (error.status === 429) {
+      return t("Too many codes were asked for. Try again later.");
+    }
+  }
+  return unreachable();
+}
+
+/** A 6-digit code sent to the account's email address confirms the deletion:
+ *  access to a signed-in client alone cannot delete the account. */
 export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const accountId = useAccount((state) => state.session?.accountId ?? "");
   const email = useAccount((state) => state.session?.email ?? "");
-  const [typed, setTyped] = useState("");
+  const [step, setStep] = useState<"confirm" | "code">(() =>
+    deleteCodePendingFor(accountId) ? "code" : "confirm",
+  );
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const addToast = useAppStore((state) => state.addToast);
-  const matches = typed.trim().toLowerCase() === email.toLowerCase();
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!matches || busy) return;
+  async function sendCode(again = false) {
+    if (busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      await deleteAccount();
+      await requestDeleteAccountCode();
+      rememberDeleteCodeSent(accountId);
+      setCode("");
+      setStep("code");
+      if (again) setNotice(t("A new code is on its way."));
+    } catch (caught) {
+      if (
+        caught instanceof AccountApiError &&
+        caught.code === "code-sent-recently"
+      ) {
+        rememberDeleteCodeSent(accountId);
+        setStep("code");
+        setNotice(deleteCodeError(caught));
+        return;
+      }
+      setError(deleteCodeError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (code.length !== 6 || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await deleteAccount(code);
+      forgetDeleteCodeSent();
       addToast({
         tone: "info",
         title: t("Your account is deleted"),
         detail: t("Your library stays on this PC."),
       });
       onClose();
-    } catch {
-      setError(unreachable());
+    } catch (caught) {
+      setError(deleteCodeError(caught));
       setBusy(false);
     }
   }
 
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (step === "confirm") void sendCode();
+    else if (code.length === 6) void confirmDelete();
+  }
+
+  const onConfirm = step === "confirm";
   return (
     <Modal
-      size="sm"
+      size="md"
       labelId="account-delete-title"
       title={t("Delete your account?")}
-      icon={Trash2}
+      icon={onConfirm ? Trash2 : KeyRound}
       onClose={busy ? () => {} : onClose}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            variant="danger"
-            type="submit"
-            form="account-delete-form"
-            loading={busy}
-            disabled={!matches}
-          >
-            {t("Delete account")}
-          </Button>
-        </div>
+        onConfirm ? (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {t("Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="account-delete-form"
+              loading={busy}
+            >
+              {t("Send code")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void sendCode(true)}
+            >
+              {t("Send a new code")}
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setNotice(null);
+                  setStep("confirm");
+                }}
+              >
+                {t("Back")}
+              </Button>
+              <Button
+                variant="danger"
+                type="submit"
+                form="account-delete-form"
+                loading={busy}
+                disabled={code.length !== 6}
+              >
+                {t("Delete account")}
+              </Button>
+            </div>
+          </div>
+        )
       }
     >
       <form
@@ -293,27 +400,50 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         onSubmit={submit}
         className="grid gap-3"
       >
-        <p className="leading-6 text-text-muted">
-          {t(
-            "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
-          )}
-        </p>
-        <label className="grid gap-1.5 text-[13px] font-semibold text-text">
-          {t("Type {{email}} to confirm", { email })}
-          <Input
-            data-autofocus
-            type="email"
-            spellCheck={false}
-            autoComplete="off"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            className="h-10 w-full font-normal"
-          />
-        </label>
+        {onConfirm ? (
+          <>
+            <p className="leading-6 text-text-muted">
+              {t(
+                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+              )}
+            </p>
+            <p className="text-[13px] text-text-faint">
+              {t("To confirm, we send a 6-digit code to {{email}}.", { email })}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="leading-6 text-text-muted">
+              {t(
+                "We sent 6 digits to {{email}}. The code works for 10 minutes.",
+                { email },
+              )}
+            </p>
+            <Input
+              data-autofocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-label={t("Enter the code")}
+              maxLength={6}
+              value={code}
+              onChange={(event) =>
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className="h-14 w-full text-center font-mono text-2xl font-bold tracking-[0.5em]"
+            />
+            <p className="text-[13px] text-text-faint">
+              {t(
+                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+              )}
+            </p>
+          </>
+        )}
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
+        ) : notice ? (
+          <p className="text-sm text-text-muted">{notice}</p>
         ) : null}
       </form>
     </Modal>

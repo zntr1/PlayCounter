@@ -9,12 +9,18 @@ import {
   Lock,
   NotebookPen,
   Star,
+  Trophy,
   X,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { appLocale, getT } from "../i18n";
 import { launcherPlaytimes } from "@playcounter/core/library/playtimeFloor";
-import { journalNote } from "@playcounter/core/personalLibrary";
+import {
+  defaultPlaythroughCompletion,
+  defaultPlaythroughName,
+  gameStatusLabel,
+  journalNote,
+} from "@playcounter/core/personalLibrary";
 import { useGameDetails } from "../gameDetails";
 import { useCoverLookup, usePickedBanner } from "../pickedCovers";
 import { useAppStore } from "../store";
@@ -22,7 +28,7 @@ import { heroArtwork } from "../ui/GameBanner";
 import { formatDuration, ProviderBadge } from "../ui/components";
 import { GameCover } from "../ui/GameCover";
 import { matchesShelf } from "../ui/LibraryOrganization";
-import { Card, Heading, Stat, StatusChip, TierChip, clockTime, dateLabel, dayLabel } from "./parts";
+import { Card, Heading, Stat, StatusChip, TierChip, dateLabel, dayLabel, sessionDetails } from "./parts";
 import { closeGame, gameKey, useJournalOf, useOwnGames } from "./state";
 
 const t = getT("web");
@@ -36,6 +42,7 @@ export function GamePage({ id }: { id: string }) {
   const journalOf = useJournalOf();
   const shelves = useAppStore((state) => state.personalShelves);
   const sessions = useAppStore((state) => state.recentSessions);
+  const pcNames = useAppStore((state) => state.pcNames);
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const coverOf = useCoverLookup();
   const game = games.find((entry) => gameKey(entry) === id) ?? null;
@@ -73,6 +80,17 @@ export function GamePage({ id }: { id: string }) {
 
   if (!game) return null;
   const journal = journalOf(game);
+  const playthroughs = journal.defaultPlaythrough
+    ? [
+        {
+          id: null,
+          name: defaultPlaythroughName(journal),
+          completedAt: journal.defaultPlaythrough.completedAt,
+          completion: defaultPlaythroughCompletion(journal),
+        },
+        ...journal.playthroughs,
+      ]
+    : journal.playthroughs;
   const cover = coverOf(game, game.coverUrl);
   const note = journalNote(journal).trim();
   const launchers = launcherPlaytimes(
@@ -206,12 +224,14 @@ export function GamePage({ id }: { id: string }) {
               <p className="whitespace-pre-line break-words text-sm text-text/90">{note}</p>
             </Card>
           ) : null}
-          {journal.playthroughs.length ? (
+          {playthroughs.length ? (
             <Card>
               <Heading icon={Layers}>{history("Playthroughs")}</Heading>
-              {journal.playthroughs.map((playthrough) => (
-                <div key={playthrough.id} className="flex items-center gap-2.5 border-t border-border/50 py-2 text-sm first-of-type:border-t-0">
-                  {playthrough.completedAt ? (
+              {playthroughs.map((playthrough) => (
+                <div key={playthrough.id ?? "default"} className="flex items-center gap-2.5 border-t border-border/50 py-2 text-sm first-of-type:border-t-0">
+                  {playthrough.completedAt && playthrough.completion === "completed" ? (
+                    <Trophy size={15} className="shrink-0 text-status-completed" aria-label={gameStatusLabel("completed")} />
+                  ) : playthrough.completedAt ? (
                     <Check size={15} className="shrink-0 text-status-finished" />
                   ) : (
                     <span className="h-[15px] w-[15px] shrink-0" />
@@ -236,13 +256,12 @@ export function GamePage({ id }: { id: string }) {
               </Heading>
               {own.slice(0, 20).map((session) => {
                 const start = Date.parse(session.startedAt);
-                const end = session.endedAt ? Date.parse(session.endedAt) : null;
                 return (
                   <div key={session.id} className="flex items-center gap-2.5 border-t border-border/50 py-2.5 text-sm first-of-type:border-t-0">
                     <span className="min-w-0 flex-1">
                       {dayLabel(start)}
-                      <small className="block text-xs text-text-faint">
-                        {end ? `${clockTime(start)} – ${clockTime(end)}` : clockTime(start)}
+                      <small className="block break-words text-xs text-text-faint">
+                        {sessionDetails(session, pcNames)}
                       </small>
                     </span>
                     <span className="tabular-nums">

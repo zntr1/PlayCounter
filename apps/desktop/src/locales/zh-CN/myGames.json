@@ -295,8 +295,6 @@
   "Launch options": "启动选项",
   "Change launch file…": "更改启动文件…",
   "Appearance": "外观",
-  "Journal": "日志",
-  "Open journal for {{name}}": "打开 {{name}} 的日志",
   "More actions for {{name}}": "{{name}} 的更多操作",
   "Matching": "匹配",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "示例已确认为 {{name}}。没有提交任何内容，也没有保存到你的游戏库。",
@@ -746,5 +744,11 @@
   "Show in console mode": "在主机模式中显示",
   "As a tab in the top bar. Its games stay on the other tabs.": "作为顶部栏中的标签页。其中的游戏仍会显示在其他标签页中。",
   "Return to game": "返回游戏",
-  "Return to {{name}}": "返回 {{name}}"
+  "Return to {{name}}": "返回 {{name}}",
+  "Mobile": "手机",
+  "Mobile games": "手机游戏",
+  "Mobile game": "手机游戏",
+  "Mark as mobile game": "标记为手机游戏",
+  "Remove mobile tag": "移除手机游戏标记",
+  "New PC sessions won't be tracked yet": "暂时无法记录新的电脑游戏时段"
 }

@@ -8,16 +8,22 @@ import {
   gameArchivedCounts,
   journalCounters,
   orderedCounters,
+  type CounterJournal,
   type CounterTally,
+  type GameCounter,
 } from "@playcounter/core/counters";
 import {
-  newestSession,
   showCounterOverlay,
   showCurrentSessionOverlay,
 } from "./desktopOverlayBridge";
-import { formatHotkey } from "./hotkeyFormat";
+import {
+  formatHotkey,
+  hotkeyTooltip,
+  sessionHotkeyTooltip,
+} from "./hotkeyFormat";
 import { getT } from "./i18n";
 import { nativeText } from "./nativeText";
+import { hotkeySession } from "./sessionHotkeys";
 import {
   getGameJournal,
   personalGameIdentity,
@@ -32,6 +38,7 @@ import {
    shows, and the pill or a popup answers each press. */
 
 const t = getT("settings");
+const nowPlayingT = getT("nowPlaying");
 
 /** Rust's set_global_hotkey takes this prefix plus a counter id. */
 const KEY_ACTION_PREFIX = "counter-key:";
@@ -39,16 +46,6 @@ const KEY_ACTION_PREFIX = "counter-key:";
 const KEY_EVENT = "playcounter:counter-key-hotkey";
 /** controller.rs: a counting combo was held ("add" or "undo"). */
 const CONTROLLER_EVENT = "playcounter:controller-count";
-
-/** The game the hotkeys count for: the one started last on this PC, a
- *  PlayStation session only when nothing runs here. The same game the pause
- *  hotkey pauses and the live timer shows. */
-export function countingSession(activeSessions: readonly ActiveSession[]) {
-  return (
-    newestSession(activeSessions.filter((session) => !session.console)) ??
-    newestSession([...activeSessions])
-  );
-}
 
 type TallyState = Pick<
   AppState,
@@ -109,28 +106,46 @@ function countAndAnswer(session: ActiveSession, counterId: string, delta: number
   });
 }
 
-/** The controller adds one to the counter with the controller icon. "Take
- *  one back" (the hotkey or the controller) takes one off the counter counted
- *  last in this session, else the controller's counter, else the first. */
+/** The hotkey and its tooltip must agree even after a counter is removed. */
+export function undoCounterId(journal: CounterJournal, lastId?: string) {
+  if (lastId && journalCounters(journal).some((c) => c.id === lastId))
+    return lastId;
+  return controllerCounterId(journal) ?? orderedCounters(journal)[0]?.id ?? null;
+}
+
+export function counterButtonTitles(
+  counter: GameCounter,
+  undoId: string | null,
+  shortcuts: AppState["settings"] | null,
+) {
+  return {
+    addTitle: shortcuts
+      ? hotkeyTooltip(
+          nowPlayingT("Add one"),
+          counter.key,
+          nowPlayingT("set a key with the keyboard icon"),
+        )
+      : nowPlayingT("Add one"),
+    undoTitle: sessionHotkeyTooltip(
+      nowPlayingT("Take one back"),
+      counter.id === undoId ? shortcuts : null,
+      "counterUndoHotkey",
+    ),
+  };
+}
+
 function count(direction: "add" | "undo") {
   const state = useAppStore.getState();
-  const session = countingSession(state.activeSessions);
+  const session = hotkeySession(state.activeSessions);
   if (!session) {
     showCurrentSessionOverlay();
     return;
   }
   const journal = getGameJournal(state, session);
-  const last =
-    direction === "undo" &&
-    session.lastCounterId &&
-    journalCounters(journal).some((c) => c.id === session.lastCounterId)
-      ? session.lastCounterId
-      : null;
-  const controller = controllerCounterId(journal);
   const counterId =
     direction === "add"
-      ? controller
-      : (last ?? controller ?? orderedCounters(journal)[0]?.id ?? null);
+      ? controllerCounterId(journal)
+      : undoCounterId(journal, session.lastCounterId);
   if (!counterId) {
     showCounterOverlay(
       session,
@@ -154,7 +169,7 @@ export function countFromController(direction: "add" | "undo") {
 /** A counter's own key: one more for it, if the game running has it. */
 export function countWithKey(counterId: string) {
   const state = useAppStore.getState();
-  const session = countingSession(state.activeSessions);
+  const session = hotkeySession(state.activeSessions);
   if (
     !session ||
     !journalCounters(getGameJournal(state, session)).some(
@@ -228,7 +243,7 @@ type KeyLifecycle = {
 let keys: KeyLifecycle | null = null;
 
 function wantedKeys(state: AppState) {
-  const session = countingSession(state.activeSessions);
+  const session = hotkeySession(state.activeSessions);
   const wanted = new Map<string, string>();
   if (!session) return wanted;
   for (const counter of journalCounters(getGameJournal(state, session)))

@@ -46,6 +46,7 @@ beforeEach(() => {
     settings: {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: false,
+      libraryCardSize: "grid",
       libraryShowShelves: false,
     },
   });
@@ -235,7 +236,8 @@ it.each(emulators)(
       </>
     );
     await render(view);
-    expect(sourceBadges()).toHaveLength(2);
+    // Source badges stay in History; Now Playing only shows the emulator pill.
+    expect(sourceBadges()).toHaveLength(1);
     expect(
       sourceBadges().every(
         (tip) =>
@@ -248,11 +250,9 @@ it.each(emulators)(
         share: { ...mapping.share!, status: "verified" },
       }),
     );
-    expect(sourceBadges()).toEqual(
-      Array(2).fill(
-        "Community: This emulator game match was approved by the community.",
-      ),
-    );
+    expect(sourceBadges()).toEqual([
+      "Community: This emulator game match was approved by the community.",
+    ]);
     await act(() =>
       useAppStore.getState().setEmulatorMapping({
         ...mapping,
@@ -260,9 +260,9 @@ it.each(emulators)(
         share: { ...mapping.share!, status: "rejected" },
       }),
     );
-    expect(sourceBadges()).toEqual(
-      Array(2).fill("Custom: This emulator game match is saved on this PC."),
-    );
+    expect(sourceBadges()).toEqual([
+      "Custom: This emulator game match is saved on this PC.",
+    ]);
   },
 );
 

@@ -20,8 +20,8 @@ import { getT } from "../i18n";
    "Add game" in My Games: a game searched by name, with or without its .exe.
    Without a file the game gets a PlayCounter library entry, like a game moved
    away from its launcher. With a file, checkGameFile runs before anything is
-   written. Either way the dialog then links the files the server knows for
-   the game (linkServerKnownFiles). See docs/manual-add-plan.md. */
+   written. Only a PC game gets the files the server knows for the game
+   (linkServerKnownFiles). See docs/manual-add-plan.md. */
 
 const t = getT("import");
 
@@ -54,7 +54,7 @@ export function sameGame(left: Game, right: Game) {
 }
 
 /** Adds a searched game without a file. False when it is already there. */
-export function addGameWithoutFile(game: GameMetadata) {
+export function addGameWithoutFile(game: GameMetadata, mobile = false) {
   if (!game.igdbId)
     throw new Error(t("{{game}} has no IGDB id.", { game: game.name }));
   const state = useAppStore.getState();
@@ -77,6 +77,17 @@ export function addGameWithoutFile(game: GameMetadata) {
   // them its IGDB id, as for a game moved away from its launcher.
   state.setGameMetadata([game]);
   useAppStore.setState({ playcounterLibrary });
+  if (mobile)
+    state.updateGameJournal(
+      {
+        gameId: game.id,
+        source: game.source,
+        igdbId: game.igdbId,
+        gameName: game.name,
+        coverUrl: game.coverUrl,
+      },
+      { mobile: true },
+    );
   persist();
   return true;
 }

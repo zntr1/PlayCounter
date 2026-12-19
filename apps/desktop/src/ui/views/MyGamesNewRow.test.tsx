@@ -272,6 +272,7 @@ it("counts pressing Play as playing, also for a game it can't track yet (plan 4)
 });
 
 it("shows no badges or warnings on the small cards (plan 2)", async () => {
+  useAppStore.getState().setMyGamesCardSize("grid");
   importGames("steam", ["Portal 2"], hoursAgo(3));
   const balatro = addOwnGame("Balatro", hoursAgo(50));
   useAppStore

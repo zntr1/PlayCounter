@@ -122,6 +122,7 @@ export function LiveTimerPill({
             type="button"
             className="live-timer-button"
             aria-label={paused ? payload.resumeLabel : payload.pauseLabel}
+            title={payload.pauseTooltip ?? undefined}
             onClick={onTogglePause}
           >
             {paused ? (

@@ -74,7 +74,6 @@ import { BackToTopButton } from "./BackToTopButton";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { RequestWarning } from "./RequestWarning";
 import { UpdateNotice } from "./UpdateNotice";
-import { GameJournalHost } from "./GameJournalDialog";
 import { NotificationBell } from "./NotificationBell";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
 import { WhatsNewDialog } from "./WhatsNewDialog";
@@ -568,6 +567,7 @@ export function App() {
   const gameDetailsRequested = useGameDetailsRequest(
     (state) => state.request !== null,
   );
+  const journalRequested = useAppStore((state) => state.journalTarget !== null);
   const deferredGamesRequested = useDeferredValue(
     activeView === "games" ||
       activeView === "profile" ||
@@ -578,11 +578,20 @@ export function App() {
   const [gamesMounted, setGamesMounted] = useState(false);
   const [gamesOpened, setGamesOpened] = useState(false);
   const renderGames =
-    gamesMounted || deferredGamesRequested || gameDetailsRequested;
+    gamesMounted ||
+    deferredGamesRequested ||
+    gameDetailsRequested ||
+    journalRequested;
   useEffect(() => {
-    if (deferredGamesRequested || gameDetailsRequested) setGamesMounted(true);
+    if (deferredGamesRequested || gameDetailsRequested || journalRequested)
+      setGamesMounted(true);
     if (activeView === "games") setGamesOpened(true);
-  }, [activeView, deferredGamesRequested, gameDetailsRequested]);
+  }, [
+    activeView,
+    deferredGamesRequested,
+    gameDetailsRequested,
+    journalRequested,
+  ]);
   const libraryImportProvider = useAppStore(
     (state) => state.libraryImportProvider,
   );
@@ -1760,7 +1769,6 @@ export function App() {
       ) : null}
       <ToastViewport />
       <WelcomePrompt />
-      <GameJournalHost />
       <TourOverlay />
       <GlobalTooltip />
     </main>

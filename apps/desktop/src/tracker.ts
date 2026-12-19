@@ -15,6 +15,7 @@ import {
 import { initializeQuickNotes,disposeQuickNotes } from "./quickNote";
 import { initializeQuickAdd,disposeQuickAdd } from "./quickAdd";
 import { disposeCounterKeys,initializeCounterKeys } from "./counterInput";
+import { hotkeySession } from "./sessionHotkeys";
 import { disposeCounterBox,initializeCounterBox } from "./counterBox";
 import { initializeScreenshots,disposeScreenshots } from "./screenshots";
 import { initializeLinkedMedia, disposeLinkedMedia } from "./media";
@@ -211,6 +212,7 @@ import {
 } from "@playcounter/core/personalLibrary";
 import { applyTheme } from "./theme";
 import { loadThisPc, playedHere } from "./thisPc";
+import { prepareLap, type LapKind } from "./playthroughLap";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
 import { loadExeDetails } from "./ui/exeDetails";
@@ -220,10 +222,10 @@ import {
   disposeDesktopOverlays,
   emitOverlayEvent,
   initializeDesktopOverlays,
-  newestSession,
   noteDiscoveredExecutable,
   showCurrentSessionOverlay,
   showPauseToggledOverlay,
+  showLapOverlay,
 } from "./desktopOverlayBridge";
 import { playedMs,playedSeconds } from "@playcounter/core/sessionTime";
 import {
@@ -345,6 +347,7 @@ export {
 };
 
 const t = getT("tracker");
+const dialogsT = getT("dialogs");
 
 const FAKE_HISTORY_GAME_ID_BASE = -900_000_000;
 const FAKE_HISTORY_SESSION_ID_BASE = -900_000_000;
@@ -6576,9 +6579,11 @@ async function endSession(
   endedAtOverride?: string,
   reason: SessionEndReason = "process-ended",
 ) {
-  session =
-    useAppStore.getState().activeSessions.find((s) => s.id === session.id) ??
-    session;
+  const live = useAppStore
+    .getState()
+    .activeSessions.find((s) => s.id === session.id);
+  if (!live) return;
+  session = live;
   if (
     session.playthroughId &&
     !getGameJournal(useAppStore.getState(), session).playthroughs.some(
@@ -6590,36 +6595,12 @@ async function endSession(
   const endedAt = endedAtOverride ?? new Date().toISOString();
   // Paused time is not played time; a pause still open ends here too.
   const durationSeconds = Math.max(
-    1,
+    session.lapCarryMs !== undefined && !session.note && !session.counts ? 0 : 1,
     Math.round(playedMs(session, Date.parse(endedAt)) / 1000),
   );
-  useAppStore.getState().addSession({
-    id: session.id,
-    playthroughId: session.playthroughId,
-    gameId: session.gameId,
-    igdbId: session.igdbId,
-    gameName: session.gameName,
-    coverUrl: session.coverUrl,
-    source: session.source,
-    communitySuggestionId: session.communitySuggestionId,
-    communitySuggestionVerified: session.communitySuggestionVerified,
-    communitySuggestionStatus: session.communitySuggestionStatus,
-    communitySuggestionNote: session.communitySuggestionNote,
-    exeName: session.exeName,
-    startedAt: session.startedAt,
-    endedAt,
-    durationSeconds,
-    origin: session.timer
-      ? "manual"
-      : session.console
-        ? "playstation"
-        : undefined,
-    ...(session.console ? { console: session.console } : {}),
-    ...(session.timer || session.console ? {} : playedHere()),
-    emulator: session.emulator,
-    note: session.note,
-    ...(session.counts ? { counts: session.counts } : {}),
-  });
+  useAppStore
+    .getState()
+    .addSession(sessionRecord(session, endedAt, durationSeconds));
   removeActiveSession(session);
   const freshMilestones = evaluateAndStoreMilestones();
   // Every end of play: a game that exited, was closed from My Games or ended
@@ -6654,6 +6635,41 @@ async function endSession(
   logRuntime(
     `session ended ${session.gameName} durationSeconds=${durationSeconds}`,
   );
+}
+
+function sessionRecord(
+  session: ActiveSession,
+  endedAt: string,
+  durationSeconds: number,
+): Session & { endedAt: string } {
+  return {
+    id: session.id,
+    playthroughId: session.playthroughId,
+    ...(session.lapCarryMs !== undefined ? { playthroughLap: true } : {}),
+    gameId: session.gameId,
+    igdbId: session.igdbId,
+    gameName: session.gameName,
+    coverUrl: session.coverUrl,
+    source: session.source,
+    communitySuggestionId: session.communitySuggestionId,
+    communitySuggestionVerified: session.communitySuggestionVerified,
+    communitySuggestionStatus: session.communitySuggestionStatus,
+    communitySuggestionNote: session.communitySuggestionNote,
+    exeName: session.exeName,
+    startedAt: session.startedAt,
+    endedAt,
+    durationSeconds,
+    origin: session.timer
+      ? "manual"
+      : session.console
+        ? "playstation"
+        : undefined,
+    ...(session.console ? { console: session.console } : {}),
+    ...(session.timer || session.console ? {} : playedHere()),
+    emulator: session.emulator,
+    note: session.note,
+    ...(session.counts ? { counts: session.counts } : {}),
+  };
 }
 
 function sessionJournalContext(session: ActiveSession) {
@@ -7241,6 +7257,7 @@ export function evaluateAndStoreMilestones(
     archivedSeconds: state.archivedSeconds,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     playtimeAdjustments: state.playtimeAdjustments,
     providerFloors: providerFloors(state.libraryImports.values()),
     verifiedContributions: state.contributionCounts.verified,
@@ -7295,6 +7312,7 @@ function currentGameTotalSeconds(session: ActiveSession) {
     archivedSeconds: state.archivedSeconds,
     archivedGameSeconds: state.archivedGameSeconds,
     archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
     playtimeAdjustments: state.playtimeAdjustments,
     providerFloors: providerFloors(state.libraryImports.values()),
     verifiedContributions: state.contributionCounts.verified,
@@ -8527,14 +8545,88 @@ export function togglePauseSession(sessionId: number) {
   return !session.pausedAt;
 }
 
+function saveLap() {
+  persist();
+  syncTrayNowPlaying();
+  syncLiveTimer();
+}
+
+export function startNextPlaythrough(sessionId: number) {
+  return startLap(sessionId, "playthrough");
+}
+
+export function restartSession(sessionId: number) {
+  return startLap(sessionId, "session");
+}
+
+/** Split right now. The dropdown can still move a whole session instead. */
+function startLap(sessionId: number, kind: LapKind) {
+  const state = useAppStore.getState();
+  const session = state.activeSessions.find((s) => s.id === sessionId);
+  if (
+    !session ||
+    session.recoveredFromCheckpoint ||
+    closingSessionIds.has(sessionId)
+  )
+    return;
+  const now = Date.now();
+  const ms = playedMs(session, now);
+  const seconds = Math.floor(ms / 1000);
+  // Ignore a double tap before the next lap has a second to save.
+  if (
+    seconds < 1 ||
+    state.recentSessions.some((s) => s.id === sessionId) ||
+    state.activeSessions.some((s) => s !== session && s.id === sessionId)
+  )
+    return;
+  const saved = sessionRecord(session, new Date(now).toISOString(), seconds);
+  saved.playthroughLap = true;
+  const lap = prepareLap(
+    state, kind, session, saved, createSessionId(), ms % 1000,
+  );
+  useAppStore.setState(lap.patch);
+  saveLap();
+  const title =
+    kind === "session"
+      ? dialogsT("New session started · {{name}}", { name: lap.name })
+      : dialogsT("Started {{name}}", { name: lap.name });
+  state.addToast({
+    tone: "success",
+    title,
+    action: {
+      label: dialogsT("Undo"),
+      run: () => {
+        const undo = lap.undo(useAppStore.getState());
+        if (!undo) {
+          useAppStore.getState().addToast({
+            tone: "info",
+            title: dialogsT(
+              "The journal has changed. Check the sessions and try again.",
+            ),
+          });
+          return;
+        }
+        useAppStore.setState(undo);
+        saveLap();
+      },
+    },
+  });
+  return title;
+}
+
+export function startLapFromHotkey(kind: LapKind) {
+  const session = hotkeySession(useAppStore.getState().activeSessions);
+  if (!session) return showCurrentSessionOverlay();
+  const title = startLap(session.id, kind);
+  if (title) showLapOverlay(session, title);
+}
+
 /** The pause hotkey: the game the live timer shows (started last, a
  *  PlayStation session only when nothing runs here). The pill shows the
  *  change itself; without it a popup says what happened. */
 export function togglePauseFromHotkey() {
   const state = useAppStore.getState();
-  const session =
-    newestSession(state.activeSessions.filter((active) => !active.console)) ??
-    newestSession(state.activeSessions);
+  const session = hotkeySession(state.activeSessions);
   if (!session) {
     showCurrentSessionOverlay();
     return;
@@ -8804,6 +8896,7 @@ export function setGamePlaytime(params: {
       sessions: state.recentSessions,
       archivedGameSeconds: state.archivedGameSeconds,
       archivedConsoleSeconds: state.archivedConsoleSeconds,
+      archivedPhoneGames: state.archivedPhoneGames,
       resolveIgdbId: createGameIdentityResolver(
         state.gameMetadata,
         state.exeCache,
@@ -8856,6 +8949,7 @@ function changeHistorySessions(
         state.archivedPlaythroughSeconds,
         state.archivedConsoleSeconds,
         state.archivedCounts,
+        state.archivedPhoneGames,
       ),
     };
   });
@@ -9111,6 +9205,7 @@ export function clearLocalLibrary() {
     archivedSeconds: 0,
     archivedGameSeconds: {},
     archivedConsoleSeconds: {},
+    archivedPhoneGames: {},
     gameJournals: {},
     personalShelves: [],
     archivedPlaythroughSeconds: {},
@@ -9569,9 +9664,10 @@ function updateActiveSession(session: ActiveSession) {
     activeSessions: state.activeSessions.map((active) =>
       // The caller's copy can predate a note written, a pause pressed or a
       // count meanwhile; the tracker never changes any of them itself.
-      sessionIdentityKey(active) === key
+      active.id === session.id && sessionIdentityKey(active) === key
         ? {
             ...session,
+            playthroughId: active.playthroughId,
             note: active.note,
             pausedAt: active.pausedAt,
             pausedMs: active.pausedMs,

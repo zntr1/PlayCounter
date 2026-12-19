@@ -1,6 +1,5 @@
-/* The player's own names for their PCs (docs/session-pc-plan.md). A session
-   and the account's list of PCs hold the computer's name; a name the player
-   gave is kept once, here, and shown in its place. */
+/* The player's own names for their PCs and iPhones. A name is kept once
+   so a rename also applies to sessions already in the library. */
 
 /** By the computer's name in lower case. An object per PC, not a plain text:
  *  the sync takes a text that starts with "asset:" for a picture of this PC
@@ -9,6 +8,12 @@ export type PcNames = Record<string, { name: string }>;
 
 export const PC_NAME_LIMIT = 40;
 const COMPUTER_NAME_LIMIT = 64;
+
+/** Matches AccountDevice.phoneID in the iPhone app. Only the pc-name
+ *  lookup key is lowercase. Sessions retain the original device ID. */
+export function iphoneComputerName(installUuid: string): string {
+  return `iPhone-${installUuid.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+}
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
@@ -34,19 +39,15 @@ export function pcLabel(computerName: string, names: PcNames): string {
   return Object.hasOwn(names, key) ? names[key].name : computerName;
 }
 
-/** Whether these sessions were played on more than one computer. Computers
- *  count, not the names the player gave them. */
-export function playedOnSeveralPcs(
-  sessions: readonly { pc?: string }[],
+/** A new PC can have a history made entirely on another computer. Only
+ *  hide default PC labels when all known computers are this one. */
+export function hasOtherPc(
+  sessions: readonly { pc?: string; origin?: string }[],
+  thisPc?: string,
 ): boolean {
-  let first: string | undefined;
-  for (const { pc } of sessions) {
-    if (!pc) continue;
-    const key = keyOf(pc);
-    first ??= key;
-    if (key !== first) return true;
-  }
-  return false;
+  return sessions.some(
+    ({ pc, origin }) => !!pc && origin !== "iphone" && !isSamePc(pc, thisPc),
+  );
 }
 
 /** `names` with this PC called `name`. Empty, or the computer's own name:

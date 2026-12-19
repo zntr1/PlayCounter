@@ -380,7 +380,12 @@ function SearchResults({
               {hits.flatMap(({ node, off }) => {
                 const Row = node.Row;
                 return [
-                  <Row key={node.id} level={0} disabled={off !== null} />,
+                  <Row
+                    key={node.id}
+                    level={0}
+                    disabled={off !== null}
+                    searchResult
+                  />,
                   off ? (
                     <TurnOnFirst
                       key={`${node.id}:off`}

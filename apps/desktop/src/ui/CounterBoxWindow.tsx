@@ -358,7 +358,7 @@ export function CounterBoxWindow({
               </div>
               <button
                 type="button"
-                title={label("Take one back")}
+                title={row.undoTitle}
                 aria-label={label("Take one back")}
                 onClick={() => count(row, -1)}
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-bg/50 text-text-muted transition hover:border-text-muted hover:text-text"
@@ -367,7 +367,7 @@ export function CounterBoxWindow({
               </button>
               <button
                 type="button"
-                title={label("Add one")}
+                title={row.addTitle}
                 aria-label={label("Add one")}
                 onClick={() => count(row, 1)}
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-accent/50 bg-accent/10 text-accent-ink transition hover:border-accent hover:bg-accent hover:text-accent-fg"

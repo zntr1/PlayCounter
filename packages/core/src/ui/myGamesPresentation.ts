@@ -53,7 +53,7 @@ export type MyGamesPresentation = {
 };
 
 export const DEFAULT_MY_GAMES_PRESENTATION: MyGamesPresentation = {
-  cardSize: "grid",
+  cardSize: "covers",
   gridColumns: null,
   sortKey: "recent",
   showOrigin: true,
