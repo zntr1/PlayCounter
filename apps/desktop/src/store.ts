@@ -27,6 +27,7 @@ import type {
 import { withPcName, type PcNames } from "@playcounter/core/pcNames";
 import { foldSessionsIntoArchive } from "@playcounter/core/sessionArchive";
 import { createPersonalLibraryActions } from "./personalLibraryStore";
+import type { ChangePlaythrough } from "./playthroughChanges";
 import type {
   ContributionCounts,
   ContributionStatus,
@@ -513,9 +514,10 @@ export type AppState = {
   ) => GameStatusChange[];
   undoGameStatuses: (changes: readonly GameStatusChange[]) => number;
   createPlaythrough: (game: GameIdentityRef, name: string) => string | null;
+  changePlaythrough: ChangePlaythrough;
   updatePlaythrough: (
     game: GameIdentityRef,
-    id: string,
+    id: string | null,
     patch: Partial<Pick<Playthrough, "name" | "note" | "completedAt">>,
   ) => void;
   setActivePlaythrough: (game: GameIdentityRef, id: string | null) => void;

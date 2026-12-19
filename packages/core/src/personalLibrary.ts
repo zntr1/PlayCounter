@@ -12,8 +12,8 @@ const t = getT("myGames");
 export const NOTE_LIMIT = 4000;
 export const SESSION_NOTE_LIMIT = 1000;
 export const NAME_LIMIT = 80;
-export function defaultPlaythroughName() {
-  return t("Default playthrough");
+export function defaultPlaythroughName(journal?: GameJournal) {
+  return journal?.defaultPlaythrough?.name ?? t("Default playthrough");
 }
 export const GAME_STATUSES = {
   playing: "In progress",
@@ -78,6 +78,9 @@ export type GameJournal = {
   shelfIds: string[];
   /** Null selects the built-in default playthrough. */
   activePlaythroughId: string | null;
+  /** The built-in run keeps its null id, game note and unassigned time.
+   *  An explicit null date means reopened, even on a finished game. */
+  defaultPlaythrough?: { name?: string; completedAt?: string | null };
   playthroughs: Playthrough[];
   /** Absent until the player changes them: Deaths, shown (counters.ts). */
   counters?: GameCounter[];
@@ -198,6 +201,8 @@ export type JournalTarget = {
   playthroughId?: string | null;
   /** Opens with the new-playthrough form. */
   create?: boolean;
+  /** First session to include when opening the form from History. */
+  fromSessionId?: number;
 };
 
 export function journalKey(game: GameIdentityRef) {
@@ -251,6 +256,14 @@ export function mergeJournals(
     shelfIds: [...new Set([...target.shelfIds, ...incoming.shelfIds])],
     activePlaythroughId:
       target.activePlaythroughId ?? incoming.activePlaythroughId,
+    ...(target.defaultPlaythrough || incoming.defaultPlaythrough
+      ? {
+          defaultPlaythrough: {
+            ...incoming.defaultPlaythrough,
+            ...target.defaultPlaythrough,
+          },
+        }
+      : {}),
     playthroughs: [
       ...new Map(
         [...incoming.playthroughs, ...target.playthroughs].map((p) => [
@@ -587,8 +600,16 @@ export function playthroughName(
 ) {
   return (
     journal.playthroughs.find((p) => p.id === id)?.name ??
-    defaultPlaythroughName()
+    defaultPlaythroughName(journal)
   );
+}
+
+export function playthroughCompletionDates(journal: GameJournal) {
+  const dates = journal.playthroughs.flatMap((p) =>
+    p.completedAt ? [p.completedAt] : [],
+  );
+  const first = journal.defaultPlaythrough?.completedAt;
+  return first ? [first, ...dates] : dates;
 }
 
 /** Sessions without a named assignment belong to this game's default playthrough.

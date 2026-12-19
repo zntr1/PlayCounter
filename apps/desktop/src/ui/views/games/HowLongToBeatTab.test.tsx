@@ -392,6 +392,32 @@ describe("marking it finished", () => {
     expect(journal().status).toBe("playing");
   });
 
+  it("only offers another completion when the next playthrough has tracked time", async () => {
+    importFromSteam();
+    details({ timeToBeat: TIME_TO_BEAT, hltbId: 68151 });
+    const first = useAppStore.getState().createPlaythrough(GAME, "First")!;
+    const old = played("2026-09-10T18:00:00.000Z", 5 * H, first);
+    useAppStore.setState({ recentSessions: [old] });
+    useAppStore.getState().updatePlaythrough(GAME, first, {
+      completedAt: old.endedAt!,
+    });
+    await openTab();
+    await act(() => runButton("Default playthrough")!.click());
+    expect(button("Mark finished")).toBeFalsy();
+    const latest = played("2026-11-04T18:00:00.000Z", H);
+    await act(() => useAppStore.setState({ recentSessions: [latest, old] }));
+    await act(() => button("Mark finished")!.click());
+    expect(journal().playthroughs).toHaveLength(1);
+    expect(journal().playthroughs[0].completedAt).toBe(old.endedAt);
+    expect(journal().defaultPlaythrough?.completedAt).toBeTruthy();
+    expect(value("finished")).not.toContain("Your last session");
+    expect(useAppStore.getState().recentSessions[0]).toBe(latest);
+    await act(() => button("Finished")!.click());
+    expect(journal().defaultPlaythrough?.completedAt).toBeNull();
+    expect(journal().playthroughs[0].completedAt).toBe(old.endedAt);
+    expect(journal().status).toBeNull();
+  });
+
   it("finishes a named playthrough today, as the journal does, and a second click reopens it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-07T15:00:00.000Z"));

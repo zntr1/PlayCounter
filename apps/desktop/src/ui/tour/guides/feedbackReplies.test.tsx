@@ -88,7 +88,7 @@ describe("the sample reply", () => {
     expect(reply).not.toMatch(/choose Playthroughs/);
     // The card menu's item and the Journal's button, in the app's words.
     expect(reply).toContain(dialogsEnglish["Journal"]);
-    expect(reply).toContain(`click ${dialogsEnglish["Add playthrough"]}`);
+    expect(reply).toContain(`click ${dialogsEnglish["New playthrough"]}`);
   });
 
   it("names the menu item in the app's language, whatever a translation says", async () => {
@@ -101,7 +101,7 @@ describe("the sample reply", () => {
     const { default: dialogsGerman } =
       await import("../../../locales/de/dialogs.json");
     expect(reply).toContain(dialogsGerman["Journal"]);
-    expect(reply).toContain(dialogsGerman["Add playthrough"]);
+    expect(reply).toContain(dialogsGerman["New playthrough"]);
   });
 
   it("leaves the player's own notifications and unread count alone", async () => {

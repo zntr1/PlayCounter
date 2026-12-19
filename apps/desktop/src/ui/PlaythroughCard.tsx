@@ -1,0 +1,303 @@
+import { useLayoutEffect, useRef } from "react";
+import {
+  ArrowRight,
+  Ellipsis,
+  Flag,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { formatNumericDate, getT } from "../i18n";
+import { ArtImage } from "./ArtImage";
+import { useLibraryPractice } from "./PersonalLibraryContext";
+import {
+  Button,
+  ContextMenu,
+  ContextMenuItem,
+  IconButton,
+  useAnchoredMenu,
+} from "./primitives";
+import {
+  entrySeconds,
+  journalDuration,
+  type RunId,
+  type TimelineRun,
+} from "./journalTimeline";
+
+const t = getT("dialogs");
+
+export function JournalBackdrop({ src }: { src: string }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 -z-10"
+      aria-hidden="true"
+    >
+      <ArtImage
+        key={src}
+        src={src}
+        alt=""
+        className="absolute inset-y-0 right-0 h-full w-[78%] object-cover object-[right_40%]"
+      />
+      <div className="journal-shade absolute inset-0" />
+    </div>
+  );
+}
+
+export function PlaythroughTabs({
+  runs,
+  viewed,
+  active,
+  onSelect,
+}: {
+  runs: TimelineRun[];
+  viewed: RunId;
+  active: RunId;
+  onSelect: (id: RunId) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = list.current;
+    if (row && row.scrollWidth > row.clientWidth)
+      row
+        .querySelector('[aria-selected="true"]')
+        ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [viewed, runs.length]);
+  return (
+    <div
+      role="tablist"
+      aria-label={t("Playthroughs")}
+      ref={list}
+      className="journal-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+      onKeyDown={(e) => {
+        const index = runs.findIndex((r) => r.id === viewed);
+        const count = runs.length;
+        let next: number;
+        switch (e.key) {
+          case "ArrowRight":
+            next = (index + 1) % count;
+            break;
+          case "ArrowLeft":
+            next = (index + count - 1) % count;
+            break;
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = count - 1;
+            break;
+          default:
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        (e.currentTarget.children[next] as HTMLButtonElement).focus();
+        onSelect(runs[next].id);
+      }}
+    >
+      {runs.map((run) => {
+        const selected = run.id === viewed;
+        const status = run.completedAt
+          ? t("Finished")
+          : run.id === active
+            ? t("For new sessions")
+            : undefined;
+        return (
+          <button
+            type="button"
+            role="tab"
+            key={run.id ?? "default"}
+            id={selected ? "journal-selected-tab" : undefined}
+            aria-controls="journal-playthrough"
+            aria-selected={selected}
+            aria-description={status}
+            title={status ? `${run.name} · ${status}` : run.name}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onSelect(run.id)}
+            className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg px-3.5 py-3 text-sm font-semibold text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/70"
+          >
+            {run.completedAt ? (
+              <Flag size={14} aria-hidden="true" className="shrink-0" />
+            ) : run.id === active ? (
+              <span
+                className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
+                aria-hidden="true"
+              />
+            ) : null}
+            <span className="truncate">{run.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PlaythroughCard({
+  run,
+  active,
+  artwork,
+  now,
+  showDays,
+  onResume,
+  onAction,
+}: {
+  run: TimelineRun;
+  active: boolean;
+  artwork?: string | null;
+  now: number;
+  showDays: boolean;
+  onResume: () => void;
+  onAction: (action: "rename" | "finish" | "delete") => void;
+}) {
+  const practice = useLibraryPractice();
+  const menu = useAnchoredMenu();
+  const finished = run.completedAt;
+  const canFinish =
+    !finished &&
+    (run.id !== null || run.sessions.length > 0 || run.archived > 0) &&
+    !run.sessions.some((s) => "checkpointedAt" in s);
+  const canEdit =
+    run.id !== null ||
+    run.sessions.length > 0 ||
+    run.archived > 0 ||
+    !!run.note;
+  const first = run.sessions.at(-1);
+  const last = run.sessions[0];
+  const start = first && formatNumericDate(first.startedAt);
+  const end = last && formatNumericDate(last.startedAt);
+  const lastNote = finished && run.sessions.find((s) => s.note)?.note;
+  const longest =
+    finished && !lastNote
+      ? run.sessions.reduce((n, s) => Math.max(n, entrySeconds(s, now)), 0)
+      : 0;
+  return (
+    <div
+      className="journal-card relative isolate mb-4 overflow-hidden rounded-xl border border-border p-5"
+      data-tour={practice ? "demo-playthrough-actions" : undefined}
+    >
+      {artwork && <JournalBackdrop src={artwork} />}
+      {canEdit && (
+        <>
+          <IconButton
+            ref={menu.anchorRef}
+            icon={Ellipsis}
+            className="absolute right-3 top-3 border-text/10 bg-surface/80 text-text"
+            aria-label={t("Playthrough options")}
+            title={t("Playthrough options")}
+            aria-haspopup="menu"
+            aria-expanded={menu.open}
+            onClick={menu.toggle}
+          />
+          <ContextMenu
+            open={menu.open}
+            position={menu.position}
+            anchorRef={menu.anchorRef}
+            dataTour={practice ? "demo-library-menu" : undefined}
+            onClose={menu.close}
+          >
+            <ContextMenuItem
+              icon={Pencil}
+              onClick={() => {
+                menu.close();
+                onAction("rename");
+              }}
+            >
+              {t("Edit playthrough")}
+            </ContextMenuItem>
+            {run.id && (
+              <ContextMenuItem
+                icon={Trash2}
+                danger
+                onClick={() => {
+                  menu.close();
+                  onAction("delete");
+                }}
+              >
+                {t("Delete playthrough")}
+              </ContextMenuItem>
+            )}
+          </ContextMenu>
+        </>
+      )}
+      <div className="journal-card-copy">
+        {(finished || active) && (
+          <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.12em] text-accent-ink">
+            {finished ? (
+              <>
+                <Flag size={14} aria-hidden="true" />
+                {t("Finished")} · {formatNumericDate(finished)}
+              </>
+            ) : (
+              <>
+                <span
+                  className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
+                  aria-hidden="true"
+                />
+                {t("For new sessions")}
+              </>
+            )}
+          </div>
+        )}
+        <h3 className="break-words text-2xl font-[650] tracking-tight text-text">
+          {run.name}
+        </h3>
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-text/80">
+          <strong className="text-[15px] font-semibold tabular-nums text-text">
+            {journalDuration(run.seconds, showDays)}
+          </strong>
+          <span>{t("{{count}} sessions", { count: run.sessions.length })}</span>
+          {start && (
+            <span className="border-l border-text/20 pl-3">
+              {start}
+              {end && end !== start ? ` – ${end}` : ""}
+            </span>
+          )}
+        </div>
+        {(lastNote || longest > 0) && (
+          <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-accent/70 pl-3">
+            {lastNote ||
+              t("Longest session · {{duration}}", {
+                duration: journalDuration(longest, showDays),
+              })}
+          </p>
+        )}
+      </div>
+      {(!active || finished || canFinish) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {(!active || finished) && (
+            <Button
+              icon={finished ? RotateCcw : ArrowRight}
+              className="border-text/15 bg-surface/80 text-[13px]"
+              data-tour={
+                practice && run.id === null
+                  ? "demo-playthrough-active"
+                  : undefined
+              }
+              onClick={onResume}
+            >
+              {finished
+                ? active
+                  ? t("Undo completion")
+                  : t("Resume playthrough")
+                : t("Use for new sessions")}
+            </Button>
+          )}
+          {canFinish && (
+            <Button
+              variant={active ? "secondary" : "ghost"}
+              icon={Flag}
+              className={
+                active
+                  ? "border-text/15 bg-surface/80 text-[13px]"
+                  : "text-[13px] text-text/85"
+              }
+              data-tour={practice ? "demo-playthrough-finish" : undefined}
+              onClick={() => onAction("finish")}
+            >
+              {t("Mark finished")}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

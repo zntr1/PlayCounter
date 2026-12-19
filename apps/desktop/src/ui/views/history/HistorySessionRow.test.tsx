@@ -219,8 +219,19 @@ it("shows Note, Edit and More on the row and keeps Delete in the menu", async ()
     "Add session note",
     "Edit game note",
     "Playthroughs",
+    "Start a new playthrough here",
     "Filter for this game",
     "Playtime",
     "Delete Session",
   ]);
+  const start = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].find((item) => item.textContent === "Start a new playthrough here");
+  await act(() => start!.click());
+  expect(useAppStore.getState().journalTarget).toMatchObject({
+    game: { gameId: session.gameId },
+    playthroughId: null,
+    create: true,
+    fromSessionId: session.id,
+  });
 });

@@ -71,25 +71,24 @@ export function notesPlaythroughsGuide(): TourDefinition {
           "Each playthrough has its own note, playtime and sessions. What you played before stays in <b>Default playthrough</b>.",
         ),
         task: t(
-          "Click <b>Add playthrough</b>, type a name such as “PvP” and press <kbd>Enter</kbd>.",
+          "Click <b>New playthrough</b>, enter a name like “PvP” and press <kbd>Enter</kbd>.",
         ),
       },
       {
         id: "active-run",
         view: "games",
-        // Default playthrough in the list, then Make active once it is open.
-        anchor: `${a("demo-playthrough-list")} [role="option"]:first-child`,
-        anchorTargets: [`${a("demo-playthrough-active")}:not(:disabled)`],
+        anchor: a("demo-playthrough-list"),
+        anchorTargets: [a("demo-playthrough-active")],
         interactive: true,
         manualAdvance: true,
         advanceOn: { type: "event", name: "demo.step-completed" },
         allow: [a("demo-playthrough-list"), a("demo-playthrough-actions")],
         title: t("Choose where new sessions go"),
         body: t(
-          "New sessions count towards the playthrough marked <b>Active</b>. A new playthrough becomes active right away.",
+          "New sessions go to the playthrough you just created. Switching tabs only changes which playthrough you see.",
         ),
         task: t(
-          "Click <b>Default playthrough</b> in the list, then <b>Make active</b>.",
+          "In the <b>Default playthrough</b> tab, click <b>Use for new sessions</b>.",
         ),
       },
       {
@@ -112,7 +111,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
       {
         id: "move-session",
         view: "games",
-        anchor: `${a("demo-playthrough-list")} [role="option"]:last-child`,
+        anchor: a("demo-playthrough-list"),
         anchorTargets: [
           a("demo-session-named-playthrough"),
           a("demo-session-playthrough"),
@@ -127,10 +126,10 @@ export function notesPlaythroughsGuide(): TourDefinition {
         ],
         title: t("Move a session to your playthrough"),
         body: t(
-          "Each session shows its playthrough. Moving a session moves its playtime; the game's total stays the same. My History shows the label once a game has a second playthrough.",
+          "Moving a session takes its playtime with it. The game’s total stays the same.",
         ),
         task: t(
-          "Click <b>Default playthrough</b> on a session and pick the playthrough you created.",
+          "Open the … menu on a session and pick the playthrough you created.",
         ),
       },
       {
@@ -155,16 +154,20 @@ export function notesPlaythroughsGuide(): TourDefinition {
         id: "finish-run",
         view: "games",
         anchor: a("demo-playthrough-actions"),
-        anchorTargets: [a("demo-playthrough-finish")],
+        anchorTargets: [a("demo-confirm-finish"), a("demo-playthrough-finish")],
         interactive: true,
         manualAdvance: true,
         advanceOn: { type: "event", name: "demo.step-completed" },
-        allow: [a("demo-playthrough-actions")],
+        allow: [
+          a("demo-playthrough-actions"),
+          a("demo-finish-dialog"),
+          a("demo-library-menu"),
+        ],
         title: t("Finish a playthrough"),
         body: t(
           "A finished playthrough keeps its note and sessions. If it was active, new sessions go to <b>Default playthrough</b> again. The game's progress status does not change.",
         ),
-        task: t("Click <b>Mark finished</b>."),
+        task: t("Click <b>Mark finished</b>, check the date and confirm."),
       },
       {
         id: "popups",

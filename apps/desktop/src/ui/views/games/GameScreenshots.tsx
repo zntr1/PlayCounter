@@ -41,13 +41,12 @@ import {
   unlinkMediaFolder,
   useGameHiddenMediaCount,
   useGameLinkedFolders,
-  useGameLinkedMedia,
+  useGameMedia,
   type LinkedFolder,
 } from "../../../media";
 import {
   openScreenshotViewer,
   revealScreenshot,
-  useGameScreenshots,
   type GameScreenshot,
   type ViewerPicture,
 } from "../../../screenshots";
@@ -83,44 +82,23 @@ export function useDetailsScreenshots(
   gameName: string,
   igdbUrls: string[] | undefined,
 ): DetailsScreenshots {
-  const playCounterShots = useGameScreenshots(gameKey, gameName);
-  const linkedShots = useGameLinkedMedia(gameKey);
+  const own = useGameMedia(gameKey, gameName);
   const linkedFolders = useGameLinkedFolders(gameKey);
 
   return useMemo(() => {
     const igdb = igdbUrls ?? [];
-    const seen = new Set<string>();
-    const merged: GameScreenshot[] = [];
-
-    // PlayCounter's own screenshots take precedence if the user also linked
-    // Pictures\PlayCounter\<Game> as a folder.
-    for (const entry of playCounterShots) {
-      const key = normalizeMediaPathKey(entry.shot.path);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(entry);
-    }
-    for (const entry of linkedShots) {
-      const key = normalizeMediaPathKey(entry.shot.path);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(entry);
-    }
-
-    merged.sort((left, right) => right.shot.takenAtMs - left.shot.takenAtMs);
-
-    const playableOwn = merged.filter(({ shot }) => !shot.missing);
+    const playableOwn = own.filter(({ shot }) => !shot.missing);
     return {
-      own: merged,
+      own,
       linkedFolders,
       igdb,
       all: [
         ...playableOwn.map(({ shot }) => shot),
         ...igdb.map((url) => ({ url })),
       ],
-      totalCount: merged.length + igdb.length,
+      totalCount: own.length + igdb.length,
     };
-  }, [playCounterShots, linkedShots, linkedFolders, igdbUrls]);
+  }, [own, linkedFolders, igdbUrls]);
 }
 
 const TILE =

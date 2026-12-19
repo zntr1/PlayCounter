@@ -561,6 +561,10 @@ const validateBackupShape: Validator = object(
         },
         {
           statusAt: date,
+          defaultPlaythrough: object(
+            {},
+            { name: nonempty, completedAt: nullable(date) },
+          ),
           tier: oneOf(...GAME_TIERS),
           tierAt: date,
           tierPos: number,

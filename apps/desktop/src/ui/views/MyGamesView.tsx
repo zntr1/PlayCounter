@@ -274,6 +274,7 @@ import { LibraryGameDropHint } from "../LibraryGameDropHint";
 import { useEscapeClearsSearch } from "../useEscapeClearsSearch";
 import {
   defaultPlaythroughName,
+  playthroughCompletionDates,
   journalHiddenIn,
   matchesLibraryFilters,
   normalizeLibraryFilters,
@@ -1754,9 +1755,7 @@ export function MyGamesView({
           status: journal.status,
           statusAt: journal.statusAt,
           favorite: journal.favorite,
-          completedAt: journal.playthroughs.flatMap((playthrough) =>
-            playthrough.completedAt ? [playthrough.completedAt] : [],
-          ),
+          completedAt: playthroughCompletionDates(journal),
           shelfIds: personalShelves
             .filter((shelf) =>
               matchesShelf(game, journal, shelf.id, personalShelves),
@@ -7415,7 +7414,7 @@ export function GameLibraryCard({
                 onClick={() =>
                   openGameJournal({
                     game: { ...game, gameName: game.name },
-                    tab: "note",
+                    tab: "playthroughs",
                   })
                 }
                 className="bg-bg text-text-muted shadow-raised border-bg hover:bg-accent hover:border-accent hover:text-accent-fg"
@@ -8357,7 +8356,7 @@ function AddPlaytimeDialog({
               value={playthroughId}
               onChange={(event) => setPlaythroughId(event.target.value)}
             >
-              <option value="">{defaultPlaythroughName()}</option>
+              <option value="">{defaultPlaythroughName(journal)}</option>
               {journal.playthroughs.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

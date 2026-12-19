@@ -2850,59 +2850,276 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
   }
 }
 
-/* Size the journal from its actual panel, rather than the whole window. */
+/* Timeline inside the journal panel, including the smaller tour window. */
+@font-face {
+  font-family: "Journal Inter";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
 .game-journal {
   container-type: inline-size;
+  font-family: "Journal Inter", Inter, "Segoe UI", system-ui, sans-serif;
 }
-@container (max-width: 1000px) {
-  .game-journal .journal-header {
-    padding: 12px 16px;
-  }
-  .game-journal .journal-header-main {
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .game-journal .journal-header-cover {
-    width: 44px;
-    height: 60px;
-  }
-  .game-journal .journal-header-title {
-    font-size: 20px;
-    white-space: normal;
-  }
-  .game-journal .journal-header-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .game-journal .journal-header-actions > button:first-child {
-    position: absolute;
-    right: 12px;
-    top: 12px;
-  }
-  .game-journal .journal-header-title {
-    padding-right: 32px;
-  }
-  .game-journal .journal-columns {
-    grid-template-columns: 210px minmax(0, 1fr);
-  }
+.journal-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
-@container (max-width: 620px) {
-  .game-journal .journal-columns {
-    display: block;
-    overflow-y: auto;
+.journal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.journal-scroll::-webkit-scrollbar-thumb {
+  border: 0;
+  background: rgb(var(--color-text) / 0.18);
+}
+.journal-shade {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--color-surface)) 2%,
+      rgb(var(--color-surface) / 0.96) 26%,
+      rgb(var(--color-surface) / 0.32) 68%,
+      rgb(var(--color-surface) / 0.2)
+    ),
+    linear-gradient(0deg, rgb(var(--color-surface) / 0.6), transparent 58%);
+}
+.journal-toolbar:not([data-tabs]) {
+  flex-wrap: wrap;
+}
+.journal-toolbar[data-tabs] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgb(var(--color-surface));
+  box-shadow: 0 5px 0 rgb(var(--color-surface));
+}
+.journal-scroll:has(.journal-toolbar[data-tabs]) {
+  scroll-padding-top: 60px;
+}
+.journal-toolbar[data-tabs] > :last-child {
+  flex-shrink: 0;
+}
+.journal-tabs {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb-hover) transparent;
+  box-shadow: inset 0 -1px rgb(var(--color-border));
+}
+.journal-tab {
+  max-width: min(240px, 85%);
+}
+.journal-tab[aria-selected="true"] {
+  color: rgb(var(--color-accent-ink));
+  box-shadow: inset 0 -2px rgb(var(--color-accent));
+}
+.journal-card {
+  background:
+    radial-gradient(ellipse at 86% 20%, var(--color-accent-tint), transparent 68%),
+    rgb(var(--color-surface-hover) / 0.55);
+}
+.journal-card .journal-shade {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--color-bg)) 8%,
+    rgb(var(--color-bg) / 0.96) 35%,
+    rgb(var(--color-bg) / 0.76) 57%,
+    rgb(var(--color-bg) / 0.1)
+  );
+}
+.journal-card-copy {
+  max-width: 62%;
+}
+.journal-entry {
+  --date-width: 104px;
+  --rail-width: 34px;
+  --memo-inset: 13px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--date-width) var(--rail-width) minmax(0, 1fr) 38px;
+  align-items: center;
+  min-height: 97px;
+}
+.journal-entry::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  left: calc(var(--date-width) + var(--rail-width) + var(--memo-inset));
+  height: 1px;
+  background: rgb(var(--color-text) / 0.065);
+}
+:last-child > .journal-entry::after,
+.journal-entry:has(+ .journal-gap)::after {
+  display: none;
+}
+.journal-when {
+  display: grid;
+  gap: 3px;
+  padding-left: 5px;
+  font-size: 14px;
+}
+.journal-point {
+  position: relative;
+  align-self: stretch;
+  --dot-x: 11px;
+  --dot-y: 50%;
+}
+.journal-point::before,
+.journal-point::after {
+  content: "";
+  position: absolute;
+  left: var(--dot-x);
+}
+.journal-point::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgb(var(--color-text) / 0.17);
+}
+:first-child > .journal-entry .journal-point::before {
+  top: var(--dot-y);
+}
+:last-child > .journal-entry .journal-point::before {
+  bottom: calc(100% - var(--dot-y));
+}
+.journal-point::after {
+  top: var(--dot-y);
+  transform: translate(-45%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(var(--color-text-faint));
+  box-shadow: 0 0 0 4px rgb(var(--color-surface));
+}
+:first-child > .journal-entry .journal-point::after {
+  background: rgb(var(--color-accent-ink));
+  box-shadow:
+    0 0 0 5px rgb(var(--color-surface)),
+    0 0 0 6px rgb(var(--color-accent) / 0.2);
+}
+.journal-entry[data-live] .journal-when strong {
+  color: rgb(var(--color-success));
+}
+.journal-entry[data-live] .journal-point::after {
+  background: rgb(var(--color-success));
+}
+.journal-session {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px 0 var(--memo-inset);
+}
+/* Align the note with the point on the timeline, with the time below. */
+.journal-memo {
+  padding: 36px 0 16px;
+}
+.journal-length {
+  color: color-mix(in srgb, rgb(var(--color-text-muted)) 86%, rgb(var(--color-text)));
+}
+.journal-shots > li > button {
+  width: 96px;
+  height: 54px;
+  border: none;
+  border-radius: 7px;
+}
+.journal-shots > li > button:hover {
+  outline: 1px solid rgb(var(--color-accent));
+}
+@container (max-width: 800px) {
+  .journal-entry {
+    --date-width: 90px;
+    --rail-width: 26px;
+    --memo-inset: 9px;
   }
-  .game-journal .journal-columns > div {
-    overflow: visible;
+  .journal-shots > li > button {
+    width: 74px;
+    height: 48px;
   }
-  .game-journal .journal-columns [role="listbox"] {
-    display: flex;
-    flex-wrap: wrap;
+  .journal-session {
+    padding-right: 4px;
     gap: 8px;
   }
-  .game-journal .journal-columns [role="option"] {
-    flex: 1 1 180px;
+}
+@container (max-width: 640px) {
+  .game-journal .journal-header {
+    padding: 14px;
+    gap: 12px;
+  }
+  .game-journal .journal-header-cover {
+    width: 46px;
+    height: 62px;
+  }
+  .game-journal .journal-header h2 {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .game-journal .journal-body {
+    padding: 14px;
+  }
+  .journal-toolbar[data-tabs] .journal-create {
+    width: 38px;
+    padding: 0;
+  }
+  .journal-toolbar[data-tabs] .journal-create span {
+    display: none;
+  }
+  .game-journal .journal-card {
+    padding: 16px;
+  }
+  .journal-card .journal-shade {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--color-bg)),
+      rgb(var(--color-bg) / 0.64)
+    );
+  }
+  .journal-card-copy {
+    max-width: 100%;
+    padding-right: 36px;
+  }
+  .journal-entry {
+    grid-template-columns: 17px minmax(0, 1fr) 34px;
+    gap: 0 6px;
+  }
+  .journal-entry::after {
+    left: 23px;
+  }
+  .journal-point {
+    --dot-x: 6px;
+    --dot-y: 23px;
+    grid-row: 1 / 3;
+    grid-column: 1;
+  }
+  .journal-when {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 9px;
+    align-items: baseline;
+    padding: 12px 0 0;
+    font-size: 13px;
+  }
+  .journal-session {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    padding: 4px 0 12px;
+    font-size: 13px;
+  }
+  .journal-memo {
+    padding: 0;
+  }
+  .journal-tools {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .journal-shots > li > button {
+    width: 68px;
+    height: 44px;
+  }
+  .journal-gap {
+    gap: 5px;
+    padding-left: 0;
   }
 }
 
@@ -3067,9 +3284,9 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
   .game-journal .journal-header {
     padding: 10px 16px;
   }
-  .game-journal > div:last-child {
-    padding-top: 8px;
-    padding-bottom: 8px;
+  .game-journal .journal-header-cover {
+    width: 48px;
+    height: 64px;
   }
   .game-journal textarea {
     height: 82px;

@@ -214,6 +214,7 @@ describe("the playthroughs to pick from", () => {
         seconds: 35 * HOUR,
         finished: true,
         finishedAt: played.endedAt,
+        inferredFinishDate: true,
         active: true,
         sessions: [played],
       },

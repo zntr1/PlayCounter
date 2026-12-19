@@ -83,10 +83,13 @@ export function SessionScreenshots({
   sessionId,
   gameName,
   className,
+  singlePreview = false,
 }: {
   sessionId: number;
   gameName?: string;
   className?: string;
+  /** Show a single thumbnail with a count. The viewer still gets all items. */
+  singlePreview?: boolean;
 }) {
   const real = useSessionMedia(sessionId);
   // The guide's sample history has pictures of its own.
@@ -96,42 +99,28 @@ export function SessionScreenshots({
     practice && sessionId === HISTORY_SAMPLE.withPictures ? sample : real;
   if (!shots.length) return null;
   return (
-    <ScreenshotStrip shots={shots} gameName={gameName} className={className} />
+    <ScreenshotStrip
+      shots={shots}
+      gameName={gameName}
+      className={className}
+      singlePreview={singlePreview}
+    />
   );
 }
 
-/** The same strip on a table row of its own, for the journal's session list. */
-export function SessionScreenshotsTableRow({
-  sessionId,
-  gameName,
-  colSpan,
-}: {
-  sessionId: number;
-  gameName?: string;
-  colSpan: number;
-}) {
-  const shots = useSessionMedia(sessionId);
-  if (!shots.length) return null;
-  return (
-    <tr className="!border-t-0">
-      <td colSpan={colSpan} className="px-3 pb-2.5">
-        <ScreenshotStrip shots={shots} gameName={gameName} />
-      </td>
-    </tr>
-  );
-}
-
-function ScreenshotStrip({
+export function ScreenshotStrip({
   shots,
   gameName,
   className,
+  singlePreview,
 }: {
   shots: Screenshot[];
   gameName?: string;
   className?: string;
+  singlePreview?: boolean;
 }) {
   const mediaMenu = useMediaContextMenu();
-  const shown = shots.slice(0, SHOWN);
+  const shown = shots.slice(0, singlePreview ? 1 : SHOWN);
   const more = shots.length - shown.length;
   const tile =
     "relative block h-12 w-[86px] shrink-0 overflow-hidden rounded-md border border-border bg-surface-hover transition hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -165,6 +154,14 @@ function ScreenshotStrip({
               }
             >
               <ScreenshotThumb shot={shot} />
+              {singlePreview && more > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 rounded bg-black/75 px-1 text-[11px] font-semibold leading-4 text-white"
+                >
+                  +{more}
+                </span>
+              )}
               {video ? (
                 <ClipBadgeMini durationSeconds={shot.durationSeconds} />
               ) : null}
@@ -180,7 +177,7 @@ function ScreenshotStrip({
           </li>
         );
       })}
-      {more > 0 ? (
+      {more > 0 && !singlePreview ? (
         <li>
           <button
             type="button"

@@ -366,20 +366,28 @@ it("focuses direct launching without allowing the adjacent path-removal setting"
 
 it("lets a learner cancel and confirm deletion inside the private journal", async () => {
   await start("notes-playthroughs", "finish-run");
-  const clickDelete = () =>
-    document
-      .querySelector<HTMLButtonElement>('[aria-label="Delete playthrough"]')!
-      .click();
-  await act(clickDelete);
+  const clickDelete = async () => {
+    await act(() =>
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Playthrough options"]')!
+        .click(),
+    );
+    await act(() =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find((el) => el.textContent === "Delete playthrough")!
+        .click(),
+    );
+  };
+  await clickDelete();
   const button = (text: string) =>
     [
       ...document.querySelectorAll<HTMLButtonElement>(
-        '[data-tour="demo-journal"] button',
+        '[data-tour="demo-finish-dialog"] button',
       ),
     ].find((b) => b.textContent === text)!;
   await act(() => button("Cancel").click());
   expect(button("Cancel")).toBeUndefined();
-  await act(clickDelete);
+  await clickDelete();
   await act(() => button("Delete playthrough").click());
   expect(
     document.querySelector('[data-tour="demo-playthrough-list"]')?.textContent,
@@ -443,9 +451,7 @@ it("deletes sample history through the real dialog without calling the tracker",
   const before = useAppStore.getState().recentSessions;
   await act(() =>
     document
-      .querySelector<HTMLButtonElement>(
-        '[aria-label^="More actions for"]',
-      )!
+      .querySelector<HTMLButtonElement>('[aria-label^="More actions for"]')!
       .click(),
   );
   await act(() =>
@@ -486,7 +492,7 @@ it("targets journal fields, session assignment, and Mark finished precisely", as
   expect(target().tagName).toBe("TEXTAREA");
   expect(document.activeElement).toBe(target());
   await goTo("create-run");
-  expect(target().textContent).toBe("Add playthrough");
+  expect(target().textContent).toBe("New playthrough");
   expect(document.activeElement).toBe(target());
   await act(() => target().click());
   expect(target().getAttribute("aria-label")).toBe("New playthrough name");
@@ -503,13 +509,15 @@ it("targets journal fields, session assignment, and Mark finished precisely", as
     expect(target().textContent).toBe("Co-op test");
     await act(() => target().click());
   }
-  expect(target().getAttribute("role")).toBe("option");
+  expect(target().getAttribute("data-tour")).toBe("demo-playthrough-list");
   expect(target().textContent).toContain("Co-op test");
   await goTo("finish-run");
   expect(target().textContent).toBe("Mark finished");
   expect(document.activeElement).toBe(target());
   await act(() => target().click());
-  expect(target().textContent).toBe("Finished");
+  expect(target().getAttribute("data-tour")).toBe("demo-confirm-finish");
+  await act(() => target().click());
+  expect(target().textContent).toContain("Finished");
 });
 
 it("starts at My Games' own columns and focuses the actual Customize controls", async () => {
@@ -550,7 +558,14 @@ it("does not navigate the guide with text-editing arrows, and honors an interact
   ].find((button) => button.textContent === "Skip step")!;
   await act(() => skip.click());
   expect(useAppStore.getState().activeTour?.stepIndex).toBe(2);
-  const note = document.querySelector<HTMLTextAreaElement>("#journal-note")!;
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>('[data-tour="demo-playthrough-name"]')!
+      .click(),
+  );
+  const note = document.querySelector<HTMLInputElement>(
+    '[data-tour="demo-playthrough-name"]',
+  )!;
   expect(note).not.toBeNull();
   await act(() => {
     note.focus();

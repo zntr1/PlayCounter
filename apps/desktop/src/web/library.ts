@@ -1,6 +1,7 @@
 import type { ClockFormat } from "@playcounter/shared";
 import { AccountApiError } from "@playcounter/core/account/api";
 import { buildPlayerCard } from "@playcounter/core/account/playerCard";
+import { playthroughCompletionDates } from "@playcounter/core/personalLibrary";
 import { publishPlayerCard } from "../account/playerCardStore";
 import { HOLDS_EVERYTHING, savedFromRecords } from "@playcounter/core/account/records";
 import { setAccountSession, useAccount } from "../account/session";
@@ -103,9 +104,7 @@ function load() {
         status: journal.status,
         statusAt: journal.statusAt,
         favorite: journal.favorite,
-        completedAt: journal.playthroughs.flatMap((playthrough) =>
-          playthrough.completedAt ? [playthrough.completedAt] : [],
-        ),
+        completedAt: playthroughCompletionDates(journal),
         shelfIds: state.personalShelves
           .filter((shelf) =>
             matchesShelf(game, journal, shelf.id, state.personalShelves),

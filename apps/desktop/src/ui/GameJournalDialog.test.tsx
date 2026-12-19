@@ -3,7 +3,19 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getGameJournal, useAppStore, type ActiveSession } from "../store";
+import {
+  getGameJournal,
+  resolvedCanonicalGameKey,
+  useAppStore,
+  type ActiveSession,
+} from "../store";
+import {
+  closeScreenshotViewer,
+  useScreenshots,
+  useScreenshotViewer,
+  type Screenshot,
+} from "../screenshots";
+import { useLinkedMedia, type LinkedMedia } from "../media";
 import {
   GAME_TIERS,
   gameStatusLabel,
@@ -53,6 +65,9 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  closeScreenshotViewer();
+  useScreenshots.setState({ files: [] });
+  useLinkedMedia.setState({ files: [] });
   vi.unstubAllGlobals();
 });
 
@@ -72,24 +87,6 @@ async function clickLabel(label: string) {
   await act(() => button!.click());
 }
 
-function ledgerRows() {
-  return [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
-}
-
-function selectedRow() {
-  return ledgerRows().find(
-    (row) => row.getAttribute("aria-selected") === "true",
-  );
-}
-
-async function selectPlaythrough(name: string) {
-  const row = ledgerRows().find((item) =>
-    item.textContent?.trim().startsWith(name),
-  );
-  expect(row, `no playthrough row for ${name}`).toBeDefined();
-  await act(() => row!.click());
-}
-
 async function type(
   element: HTMLInputElement | HTMLTextAreaElement,
   value: string,
@@ -105,51 +102,31 @@ async function type(
   });
 }
 
-it("hides shelf controls while keeping progress, favorites, and shelf memberships", async () => {
-  const shelf = useAppStore.getState().savePersonalShelf({ name: "Weekend" })!;
-  useAppStore.getState().updateGameJournal(game, { shelfIds: [shelf] });
-  useAppStore.getState().setMyGamesShowShelves(false);
-  await act(() =>
-    root.render(
-      <>
-        <ContextMenu open position={{ x: 0, y: 0 }} onClose={() => {}}>
-          <GameJournalMenu game={game} onClose={() => {}} />
-        </ContextMenu>
-        <GameJournalHost />
-      </>,
-    ),
+it("keeps organization in the context menu and leaves the timeline free of library controls", async () => {
+  const api = useAppStore.getState();
+  const shelf = api.savePersonalShelf({ name: "Weekend" })!;
+  api.updateGameJournal(game, {
+    status: "on-hold",
+    shelfIds: [shelf],
+    favorite: true,
+  });
+  api.openGameJournal({ game, tab: "playthroughs" });
+  await act(() => root.render(<GameJournalHost />));
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("Timeline");
+  expect(dialog.textContent).not.toMatch(
+    /Weekend|On hold|Favorite|Add to shelf/,
   );
-  await click("Journal");
-  expect(
-    document.querySelector('[aria-label="Remove Campaign from Weekend"]'),
-  ).toBeNull();
-  expect(document.querySelector('[aria-label="New shelf name"]')).toBeNull();
-  expect(
-    [...document.querySelectorAll("button")].some(
-      (item) => item.textContent?.trim() === "Add to shelf",
-    ),
-  ).toBe(false);
-  await clickLabel("Progress status");
-  await click("In progress");
-  expect(getGameJournal(useAppStore.getState(), game).status).toBe("playing");
-  expect(getGameJournal(useAppStore.getState(), game).shelfIds).toEqual([
-    shelf,
-  ]);
-
-  await act(() => useAppStore.getState().setMyGamesShowShelves(true));
-  expect(
-    document.querySelector('[aria-label="Remove Campaign from Weekend"]'),
-  ).not.toBeNull();
-  await click("Add to shelf");
-  expect(
-    document.querySelector('[aria-label="New shelf name"]'),
-  ).not.toBeNull();
-  expect(getGameJournal(useAppStore.getState(), game).note).toBe(
-    "General reminder",
-  );
+  expect(dialog.querySelector("textarea")).toBeNull();
+  await clickLabel("Close");
+  expect(getGameJournal(useAppStore.getState(), game)).toMatchObject({
+    status: "on-hold",
+    shelfIds: [shelf],
+    favorite: true,
+  });
 });
 
-it("offers a default playthrough for an existing game and keeps its history when starting another", async () => {
+it("starts a second playthrough without moving earlier sessions or archived time", async () => {
   const oldSession = {
     ...game,
     id: 1,
@@ -165,13 +142,9 @@ it("offers a default playthrough for an existing game and keeps its history when
   });
   useAppStore.getState().openGameJournal({ game, tab: "playthroughs" });
   await act(() => root.render(<GameJournalHost />));
-  expect(selectedRow()?.textContent).toContain("Default playthrough");
-  expect(selectedRow()?.textContent).toContain("Active");
-  expect(document.body.textContent).toContain("1h 15m");
-  expect(document.body.textContent).toContain("Recorded sessions · 1");
-  expect(document.body.textContent).not.toContain("Unassigned");
-
-  await click("Add playthrough");
+  expect(document.body.textContent).not.toContain("Default playthrough");
+  expect(document.body.textContent).toContain("1 hr 15 min");
+  await click("New playthrough");
   await type(
     document.querySelector<HTMLInputElement>(
       '[aria-label="New playthrough name"]',
@@ -179,19 +152,388 @@ it("offers a default playthrough for an existing game and keeps its history when
     "Replay",
   );
   await clickLabel("Create playthrough");
-  expect(selectedRow()?.textContent).toContain("Replay");
-  expect(selectedRow()?.textContent).toContain("Active");
-  expect(document.body.textContent).toContain("Recorded sessions · 0");
+  expect(document.body.textContent).toContain("Replay");
+  expect(document.body.textContent).toContain("For new sessions");
   expect(useAppStore.getState().recentSessions[0]).toEqual(oldSession);
-
-  await selectPlaythrough("Default playthrough");
-  await click("Make active");
-  expect(selectedRow()?.textContent).toContain("Default playthrough");
-  expect(document.body.textContent).toContain("1h 15m");
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Replay",
+  );
+  expect(document.querySelectorAll(".journal-entry")).toHaveLength(0);
+  await click("Default playthrough");
+  expect(document.querySelectorAll(".journal-entry")).toHaveLength(1);
+  await click("Use for new sessions");
+  expect(document.body.textContent).toContain("1 hr 15 min");
   expect(
     getGameJournal(useAppStore.getState(), game).activePlaythroughId,
   ).toBeNull();
   expect(useAppStore.getState().recentSessions[0]).toEqual(oldSession);
+});
+
+it("keeps the empty default tab reachable as a destination for new sessions", async () => {
+  const state = useAppStore.getState;
+  state().updateGameJournal(game, { note: "" });
+  state().openGameJournal({ game, tab: "playthroughs" });
+  await act(() => root.render(<GameJournalHost />));
+  await click("Default playthrough");
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Default playthrough",
+  );
+  expect(getGameJournal(state(), game).activePlaythroughId).toBe(second);
+  await click("Use for new sessions");
+  expect(getGameJournal(state(), game).activePlaythroughId).toBeNull();
+  expect(document.querySelector(".journal-card")?.textContent).toContain(
+    "For new sessions",
+  );
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(3);
+});
+
+it("keeps session pictures with the session and separates unassigned game media in the default tab", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {
+    convertFileSrc: (path: string) => `asset://${path}`,
+  });
+  const startedAt = "2026-03-19T13:00:00Z";
+  const session = {
+    ...game,
+    id: 51,
+    exeName: "game.exe",
+    startedAt,
+    endedAt: "2026-03-19T14:00:00Z",
+    durationSeconds: 3600,
+    note: "The bridge",
+  };
+  const file = (name: string, minute: number): Screenshot => ({
+    path: `C:/Pictures/Campaign/${name}`,
+    name,
+    folder: game.gameName,
+    caption: name,
+    previewPath: `C:/Preview/${name}.jpg`,
+    bytes: 42,
+    modifiedMs: 1,
+    takenAtMs: Date.parse(startedAt) + minute * 60000,
+  });
+  const saved = file("session.jpg", 5);
+  const old = file("before.jpg", -120);
+  const linked: LinkedMedia = {
+    ...file("clip.mp4", -60),
+    gameKey: resolvedCanonicalGameKey(game),
+    mediaKind: "video",
+    mediaSource: "linked-file",
+    sourceFolder: "",
+    durationSeconds: 10,
+    missing: false,
+  };
+  useAppStore.setState({ recentSessions: [session] });
+  useAppStore.getState().updateGameJournal(game, { note: "" });
+  useScreenshots.setState({
+    files: [saved, old, { ...file("foreign.jpg", -90), folder: "Elsewhere" }],
+  });
+  useLinkedMedia.setState({
+    files: [
+      linked,
+      { ...linked, ...old, mediaKind: "image" },
+      { ...linked, ...file("missing.mp4", -45), missing: true },
+    ],
+  });
+  useAppStore.getState().openGameJournal({ game, tab: "playthroughs" });
+  await act(() => root.render(<GameJournalHost />));
+  expect(document.body.textContent).not.toContain("Media without a session");
+  await click("Default playthrough");
+  expect(document.body.textContent).toContain("The bridge");
+  expect(
+    document.querySelector(".journal-shots button")?.getAttribute("title"),
+  ).toBe("session.jpg");
+  expect(document.body.textContent).toContain("Media without a session");
+  await act(() =>
+    document.querySelector<HTMLButtonElement>('[title="clip.mp4"]')!.click(),
+  );
+  expect(useScreenshotViewer.getState().shots).toEqual([linked, old]);
+  closeScreenshotViewer();
+  await act(() => {
+    useAppStore.getState().assignSessionPlaythrough(session.id, first);
+  });
+  expect(document.querySelector(".journal-shots")).toBeNull();
+  expect(document.body.textContent).toContain("Media without a session");
+  await click("First run");
+  expect(document.body.textContent).not.toContain("Media without a session");
+  expect(document.body.textContent).toContain("The bridge");
+  expect(
+    document.querySelector(".journal-shots button")?.getAttribute("title"),
+  ).toBe("session.jpg");
+});
+
+it("shows only the selected run and keeps the live session and destination on their original tab", async () => {
+  const old = {
+    ...game,
+    id: 21,
+    exeName: "game.exe",
+    startedAt: "2026-09-11T12:00:00Z",
+    endedAt: "2026-09-11T13:00:00Z",
+    durationSeconds: 3600,
+    playthroughId: first,
+    note: "Before the final battle",
+  };
+  const running: ActiveSession = {
+    ...game,
+    id: 22,
+    exeName: "game.exe",
+    coverUrl: "",
+    startedAt: new Date().toISOString(),
+    checkpointedAt: new Date().toISOString(),
+    playthroughId: second,
+    note: "A new start",
+  };
+  useAppStore.setState({ recentSessions: [old], activeSessions: [running] });
+  const state = useAppStore.getState;
+  state().updateGameJournal(game, { note: "" });
+  state().openGameJournal({ game, tab: "playthroughs" });
+  await act(() => root.render(<GameJournalHost />));
+  const tabs = () => [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  ];
+  const panel = () => document.querySelector('[role="tabpanel"]')!;
+  const current = () =>
+    tabs().find((tab) => tab.getAttribute("aria-selected") === "true")!;
+  expect(tabs().map((tab) => tab.textContent)).toEqual([
+    "Default playthrough",
+    "First run",
+    "Replay",
+  ]);
+  expect(current().textContent).toBe("Replay");
+  expect(panel().querySelectorAll(".journal-card")).toHaveLength(1);
+  expect(panel().textContent).toContain("A new start");
+  expect(panel().textContent).not.toContain("Before the final battle");
+  await act(() => {
+    current().focus();
+    current().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+    );
+  });
+  expect(current().textContent).toBe("First run");
+  expect(document.activeElement).toBe(current());
+  expect(panel().querySelectorAll(".journal-entry")).toHaveLength(1);
+  expect(panel().textContent).toContain("Before the final battle");
+  expect(panel().textContent).not.toContain("A new start");
+  expect(panel().textContent).toContain("First run reminder");
+  await click("New playthrough");
+  expect(document.querySelector("form")?.textContent).not.toContain(
+    "Playing now",
+  );
+  await click("Cancel");
+  await click("Replay");
+  expect(panel().textContent).toContain("A new start");
+  expect(getGameJournal(state(), game).activePlaythroughId).toBe(second);
+  expect(state().activeSessions[0]).toEqual(running);
+  expect(state().recentSessions[0]).toEqual(old);
+});
+
+it("keeps the card open through completion and falls back after deleting the viewed tab", async () => {
+  const api = useAppStore.getState();
+  api.openGameJournal({ game, tab: "playthroughs", playthroughId: first });
+  await act(() => root.render(<GameJournalHost />));
+  await click("Mark finished");
+  await act(() =>
+    document.querySelector<HTMLButtonElement>('form [type="submit"]')!.click(),
+  );
+  expect(document.querySelector(".journal-card")?.textContent).toContain(
+    "Finished",
+  );
+  expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(
+    "First run",
+  );
+  expect(document.querySelectorAll(".journal-card")).toHaveLength(1);
+  await clickLabel("Playthrough options");
+  await click("Delete playthrough");
+  await click("Delete playthrough");
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Replay",
+  );
+  expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(
+    "Replay",
+  );
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(2);
+});
+
+it("keeps the only playthrough, its screenshot and notes together on finish, reopen and rename", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {
+    convertFileSrc: (path: string) => `asset://${path}`,
+  });
+  const session = {
+    ...game,
+    id: 8,
+    exeName: "game.exe",
+    startedAt: "2026-03-19T13:00:00Z",
+    endedAt: "2026-03-19T13:25:00Z",
+    durationSeconds: 1500,
+    note: "The last boss",
+  };
+  useAppStore.setState({ gameJournals: {}, recentSessions: [session] });
+  useScreenshots.setState({
+    files: [
+      {
+        path: "C:/Pictures/Campaign/end.jpg",
+        name: "end.jpg",
+        folder: game.gameName,
+        caption: "Credits",
+        previewPath: "C:/Preview/end.jpg",
+        bytes: 42,
+        modifiedMs: 1,
+        takenAtMs: Date.parse(session.startedAt) + 60000,
+      },
+    ],
+  });
+  const state = useAppStore.getState;
+  state().updateGameJournal(game, { note: "Bow only" });
+  const open = () => state().openGameJournal({ game, tab: "playthroughs" });
+  open();
+  await act(() => root.render(<GameJournalHost />));
+  await click("Finish playthrough");
+  expect(document.querySelector('form input[type="date"]')).not.toBeNull();
+  expect(document.querySelector("form")?.textContent).not.toContain(
+    "Playthrough name",
+  );
+  expect(document.querySelector("form")?.textContent).toContain(
+    "Default playthrough",
+  );
+  await click("Mark finished");
+  await clickLabel("Close");
+  await act(open);
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
+  expect(document.querySelector(".journal-card h3")?.textContent).toBe(
+    "Default playthrough",
+  );
+  expect(document.querySelector(".journal-card")?.textContent).toContain(
+    "Finished",
+  );
+  expect(document.querySelector(".journal-entry")?.textContent).toContain(
+    "The last boss",
+  );
+  expect(document.querySelector(".journal-pin")?.textContent).toContain(
+    "Bow only",
+  );
+  expect(
+    document.querySelector(".journal-shots button")?.getAttribute("title"),
+  ).toBe("Credits");
+  expect(state().recentSessions[0]).toBe(session);
+  expect(getGameJournal(state(), game).playthroughs).toEqual([]);
+  await clickLabel("Playthrough options");
+  await click("Edit playthrough");
+  await type(
+    document.querySelector<HTMLInputElement>("form input[data-autofocus]")!,
+    "Solo",
+  );
+  await click("Save");
+  expect(getGameJournal(state(), game).defaultPlaythrough).toEqual({
+    name: "Solo",
+    completedAt: "2026-03-19T12:00:00.000Z",
+  });
+  await click("New playthrough");
+  await clickLabel("Create playthrough");
+  expect(
+    [...document.querySelectorAll('[role="tab"]')].map((e) => e.textContent),
+  ).toEqual(["Solo", "Playthrough 2"]);
+  await click("Solo");
+  expect(document.querySelectorAll(".journal-entry")).toHaveLength(1);
+  await click("Resume playthrough");
+  expect(getGameJournal(state(), game)).toMatchObject({
+    defaultPlaythrough: { name: "Solo", completedAt: null },
+    activePlaythroughId: null,
+  });
+  expect(state().recentSessions[0]).toBe(session);
+});
+
+it("offers the first recap from a single status change without requiring notes", async () => {
+  const old = {
+    ...game,
+    id: 99,
+    exeName: "game.exe",
+    startedAt: "2026-03-19T13:00:00Z",
+    endedAt: "2026-03-19T13:25:00Z",
+    durationSeconds: 1500,
+  };
+  useAppStore.setState({ gameJournals: {}, recentSessions: [old] });
+  await act(() =>
+    root.render(
+      <>
+        <ContextMenu open position={{ x: 0, y: 0 }} onClose={() => {}}>
+          <GameJournalMenu game={game} onClose={() => {}} />
+        </ContextMenu>
+        <GameJournalHost />
+      </>,
+    ),
+  );
+  await click("Status");
+  await click("Finished");
+  expect(getGameJournal(useAppStore.getState(), game).playthroughs).toEqual([]);
+  const action = useAppStore.getState().toasts[0].action!;
+  expect(action.label).toBe("Finish playthrough");
+  await act(() => action.run());
+  expect(document.body.textContent).toContain("Longest session");
+  expect(document.body.textContent).toContain("Default playthrough");
+  expect(document.body.textContent).not.toContain("Playthrough 1");
+  expect(document.body.textContent).toContain("25 min");
+  expect(
+    getGameJournal(useAppStore.getState(), game).defaultPlaythrough
+      ?.completedAt,
+  ).toMatch(/^2026-03-19/);
+  await click("Undo completion");
+  const entry = getGameJournal(useAppStore.getState(), game);
+  expect(entry.activePlaythroughId).toBeNull();
+  expect(entry.playthroughs).toEqual([]);
+  expect(entry.defaultPlaythrough?.completedAt).toBeNull();
+  expect(entry.status).toBe("finished");
+});
+
+it("opens the split preview at the chosen History session, including later sessions", async () => {
+  const sessions = [3, 2, 1].map((id) => ({
+    ...game,
+    id,
+    exeName: "game.exe",
+    startedAt: `2026-03-0${id}T12:00:00Z`,
+    endedAt: `2026-03-0${id}T13:00:00Z`,
+    durationSeconds: 3600,
+  }));
+  useAppStore.setState({ gameJournals: {}, recentSessions: sessions });
+  useAppStore.getState().openGameJournal({
+    game,
+    tab: "playthroughs",
+    playthroughId: null,
+    create: true,
+    fromSessionId: 2,
+  });
+  await act(() => root.render(<GameJournalHost />));
+  const checks = document.querySelectorAll<HTMLInputElement>("details input");
+  expect([...checks].map((c) => c.checked)).toEqual([true, true, false]);
+  await click("Cancel");
+  expect(useAppStore.getState().recentSessions).toEqual(sessions);
+});
+
+it("previews the sessions after a break and lets the user exclude one before splitting", async () => {
+  const sessions = [18, 17, 16, 1].map((id) => ({
+    ...game,
+    id,
+    exeName: "game.exe",
+    startedAt: id === 1 ? "2026-06-01T10:00:00Z" : `2026-10-${id}T12:00:00Z`,
+    endedAt: id === 1 ? "2026-06-01T11:00:00Z" : `2026-10-${id}T13:00:00Z`,
+    durationSeconds: 3600,
+  }));
+  useAppStore.setState({ gameJournals: {}, recentSessions: sessions });
+  useAppStore.getState().openGameJournal({ game, tab: "playthroughs" });
+  await act(() => root.render(<GameJournalHost />));
+  await click("Start a new playthrough here");
+  const checks = document.querySelectorAll<HTMLInputElement>("details input");
+  expect([...checks].map((c) => c.checked)).toEqual([true, true, true, false]);
+  await act(() => checks[1].click());
+  expect(document.querySelector("form")?.textContent).toContain(
+    "Custom selection",
+  );
+  await clickLabel("Create playthrough");
+  const id = getGameJournal(useAppStore.getState(), game).activePlaythroughId;
+  expect(id).toBeTruthy();
+  expect(
+    useAppStore.getState().recentSessions.map((s) => s.playthroughId),
+  ).toEqual([id, undefined, id, undefined]);
+  await act(() => useAppStore.getState().toasts[0].action!.run());
+  expect(useAppStore.getState().recentSessions).toEqual(sessions);
 });
 
 it("edits the session's note and switches scopes without copying text into another note", async () => {
@@ -203,9 +545,10 @@ it("edits the session's note and switches scopes without copying text into anoth
   expect(textarea.value).toBe("First run reminder");
   await type(textarea, "Updated first run");
   await click("Save note");
-  await selectPlaythrough("Default playthrough");
+  await click("Default playthrough");
+  await click("General reminder");
   expect(document.querySelector("textarea")!.value).toBe("General reminder");
-  await click("Done");
+  await clickLabel("Close");
   const journal = getGameJournal(useAppStore.getState(), game);
   expect(journal.note).toBe("General reminder");
   expect(journal.playthroughs.find((p) => p.id === first)?.note).toBe(
@@ -746,28 +1089,6 @@ it("puts the status first on the cover, before the note, favorite and tier badge
   );
 });
 
-it("shows the status icon on the journal's progress button and in its menu", async () => {
-  useAppStore.getState().updateGameJournal(game, { status: "on-hold" });
-  useAppStore.getState().openGameJournal({ game, tab: "note" });
-  await act(() => root.render(<GameJournalHost />));
-  const progress = document.querySelector('[aria-label="Progress status"]')!;
-  expect(progress.textContent).toContain("On hold");
-  expect(progress.querySelector("svg.lucide-pause")).not.toBeNull();
-
-  await clickLabel("Progress status");
-  const items = [...document.querySelectorAll("[data-context-menu-item]")];
-  for (const status of GAME_STATUS_LIST) {
-    const item = items.find(
-      (element) => element.textContent?.trim() === gameStatusLabel(status),
-    );
-    expect(item, `no menu item for ${status}`).toBeDefined();
-    expect(
-      item!.querySelector(`svg.${STATUS_ICONS[status]}`),
-      status,
-    ).not.toBeNull();
-  }
-});
-
 it("gives every status its own colour, never the accent colour, and keeps green away from In progress", () => {
   const colours = GAME_STATUS_LIST.map((status) => STATUS_TONES[status].text);
   expect(new Set(colours).size).toBe(GAME_STATUS_LIST.length);
@@ -822,9 +1143,12 @@ it("shows only the running session's playthrough note when switching assignments
   expect(container.textContent).not.toContain("General reminder");
   expect(container.querySelector('[title="Open this note"]')).toBeNull();
   await click("Journal");
-  expect(document.querySelector("textarea")?.value).toBe("");
+  expect(document.querySelector("textarea")).toBeNull();
+  expect(document.body.textContent).toContain(
+    "Goals, your build, things to remember",
+  );
   expect(useAppStore.getState().journalTarget?.playthroughId).toBe(second);
-  await click("Done");
+  await clickLabel("Close");
 
   await clickLabel("Playthrough for session 7");
   await click("Default playthrough");
@@ -899,6 +1223,12 @@ it("keeps a log of session notes for running and recorded sessions", async () =>
       ),
     );
   expect(labelled("Add session note")).toHaveLength(2);
+  for (const row of document.querySelectorAll(".journal-entry")) {
+    const note = row.querySelector(".journal-memo button");
+    expect(note?.textContent).toBe("Add session note");
+    expect(row.querySelectorAll(".journal-tools button")).toHaveLength(1);
+    expect(row.querySelector(".journal-length")).not.toBeNull();
+  }
 
   // The recorded session: Enter saves the trimmed text.
   await act(() => labelled("Add session note")[1].click());
@@ -910,6 +1240,9 @@ it("keeps a log of session notes for running and recorded sessions", async () =>
     "Beat the bridge boss",
   );
   expect(document.body.textContent).toContain("Beat the bridge boss");
+  expect(labelled("Edit session note")[0].textContent).toBe(
+    "Beat the bridge boss",
+  );
 
   // Escape throws the change away and keeps the journal open.
   await act(() => labelled("Edit session note")[0].click());
@@ -952,7 +1285,7 @@ it("caps session notes and refuses sessions that are gone", () => {
   expect(useAppStore.getState().setSessionNote(99, "Lost")).toBe(false);
 });
 
-it("offers the playthrough menu in Now Playing even before a game has playthroughs", async () => {
+it("starts a playthrough directly in Now Playing with the running session and undo", async () => {
   const fresh = { gameId: -3, source: "custom" as const, gameName: "Fresh" };
   const running: ActiveSession = {
     ...fresh,
@@ -971,22 +1304,19 @@ it("offers the playthrough menu in Now Playing even before a game has playthroug
       </>,
     ),
   );
-  await clickLabel("Playthrough for session 11");
-  const items = [...document.querySelectorAll('[role^="menuitem"]')].map(
-    (item) => item.textContent?.trim(),
+  await click("New playthrough");
+  const journal = getGameJournal(useAppStore.getState(), fresh);
+  expect(journal.playthroughs).toHaveLength(1);
+  expect(journal.activePlaythroughId).toBe(journal.playthroughs[0].id);
+  expect(useAppStore.getState().activeSessions[0].playthroughId).toBe(
+    journal.activePlaythroughId,
   );
-  expect(items).toEqual(["Default playthrough", "Add playthrough"]);
-
-  // Add playthrough opens the journal with its form ready.
-  await click("Add playthrough");
-  expect(useAppStore.getState().journalTarget).toMatchObject({
-    game: { gameId: -3 },
-    tab: "playthroughs",
-    create: true,
-  });
+  expect(useAppStore.getState().journalTarget).toBeNull();
+  await act(() => useAppStore.getState().toasts.at(-1)!.action!.run());
   expect(
-    document.querySelector('[aria-label="New playthrough name"]'),
-  ).not.toBeNull();
+    getGameJournal(useAppStore.getState(), fresh).playthroughs,
+  ).toHaveLength(0);
+  expect(useAppStore.getState().activeSessions[0]).toEqual(running);
 });
 
 // docs/history-ranges-plan.md 34: the game goes to the search box as a chip.

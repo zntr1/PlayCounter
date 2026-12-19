@@ -55,6 +55,7 @@ import { appLocale, formatNumericDate, getT } from "../../../i18n";
 
 const t = getT("history");
 const tc = getT("common");
+const dialogsT = getT("dialogs");
 
 const holdDurationMs = 750;
 const holdRadius = 20;
@@ -599,6 +600,21 @@ export const HistorySessionRow = memo(function HistorySessionRow({
           }}
         >
           {t("Playthroughs")}
+        </ContextMenuItem>
+        <ContextMenuItem
+          icon={Scissors}
+          onClick={() => {
+            contextMenu.close();
+            libraryApi.getState().openGameJournal({
+              game: { ...session, gameName },
+              tab: "playthroughs",
+              playthroughId: session.playthroughId ?? null,
+              create: true,
+              fromSessionId: session.id,
+            });
+          }}
+        >
+          {dialogsT("Start a new playthrough here")}
         </ContextMenuItem>
         <ContextMenuItem icon={Filter} onClick={handleFilterForGame}>
           {t("Filter for this game")}

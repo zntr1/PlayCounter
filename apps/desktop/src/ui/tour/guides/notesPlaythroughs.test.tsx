@@ -70,7 +70,7 @@ describe("Notes & playthroughs", () => {
   it("has a step for the active playthrough and one for the playthrough's note", () => {
     const ids = guide.steps.map((entry) => entry.id);
     expect(ids.indexOf("run-note")).toBe(ids.indexOf("active-run") + 1);
-    expect(step("active-run").task).toContain("<b>Make active</b>");
+    expect(step("active-run").task).toContain("<b>Use for new sessions</b>");
     expect(step("active-run").task).not.toMatch(/note/i);
     expect(step("run-note").task).toContain("<b>Save note</b>");
   });
@@ -88,16 +88,13 @@ describe("Notes & playthroughs", () => {
     expect(target().tagName).toBe("TEXTAREA");
   });
 
-  it("rings the list, then Make active, and moves on once the active playthrough changed", async () => {
+  it("rings the control for new sessions and moves on once the active playthrough changed", async () => {
     await startGuide("notes-playthroughs", "active-run");
     // The practice makes a playthrough and marks it active. That is not the
     // player's doing, so the step waits.
     await finishStep(2000);
     expect(stepId()).toBe("active-run");
-    expect(target().getAttribute("role")).toBe("option");
-    expect(target().textContent).toContain("Default playthrough");
-    await click(target());
-    expect(target().textContent).toBe("Make active");
+    expect(target().textContent).toBe("Use for new sessions");
     await click(target());
     await finishStep();
     expect(stepId()).toBe("run-note");
@@ -118,17 +115,14 @@ describe("Notes & playthroughs", () => {
     expect(stepId()).toBe("move-session");
   });
 
-  it("can be practised again: Make active after it was done once", async () => {
+  it("can be practised again: selecting a destination again", async () => {
     await startGuide("notes-playthroughs", "active-run");
-    await click(target());
     await click(target());
     await finishStep();
     await goTo("active-run", true);
     await finishStep(2000);
     expect(stepId()).toBe("active-run");
-    expect(target().textContent).toContain("Default playthrough");
-    await click(target());
-    expect(target().textContent).toBe("Make active");
+    expect(target().textContent).toBe("Use for new sessions");
     await click(target());
     await finishStep();
     expect(stepId()).toBe("run-note");
@@ -194,10 +188,14 @@ describe("Notes & playthroughs", () => {
     await startGuide("notes-playthroughs", "finish-run");
     expect(target().textContent).toBe("Mark finished");
     await click(target());
+    expect(target().getAttribute("data-tour")).toBe("demo-confirm-finish");
+    await click(target());
     await finishStep();
     expect(stepId()).toBe("popups");
     await goTo("finish-run", true);
     expect(target().textContent).toBe("Mark finished");
+    await click(target());
+    expect(target().getAttribute("data-tour")).toBe("demo-confirm-finish");
     await click(target());
     await finishStep();
     expect(stepId()).toBe("popups");

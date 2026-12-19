@@ -33,6 +33,7 @@ import {
   writeJournal,
 } from "@playcounter/core/personalLibrary";
 import { placement } from "@playcounter/core/tierList";
+import { playthroughChanges } from "./playthroughChanges";
 
 export type PersonalLibraryActions = Pick<
   AppState,
@@ -46,6 +47,7 @@ export type PersonalLibraryActions = Pick<
   | "setGameStatuses"
   | "undoGameStatuses"
   | "createPlaythrough"
+  | "changePlaythrough"
   | "updatePlaythrough"
   | "setActivePlaythrough"
   | "deletePlaythrough"
@@ -266,6 +268,7 @@ export function createPersonalLibraryActions(
       }
       return result.changes.length;
     },
+    changePlaythrough: playthroughChanges(set, get, persistSoon),
     createPlaythrough: (game, name) => {
       const normalized = name.trim().slice(0, NAME_LIMIT);
       if (!normalized) return null;
@@ -296,11 +299,35 @@ export function createPersonalLibraryActions(
     updatePlaythrough: (game, id, patch) => {
       const state = get();
       const journal = getGameJournal(state, game);
-      if (!journal.playthroughs.some((p) => p.id === id)) return;
+      if (id !== null && !journal.playthroughs.some((p) => p.id === id)) return;
       if (patch.completedAt && !Number.isFinite(Date.parse(patch.completedAt)))
         return;
       const name = patch.name?.trim().slice(0, NAME_LIMIT);
       if (patch.name !== undefined && !name) return;
+      if (id === null) {
+        const next = { ...journal };
+        if (patch.note !== undefined)
+          next.note = patch.note
+            .slice(0, Math.max(NOTE_LIMIT, journal.note.length))
+            .trim();
+        if (name || patch.completedAt !== undefined)
+          next.defaultPlaythrough = {
+            ...journal.defaultPlaythrough,
+            ...(name ? { name } : {}),
+            ...(patch.completedAt !== undefined
+              ? { completedAt: patch.completedAt }
+              : {}),
+          };
+        set({
+          gameJournals: writeJournal(
+            state.gameJournals,
+            next,
+            personalGameIdentity(state),
+          ),
+        });
+        persistSoon();
+        return;
+      }
       set({
         gameJournals: writeJournal(
           state.gameJournals,
@@ -319,7 +346,9 @@ export function createPersonalLibraryActions(
                     note:
                       patch.note === undefined
                         ? p.note
-                        : patch.note.slice(0, NOTE_LIMIT).trim(),
+                        : patch.note
+                            .slice(0, Math.max(NOTE_LIMIT, p.note.length))
+                            .trim(),
                   }
                 : p,
             ),

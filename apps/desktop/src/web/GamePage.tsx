@@ -14,7 +14,10 @@ import {
 import { useEffect, useMemo } from "react";
 import { appLocale, getT } from "../i18n";
 import { launcherPlaytimes } from "@playcounter/core/library/playtimeFloor";
-import { journalNote } from "@playcounter/core/personalLibrary";
+import {
+  defaultPlaythroughName,
+  journalNote,
+} from "@playcounter/core/personalLibrary";
 import { useGameDetails } from "../gameDetails";
 import { useCoverLookup, usePickedBanner } from "../pickedCovers";
 import { useAppStore } from "../store";
@@ -73,6 +76,16 @@ export function GamePage({ id }: { id: string }) {
 
   if (!game) return null;
   const journal = journalOf(game);
+  const playthroughs = journal.defaultPlaythrough
+    ? [
+        {
+          id: null,
+          name: defaultPlaythroughName(journal),
+          completedAt: journal.defaultPlaythrough.completedAt,
+        },
+        ...journal.playthroughs,
+      ]
+    : journal.playthroughs;
   const cover = coverOf(game, game.coverUrl);
   const note = journalNote(journal).trim();
   const launchers = launcherPlaytimes(
@@ -206,11 +219,11 @@ export function GamePage({ id }: { id: string }) {
               <p className="whitespace-pre-line break-words text-sm text-text/90">{note}</p>
             </Card>
           ) : null}
-          {journal.playthroughs.length ? (
+          {playthroughs.length ? (
             <Card>
               <Heading icon={Layers}>{history("Playthroughs")}</Heading>
-              {journal.playthroughs.map((playthrough) => (
-                <div key={playthrough.id} className="flex items-center gap-2.5 border-t border-border/50 py-2 text-sm first-of-type:border-t-0">
+              {playthroughs.map((playthrough) => (
+                <div key={playthrough.id ?? "default"} className="flex items-center gap-2.5 border-t border-border/50 py-2 text-sm first-of-type:border-t-0">
                   {playthrough.completedAt ? (
                     <Check size={15} className="shrink-0 text-status-finished" />
                   ) : (

@@ -31,6 +31,7 @@ import { GAME_STATUS_LIST, TIER_TONES } from "./journalStyles";
 import { GameStatusIcon } from "./GameStatusIcon";
 import { putGameOnShelf } from "./putGameOnShelf";
 import { useGameJournal } from "./useGameJournal";
+import { suggestRecap } from "./journalTimeline";
 import { getT } from "../i18n";
 import { Trans } from "react-i18next";
 
@@ -88,7 +89,7 @@ export function GameJournalMenu({
         icon={BookOpen}
         onClick={() => {
           onClose();
-          open({ game, tab: "note" });
+          open({ game, tab: "playthroughs" });
         }}
       >
         {t("Journal")}
@@ -112,6 +113,13 @@ export function GameJournalMenu({
             onClick={() => {
               onClose();
               update(game, { status });
+              if (
+                !practice &&
+                status === "finished" &&
+                journal.status !== status &&
+                !journal.playthroughs.length
+              )
+                suggestRecap(libraryApi.getState, game);
             }}
           >
             <GameStatusIcon

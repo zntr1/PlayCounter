@@ -32,6 +32,7 @@ import {
   type TimeToBeatProgress,
 } from "../../../howLongToBeat";
 import { appLocale, formatNumericDate, getT } from "../../../i18n";
+import { journalHistory } from "../../../playthroughChanges";
 import {
   defaultPlaythroughName,
   type GameStatus,
@@ -45,6 +46,7 @@ import {
 import { Button, Pill } from "../../primitives";
 import { emitTourEvent } from "../../tour/TourUI";
 import { useGameJournal } from "../../useGameJournal";
+import { changeRun } from "../../journalTimeline";
 import type { GameSummary } from "../MyGamesView";
 import { Figure, Panel, SkeletonBar, SourceTag } from "./detailsPanels";
 
@@ -112,8 +114,7 @@ function progressLine(progress: TimeToBeatProgress, showDays: boolean) {
       : t("About {{left}} to Completionist", { left });
 }
 
-const formatDay = (iso: string) =>
-  formatNumericDate(iso);
+const formatDay = (iso: string) => formatNumericDate(iso);
 
 export function HowLongToBeatTab({
   game,
@@ -137,7 +138,7 @@ export function HowLongToBeatTab({
   const archived = usePersonalLibraryState(
     (state) => state.archivedPlaythroughSeconds,
   );
-  // Scoped like the journal's playthrough ledger, so both show the same hours.
+  // Match sessions using the same game identity as the journal.
   const identity = personalGameIdentity(libraryApi.getState());
   const gameKey = identity(gameRef);
   const runs = hltbRuns({
@@ -164,9 +165,27 @@ export function HowLongToBeatTab({
   // second click puts back. Undefined: not finished here since the tab opened.
   const [statusBefore, setStatusBefore] = useState<GameStatus | null>();
 
-  /** What the journal does: a named playthrough gets today's date (and the
-   *  default one becomes active again), the default playthrough finishes
-   *  with the game's status. A second click undoes it. */
+  // Keep an explicit journal date separate from the game's library status.
+  // A leftover launcher total alone cannot be saved as a playthrough.
+  const separateFinish =
+    run?.id === null &&
+    (journal.defaultPlaythrough?.completedAt !== undefined ||
+      journal.playthroughs.some((p) => p.completedAt));
+  const canToggle = usePersonalLibraryState((state) => {
+    if (demo || !run || run.finished) return true;
+    if (
+      state.activeSessions.some(
+        (s) => (s.playthroughId ?? null) === run.id && identity(s) === gameKey,
+      )
+    )
+      return false;
+    return (
+      !separateFinish ||
+      !!run.sessions.length ||
+      journalHistory(state, gameRef).unassigned.archivedSeconds > 0
+    );
+  });
+
   function toggleFinished(entry: HltbRun) {
     if (demo) {
       emitTourEvent(
@@ -178,9 +197,15 @@ export function HowLongToBeatTab({
       return;
     }
     const api = libraryApi.getState();
-    if (entry.id) {
+    if (entry.id || (separateFinish && entry.finished)) {
       api.updatePlaythrough(gameRef, entry.id, {
         completedAt: entry.finished ? null : new Date().toISOString(),
+      });
+    } else if (separateFinish) {
+      changeRun(api, gameRef, {
+        kind: "finish",
+        source: null,
+        date: new Date().toISOString(),
       });
     } else if (entry.finished) {
       api.updateGameJournal(gameRef, {
@@ -324,7 +349,7 @@ export function HowLongToBeatTab({
             providers={game.libraryImports.map(({ provider }) => provider)}
             copied={copied}
             onCopy={(name, text) => void copy(name, text)}
-            onToggleFinished={() => toggleFinished(run)}
+            onToggleFinished={canToggle ? () => toggleFinished(run) : undefined}
           />
           <p className="mt-3 text-xs leading-5 text-text-muted">
             {run.finished
@@ -538,7 +563,9 @@ function MarksBar({
           data-hltb-knob
           className={clsx(
             "absolute top-1/2 z-[2] h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-md ring-4",
-            finished ? "bg-success ring-success/25" : "bg-accent ring-accent/25",
+            finished
+              ? "bg-success ring-success/25"
+              : "bg-accent ring-accent/25",
           )}
           style={{ left: head }}
         />
@@ -600,7 +627,7 @@ function RunValues({
   providers: Parameters<typeof hltbStorefront>[0];
   copied: string | null;
   onCopy: (name: string, text: string) => void;
-  onToggleFinished: () => void;
+  onToggleFinished?: () => void;
 }) {
   const platform = hltbPlatform(run.sessions);
   const store = hltbStorefront(providers);
@@ -642,9 +669,8 @@ function RunValues({
         run.finished && run.finishedAt
           ? formatDay(run.finishedAt)
           : t("Not finished yet"),
-      // The default playthrough has no finish date of its own.
       note:
-        run.finished && run.finishedAt && run.id === null
+        run.inferredFinishDate && run.finishedAt
           ? t("Your last session")
           : undefined,
       copy: Boolean(run.finished && run.finishedAt),
@@ -675,7 +701,7 @@ function RunValues({
             ) : null}
           </span>
           <span className="flex items-center gap-2">
-            {row.name === "finished" ? (
+            {row.name === "finished" && onToggleFinished ? (
               <Pill
                 icon={Flag}
                 selected={run.finished}
