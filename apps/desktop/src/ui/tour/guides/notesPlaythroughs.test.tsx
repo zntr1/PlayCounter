@@ -81,7 +81,7 @@ describe("Notes & playthroughs", () => {
     expect(target()).toBe(card(WOW));
     await rightClick(card(WOW));
     expect(target().getAttribute("data-tour")).toBe("demo-menu-journal");
-    expect(target().textContent?.trim()).toBe("Journal");
+    expect(target().textContent?.trim()).toBe("Playthroughs");
     await click(target());
     await wait(150);
     expect(stepId()).toBe("note");
@@ -284,7 +284,7 @@ describe("Notes & playthroughs", () => {
 
   it("ends with what to do in the real app", () => {
     const finish = guide.steps.at(-1)!;
-    expect(finish.body).toContain("<b>Journal</b>");
+    expect(finish.body).toContain("<b>Playthroughs</b>");
     // It was 82 words about four settings.
     expect(finish.body.split(/\s+/).length).toBeLessThanOrEqual(35);
     expect(finish.interactive).toBeUndefined();

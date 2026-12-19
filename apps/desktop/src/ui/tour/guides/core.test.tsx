@@ -99,7 +99,6 @@ describe("the guide's steps", () => {
     const targets = rings("games");
     for (const name of [
       "demo-card-details",
-      "demo-card-journal",
       "demo-card-log-session",
       "demo-card-more",
       "title-search",
@@ -107,7 +106,6 @@ describe("the guide's steps", () => {
       expect(targets, name).toContain(a(name));
     expect(bold(step("games").body)).toEqual([
       "Open details",
-      "Journal",
       "Log missed session",
       "More",
     ]);
@@ -200,7 +198,6 @@ describe("a fresh profile", () => {
     await wait();
     for (const name of [
       "demo-card-details",
-      "demo-card-journal",
       "demo-card-log-session",
       "demo-card-more",
     ])

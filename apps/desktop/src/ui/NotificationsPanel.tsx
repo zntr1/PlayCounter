@@ -52,7 +52,7 @@ export function NotificationsPanel({
           body: t(
             "Yes. Right-click the game, choose {{journal}} and click {{addPlaythrough}}. Name it Speedrun: every playthrough has its own note and its own list of sessions.",
             {
-              journal: dialogsT("Journal"),
+              journal: dialogsT("Playthroughs"),
               addPlaythrough: dialogsT("New playthrough"),
             },
           ),

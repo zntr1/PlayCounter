@@ -1,7 +1,9 @@
 import type { GameSource } from "@playcounter/shared";
+import type { JournalTarget } from "@playcounter/core/personalLibrary";
 import { create } from "zustand";
 import { useAppStore } from "../store";
 import type { DetailsTab } from "./views/games/GameDetailsDialog";
+import type { PlaythroughTargetOptions } from "./views/games/GamePlaythroughsTab";
 
 export type GameDetailsRequest = {
   gameId: number;
@@ -9,6 +11,10 @@ export type GameDetailsRequest = {
   tab: DetailsTab;
   /** When set, open the game's context menu here instead of Details. */
   menuPosition?: { x: number; y: number };
+  /** Deep-link target when opening the Playthroughs tab. */
+  journal?: PlaythroughTargetOptions;
+  /** Fallback identity when the game is not in My Games (e.g. untracked History). */
+  fallbackGame?: JournalTarget["game"];
 };
 
 /** A game whose Details (or context menu) should open. My Games opens it
@@ -23,9 +29,10 @@ export const useGameDetailsRequest = create<{
 export function openGameDetails(
   game: { gameId: number; source?: GameSource | null },
   tab: DetailsTab = "general",
+  journal?: PlaythroughTargetOptions,
 ) {
   useGameDetailsRequest.setState({
-    request: { gameId: game.gameId, source: game.source ?? null, tab },
+    request: { gameId: game.gameId, source: game.source ?? null, tab, journal },
   });
 }
 

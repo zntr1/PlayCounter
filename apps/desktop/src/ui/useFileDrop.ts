@@ -27,7 +27,13 @@ export function useFileDrop(
     let disposed = false;
     let unlisten: (() => void) | undefined;
     const blocked = () => !allowInDialog && pageCovered();
-    getCurrentWebview()
+    let webview: ReturnType<typeof getCurrentWebview>;
+    try {
+      webview = getCurrentWebview();
+    } catch {
+      return;
+    }
+    webview
       .onDragDropEvent(({ payload }) => {
         if (disposed || payload.type === "over") return;
         if (payload.type === "enter" && !blocked()) {

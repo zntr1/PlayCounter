@@ -97,20 +97,20 @@ const selectedTab = () =>
     ?.querySelector('[role="tab"][aria-selected="true"]')
     ?.textContent?.trim();
 
-// Phil, 2026-11-09: a "Counters" button next to "Journal" on Now Playing.
-it("a running game has a Counters button next to Journal", async () => {
+// Phil, 2026-11-09: a "Counters" button next to "Playthroughs" on Now Playing.
+it("a running game has a Counters button next to Playthroughs", async () => {
   await renderHero(true);
-  const journal = buttonNamed(container, "Journal");
+  const playthroughs = buttonNamed(container, "Playthroughs");
   const counters = buttonNamed(container, "Counters");
-  expect(journal).toBeDefined();
+  expect(playthroughs).toBeDefined();
   expect(counters).toBeDefined();
-  expect(counters!.parentElement).toBe(journal!.parentElement);
+  expect(counters!.parentElement).toBe(playthroughs!.parentElement);
 });
 
 // Tour cards show no counters (sample games have nothing to count).
 it("a tour card has no Counters button", async () => {
   await renderHero(false);
-  expect(buttonNamed(container, "Journal")).toBeDefined();
+  expect(buttonNamed(container, "Playthroughs")).toBeDefined();
   expect(buttonNamed(container, "Counters")).toBeUndefined();
 });
 

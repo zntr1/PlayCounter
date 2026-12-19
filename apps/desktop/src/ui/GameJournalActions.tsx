@@ -92,7 +92,7 @@ export function GameJournalMenu({
           open({ game, tab: "playthroughs" });
         }}
       >
-        {t("Journal")}
+        {t("Playthroughs")}
       </ContextMenuItem>
       <ContextMenuSubmenu
         label={t("Status")}

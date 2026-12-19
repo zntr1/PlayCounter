@@ -102,7 +102,7 @@ async function type(
   });
 }
 
-it("keeps organization in the context menu and leaves the timeline free of library controls", async () => {
+it("keeps shelves in the context menu while showing header status/favorite in Game Details", async () => {
   const api = useAppStore.getState();
   const shelf = api.savePersonalShelf({ name: "Weekend" })!;
   api.updateGameJournal(game, {
@@ -114,9 +114,9 @@ it("keeps organization in the context menu and leaves the timeline free of libra
   await act(() => root.render(<GameJournalHost />));
   const dialog = document.querySelector('[role="dialog"]')!;
   expect(dialog.textContent).toContain("Timeline");
-  expect(dialog.textContent).not.toMatch(
-    /Weekend|On hold|Favorite|Add to shelf/,
-  );
+  expect(dialog.textContent).not.toMatch(/Weekend|Add to shelf/);
+  expect(dialog.textContent).toContain("On hold");
+  expect(dialog.textContent).toContain("Favorite");
   expect(dialog.querySelector("textarea")).toBeNull();
   await clickLabel("Close");
   expect(getGameJournal(useAppStore.getState(), game)).toMatchObject({
@@ -184,7 +184,9 @@ it("keeps the empty default tab reachable as a destination for new sessions", as
   expect(document.querySelector(".journal-card")?.textContent).toContain(
     "For new sessions",
   );
-  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(3);
+  expect(
+    document.querySelectorAll('.journal-tabs [role="tab"]'),
+  ).toHaveLength(3);
 });
 
 it("keeps session pictures with the session and separates unassigned game media in the default tab", async () => {
@@ -288,9 +290,11 @@ it("shows only the selected run and keeps the live session and destination on th
   state().openGameJournal({ game, tab: "playthroughs" });
   await act(() => root.render(<GameJournalHost />));
   const tabs = () => [
-    ...document.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '.journal-tabs [role="tab"]',
+    ),
   ];
-  const panel = () => document.querySelector('[role="tabpanel"]')!;
+  const panel = () => document.querySelector("#journal-playthrough")!;
   const current = () =>
     tabs().find((tab) => tab.getAttribute("aria-selected") === "true")!;
   expect(tabs().map((tab) => tab.textContent)).toEqual([
@@ -350,7 +354,7 @@ it("marks a run 100%, then edits only its result from the card without losing th
   );
   expect(
     document
-      .querySelector('[aria-selected="true"]')
+      .querySelector('.journal-tabs [aria-selected="true"]')
       ?.getAttribute("aria-description"),
   ).toBe("100% completed");
   await act(() =>
@@ -383,9 +387,9 @@ it("keeps the card open through completion and falls back after deleting the vie
   expect(document.querySelector(".journal-card")?.textContent).toContain(
     "Finished",
   );
-  expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(
-    "First run",
-  );
+  expect(
+    document.querySelector('.journal-tabs [aria-selected="true"]')?.textContent,
+  ).toBe("First run");
   expect(document.querySelectorAll(".journal-card")).toHaveLength(1);
   await clickLabel("Playthrough options");
   await click("Delete playthrough");
@@ -393,10 +397,12 @@ it("keeps the card open through completion and falls back after deleting the vie
   expect(document.querySelector(".journal-card h3")?.textContent).toBe(
     "Replay",
   );
-  expect(document.querySelector('[aria-selected="true"]')?.textContent).toBe(
-    "Replay",
-  );
-  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  expect(
+    document.querySelector('.journal-tabs [aria-selected="true"]')?.textContent,
+  ).toBe("Replay");
+  expect(
+    document.querySelectorAll('.journal-tabs [role="tab"]'),
+  ).toHaveLength(2);
 });
 
 it("keeps the only playthrough, its screenshot and notes together on finish, reopen and rename", async () => {
@@ -443,7 +449,9 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   await click("Mark finished");
   await clickLabel("Close");
   await act(open);
-  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
+  expect(
+    document.querySelectorAll('.journal-tabs [role="tab"]'),
+  ).toHaveLength(0);
   expect(document.querySelector(".journal-card h3")?.textContent).toBe(
     "Default playthrough",
   );
@@ -476,7 +484,9 @@ it("keeps the only playthrough, its screenshot and notes together on finish, reo
   await click("New playthrough");
   await clickLabel("Create playthrough");
   expect(
-    [...document.querySelectorAll('[role="tab"]')].map((e) => e.textContent),
+    [...document.querySelectorAll('.journal-tabs [role="tab"]')].map(
+      (e) => e.textContent,
+    ),
   ).toEqual(["Solo", "Playthrough 2"]);
   await click("Solo");
   expect(document.querySelectorAll(".journal-entry")).toHaveLength(1);
@@ -1204,7 +1214,7 @@ it("shows only the running session's playthrough note when switching assignments
   expect(container.textContent).not.toContain("First run reminder");
   expect(container.textContent).not.toContain("General reminder");
   expect(container.querySelector('[title="Open this note"]')).toBeNull();
-  await click("Journal");
+  await click("Playthroughs");
   expect(document.querySelector("textarea")).toBeNull();
   expect(document.body.textContent).toContain(
     "Goals, your build, things to remember",

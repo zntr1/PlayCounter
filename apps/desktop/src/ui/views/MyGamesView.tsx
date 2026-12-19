@@ -28,7 +28,6 @@ import clsx from "clsx";
 import {
   AlertTriangle,
   Ban,
-  BookOpen,
   CalendarDays,
   Clipboard,
   Check,
@@ -234,6 +233,7 @@ import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { GameDetailsDialog, type DetailsTab } from "./games/GameDetailsDialog";
+import type { PlaythroughTargetOptions } from "./games/GamePlaythroughsTab";
 import {
   type GameDetailsRequest,
   useGameDetailsRequest,
@@ -305,7 +305,7 @@ import { cn } from "../cn";
 import { createLibraryTourStore } from "../tour/libraryTourStore";
 import { TourSampleSearch } from "../tour/TourSampleSearch";
 import { StatsPractice } from "../tour/TourStatsPractice";
-import { GameJournalHost } from "../GameJournalDialog";
+import { summaryForJournalGame } from "../GameJournalDialog";
 import {
   LAST_PLAYED_PROMOTION_DELAY_MS,
   compareMyGames,
@@ -1285,13 +1285,17 @@ export function MyGamesView({
   const sampleOnly = tourDemo.active;
   const games = sampleOnly ? demoGames : ownGames;
 
-  // Details opened outside the grid (Now Playing's "Counters", the banner).
+  // Details opened outside the grid (Now Playing's "Counters", the banner,
+  // or any Playthroughs/Note deep-link via openGameJournal).
   // Not on the game's card, which may not be built yet or is hidden by a
   // search, filter, tab or shelf: a copy of the card without the card
   // (detailsOnly) opens it, so it has every action the card's Details has.
   const detailsRequest = useGameDetailsRequest((state) => state.request);
+  const journalTarget = useAppStore((state) => state.journalTarget);
+  const journalSeqRef = useRef(0);
   const [detailsHost, setDetailsHost] = useState<
-    (GameDetailsRequest & { id: number; open: boolean }) | null
+    | (GameDetailsRequest & { id: number; open: boolean; fromJournal?: boolean })
+    | null
   >(null);
   useEffect(() => {
     if (!detailsRequest) return;
@@ -1301,8 +1305,41 @@ export function MyGamesView({
       ...detailsRequest,
       id: (current?.id ?? 0) + 1,
       open: true,
+      fromJournal: false,
     }));
   }, [detailsRequest]);
+  useEffect(() => {
+    if (sampleOnly) return;
+    if (!journalTarget) {
+      setDetailsHost((current) => (current?.fromJournal ? null : current));
+      return;
+    }
+    journalSeqRef.current += 1;
+    const playthroughTarget: PlaythroughTargetOptions = {
+      playthroughId: journalTarget.playthroughId,
+      editNote: journalTarget.tab === "note",
+      create: journalTarget.create,
+      fromSessionId: journalTarget.fromSessionId,
+      requestKey: journalSeqRef.current,
+    };
+    const targetSource = journalTarget.game.source ?? null;
+    setDetailsHost((current) => {
+      const sameGame =
+        current &&
+        current.gameId === journalTarget.game.gameId &&
+        current.source === targetSource;
+      return {
+        gameId: journalTarget.game.gameId,
+        source: targetSource,
+        tab: "playthroughs",
+        journal: playthroughTarget,
+        fallbackGame: journalTarget.game,
+        id: sameGame ? current.id : (current?.id ?? 0) + 1,
+        open: true,
+        fromJournal: true,
+      };
+    });
+  }, [journalTarget, sampleOnly]);
   useEffect(() => {
     // Opened once. When the copy is built again (back from the tray, the
     // first visit to My Games), Details and the menu stay closed.
@@ -1310,19 +1347,23 @@ export function MyGamesView({
       setDetailsHost({ ...detailsHost, open: false, menuPosition: undefined });
     }
   }, [detailsHost]);
-  const detailsGame = useMemo(
-    () =>
-      detailsHost
-        ? ownGames.find((game) =>
-            game.aliases.some(
-              (alias) =>
-                alias.gameId === detailsHost.gameId &&
-                alias.source === detailsHost.source,
-            ),
-          )
-        : undefined,
-    [detailsHost, ownGames],
-  );
+  const detailsGame = useMemo(() => {
+    if (!detailsHost) return undefined;
+    const found = ownGames.find(
+      (game) =>
+        game.aliases.some(
+          (alias) =>
+            alias.gameId === detailsHost.gameId &&
+            alias.source === detailsHost.source,
+        ) ||
+        (detailsHost.fallbackGame?.igdbId !== undefined &&
+          game.igdbId === detailsHost.fallbackGame.igdbId),
+    );
+    if (found) return found;
+    return detailsHost.fallbackGame
+      ? summaryForJournalGame(useAppStore.getState(), detailsHost.fallbackGame)
+      : undefined;
+  }, [detailsHost, ownGames]);
   useEffect(() => {
     // Not in the library: nothing to open, and nothing to open later either.
     if (detailsHost && !detailsGame) setDetailsHost(null);
@@ -1839,6 +1880,12 @@ export function MyGamesView({
           tab: detailsHost.tab,
           open: detailsHost.open && !detailsHost.menuPosition,
           menuPosition: detailsHost.menuPosition,
+          journal: detailsHost.journal,
+          onDetailsClose: () => {
+            if (useAppStore.getState().journalTarget) {
+              useAppStore.getState().openGameJournal(null);
+            }
+          },
         }}
         game={detailsGame}
         localLinks={localLinks}
@@ -3162,6 +3209,8 @@ export function GameLibraryCard({
     tab: DetailsTab;
     open: boolean;
     menuPosition?: { x: number; y: number };
+    journal?: PlaythroughTargetOptions;
+    onDetailsClose?: () => void;
   };
 }) {
   const [demoTotal, setDemoTotal] = useState<number | null>(null);
@@ -3202,11 +3251,27 @@ export function GameLibraryCard({
   const [sampleLibrary] = useState(() =>
     guideSample ? createSampleLibrary(originalGame) : null,
   );
-  const openLibraryJournal = usePersonalLibraryState((s) => s.openGameJournal);
-  const openGameJournal: typeof openLibraryJournal = (target) =>
-    sampleLibrary
-      ? sampleLibrary.getState().openGameJournal(target)
-      : openLibraryJournal(target);
+  const [samplePlaythroughTarget, setSamplePlaythroughTarget] = useState<
+    PlaythroughTargetOptions | undefined
+  >(undefined);
+  const sampleJournalSeq = useRef(0);
+  useEffect(() => {
+    if (!sampleLibrary) return;
+    return sampleLibrary.subscribe((next, prev) => {
+      if (next.journalTarget === prev.journalTarget) return;
+      if (!next.journalTarget) return;
+      sampleJournalSeq.current += 1;
+      setSamplePlaythroughTarget({
+        playthroughId: next.journalTarget.playthroughId,
+        editNote: next.journalTarget.tab === "note",
+        create: next.journalTarget.create,
+        fromSessionId: next.journalTarget.fromSessionId,
+        requestKey: sampleJournalSeq.current,
+      });
+      setDetailsTab("playthroughs");
+      setShowDetails(true);
+    });
+  }, [sampleLibrary]);
   const controllerKind = useControllerKind();
   // The tour walks through both halves, so its demo card always shows them.
   const originVisible = guideSample || showOrigin;
@@ -3344,6 +3409,11 @@ export function GameLibraryCard({
   const [detailsTab, setDetailsTab] = useState<DetailsTab>(
     detailsOnly?.tab ?? stage.details ?? "general",
   );
+  useEffect(() => {
+    if (!detailsOnly?.open) return;
+    setDetailsTab(detailsOnly.tab);
+    setShowDetails(true);
+  }, [detailsOnly?.open, detailsOnly?.tab, detailsOnly?.journal?.requestKey]);
   const openDetails = (tab: DetailsTab = "general") => {
     setDetailsTab(tab);
     setShowDetails(true);
@@ -5575,38 +5645,52 @@ export function GameLibraryCard({
         onClose={() => setShowMoveToPlayCounter(false)}
       />
     ) : showDetails ? (
-      <GameDetailsDialog
-        // A guide's step can ask for another tab while Details is open.
-        key={demo ? detailsTab : undefined}
-        game={game}
-        initialTab={detailsTab}
-        launchKey={`${launchKey}:details`}
-        launchBlocked={launchBlocked}
-        onAcquireLaunch={onAcquireLaunch}
-        onReleaseLaunch={onReleaseLaunch}
-        onClose={() => {
-          setShowDetails(false);
-          // Looked at and closed: that is what a guide asks for.
-          finishSample();
-        }}
-        onDemoHistory={() => {
-          setShowDetails(false);
-          setDemoAction("history");
-        }}
-        onMoveToPlayCounter={
-          !demo && game.libraryImports.length > 0
-            ? requestMoveToPlayCounter
-            : undefined
-        }
-        onReportFile={
-          demo
-            ? undefined
-            : (exeName) => {
-                setShowDetails(false);
-                openReport(exeName);
-              }
-        }
-      />
+      (() => {
+        const dialog = (
+          <GameDetailsDialog
+            // A guide's step can ask for another tab while Details is open.
+            key={demo ? detailsTab : undefined}
+            game={game}
+            initialTab={detailsTab}
+            playthroughTarget={detailsOnly?.journal ?? samplePlaythroughTarget}
+            launchKey={`${launchKey}:details`}
+            launchBlocked={launchBlocked}
+            onAcquireLaunch={onAcquireLaunch}
+            onReleaseLaunch={onReleaseLaunch}
+            onClose={() => {
+              setShowDetails(false);
+              sampleLibrary?.getState().openGameJournal(null);
+              detailsOnly?.onDetailsClose?.();
+              // Looked at and closed: that is what a guide asks for.
+              finishSample();
+            }}
+            onDemoHistory={() => {
+              setShowDetails(false);
+              setDemoAction("history");
+            }}
+            onMoveToPlayCounter={
+              !demo && game.libraryImports.length > 0
+                ? requestMoveToPlayCounter
+                : undefined
+            }
+            onReportFile={
+              demo
+                ? undefined
+                : (exeName) => {
+                    setShowDetails(false);
+                    openReport(exeName);
+                  }
+            }
+          />
+        );
+        return sampleLibrary ? (
+          <PersonalLibraryContext.Provider value={sampleLibrary}>
+            {dialog}
+          </PersonalLibraryContext.Provider>
+        ) : (
+          dialog
+        );
+      })()
     ) : null;
 
   // One menu for real cards and for both kinds of sample cards: an entry
@@ -6510,12 +6594,6 @@ export function GameLibraryCard({
       ) : null}
       {closeGameDialog}
       {renderDemoAction()}
-      {sampleLibrary ? (
-        // The sample's own journal, opened from its menu or cover.
-        <PersonalLibraryContext.Provider value={sampleLibrary}>
-          <GameJournalHost />
-        </PersonalLibraryContext.Provider>
-      ) : null}
       {showAddPlaytime ? (
         <AddPlaytimeDialog
           game={game}
@@ -7402,21 +7480,6 @@ export function GameLibraryCard({
                   startSample("details");
                   openDetails();
                 }}
-                className="bg-bg text-text-muted shadow-raised border-bg hover:bg-accent hover:border-accent hover:text-accent-fg"
-              />
-              <IconButton
-                icon={BookOpen}
-                data-tour={sampleName("demo-card-journal")}
-                aria-label={t("Open journal for {{name}}", {
-                  name: game.name,
-                })}
-                title={t("Journal")}
-                onClick={() =>
-                  openGameJournal({
-                    game: { ...game, gameName: game.name },
-                    tab: "playthroughs",
-                  })
-                }
                 className="bg-bg text-text-muted shadow-raised border-bg hover:bg-accent hover:border-accent hover:text-accent-fg"
               />
               <IconButton

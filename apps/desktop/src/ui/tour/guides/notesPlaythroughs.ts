@@ -37,7 +37,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
         advanceOn: { type: "anchor-present", selector: a("demo-journal") },
         title: t("Open a game's journal"),
         body: t("Every game has a journal for notes and playthroughs."),
-        task: t("Right-click the card and choose <b>Journal</b>."),
+        task: t("Right-click the card and choose <b>Playthroughs</b>."),
         keyboardHint: t("Keyboard: focus the card and press Shift+F10."),
       },
       {
@@ -196,7 +196,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
         anchor: libraryTourCard,
         title: t("Use it with your own games"),
         body: t(
-          "In My Games, right-click a game and choose <b>Journal</b>. While you play, Now Playing shows the active playthrough's note, and a hotkey from Settings opens a quick session note.",
+          "In My Games, right-click a game and choose <b>Playthroughs</b>. While you play, Now Playing shows the active playthrough's note, and a hotkey from Settings opens a quick session note.",
         ),
       },
     ],

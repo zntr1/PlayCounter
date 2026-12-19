@@ -184,6 +184,7 @@ describe("its own tab", () => {
     );
     expect(tabs).toEqual([
       "game-details-tab-general",
+      "game-details-tab-playthroughs",
       "game-details-tab-achievements",
       "game-details-tab-howLongToBeat",
       "game-details-tab-screenshots",

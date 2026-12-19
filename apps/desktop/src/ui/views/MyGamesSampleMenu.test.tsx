@@ -203,7 +203,7 @@ it("shows on both sample cards what a real card's menu shows, in the same order"
     "Show History",
     "Pin to banner",
     "Add to Favorites",
-    "Journal",
+    "Playthroughs",
     "Status",
     "Status › In progress",
     "Status › Endless",

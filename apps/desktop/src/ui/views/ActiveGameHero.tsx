@@ -63,6 +63,7 @@ import {
 import { NowPlayingScreenshots } from "../SessionScreenshots";
 
 const t = getT("nowPlaying");
+const dialogsT = getT("dialogs");
 const myGamesT = getT("myGames");
 const settingsT = getT("settings");
 
@@ -440,7 +441,7 @@ export function ActiveGameHero({
               }
               className="h-9 rounded-lg border-border/70 bg-bg/40 backdrop-blur"
             >
-              {t("Journal")}
+              {dialogsT("Playthroughs")}
             </Button>
             {showCounters ? (
               <Button

@@ -49,11 +49,13 @@ export function PlaythroughTabs({
   runs,
   viewed,
   active,
+  showDays = false,
   onSelect,
 }: {
   runs: TimelineRun[];
   viewed: RunId;
   active: RunId;
+  showDays?: boolean;
   onSelect: (id: RunId) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function PlaythroughTabs({
       role="tablist"
       aria-label={t("Playthroughs")}
       ref={list}
-      className="journal-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+      className="journal-tabs flex min-w-0 flex-1 flex-wrap items-center gap-2"
       onKeyDown={(e) => {
         const index = runs.findIndex((r) => r.id === viewed);
         const count = runs.length;
@@ -104,6 +106,9 @@ export function PlaythroughTabs({
           : run.id === active
             ? t("For new sessions")
             : undefined;
+        const duration =
+          run.seconds > 0 ? journalDuration(run.seconds, showDays) : undefined;
+        const titleParts = [run.name, status, duration].filter(Boolean);
         return (
           <button
             type="button"
@@ -113,13 +118,17 @@ export function PlaythroughTabs({
             aria-controls="journal-playthrough"
             aria-selected={selected}
             aria-description={status}
-            title={status ? `${run.name} · ${status}` : run.name}
+            title={titleParts.join(" · ")}
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(run.id)}
-            className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-t-lg px-3.5 py-3 text-sm font-semibold text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/70"
+            className="journal-tab relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-bg px-3.5 py-1.5 text-[13px] font-semibold text-text-muted transition hover:border-accent/40 hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
           >
             {run.completedAt ? (
-              <FinishIcon size={14} aria-hidden="true" className="shrink-0" />
+              <FinishIcon
+                size={13}
+                aria-hidden="true"
+                className="shrink-0 text-accent-ink"
+              />
             ) : run.id === active ? (
               <span
                 className="h-[7px] w-[7px] shrink-0 rounded-full bg-success"
@@ -127,6 +136,13 @@ export function PlaythroughTabs({
               />
             ) : null}
             <span className="truncate">{run.name}</span>
+            {duration ? (
+              <span
+                aria-hidden="true"
+                data-duration={duration}
+                className="journal-tab-duration shrink-0 font-mono text-[11px] font-medium tabular-nums before:content-[attr(data-duration)]"
+              />
+            ) : null}
           </button>
         );
       })}

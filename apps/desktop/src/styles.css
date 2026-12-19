@@ -2888,14 +2888,7 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
   flex-wrap: wrap;
 }
 .journal-toolbar[data-tabs] {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: rgb(var(--color-surface));
-  box-shadow: 0 5px 0 rgb(var(--color-surface));
-}
-.journal-scroll:has(.journal-toolbar[data-tabs]) {
-  scroll-padding-top: 60px;
+  align-items: center;
 }
 .journal-toolbar[data-tabs] > :last-child {
   flex-shrink: 0;
@@ -2903,14 +2896,20 @@ body[data-tour-dock] [data-modal-backdrop] > [role="dialog"] {
 .journal-tabs {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb-hover) transparent;
-  box-shadow: inset 0 -1px rgb(var(--color-border));
 }
 .journal-tab {
-  max-width: min(240px, 85%);
+  max-width: min(280px, 90%);
 }
 .journal-tab[aria-selected="true"] {
+  border-color: rgb(var(--color-accent) / 0.45);
+  background: var(--color-accent-tint);
+  color: rgb(var(--color-text));
+}
+.journal-tab-duration {
+  color: rgb(var(--color-text-faint));
+}
+.journal-tab[aria-selected="true"] .journal-tab-duration {
   color: rgb(var(--color-accent-ink));
-  box-shadow: inset 0 -2px rgb(var(--color-accent));
 }
 .journal-card {
   background:

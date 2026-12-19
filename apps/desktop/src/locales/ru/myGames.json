@@ -301,8 +301,6 @@
   "Launch options": "Параметры запуска",
   "Change launch file…": "Сменить файл запуска…",
   "Appearance": "Внешний вид",
-  "Journal": "Дневник",
-  "Open journal for {{name}}": "Открыть дневник {{name}}",
   "More actions for {{name}}": "Другие действия с {{name}}",
   "Matching": "Привязка",
   "Sample reviewed as {{name}}. Nothing was submitted or saved to your library.": "Пример проверен как {{name}}. Ничего не отправлено и не сохранено в библиотеке.",
