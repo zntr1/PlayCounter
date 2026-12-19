@@ -1,5 +1,6 @@
 import type { LibraryStatCardId, Settings } from "@playcounter/shared";
 import { DEFAULT_CONTENT_SCALE, DEFAULT_MENU_SCALE } from "./interfaceScale";
+import { DEFAULT_MY_GAMES_PRESENTATION } from "./ui/myGamesPresentation";
 
 /* The settings a new PlayCounter starts with, and what loading does to saved
    ones. The API's address belongs to the build, so the app names it. */
@@ -20,7 +21,7 @@ export function createDefaultSettings(apiEndpoint: string): Settings {
     clockFormat: "auto",
     showDurationDays: false,
     playtimeShown: "all",
-    libraryCardSize: "grid",
+    libraryCardSize: DEFAULT_MY_GAMES_PRESENTATION.cardSize,
     libraryGridColumns: null,
     librarySortKey: "recent",
     libraryShowOriginBadges: true,

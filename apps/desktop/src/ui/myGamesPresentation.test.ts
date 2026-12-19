@@ -24,7 +24,7 @@ describe("My Games presentation", () => {
         libraryShowOriginBadges: false,
       }),
     ).toEqual({
-      cardSize: "grid",
+      cardSize: "covers",
       gridColumns: null,
       sortKey: "playtime",
       showOrigin: false,
@@ -49,13 +49,22 @@ describe("My Games presentation", () => {
 
   it("returns valid persisted setting keys", () => {
     expect(resolveMyGamesPresentationSettings(undefined)).toEqual({
-      libraryCardSize: "grid",
+      libraryCardSize: "covers",
       libraryGridColumns: null,
       librarySortKey: "recent",
       libraryShowOriginBadges: true,
       libraryShowMatchBadges: true,
     });
   });
+
+  it.each(["grid", "large", "covers", "list"] as const)(
+    "keeps the saved %s view after a restart",
+    (libraryCardSize) => {
+      expect(resolveMyGamesPresentation({ libraryCardSize }).cardSize).toBe(
+        libraryCardSize,
+      );
+    },
+  );
 
   it.each(["timeToBeat", "rating"] as const)(
     "keeps the %s sort after a restart",

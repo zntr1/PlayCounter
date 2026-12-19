@@ -52,7 +52,6 @@ beforeEach(() => {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: true,
       libraryShowShelves: false,
-      libraryCardSize: "covers",
     },
     manualLaunchTargets: new Map(
       [HADES, CELESTE].map((entry) => [
@@ -107,6 +106,13 @@ function running(): ActiveSession {
     checkpointedAt: DATE,
   };
 }
+
+it("opens My Games in Covers on a fresh install", async () => {
+  await render();
+  expect(labelled(container, "Covers view")!.getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+});
 
 it("switches My Games to Covers from the view buttons and remembers it", async () => {
   useAppStore.getState().setMyGamesCardSize("grid");

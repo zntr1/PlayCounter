@@ -46,6 +46,7 @@ beforeEach(() => {
     settings: {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: false,
+      libraryCardSize: "grid",
       libraryShowShelves: false,
     },
   });

@@ -51,8 +51,8 @@ export function createLibraryTourStore(
       ).toISOString(),
       durationSeconds,
     })),
-    // My Games as it looks before anyone customized it, whatever the
-    // player's own library is set to.
+    // The guide points to buttons and badges on Standard cards, regardless
+    // of the player's own library view.
     settings: {
       ...settings,
       libraryCardSize: "grid",

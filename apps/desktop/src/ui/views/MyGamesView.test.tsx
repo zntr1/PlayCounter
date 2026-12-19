@@ -57,6 +57,7 @@ beforeEach(() => {
     settings: {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: false,
+      libraryCardSize: "grid",
       libraryHideEmptyProviderTabs: true,
     },
     exeCache: new Map(

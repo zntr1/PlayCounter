@@ -386,6 +386,7 @@ import {
 import {
   COVER_GAP,
   coverGapStyle,
+  DEFAULT_MY_GAMES_PRESENTATION,
   type MyGamesCardSize,
 } from "@playcounter/core/ui/myGamesPresentation";
 import { useCoverGlow } from "../useCoverGlow";
@@ -846,7 +847,8 @@ export function MyGamesView({
     (state) => state.settings.showDurationDays,
   );
   const cardSize = useAppStore(
-    (state) => state.settings.libraryCardSize ?? "grid",
+    (state) =>
+      state.settings.libraryCardSize ?? DEFAULT_MY_GAMES_PRESENTATION.cardSize,
   );
   const gridColumns = useAppStore(
     (state) => state.settings.libraryGridColumns ?? null,

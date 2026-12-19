@@ -95,6 +95,7 @@ beforeEach(() => {
     settings: {
       ...useAppStore.getState().settings,
       gameLaunchingEnabled: false,
+      libraryCardSize: "grid",
       // Its cards would be drawn on top of the grid's.
       libraryShowNewRow: false,
     },
