@@ -57,12 +57,28 @@ export function createTransferData(
           typeof value !== "object" ||
           (value as { state?: unknown }).state !== "blacklisted",
       )
-      // Paths belong to this PC, like launch targets.
+      // Paths belong to this PC. Backups keep closed seconds as unassigned
+      // time, with no evidence to credit any particular copy on another PC.
       .map((value) => {
-        if (!value || typeof value !== "object" || !("exePath" in value)) {
-          return value;
+        if (!value || typeof value !== "object") return value;
+        const {
+          exePath: _exePath,
+          folderRuntime,
+          ...rest
+        } = value as Record<string, unknown>;
+        if (rest.state === "unmatched" && Array.isArray(folderRuntime)) {
+          const seconds = folderRuntime.reduce((sum, copy) => {
+            const time = copy?.trackedSeconds;
+            return Number.isFinite(time) && time > 0 ? sum + time : sum;
+          }, 0);
+          if (
+            seconds &&
+            (rest.trackedSeconds === undefined ||
+              typeof rest.trackedSeconds === "number")
+          ) {
+            rest.trackedSeconds = (rest.trackedSeconds ?? 0) + seconds;
+          }
         }
-        const { exePath: _exePath, ...rest } = value as Record<string, unknown>;
         return rest;
       });
   }

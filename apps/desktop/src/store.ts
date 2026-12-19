@@ -213,6 +213,7 @@ export type ProcessSnapshot = {
 
 const DISCOVERED_TIME: ReadonlySet<string> = new Set<keyof ExeCacheEntry>([
   "trackedSeconds",
+  "folderRuntime",
   "runningSince",
 ]);
 
@@ -1413,16 +1414,27 @@ export const useAppStore = create<AppState>((set, get) => ({
       const existing = state.ambiguousMatches.find(
         (candidate) => candidate.exeName.toLowerCase() === key,
       );
+      const resumedAt =
+        existing?.endedAt && !match.endedAt ? Date.now() : undefined;
+      const idleMs =
+        resumedAt !== undefined && existing?.endedAt
+          ? Math.max(0, resumedAt - Date.parse(existing.endedAt))
+          : 0;
       return {
         ambiguousMatches: existing
           ? state.ambiguousMatches.map((candidate) =>
               candidate.exeName.toLowerCase() === key
                 ? {
                     ...match,
-                    // The wait counts from the first sighting, minus sleep.
+                    // The wait excludes sleep and time with the file closed.
                     detectedAt: existing.detectedAt,
-                    pausedMs: existing.pausedMs,
-                    resumedAt: existing.resumedAt,
+                    pausedMs: idleMs
+                      ? (existing.pausedMs ?? 0) + idleMs
+                      : existing.pausedMs,
+                    resumedAt:
+                      resumedAt !== undefined
+                        ? new Date(resumedAt).toISOString()
+                        : existing.resumedAt,
                   }
                 : candidate,
             )

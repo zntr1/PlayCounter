@@ -4,6 +4,11 @@ import type {
   Game,
 } from "@playcounter/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  applyRecordsToSaved,
+  recordsFromSaved,
+} from "@playcounter/core/account/records";
+import { createTransferData } from "@playcounter/core/transferData";
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -12,7 +17,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
-import { useAppStore, type ProcessSnapshot } from "./store";
+import { commitLibraryImports } from "./library/commit";
+import { moveGamesToPlayCounter } from "./library/moveToPlayCounter";
+import { buildLibraryImportCommit } from "./library/importPlan";
+import { listenToSaves, readPersistedRecord } from "./persistence";
+import { useAppStore, useToolUsage, type ProcessSnapshot } from "./store";
 import {
   addCustomGame,
   addDatabaseGameLocally,
@@ -214,6 +223,279 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setPerFolderFiles([]);
+});
+
+function importFolder(id: number, installPath: string) {
+  return buildLibraryImportCommit({
+    scanned: {
+      externalId: String(id),
+      installed: true,
+      installPath,
+      playtimeSeconds: 300,
+      executables: [
+        {
+          fileName: "Game.exe",
+          relativePath: "Game.exe",
+          sizeBytes: 123,
+          depth: 0,
+        },
+      ],
+    },
+    resolved: {
+      key: String(id),
+      status: "resolved",
+      game: {
+        id,
+        igdbId: id,
+        name: "Game " + id,
+        coverUrl: "",
+        source: "igdb",
+      },
+      executables: [
+        {
+          platform: "windows",
+          kind: "exe",
+          value: "Game.exe",
+          verified: true,
+          provenance: "igdb",
+        },
+      ],
+    },
+  })!;
+}
+
+it("keeps software time in both the save and the sync payload when importing and moving", () => {
+  const toolUsage = { "test.exe": { days: { "2026-10-11": 900 } } };
+  useToolUsage.setState({ toolUsage });
+  const saved = vi.fn();
+  listenToSaves(saved);
+  try {
+    commitLibraryImports([importFolder(1, TUPAC_FOLDER)]);
+    expect(readPersistedRecord().toolUsage).toEqual(toolUsage);
+    expect(saved.mock.lastCall?.[0].toolUsage).toEqual(toolUsage);
+    saved.mockClear();
+    const game = { gameId: 1, igdbId: 1, source: "igdb" as const };
+    const fail = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("storage unavailable");
+    });
+    try {
+      expect(() => moveGamesToPlayCounter([game])).toThrow();
+      expect(saved).not.toHaveBeenCalled();
+      expect(readPersistedRecord().toolUsage).toEqual(toolUsage);
+    } finally {
+      fail.mockRestore();
+    }
+    expect(moveGamesToPlayCounter([game])).toBe(1);
+    expect(readPersistedRecord().toolUsage).toEqual(toolUsage);
+    expect(saved.mock.lastCall?.[0].toolUsage).toEqual(toolUsage);
+  } finally {
+    listenToSaves(null);
+    useToolUsage.setState({ toolUsage: {} });
+  }
+});
+
+it("credits each observed folder once, across failed saves and repeated imports", async () => {
+  vi.useFakeTimers();
+  try {
+    const start = Date.parse("2026-09-27T10:00:00Z");
+    vi.setSystemTime(start);
+    const a = TUPAC_FOLDER + "\\Game.exe";
+    const b = SOLITAIRE_FOLDER + "\\Game.exe";
+    useAppStore.getState().setExeCacheEntry({
+      exeName: "Game.exe",
+      state: "unmatched",
+      exePath: a,
+      trackedSeconds: 900,
+      lastCheckedAt: new Date().toISOString(),
+    });
+    running = [process(a, 1), process(a, 2), process(b, 3)];
+    await scanProcessesNow();
+    vi.setSystemTime(start + 120_000);
+    resetSleepWatch();
+    running = [process(b, 3)];
+    await scanProcessesNow();
+    vi.setSystemTime(start + 180_000);
+    resetSleepWatch();
+    running = [];
+    await scanProcessesNow();
+
+    const planA = importFolder(1, TUPAC_FOLDER);
+    const planB = importFolder(2, SOLITAIRE_FOLDER);
+    const fail = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("storage unavailable");
+    });
+    try {
+      expect(() => commitLibraryImports([planB])).toThrow();
+      expect(useAppStore.getState().recentSessions).toHaveLength(0);
+    } finally {
+      fail.mockRestore();
+    }
+    commitLibraryImports([planB]);
+    commitLibraryImports([planB]);
+    expect(useAppStore.getState().exeCache.get("game.exe")).toMatchObject({
+      trackedSeconds: 900,
+      folderRuntime: [{ exePath: a, trackedSeconds: 120 }],
+    });
+    commitLibraryImports([planA]);
+    commitLibraryImports([planA, planB]);
+    const state = useAppStore.getState();
+    expect(state.exeCache.get("game.exe")?.trackedSeconds).toBe(900);
+    expect(
+      state.recentSessions.map((s) => [s.gameId, s.durationSeconds]).sort(),
+    ).toEqual([
+      [1, 120],
+      [2, 180],
+    ]);
+    expect(new Set(state.recentSessions.map((s) => s.id)).size).toBe(2);
+  } finally {
+    vi.useRealTimers();
+    resetSleepWatch();
+  }
+});
+
+it("keeps local folder evidence through restart and only unassigned seconds in backups", () => {
+  const exePath = TUPAC_FOLDER + "\\Game.exe";
+  const lastCheckedAt = "2026-09-27T10:00:00Z";
+  const entry = {
+    exeName: "Game.exe",
+    state: "unmatched",
+    exePath,
+    lastCheckedAt,
+    trackedSeconds: 30,
+    folderRuntime: [
+      { exePath, trackedSeconds: 125, runningSince: lastCheckedAt },
+    ],
+  };
+  const data = { exeCache: [entry] };
+  const backup = createTransferData(data);
+  expect(backup.exeCache).toEqual([
+    {
+      exeName: "Game.exe",
+      state: "unmatched",
+      lastCheckedAt,
+      trackedSeconds: 155,
+    },
+  ]);
+  expect(createTransferData(backup)).toEqual(backup);
+  const file = [...recordsFromSaved(data).values()].find(
+    (r) => r.kind === "file",
+  );
+  expect(file?.content).toEqual({ exeName: "Game.exe", state: "unmatched" });
+  expect(applyRecordsToSaved(data, [
+    { kind: "file", key: "game.exe", deleted: true },
+  ])).toBe(data);
+  save(data);
+  hydrate();
+  expect(
+    useAppStore.getState().exeCache.get("game.exe")?.folderRuntime,
+  ).toEqual([{ exePath, trackedSeconds: 125 }]);
+  const plan = importFolder(1, TUPAC_FOLDER);
+  commitLibraryImports([plan]);
+  hydrate();
+  commitLibraryImports([plan]);
+  expect(
+    useAppStore.getState().recentSessions.map((s) => s.durationSeconds),
+  ).toEqual([125]);
+  save(backup);
+  hydrate();
+  commitLibraryImports([plan]);
+  expect(useAppStore.getState().recentSessions).toHaveLength(0);
+  expect(useAppStore.getState().exeCache.get("game.exe")?.trackedSeconds).toBe(
+    155,
+  );
+});
+
+it("closes short and conflicting stretches so a later import cannot credit them", () => {
+  vi.useFakeTimers();
+  try {
+    const now = Date.parse("2026-09-27T10:00:00Z");
+    vi.setSystemTime(now);
+    const a = TUPAC_FOLDER + "\\Game.exe";
+    const b = SOLITAIRE_FOLDER + "\\Game.exe";
+    useAppStore.getState().setExeCacheEntry({
+      exeName: "Game.exe",
+      state: "unmatched",
+      exePath: a,
+      folderRuntime: [
+        { exePath: a, runningSince: new Date(now - 10_000).toISOString() },
+        { exePath: b, trackedSeconds: 240 },
+      ],
+      lastCheckedAt: new Date().toISOString(),
+    });
+    const planA = importFolder(1, TUPAC_FOLDER);
+    const planB = importFolder(2, SOLITAIRE_FOLDER);
+    commitLibraryImports([planA, importFolder(3, SOLITAIRE_FOLDER), planB]);
+    vi.setSystemTime(now + 120_000);
+    commitLibraryImports([planA, planB]);
+    expect(useAppStore.getState().recentSessions).toHaveLength(0);
+    expect(
+      useAppStore.getState().exeCache.get("game.exe")?.trackedSeconds,
+    ).toBe(240);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("excludes the time a pending picker's file was closed before a restart", async () => {
+  vi.useFakeTimers();
+  try {
+    const start = Date.parse("2026-09-27T10:00:00Z");
+    vi.setSystemTime(start);
+    resetSleepWatch();
+    const path = TUPAC_FOLDER + "\\Game.exe";
+    const game = igdbGame(1, "Tupac");
+    ambiguous(path, [game]);
+    await scanProcessesNow();
+    vi.setSystemTime(start + 120_000);
+    running = [process(path, 1)];
+    await scanProcessesNow();
+    vi.setSystemTime(start + 180_000);
+    running = [];
+    await scanProcessesNow();
+    selectAmbiguousMatch("Game.exe", game);
+    expect(useAppStore.getState().recentSessions[0].durationSeconds).toBe(120);
+  } finally {
+    vi.useRealTimers();
+    resetSleepWatch();
+  }
+});
+
+it("stops a pending picker's clock when only another Game.exe is still running", async () => {
+  vi.useFakeTimers();
+  try {
+    const start = Date.parse("2026-09-27T10:00:00Z");
+    vi.setSystemTime(start);
+    resetSleepWatch();
+    const a = TUPAC_FOLDER + "\\Game.exe";
+    const b = SOLITAIRE_FOLDER + "\\Game.exe";
+    const first = igdbGame(1, "Tupac");
+    serverAmbiguous = [first, igdbGame(2, "Solitaire")];
+    ambiguous(a, serverAmbiguous);
+    running = [process(b, 2)];
+    await scanProcessesNow();
+    vi.setSystemTime(start + 180_000);
+    await scanProcessesNow();
+    vi.setSystemTime(start + 360_000);
+    await scanProcessesNow();
+    expect(useAppStore.getState().ambiguousMatches[0]).toMatchObject({
+      exePath: a,
+      endedAt: new Date(start).toISOString(),
+    });
+    selectAmbiguousMatch("Game.exe", first);
+    commitLibraryImports([importFolder(2, SOLITAIRE_FOLDER)]);
+    expect(
+      useAppStore
+        .getState()
+        .recentSessions.map((s) => [s.gameId, s.durationSeconds])
+        .sort(),
+    ).toEqual([
+      [1, 60],
+      [2, 360],
+    ]);
+  } finally {
+    vi.useRealTimers();
+    resetSleepWatch();
+  }
 });
 
 describe.each(SHARED_FILES)(

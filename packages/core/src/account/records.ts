@@ -99,6 +99,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
     // for itself (see PC_FIELDS, toolUsage).
     local: [
       "exePath",
+      "folderRuntime",
       "runningSince",
       "fromBackup",
       "lastCheckedAt",
@@ -974,6 +975,14 @@ export function applyRecordsToSaved(
       if (notForThisPc(field, content)) continue;
       if (content === undefined) {
         if (index === undefined) continue;
+        // Linking the last waiting Game.exe on another PC removes its file
+        // record. The local copies still have time waiting for their own links.
+        if (
+          field === "exeCache" &&
+          here?.state === "unmatched" &&
+          Array.isArray(here.folderRuntime) &&
+          here.folderRuntime.length
+        ) continue;
         open.items[index] = REMOVED;
         open.at.delete(key);
       } else if (!isEntry(content)) {

@@ -3,14 +3,20 @@ import {
   createGameIdentityResolver,
   foldSessionsIntoArchive,
   gameMetadataKey,
+  persistableState,
   useAppStore,
   type ExeCacheEntry,
 } from "../store";
-import { scopedExeLinkKey } from "@playcounter/core/library/scopedLinks";
+import {
+  normalizeWindowsDir,
+  resolveScopedLink,
+  scopedExeLinkKey,
+} from "@playcounter/core/library/scopedLinks";
 import { scopedLocalGameId } from "@playcounter/core/library/localGameIds";
 import {
   libraryEntryKey,
   type LibraryImportCommit,
+  type ScopedExeLink,
 } from "@playcounter/core/library/types";
 import {
   mergeProviderSeconds,
@@ -36,6 +42,8 @@ import {
   type RejectedGameFile,
 } from "@playcounter/core/rejectedGameFiles";
 import { getT } from "../i18n";
+import { runtimeSeconds, withoutFolderRuntime } from "./folderRuntime";
+import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { playedHere } from "../thisPc";
 
 const t = getT("import");
@@ -48,7 +56,8 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
   const exeCache = new Map(state.exeCache);
   const gameMetadata = new Map(state.gameMetadata);
   const backfillSessions: Session[] = [];
-  const backfilledExecutables = new Set<string>();
+  const newLinks = new Set<ScopedExeLink>();
+  const conflictingLinks = new Set<string>();
   const now = new Date();
   // Games with a new launcher reading. Their PlayCounter snapshot is taken
   // once the sessions below are final.
@@ -105,12 +114,12 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     else if (!commit.preserveInstall) libraryInstalls.delete(key);
     gameMetadata.set(gameMetadataKey(commit.metadata), commit.metadata);
     for (const entry of commit.exeCacheEntries) {
+      if (isGenericExeName(entry.exeName)) continue;
       const existing = exeCache.get(entry.exeName.toLowerCase());
       if (commit.entry.provider !== "battlenet")
         addBackfillSession(
           backfillSessions,
-          backfilledExecutables,
-          existing,
+          existing?.state === "unmatched" ? existing : undefined,
           entry,
           now,
         );
@@ -142,23 +151,64 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
       }
     }
     for (const link of commit.scopedLinks) {
-      if (commit.entry.provider !== "battlenet")
-        addBackfillSession(
-          backfillSessions,
-          backfilledExecutables,
-          exeCache.get(link.exeName.toLowerCase()),
-          {
-            exeName: link.exeName,
-            gameId: link.gameId,
-            igdbId: link.igdbId,
-            gameName: link.gameName,
-            coverUrl: link.coverUrl,
-            source: link.source,
-          },
-          now,
-        );
       const linkKey = scopedExeLinkKey(link.exeName, link.pathPrefix);
-      if (linkKey) scopedExeLinks.set(linkKey, link);
+      if (!linkKey) continue;
+      const prior = scopedExeLinks.get(linkKey);
+      if (
+        prior &&
+        (prior.igdbId !== link.igdbId ||
+          (prior.igdbId === undefined &&
+            (prior.gameId !== link.gameId || prior.source !== link.source)))
+      ) {
+        conflictingLinks.add(linkKey);
+      }
+      scopedExeLinks.set(linkKey, link);
+      if (commit.entry.provider !== "battlenet") newLinks.add(link);
+    }
+  }
+
+  // Resolve against the final links so a more specific installation wins
+  // regardless of import order. A last-seen path never proves that an old
+  // name total was earned in this folder.
+  for (const [key, entry] of exeCache) {
+    if (entry.state !== "unmatched" || !entry.folderRuntime?.length) continue;
+    const consumed = new Set<string>();
+    let unassigned = 0;
+    for (const copy of entry.folderRuntime) {
+      const link = resolveScopedLink(
+        { exeName: entry.exeName, exePath: copy.exePath },
+        scopedExeLinks,
+      );
+      if (!link || !newLinks.has(link)) continue;
+      const linkKey = scopedExeLinkKey(link.exeName, link.pathPrefix);
+      const path = normalizeWindowsDir(copy.exePath);
+      if (!linkKey || !path || consumed.has(path)) continue;
+      // Stop every linked clock now, even below the one-minute threshold.
+      // Otherwise a later import can credit time spent already matched.
+      if (conflictingLinks.has(linkKey))
+        unassigned += runtimeSeconds(copy, now.getTime());
+      else addBackfillSession(backfillSessions, copy, link, now);
+      consumed.add(path);
+    }
+    if (!consumed.size) continue;
+    const waiting = withoutFolderRuntime(
+      unassigned
+        ? { ...entry, trackedSeconds: (entry.trackedSeconds ?? 0) + unassigned }
+        : entry,
+      (path) => consumed.has(normalizeWindowsDir(path) ?? ""),
+    );
+    if (waiting) exeCache.set(key, waiting);
+    else exeCache.delete(key);
+  }
+
+  // Two independent imports can finish in the same millisecond.
+  if (backfillSessions.length) {
+    const ids = new Set(
+      [...state.recentSessions, ...state.activeSessions].map(({ id }) => id),
+    );
+    for (const session of backfillSessions) {
+      while (ids.has(session.id)) session.id++;
+      ids.add(session.id);
     }
   }
 
@@ -287,7 +337,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
     archivedPhoneGames: archive.archivedPhoneGames,
     archivedCounts: archive.archivedCounts,
   };
-  const result = persistAppState(candidate);
+  const result = persistAppState(persistableState(candidate));
   if (result.status === "suspended")
     throw new Error(t("PlayCounter is being reset."));
   if (result.status === "failed") throw result.error;
@@ -339,8 +389,12 @@ export function recordedSecondsAtRead(
 
 function addBackfillSession(
   sessions: Session[],
-  seen: Set<string>,
-  existing: ExeCacheEntry | undefined,
+  existing:
+    | Pick<
+        ExeCacheEntry,
+        "trackedSeconds" | "runningSince" | "countedElsewhere"
+      >
+    | undefined,
   game: {
     exeName: string;
     gameId?: number;
@@ -351,26 +405,9 @@ function addBackfillSession(
   },
   now: Date,
 ) {
-  const key = game.exeName.toLowerCase();
-  if (
-    seen.has(key) ||
-    existing?.state !== "unmatched" ||
-    game.gameId === undefined ||
-    !game.gameName
-  ) {
-    return;
-  }
-  const runningSince = existing.runningSince
-    ? Date.parse(existing.runningSince)
-    : Number.NaN;
-  const openSeconds = Number.isFinite(runningSince)
-    ? Math.max(0, (now.getTime() - runningSince) / 1000)
-    : 0;
-  const durationSeconds = Math.round(
-    (existing.trackedSeconds ?? 0) + openSeconds,
-  );
+  if (!existing || game.gameId === undefined || !game.gameName) return;
+  const durationSeconds = Math.round(runtimeSeconds(existing, now.getTime()));
   if (durationSeconds < 60) return;
-  seen.add(key);
   sessions.push({
     id: now.getTime() * 1_000 + sessions.length,
     gameId: game.gameId,

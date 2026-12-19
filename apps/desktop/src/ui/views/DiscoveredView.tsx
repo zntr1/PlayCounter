@@ -1,3 +1,4 @@
+import { discoveredCopy } from "../../library/folderRuntime";
 import clsx from "clsx";
 import {
   AlertTriangle,
@@ -700,7 +701,10 @@ export function DiscoveredView() {
       .filter((process) => !ambiguousKeys.has(process.exeName.toLowerCase()))
       .flatMap((process): DiscoveredExecutable[] => {
         const key = process.exeName.toLowerCase();
-        const cacheEntry = exeCache.get(key) ?? null;
+        const cacheEntry = discoveredCopy(
+          exeCache.get(key) ?? null,
+          process.exePath,
+        );
         const status = getDiscoveryStatus(
           process.exeName,
           cacheEntry ?? undefined,
@@ -760,7 +764,10 @@ export function DiscoveredView() {
             foundIn: folderFinds[key]?.folderPath,
             key,
             isRunning: false,
-            cacheEntry: entry,
+            cacheEntry: discoveredCopy(
+              entry,
+              folderFinds[key]?.exePath ?? entry?.exePath ?? null,
+            ),
             status,
           },
         ];

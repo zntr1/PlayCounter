@@ -259,6 +259,11 @@ import {
 } from "./emulators/share";
 import { toPublicSnapshots } from "./emulators/publicProjection";
 import { customLocalGameId } from "@playcounter/core/library/localGameIds";
+import {
+  updateFolderRuntime,
+  withoutFolderRuntime,
+  runtimeSeconds,
+} from "./library/folderRuntime";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
 import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
 import {
@@ -1957,9 +1962,7 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
   const unmatchedCandidates = candidates.filter(
     (process) => !matchedProcesses.has(process),
   );
-  const runningProcessKeys = new Set(
-    unmatchedCandidates.map((process) => process.exeName.toLowerCase()),
-  );
+  const runningProcessKeys = new Set(unmatchedCandidates.map(pickerProcessKey));
 
   for (const current of currentSessions) {
     // A timer counts play away from this PC: no process ends it, only Stop.
@@ -2014,12 +2017,16 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
       );
       continue;
     }
-    if (!runningProcessKeys.has(ambiguous.exeName.toLowerCase())) {
+    if (!runningProcessKeys.has(pickerProcessKey(ambiguous))) {
       useAppStore.getState().setAmbiguousMatch({
         ...ambiguous,
         endedAt: ambiguous.endedAt ?? new Date().toISOString(),
       });
       logRuntime(`ambiguous match stopped running ${ambiguous.exeName}`);
+    } else if (ambiguous.endedAt) {
+      useAppStore
+        .getState()
+        .setAmbiguousMatch({ ...ambiguous, endedAt: undefined });
     }
   }
 
@@ -2051,15 +2058,7 @@ async function handleProcessSnapshot(processes: ProcessSnapshot[]) {
     logRuntime("scan no match; app remains idle");
   }
 
-  accumulateUnmatchedRuntime(
-    runningProcessKeys,
-    new Map(
-      unmatchedCandidates.map((process) => [
-        processCacheKey(process),
-        process.exePath,
-      ]),
-    ),
-  );
+  accumulateUnmatchedRuntime(unmatchedCandidates);
   creditRunningTools(candidates);
   syncDiscoveredReviewReminder();
 
@@ -2861,8 +2860,9 @@ async function resolveProcesses(
     const ambiguous = ambiguousByKey.get(processCacheKey(process));
     if (
       ambiguous &&
-      now - Date.parse(ambiguous.lastCheckedAt ?? ambiguous.detectedAt) <
-        PENDING_COMMUNITY_RETRY_MS
+      (pickerProcessKey(ambiguous) !== pickerProcessKey(process) ||
+        now - Date.parse(ambiguous.lastCheckedAt ?? ambiguous.detectedAt) <
+          PENDING_COMMUNITY_RETRY_MS)
     ) {
       cacheSkippedCount += 1;
       continue;
@@ -4655,6 +4655,8 @@ function cachePendingCommunityMatch(exeName: string, game: Game) {
     pendingCommunityGame: game,
     lastCheckedAt: checkedAt,
     // Keep accumulated discovered runtime while it awaits approval.
+    folderRuntime:
+      existing?.state === "unmatched" ? existing.folderRuntime : undefined,
     trackedSeconds:
       existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
     countedElsewhere:
@@ -4701,6 +4703,14 @@ function firstCandidates(candidates: readonly Game[]) {
     : { candidates: [...candidates], hiddenCandidateCount: undefined };
 }
 
+// A picker belongs to the exact copy that opened it. Other copies accumulate
+// their own Discovered time until the picker is available again.
+function pickerProcessKey(file: { exeName: string; exePath?: string | null }) {
+  return file.exePath && genericExeFolder(file)
+    ? normalizeProcessPath(file.exePath)
+    : file.exeName.toLowerCase();
+}
+
 function cacheAmbiguousMatch(
   process: ProcessSnapshot,
   candidates: Game[],
@@ -4710,6 +4720,8 @@ function cacheAmbiguousMatch(
   const existing = state.ambiguousMatches.find(
     (match) => match.exeName.toLowerCase() === process.exeName.toLowerCase(),
   );
+  if (existing && pickerProcessKey(existing) !== pickerProcessKey(process))
+    return;
   state.setAmbiguousMatch({
     exeName: process.exeName,
     exePath: process.exePath,
@@ -5255,11 +5267,26 @@ function applyToolContributions(
 // on each scan. Running exes accumulate; stopped exes have their open window
 // closed; ignored exes have any accumulated time deleted. The accumulated time
 // is later credited to a game by backfillTrackedRuntime when the exe is matched.
-function accumulateUnmatchedRuntime(
-  runningKeys: Set<string>,
-  runningPaths: ReadonlyMap<string, string | null> = new Map(),
-) {
+function accumulateUnmatchedRuntime(unmatched: ProcessSnapshot[]) {
   const state = useAppStore.getState();
+  const runningKeys = new Set<string>();
+  const runningPaths = new Map<string, string[]>();
+  // The pending picker accounts for its own time while open.
+  const pickers = new Map(
+    state.ambiguousMatches.map((item) => [
+      item.exeName.toLowerCase(),
+      pickerProcessKey(item),
+    ]),
+  );
+  for (const process of unmatched) {
+    const key = processCacheKey(process);
+    runningKeys.add(key);
+    if (!process.exePath || pickers.get(key) === pickerProcessKey(process))
+      continue;
+    const paths = runningPaths.get(key);
+    if (paths) paths.push(process.exePath);
+    else runningPaths.set(key, [process.exePath]);
+  }
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
   let exeCache: Map<string, ExeCacheEntry> | null = null;
@@ -5273,12 +5300,38 @@ function accumulateUnmatchedRuntime(
     matchesProcessPatternSet(key, state.blacklist) ||
     matchesProcessPatternSet(key, state.ignoredProcesses);
 
+  // A picker can be the first sighting of this name, with no cache row yet.
+  // Let the next scan check the waiting copy as soon as the picker closes.
+  for (const [key, paths] of runningPaths) {
+    if (
+      !pickers.has(key) ||
+      state.exeCache.has(key) ||
+      !isGenericExeName(key) ||
+      isIgnored(key)
+    )
+      continue;
+    setEntry(
+      key,
+      updateFolderRuntime(
+        {
+          exeName: key,
+          exePath: paths.at(-1),
+          state: "unmatched",
+          lastCheckedAt: new Date(0).toISOString(),
+        },
+        paths,
+        now,
+        SESSION_CHECKPOINT_INTERVAL_MS,
+      ),
+    );
+  }
   for (const [key, entry] of state.exeCache) {
     if (entry.state !== "unmatched") continue;
 
     if (isIgnored(key)) {
-      if (entry.trackedSeconds || entry.runningSince) {
+      if (entry.trackedSeconds || entry.runningSince || entry.folderRuntime) {
         const {
+          folderRuntime: _folders,
           trackedSeconds: _t,
           runningSince: _r,
           countedElsewhere: _c,
@@ -5289,12 +5342,27 @@ function accumulateUnmatchedRuntime(
       continue;
     }
 
+    const paths = runningPaths.get(key) ?? [];
+    if (isGenericExeName(entry.exeName)) {
+      let next = updateFolderRuntime(
+        entry,
+        paths,
+        now,
+        SESSION_CHECKPOINT_INTERVAL_MS,
+      );
+      const exePath = paths.at(-1);
+      if (exePath && (exePath !== entry.exePath || entry.fromBackup)) {
+        next = { ...next, exePath, fromBackup: undefined };
+      }
+      if (next !== entry) setEntry(key, next);
+      continue;
+    }
     const running = runningKeys.has(key);
     if (running) {
       let next = entry;
       // Remember where it runs from: Discovered shows the folder, icon and
       // product name after the app has stopped too.
-      const exePath = runningPaths.get(key);
+      const exePath = paths.at(-1);
       if (exePath && entry.exePath !== exePath) next = { ...next, exePath };
       // It runs here: an app from a backup belongs in Discovered now.
       if (entry.fromBackup) {
@@ -5339,15 +5407,21 @@ function accumulateUnmatchedRuntime(
 // Credits runtime accumulated while an executable was unmatched to the game it
 // was just matched to, as a single completed history session. Must be called
 // with the still-unmatched cache entry present (before it is overwritten).
-function backfillTrackedRuntime(exeName: string, game: Game) {
+function backfillTrackedRuntime(exeName: string, game: Game, exePath?: string) {
   const entry = useAppStore.getState().exeCache.get(exeName.toLowerCase());
-  if (!entry) return;
-
+  if (!entry || entry.state !== "unmatched") return;
   const now = Date.now();
-  const openDelta = entry.runningSince
-    ? Math.max(0, (now - Date.parse(entry.runningSince)) / 1000)
-    : 0;
-  const total = Math.round((entry.trackedSeconds ?? 0) + openDelta);
+  // Only an observed copy is evidence for a generic executable. Pathless
+  // and legacy name totals cannot be assigned to any particular game.
+  if (!exePath && isGenericExeName(exeName)) return;
+  const runtime = exePath
+    ? entry.folderRuntime?.find(
+        (copy) =>
+          normalizeProcessPath(copy.exePath) === normalizeProcessPath(exePath),
+      )
+    : entry;
+  if (!runtime) return;
+  const total = Math.round(runtimeSeconds(runtime, now));
   if (total < MIN_BACKFILL_SECONDS) return;
 
   useAppStore.getState().addSession({
@@ -5361,7 +5435,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
     startedAt: new Date(now - total * 1000).toISOString(),
     endedAt: new Date(now).toISOString(),
     durationSeconds: total,
-    ...(entry.countedElsewhere ? {} : playedHere()),
+    ...(!exePath && entry.countedElsewhere ? {} : playedHere()),
   });
   logRuntime(
     `backfilled discovered runtime ${exeName} -> ${game.name} seconds=${total}`,
@@ -5370,8 +5444,7 @@ function backfillTrackedRuntime(exeName: string, game: Game) {
 
 // A game the user said a file doesn't belong to never comes back for that
 // file from the server: not as its match, not in a picker, not as a pending
-// or colliding game. One game left of a picker is the match, as the server
-// does it, unless the file is flagged (then it stays a picker).
+// or colliding game. Local filtering cannot turn a picker into a trusted match.
 function withoutRejectedGames(
   result: MatchProcessesResponse["matches"][number],
   exeName: string,
@@ -5381,15 +5454,10 @@ function withoutRejectedGames(
   const keep = (game: Game) =>
     game.kind === "tool" || !isRejectedGameFile(rejected, exeName, game);
   const ambiguousGames = result.ambiguousGames?.filter(keep);
-  const single =
-    ambiguousGames?.length === 1 && !result.flaggedIdentifier
-      ? ambiguousGames[0]
-      : undefined;
   return {
     ...result,
-    game: single ?? (result.game && keep(result.game) ? result.game : null),
-    ambiguousGames:
-      single || !ambiguousGames?.length ? undefined : ambiguousGames,
+    game: result.game && keep(result.game) ? result.game : null,
+    ambiguousGames: ambiguousGames?.length ? ambiguousGames : undefined,
     pendingCommunityGame:
       result.pendingCommunityGame && keep(result.pendingCommunityGame)
         ? result.pendingCommunityGame
@@ -5552,6 +5620,8 @@ function cacheMatchResult(
       lastCheckedAt: checkedAt,
       // Preserve any runtime already accumulated for this discovered exe so a
       // periodic re-check does not reset it.
+      folderRuntime:
+        existing?.state === "unmatched" ? existing.folderRuntime : undefined,
       trackedSeconds:
         existing?.state === "unmatched" ? existing.trackedSeconds : undefined,
       countedElsewhere:
@@ -5607,12 +5677,15 @@ function linkExecutableGame(
   // Discovered's entry for this name waited for this folder: its time goes to
   // the game. An entry from another folder keeps waiting.
   const discovered = state.exeCache.get(key);
-  if (
-    discovered?.state === "unmatched" &&
-    mayBeInLinkFolder(discovered.exePath, link)
-  ) {
-    backfillTrackedRuntime(file.exeName, game);
-    state.removeExeCacheEntry(file.exeName);
+  if (discovered?.state === "unmatched" && link.exePath) {
+    backfillTrackedRuntime(file.exeName, game, link.exePath);
+    const linkedPath = normalizeProcessPath(link.exePath);
+    const waiting = withoutFolderRuntime(
+      discovered,
+      (path) => normalizeProcessPath(path) === linkedPath,
+    );
+    if (waiting) state.setExeCacheEntry(waiting);
+    else state.removeExeCacheEntry(file.exeName);
   }
   const ambiguous = state.ambiguousMatches.find(
     (match) => match.exeName.toLowerCase() === key,
@@ -6211,11 +6284,12 @@ function ignoreExeFoldersLocally(
       state.removeScopedExeLink(linkKey);
     }
     const discovered = state.exeCache.get(key);
-    if (
-      discovered?.state === "unmatched" &&
-      isInFolder(discovered.exePath, folder)
-    ) {
-      state.removeExeCacheEntry(exeName);
+    if (discovered?.state === "unmatched") {
+      const waiting = withoutFolderRuntime(discovered, (path) =>
+        isInFolder(path, folder),
+      );
+      if (waiting) state.setExeCacheEntry(waiting);
+      else state.removeExeCacheEntry(exeName);
     }
     const ambiguous = state.ambiguousMatches.find(
       (match) => match.exeName.toLowerCase() === key,
@@ -6852,7 +6926,15 @@ function skipTimeAsleep() {
   useAppStore.setState((state) => {
     const exeCache = new Map(state.exeCache);
     for (const [key, entry] of exeCache) {
-      if (entry.runningSince) exeCache.set(key, skipSleepInStretch(entry, gap));
+      const updated = skipSleepInStretch(entry, gap);
+      if (entry.folderRuntime) {
+        exeCache.set(key, {
+          ...updated,
+          folderRuntime: entry.folderRuntime.map((copy) =>
+            skipSleepInStretch(copy, gap),
+          ),
+        });
+      } else if (entry.runningSince) exeCache.set(key, updated);
     }
     return {
       activeSessions: state.activeSessions.map((session) =>
@@ -6942,9 +7024,18 @@ export function persist() {
 export function recheckUnmatched() {
   const state = useAppStore.getState();
   const previousSize = state.exeCache.size;
-  const exeCache = new Map(
-    [...state.exeCache].filter(([, entry]) => entry.state !== "unmatched"),
-  );
+  const exeCache = new Map(state.exeCache);
+  for (const [key, entry] of exeCache) {
+    if (entry.state !== "unmatched") continue;
+    if (
+      entry.trackedSeconds ||
+      entry.runningSince ||
+      entry.folderRuntime?.length
+    ) {
+      // Expire the lookup without throwing away uncredited playtime.
+      exeCache.set(key, { ...entry, lastCheckedAt: new Date(0).toISOString() });
+    } else exeCache.delete(key);
+  }
   useAppStore.setState({ exeCache });
   logRuntime(
     `unmatched cache recheck requested removed=${previousSize - exeCache.size}`,

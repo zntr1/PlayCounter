@@ -14,6 +14,7 @@ import {
   createGameIdentityResolver,
   gameMetadataKey,
   personalGameIdentity,
+  persistableState,
   useAppStore,
   type AppState,
   type GameIdentityRef,
@@ -88,7 +89,7 @@ export function moveGamesToPlayCounter(games: readonly MoveTarget[]) {
   }
 
   // Commit the entire selection before publishing any of it to the UI.
-  const result = persistAppState({ ...state, ...changes });
+  const result = persistAppState(persistableState({ ...state, ...changes }));
   if (result.status === "suspended")
     throw new Error(t("PlayCounter is being reset."));
   if (result.status === "failed") throw result.error;
