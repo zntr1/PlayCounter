@@ -187,12 +187,14 @@ function ownPictures() {
   });
 }
 
-async function openDetails() {
+// Large galleries exercise the handoff to the viewer store. Mounting the
+// viewer would also render a filmstrip button for every one of the 2,000 shots.
+async function openDetails({ mountViewer = true } = {}) {
   await act(() =>
     root.render(
       <>
         <MyGamesView />
-        <ScreenshotViewer />
+        {mountViewer && <ScreenshotViewer />}
       </>,
     ),
   );
@@ -209,8 +211,8 @@ const tabButton = () =>
   document.querySelector<HTMLButtonElement>("#game-details-tab-screenshots");
 const panel = () =>
   document.querySelector<HTMLElement>("#game-details-panel-screenshots")!;
-async function openTab() {
-  await openDetails();
+async function openTab(options?: { mountViewer: boolean }) {
+  await openDetails(options);
   await act(() => tabButton()!.click());
 }
 const section = (label: string) =>
@@ -239,7 +241,7 @@ describe("the Screenshots tab", () => {
         );
       },
     );
-    await openTab();
+    await openTab({ mountViewer: false });
     const list = section("Your media").querySelector("ul")!;
     list.style.width = "300px";
     list.style.rowGap = "10px";
@@ -561,7 +563,7 @@ describe("the strip on General", () => {
         return new DOMRect(0, 0, this.tagName === "LI" ? 220 : 680, 125);
       },
     );
-    await openDetails();
+    await openDetails({ mountViewer: false });
     const strip = document.querySelector<HTMLElement>(
       "[data-screenshot-strip]",
     )!;
@@ -580,7 +582,10 @@ describe("the strip on General", () => {
     const last = strip.lastElementChild!;
     expect(last.getAttribute("aria-posinset")).toBe("2003");
     await act(() => last.querySelector("button")!.click());
-    expect(useScreenshotViewer.getState().index).toBe(2002);
+    const { shots, index } = useScreenshotViewer.getState();
+    expect(shots).toHaveLength(2003);
+    expect(index).toBe(2002);
+    expect(shots[index]).toEqual({ url: IGDB_SHOTS[2] });
   });
 
   it("shows yours first, marked as yours, then IGDB's, and Show all opens the tab", async () => {
