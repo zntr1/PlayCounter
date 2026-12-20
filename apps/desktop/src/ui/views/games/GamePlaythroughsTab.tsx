@@ -82,6 +82,62 @@ export type PlaythroughTargetOptions = {
   requestKey?: number | string;
 };
 
+/** Shared by the playthrough pill and the History row's Playthrough menu. */
+export function SessionPlaythroughChoices({
+  session,
+  onClose,
+}: {
+  session: Entry;
+  onClose: () => void;
+}) {
+  const practice = useLibraryPractice();
+  const api = usePersonalLibraryApi();
+  const journal = useGameJournal(session);
+  const current = session.playthroughId ?? null;
+  if (!journal.playthroughs.length) return null;
+
+  function assign(target: RunId) {
+    onClose();
+    if (target === current) return;
+    changeRun(api.getState(), session, {
+      kind: "move",
+      source: current,
+      target,
+      session: session.id,
+    });
+  }
+
+  return (
+    <>
+      <ContextMenuHeading>{t("Count this session towards")}</ContextMenuHeading>
+      <ContextMenuItem selected={current === null} onClick={() => assign(null)}>
+        {defaultPlaythroughName(journal)}
+        {journal.defaultPlaythrough?.completedAt
+          ? ` · ${gameStatusLabel(defaultPlaythroughCompletion(journal))}`
+          : ""}
+      </ContextMenuItem>
+      {journal.playthroughs.map((p) => (
+        <ContextMenuItem
+          key={p.id}
+          dataTour={
+            practice && p.id !== current
+              ? "demo-session-named-playthrough"
+              : undefined
+          }
+          selected={p.id === current}
+          onClick={() => assign(p.id)}
+        >
+          {p.name}
+          {p.completedAt
+            ? ` · ${gameStatusLabel(p.completion ?? "finished")}`
+            : ""}
+        </ContextMenuItem>
+      ))}
+      <ContextMenuSeparator />
+    </>
+  );
+}
+
 export function SessionPlaythroughPicker({
   session,
   compact = false,
@@ -147,15 +203,6 @@ export function SessionPlaythroughPicker({
         </Button>
       );
   }
-  function assign(target: RunId) {
-    changeRun(api.getState(), session, {
-      kind: "move",
-      source: current,
-      target,
-      session: session.id,
-    });
-    menu.close();
-  }
   return (
     <>
       {onSplit ? (
@@ -200,40 +247,7 @@ export function SessionPlaythroughPicker({
         anchorRef={menu.anchorRef}
         onClose={menu.close}
       >
-        {journal.playthroughs.length > 0 && (
-          <>
-            <ContextMenuHeading>
-              {t("Count this session towards")}
-            </ContextMenuHeading>
-            <ContextMenuItem
-              selected={current === null}
-              onClick={() => assign(null)}
-            >
-              {defaultPlaythroughName(journal)}
-              {journal.defaultPlaythrough?.completedAt
-                ? ` · ${gameStatusLabel(defaultPlaythroughCompletion(journal))}`
-                : ""}
-            </ContextMenuItem>
-            {journal.playthroughs.map((p) => (
-              <ContextMenuItem
-                key={p.id}
-                dataTour={
-                  practice && p.id !== current
-                    ? "demo-session-named-playthrough"
-                    : undefined
-                }
-                selected={p.id === current}
-                onClick={() => assign(p.id)}
-              >
-                {p.name}
-                {p.completedAt
-                  ? ` · ${gameStatusLabel(p.completion ?? "finished")}`
-                  : ""}
-              </ContextMenuItem>
-            ))}
-            <ContextMenuSeparator />
-          </>
-        )}
+        <SessionPlaythroughChoices session={session} onClose={menu.close} />
         <ContextMenuItem
           icon={playing && !onSplit ? Plus : Scissors}
           onClick={start}
@@ -426,9 +440,7 @@ export function GamePlaythroughsTab({
                 showDays={showDays}
                 onSelect={view}
                 onActivate={resume}
-                onContextAction={(id, action) =>
-                  setPanel({ kind: action, id })
-                }
+                onContextAction={(id, action) => setPanel({ kind: action, id })}
               />
             </>
           ) : (
@@ -500,9 +512,7 @@ export function GamePlaythroughsTab({
             showBreaks={!showTabs}
             practice={practice}
             showDays={showDays}
-            onStart={(id) =>
-              setPanel({ kind: "start", id: run.id, from: id })
-            }
+            onStart={(id) => setPanel({ kind: "start", id: run.id, from: id })}
           />
         </section>
       </div>
@@ -687,7 +697,10 @@ function RunDialog({
   const [includeLive, setIncludeLive] = useState(true);
   const hasLiveSession = run.sessions.some((s) => "checkpointedAt" in s);
   const emptyDefault =
-    run.id === null && !run.sessions.length && !run.archived && !run.completedAt;
+    run.id === null &&
+    !run.sessions.length &&
+    !run.archived &&
+    !run.completedAt;
   const disableFinishReason = hasLiveSession
     ? t(
         "A session is running on this playthrough. Stop the game or move the session to another playthrough first.",

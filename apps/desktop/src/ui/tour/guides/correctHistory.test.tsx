@@ -47,11 +47,14 @@ const guide = correctHistoryGuide();
 const ids = guide.steps.map((step) => step.id);
 const { overnight, withBreak, beforeRestart, afterRestart } = HISTORY_SAMPLE;
 
-/** Opens an entry of a row's Playtime menu, the way the guide asks for it. */
-async function openFromPlaytime(sessionId: number, entry: string) {
+/** Opens an entry of a row's menu, the way the guide asks for it. */
+async function openFromRow(sessionId: number, entry: string) {
   await rightClick(row(sessionId));
-  await click(control("Playtime"));
-  await click(control(entry));
+  const item = all('[role="menuitem"]').find((button) =>
+    button.textContent?.startsWith(entry),
+  );
+  expect(item, entry).toBeDefined();
+  await click(item!);
 }
 
 /** The player's own history, to prove that nothing reaches it. */
@@ -87,15 +90,15 @@ describe("Correct your history: the guide", () => {
       ...boldNames(stepOf(guide, id).body),
       ...boldNames(stepOf(guide, id).task),
     ];
-    // Where they are: the row's right-click menu, under Playtime.
+    // Where they are: the row's right-click menu.
     expect(names("edit")).toEqual(
-      expect.arrayContaining(["Playtime", "Edit session", "Length", "Save"]),
+      expect.arrayContaining(["Edit session…", "Length", "Save"]),
     );
     expect(names("split")).toEqual(
-      expect.arrayContaining(["Playtime", "Split session", "Break", "Split"]),
+      expect.arrayContaining(["Split session…", "Break", "Split"]),
     );
     expect(names("combine")).toEqual(
-      expect.arrayContaining(["Playtime", "Combine with…", "Combine"]),
+      expect.arrayContaining(["Combine with…", "Combine"]),
     );
     expect(names("note")).toContain("Add session note");
     for (const id of ["edit", "split", "combine", "note"]) {
@@ -163,14 +166,13 @@ describe("Correct your history: the practice", () => {
     expect(row(overnight).textContent).toContain("14h 0m");
   });
 
-  it("follows the player from the row into Playtime and into the dialog", async () => {
+  it("follows the player directly from the row menu into the dialog", async () => {
     await startGuide("correct-history", "edit");
     expect(target()).toBe(row(overnight));
     await rightClick(row(overnight));
-    expect(target().textContent).toBe("Playtime");
-    await click(control("Playtime"));
-    expect(target().textContent).toBe("Edit session");
-    await click(control("Edit session"));
+    expect(target().textContent).toContain("Edit session…");
+    expect(target().textContent).toContain("Time & counters");
+    await click(target());
     expect(q(named("demo-history-edit")).contains(target())).toBe(true);
     expect(target().textContent).toContain("Length");
   });
@@ -178,7 +180,7 @@ describe("Correct your history: the practice", () => {
   it("edit: a shorter length finishes the step, on the sample only", async () => {
     const own = ownHistory();
     await startGuide("correct-history", "edit");
-    await openFromPlaytime(overnight, "Edit session");
+    await openFromRow(overnight, "Edit session…");
     // Started hours, minutes, Ended hours, minutes, Length hours, minutes.
     const drums = all<HTMLInputElement>('input[inputmode="numeric"]');
     expect(drums[4].value).toBe("14");
@@ -200,7 +202,7 @@ describe("Correct your history: the practice", () => {
     const own = ownHistory();
     const journals = useAppStore.getState().gameJournals;
     await startGuide("correct-history", "edit");
-    await openFromPlaytime(overnight, "Edit session");
+    await openFromRow(overnight, "Edit session…");
     await click(control("Add counter"));
     await type(
       q<HTMLInputElement>("fieldset input[placeholder]"),
@@ -223,7 +225,7 @@ describe("Correct your history: the practice", () => {
     const own = ownHistory();
     await startGuide("correct-history", "split");
     expect(target()).toBe(row(withBreak));
-    await openFromPlaytime(withBreak, "Split session");
+    await openFromRow(withBreak, "Split session…");
     expect(q(named("demo-history-split")).contains(target())).toBe(true);
     await click(control("1h"));
     expect(q(named("demo-history-split")).textContent).toContain(
@@ -243,7 +245,7 @@ describe("Correct your history: the practice", () => {
     const own = ownHistory();
     await startGuide("correct-history", "combine");
     expect(target()).toBe(row(afterRestart));
-    await openFromPlaytime(afterRestart, "Combine with…");
+    await openFromRow(afterRestart, "Combine with…");
     const dialog = q(named("demo-history-combine"));
     expect(dialog.contains(target())).toBe(true);
     expect(target().textContent).toContain("Combined session");
@@ -279,7 +281,7 @@ describe("Correct your history: the practice", () => {
       await click(
         rows().at(-1)!.querySelector('[aria-label^="More actions for"]')!,
       );
-      await click(control("Delete Session"));
+      await click(control("Delete session…"));
       await click(
         all(`${named("demo-history-delete")} button`).find(
           (button) => button.textContent === "Delete session",
@@ -292,7 +294,7 @@ describe("Correct your history: the practice", () => {
 
   it("brings the two sessions back when their step is entered again", async () => {
     await startGuide("correct-history", "combine");
-    await openFromPlaytime(afterRestart, "Combine with…");
+    await openFromRow(afterRestart, "Combine with…");
     await click(control("Combine"));
     expect(stepId()).toBe("note");
     // Back, or a click on the finished step in the checklist.
@@ -305,7 +307,7 @@ describe("Correct your history: the practice", () => {
   it("gives a step its session back when an earlier step used it up", async () => {
     await startGuide("correct-history", "split");
     // The player combines the two sessions here already, then moves on.
-    await openFromPlaytime(afterRestart, "Combine with…");
+    await openFromRow(afterRestart, "Combine with…");
     await click(control("Combine"));
     expect(stepId()).toBe("split");
     expect(rows()).toHaveLength(5);
@@ -316,7 +318,7 @@ describe("Correct your history: the practice", () => {
 
   it("keeps what the player did when the guide moves on", async () => {
     await startGuide("correct-history", "edit");
-    await openFromPlaytime(overnight, "Edit session");
+    await openFromRow(overnight, "Edit session…");
     await type(all<HTMLInputElement>('input[inputmode="numeric"]')[4], "2");
     await click(control("Save"));
     expect(stepId()).toBe("split");

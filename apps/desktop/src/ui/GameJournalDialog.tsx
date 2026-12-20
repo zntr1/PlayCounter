@@ -67,8 +67,23 @@ export function summaryForJournalGame(
   };
 }
 
-/** Standalone host for practice tours and tests where My Games is not mounted.
- *  Renders the unified GameDetailsDialog opened on its Playthroughs tab. */
+/** The library and the practice guides open the same tab for a session.
+ *  Keep the session's playthrough selected even when starting on General. */
+export function journalDetailsTarget(target: JournalTarget, requestKey: number) {
+  const journal: PlaythroughTargetOptions = {
+    playthroughId: target.playthroughId,
+    editNote: target.tab === "note",
+    create: target.create,
+    fromSessionId: target.fromSessionId,
+    requestKey,
+  };
+  return {
+    tab: target.tab === "general" ? "general" : "playthroughs",
+    journal,
+  } as const;
+}
+
+/** Standalone host for practice tours and tests where My Games is not mounted. */
 export function GameJournalHost() {
   const target = usePersonalLibraryState((s) => s.journalTarget);
   return target ? (
@@ -87,14 +102,8 @@ function StandaloneJournalDetails({ target }: { target: JournalTarget }) {
     seenTargetRef.current = target;
     seqRef.current += 1;
   }
-  const playthroughTarget = useMemo<PlaythroughTargetOptions>(
-    () => ({
-      playthroughId: target.playthroughId,
-      editNote: target.tab === "note",
-      create: target.create,
-      fromSessionId: target.fromSessionId,
-      requestKey: seqRef.current,
-    }),
+  const { tab, journal } = useMemo(
+    () => journalDetailsTarget(target, seqRef.current),
     [target],
   );
   const summary = useMemo(
@@ -104,8 +113,8 @@ function StandaloneJournalDetails({ target }: { target: JournalTarget }) {
   return (
     <GameDetailsDialog
       game={summary}
-      initialTab="playthroughs"
-      playthroughTarget={playthroughTarget}
+      initialTab={tab}
+      playthroughTarget={journal}
       launchKey="journal-host"
       launchBlocked={true}
       onAcquireLaunch={() => false}

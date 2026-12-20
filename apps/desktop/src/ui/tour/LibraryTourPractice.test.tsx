@@ -466,7 +466,7 @@ it("deletes sample history through the real dialog without calling the tracker",
   );
   await act(() =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-      .find((item) => item.textContent?.trim() === "Delete Session")!
+      .find((item) => item.textContent?.trim() === "Delete session…")!
       .click(),
   );
   await act(() =>
@@ -1070,7 +1070,7 @@ it("keeps the game filter badge in the stats practice", async () => {
   });
   const item = [
     ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-  ].find((element) => element.textContent?.trim() === "Filter for this game");
+  ].find((element) => element.textContent?.trim() === "Show only this game");
   expect(item).toBeDefined();
   await act(() => item!.click());
   expect(

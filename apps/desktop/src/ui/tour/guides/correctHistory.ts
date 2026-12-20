@@ -11,7 +11,6 @@ export function correctHistoryGuide(): TourDefinition {
   const practice = [
     a("demo-library-stage"),
     a("demo-library-menu"),
-    a("demo-history-playtime-menu"),
     a("demo-library-modal"),
   ];
   const exercise = {
@@ -49,14 +48,13 @@ export function correctHistoryGuide(): TourDefinition {
         anchorTargets: [
           a("demo-history-edit-length"),
           a("demo-history-menu-edit"),
-          a("demo-history-menu-playtime"),
         ],
         title: t("Change a session's times"),
         body: t(
           "A session has a start, an end and a length. Set any two and the third fills in. The pencil on the row opens the same dialog.",
         ),
         task: t(
-          "Right-click the 14 hour session, open <b>Playtime</b>, choose <b>Edit session</b>, set <b>Length</b> to 2 hours and click <b>Save</b>.",
+          "Right-click the 14 hour session, choose <b>Edit session…</b>, set <b>Length</b> to 2 hours and click <b>Save</b>.",
         ),
       },
       {
@@ -66,14 +64,13 @@ export function correctHistoryGuide(): TourDefinition {
         anchorTargets: [
           a("demo-history-split-break"),
           a("demo-history-menu-split"),
-          a("demo-history-menu-playtime"),
         ],
         title: t("Cut a break out of a session"),
         body: t(
           "Left the game running during dinner? Split the session and mark the break: it is cut out and doesn't count as playtime.",
         ),
         task: t(
-          "Right-click the 4h 30m session, open <b>Playtime</b>, choose <b>Split session</b>, pick a <b>Break</b> of 1h and click <b>Split</b>.",
+          "Right-click the 4h 30m session, choose <b>Split session…</b>, pick a <b>Break</b> of 1h and click <b>Split</b>.",
         ),
       },
       {
@@ -83,14 +80,13 @@ export function correctHistoryGuide(): TourDefinition {
         anchorTargets: [
           a("demo-history-combine-result"),
           a("demo-history-menu-combine"),
-          a("demo-history-menu-playtime"),
         ],
         title: t("Join two sessions into one"),
         body: t(
           "Restarted the game? Two sessions of one game become one. The time between them counts as playtime, and a preview shows the result.",
         ),
         task: t(
-          "Right-click the marked session, open <b>Playtime</b>, choose <b>Combine with…</b> and click <b>Combine</b>.",
+          "Right-click the marked session, choose <b>Combine with…</b> and click <b>Combine</b>.",
         ),
       },
       {
@@ -115,7 +111,7 @@ export function correctHistoryGuide(): TourDefinition {
         anchor: a("demo-history-total"),
         title: t("Back to your own history"),
         body: t(
-          "In the app, right-click any session in My History and open Playtime. Changes there are saved to your real history, so check the preview first.",
+          "In the app, right-click a session in My History to edit, split or combine it. Check the preview before saving changes to your history.",
         ),
       },
     ],

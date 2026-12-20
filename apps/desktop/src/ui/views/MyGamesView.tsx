@@ -307,7 +307,10 @@ import { cn } from "../cn";
 import { createLibraryTourStore } from "../tour/libraryTourStore";
 import { TourSampleSearch } from "../tour/TourSampleSearch";
 import { StatsPractice } from "../tour/TourStatsPractice";
-import { summaryForJournalGame } from "../GameJournalDialog";
+import {
+  journalDetailsTarget,
+  summaryForJournalGame,
+} from "../GameJournalDialog";
 import {
   LAST_PLAYED_PROMOTION_DELAY_MS,
   compareMyGames,
@@ -1331,13 +1334,7 @@ export function MyGamesView({
       return;
     }
     journalSeqRef.current += 1;
-    const playthroughTarget: PlaythroughTargetOptions = {
-      playthroughId: journalTarget.playthroughId,
-      editNote: journalTarget.tab === "note",
-      create: journalTarget.create,
-      fromSessionId: journalTarget.fromSessionId,
-      requestKey: journalSeqRef.current,
-    };
+    const target = journalDetailsTarget(journalTarget, journalSeqRef.current);
     const targetSource = journalTarget.game.source ?? null;
     setDetailsHost((current) => {
       const sameGame =
@@ -1347,8 +1344,7 @@ export function MyGamesView({
       return {
         gameId: journalTarget.game.gameId,
         source: targetSource,
-        tab: "playthroughs",
-        journal: playthroughTarget,
+        ...target,
         fallbackGame: journalTarget.game,
         id: sameGame ? current.id : (current?.id ?? 0) + 1,
         open: true,
@@ -3289,14 +3285,12 @@ export function GameLibraryCard({
       if (next.journalTarget === prev.journalTarget) return;
       if (!next.journalTarget) return;
       sampleJournalSeq.current += 1;
-      setSamplePlaythroughTarget({
-        playthroughId: next.journalTarget.playthroughId,
-        editNote: next.journalTarget.tab === "note",
-        create: next.journalTarget.create,
-        fromSessionId: next.journalTarget.fromSessionId,
-        requestKey: sampleJournalSeq.current,
-      });
-      setDetailsTab("playthroughs");
+      const target = journalDetailsTarget(
+        next.journalTarget,
+        sampleJournalSeq.current,
+      );
+      setSamplePlaythroughTarget(target.journal);
+      setDetailsTab(target.tab);
       setShowDetails(true);
     });
   }, [sampleLibrary]);

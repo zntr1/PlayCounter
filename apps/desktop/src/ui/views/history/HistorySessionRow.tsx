@@ -2,12 +2,13 @@ import type { GameSource, Session } from "@playcounter/shared";
 import clsx from "clsx";
 import {
   ArrowLeft,
-  Clock3,
   Filter,
+  Info,
   Merge,
   Monitor,
   MoreHorizontal,
   Pencil,
+  Plus,
   RotateCcw,
   Scissors,
   Smartphone,
@@ -30,7 +31,10 @@ import { pcLabel } from "@playcounter/core/pcNames";
 import { emulatorSessionProvenance } from "@playcounter/core/emulators/provenance";
 import { usePickedCovers } from "../../../pickedCovers";
 import { GameCover } from "../../GameCover";
-import { SessionPlaythroughPicker } from "../../GameJournalDialog";
+import {
+  SessionPlaythroughChoices,
+  SessionPlaythroughPicker,
+} from "../games/GamePlaythroughsTab";
 import { SessionNote } from "../../SessionNote";
 import { SessionScreenshots } from "../../SessionScreenshots";
 import { SessionCountChips } from "../../counters/SessionCountChips";
@@ -47,7 +51,9 @@ import {
 } from "../../components";
 import {
   ContextMenu,
+  ContextMenuHeading,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuSubmenu,
   IconButton,
   useContextMenu,
@@ -56,7 +62,7 @@ import { appLocale, formatNumericDate, getT } from "../../../i18n";
 
 const t = getT("history");
 const tc = getT("common");
-const dialogsT = getT("dialogs");
+const myGamesT = getT("myGames");
 
 const holdDurationMs = 750;
 const holdRadius = 20;
@@ -168,6 +174,9 @@ export const HistorySessionRow = memo(function HistorySessionRow({
     session.gameName ??
     metadata?.gameName ??
     session.exeName.replace(/\.exe$/i, "");
+  const detailsLabel = myGamesT("Open details for {{name}}", {
+    name: gameName,
+  });
   const pickedCovers = usePickedCovers();
   const gameKey = getSessionGameKey(session, resolveIgdbId);
   const coverUrl =
@@ -200,9 +209,35 @@ export const HistorySessionRow = memo(function HistorySessionRow({
     onRequest?.(session);
   }
 
-  function handleFilterForGame() {
-    onFilterGame(gameKey, gameName);
+  // The library host also knows how to open History-only games and keeps
+  // guide sessions in their own practice library.
+  function openDetails(
+    tab: "general" | "playthroughs" | "note",
+    create = false,
+  ) {
     contextMenu.close();
+    const resolved = resolveIgdbId(
+      session.gameId,
+      session.source,
+      session.gameName,
+    );
+    libraryApi.getState().openGameJournal({
+      game: {
+        gameId: session.gameId,
+        source: session.source,
+        igdbId: resolved === null ? undefined : (session.igdbId ?? resolved),
+        gameName,
+        coverUrl,
+      },
+      tab,
+      playthroughId: session.playthroughId ?? null,
+      ...(create && { create: true, fromSessionId: session.id }),
+    });
+  }
+
+  function toggleGameFilter() {
+    if (isActiveGameFilter) onClearGameFilter();
+    else onFilterGame(gameKey, gameName);
   }
 
   function cancelFilterHold() {
@@ -248,8 +283,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
         if (holdRef.current?.pointerId !== pointerId) return;
         holdRef.current = null;
         setHoldPosition(null);
-        if (isActiveGameFilter) onClearGameFilter();
-        else onFilterGame(gameKey, gameName);
+        toggleGameFilter();
       }, holdDurationMs),
     };
   }
@@ -380,23 +414,37 @@ export const HistorySessionRow = memo(function HistorySessionRow({
         </span>
       ) : null}
 
-      {coverUrl ? (
-        <GameCover
-          src={coverUrl}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className="h-[58px] w-11 shrink-0 rounded-md object-cover shadow-sm"
-        />
-      ) : (
-        <div className="grid h-[58px] w-11 shrink-0 place-items-center rounded-md bg-surface-hover text-text-faint shadow-sm">
+      <button
+        type="button"
+        aria-label={detailsLabel}
+        title={t("Open game details")}
+        onClick={() => openDetails("general")}
+        className="grid h-[58px] w-11 shrink-0 place-items-center rounded-md bg-surface-hover text-text-faint shadow-sm hover:ring-2 hover:ring-accent/60 focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {coverUrl ? (
+          <GameCover
+            src={coverUrl}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            className="h-full w-full rounded-md object-cover"
+          />
+        ) : (
           <Timer size={16} />
-        </div>
-      )}
+        )}
+      </button>
       <div className="flex min-w-0 flex-col justify-center">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className="truncate text-[15px] font-bold leading-tight text-text">
-            {gameName}
+          <h3 className="min-w-0 text-[15px] font-bold leading-tight text-text">
+            <button
+              type="button"
+              aria-label={detailsLabel}
+              title={t("Open game details")}
+              onClick={() => openDetails("general")}
+              className="block max-w-full truncate rounded-sm text-left hover:text-accent-ink hover:underline focus-visible:text-accent-ink"
+            >
+              {gameName}
+            </button>
           </h3>
           <span className="flex h-[21px] w-[21px] shrink-0 items-center justify-center [&>*]:scale-[0.8]">
             <SourceBadge
@@ -542,7 +590,16 @@ export const HistorySessionRow = memo(function HistorySessionRow({
           </div>
         ) : null}
       </div>
-      <div className="hidden gap-1 opacity-0 transition-opacity group-hover:flex group-hover:opacity-100 group-focus-within:flex group-focus-within:opacity-100">
+      {/* Keep the row's width while focus moves to the portalled menu.
+          Unwrapping a tall row can scroll the timeline and dismiss the menu. */}
+      <div
+        className={clsx(
+          "gap-1 transition-opacity",
+          contextMenu.open
+            ? "flex"
+            : "hidden opacity-0 group-hover:flex group-hover:opacity-100 group-focus-within:flex group-focus-within:opacity-100",
+        )}
+      >
         <IconButton
           icon={NotebookPen}
           aria-label={noteLabel}
@@ -553,7 +610,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
           <IconButton
             icon={Pencil}
             aria-label={t("Edit session")}
-            title={t("Edit session")}
+            title={`${t("Edit session")} · ${t("Time & counters")}`}
             onClick={() => onRequestEdit(session)}
           />
         ) : null}
@@ -562,6 +619,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
           icon={MoreHorizontal}
           aria-label={t("More actions for {{gameName}}", { gameName })}
           aria-haspopup="menu"
+          aria-expanded={contextMenu.open}
           title={tc("More")}
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
@@ -570,11 +628,32 @@ export const HistorySessionRow = memo(function HistorySessionRow({
         />
       </div>
       <ContextMenu
-        dataTour={practice ? "demo-library-menu" : undefined}
+        dataTour={guideName("demo-library-menu")}
         open={contextMenu.open}
         position={contextMenu.position}
         onClose={contextMenu.close}
+        returnFocusRef={contextMenu.anchorRef}
+        className="min-w-52"
       >
+        <ContextMenuHeading>{t("This session")}</ContextMenuHeading>
+        {onRequestEdit && (
+          <ContextMenuItem
+            mark={
+              <Pencil
+                size={15}
+                aria-hidden="true"
+                className="shrink-0 text-accent-ink"
+              />
+            }
+            dataTour={guideName("demo-history-menu-edit")}
+            onClick={() => requestChange(onRequestEdit)}
+          >
+            <span className="block font-semibold">{t("Edit session…")}</span>
+            <span className="block text-xs text-text-muted">
+              {t("Time & counters")}
+            </span>
+          </ContextMenuItem>
+        )}
         <ContextMenuItem
           icon={NotebookPen}
           dataTour={guideName("demo-history-menu-note")}
@@ -585,87 +664,74 @@ export const HistorySessionRow = memo(function HistorySessionRow({
         >
           {noteLabel}
         </ContextMenuItem>
-        <ContextMenuItem
-          icon={StickyNote}
-          onClick={() => {
-            contextMenu.close();
-            libraryApi.getState().openGameJournal({
-              game: { ...session, gameName },
-              tab: "note",
-              playthroughId: session.playthroughId ?? null,
-            });
-          }}
-        >
-          {t("Edit game note")}
-        </ContextMenuItem>
-        <ContextMenuItem
+        <ContextMenuSubmenu
+          label={myGamesT("Playthrough")}
           icon={BookOpen}
-          onClick={() => {
-            contextMenu.close();
-            libraryApi.getState().openGameJournal({
-              game: { ...session, gameName },
-              tab: "playthroughs",
-              playthroughId: session.playthroughId ?? null,
-            });
-          }}
+          menuDataTour={guideName("demo-library-menu")}
         >
-          {t("Playthroughs")}
+          <SessionPlaythroughChoices
+            session={session}
+            onClose={contextMenu.close}
+          />
+          <ContextMenuItem
+            icon={Plus}
+            onClick={() => openDetails("playthroughs", true)}
+          >
+            {t("Start a new playthrough here…")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            icon={StickyNote}
+            onClick={() => openDetails("note")}
+          >
+            {t("Edit playthrough note…")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            icon={BookOpen}
+            onClick={() => openDetails("playthroughs")}
+          >
+            {t("Manage playthroughs…")}
+          </ContextMenuItem>
+        </ContextMenuSubmenu>
+        {onRequestSplit && seconds >= 120 && (
+          <ContextMenuItem
+            icon={Scissors}
+            dataTour={guideName("demo-history-menu-split")}
+            onClick={() => requestChange(onRequestSplit)}
+          >
+            {t("Split session…")}
+          </ContextMenuItem>
+        )}
+        {onRequestCombine && canCombine && (
+          <ContextMenuItem
+            icon={Merge}
+            dataTour={guideName("demo-history-menu-combine")}
+            onClick={() => requestChange(onRequestCombine)}
+          >
+            {t("Combine with…")}
+          </ContextMenuItem>
+        )}
+        <ContextMenuHeading>
+          <span className="block max-w-64 truncate" title={gameName}>
+            {gameName}
+          </span>
+        </ContextMenuHeading>
+        <ContextMenuItem icon={Info} onClick={() => openDetails("general")}>
+          {t("Open game details")}
         </ContextMenuItem>
         <ContextMenuItem
-          icon={Scissors}
+          icon={isActiveGameFilter ? ArrowLeft : Filter}
           onClick={() => {
             contextMenu.close();
-            libraryApi.getState().openGameJournal({
-              game: { ...session, gameName },
-              tab: "playthroughs",
-              playthroughId: session.playthroughId ?? null,
-              create: true,
-              fromSessionId: session.id,
-            });
+            toggleGameFilter();
           }}
         >
-          {dialogsT("Start a new playthrough here")}
+          {isActiveGameFilter
+            ? t("Clear game filter")
+            : t("Show only this game")}
         </ContextMenuItem>
-        <ContextMenuItem icon={Filter} onClick={handleFilterForGame}>
-          {t("Filter for this game")}
-        </ContextMenuItem>
-        {onRequestEdit ? (
-          <ContextMenuSubmenu
-            label={t("Playtime")}
-            icon={Clock3}
-            dataTour={guideName("demo-history-menu-playtime")}
-            // The flyout is its own layer: a guide has to let clicks into it.
-            menuDataTour={guideName("demo-history-playtime-menu")}
-          >
-            <ContextMenuItem
-              icon={Pencil}
-              dataTour={guideName("demo-history-menu-edit")}
-              onClick={() => requestChange(onRequestEdit)}
-            >
-              {t("Edit session")}
-            </ContextMenuItem>
-            {onRequestSplit && seconds >= 120 ? (
-              <ContextMenuItem
-                icon={Scissors}
-                dataTour={guideName("demo-history-menu-split")}
-                onClick={() => requestChange(onRequestSplit)}
-              >
-                {t("Split session")}
-              </ContextMenuItem>
-            ) : null}
-            {onRequestCombine && canCombine ? (
-              <ContextMenuItem
-                icon={Merge}
-                dataTour={guideName("demo-history-menu-combine")}
-                onClick={() => requestChange(onRequestCombine)}
-              >
-                {t("Combine with…")}
-              </ContextMenuItem>
-            ) : null}
-          </ContextMenuSubmenu>
-        ) : null}
+        <ContextMenuSeparator />
         <ContextMenuItem icon={Trash2} danger onClick={requestDelete}>
-          {t("Delete Session")}
+          {t("Delete session…")}
         </ContextMenuItem>
       </ContextMenu>
     </article>
