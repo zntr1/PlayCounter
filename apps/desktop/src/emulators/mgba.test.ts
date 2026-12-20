@@ -154,6 +154,21 @@ describe("mGBA adapter", () => {
       reason: "no-signal",
     });
   });
+
+  it("accepts a colon in a localized header title but rejects drive paths", () => {
+    expect(read("mGBA - 원신: 새 게임 (60 fps) - 0.10.5")).toMatchObject({
+      state: "content",
+      content: {
+        value: "원신： 새 게임",
+        display: "원신: 새 게임",
+        shareable: true,
+      },
+    });
+    expect(read("mGBA - C:private - 0.10.5").state).toBe("unidentified");
+    expect(read("mGBA - C:\\private\\game - 0.10.5").state).toBe(
+      "unidentified",
+    );
+  });
 });
 
 describe("mGBA launch target", () => {

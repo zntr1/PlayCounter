@@ -1,6 +1,7 @@
 import {
   basename,
   isShareableToken,
+  namesAgree,
   normalizeToken,
   stripQuotes,
 } from "./signals";
@@ -72,20 +73,9 @@ function launchArgument(args: string[]) {
     : null;
 }
 
-function comparable(value: string) {
-  return basename(value)
-    .replace(CONTENT_EXTENSION, "")
-    .replace(/[[(][^()[\]]*[\])]/g, "")
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
 /** "pokemonfire" (header) fits "pokemonfirered" (file) fits "pokemonfireredversion" (database). */
-function namesAgree(game: string, filePath: string) {
-  const a = comparable(game);
-  const b = comparable(filePath);
-  return a.length >= 2 && b.length >= 2 && (a.includes(b) || b.includes(a));
+function mgbaNamesAgree(game: string, filePath: string) {
+  return namesAgree(game, filePath, 2, CONTENT_EXTENSION);
 }
 
 /**
@@ -98,7 +88,7 @@ export function discoverMgbaLaunchTarget(
   const filePath = launchArgument(signals.args);
   if (!filePath) return null;
   const title = readMgbaTitle(signals.windowTitle);
-  if (title && ("idle" in title || !namesAgree(title.game, filePath))) {
+  if (title && ("idle" in title || !mgbaNamesAgree(title.game, filePath))) {
     return null;
   }
   return { target: { kind: "file", filePath }, source: "launch_arguments" };
@@ -164,7 +154,10 @@ function identifyTitle(game: string, context: EmulatorReadContext) {
   if (CONTENT_EXTENSION.test(game)) {
     return identifyFile(game, context, "window_title");
   }
-  const value = normalizeToken(game, "rom");
+  // A database or header title can contain a colon. Use its filename-safe
+  // counterpart in the identity and keep the original spelling for display.
+  if (/^[a-z]:|[\\/]/i.test(game.normalize("NFKC"))) return null;
+  const value = normalizeToken(game.replace(/:/g, "："), "rom");
   return value ? signal(value, game, game, context, "window_title") : null;
 }
 
@@ -191,7 +184,7 @@ export const mgbaAdapter: EmulatorAdapter = {
         return { valid: false, reason: "unsupported-content-file" };
       }
       return fileIdentity(basename(target.filePath)) === mapping.contentValue ||
-        namesAgree(mapping.contentValue, target.filePath)
+        mgbaNamesAgree(mapping.contentValue, target.filePath)
         ? { valid: true, association: "proven" }
         : { valid: true, association: "requires_confirmation" };
     },

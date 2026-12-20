@@ -11,6 +11,21 @@ function game(id: number, name: string): GameMetadata {
 }
 
 describe("a match by name", () => {
+  it("accepts an exact localized suggestion without replacing the canonical title", () => {
+    const kirby = {
+      ...game(1, "Kirby and the Forgotten Land"),
+      matchedLocalizedName: "Kirby et le monde oublié",
+    };
+    expect(nameMatch("Kirby et le monde oublie\u0301", [kirby])).toBe(kirby);
+    expect(nameMatch("Kirby et le monde oublie", [kirby])).toBeNull();
+    expect(
+      nameMatch(kirby.matchedLocalizedName, [
+        kirby,
+        game(2, kirby.matchedLocalizedName),
+      ]),
+    ).toBeNull();
+  });
+
   it("ignores ® and ™ in the launcher's title", () => {
     const rocketLeague = game(1, "Rocket League");
     expect(

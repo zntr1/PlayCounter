@@ -2,6 +2,7 @@ import {
   basename,
   isNonGameCachePath,
   isShareableToken,
+  normalizeEmulatorName,
   normalizeToken,
   stripQuotes,
 } from "./signals";
@@ -106,7 +107,7 @@ function identifyFile(
   context: EmulatorReadContext,
   detectionSource: EmulatorDetectionSource,
 ): EmulatorContentSignal | null {
-  const fileName = basename(path).normalize("NFKC");
+  const fileName = normalizeEmulatorName(basename(path));
   if (!isDiscFile(path, LAUNCH_FILE) || /[\u0000-\u001f\u007f]/.test(fileName)) {
     return null;
   }
@@ -152,7 +153,9 @@ export const duckstationAdapter: EmulatorAdapter = {
       identifyFile(target.filePath, context, "launch_arguments"),
     discoverTarget: discoverDuckStationLaunchTarget,
     validateTargetForMapping: (mapping, target) => {
-      const value = fileIdentity(basename(target.filePath).normalize("NFKC"));
+      const value = fileIdentity(
+        normalizeEmulatorName(basename(target.filePath)),
+      );
       return value && value === mapping.contentValue
         ? { valid: true, association: "proven" }
         : { valid: false, reason: "content-name-mismatch" };

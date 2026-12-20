@@ -80,6 +80,7 @@ export type GameMetadata = {
   id: number;
   igdbId?: number;
   name: string;
+  matchedLocalizedName?: string;
   coverUrl: string;
   releaseYear?: number;
   platforms?: string[];

@@ -77,6 +77,20 @@ describe("Azahar adapter", () => {
     });
   });
 
+  it("keeps a Japanese short title intact for the emulator lookup", () => {
+    const name = "ファイアーエムブレム 覚醒";
+    expect(read(`Azahar 2126.2 | ${name} | Primary Window`)).toMatchObject({
+      state: "content",
+      content: {
+        kind: "rom",
+        value: name,
+        shareable: true,
+        searchHint: name,
+        shareableSearchHint: true,
+      },
+    });
+  });
+
   it("gives every window of one game the same identity", () => {
     const main = read("Azahar 2126.2 | Pokémon X");
     const primary = read("Azahar 2126.2 | Pokémon X | Primary Window");

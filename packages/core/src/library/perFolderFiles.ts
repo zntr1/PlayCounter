@@ -15,10 +15,14 @@ const STORAGE_KEY = "playcounter.perFolderFiles";
 /** A file name the way the shared-name lists compare it: no ".exe", lower
  *  case, letters and digits only. */
 export function exeBasename(exeName: string) {
-  return exeName
-    .replace(/\.exe$/i, "")
+  return comparableFileTitle(exeName.replace(/\.exe$/i, ""));
+}
+
+export function comparableFileTitle(value: string) {
+  return value
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 }
 
 /** The server's file names, lower case with ".exe". */

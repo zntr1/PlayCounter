@@ -161,6 +161,10 @@ export function parseLibraryGameMetadata(value: unknown): GameMetadata {
     id: record.id,
     igdbId: record.igdbId,
     name: record.name,
+    ...(typeof record.matchedLocalizedName === "string" &&
+    record.matchedLocalizedName.trim()
+      ? { matchedLocalizedName: record.matchedLocalizedName }
+      : {}),
     coverUrl: record.coverUrl,
     ...(typeof record.releaseYear === "number"
       ? { releaseYear: record.releaseYear }

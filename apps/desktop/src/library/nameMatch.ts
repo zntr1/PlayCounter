@@ -8,6 +8,7 @@ import type { GameMetadata } from "../store";
 function comparable(title: string) {
   return title
     .replace(/[™®©℠]/gu, "")
+    .normalize("NFC")
     .replace(/’/gu, "'")
     .replace(/\s+/gu, " ")
     .trim()
@@ -24,7 +25,10 @@ export function nameMatch(
   const wanted = comparable(title);
   if (!wanted) return null;
   const same = candidates.filter(
-    (candidate) => comparable(candidate.name) === wanted,
+    (candidate) =>
+      comparable(candidate.name) === wanted ||
+      (candidate.matchedLocalizedName &&
+        comparable(candidate.matchedLocalizedName) === wanted),
   );
   return same.length === 1 ? same[0] : null;
 }
