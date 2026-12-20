@@ -47,7 +47,7 @@ export function UpdateNotice({
       title={t("Version {{version}} is available", { version })}
       text={
         visiting
-          ? t("Installing it ends your visit: PlayCounter starts again.")
+          ? t("Installing this update will end guest mode and restart PlayCounter.")
           : undefined
       }
       actions={

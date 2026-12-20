@@ -92,10 +92,9 @@ describe("Read your stats: the guide", () => {
     expect(boldNames(stepOf(guide, "charts").task)).toEqual(["Games"]);
     expect(boldNames(stepOf(guide, "sessions").body)).toEqual(
       expect.arrayContaining([
-        "Playthroughs",
-        "Filter for this game",
-        "Playtime",
-        "Delete Session",
+        "Edit session…",
+        "Playthrough",
+        "Show only this game",
       ]),
     );
     // "open its journal" matched no label of the menu.
@@ -165,7 +164,7 @@ describe("Read your stats: the practice", () => {
 
     // The row's menu works on the sample: the filter stays a badge here.
     await rightClick(rows()[0]);
-    await click(control("Filter for this game"));
+    await click(control("Show only this game"));
     expect(
       q(`${named("demo-stats")} [aria-label="Clear game filter"]`),
     ).toBeTruthy();
@@ -175,7 +174,7 @@ describe("Read your stats: the practice", () => {
     // Deleting a sample session leaves the player's own history alone.
     await click(q('[aria-label="Clear game filter"]'));
     await click(q('[aria-label^="More actions for"]'));
-    await click(control("Delete Session"));
+    await click(control("Delete session…"));
     await click(
       all(`${named("demo-history-delete")} button`).find(
         (button) => button.textContent === "Delete session",
@@ -187,12 +186,22 @@ describe("Read your stats: the practice", () => {
     expect(stepId()).toBe("sessions");
   });
 
-  it("opens the Playtime flyout's entries while the guide runs", async () => {
+  it("opens the session editor directly while the guide runs", async () => {
     await startGuide("stats", "sessions");
     await rightClick(rows()[0]);
-    await click(control("Playtime"));
-    await click(control("Edit session"));
+    await click(q(named("demo-history-menu-edit")));
     expect(q(named("demo-history-edit")).textContent).toContain("Length");
+  });
+
+  it("opens General in the practice library without targeting a real game", async () => {
+    await startGuide("stats", "sessions");
+    await rightClick(rows()[0]);
+    await click(control("Open game details"));
+    expect(
+      q(`${named("demo-journal")} [role="tab"][aria-selected="true"]`)
+        .textContent,
+    ).toContain("General");
+    expect(useAppStore.getState().journalTarget).toBeNull();
   });
 
   it("names only charts that Insights shows, and finishes on the Games tab", async () => {

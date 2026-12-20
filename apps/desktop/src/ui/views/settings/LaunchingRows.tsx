@@ -252,7 +252,7 @@ export function InstallInSteamRow({ level, disabled }: SettingsRowProps) {
       icon={<ProviderBadge provider="steam" variant="mark" />}
       title={t("Show Install in Steam")}
       description={t(
-        "For imported Steam games that are no longer installed, show a button that opens Steam's installer where Play would be.",
+        "Show an Install button in place of “Play” for uninstalled Steam games.",
       )}
       control={
         <Switch

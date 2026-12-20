@@ -161,6 +161,28 @@ describe("what runs on this PC", () => {
     expect(api.told).toHaveLength(requests);
   });
 
+  it("sends a corrected total without changing the running count", async () => {
+    const api = server();
+    play(session({ counts: { deaths: 2 } }));
+    start(api);
+    await vi.advanceTimersByTimeAsync(600);
+    useAppStore.setState({
+      recentSessions: [
+        {
+          ...session({ id: 6, counts: { deaths: 8 } }),
+          startedAt: new Date(NOW - 120_000).toISOString(),
+          endedAt: new Date(NOW - 60_000).toISOString(),
+          durationSeconds: 60,
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(api.told.at(-1)!.sessions[0].counters[0]).toMatchObject({
+      count: 2,
+      total: 10,
+    });
+  });
+
   it("says a pause with the time it was dated back to", async () => {
     const api = server();
     play(

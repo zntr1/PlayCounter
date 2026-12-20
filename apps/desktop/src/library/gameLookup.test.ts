@@ -3,6 +3,26 @@ import { searchLibraryGames } from "./gameLookup";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("preserves the matched localization on launcher suggestions", async () => {
+  const game = {
+    id: 10,
+    igdbId: 7334,
+    name: "Bloodborne",
+    matchedLocalizedName: "블러드본",
+    source: "igdb",
+    coverUrl: "",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ games: [game] })),
+  );
+  await expect(
+    searchLibraryGames("https://search.example", "블러드본", {
+      mainGamesAndRemastersOnly: false,
+    }),
+  ).resolves.toEqual([game]);
+});
+
 it.each([
   ["Warcraft® III: Reign of Chaos®", "Warcraft III: Reign of Chaos"],
   ["  Diablo™  II: Lord of Destruction℠  ", "Diablo II: Lord of Destruction"],

@@ -45,9 +45,8 @@ type AzaharTitle = { idle: true } | { name: string };
  * GMainWindow::UpdateWindowTitle: "Azahar <version>" while idle,
  * "Azahar <version> | <name>" while a game runs. With separate windows the
  * game windows add " | Primary Window" or " | Secondary Window" in the UI
- * language, and the scanner keeps that longer title. The name is the game's
- * English short title, whatever language the user runs Azahar in; a game
- * without one shows the idle title.
+ * language, and the scanner keeps that longer title. The game's short title
+ * can be in Japanese even when the emulator UI is in English.
  */
 export function readAzaharTitle(title: string | null): AzaharTitle | null {
   const segments = (title?.trim() ?? "").split(" | ");

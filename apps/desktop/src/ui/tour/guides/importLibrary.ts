@@ -60,7 +60,7 @@ export function importLibraryGuide(): TourDefinition {
         additionalAnchors: [a("import-wrong-game")],
         title: t("Games PlayCounter is sure about"),
         body: t(
-          "<b>Ready to import</b> holds games PlayCounter knows. They are checked; uncheck one to leave it out. If a match is off, <b>Wrong game?</b> lets you pick another.",
+          "<b>Ready to import</b> lists matched games. Uncheck any you want to skip, or click <b>Wrong game?</b> to fix a mismatch.",
         ),
       },
       {
@@ -102,7 +102,7 @@ export function importLibraryGuide(): TourDefinition {
         ...on("import-done-playtime"),
         title: t("Playtime totals come along"),
         body: t(
-          "Steam's totals are read on this PC. Xbox, Epic Games, GOG, PlayStation and Nintendo give theirs when you sign in. Battle.net has none. A total never turns into made-up sessions.",
+          "Steam playtime is read locally, and signed-in launchers sync theirs (Battle.net has no totals). Imported totals never create fake sessions.",
         ),
       },
       {
@@ -118,7 +118,7 @@ export function importLibraryGuide(): TourDefinition {
         ...on("import-done-open"),
         title: t("New installs join by themselves"),
         body: t(
-          "In the app, after a first import, new installs from Steam, Battle.net, Epic Games and GOG join My Games, as do new PlayStation games you play. Xbox needs another import. Games you removed are not added again.",
+          "In the app, new Steam, Battle.net, Epic Games, GOG, and PlayStation games are added automatically after your first import, while removed games stay removed. Only Xbox needs a re-import.",
         ),
       },
     ],

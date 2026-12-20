@@ -34,6 +34,11 @@ import {
 } from "@playcounter/core/personalLibrary";
 import { placement } from "@playcounter/core/tierList";
 import { playthroughChanges, updateCompletion } from "./playthroughChanges";
+import {
+  editSession,
+  type CountChanges,
+  type SessionTimes,
+} from "./sessionEdits";
 
 export type PersonalLibraryActions = Pick<
   AppState,
@@ -85,6 +90,74 @@ export type PersonalLibraryState = PersonalLibraryActions &
     | "activeView"
     | "addToast"
   >;
+
+function newGameCounter(
+  counters: readonly GameCounter[],
+  name: string,
+  shown: boolean,
+): GameCounter | null {
+  const normalized = name.trim().slice(0, COUNTER_NAME_LIMIT);
+  if (
+    !normalized ||
+    counters.length >= COUNTER_LIMIT ||
+    counters.some((c) => sameCounterName(counterName(c), normalized))
+  )
+    return null;
+  return {
+    id: crypto.randomUUID(),
+    name: normalized,
+    shown,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export type NewSessionCounter = { name: string; shown: boolean; value: number };
+export type HistoryChange = {
+  recentSessions: PersonalLibraryState["recentSessions"];
+  gameJournals?: PersonalLibraryState["gameJournals"];
+};
+
+/** Recheck the latest journal before saving. A failed edit must leave neither
+ *  a new game counter nor a session count without its counter. */
+export function prepareSessionEdit(
+  state: PersonalLibraryState,
+  sessionId: number,
+  times: SessionTimes | null,
+  changes: CountChanges = {},
+  additions: readonly NewSessionCounter[] = [],
+): HistoryChange | null {
+  const session = state.recentSessions.find((entry) => entry.id === sessionId);
+  if (!session) return null;
+  const journal = getGameJournal(state, session);
+  const counters = [...journalCounters(journal)];
+  if (Object.keys(changes).some((id) => !counters.some((c) => c.id === id)))
+    return null;
+
+  const counts = { ...changes };
+  for (const { name, shown, value } of additions) {
+    const counter = newGameCounter(counters, name, shown);
+    if (!counter) return null;
+    counters.push(counter);
+    counts[counter.id] = value;
+  }
+  const recentSessions = editSession(
+    state.recentSessions,
+    sessionId,
+    times,
+    counts,
+  );
+  if (recentSessions === state.recentSessions) return null;
+  return {
+    recentSessions,
+    gameJournals: additions.length
+      ? writeJournal(
+          state.gameJournals,
+          { ...journal, counters },
+          personalGameIdentity(state),
+        )
+      : state.gameJournals,
+  };
+}
 
 // Both the library and the tutorial use the same actions. The tutorial supplies
 // its own store and a no-op save callback; sample data never enters app storage.
@@ -490,37 +563,20 @@ export function createPersonalLibraryActions(
       return counts?.[counterId] ?? 0;
     },
     addGameCounter: (game, name) => {
-      const normalized = name.trim().slice(0, COUNTER_NAME_LIMIT);
-      if (!normalized) return null;
       const state = get();
       const journal = getGameJournal(state, game);
       const counters = journalCounters(journal);
-      if (
-        counters.length >= COUNTER_LIMIT ||
-        counters.some((c) => sameCounterName(counterName(c), normalized))
-      )
-        return null;
-      const id = crypto.randomUUID();
+      const counter = newGameCounter(counters, name, true);
+      if (!counter) return null;
       set({
         gameJournals: writeJournal(
           state.gameJournals,
-          {
-            ...journal,
-            counters: [
-              ...counters,
-              {
-                id,
-                name: normalized,
-                shown: true,
-                createdAt: new Date().toISOString(),
-              },
-            ],
-          },
+          { ...journal, counters: [...counters, counter] },
           personalGameIdentity(state),
         ),
       });
       persistSoon();
-      return id;
+      return counter.id;
     },
     updateGameCounter: (game, counterId, patch) => {
       const state = get();

@@ -1,7 +1,11 @@
 import type { LibraryKnownExecutable } from "@playcounter/shared";
 import type { ScannedExecutable } from "./types";
 import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
-import { exeBasename, isPerFolderBasename } from "./perFolderFiles";
+import {
+  comparableFileTitle,
+  exeBasename,
+  isPerFolderBasename,
+} from "./perFolderFiles";
 
 const BLOCKED_NAMES = new Set([
   "crashreportclient.exe",
@@ -82,7 +86,7 @@ export function importExeCandidates(
       .filter((item) => item.platform === "windows" && item.kind === "exe")
       .map((item) => item.value.toLowerCase()),
   );
-  const title = (gameName ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const title = comparableFileTitle(gameName ?? "");
   return scanned
     .filter(
       (item) =>
@@ -93,14 +97,11 @@ export function importExeCandidates(
         !matchesProcessPatternSet(item.fileName, ignoredProcesses),
     )
     .map((item) => {
-      const base = item.fileName
-        .slice(0, -4)
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
+      const base = exeBasename(item.fileName);
       const score =
         (item.declared ? 20_000 : 0) +
         (knownNames.has(item.fileName.toLowerCase()) ? 10_000 : 0) +
-        (title && (base === title || title.includes(base)) ? 1_000 : 0) -
+        (base && title.includes(base) ? 1_000 : 0) -
         item.depth * 20 -
         (isGenericBasename(base) || item.depth > 3 ? 500 : 0) +
         Math.min(100, Math.floor(item.sizeBytes / 1_000_000));
@@ -150,5 +151,11 @@ export function isGenericExeName(exeName: string) {
 }
 
 function isGenericBasename(basename: string) {
-  return GENERIC_BASENAMES.has(basename) || isPerFolderBasename(basename);
+  // Keep the existing folder-only scope of shared names with localized text.
+  const legacy = basename.replace(/[^a-z0-9]/g, "");
+  return (
+    GENERIC_BASENAMES.has(legacy) ||
+    isPerFolderBasename(basename) ||
+    (legacy !== basename && isPerFolderBasename(legacy))
+  );
 }

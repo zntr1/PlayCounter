@@ -388,11 +388,11 @@ function OpenViewer() {
                 <Video size={26} aria-hidden />
               </span>
               <h3 className="relative z-10 text-base font-semibold">
-                {t("PlayCounter can't preview this video format directly")}
+                {t("PlayCounter can't play this video directly")}
               </h3>
               <p className="relative z-10 max-w-md text-sm text-white/70">
                 {t(
-                  "This clip uses a codec your browser view cannot decode. Your file is safe — open it in your default player.",
+                  "PlayCounter doesn't support this video format directly. Your file is safe — open it in your default player.",
                 )}
               </p>
               {!web ? (

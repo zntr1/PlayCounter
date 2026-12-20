@@ -158,7 +158,7 @@ function providerIdLabels(): Record<LibraryProviderId, string> {
     battlenet: t("Battle.net product"),
     epic: t("Epic app name"),
     gog: t("GOG ID"),
-    playstation: t("PlayStation concept"),
+    playstation: t("PlayStation ID"),
     nintendo: t("Nintendo title ID"),
   };
 }
@@ -788,7 +788,7 @@ export function GameDetailsDialog({
               linkedFolders > 0 && linkedFiles === 0
                 ? t("Folder linked")
                 : t("Linked {{count}} items", { count: total }),
-            detail: t("Your files stay where they are on disk."),
+            detail: t("Your files stay right where they are."),
           });
         })
         .catch((error) => {
@@ -1679,19 +1679,19 @@ export function GameDetailsDialog({
       <p className="text-sm text-text-muted">
         {removal.kind === "account"
           ? t(
-              "The {{duration}} from this account stop counting for {{name}}. Import the account again to bring them back.",
+              "{{duration}} from this account won't count toward {{name}} anymore. Import the account again anytime to restore it.",
               { duration: duration(removal.seconds), name: game.name },
             )
           : removal.kind === "launcher"
             ? t(
-                "{{launcher}}'s playtime, achievements and launching leave {{name}}. Import the account again to bring them back.",
+                "Playtime, achievements, and launching from {{launcher}} will be removed from {{name}}. Import the account again to restore them.",
                 {
                   launcher: PROVIDER_LABEL[removal.provider],
                   name: game.name,
                 },
               )
             : t(
-                "{{name}} came only from this {{launcher}} account, and PlayCounter counted no time for it. Import the account again to bring it back.",
+                "{{name}} was only imported from this {{launcher}} account and has no tracked playtime in PlayCounter. Import the account again to bring it back.",
                 {
                   name: game.name,
                   launcher: PROVIDER_LABEL[removal.provider],

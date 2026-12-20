@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} está de regreso en Descubiertos",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Tu sugerencia compartida se retiró. Agrégala allí como juego o ignórala.",
   "Add it as a game there, or ignore it.": "Agrégala allí como juego o ignórala.",
-  "Software has no sessions, only time per day. That is what one app's numbers show.": "Software no tiene sesiones, solo tiempo por día. Eso es lo que muestran los números de una app."
+  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Software registra tiempo diario en lugar de sesiones: eso es lo que muestran las estadísticas de cada aplicación."
 }

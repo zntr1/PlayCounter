@@ -266,12 +266,12 @@ export function CounterBoxWindow({
                   type="button"
                   title={
                     row.controller
-                      ? label("View/Create/Share + D-pad up counts this one. Click to stop.")
+                      ? label("Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.")
                       : label("Count this one with View/Create/Share + D-pad up.")
                   }
                   aria-label={
                     row.controller
-                      ? label("View/Create/Share + D-pad up counts this one. Click to stop.")
+                      ? label("Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.")
                       : label("Count this one with View/Create/Share + D-pad up.")
                   }
                   aria-pressed={row.controller}

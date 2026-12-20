@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { Session } from "@playcounter/shared";
+import { COUNTER_LIMIT } from "@playcounter/core/counters";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -47,12 +48,15 @@ async function renderDialog(
     startMs: number;
     endMs: number;
   }) => Session | undefined = () => undefined,
+  entry: Session = session,
+  focusCounterId?: string,
 ) {
   onConfirm.mockClear();
   await act(() =>
     root.render(
       <EditSessionDialog
-        session={session}
+        session={entry}
+        focusCounterId={focusCounterId}
         gameName="Hollow Knight"
         coverUrl=""
         showDurationDays={false}
@@ -66,8 +70,36 @@ async function renderDialog(
 
 // Started hours, Started minutes, Ended hours, Ended minutes, Length h, m.
 const drums = () => [
-  ...document.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]'),
+  ...document.querySelectorAll<HTMLInputElement>(
+    'input[type="text"][inputmode="numeric"]',
+  ),
 ];
+
+const saveButton = () =>
+  document.querySelector<HTMLButtonElement>(
+    'button[form="edit-history-session-form"]',
+  )!;
+const countFields = () => [
+  ...document.querySelectorAll<HTMLInputElement>(
+    'fieldset input[type="number"]',
+  ),
+];
+const addButton = () =>
+  [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Add counter",
+  );
+const newNames = () => [
+  ...document.querySelectorAll<HTMLInputElement>(
+    'input[aria-label="New counter"]:not([type="number"])',
+  ),
+];
+async function addCounter(name: string) {
+  await act(() => addButton()!.click());
+  const input = newNames().at(-1)!;
+  expect(document.activeElement).toBe(input);
+  await type(input, name);
+  return input;
+}
 
 async function press(drum: HTMLInputElement, key: string) {
   await act(() =>
@@ -84,6 +116,156 @@ async function type(drum: HTMLInputElement, value: string) {
     drum.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("edits hidden and renamed counters even if the original times overlap", async () => {
+  const store = useAppStore.getState();
+  store.updateGameCounter(session, "deaths", { name: "Tries" });
+  const wins = store.addGameCounter(session, "Wins")!;
+  store.updateGameCounter(session, wins, { shown: false });
+  const entry = { ...session, counts: { deaths: 7, [wins]: 2 } };
+  await renderDialog(() => ({ ...session, id: 8 }), entry, wins);
+  const [tries, victories] = countFields();
+  expect(document.activeElement).toBe(victories);
+  expect(tries.value).toBe("7");
+  expect(victories.value).toBe("2");
+  expect(saveButton().disabled).toBe(true);
+
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Take one back: Wins"]')!
+      .click(),
+  );
+  expect(victories.value).toBe("1");
+  await type(tries, "0");
+  expect(entry.counts).toEqual({ deaths: 7, [wins]: 2 });
+  await act(() => saveButton().click());
+  expect(onConfirm).toHaveBeenCalledWith(null, { deaths: 0, [wins]: 1 }, []);
+});
+
+it("adds a missing count, ignores reverted edits and can save times with it", async () => {
+  await renderDialog();
+  const [deaths] = countFields();
+  expect(deaths.value).toBe("0");
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Add one: Deaths"]')!
+      .click(),
+  );
+  expect(deaths.value).toBe("1");
+  expect(saveButton().disabled).toBe(false);
+  await type(deaths, "0");
+  expect(saveButton().disabled).toBe(true);
+  await type(deaths, "42");
+  await press(drums()[3], "ArrowUp");
+  await act(() => saveButton().click());
+  expect(onConfirm).toHaveBeenCalledWith(
+    { startMs, endMs: startMs + 61 * 60_000 },
+    { deaths: 42 },
+    [],
+  );
+});
+
+it("drafts the game's first counters and their visibility without writing before Save", async () => {
+  useAppStore.getState().deleteGameCounter(session, "deaths");
+  const before = useAppStore.getState().gameJournals;
+  await renderDialog();
+  expect(countFields()).toHaveLength(0);
+  const first = await addCounter("    ");
+  expect(saveButton().disabled).toBe(true);
+  await type(first, "  Wins  ");
+  await press(first, "Enter");
+  expect(document.activeElement).toBe(countFields()[0]);
+  expect(saveButton().disabled).toBe(false);
+  await type(countFields()[0], "-3");
+  expect(saveButton().disabled).toBe(true);
+  await type(countFields()[0], "5");
+  await addCounter("Boss retries");
+  const switches = document.querySelectorAll<HTMLInputElement>(
+    'fieldset input[type="checkbox"]',
+  );
+  expect(switches[0].checked).toBe(false);
+  await act(() => switches[1].click());
+  expect(useAppStore.getState().gameJournals).toBe(before);
+  expect(onConfirm).not.toHaveBeenCalled();
+  await act(() => saveButton().click());
+  expect(onConfirm).toHaveBeenCalledWith(null, {}, [
+    { name: "Wins", value: 5, shown: false },
+    { name: "Boss retries", value: 0, shown: true },
+  ]);
+});
+
+it("focuses an existing or pending counter instead of adding a duplicate", async () => {
+  await renderDialog(undefined, { ...session, counts: { deaths: 8 } });
+  const duplicate = await addCounter("  dEaThs ");
+  expect(saveButton().disabled).toBe(true);
+  await press(duplicate, "Enter");
+  expect(document.activeElement).toBe(countFields()[0]);
+  expect(countFields()[0].value).toBe("8");
+  expect(newNames()).toHaveLength(0);
+  await addCounter("Wins");
+  await type(countFields()[0], "2");
+  await addCounter("wins");
+  expect(saveButton().disabled).toBe(true);
+  await act(() =>
+    [...document.querySelectorAll("button")]
+      .find((button) => button.textContent === "Use existing counter")!
+      .click(),
+  );
+  expect(newNames()).toHaveLength(1);
+  expect(document.activeElement).toBe(countFields()[0]);
+  expect(countFields()[0].value).toBe("2");
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!
+      .click(),
+  );
+  expect(saveButton().disabled).toBe(true);
+});
+
+it("includes drafts in the per-game limit and rechecks incoming changes", async () => {
+  const store = useAppStore.getState();
+  for (let i = 0; i < COUNTER_LIMIT - 2; i++)
+    store.addGameCounter(session, `Counter ${i}`);
+  await renderDialog();
+  await addCounter("Last");
+  expect(addButton()).toBeUndefined();
+  expect(saveButton().disabled).toBe(false);
+  await act(() => {
+    store.addGameCounter(session, "Synced");
+  });
+  expect(saveButton().disabled).toBe(true);
+  await act(() =>
+    document
+      .querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!
+      .click(),
+  );
+  expect(countFields()).toHaveLength(COUNTER_LIMIT);
+  expect(addButton()).toBeUndefined();
+});
+
+it("blocks invalid counts and invalid time edits independently", async () => {
+  await renderDialog();
+  const [deaths] = countFields();
+  for (const text of ["-1", "3.5", "10000001", ""]) {
+    await type(deaths, text);
+    expect(deaths.getAttribute("aria-invalid")).toBe("true");
+    expect(saveButton().disabled).toBe(true);
+  }
+  await type(deaths, "10000000");
+  expect(saveButton().disabled).toBe(false);
+  await type(drums()[0], "22");
+  expect(saveButton().disabled).toBe(true);
+});
+
+it("drops a draft if its counter is deleted while the editor is open", async () => {
+  await renderDialog();
+  await type(countFields()[0], "3");
+  await act(() => {
+    useAppStore.getState().deleteGameCounter(session, "deaths");
+  });
+  expect(countFields()).toHaveLength(0);
+  expect(saveButton().disabled).toBe(true);
+});
 
 it("fills in the length when the start moves", async () => {
   await renderDialog();

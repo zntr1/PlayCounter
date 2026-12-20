@@ -50,7 +50,7 @@ export function coreGuide(): TourDefinition {
         ],
         title: t("My Games"),
         body: t(
-          "Every game you play gets a card. Point at one for <b>Open details</b>, <b>Log missed session</b> and <b>More</b>. The search in the title bar finds a game by name.",
+          "Every game gets a card. Hover over one for <b>Open details</b>, <b>Log missed session</b>, and <b>More</b>. Use the title bar to search by name.",
         ),
       },
       {

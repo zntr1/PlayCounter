@@ -487,7 +487,7 @@ function CounterDetail({
       {controllerCounting ? (
         <SettingRow
           title={t("Count with View/Create/Share + D-pad up")}
-          description={t("One counter per game.")}
+          description={t("Only one counter per game can use this controller shortcut.")}
           dataTour="demo-counter-controller"
         >
           <Switch

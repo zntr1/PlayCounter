@@ -56,7 +56,7 @@ export function feedbackRepliesGuide(): TourDefinition {
         positionAnchor: panel,
         title: t("The answer comes to this PC"),
         body: t(
-          "A reply goes to the PlayCounter installation that sent the feedback. So after you write to us, look at the bell on this PC, not on another one.",
+          "Replies arrive on the same PC you sent the feedback from, so check the bell icon here — not on another device.",
         ),
       },
     ],

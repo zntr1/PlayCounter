@@ -30,7 +30,7 @@ export const playStationProvider: LocalLibraryProvider = {
     if (options?.savedLoginOnly) {
       const saved = await readSavedPlayStationGames();
       if (saved.status !== "valid" || !saved.value)
-        throw new Error(t("Sign in to PlayStation to read your games."));
+        throw new Error(t("Sign in to PlayStation to load your games."));
       return playStationScanResult(saved.value);
     }
     const account = await readPlayStationAccountLibrary(options?.signal);

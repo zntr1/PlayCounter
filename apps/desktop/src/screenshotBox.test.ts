@@ -229,7 +229,7 @@ it("opens the box for the game in front with all its pictures, oldest first, at 
   );
   expect(pictures[4].thumbUrl).toContain(`asset://${sunrise.previewPath}`);
   expect(payload.labels["Mark up"]).toBe("Mark up");
-  expect(payload.labels["Save into picture"]).toBe("Save into picture");
+  expect(payload.labels["Save to picture"]).toBe("Save to picture");
 });
 
 it("takes the game started last when no running game is in front", async () => {

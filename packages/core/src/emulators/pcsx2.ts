@@ -2,6 +2,7 @@ import {
   basename,
   isNonGameCachePath,
   isShareableToken,
+  normalizeEmulatorName,
   normalizeToken,
   stripQuotes,
 } from "./signals";
@@ -169,7 +170,7 @@ function identifyFile(
   detectionSource: EmulatorDetectionSource,
 ): EmulatorContentSignal | null {
   if (!isContentFile(path)) return null;
-  const fileName = basename(path).normalize("NFKC");
+  const fileName = normalizeEmulatorName(basename(path));
   const serials = [...fileName.matchAll(SERIAL)];
   const serial =
     serials.length === 1

@@ -221,7 +221,7 @@ export function normalizeLibraryFilters(
 }
 export type JournalTarget = {
   game: GameIdentityRef;
-  tab?: "note" | "playthroughs" | "organize";
+  tab?: "general" | "note" | "playthroughs" | "organize";
   playthroughId?: string | null;
   /** Opens with the new-playthrough form. */
   create?: boolean;

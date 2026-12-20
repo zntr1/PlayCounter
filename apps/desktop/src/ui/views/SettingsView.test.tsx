@@ -342,13 +342,13 @@ describe("hotkeys save as soon as you press them", () => {
     await press(key, { key: "n", code: "KeyN" });
     expect(mocks.saveHotkey).not.toHaveBeenCalled();
     expect(text()).toContain(
-      "Use Ctrl, Alt or Win / Cmd with a letter, a number, a navigation key or one of + - , . or press F1–F24, a Numpad key, Pause, Scroll Lock, Print Screen or a media key alone.",
+      "Combine Ctrl, Alt, or Win/Cmd with another key (letter, number, navigation, or + - , .). F1–F24, Numpad, Pause, Scroll Lock, Print Screen, and media keys also work on their own.",
     );
   });
 
   // docs/mouse-hotkeys-plan.md.
   const MOUSE_HINT =
-    "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.";
+    "Mouse 4, Mouse 5, and the middle mouse button also work while your game is in focus.";
   const mouseDown = (target: EventTarget, button: number) =>
     act(() => {
       target.dispatchEvent(
@@ -438,7 +438,9 @@ describe("hotkeys save as soon as you press them", () => {
       "Counters",
       "Screenshots",
     ]);
-    expect(text().match(/the game may minimize while/g)?.length ?? 0).toBe(1);
+    expect(
+      text().match(/games may minimize when an overlay opens/g)?.length ?? 0,
+    ).toBe(1);
   });
 
   it("shows each While you play feature's key right under it, so nobody misses it", async () => {
@@ -660,8 +662,8 @@ describe("visible choices", () => {
     const toggle = byLabel<HTMLInputElement>("Pause when you're away");
     expect(toggle.checked).toBe(false);
     const rule = container.querySelector('[data-row="autoPause"]')?.textContent;
-    expect(rule).toContain("after a minute with another app in front");
-    expect(rule).toContain("5 minutes without");
+    expect(rule).toContain("after 1 minute in the background or minimized");
+    expect(rule).toContain("5 minutes with no input");
     await click(toggle);
     expect(useAppStore.getState().settings.autoPauseEnabled).toBe(true);
     await click(toggle);

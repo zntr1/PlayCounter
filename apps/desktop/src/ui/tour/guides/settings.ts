@@ -31,7 +31,7 @@ export function settingsGuide(): TourDefinition {
         settingsGroup: "general",
         title: t("Real settings, saved at once"),
         body: t(
-          "This guide walks through your real settings: what you change here is saved at once. <b>Search settings</b> finds a setting on any page by a word, like popup or backup.",
+          "Heads up: these are your real settings, so changes save immediately. Use <b>Search settings</b> to jump to any option, like popup or backup.",
         ),
       },
       {
@@ -45,7 +45,7 @@ export function settingsGuide(): TourDefinition {
         allow: [row("launchOnStartup"), row("startView"), row("language")],
         title: t("Start with your computer"),
         body: t(
-          "PlayCounter only counts while it runs, so leave <b>Launch on startup</b> on. Right below, <b>Start page</b> and <b>Language</b> set what opens first and which language you read.",
+          "PlayCounter only tracks while running, so keep <b>Launch on startup</b> on. Below it, pick your <b>Start page</b> and app <b>Language</b>.",
         ),
       },
       {
@@ -129,7 +129,7 @@ export function settingsGuide(): TourDefinition {
         allow: [a("settings-auto-add")],
         title: t("New games join by themselves"),
         body: t(
-          "After a first import, new installs from Steam, Battle.net, Epic Games and GOG join your library on their own, and so do new PlayStation games you play. Xbox needs another import. Sign-ins are in <b>Launcher accounts</b>.",
+          "After your first import, new Steam, Battle.net, Epic Games, GOG, and PlayStation games join automatically (Xbox needs a re-import). Manage sign-ins in <b>Launcher accounts</b>.",
         ),
       },
       {
@@ -143,7 +143,7 @@ export function settingsGuide(): TourDefinition {
         allow: [row("trackTools"), a("settings-sharing")],
         title: t("Software and what you share"),
         body: t(
-          "<b>Track software</b> counts apps like Discord on their own page, apart from your games. <b>Share apps you ignore</b> sends an ignored app's file name, your platform and an anonymous ID, never your playtime.",
+          "<b>Track software</b> times apps like Discord separately from games. <b>Share apps you ignore</b> sends only the filename, platform, and an anonymous ID — never your playtime.",
         ),
       },
       {

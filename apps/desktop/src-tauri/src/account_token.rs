@@ -69,12 +69,12 @@ fn load_at(path: &Path) -> Result<Option<String>, String> {
     let sealed = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err("Could not open saved sign-ins.".into()),
+        Err(_) => return Err("Couldn't access your saved sign-ins. Please try again.".into()),
     };
-    let bytes = unseal(&sealed).map_err(|_| "Could not open saved sign-ins.")?;
+    let bytes = unseal(&sealed).map_err(|_| "Couldn't access your saved sign-ins. Please try again.")?;
     String::from_utf8(bytes)
         .map(Some)
-        .map_err(|_| "Could not open saved sign-ins.".into())
+        .map_err(|_| "Couldn't access your saved sign-ins. Please try again.".into())
 }
 
 fn clear_at(path: &Path) -> Result<(), String> {

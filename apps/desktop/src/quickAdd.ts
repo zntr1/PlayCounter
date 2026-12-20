@@ -86,7 +86,7 @@ export type QuickAddLabel =
   | "Add as"
   | "No status"
   | "No shelf"
-  | "Shelves that fill themselves from filters aren't listed."
+  | "Filter-based shelves aren't listed here."
   | "search, then add"
   | "pick"
   | "close"
@@ -136,8 +136,8 @@ function quickAddLabels(): Record<QuickAddLabel, string> {
     "Add as": t("Add as"),
     "No status": tMyGames("No status"),
     "No shelf": t("No shelf"),
-    "Shelves that fill themselves from filters aren't listed.": t(
-      "Shelves that fill themselves from filters aren't listed.",
+    "Filter-based shelves aren't listed here.": t(
+      "Filter-based shelves aren't listed here.",
     ),
     "search, then add": t("search, then add"),
     pick: t("pick"),

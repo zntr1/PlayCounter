@@ -797,7 +797,7 @@ describe("Xbox achievements", () => {
     );
     await expect(
       refreshXboxAchievementList("1234", { apiEndpoint: endpoint }),
-    ).rejects.toThrow(/server/i);
+    ).rejects.toThrow(/can't be refreshed/i);
     expect(invokeMock).not.toHaveBeenCalledWith(
       "open_microsoft_signin_url",
       expect.anything(),

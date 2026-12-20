@@ -128,7 +128,7 @@ export function NewGamesRow({
     close();
     onCollapsedChange(!collapsed);
   };
-  const foldLabel = collapsed ? t("Show the row") : t("Fold the row");
+  const foldLabel = collapsed ? t("Expand row") : t("Collapse row");
 
   return (
     <section

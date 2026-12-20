@@ -158,7 +158,7 @@ describe("Personalize PlayCounter", () => {
   it("says once, at the start, that changes here are real", () => {
     const [first, ...rest] = guide("settings").steps;
     expect(first.body).toMatch(/real settings/);
-    expect(first.body).toMatch(/saved/);
+    expect(first.body).toMatch(/save immediately/);
     expect(rest.filter((entry) => /\breal\b/.test(entry.body))).toEqual([]);
   });
 
@@ -197,9 +197,9 @@ describe("Personalize PlayCounter", () => {
 
   it("says what auto-add covers and points to Launcher accounts", () => {
     const body = step("library").body;
-    expect(body).toMatch(/Steam, Battle.net, Epic Games and GOG/);
+    expect(body).toMatch(/Steam, Battle.net, Epic Games, GOG, and PlayStation/);
     expect(body).toMatch(/PlayStation/);
-    expect(body).toMatch(/Xbox needs another import/);
+    expect(body).toMatch(/Xbox needs a re-import/);
     expect(body).toContain("<b>Launcher accounts</b>");
   });
 
@@ -251,10 +251,10 @@ describe("Watch folders for new games", () => {
     guide("watch-folders").steps.find((entry) => entry.id === id)!;
 
   it("tells when PlayCounter looks apart from what happens to a folder", () => {
-    expect(step("when").body).toMatch(/starts/);
+    expect(step("when").body).toMatch(/launch the app/);
     expect(step("when").body).not.toMatch(/Discovered/);
     expect(step("results").body).toMatch(/Discovered/);
-    expect(step("results").body).not.toMatch(/starts/);
+    expect(step("results").body).not.toMatch(/launch the app/);
   });
 
   it("counts PlayStation among the games that join by themselves", () => {

@@ -72,7 +72,7 @@ export function AccountKeepsNote() {
 export function backupFailedToast(error: unknown) {
   return {
     tone: "error" as const,
-    title: t("This PC could not be emptied"),
+    title: t("Couldn't reset this PC"),
     detail: error instanceof Error ? error.message : String(error),
   };
 }

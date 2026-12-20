@@ -325,16 +325,16 @@ describe("mark up", () => {
 
   it("takes back the last mark with Undo or Ctrl+Z, and clears them all", async () => {
     await startWithNumbers(3);
-    expect(saveButton("Save into picture")).toBeDefined();
+    expect(saveButton("Save to picture")).toBeDefined();
     await act(() => byLabel("Undo")!.click());
     await key("z", { ctrlKey: true });
-    expect(saveButton("Save into picture")).toBeDefined();
+    expect(saveButton("Save to picture")).toBeDefined();
     await key("z", { ctrlKey: true });
-    expect(saveButton("Save into picture")).toBeUndefined();
+    expect(saveButton("Save to picture")).toBeUndefined();
     expect(byLabel("Undo")!.disabled).toBe(true);
     await click(300, 200);
     await act(() => byLabel("Clear all")!.click());
-    expect(saveButton("Save into picture")).toBeUndefined();
+    expect(saveButton("Save to picture")).toBeUndefined();
     expect(byLabel("Clear all")!.disabled).toBe(true);
   });
 
@@ -447,7 +447,7 @@ describe("mark up", () => {
     await act(() => button("Number")!.click());
     // The middle of the picture as shown.
     await click(440, 247.5);
-    await act(() => button("Save into picture")!.click());
+    await act(() => button("Save to picture")!.click());
 
     expect(marksPngMock).toHaveBeenCalledExactlyOnceWith(
       [{ kind: "number", color: "red", value: 1, at: [0.5, 0.5] }],
@@ -474,9 +474,9 @@ describe("mark up", () => {
     marksPngMock.mockResolvedValue(new Uint8Array([137, 80, 78, 71]));
     markUpMock.mockRejectedValue(new Error("The Recycle Bin did not take it"));
     await startWithNumbers(1);
-    await act(() => button("Save into picture")!.click());
+    await act(() => button("Save to picture")!.click());
     expect(document.body.textContent).toContain("The marks couldn't be saved.");
     expect(marking()).toBe(true);
-    expect(button("Save into picture")!.disabled).toBe(false);
+    expect(button("Save to picture")!.disabled).toBe(false);
   });
 });

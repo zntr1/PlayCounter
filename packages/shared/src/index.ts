@@ -14,6 +14,9 @@ export interface Game {
   id: number;
   igdbId?: number;
   name: string;
+  /** Search and import suggestions only. The matching IGDB title in the
+   *  launcher's language, when different from the canonical name. */
+  matchedLocalizedName?: string;
   coverUrl: string;
   source: GameSource;
   releaseYear?: number;

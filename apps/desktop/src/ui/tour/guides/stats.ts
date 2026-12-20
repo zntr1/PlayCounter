@@ -10,7 +10,6 @@ export function statsGuide(): TourDefinition {
   const practice = [
     a("demo-library-stage"),
     a("demo-library-menu"),
-    a("demo-history-playtime-menu"),
     a("demo-library-modal"),
   ];
   return {
@@ -72,7 +71,7 @@ export function statsGuide(): TourDefinition {
         allow: practice,
         title: t("One row per session"),
         body: t(
-          "A row shows the game, when you played and for how long. Its right-click menu holds notes, <b>Playthroughs</b>, <b>Filter for this game</b>, <b>Playtime</b> and <b>Delete Session</b>.",
+          "Click a cover or title for game details. Right-click a row to change time and counters in <b>Edit session…</b>, switch <b>Playthrough</b> or choose <b>Show only this game</b>.",
         ),
       },
       {
@@ -97,7 +96,7 @@ export function statsGuide(): TourDefinition {
         anchor: a("demo-history-games"),
         title: t("Your most played games"),
         body: t(
-          "<b>Games</b> ranks your playtime by game. In the app, a click on a game shows its sessions. Your own numbers are one click away: <b>Open My History</b>. Milestones come in the next guide.",
+          "In the app, <b>Games</b> ranks your most-played titles — click any game to see its sessions. Check your own stats with <b>Open My History</b>, or learn about milestones next.",
         ),
       },
     ],

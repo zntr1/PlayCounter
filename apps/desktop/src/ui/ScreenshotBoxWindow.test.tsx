@@ -62,12 +62,12 @@ const labels: Record<string, string> = {
   "Add a caption": "Bildunterschrift hinzufügen",
   Caption: "Bildunterschrift",
   "Moved to the Recycle Bin": "In den Papierkorb verschoben",
-  "Saved into the picture": "Ins Bild gespeichert",
+  "Saved to picture": "Ins Bild gespeichert",
   "The marks couldn't be saved.":
     "Die Markierungen konnten nicht gespeichert werden.",
   Pen: "Stift",
   Number: "Nummer",
-  "Save into picture": "Ins Bild speichern",
+  "Save to picture": "Ins Bild speichern",
   "Esc takes you back to the game.": "Esc bringt dich zurück ins Spiel.",
 };
 

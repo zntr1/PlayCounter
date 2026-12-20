@@ -447,7 +447,7 @@ fn keep(store: &Store, token: &Token, previous: Option<&KeptLogin>) -> Result<()
         .as_deref()
         .or_else(|| previous.map(|login| login.secret.as_str()))
         .filter(|secret| !secret.is_empty() && secret.len() <= 8192)
-        .ok_or("Epic Games did not provide a reusable sign-in. Please try again.")?;
+        .ok_or("Epic Games didn't finish the sign-in. Please try again.")?;
     let name = token
         .display_name
         .clone()

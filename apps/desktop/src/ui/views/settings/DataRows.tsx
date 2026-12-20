@@ -205,7 +205,7 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
           <p className="text-sm leading-6 text-text-muted">
             {signedIn
               ? t(
-                  "This adds what the backup file has and your library lacks, here and in your account. Nothing is replaced or deleted. You see what is added before anything changes.",
+                  "Adds anything missing from your library, locally and in your account. Nothing is overwritten or deleted, and you'll preview the changes first.",
                 )
               : t(
                   "This replaces your current play history, game cache, and settings with the contents of the backup file. Your current data is saved to a backup file first, and PlayCounter reloads when the import finishes.",
@@ -262,7 +262,7 @@ function AddBackupDialog({
         }
       >
         <p className="leading-6 text-text-muted">
-          {accountsT("This file has nothing your library lacks.")}
+          {accountsT("Everything in this file is already in your library.")}
         </p>
       </Modal>
     );

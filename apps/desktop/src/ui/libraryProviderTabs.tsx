@@ -66,7 +66,7 @@ export function providerTabConfigs(): readonly ProviderTabConfig[] {
       emptyBody:
         currentPlatform() === "windows"
           ? t(
-              "Sign in with Microsoft in your browser, then confirm the games PlayCounter recognized. Most of them need your confirmation. PlayCounter never sees your password and keeps you signed in on this PC for the next import.",
+              "Sign in with Microsoft in your browser, then review the games PlayCounter finds. PlayCounter never sees your password and keeps you signed in on this PC for future imports.",
             )
           : t(
               "Sign in with Microsoft in your browser, then confirm the games PlayCounter recognized. Most of them need your confirmation. PlayCounter never sees your password, and your sign-in is thrown away as soon as the import is done.",
@@ -111,7 +111,7 @@ export function providerTabConfigs(): readonly ProviderTabConfig[] {
       importCtaLabel: t("Import more from GOG"),
       emptyTitle: t("No GOG games imported yet"),
       emptyBody: t(
-        "Sign in to bring in your GOG library with its playtime, or scan installed games without signing in. PlayCounter tracks your future sessions.",
+        "Sign in to import your GOG library and playtime, or scan installed games without signing in. PlayCounter will track your future sessions.",
       ),
       firstImportCtaLabel: t("Import from GOG"),
       import: { kind: "builtin", platforms: ["windows"] },

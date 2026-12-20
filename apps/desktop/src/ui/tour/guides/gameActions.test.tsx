@@ -77,8 +77,8 @@ describe("the guide's steps", () => {
 
   it("describe the report dialog as it is: what the file is, and which file", () => {
     expect(step("wrong-match").body).not.toMatch(/review of the correct game/);
-    expect(step("wrong-match").body).toMatch(/what the file really is/);
-    expect(step("wrong-match").body).toMatch(/which file/);
+    expect(step("wrong-match").body).toMatch(/what the file actually is/);
+    expect(step("wrong-match").body).toMatch(/which one/);
   });
 
   it("say that Ignore can be undone under Discovered → Ignored, and practise it", () => {

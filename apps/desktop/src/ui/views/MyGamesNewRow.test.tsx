@@ -431,7 +431,7 @@ it("folds into one line that names the games, and stays folded (plan 6)", async 
   addOwnGame("Hollow Knight: Silksong", hoursAgo(2));
   await render();
 
-  await act(() => button("Fold the row", row()!).click());
+  await act(() => button("Collapse row", row()!).click());
   expect(useAppStore.getState().settings.libraryNewRowCollapsed).toBe(true);
   expect(row()!.querySelectorAll("article")).toHaveLength(0);
   expect(row()!.textContent).toContain("Hollow Knight: Silksong and Balatro");
@@ -443,7 +443,7 @@ it("folds into one line that names the games, and stays folded (plan 6)", async 
   await render();
   expect(row()!.querySelectorAll("article")).toHaveLength(0);
 
-  await act(() => button("Show the row", row()!).click());
+  await act(() => button("Expand row", row()!).click());
   expect(rowCardNames()).toEqual(["Hollow Knight: Silksong", "Balatro"]);
   expect(useAppStore.getState().settings.libraryNewRowCollapsed).toBe(false);
 });

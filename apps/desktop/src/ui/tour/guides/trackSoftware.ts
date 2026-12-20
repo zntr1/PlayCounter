@@ -71,7 +71,7 @@ export function trackSoftwareGuide(): TourDefinition {
         anchor: '[data-row="trackTools"]',
         title: t("Where to switch it off"),
         body: t(
-          "In the app, <b>Track software</b> in Settings under Discovery turns this on or off. With it off, the Software page leaves the sidebar.",
+          "In the app, <b>Track software</b> in Settings under Discovery turns this on or off. When it's off, Software is hidden from the sidebar.",
         ),
       },
     ],

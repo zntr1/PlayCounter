@@ -628,7 +628,7 @@ describe("on a PC the server signed out", () => {
   it("says that signing in again goes on where the PC stopped", async () => {
     await render(createElement(AccountView));
     expect(text()).toContain(
-      "This PC was signed out of phil@example.com. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
+      "This PC was signed out of phil@example.com. Sign in again to pick up where you left off — anything tracked since then will sync to your account.",
     );
   });
 
@@ -1007,12 +1007,12 @@ describe("with an account", () => {
     runtime.endVisitHere.mockResolvedValue(true);
     await render(createElement(AccountView));
     await click("Sign out");
-    expect(text()).toContain("End your visit");
+    expect(text()).toContain("Leave guest mode");
     expect(text()).toContain(
-      "Your data is removed from this PC, and its owner's PlayCounter comes back. PlayCounter then starts again.",
+      "Your data will be removed from this PC, the owner's library will return, and PlayCounter will restart.",
     );
     expect(text()).toContain(
-      "Sign-out ends active sessions and uploads your play before removing this visit.",
+      "Signing out ends active sessions and uploads your playtime before clearing guest mode.",
     );
     expect(text()).not.toContain("Discard unsent changes and sign out");
     expect(text()).not.toContain("Keep tracking locally");
@@ -1056,17 +1056,17 @@ describe("with an account", () => {
       )?.disabled,
     ).toBe(true);
     expect(text()).toContain(
-      "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.",
+      "Disabled in guest mode so none of your data is saved here and the owner's library stays untouched.",
     );
   });
 
   it("shows a visit on the picture in the title bar", async () => {
     setAccountSession({ ...phil, visit: true });
     await render(createElement(AccountButton));
-    expect(text()).toContain("VISIT");
+    expect(text()).toContain("GUEST");
     setAccountSession(phil);
     await render(createElement(AccountButton));
-    expect(text()).not.toContain("VISIT");
+    expect(text()).not.toContain("GUEST");
   });
 
   it("opens Settings, under Account, from the player's page", async () => {
@@ -1158,7 +1158,7 @@ describe("with an account", () => {
     await click("Sign out all other PCs");
     expect(text()).toContain("Sign out all other PCs?");
     expect(text()).toContain(
-      "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
+      "All other PCs will be signed out. They'll keep their local libraries, and your account stays intact. Sign in with a new code to sync them again.",
     );
     expect(runtime.signOutOtherPcs).not.toHaveBeenCalled();
 
@@ -1295,7 +1295,7 @@ describe("with an account", () => {
   it("says that a PC or browser which stays away is signed out by itself", async () => {
     await renderAccountSettings();
     expect(text()).toContain(
-      "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
+      "PCs and browsers inactive for 3 months are signed out automatically. Local PC libraries stay intact.",
     );
   });
 
@@ -1321,7 +1321,7 @@ describe("with an account", () => {
       row.textContent?.includes("Safari · iPhone"),
     )!;
     expect(phone.textContent).toContain("Browser");
-    expect(phone.textContent).toContain("Only looks.");
+    expect(phone.textContent).toContain("View only ·");
     expect(phone.querySelector("button")?.textContent).toBe("Remove");
   });
 
@@ -1345,8 +1345,8 @@ describe("with an account", () => {
     const visit = [...document.querySelectorAll("li")].find((row) =>
       row.textContent?.includes("PCBANG-23"),
     )!;
-    expect(visit.textContent).toContain("Visit");
-    expect(visit.textContent).toContain("Visiting since");
+    expect(visit.textContent).toContain("Guest");
+    expect(visit.textContent).toContain("Guest since");
     expect(visit.querySelector("button")?.textContent).toBe("Remove");
     await act(async () => visit.querySelector("button")!.click());
     expect(text()).toContain(
@@ -1374,7 +1374,7 @@ describe("with an account", () => {
     expect(text()).toContain("Keep tracking locally");
     expect(text()).toContain("Reset this PC");
     expect(text()).toContain(
-      "Erases PlayCounter's data on this PC, as after a new install. Your account keeps its copy.",
+      "Clears PlayCounter data on this PC for a fresh start. Your account keeps everything.",
     );
 
     // Keeping is the choice that is set; signing out then empties nothing.
@@ -1477,7 +1477,7 @@ describe("with an account", () => {
           .getState()
           .toasts.some(
             (toast) =>
-              toast.title === "This PC could not be emptied" &&
+              toast.title === "Couldn't reset this PC" &&
               toast.detail === "The disk is full",
           ),
       ).toBe(true);
@@ -1488,7 +1488,7 @@ describe("with an account", () => {
     it("says what is erased and what the account keeps", async () => {
       await upToTheConfirmation();
       expect(text()).toContain(
-        "PlayCounter signs out and erases its data on this PC: your library, play history, settings, launcher sign-ins, folders and launch files. Then it starts again as after a new install.",
+        "Signs you out and clears all PlayCounter data on this PC (library, history, settings, launcher sign-ins, folders, and launch files), then restarts like a fresh install.",
       );
       expect(text()).toContain(
         "Your account keeps your games and hours, tiers, shelves and milestones. Sign in again and they come back.",
@@ -1590,7 +1590,7 @@ describe("with an account", () => {
     setAccountSession({ ...phil, visit: true });
     await renderAccountSettings();
     expect(button("Delete account").disabled).toBe(true);
-    expect(text()).toContain("Not during a visit");
+    expect(text()).toContain("Unavailable in guest mode");
   });
 
   it("says to update when a newer PlayCounter has synced, with both versions", async () => {
@@ -1601,7 +1601,7 @@ describe("with an account", () => {
     await act(async () => {});
     expect(text()).toContain("Update PlayCounter to keep syncing");
     expect(text()).toContain(
-      "Another PC of your account runs PlayCounter 1.9.0. This PC has 1.8.0",
+      "Another PC on your account is running PlayCounter 1.9.0 (this PC has 1.8.0)",
     );
     expect(text()).toContain("Update needed");
   });
@@ -1609,7 +1609,7 @@ describe("with an account", () => {
   it("offers the account's library when this PC is behind", async () => {
     useAccount.setState({ status: { state: "behind", records: 2 } });
     await renderAccountSettings();
-    expect(text()).toContain("Behind your account");
+    expect(text()).toContain("Out of sync");
     expect(button("Use the account's library")).toBeTruthy();
   });
 
@@ -1633,7 +1633,7 @@ describe("with an account", () => {
     });
     await renderAccountSettings();
     expect(text()).toContain(
-      "One entry does not fit into your account and stays on this PC: Hades II. Everything else syncs.",
+      "Hades II is too large to sync and stays on this PC. Everything else still syncs.",
     );
     expect(text()).not.toContain("Last synced");
   });
@@ -1664,7 +1664,7 @@ describe("with an account", () => {
     });
     await renderAccountSettings();
     expect(text()).toContain(
-      "Some entries do not fit into your account and stay on this PC, among them Celeste. Everything else syncs.",
+      "Some items (including Celeste) are too large to sync and stay on this PC. Everything else still syncs.",
     );
   });
 
@@ -1680,7 +1680,7 @@ describe("with an account", () => {
     });
     await renderAccountSettings();
     expect(text()).toContain(
-      "One entry does not fit into your account and stays on this PC. Everything else syncs.",
+      "One item is too large to sync and stays on this PC. Everything else still syncs.",
     );
     // Never the name the record has in the account.
     expect(text()).not.toContain("autoDetectedGameKeys");
@@ -1703,7 +1703,7 @@ describe("with an account", () => {
     });
     await renderAccountSettings();
     expect(text()).toContain(
-      "Some entries do not fit into your account and stay on this PC, among them Roguelikes. Everything else syncs.",
+      "Some items (including Roguelikes) are too large to sync and stay on this PC. Everything else still syncs.",
     );
     expect(text()).not.toContain("autoDetectedGameKeys");
   });
@@ -1721,7 +1721,7 @@ describe("with an account", () => {
     });
     await renderAccountSettings();
     expect(text()).toContain(
-      "Some entries do not fit into your account and stay on this PC. Everything else syncs.",
+      "Some items are too large to sync and stay on this PC. Everything else still syncs.",
     );
   });
 
@@ -2094,7 +2094,7 @@ describe("the player chooses what the account holds", () => {
     );
     await renderAccountSettings();
     await click("Use the account's library");
-    await click("Look at my account");
+    await click("Preview my account");
     expect(text()).toContain("This account already has a library");
     expect(text()).toContain("Games251This PC: 3");
     // The window's own buttons; Settings behind it has one of the same name.
@@ -2111,7 +2111,7 @@ describe("the player chooses what the account holds", () => {
     expect(await answered).toBe(true);
     expect(text()).toContain("This account already has a library");
     expect(text()).toContain("Loading your account's library");
-    expect(text()).toContain("PlayCounter starts again in a moment.");
+    expect(text()).toContain("PlayCounter will restart in a moment.");
     expect(inWindow("Use the account's library")).toEqual([]);
     expect(inWindow("Cancel")).toEqual([]);
   });
@@ -2129,7 +2129,7 @@ describe("the player chooses what the account holds", () => {
       await renderAccountSettings();
 
       expect(text()).toContain("What your account holds");
-      expect(text()).toContain("The same on every PC of your account.");
+      expect(text()).toContain("Synced across all your PCs.");
       expect(text()).toContain("Always in your account");
       for (const always of [
         "Games with their hours",
@@ -2164,20 +2164,20 @@ describe("the player chooses what the account holds", () => {
         listAnswer("Software time", "In your account").click(),
       );
       expect(text()).toContain(
-        "How long apps like Discord and Spotify run. Applies to every PC of your account.",
+        "How long apps like Discord and Spotify run. Applies to all your PCs.",
       );
       // The answer clicked in the list is picked already.
-      expect(text()).toContain("Put software time into your account?");
+      expect(text()).toContain("Sync software time to your account?");
       expect(text()).toContain(
-        "Each PC sends the time it counted. The Software page then shows the time from all your PCs together.",
+        "Each PC will sync its tracked time so the Software page shows your combined total.",
       );
-      await click("Put it in");
+      await click("Sync software time");
 
       expect(runtime.setAccountHolds).toHaveBeenCalledWith({
         notes: true,
         softwareTime: true,
       });
-      expect(text()).not.toContain("Put software time into your account?");
+      expect(text()).not.toContain("Sync software time to your account?");
     });
 
     it("takes the notes out of the account, after saying what that does", async () => {
@@ -2186,11 +2186,11 @@ describe("the player chooses what the account holds", () => {
       await renderAccountSettings();
 
       await act(async () => listAnswer("Notes", "Only on each PC").click());
-      expect(text()).toContain("Take your notes out of your account?");
+      expect(text()).toContain("Stop syncing notes?");
       expect(text()).toContain(
-        "Your notes are deleted from your account. Each PC keeps the notes it has now. From then on a note you write stays on the PC you write it on.",
+        "Your notes will be removed from your account, while each PC keeps its current copy. New notes will stay only on the PC where you write them.",
       );
-      await click("Take them out");
+      await click("Remove from account");
 
       expect(runtime.setAccountHolds).toHaveBeenCalledWith({
         notes: false,
@@ -2203,21 +2203,21 @@ describe("the player chooses what the account holds", () => {
       await renderAccountSettings();
 
       await act(async () => listAnswer("Notes", "In your account").click());
-      expect(text()).toContain("Put your notes into your account?");
+      expect(text()).toContain("Sync notes to your account?");
       expect(text()).toContain(
-        "Where another PC has a different note for the same game, both are kept, one below the other.",
+        "If two PCs have different notes for the same game, both are kept together.",
       );
-      expect(button("Put them in").disabled).toBe(false);
+      expect(button("Sync notes").disabled).toBe(false);
       await click("Cancel");
 
       await act(async () =>
         listAnswer("Software time", "Only on each PC").click(),
       );
-      expect(text()).toContain("Take software time out of your account?");
+      expect(text()).toContain("Stop syncing software time?");
       expect(text()).toContain(
-        "The time your PCs counted is deleted from your account. Each PC goes on counting for itself, and the Software page shows this PC's time alone.",
+        "Synced software time will be removed from your account. Each PC will track its own time separately.",
       );
-      expect(button("Take it out").disabled).toBe(false);
+      expect(button("Remove from account").disabled).toBe(false);
       expect(runtime.setAccountHolds).not.toHaveBeenCalled();
     });
 
@@ -2229,12 +2229,12 @@ describe("the player chooses what the account holds", () => {
       await act(async () =>
         listAnswer("Software time", "In your account").click(),
       );
-      await click("Put it in");
+      await click("Sync software time");
 
       expect(text()).toContain(
         "Could not reach PlayCounter. Check your connection and try again.",
       );
-      expect(text()).toContain("Put software time into your account?");
+      expect(text()).toContain("Sync software time to your account?");
     });
   });
 });

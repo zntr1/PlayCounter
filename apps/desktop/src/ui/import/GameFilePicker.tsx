@@ -59,7 +59,7 @@ export function GameFilePicker({
               </span>
               {option.declared ? (
                 <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
-                  {t("Named by the game")}
+                  {t("Default launch file")}
                 </span>
               ) : null}
               <span className="shrink-0 text-xs text-text-faint">

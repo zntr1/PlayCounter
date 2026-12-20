@@ -107,13 +107,13 @@ function progressLine(progress: TimeToBeatProgress, showDays: boolean) {
         })
       : t("Finished");
   }
-  if (progress.state === "past-all") return t("Past every average");
+  if (progress.state === "past-all") return t("Longer than all averages");
   const left = roughDuration(progress.leftSeconds, showDays);
   return progress.nextPace === "hastily"
-    ? t("About {{left}} to Main story", { left })
+    ? t("About {{left}} left for Main story", { left })
     : progress.nextPace === "normally"
-      ? t("About {{left}} to Main + extras", { left })
-      : t("About {{left}} to Completionist", { left });
+      ? t("About {{left}} left for Main + extras", { left })
+      : t("About {{left}} left for Completionist", { left });
 }
 
 const formatDay = (iso: string) => formatNumericDate(iso);

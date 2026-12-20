@@ -124,7 +124,7 @@ export function CounterControllerButton({
     (s) => s.setControllerCounter,
   );
   const label = active
-    ? t("View/Create/Share + D-pad up counts this one. Click to stop.")
+    ? t("Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.")
     : t("Count this one with View/Create/Share + D-pad up.");
   return (
     <button
@@ -275,11 +275,15 @@ export function CountButtons({
   counter,
   titles,
   onCount,
+  canUndo = true,
+  canAdd = true,
   plusTour,
 }: {
-  counter: GameCounter;
+  counter: Pick<GameCounter, "name">;
   titles: ReturnType<typeof counterButtonTitles>;
   onCount: (delta: 1 | -1) => void;
+  canUndo?: boolean;
+  canAdd?: boolean;
   /** The `data-tour` name of "Add one", for a guide that rings it. */
   plusTour?: string;
 }) {
@@ -290,8 +294,9 @@ export function CountButtons({
         type="button"
         title={titles.undoTitle}
         aria-label={t("Take one back: {{counter}}", { counter: name })}
+        disabled={!canUndo}
         onClick={() => onCount(-1)}
-        className="grid h-8 w-8 place-items-center rounded-full border border-border bg-bg/50 text-text-muted transition hover:border-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="grid h-8 w-8 place-items-center rounded-full border border-border bg-bg/50 text-text-muted transition enabled:hover:border-text-muted enabled:hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
       >
         <Minus size={15} strokeWidth={2.5} aria-hidden />
       </button>
@@ -300,8 +305,9 @@ export function CountButtons({
         title={titles.addTitle}
         data-tour={plusTour}
         aria-label={t("Add one: {{counter}}", { counter: name })}
+        disabled={!canAdd}
         onClick={() => onCount(1)}
-        className="grid h-8 w-8 place-items-center rounded-full border border-accent/50 bg-accent/10 text-accent-ink transition hover:border-accent hover:bg-accent hover:text-accent-fg hover:shadow-[0_0_18px_rgb(var(--color-accent)/0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="grid h-8 w-8 place-items-center rounded-full border border-accent/50 bg-accent/10 text-accent-ink transition enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:text-accent-fg enabled:hover:shadow-[0_0_18px_rgb(var(--color-accent)/0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
       >
         <Plus size={15} strokeWidth={2.5} aria-hidden />
       </button>
@@ -598,7 +604,7 @@ function SessionCounters({
                 className="rounded-lg px-2.5 py-1 text-xs font-medium text-text-faint hover:text-text"
               >
                 {showHidden
-                  ? t("Hide the hidden ones")
+                  ? t("Hide hidden counters")
                   : t("Show {{count}} hidden", { count: hidden.length })}
               </button>
             ) : null}

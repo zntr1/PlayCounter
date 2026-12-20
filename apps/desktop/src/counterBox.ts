@@ -78,7 +78,7 @@ export type CounterBoxLabel =
   | "Hidden while you play. Click to show."
   | "Set a key that counts this counter while the game runs."
   | "Click to change the key."
-  | "View/Create/Share + D-pad up counts this one. Click to stop."
+  | "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off."
   | "Count this one with View/Create/Share + D-pad up."
   | "Add one"
   | "Take one back"
@@ -119,8 +119,8 @@ function counterBoxLabels(): Record<CounterBoxLabel, string> {
       "Set a key that counts this counter while the game runs.",
     ),
     "Click to change the key.": t("Click to change the key."),
-    "View/Create/Share + D-pad up counts this one. Click to stop.": t(
-      "View/Create/Share + D-pad up counts this one. Click to stop.",
+    "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.": t(
+      "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.",
     ),
     "Count this one with View/Create/Share + D-pad up.": t(
       "Count this one with View/Create/Share + D-pad up.",

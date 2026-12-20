@@ -211,7 +211,7 @@ export function MediaContextMenu({
                 onRelocate();
               }}
             >
-              {tg("Relocate…")}
+              {tg("Locate…")}
             </ContextMenuItem>
           ) : null}
           <ContextMenuItem

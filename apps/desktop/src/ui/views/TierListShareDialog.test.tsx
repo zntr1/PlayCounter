@@ -174,7 +174,7 @@ describe("Share your tier list", () => {
       ),
     ).toEqual(["Portal 2"]);
     expect(document.body.textContent).toContain(
-      "1 cover could not be loaded, so the picture shows the game's name instead.",
+      "1 cover couldn't be loaded, so the picture shows the game's name instead.",
     );
   });
 

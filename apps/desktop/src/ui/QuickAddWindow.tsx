@@ -706,7 +706,7 @@ export function QuickAddWindow({
                       onChoose={() => choose(state.menuMark)}
                       onEscape={closeMenu}
                       footer={label(
-                        "Shelves that fill themselves from filters aren't listed.",
+                        "Filter-based shelves aren't listed here.",
                       )}
                     >
                       {shelves.map((shelf, index) => {

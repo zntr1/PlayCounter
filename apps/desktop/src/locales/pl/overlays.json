@@ -44,7 +44,7 @@
   "Add": "Dodaj",
   "Add as": "Dodaj jako",
   "No shelf": "Bez półki",
-  "Shelves that fill themselves from filters aren't listed.": "Półki wypełniane filtrami nie są tu pokazane.",
+  "Filter-based shelves aren't listed here.": "Półki oparte na filtrach nie są tu wyświetlane.",
   "search, then add": "szukaj, potem dodaj",
   "pick": "wybierz",
   "close": "zamknij",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "Pojawia się, gdy działa gra.",
   "Added to this session.": "Dodano do tej sesji.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "Obraz jest czarny. Przełącz grę na okno bez ramki lub tryb okienkowy i spróbuj ponownie.",
-  "The game is minimized. Bring it back and try again.": "Gra jest zminimalizowana. Przywróć ją i spróbuj ponownie.",
+  "The game is minimized. Restore the window and try again.": "Gra jest zminimalizowana. Przywróć jej okno i spróbuj ponownie.",
   "PlayCounter couldn't find the game's window.": "PlayCounter nie znalazł okna gry.",
   "PlayCounter couldn't take the screenshot.": "PlayCounter nie mógł zrobić zrzutu ekranu.",
   "SCREENSHOT SAVED": "ZAPISANO ZRZUT EKRANU",
@@ -80,7 +80,7 @@
   "This playthrough": "To przejście",
   "COUNTERS": "LICZNIKI",
   "This game has no counters yet. Add one in the counter box.": "Ta gra nie ma jeszcze liczników. Dodaj jeden w okienku liczników.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Żaden licznik nie ma ikony kontrolera. Kliknij ją przy liczniku, który kontroler ma liczyć.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "Żaden licznik nie jest jeszcze przypisany do kontrolera. Kliknij ikonę kontrolera przy wybranym liczniku.",
   "SCREENSHOTS": "ZRZUTY EKRANU",
   "No screenshots of this game yet.": "Nie ma jeszcze zrzutów ekranu z tej gry."
 }

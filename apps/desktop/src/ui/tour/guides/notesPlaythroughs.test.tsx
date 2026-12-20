@@ -63,7 +63,7 @@ describe("Notes & playthroughs", () => {
     expect(
       `${step("session-note").title} ${step("session-note").body}`,
     ).toMatch(/where you stopped/i);
-    expect(step("popups").body).toMatch(/playthrough's note/);
+    expect(step("popups").body).toMatch(/playthrough note/);
     expect(step("popups").body).toMatch(/session note/);
   });
 

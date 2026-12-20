@@ -513,7 +513,7 @@ function GameRow({
         type="button"
         role="checkbox"
         aria-checked={ticked}
-        aria-label={t("Take {{name}}", { name: game.name })}
+        aria-label={t("Use {{name}}", { name: game.name })}
         disabled={locked}
         onClick={(event) => {
           event.stopPropagation();
@@ -565,7 +565,7 @@ function GameRow({
                 className="h-[3px] w-[3px] rounded-full bg-text-faint"
               />
               <span>
-                {t("{{time}} are already in this game's hours", {
+                {t("{{time}} is already counted in this game's playtime", {
                   time: formatDuration(held, showDays),
                 })}
               </span>
@@ -621,7 +621,7 @@ function GameRow({
           </>
         ) : (
           <span className="text-[13px] font-medium text-text-faint">
-            {t("Left out")}
+            {t("Skipped")}
           </span>
         )}
       </div>
@@ -744,23 +744,23 @@ export function AddLibraryWindow({
   const notice =
     locked || only || leftOutCount === 0 ? null : ticked === 0 ? (
       <>
-        <b className="font-semibold text-text">{t("No game is ticked.")}</b>{" "}
+        <b className="font-semibold text-text">{t("No games selected.")}</b>{" "}
         {from === "pc"
           ? t(
-              "Nothing would be added. Tick at least one game, or use only the account's library.",
+              "Select at least one game to add, or use only your account's library.",
             )
-          : t("Nothing would be added. Tick at least one game.")}
+          : t("Select at least one game to add.")}
       </>
     ) : (
       <>
         <b className="font-semibold text-text">
-          {t("{{count, number}} games are left out.", { count: leftOutCount })}
+          {t("{{count, number}} games skipped.", { count: leftOutCount })}
         </b>{" "}
         {from === "pc"
           ? t(
-              "What is left out is not added to your account and stays only in the backup file.",
+              "Unselected games won't be added to your account — they stay safely in the backup file.",
             )
-          : t("What is left out is not added. The backup file stays as it is.")}
+          : t("Unselected games won't be added. Your backup file stays untouched.")}
       </>
     );
 
@@ -793,7 +793,7 @@ export function AddLibraryWindow({
             }
             detail={
               working === "loading"
-                ? t("PlayCounter starts again in a moment.")
+                ? t("PlayCounter will restart in a moment.")
                 : upload
                   ? t("Entries sent: {{done}} of {{total}}", {
                       done: count(upload.done),
@@ -935,12 +935,12 @@ export function AddLibraryWindow({
             </h3>
             <span className="text-[13px] tabular-nums text-text-muted">
               {ticked === games.length
-                ? t("All {{count, number}} games ticked", {
+                ? t("All {{count, number}} games selected", {
                     count: games.length,
                   })
                 : ticked === 0
-                  ? t("No game ticked")
-                  : t("{{ticked}} of {{count, number}} games ticked", {
+                  ? t("No games selected")
+                  : t("{{ticked}} of {{count, number}} games selected", {
                       ticked: count(ticked),
                       count: games.length,
                     })}

@@ -124,7 +124,7 @@ const t = getT("discovered");
 
 function genericSearchTitle() {
   return t(
-    "Find the game in the database. Many games ship a file with this name, so it is linked to this folder and sent for review.",
+    "Search for this game. Because many games use this file name, it's linked only to this folder and sent for review.",
   );
 }
 
@@ -1510,7 +1510,7 @@ function notifyBulkIgnoredOutcome(
       tone: "error",
       title,
       detail: t(
-        "They come back when you restart PlayCounter - the ignore file could not be saved.",
+        "Couldn't save your ignore list — these apps will reappear when you restart PlayCounter.",
       ),
     });
     return;
@@ -1604,7 +1604,7 @@ function BulkIgnoreCard({
           </h3>
           <p className="mt-1.5 max-w-md text-sm text-text-muted">
             {t(
-              "Pick apps in the queue on the left to ignore them together. Hold Shift to select a range, or filter with search first.",
+              "Pick apps from the list on the left to ignore them all at once. Hold Shift to select a range, or filter with search first.",
             )}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -1730,7 +1730,7 @@ function BulkIgnoreCard({
           {hasFolderScoped ? (
             <p>
               {t(
-                "Generic names like Game.exe are ignored only in their current folder.",
+                "Common file names like Game.exe are only ignored in their current folder.",
               )}
             </p>
           ) : null}
@@ -2286,7 +2286,7 @@ function ReviewQueue({
               type="button"
               disabled={disableSelection || items.length === 0}
               aria-pressed={selectionMode}
-              title={t("Select apps to ignore together")}
+              title={t("Select multiple apps to ignore")}
               onClick={onToggleSelectionMode}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-text-muted transition hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
             >

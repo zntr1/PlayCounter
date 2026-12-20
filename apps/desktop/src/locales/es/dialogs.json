@@ -227,7 +227,7 @@
   "Undo": "Deshacer",
   "This is a sample: nothing was added to your library.": "Esto es un ejemplo: no se añadió nada a tu biblioteca.",
   "Sample pictures. Nothing is searched or saved.": "Imágenes de ejemplo. No se busca ni se guarda nada.",
-  "Goals, plans and anything else for this playthrough. Where you stopped goes on the session.": "Metas, planes y todo lo demás para esta partida. Dónde lo dejaste va en la sesión.",
+  "Goals, plans, and notes for this playthrough. Add where you left off to each session.": "Objetivos, planes y notas para esta partida. Añade dónde lo dejaste en cada sesión.",
   "Add a note — goals, plans, or reminders…": "Añade una nota — metas, planes o recordatorios…",
   "Playthrough {{number}}": "Partida {{number}}",
   "The journal has changed. Check the sessions and try again.": "El diario ha cambiado. Revisa las sesiones y vuelve a intentarlo.",
@@ -240,13 +240,13 @@
   "Custom selection": "Selección manual",
   "Choose individual sessions": "Elegir sesiones individuales",
   "Archived time stays in the previous playthrough.": "El tiempo archivado permanece en la partida anterior.",
-  "Finish “{{name}}” on {{date}}": "Finalizar «{{name}}» el {{date}}",
+  "Finish “{{name}}” on {{date}}": "Finalizar “{{name}}” el {{date}}",
   "New sessions go here. Total playtime stays the same.": "Las nuevas sesiones se registran aquí. El tiempo total no cambia.",
   "Count this and future sessions separately": "Contar esta sesión y las siguientes por separado",
   "Start a new playthrough here": "Nueva partida desde aquí",
   "Timeline": "Cronología",
   "Finish playthrough": "Finalizar partida",
-  "Media without a session": "Archivos multimedia sin sesión",
+  "Screenshots without a session": "Capturas de pantalla sin sesión",
   "Playthroughs": "Partidas",
   "Edit playthrough": "Editar partida",
   "For new sessions": "Para nuevas sesiones",
@@ -258,5 +258,5 @@
   "Break · {{weeks}} wk": "Pausa de {{weeks}} sem.",
   "Show more sessions": "Mostrar más sesiones",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "Hay una sesión en curso en esta partida. Cierra el juego o mueve la sesión a otra partida primero.",
-  "No sessions recorded in this playthrough yet. Play or log a session first.": "Aún no hay sesiones registradas en esta partida. Juega o añade una sesión primero."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "Aún no hay sesiones en esta partida. Juega primero o registra una sesión."
 }

@@ -1,5 +1,487 @@
 [
   {
+    "version": "1.9.0",
+    "announce": true,
+    "headline": "A Tier list page, screenshots and video clips linked to your games, playthrough timelines inside Game details, and a much lighter app.",
+    "highlights": [
+      {
+        "title": "Your own Tier list",
+        "text": "Rank your games from S to F and drag them into your own order inside each tier. Filter by shelf, pull in extra games from IGDB for a one-off ranking, try ideas in Free list without changing your ratings, and share the list as a PNG.",
+        "hint": "Discover → Tier list",
+        "image": "tier-list"
+      },
+      {
+        "title": "Screenshots, clips and media folders",
+        "text": "Link existing screenshots, video clips (.mp4, .mkv, .webm) or whole capture folders like GeForce and OBS straight to a game, without copying anything. Matching items show up in Game details, on Now Playing and inside the session they belong to.",
+        "hint": "Game details → Media",
+        "image": "game-media"
+      },
+      {
+        "title": "Playthrough timelines in Game details",
+        "text": "Playthroughs now live inside Game details in one unified window, with each run organized as a timeline of sessions, notes and media. Mark a run Finished or 100% completed to compare it against How Long to Beat, and start a new session or playthrough while playing.",
+        "hint": "Game details → Playthroughs",
+        "image": "playthroughs"
+      },
+      {
+        "title": "Edit counters and details from History",
+        "text": "Edit or create game counters directly on past sessions in My History alongside session times. Session menus put the most common actions on the first level, and clicking a game's cover or title opens Game details in place.",
+        "hint": "My History → ⋯ → Time & counters",
+        "image": "history-counters"
+      },
+      {
+        "title": "Name your PCs and see them in History",
+        "text": "Give each of your PCs a name of its own in Settings → Account. Once your library has sessions from more than one device, My History shows which PC each session was played on.",
+        "hint": "Settings → Account",
+        "image": "device-names"
+      },
+      {
+        "title": "Bigger showcase blocks on your Profile",
+        "text": "Covers now fill their showcase blocks on your Profile, and in edit mode you can switch any block between Normal and Full width. Full-width tier lists show every tier and jump straight to the Tier list page.",
+        "hint": "Profile → Showcase",
+        "image": "profile-showcase"
+      },
+      {
+        "title": "Split sessions while you play",
+        "text": "From Now Playing or with a keyboard shortcut, save the current session and start a fresh one, or begin the next playthrough, without closing the game. Short attempts, notes, counters and media stay with their session, and Undo reverses it."
+      },
+      {
+        "title": "Much lower memory and GPU usage",
+        "text": "Covers and banners fade in without extra GPU layers, off-screen cards in My Games release their memory, caches stay bounded and gallery previews do less work. Library imports are faster and process scanning stays responsive."
+      },
+      {
+        "title": "My Games and Now Playing polish",
+        "text": "Covers is now the default view in My Games, and My Games remembers your last shelf, launcher and filters (toggleable in Customize). On Now Playing, click the cover for Details or the game menu, see a larger own-media strip and longer descriptions, and hover timer or counter controls for hotkey hints. Horizontal strips scroll with the mouse wheel."
+      },
+      {
+        "title": "Emulators: yuzu, suyu and drag-and-drop",
+        "text": "PlayCounter now recognizes yuzu and suyu for Nintendo Switch. Drop a game file directly onto an emulator's page to start it, and localized or non-Latin game titles are recognized reliably."
+      },
+      {
+        "title": "Account security and cleaner wording",
+        "text": "Deleting an account now requires an email verification code, and Settings → Account shows a larger avatar with your display name. Wording and translations were refined across all 8 languages, Visit mode is now Guest mode, and Memory lane is localized."
+      },
+      {
+        "title": "Fixes",
+        "text": "Improved account sync isolation and reliability (oversized pushes retry in smaller batches), tracked unmatched playtime by folder, and preserved software usage on library changes. Also fixed long labels in the Settings menu, Show History search chips, Level up badges on the New games row, and startup when storage is full."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Eine Tierliste, verknüpfte Screenshots und Clips, Durchgangs-Zeitlinien in den Spieldetails und eine spürbar leichtere App.",
+        "highlights": [
+          {
+            "title": "Deine eigene Tierliste",
+            "text": "Ordne deine Spiele von S bis F und zieh sie innerhalb jedes Tiers in deine eigene Reihenfolge. Filtre nach Regal, hol zusätzliche Spiele aus IGDB für eine einmalige Liste dazu, probier Ideen in der „Freien Liste“ ohne deine Wertungen zu ändern, und teil das Ergebnis als PNG.",
+            "hint": "„Entdecken“ → „Tierliste“"
+          },
+          {
+            "title": "Screenshots, Clips und Medienordner",
+            "text": "Verknüpf vorhandene Screenshots, Videoclips (.mp4, .mkv, .webm) oder ganze Aufnahmeordner wie GeForce und OBS direkt mit einem Spiel – nichts wird kopiert. Passende Dateien erscheinen in den Spieldetails, unter „Läuft gerade“ und in der jeweiligen Sitzung.",
+            "hint": "„Spieldetails“ → „Medien“"
+          },
+          {
+            "title": "Durchgänge als Zeitlinie in den Spieldetails",
+            "text": "„Durchgänge“ sitzen jetzt direkt in den Spieldetails in einem Fenster, mit einer Zeitlinie aus Sitzungen, Notizen und Medien pro Durchgang. Markier einen Durchgang als „Abgeschlossen“ oder „100 % abgeschlossen“ für den Vergleich mit How Long to Beat, und starte während des Spielens eine neue Sitzung oder den nächsten Durchgang.",
+            "hint": "„Spieldetails“ → „Durchgänge“"
+          },
+          {
+            "title": "Zähler und Details direkt im Verlauf",
+            "text": "Bearbeite oder erstell Spielzähler direkt an vergangenen Sitzungen in „Mein Verlauf“, zusammen mit den Sitzungszeiten. Die wichtigsten Sitzungsaktionen liegen auf der ersten Menüebene, und ein Klick auf Cover oder Titel öffnet die Spieldetails direkt vor Ort.",
+            "hint": "„Mein Verlauf“ → ⋯ → „Zeit & Zähler“"
+          },
+          {
+            "title": "Eigene Namen für deine PCs",
+            "text": "Gib jedem deiner PCs unter „Einstellungen“ → „Konto“ einen eigenen Namen. Sobald deine Bibliothek Sitzungen von mehr als einem Gerät enthält, zeigt „Mein Verlauf“, auf welchem PC jede Sitzung gespielt wurde.",
+            "hint": "„Einstellungen“ → „Konto“"
+          },
+          {
+            "title": "Größere Vitrinenblöcke im Profil",
+            "text": "Cover füllen jetzt die Blöcke in deiner Profil-Vitrine, und im Bearbeitungsmodus schaltest du jeden Block zwischen „Normal“ und „Volle Breite“ um. Tierlisten in voller Breite zeigen jedes Tier und springen direkt zur Tierliste.",
+            "hint": "„Profil“ → „Vitrine“"
+          },
+          {
+            "title": "Sitzungen während des Spielens teilen",
+            "text": "Über „Läuft gerade“ oder ein Tastenkürzel speicherst du die laufende Sitzung und startest sofort eine neue – oder den nächsten Durchgang –, ohne das Spiel zu schließen. Kurze Versuche, Notizen, Zähler und Medien bleiben bei ihrer Sitzung, und „Rückgängig“ nimmt es wieder zurück."
+          },
+          {
+            "title": "Deutlich weniger Speicher- und GPU-Last",
+            "text": "Cover und Banner blenden ohne zusätzliche GPU-Ebenen ein, Kacheln außerhalb des Bildschirms geben ihren Speicher frei, Caches bleiben begrenzt und Galerievorschauen arbeiten sparsamer. Bibliotheksimporte laufen schneller und die Prozesserkennung bleibt flüssig."
+          },
+          {
+            "title": "Feinschliff für „Meine Spiele“ und „Läuft gerade“",
+            "text": "„Cover“ ist jetzt die Standardansicht in „Meine Spiele“, und „Meine Spiele“ merkt sich dein letztes Regal samt Launcher und Filtern (abschaltbar unter „Anpassen“). Unter „Läuft gerade“ öffnet das Cover die Details oder das Spielmenü, deine Medienleiste und Beschreibungen haben mehr Platz, und Tooltips zeigen Tastenkürzel für Timer und Zähler. Horizontale Leisten scrollen mit dem Mausrad."
+          },
+          {
+            "title": "Emulatoren: yuzu, suyu und Drag-and-drop",
+            "text": "PlayCounter erkennt jetzt yuzu und suyu für Nintendo Switch. Zieh eine Spieldatei direkt auf die Seite eines Emulators, um sie zu starten, und lokalisierte oder nicht-lateinische Spieletitel werden zuverlässig erkannt."
+          },
+          {
+            "title": "Kontosicherheit und klarere Texte",
+            "text": "Das Löschen eines Kontos verlangt jetzt einen Bestätigungscode per E-Mail, und „Einstellungen“ → „Konto“ zeigt einen größeren Avatar samt Anzeigenamen. Texte und Übersetzungen wurden in allen 8 Sprachen überarbeitet, und aus dem Besuchsmodus wurde der Gastmodus."
+          },
+          {
+            "title": "Behoben",
+            "text": "Kontosynchronisierung besser getrennt und robuster gemacht (zu große Pakete werden in kleineren Teilen erneut gesendet), nicht zugeordnete Spielzeit wird pro Ordner erfasst und Software-Nutzung bleibt bei Bibliotheksänderungen erhalten. Außerdem behoben: lange Namen im Einstellungsmenü, Such-Chips bei „Verlauf anzeigen“, Aufwerten-Hinweise in der Neu-Zeile und der Start bei vollem Speicher."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Una Lista de tiers, capturas y clips vinculados a tus juegos, líneas de tiempo de partidas en Detalles del juego y una app mucho más ligera.",
+        "highlights": [
+          {
+            "title": "Tu propia Lista de tiers",
+            "text": "Clasifica tus juegos de S a F y arrástralos en tu propio orden dentro de cada tier. Filtra por estante, trae juegos extra de IGDB para una clasificación puntual, prueba ideas en Lista libre sin tocar tus valoraciones y comparte la lista como PNG.",
+            "hint": "Descubrir → Lista de tiers"
+          },
+          {
+            "title": "Capturas, clips y carpetas multimedia",
+            "text": "Vincula capturas, clips de vídeo (.mp4, .mkv, .webm) o carpetas enteras de grabación como GeForce y OBS directamente a un juego: no se copia nada. Los archivos aparecen en Detalles del juego, en Jugando ahora y en la sesión a la que pertenecen.",
+            "hint": "Detalles del juego → Multimedia"
+          },
+          {
+            "title": "Partidas en línea de tiempo dentro de Detalles del juego",
+            "text": "Partidas vive ahora dentro de Detalles del juego en una sola ventana, con cada partida organizada como una línea de tiempo de sesiones, notas y archivos multimedia. Marca una partida como Terminada o Completado al 100 % para compararla con How Long to Beat, y empieza una nueva sesión o partida mientras juegas.",
+            "hint": "Detalles del juego → Partidas"
+          },
+          {
+            "title": "Edita contadores y detalles desde Mi historial",
+            "text": "Edita o crea contadores directamente en sesiones pasadas de Mi historial junto con su duración. El menú de cada sesión pone las acciones más usadas en el primer nivel, y al hacer clic en la portada o el título se abren los Detalles del juego en el mismo sitio.",
+            "hint": "Mi historial → ⋯ → Tiempo y contadores"
+          },
+          {
+            "title": "Pon nombre a tus PCs y velos en Mi historial",
+            "text": "Da a cada uno de tus PCs su propio nombre en Configuración → Cuenta. Cuando tu biblioteca tenga sesiones de más de un dispositivo, Mi historial muestra en qué PC jugaste cada sesión.",
+            "hint": "Configuración → Cuenta"
+          },
+          {
+            "title": "Bloques de vitrina más grandes en tu Perfil",
+            "text": "Las portadas llenan ahora sus bloques en tu Perfil y en el modo de edición puedes cambiar cualquier bloque entre Normal y Ancho completo. Las listas de tiers a ancho completo muestran todos los tiers y llevan directo a la Lista de tiers.",
+            "hint": "Perfil → Vitrina"
+          },
+          {
+            "title": "Divide sesiones mientras juegas",
+            "text": "Desde Jugando ahora o con un atajo de teclado, guarda la sesión actual y empieza una nueva, o inicia la siguiente partida, sin cerrar el juego. Los intentos cortos, notas, contadores y archivos multimedia se quedan en su sesión, y Deshacer lo revierte."
+          },
+          {
+            "title": "Mucho menos uso de memoria y GPU",
+            "text": "Las portadas y banners aparecen sin capas extra de GPU, las tarjetas fuera de pantalla en Mis juegos liberan su memoria, las cachés tienen límite y las vistas previas de la galería trabajan menos. Las importaciones son más rápidas y el escaneo de procesos sigue fluido."
+          },
+          {
+            "title": "Mejoras en Mis juegos y Jugando ahora",
+            "text": "Portadas es ahora la vista predeterminada en Mis juegos, que además recuerda tu último estante, lanzador y filtros (configurable en Personalizar). En Jugando ahora puedes pulsar la portada para abrir Detalles o el menú del juego, ver una tira multimedia más grande y descripciones más largas, y ver pistas de atajos al pasar por el temporizador o los contadores. Las tiras horizontales se desplazan con la rueda del ratón."
+          },
+          {
+            "title": "Emuladores: yuzu, suyu y arrastrar y soltar",
+            "text": "PlayCounter reconoce ahora yuzu y suyu para Nintendo Switch. Arrastra un archivo de juego directamente sobre la página de un emulador para abrirlo, y los títulos localizados o no latinos se reconocen de forma fiable."
+          },
+          {
+            "title": "Seguridad de cuenta y textos más claros",
+            "text": "Eliminar una cuenta requiere ahora un código de verificación por correo, y Configuración → Cuenta muestra un avatar más grande con tu nombre visible. Se han pulido los textos y traducciones en los 8 idiomas, el modo visita pasa a ser Modo invitado y Recuerdos está localizado."
+          },
+          {
+            "title": "Correcciones",
+            "text": "Mejor aislamiento y fiabilidad en la sincronización de cuentas (los envíos demasiado grandes se reintentan en lotes más pequeños), el tiempo sin asociar se registra por carpeta y el uso de software se conserva al cambiar la biblioteca. También se corrigieron etiquetas largas en Configuración, los chips de búsqueda al abrir el historial, las insignias de mejorar en la fila de juegos nuevos y el arranque con almacenamiento lleno."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Une Liste de tiers, des captures et clips liés à vos jeux, des chronologies de parties dans Détails du jeu et une app bien plus légère.",
+        "highlights": [
+          {
+            "title": "Votre propre Liste de tiers",
+            "text": "Classez vos jeux de S à F et glissez-les dans votre propre ordre au sein de chaque tier. Filtrez par étagère, ajoutez des jeux depuis IGDB pour un classement ponctuel, testez des idées en Liste libre sans toucher à vos notes et partagez la liste en PNG.",
+            "hint": "Découvrir → Liste de tiers"
+          },
+          {
+            "title": "Captures, clips et dossiers médias",
+            "text": "Liez vos captures d'écran, clips vidéo (.mp4, .mkv, .webm) ou dossiers complets comme GeForce et OBS directement à un jeu, sans rien copier. Les éléments correspondants s'affichent dans Détails du jeu, dans En jeu et dans la session concernée.",
+            "hint": "Détails du jeu → Médias"
+          },
+          {
+            "title": "Chronologies de parties dans Détails du jeu",
+            "text": "Parties rejoint Détails du jeu dans une seule fenêtre, chaque partie s'affichant comme une chronologie de sessions, notes et médias. Marquez une partie comme Terminée ou Terminé à 100\u00a0% pour la comparer à How Long to Beat, et lancez une nouvelle session ou partie pendant que vous jouez.",
+            "hint": "Détails du jeu → Parties"
+          },
+          {
+            "title": "Modifiez compteurs et détails depuis l'historique",
+            "text": "Modifiez ou créez des compteurs directement sur des sessions passées dans Mon historique, avec leurs horaires. Les menus de session placent les actions courantes au premier niveau, et cliquer sur la jaquette ou le titre ouvre Détails du jeu sur place.",
+            "hint": "Mon historique → ⋯ → Durée et compteurs"
+          },
+          {
+            "title": "Nommez vos PC et retrouvez-les dans l'historique",
+            "text": "Donnez un nom à chacun de vos PC dans Paramètres → Compte. Dès que votre bibliothèque contient des sessions de plusieurs appareils, Mon historique indique sur quel PC chaque session a été jouée.",
+            "hint": "Paramètres → Compte"
+          },
+          {
+            "title": "Des blocs de vitrine plus grands sur votre Profil",
+            "text": "Les jaquettes remplissent désormais leurs blocs sur votre Profil et, en mode édition, chaque bloc peut passer de Normal à Pleine largeur. Les listes de tiers en pleine largeur affichent tous les tiers et mènent directement à la Liste de tiers.",
+            "hint": "Profil → Vitrine"
+          },
+          {
+            "title": "Divisez une session en cours de jeu",
+            "text": "Depuis En jeu ou via un raccourci clavier, enregistrez la session en cours et démarrez-en une nouvelle, ou commencez la partie suivante, sans fermer le jeu. Essais courts, notes, compteurs et médias restent liés à leur session, et Annuler revient en arrière."
+          },
+          {
+            "title": "Mémoire et GPU nettement allégés",
+            "text": "Les jaquettes et bannières apparaissent sans calques GPU supplémentaires, les vignettes hors écran libèrent leur mémoire, les caches restent bornés et les aperçus de la galerie travaillent moins. Les imports sont plus rapides et la détection des processus reste réactive."
+          },
+          {
+            "title": "Soins apportés à Mes jeux et En jeu",
+            "text": "Jaquettes devient la vue par défaut dans Mes jeux, qui mémorise aussi vos derniers étagère, launcher et filtres (réglable dans Personnaliser). Dans En jeu, cliquez sur la jaquette pour les Détails ou le menu du jeu, profitez d'une bande médias plus grande, de descriptions plus longues et d'indices de raccourcis au survol du chrono et des compteurs. Les bandes horizontales défilent à la molette."
+          },
+          {
+            "title": "Émulateurs\u00a0: yuzu, suyu et glisser-déposer",
+            "text": "PlayCounter reconnaît désormais yuzu et suyu pour Nintendo Switch. Déposez un fichier de jeu directement sur la page d'un émulateur pour le lancer, et les titres localisés ou non latins sont reconnus de manière fiable."
+          },
+          {
+            "title": "Sécurité du compte et textes affinés",
+            "text": "Supprimer un compte demande désormais un code de vérification par e-mail, et Paramètres → Compte affiche un avatar plus grand avec votre nom affiché. Les libellés et traductions ont été affinés dans les 8 langues, le mode visite devient le mode invité et Souvenirs est traduit."
+          },
+          {
+            "title": "Corrections",
+            "text": "Meilleure isolation et fiabilité de la synchronisation de compte (les envois trop volumineux réessaient en lots plus petits), le temps non associé est suivi par dossier et l'usage des logiciels est préservé lors des changements de bibliothèque. Également corrigés\u00a0: libellés longs dans Paramètres, filtres de recherche vers l'historique, badges d'amélioration sur la ligne des nouveaux jeux et démarrage avec stockage plein."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Lista tierów, zrzuty ekranu i klipy powiązane z grami, osie czasu przejść w Szczegółach gry oraz znacznie lżejsza aplikacja.",
+        "highlights": [
+          {
+            "title": "Twoja własna Lista tierów",
+            "text": "Oceniaj gry od S do F i układaj je w swojej kolejności wewnątrz każdego tieru. Filtruj według półki, dobieraj dodatkowe gry z IGDB do jednorazowego rankingu, testuj układy w „Wolnej liście” bez zmiany ocen i udostępniaj listę jako PNG.",
+            "hint": "Odkrywaj → Lista tierów"
+          },
+          {
+            "title": "Zrzuty ekranu, klipy i foldery mediów",
+            "text": "Powiąż istniejące zrzuty ekranu, klipy wideo (.mp4, .mkv, .webm) lub całe foldery nagrań jak GeForce i OBS prosto z grą, bez kopiowania plików. Pasujące pliki pojawiają się w Szczegółach gry, w Teraz grasz oraz przy właściwej sesji.",
+            "hint": "Szczegóły gry → Media"
+          },
+          {
+            "title": "Osie czasu przejść w Szczegółach gry",
+            "text": "Przejścia znajdują się teraz w Szczegółach gry w jednym oknie, z osią czasu sesji, notatek i mediów dla każdego podejścia. Oznacz przejście jako „Ukończone” lub „Ukończone w 100%”, by porównać je z How Long to Beat, i rozpocznij nową sesję lub kolejne przejście w trakcie gry.",
+            "hint": "Szczegóły gry → Przejścia"
+          },
+          {
+            "title": "Edycja liczników i szczegółów z Mojej historii",
+            "text": "Edytuj lub twórz liczniki bezpośrednio w przeszłych sesjach w Mojej historii razem z czasem sesji. Menu sesji ma najczęstsze działania na pierwszym poziomie, a kliknięcie okładki lub tytułu otwiera Szczegóły gry na miejscu.",
+            "hint": "Moja historia → ⋯ → „Czas i liczniki”"
+          },
+          {
+            "title": "Nazwij swoje PC i zobacz je w historii",
+            "text": "Nadaj każdemu komputerowi własną nazwę w Ustawieniach → Konto. Gdy w bibliotece pojawią się sesje z więcej niż jednego urządzenia, Moja historia pokazuje, na którym PC rozegrano każdą sesję.",
+            "hint": "Ustawienia → Konto"
+          },
+          {
+            "title": "Większe bloki witryny na Profilu",
+            "text": "Okładki wypełniają teraz swoje bloki na Profilu, a w trybie edycji każdy blok można przełączyć między „Normalny” a „Pełna szerokość”. Lista tierów na pełną szerokość pokazuje wszystkie tiery i przenosi prosto na Listę tierów.",
+            "hint": "Profil → „Witryna”"
+          },
+          {
+            "title": "Dzielenie sesji w trakcie gry",
+            "text": "Z widoku Teraz grasz lub skrótem klawiszowym zapisz bieżącą sesję i zacznij nową albo kolejne przejście, bez zamykania gry. Krótkie próby, notatki, liczniki i media zostają przy swojej sesji, a „Cofnij” pozwala to odwrócić."
+          },
+          {
+            "title": "Znacznie mniejsze zużycie pamięci i GPU",
+            "text": "Okładki i banery pojawiają się bez dodatkowych warstw GPU, kafelki poza ekranem w Moich grach zwalniają pamięć, pamięć podręczna ma limity, a podglądy galerii wymagają mniej pracy. Importy bibliotek są szybsze, a skanowanie procesów pozostaje responsywne."
+          },
+          {
+            "title": "Dopracowane Moje gry i Teraz grasz",
+            "text": "„Okładki” to teraz domyślny widok w Moich grach, które zapamiętują też ostatnią półkę, launcher i filtry (można to zmienić w „Dostosuj”). W Teraz grasz kliknięcie okładki otwiera Szczegóły lub menu gry, pasek mediów i opisy mają więcej miejsca, a podpowiedzi pokazują skróty dla stopera i liczników. Poziome paski przewijają się kółkiem myszy."
+          },
+          {
+            "title": "Emulatory: yuzu, suyu i przeciąganie plików",
+            "text": "PlayCounter rozpoznaje teraz yuzu i suyu dla Nintendo Switch. Przeciągnij plik gry bezpośrednio na stronę emulatora, by go uruchomić, a zlokalizowane lub niełacińskie tytuły gier są rozpoznawane niezawodnie."
+          },
+          {
+            "title": "Bezpieczeństwo konta i czytelniejsze teksty",
+            "text": "Usunięcie konta wymaga teraz kodu weryfikacyjnego z e-maila, a Ustawienia → Konto pokazują większy awatar i nazwę wyświetlaną. Dopracowano opisy i tłumaczenia we wszystkich 8 językach, tryb wizyty to teraz tryb gościa, a Wspomnienia są przetłumaczone."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Poprawiono izolację i niezawodność synchronizacji konta (zbyt duże pakiety ponawiają się w mniejszych częściach), niedopasowany czas gry jest liczony według folderu, a użycie oprogramowania nie ginie przy zmianach w bibliotece. Poprawiono też długie nazwy w menu Ustawień, chip wyszukiwania historii, odznaki „Ulepsz” w wierszu nowych gier oraz start przy pełnej pamięci."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Uma Lista de tiers, capturas e clipes vinculados aos seus jogos, linhas do tempo de campanhas em Detalhes do jogo e um app muito mais leve.",
+        "highlights": [
+          {
+            "title": "Sua própria Lista de tiers",
+            "text": "Classifique seus jogos de S a F e arraste-os na sua ordem dentro de cada tier. Filtre por prateleira, traga jogos extras do IGDB para um ranking pontual, teste ideias na Lista livre sem alterar suas notas e compartilhe a lista como PNG.",
+            "hint": "Descobrir → Lista de tiers"
+          },
+          {
+            "title": "Capturas, clipes e pastas de mídia",
+            "text": "Vincule capturas de tela, clipes de vídeo (.mp4, .mkv, .webm) ou pastas inteiras de gravação como GeForce e OBS direto a um jogo, sem copiar nada. Os arquivos aparecem em Detalhes do jogo, em Jogando agora e dentro da sessão correspondente.",
+            "hint": "Detalhes do jogo → Mídia"
+          },
+          {
+            "title": "Linhas do tempo de campanhas em Detalhes do jogo",
+            "text": "Campanhas agora fica dentro de Detalhes do jogo em uma única janela, com cada campanha organizada em uma linha do tempo de sessões, notas e mídia. Marque como Concluída ou 100% concluído para comparar com o How Long to Beat e inicie uma nova sessão ou campanha enquanto joga.",
+            "hint": "Detalhes do jogo → Campanhas"
+          },
+          {
+            "title": "Edite contadores e detalhes no Meu histórico",
+            "text": "Edite ou crie contadores direto nas sessões antigas em Meu histórico junto com os horários. Os menus das sessões trazem as ações mais usadas no primeiro nível, e clicar na capa ou no título abre Detalhes do jogo na hora.",
+            "hint": "Meu histórico → ⋯ → Tempo e contadores"
+          },
+          {
+            "title": "Dê nome aos seus PCs e veja-os no histórico",
+            "text": "Escolha um nome próprio para cada PC em Configurações → Conta. Quando sua biblioteca tiver sessões de mais de um dispositivo, Meu histórico mostra em qual PC cada sessão foi jogada.",
+            "hint": "Configurações → Conta"
+          },
+          {
+            "title": "Blocos maiores na vitrine do seu Perfil",
+            "text": "As capas agora preenchem os blocos da vitrine no seu Perfil e, no modo de edição, qualquer bloco alterna entre Normal e Largura total. Listas de tiers em largura total mostram todos os tiers e abrem direto a Lista de tiers.",
+            "hint": "Perfil → Vitrine"
+          },
+          {
+            "title": "Divida sessões enquanto joga",
+            "text": "Por Jogando agora ou por um atalho de teclado, salve a sessão atual e comece outra, ou inicie a próxima campanha, sem fechar o jogo. Tentativas curtas, notas, contadores e mídia ficam na sessão certa, e Desfazer reverte a ação."
+          },
+          {
+            "title": "Muito menos uso de memória e GPU",
+            "text": "Capas e banners surgem sem camadas extras de GPU, cards fora da tela em Meus jogos liberam memória, caches ficam limitados e miniaturas da galeria exigem menos trabalho. As importações estão mais rápidas e a detecção de processos continua ágil."
+          },
+          {
+            "title": "Melhorias em Meus jogos e Jogando agora",
+            "text": "Capas agora é a visualização padrão em Meus jogos, que também lembra sua última prateleira, launcher e filtros (ajustável em Personalizar). Em Jogando agora, clique na capa para abrir Detalhes ou o menu do jogo, veja uma faixa de mídia maior e descrições mais longas, e passe o mouse nos botões de cronômetro e contadores para ver dicas de atalhos. Faixas horizontais rolam com a roda do mouse."
+          },
+          {
+            "title": "Emuladores: yuzu, suyu e arrastar e soltar",
+            "text": "O PlayCounter agora reconhece yuzu e suyu para Nintendo Switch. Arraste um arquivo de jogo direto para a página do emulador para iniciá-lo, e títulos localizados ou fora do alfabeto latino são reconhecidos com precisão."
+          },
+          {
+            "title": "Segurança da conta e textos mais claros",
+            "text": "Excluir uma conta agora exige um código de verificação por e-mail, e Configurações → Conta exibe um avatar maior com seu nome de exibição. Textos e traduções foram refinados nos 8 idiomas, o modo de visita virou Modo convidado e Memórias foi localizado."
+          },
+          {
+            "title": "Correções",
+            "text": "Mais isolamento e confiabilidade na sincronização de conta (envios grandes são refeitos em lotes menores), tempo sem associação agora é acompanhado por pasta e o uso de software é preservado ao mudar a biblioteca. Também corrigimos nomes longos no menu de Configurações, o filtro de busca ao ver histórico, selos de melhoria na fileira de jogos novos e a inicialização com armazenamento cheio."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Страница «Тир-лист», скриншоты и клипы в привязке к играм, хронология прохождений в «Об игре» и заметно более лёгкое приложение.",
+        "highlights": [
+          {
+            "title": "Собственный Тир-лист",
+            "text": "Расставляйте игры от S до F и перетаскивайте их в нужном порядке внутри каждого тира. Фильтруйте по полке, добавляйте игры из IGDB для разового списка, пробуйте варианты в «Свободном списке» без изменения оценок и делитесь списком как PNG.",
+            "hint": "Обзор → Тир-лист"
+          },
+          {
+            "title": "Скриншоты, клипы и папки с медиа",
+            "text": "Привязывайте существующие скриншоты, видеоклипы (.mp4, .mkv, .webm) или целые папки записей вроде GeForce и OBS прямо к игре без копирования файлов. Подходящие файлы появляются в «Об игре», в «Сейчас в игре» и в нужной сессии.",
+            "hint": "Об игре → Медиа"
+          },
+          {
+            "title": "Хронология прохождений в «Об игре»",
+            "text": "«Прохождения» теперь находятся внутри окна «Об игре»: каждое прохождение выглядит как лента сессий, заметок и медиа. Отметьте его как «Завершено» или «Пройдено на 100%» для сравнения с How Long to Beat и запускайте новую сессию или прохождение прямо во время игры.",
+            "hint": "Об игре → Прохождения"
+          },
+          {
+            "title": "Счётчики и детали прямо из «Моей истории»",
+            "text": "Редактируйте или создавайте счётчики прямо в прошлых сессиях в «Моей истории» вместе со временем сессии. Частые действия вынесены на первый уровень меню, а клик по обложке или названию открывает «Об игре» на месте.",
+            "hint": "Моя история → ⋯ → Время и счётчики"
+          },
+          {
+            "title": "Свои имена для ПК и отображение в истории",
+            "text": "Задайте каждому ПК своё имя в «Настройках» → «Аккаунт». Когда в библиотеке появятся сессии с нескольких устройств, «Моя история» покажет, на каком ПК прошла каждая сессия.",
+            "hint": "Настройки → Аккаунт"
+          },
+          {
+            "title": "Более крупные блоки витрины в «Профиле»",
+            "text": "Обложки теперь заполняют блоки витрины в «Профиле», а в режиме редактирования любой блок можно переключить между «Обычный» и «Во всю ширину». Тир-лист во всю ширину показывает все тиры и открывает страницу «Тир-лист».",
+            "hint": "Профиль → Витрина"
+          },
+          {
+            "title": "Разделение сессий во время игры",
+            "text": "Из «Сейчас в игре» или горячей клавишей сохраните текущую сессию и начните новую или следующее прохождение, не закрывая игру. Короткие попытки, заметки, счётчики и медиа останутся в своей сессии, а «Отменить» вернёт всё обратно."
+          },
+          {
+            "title": "Заметно меньше нагрузки на память и GPU",
+            "text": "Обложки и баннеры появляются без лишних слоёв GPU, карточки вне экрана в «Моих играх» освобождают память, кэши ограничены, а превью галереи требуют меньше ресурсов. Импорт библиотек стал быстрее, а сканирование процессов остаётся отзывчивым."
+          },
+          {
+            "title": "Улучшения «Моих игр» и «Сейчас в игре»",
+            "text": "«Обложки» теперь вид по умолчанию в «Моих играх», а страница запоминает последнюю полку, лаунчер и фильтры (настраивается в «Настроить»). В «Сейчас в игре» клик по обложке открывает «Об игре» или меню, лента медиа и описания стали больше, а подсказки показывают горячие клавиши таймера и счётчиков. Горизонтальные ленты прокручиваются колесом мыши."
+          },
+          {
+            "title": "Эмуляторы: yuzu, suyu и перетаскивание файлов",
+            "text": "PlayCounter теперь распознаёт yuzu и suyu для Nintendo Switch. Перетащите файл игры прямо на страницу эмулятора, чтобы запустить его, а локализованные и нелатинские названия игр распознаются надёжнее."
+          },
+          {
+            "title": "Защита аккаунта и более понятные тексты",
+            "text": "Удаление аккаунта теперь требует код подтверждения на почту, а в «Настройках» → «Аккаунт» показан крупный аватар и ваше имя. Тексты и переводы доработаны на всех 8 языках, режим визита стал гостевым режимом, а «Воспоминания» переведены."
+          },
+          {
+            "title": "Исправления",
+            "text": "Улучшены изоляция и надёжность синхронизации аккаунта (крупные отправки повторяются меньшими пакетами), нераспознанное время учитывается по папкам, а статистика программ сохраняется при изменениях библиотеки. Также исправлены длинные названия в меню настроек, чипы поиска при переходе в историю, значки улучшения в ряду новых игр и запуск при заполненном хранилище."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "全新“评级榜”页面、与游戏关联的截图和视频片段、整合进“游戏详情”的周目时间线，以及更轻快的应用体验。",
+        "highlights": [
+          {
+            "title": "专属评级榜",
+            "text": "将游戏从 S 到 F 分级，并在每个评级内拖动自定义排序。支持按分类架筛选、临时从 IGDB 加入游戏进行单次排行、在“自由榜单”中随心尝试而不改动原有评级，并将结果导出为 PNG 分享。",
+            "hint": "发现 → 评级榜"
+          },
+          {
+            "title": "截图、视频片段与媒体文件夹",
+            "text": "将已有的截图、视频片段（.mp4、.mkv、.webm）或 GeForce、OBS 等整个录制文件夹直接关联到游戏，不复制任何文件。匹配的媒体会自动出现在“游戏详情”、“正在游玩”以及对应的游玩记录中。",
+            "hint": "游戏详情 → 媒体"
+          },
+          {
+            "title": "整合进“游戏详情”的周目时间线",
+            "text": "“游玩周目”现已整合到“游戏详情”的同一窗口中，每个周目以时间线形式展示游玩记录、笔记与媒体。可标记为“已完成”或“100% 完成”以对比 How Long to Beat 时长，也能在游玩过程中直接开启新记录或下一周目。",
+            "hint": "游戏详情 → 游玩周目"
+          },
+          {
+            "title": "在“我的历史”中编辑计数器与详情",
+            "text": "现在可以直接在“我的历史”中为过往游玩记录编辑或新建计数器，同时调整时长。常用操作已移至菜单第一层，点击游戏封面或标题即可就地打开“游戏详情”。",
+            "hint": "我的历史 → ⋯ → 时长和计数器"
+          },
+          {
+            "title": "为每台电脑命名并在历史中查看",
+            "text": "可在“设置 → 账户”中为每台电脑起一个专属名称。当你的游戏库包含多台设备的记录时，“我的历史”会显示每次游玩来自哪台电脑。",
+            "hint": "设置 → 账户"
+          },
+          {
+            "title": "个人资料中更大的展示柜模块",
+            "text": "个人资料中的封面现在会铺满整个展示柜模块，编辑时可将任意模块切换为“标准”或“全宽”。全宽评级榜会展示所有评级，并可直接跳转到“评级榜”页面。",
+            "hint": "个人资料 → 展示柜"
+          },
+          {
+            "title": "游玩中随时拆分记录",
+            "text": "在“正在游玩”中或通过快捷键，无需关闭游戏即可保存当前记录并开始新一段游玩记录或下一周目。短时尝试、笔记、计数器和媒体会保留在各自记录中，并支持撤销。"
+          },
+          {
+            "title": "大幅降低内存与 GPU 占用",
+            "text": "封面与横幅渐显不再创建额外的 GPU 图层，“我的游戏”中屏幕外的卡片会释放内存，缓存有了上限，图库预览更省资源。游戏库导入更快，进程扫描也更流畅。"
+          },
+          {
+            "title": "“我的游戏”与“正在游玩”体验打磨",
+            "text": "“封面”现为“我的游戏”的默认视图，且会记住你上次使用的分类架、启动器和筛选条件（可在“自定义”中关闭）。在“正在游玩”中点击封面即可打开详情或菜单，自有媒体条与简介空间更大，悬停计时器或计数器按钮可查看快捷键提示。横向条现已支持鼠标滚轮滚动。"
+          },
+          {
+            "title": "模拟器：yuzu、suyu 与拖放启动",
+            "text": "PlayCounter 现已支持识别 Nintendo Switch 的 yuzu 与 suyu 模拟器。将游戏文件直接拖到模拟器页面即可启动，并可靠识别本地化及非拉丁字符的游戏标题。"
+          },
+          {
+            "title": "账户安全与更清晰的文案",
+            "text": "删除账户现需通过邮箱验证码确认，“设置 → 账户”显示更大的头像与昵称。全部 8 种语言的文案与翻译均已打磨，访客模式更清晰，“回忆之旅”已完成本地化。"
+          },
+          {
+            "title": "修复",
+            "text": "强化了账户同步隔离与稳定性（过大的同步批次会自动拆分重试），未匹配的游戏时长按文件夹分别统计，调整游戏库时保留软件使用记录。同时修复了设置菜单长名称溢出、历史筛选标签、新游戏行的升级徽章以及存储已满时的启动问题。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.8.3",
     "announce": true,
     "headline": "Four new statuses, Discovered cleared in one go, and one click back to your running game.",
@@ -4590,9 +5072,7 @@
       },
       "zh-CN": {
         "headline": "v1.1.12 的热修复。",
-        "highlights": [
-          "Xbox 历史现在改用另一种工具读取，以解决误报问题。"
-        ]
+        "highlights": ["Xbox 历史现在改用另一种工具读取，以解决误报问题。"]
       }
     }
   },

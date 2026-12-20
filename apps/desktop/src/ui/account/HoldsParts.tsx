@@ -33,21 +33,21 @@ export function holdText(id: HoldId): HoldText {
       name: t("Notes"),
       about: t("On games, sessions and playthroughs"),
       lead: t(
-        "On games, sessions and playthroughs. Applies to every PC of your account.",
+        "On games, sessions, and playthroughs. Applies to all your PCs.",
       ),
       takeOut: {
-        title: t("Take your notes out of your account?"),
+        title: t("Stop syncing notes?"),
         text: t(
-          "Your notes are deleted from your account. Each PC keeps the notes it has now. From then on a note you write stays on the PC you write it on.",
+          "Your notes will be removed from your account, while each PC keeps its current copy. New notes will stay only on the PC where you write them.",
         ),
-        action: t("Take them out"),
+        action: t("Remove from account"),
       },
       putIn: {
-        title: t("Put your notes into your account?"),
+        title: t("Sync notes to your account?"),
         text: t(
-          "This PC's notes go to your account and to your other PCs. Where another PC has a different note for the same game, both are kept, one below the other.",
+          "Notes from this PC will sync to your account and other PCs. If two PCs have different notes for the same game, both are kept together.",
         ),
-        action: t("Put them in"),
+        action: t("Sync notes"),
       },
     };
   }
@@ -55,21 +55,21 @@ export function holdText(id: HoldId): HoldText {
     name: t("Software time"),
     about: t("How long apps like Discord and Spotify run"),
     lead: t(
-      "How long apps like Discord and Spotify run. Applies to every PC of your account.",
+      "How long apps like Discord and Spotify run. Applies to all your PCs.",
     ),
     takeOut: {
-      title: t("Take software time out of your account?"),
+      title: t("Stop syncing software time?"),
       text: t(
-        "The time your PCs counted is deleted from your account. Each PC goes on counting for itself, and the Software page shows this PC's time alone.",
+        "Synced software time will be removed from your account. Each PC will track its own time separately.",
       ),
-      action: t("Take it out"),
+      action: t("Remove from account"),
     },
     putIn: {
-      title: t("Put software time into your account?"),
+      title: t("Sync software time to your account?"),
       text: t(
-        "Each PC sends the time it counted. The Software page then shows the time from all your PCs together.",
+        "Each PC will sync its tracked time so the Software page shows your combined total.",
       ),
-      action: t("Put it in"),
+      action: t("Sync software time"),
     },
   };
 }

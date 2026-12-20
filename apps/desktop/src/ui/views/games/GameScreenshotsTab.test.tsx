@@ -301,8 +301,8 @@ describe("the Screenshots tab", () => {
     expect(items[0].textContent).toContain("Finally beat Margit");
     expect(items[2].textContent).toContain("First look at the Erdtree");
     for (const item of items.slice(0, 3))
-      expect(item.textContent).toContain("session of");
-    expect(items[3].textContent).not.toContain("session of");
+      expect(item.textContent).toContain(" session");
+    expect(items[3].textContent).not.toContain(" session");
     // Hades' picture stays with Hades.
     expect(panel().textContent).not.toContain("Hades");
 
@@ -396,7 +396,7 @@ describe("the Screenshots tab", () => {
       videoEl!.dispatchEvent(new Event("error"));
     });
     expect(box.textContent).toContain(
-      "PlayCounter can't preview this video format directly",
+      "PlayCounter doesn't support this video format directly",
     );
     expect(box.textContent).toContain("Open in default player");
   });

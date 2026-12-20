@@ -40,6 +40,7 @@ Nintendo-Account).
 | Settings                 | Einstellungen          |                             |
 | Help & Feedback          | Hilfe & Feedback       |                             |
 | Import library           | Bibliothek importieren |                             |
+| Memory lane              | Memory lane            | kept in English in German   |
 
 **Playing and tracking**
 
@@ -135,6 +136,8 @@ Nintendo-Account).
 | sticker (on a screenshot)    | Sticker                                  | der Sticker, die Sticker                                        |
 | counter, counter box         | Zähler, Zählerbox                        | Deaths (the default counter): Tode                              |
 | own key (of a counter)       | eigene Taste                             | the keyboard mark: Tastatur-Symbol                              |
+| Guest, guest mode            | Gast, Gastmodus                          |                                                                 |
+| Completionist                | 100 %                                    | IGDB completion time category                                   |
 
 ## Português (Brasil), Español, 中文（简体） — translation drafts
 
@@ -162,7 +165,7 @@ the complete translations still need native-speaker review.
   control shows them: “…”, with ‘…’ for a name inside a quoted name.
   Spanish and Portuguese leave page names unquoted; Chinese quotes them too.
 - Spanish says **el PC** (este PC, otro PC) and **añadir**, not agregar.
-- Portuguese says **app** (not aplicativo) and **o Steam** (no Steam, do Steam).
+- Portuguese says **app** (not aplicativo), **o Steam / o Xbox / o PlayStation** (no Steam, do Steam, do Xbox, do PlayStation), and **a Nintendo** (da Nintendo) for the company and account.
 - Sample game names in guides stay in English (World of Warcraft, Zelda),
   because the sample cards and the sample search use the English names.
 
@@ -179,6 +182,7 @@ the complete translations still need native-speaker review.
 | Settings             | Configurações                 | Configuración                  | 设置             |
 | Help & Feedback      | Ajuda e feedback              | Ayuda y comentarios            | 帮助与反馈       |
 | Import library       | Importar biblioteca           | Importar biblioteca            | 导入游戏库       |
+| Memory lane          | Memórias                      | Recuerdos                      | 回忆之旅         |
 | game                 | jogo                          | juego                          | 游戏             |
 | playtime             | tempo de jogo                 | tiempo de juego                | 游戏时长         |
 | session              | sessão                        | sesión                         | 游玩记录         |
@@ -223,6 +227,7 @@ the complete translations still need native-speaker review.
 | counter box          | caixa de contadores           | caja de contadores             | 计数器窗口       |
 | Deaths (counter)     | Mortes                        | Muertes                        | 死亡次数         |
 | own key (counter)    | tecla própria                 | tecla propia                   | 专属按键         |
+| Guest, guest mode    | Convidado, Modo convidado     | Invitado, Modo invitado        | 访客，访客模式   |
 
 ## Русский, Polski, Français — translation drafts
 
@@ -269,6 +274,7 @@ native-speaker review (Weblate).
 | Settings             | Настройки                         | Ustawienia                    | Paramètres                        |
 | Help & Feedback      | Помощь и отзывы                   | Pomoc i opinie                | Aide et commentaires              |
 | Import library       | Импорт библиотеки                 | Importuj bibliotekę           | Importer la bibliothèque          |
+| Memory lane          | Воспоминания                      | Wspomnienia                   | Souvenirs                         |
 | game                 | игра                              | gra                           | jeu                               |
 | playtime             | время в игре                      | czas gry                      | temps de jeu                      |
 | session              | сессия                            | sesja                         | session                           |
@@ -327,3 +333,4 @@ native-speaker review (Weblate).
 | What's new           | Что нового                        | Co nowego                     | Nouveautés                        |
 | controller           | геймпад                           | kontroler                     | manette                           |
 | sample               | пример                            | przykład                      | exemple                           |
+| Guest, guest mode    | Гость, гостевой режим             | Gość, tryb gościa             | Invité, mode invité               |

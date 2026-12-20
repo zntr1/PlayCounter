@@ -50,7 +50,7 @@ const PROFILE_URL: &str = "https://m.np.playstation.com/api/userProfile/v1/inter
 const PRESENCE_URL: &str = "https://m.np.playstation.com/api/userProfile/v2/internal/users";
 const GAMES_URL: &str = "https://m.np.playstation.com/api/gamelist/v2/users/me/titles";
 const CANCELLED: &str = "PlayStation sign-in was cancelled.";
-const UNAVAILABLE: &str = "PlayStation could not provide your game list. Try again later.";
+const UNAVAILABLE: &str = "Couldn't load your PlayStation games. Please try again later.";
 const REFUSED: &str = "PlayStation sign-in expired or could not be verified. Please sign in again.";
 const PAGE_SIZE: u32 = 100;
 const MAX_PAGES: u32 = 100;
@@ -947,7 +947,7 @@ fn keep(
         .clone()
         .or_else(|| previous.map(|(_, record)| record.refresh_token.clone()))
         .filter(|token| valid_secret(token))
-        .ok_or("PlayStation did not provide a reusable sign-in. Please try again.")?;
+        .ok_or("PlayStation didn't finish the sign-in. Please try again.")?;
     let refresh_ends_at = match (token.refresh_token_expires_in, previous) {
         (Some(seconds), _) => now.saturating_add(seconds),
         (None, Some((_, record))) if token.refresh_token.is_none() => record.refresh_ends_at,
@@ -1514,7 +1514,7 @@ async fn run_account_session(
                     was_cancelled = true;
                     Err(CANCELLED.into())
                 },
-                _ = rejected_navigation => Err("PlayStation tried to open an unsupported sign-in page. Use Sign in with a code instead.".into()),
+                _ = rejected_navigation => Err("PlayStation opened a sign-in page PlayCounter doesn't support. Use “Sign in with a code” instead.".into()),
                 result = tokio::time::timeout(Duration::from_secs(600), async {
                     setup?;
                     sign_in.navigate(authorize_url(&cid))
@@ -1570,7 +1570,7 @@ async fn run_account_session(
                 // Leave the slot locked; restarting the app destroys its
                 // private profile. Never reuse an uncleared session.
                 return Err(
-                    "Could not clear the PlayStation sign-in session. Close PlayCounter before signing in again."
+                    "Couldn't reset your PlayStation sign-in. Restart PlayCounter and try signing in again."
                         .into(),
                 );
             }

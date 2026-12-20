@@ -245,13 +245,13 @@ it("keeps session pictures with the session and separates unassigned game media 
   });
   useAppStore.getState().openGameJournal({ game, tab: "playthroughs" });
   await act(() => root.render(<GameJournalHost />));
-  expect(document.body.textContent).not.toContain("Media without a session");
+  expect(document.body.textContent).not.toContain("Screenshots without a session");
   await click("Default playthrough");
   expect(document.body.textContent).toContain("The bridge");
   expect(
     document.querySelector(".journal-shots button")?.getAttribute("title"),
   ).toBe("session.jpg");
-  expect(document.body.textContent).toContain("Media without a session");
+  expect(document.body.textContent).toContain("Screenshots without a session");
   await act(() =>
     document.querySelector<HTMLButtonElement>('[title="clip.mp4"]')!.click(),
   );
@@ -261,9 +261,9 @@ it("keeps session pictures with the session and separates unassigned game media 
     useAppStore.getState().assignSessionPlaythrough(session.id, first);
   });
   expect(document.querySelector(".journal-shots")).toBeNull();
-  expect(document.body.textContent).toContain("Media without a session");
+  expect(document.body.textContent).toContain("Screenshots without a session");
   await click("First run");
-  expect(document.body.textContent).not.toContain("Media without a session");
+  expect(document.body.textContent).not.toContain("Screenshots without a session");
   expect(document.body.textContent).toContain("The bridge");
   expect(
     document.querySelector(".journal-shots button")?.getAttribute("title"),
@@ -488,7 +488,7 @@ it("shows a tooltip hint explaining why Finish/100% status is disabled on an emp
   )!;
   expect(finishedInput.disabled).toBe(true);
   expect(finishedInput.closest("label")?.getAttribute("title")).toContain(
-    "No sessions recorded in this playthrough yet",
+    "No sessions in this playthrough yet",
   );
   await click("Cancel");
 
@@ -1675,6 +1675,6 @@ it("asks the playthrough's note for what lasts and sends where you stopped to th
   expect(note.placeholder).not.toMatch(/where did you stop/i);
   const heading = document.querySelector("#journal-note-heading")!;
   expect(heading.nextElementSibling?.textContent).toMatch(
-    /where you stopped goes on the session/i,
+    /add where you left off to each session/i,
   );
 });

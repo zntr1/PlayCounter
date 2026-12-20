@@ -275,12 +275,14 @@ function finalizeSignal(
 ): EmulatorContentSignal {
   return {
     ...parsed,
-    shareable: isShareableToken({
-      value: parsed.value,
-      kind: parsed.kind,
-      trust: parsed.trust,
-      privateTokens: context.privateTokens,
-    }),
+    shareable:
+      /^[\p{L}\p{N}]/u.test(parsed.value) &&
+      isShareableToken({
+        value: parsed.value,
+        kind: parsed.kind,
+        trust: parsed.trust,
+        privateTokens: context.privateTokens,
+      }),
   };
 }
 

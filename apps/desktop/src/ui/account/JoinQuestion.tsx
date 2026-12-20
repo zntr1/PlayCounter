@@ -519,7 +519,7 @@ export function MoveLibraryWindow({
           done
             ? t("Sign in on another PC, and it shows this library too.")
             : t(
-                "Your account is new and empty. This PC's library becomes its library.",
+                "Your new account is empty — we'll sync this PC's library into it.",
               )
         }
       />
@@ -631,7 +631,7 @@ export function AccountLibraryWindow({
         working ? (
           <WindowProgress
             title={t("Loading your account's library")}
-            detail={t("PlayCounter starts again in a moment.")}
+            detail={t("PlayCounter will restart in a moment.")}
             percent={null}
           />
         ) : (

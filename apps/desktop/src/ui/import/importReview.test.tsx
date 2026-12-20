@@ -496,7 +496,7 @@ it("playstation: a game Sony names no console for starts unchecked, and its deta
   expect(container.textContent).toContain("1 game selected");
 
   const why =
-    "Sony lists this game without a console. Check it only if you played it yourself and want to add it to your PlayCounter library.";
+    "Sony doesn't list a console for this title. Only check it if you played it and want it in My Games.";
   await act(() => row("Grand Theft Auto V").click());
   expect(detailTitle()).toBe("Grand Theft Auto V");
   expect(container.textContent).toContain(why);
@@ -953,7 +953,7 @@ describe("the file that starts a game", () => {
       resolvedGames: [unmatched("xbox:2043073184", [halo])],
     });
     expect(checkedFile("Halo Infinite")).toBe("HaloInfinite.exe");
-    expect(container.textContent).toContain("Named by the game");
+    expect(container.textContent).toContain("Default launch file");
   });
 
   it("is preselected when it is the only one", async () => {
@@ -1742,7 +1742,7 @@ describe("Wrong game?", () => {
     await click("Wrong game?");
     await act(() => tile(epicTitle, "The High Life").click());
     expect(container.textContent).toContain(
-      "Your pick is imported instead of the matched game. Nothing is sent.",
+      "Your pick will be imported instead. This change stays on this PC.",
     );
 
     await click("Import 1 game");

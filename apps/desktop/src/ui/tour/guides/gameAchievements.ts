@@ -27,7 +27,7 @@ export function gameAchievementsGuide(): TourDefinition {
           allow: [a("demo-achievements-sign-in")],
           advanceOn: { type: "event", name: "demo.step-completed" },
           skipTo: "finish",
-          title: t("When a sign-in runs out"),
+          title: t("When a sign-in expires"),
           body: t(
             "Steam is read from this PC. The other launchers use your sign-in; when it runs out, the list says so. Your sign-ins live on the <b>Launcher accounts</b> page.",
           ),
@@ -96,7 +96,7 @@ export function gameAchievementsGuide(): TourDefinition {
         title: t("A game's own achievements"),
         body: signIns
           ? t(
-              "The launchers know achievements per game: Steam, Xbox, GOG, Epic Games and PlayStation. A game that has some shows them in its Details.",
+              "Steam, Xbox, GOG, Epic Games, and PlayStation all report achievements. Games with achievements show them in Details.",
             )
           : t(
               "The launchers know achievements per game: Steam and Xbox. A game that has some shows them in its Details.",

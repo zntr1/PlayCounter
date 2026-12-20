@@ -145,7 +145,7 @@ describe("Import data on a signed-in PC", () => {
     expect(text()).toContain("Add a backup file to your library.");
     expect(text()).not.toContain("Replace all local data");
     await click("Import");
-    expect(text()).toContain("Nothing is replaced or deleted.");
+    expect(text()).toContain("Nothing is overwritten or deleted");
     expect(text()).not.toContain("This replaces your current play history");
   });
 
@@ -220,12 +220,12 @@ describe("Import data on a signed-in PC", () => {
       );
 
     await act(async () => row("Celeste").click());
-    expect(text()).toContain("1 game is left out.");
+    expect(text()).toContain("1 game skipped.");
     expect(text()).toContain(
-      "What is left out is not added. The backup file stays as it is.",
+      "Unselected games won't be added. Your backup file stays untouched.",
     );
     await act(async () => row("Hades").click());
-    expect(text()).toContain("No game is ticked.");
+    expect(text()).toContain("No games selected.");
     expect(addButton()?.disabled).toBe(true);
 
     await act(async () => row("Hades").click());
@@ -263,7 +263,7 @@ describe("Import data on a signed-in PC", () => {
     await show();
     await click("Import");
     await click("Choose file");
-    expect(text()).toContain("This file has nothing your library lacks.");
+    expect(text()).toContain("Everything in this file is already in your library.");
     expect(
       [...document.querySelectorAll("button")].some(
         (item) => item.textContent?.trim() === "Add to my library",

@@ -118,9 +118,17 @@ export function stripQuotes(value: string) {
   return trimmed;
 }
 
+/** A full-width colon is legal in a ROM name. Keep it distinct from the
+ *  ASCII drive and content-key separator when folding character widths. */
+export function normalizeEmulatorName(name: string) {
+  return name
+    .split("：")
+    .map((part) => part.normalize("NFKC"))
+    .join("：");
+}
+
 export function normalizeToken(raw: string, kind?: EmulatorContentKind) {
-  const token = basename(raw)
-    .normalize("NFKC")
+  const token = normalizeEmulatorName(basename(raw))
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -151,10 +159,11 @@ export function isShareableToken(input: {
   privateTokens: readonly string[];
 }) {
   if (input.trust !== "recognized" || input.kind === "folder") return false;
+  const value = input.value.normalize("NFKC").toLowerCase();
   return !input.privateTokens
-    .map((token) => token.trim().toLowerCase())
+    .map((token) => token.normalize("NFKC").trim().toLowerCase())
     .filter((token) => token.length >= 2)
-    .some((token) => input.value.includes(token));
+    .some((token) => value.includes(token));
 }
 
 export function contentKey(ref: EmulatorContentRef) {
@@ -166,22 +175,34 @@ export function prettyDisplay(value: string) {
 }
 
 /** Letters and digits only, without bracketed tags or a file extension. */
-export function comparableName(value: string) {
+export function comparableName(value: string, extension = /\.[a-z0-9]{2,4}$/i) {
   return basename(value)
-    .replace(/\.[a-z0-9]{2,4}$/i, "")
+    .replace(extension, "")
     .replace(/[[(][^()[\]]*[\])]/g, "")
     .normalize("NFKD")
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, "$1")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 }
 
 /** "Breath of the Wild" fits "The Legend of Zelda Breath of the Wild [ALZP01]". */
-export function namesAgree(a: string, b: string) {
-  const left = comparableName(a);
-  const right = comparableName(b);
+export function namesAgree(
+  a: string,
+  b: string,
+  minimum = 4,
+  extension?: RegExp,
+) {
+  const left = comparableName(a, extension);
+  const right = comparableName(b, extension);
+  // Two characters can be a whole title (原神). Never use a short fragment
+  // or just the shared Latin part of two localized names as proof.
+  if (/(?!\p{ASCII})\p{L}/u.test(left + right)) {
+    return left === right && [...left].length >= 2;
+  }
   return (
-    left.length >= 4 &&
-    right.length >= 4 &&
+    left.length >= minimum &&
+    right.length >= minimum &&
     (left.includes(right) || right.includes(left))
   );
 }
@@ -198,7 +219,7 @@ export function isShareableHint(
     hint &&
     hint.length >= 2 &&
     hint.length <= 120 &&
-    !/[\/\u0000-\u001f\u007f]/.test(hint) &&
+    !/[\\/\u0000-\u001f\u007f]/.test(hint.normalize("NFKC")) &&
     isShareableToken({
       value: hint.toLowerCase(),
       kind: "title_id",

@@ -633,7 +633,7 @@ function ConsoleEmpty({ launching }: { launching: boolean }) {
     <div className="console-empty">
       {launching ? (
         <>
-          <h2>{t("No games to play yet")}</h2>
+          <h2>{t("No games ready to launch yet")}</h2>
           <p>
             {t("Console mode shows the games PlayCounter can start.")}{" "}
             {t("Set a launch file for a game in My Games to see it here.")}
@@ -1146,7 +1146,7 @@ function ConsoleDetails({
     steam: "Steam",
     xbox: "Xbox",
     epic: "Epic Games",
-    direct: t("Its game file"),
+    direct: t("Game file"),
   }[launcher.launchVia];
   const rows: Array<[string, string]> = [
     [t("Playtime"), formatDuration(game.totalSeconds)],

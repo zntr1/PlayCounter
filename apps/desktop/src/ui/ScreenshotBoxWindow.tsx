@@ -161,7 +161,7 @@ export function ScreenshotBoxWindow({
         savingMarks.current = null;
         if (done.ok) {
           waiting.resolve();
-          tell({ text: label("Saved into the picture"), tone: "done" });
+          tell({ text: label("Saved to picture"), tone: "done" });
         } else
           // i18n-exempt: logged only; mark up shows its own message.
           waiting.reject(new Error("The main window didn't save it."));

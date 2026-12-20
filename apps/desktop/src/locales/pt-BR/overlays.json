@@ -44,7 +44,7 @@
   "Add": "Adicionar",
   "Add as": "Adicionar como",
   "No shelf": "Sem prateleira",
-  "Shelves that fill themselves from filters aren't listed.": "Prateleiras que se preenchem por filtros não aparecem.",
+  "Filter-based shelves aren't listed here.": "Prateleiras baseadas em filtros não aparecem aqui.",
   "search, then add": "buscar, depois adicionar",
   "pick": "escolher",
   "close": "fechar",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "Ele aparece enquanto um jogo está rodando.",
   "Added to this session.": "Adicionada a esta sessão.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "A imagem saiu preta. Coloque o jogo em janela sem bordas ou modo janela e tente de novo.",
-  "The game is minimized. Bring it back and try again.": "O jogo está minimizado. Traga-o de volta e tente de novo.",
+  "The game is minimized. Restore the window and try again.": "O jogo está minimizado. Restaure a janela e tente novamente.",
   "PlayCounter couldn't find the game's window.": "O PlayCounter não encontrou a janela do jogo.",
   "PlayCounter couldn't take the screenshot.": "O PlayCounter não conseguiu fazer a captura de tela.",
   "SCREENSHOT SAVED": "CAPTURA SALVA",
@@ -80,7 +80,7 @@
   "This playthrough": "Esta campanha",
   "COUNTERS": "CONTADORES",
   "This game has no counters yet. Add one in the counter box.": "Este jogo ainda não tem contadores. Adicione um na caixa de contadores.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Nenhum contador tem o ícone do controle. Clique nele no contador que o controle deve contar.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "Nenhum contador está vinculado ao controle ainda. Clique no ícone de controle em um contador para escolher.",
   "SCREENSHOTS": "CAPTURAS DE TELA",
   "No screenshots of this game yet.": "Ainda não há capturas de tela deste jogo."
 }

@@ -169,6 +169,32 @@ it("opens the timer with a game and closes it when the game ends", async () => {
   ]);
 });
 
+it("refreshes the playthrough count after a History edit without a scan", async () => {
+  const active = session(1, "2026-10-28T10:00:00Z", { counts: { deaths: 1 } });
+  initializeLiveTimer(pidsById);
+  useAppStore.getState().setDesktopOverlaySetting("liveTimerEnabled", true);
+  useAppStore.setState({ activeSessions: [active] });
+  useAppStore.setState({
+    recentSessions: [
+      {
+        ...active,
+        id: 2,
+        startedAt: "2026-10-27T18:00:00Z",
+        endedAt: "2026-10-27T19:00:00Z",
+        durationSeconds: 3600,
+        counts: { deaths: 4 },
+      },
+    ],
+  });
+  await vi.waitFor(() =>
+    expect(invokeMock).toHaveBeenLastCalledWith("live_timer_show", {
+      payload: expect.objectContaining({
+        counts: [{ id: "deaths", label: null, value: 5 }],
+      }),
+    }),
+  );
+});
+
 it("follows the game to a process that started after it", async () => {
   let pids = [10];
   initializeLiveTimer(() => pids);

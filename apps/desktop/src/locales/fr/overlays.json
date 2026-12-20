@@ -44,7 +44,7 @@
   "Add": "Ajouter",
   "Add as": "Ajouter comme",
   "No shelf": "Aucune étagère",
-  "Shelves that fill themselves from filters aren't listed.": "Les étagères qui se remplissent par filtres n'apparaissent pas.",
+  "Filter-based shelves aren't listed here.": "Les étagères basées sur des filtres n'apparaissent pas ici.",
   "search, then add": "chercher, puis ajouter",
   "pick": "choisir",
   "close": "fermer",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "Il s'affiche pendant qu'un jeu est en cours.",
   "Added to this session.": "Ajoutée à cette session.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "L'image est noire. Passez le jeu en fenêtre sans bordure ou en mode fenêtré, puis réessayez.",
-  "The game is minimized. Bring it back and try again.": "Le jeu est réduit. Rouvrez-le, puis réessayez.",
+  "The game is minimized. Restore the window and try again.": "Le jeu est réduit. Restaurez sa fenêtre et réessayez.",
   "PlayCounter couldn't find the game's window.": "PlayCounter n'a pas trouvé la fenêtre du jeu.",
   "PlayCounter couldn't take the screenshot.": "PlayCounter n'a pas pu prendre la capture d'écran.",
   "SCREENSHOT SAVED": "CAPTURE ENREGISTRÉE",
@@ -80,7 +80,7 @@
   "This playthrough": "Cette partie",
   "COUNTERS": "COMPTEURS",
   "This game has no counters yet. Add one in the counter box.": "Ce jeu n'a pas encore de compteur. Ajoutez-en un dans la boîte des compteurs.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Aucun compteur n'a l'icône manette. Cliquez dessus sur le compteur que la manette doit compter.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "Aucun compteur n'est encore lié à votre manette. Cliquez sur l'icône de manette d'un compteur pour en choisir un.",
   "SCREENSHOTS": "CAPTURES D'ÉCRAN",
   "No screenshots of this game yet.": "Pas encore de capture d'écran de ce jeu."
 }

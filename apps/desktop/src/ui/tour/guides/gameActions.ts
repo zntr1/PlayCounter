@@ -109,7 +109,7 @@ export function gameActionsGuide(): TourDefinition {
         ],
         title: t("Report a wrong match"),
         body: t(
-          "The report asks what the file really is: another game, an app, or a file that is not the game. For a game with several files it first asks which file.",
+          "Pick what the file actually is — another game, an app, or an unrelated file. If the game has multiple files, you'll choose which one first.",
         ),
         task: t(
           "Open <b>Matching</b>, click <b>Report Wrong Match</b> and pick an answer.",

@@ -147,7 +147,7 @@ async function runRefresh(reason: string) {
       tone: "success",
       title: t("{{count}} games added", { count: added.length }),
       detail: t(
-        "New games you play on your Switch now show up in My Games on their own. You can turn this off in Settings under Library import.",
+        "New games you play on your Switch now appear in My Games automatically. You can turn this off in Settings under Library import.",
       ),
     });
   }

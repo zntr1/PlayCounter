@@ -166,7 +166,7 @@ async function finishRoundWithGames(count: number) {
   await act(async () =>
     container.querySelector<HTMLButtonElement>("button")!.click(),
   );
-  await act(async () => findButton("Start the round")!.click());
+  await act(async () => findButton("Start round")!.click());
   await act(async () => {});
 
   for (let i = 0; i < count; i++) {
@@ -292,7 +292,7 @@ describe("Memory lane end screen time-to-beat suggestions", () => {
     await act(async () =>
       container.querySelector<HTMLButtonElement>("button")!.click(),
     );
-    await act(async () => findButton("Start the round")!.click());
+    await act(async () => findButton("Start round")!.click());
     await act(async () => {});
 
     // Marking Played prefetches details before the round even ends.

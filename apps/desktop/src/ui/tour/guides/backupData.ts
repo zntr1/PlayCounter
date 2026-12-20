@@ -34,9 +34,9 @@ export function backupDataGuide(): TourDefinition {
         view: "settings",
         settingsGroup: "backup",
         anchor: a("settings-backup-automatic"),
-        title: t("Backups happen by themselves"),
+        title: t("Backups run automatically"),
         body: t(
-          "Unless you change it, <b>Automatic backups</b> save one backup a week and keep the last five. A backup missed while PlayCounter was closed is caught up the next time it opens.",
+          "By default, <b>Automatic backups</b> run weekly and keep your last five. Missed backups run automatically next time you open PlayCounter.",
         ),
       },
       {
@@ -67,7 +67,7 @@ export function backupDataGuide(): TourDefinition {
         anchor: a("settings-section-transfer"),
         title: t("What stays on this PC"),
         body: t(
-          "Before you use <b>Move to another PC</b>: saved launch paths, ignored apps, watched folders and launcher sign-ins are not in a backup. They stay on this PC.",
+          "When using <b>Move to another PC</b>, launch paths, ignored apps, watched folders, and launcher sign-ins aren't included — they stay on this PC.",
         ),
       },
       {
@@ -97,7 +97,7 @@ export function backupDataGuide(): TourDefinition {
         anchor: a("settings-section-reset"),
         title: t("Reset, if you ever need it"),
         body: t(
-          "<b>Restore default settings</b> resets your preferences and keeps games and history. <b>Start over</b> clears the library, the history and the settings. Your backup files stay either way.",
+          "<b>Restore default settings</b> resets preferences only. <b>Start over</b> wipes your library, history, and settings. Existing backup files are never deleted.",
         ),
       },
       {

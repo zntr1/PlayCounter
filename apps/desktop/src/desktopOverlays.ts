@@ -324,7 +324,7 @@ function overlayCopy(
         event.reason === "no-counters"
           ? t("This game has no counters yet. Add one in the counter box.")
           : t(
-              "No counter has the controller icon. Click it on the counter the controller should count.",
+              "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.",
             ),
       coverUrl: event.coverUrl,
     };
@@ -359,7 +359,7 @@ function overlayCopy(
       black: t(
         "The picture came out black. Switch the game to borderless or windowed, then try again.",
       ),
-      minimized: t("The game is minimized. Bring it back and try again."),
+      minimized: t("The game is minimized. Restore the window and try again."),
       "no-window": t("PlayCounter couldn't find the game's window."),
       failed: t("PlayCounter couldn't take the screenshot."),
       none: t("No screenshots of this game yet."),

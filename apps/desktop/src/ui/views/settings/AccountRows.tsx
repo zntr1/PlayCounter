@@ -97,7 +97,7 @@ function syncDetail(status: SyncStatus | null): {
 } {
   if (!status) {
     return {
-      text: t("Changes go to your account as you make them."),
+      text: t("Changes sync automatically."),
       action: null,
     };
   }
@@ -118,26 +118,26 @@ function syncDetail(status: SyncStatus | null): {
           text: name
             ? one
               ? t(
-                  "One entry does not fit into your account and stays on this PC: {{name}}. Everything else syncs.",
+                  "{{name}} is too large to sync and stays on this PC. Everything else still syncs.",
                   { name },
                 )
               : t(
-                  "Some entries do not fit into your account and stay on this PC, among them {{name}}. Everything else syncs.",
+                  "Some items (including {{name}}) are too large to sync and stay on this PC. Everything else still syncs.",
                   { name },
                 )
             : one
               ? t(
-                  "One entry does not fit into your account and stays on this PC. Everything else syncs.",
+                  "One item is too large to sync and stays on this PC. Everything else still syncs.",
                 )
               : t(
-                  "Some entries do not fit into your account and stay on this PC. Everything else syncs.",
+                  "Some items are too large to sync and stay on this PC. Everything else still syncs.",
                 ),
           action: "sync",
         };
       }
       return {
         text: t(
-          "Last synced {{time}}. Changes go to your account as you make them.",
+          "Last synced {{time}}. Changes sync automatically.",
           { time: formatNumericDateTime(status.at) },
         ),
         action: "sync",
@@ -146,21 +146,21 @@ function syncDetail(status: SyncStatus | null): {
     case "offline":
       return {
         text: t(
-          "No connection to PlayCounter right now. Tracking goes on; your changes are sent when the connection is back.",
+          "Can't reach PlayCounter right now. Tracking continues — your changes will sync once you're back online.",
         ),
         action: "retry",
       };
     case "behind":
       return {
         text: t(
-          "Another PC changed entries this PC has not taken yet. They stay as they are here; everything else syncs.",
+          "Another PC updated some items that haven't synced here yet. They'll stay as they are for now; everything else keeps syncing.",
         ),
         action: "take",
       };
     case "update-required":
       return {
         text: t(
-          "Tracking goes on. Your changes wait on this PC until PlayCounter is updated.",
+          "Tracking continues. Your changes will sync once you update PlayCounter.",
         ),
         action: null,
       };
@@ -168,7 +168,7 @@ function syncDetail(status: SyncStatus | null): {
       if (status.reason === "data-missing") {
         return {
           text: t(
-            "Nearly everything this PC had synced is gone here. Nothing was deleted in your account.",
+            "Most of your synced library is missing on this PC. Don't worry — nothing was deleted from your account.",
           ),
           action: "take",
         };
@@ -176,9 +176,9 @@ function syncDetail(status: SyncStatus | null): {
       return {
         text:
           status.reason === "account-full"
-            ? t("Your account is full. Tracking goes on; nothing more syncs.")
+            ? t("Your account is full. Tracking continues locally, but new changes won't sync.")
             : t(
-                "One entry is too large for your account. Tracking goes on; nothing more syncs.",
+                "An item is too large to sync. Tracking continues locally, but syncing is paused.",
               ),
         action: null,
       };
@@ -204,11 +204,11 @@ function UpdateBanner({ needed }: { needed: string | null }) {
         <span className="text-sm text-text-muted">
           {needed && current
             ? t(
-                "Another PC of your account runs PlayCounter {{needed}}. This PC has {{current}}, and every PC needs the newest version that has synced.",
+                "Another PC on your account is running PlayCounter {{needed}} (this PC has {{current}}). Update to keep syncing.",
                 { needed, current },
               )
             : t(
-                "Another PC of your account runs a newer PlayCounter, and every PC needs the newest version that has synced.",
+                "Another PC on your account is running a newer version of PlayCounter. Update this PC to keep syncing.",
               )}
         </span>
       </div>
@@ -294,7 +294,7 @@ export function HoldsRow({ level, disabled, searchResult }: SettingsRowProps) {
         level={level}
         disabled={disabled}
         title={t("What your account holds")}
-        description={t("The same on every PC of your account.")}
+        description={t("Synced across all your PCs.")}
         below={
           <HoldsList
             holds={holds}
@@ -351,7 +351,7 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
         disabled={disabled}
         title={t("Your PCs and browsers")}
         description={t(
-          "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
+          "PCs and browsers inactive for 3 months are signed out automatically. Local PC libraries stay intact.",
         )}
         control={
           devices.length > 1 ? (
@@ -395,16 +395,16 @@ export function PcsRow({ level, disabled }: SettingsRowProps) {
                           <span className={pill}>{t("Browser")}</span>
                         ) : null}
                         {visit ? (
-                          <span className={pill}>{t("Visit")}</span>
+                          <span className={pill}>{t("Guest")}</span>
                         ) : null}
                       </div>
                       <div className="text-[12.5px] text-text-faint">
                         {browser
-                          ? t("Only looks. Last seen {{date}}", {
+                          ? t("View only · Last seen {{date}}", {
                               date: formatNumericDate(device.lastSeenAt),
                             })
                           : visit
-                            ? t("Visiting since {{date}}. Last seen {{seen}}", {
+                            ? t("Guest since {{date}}. Last seen {{seen}}", {
                                 date: formatNumericDate(device.createdAt),
                                 seen: formatNumericDate(device.lastSeenAt),
                               })
@@ -475,7 +475,7 @@ export function WebLibraryRow({ level, disabled }: SettingsRowProps) {
       disabled={disabled}
       title={t("Your library on your phone")}
       description={t(
-        "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+        "Open playcounter.app/me in any browser and sign in with your account email. It's view-only, so nothing there can change your library.",
       )}
       control={
         <Button
@@ -614,9 +614,9 @@ export function DeleteAccountRow({ level, disabled: off }: SettingsRowProps) {
         title={t("Delete account")}
         description={
           visiting
-            ? t("Not during a visit")
+            ? t("Unavailable in guest mode")
             : t(
-                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+                "Everything in your account will be permanently deleted across all PCs. This PC keeps its local library and keeps working without an account.",
               )
         }
         control={

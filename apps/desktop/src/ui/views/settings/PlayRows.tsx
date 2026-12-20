@@ -106,7 +106,7 @@ export function AutoPauseRow(props: SettingsRowProps) {
       id="autoPause"
       title={t("Pause when you're away")}
       description={t(
-        "The timer pauses after a minute with another app in front or the game minimized, or after 5 minutes without keyboard, mouse or controller input. Time away doesn't count, and it counts on when you play again.",
+        "Pauses after 1 minute in the background or minimized, or 5 minutes with no input. Idle time isn't counted, and the timer resumes when you're back.",
       )}
     />
   );
@@ -300,7 +300,7 @@ export function PlaytimeReminderRow({ level, disabled }: SettingsRowProps) {
       disabled={disabled}
       title={t("Playtime reminder")}
       description={t(
-        "A popup every time today's playtime grows by this much. All games count together.",
+        "Shows a popup reminder every time you add this much playtime today, across all games.",
       )}
       control={
         <>
@@ -424,11 +424,11 @@ export function ScreenshotFolderRow({ level, disabled }: SettingsRowProps) {
           ? t("The folder could not be opened.")
           : folder
             ? t(
-                "Pictures from the screenshot key go to {{folder}}, one folder per game. They stay there if you uninstall PlayCounter.",
+                "Screenshots are saved to {{folder}}, one folder per game. They stay there even if you uninstall PlayCounter.",
                 { folder },
               )
             : t(
-                "Pictures from the screenshot key go to your Pictures folder, one folder per game.",
+                "Screenshots are saved in your Pictures folder, one folder per game.",
               )
       }
       control={
@@ -474,7 +474,7 @@ export function PopupMonitorRow({ level, disabled }: SettingsRowProps) {
       disabled={disabled}
       title={t("Popup monitor")}
       description={t(
-        "Popups appear on this display. Hotkey popups, boxes and timers you start by hand use it too. If it is disconnected, PlayCounter uses your primary monitor.",
+        "Popups, overlays, and timers appear on this monitor. If it's disconnected, PlayCounter falls back to your primary display.",
       )}
       control={<DesktopOverlayMonitorSelect />}
     />

@@ -109,7 +109,7 @@ async function runSync(reason: string): Promise<number> {
       tone: "success",
       title: t("{{count}} games added", { count: added }),
       detail: t(
-        "Games you install in Steam, Battle.net, Epic Games or GOG now show up in My Games on their own. You can turn this off in Settings under Library import.",
+        "Games you install in Steam, Battle.net, Epic Games, or GOG now appear in My Games automatically. You can turn this off in Settings under Library import.",
       ),
     });
   }

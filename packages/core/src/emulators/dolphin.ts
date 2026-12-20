@@ -4,6 +4,7 @@ import type {
 } from "@playcounter/shared";
 import {
   basename,
+  isShareableHint,
   isShareableToken,
   normalizeToken,
   stripQuotes,
@@ -207,24 +208,21 @@ function finalizeSignal(
   parsed: ParsedSignal,
   context: EmulatorReadContext,
 ): EmulatorContentSignal {
-  const shareable = isShareableToken({
-    value: parsed.value,
-    kind: parsed.kind,
-    trust: parsed.trust,
-    privateTokens: context.privateTokens,
-  });
-  const normalizedSearchHint = parsed.searchHint?.toLowerCase() ?? "";
-  const searchHintContainsPrivateToken = context.privateTokens
-    .map((token) => token.trim().toLowerCase())
-    .filter((token) => token.length >= 2)
-    .some((token) => normalizedSearchHint.includes(token));
+  const shareable =
+    /^[\p{L}\p{N}]/u.test(parsed.value) &&
+    isShareableToken({
+      value: parsed.value,
+      kind: parsed.kind,
+      trust: parsed.trust,
+      privateTokens: context.privateTokens,
+    });
   return {
     ...parsed,
     shareable,
     shareableSearchHint:
       shareable &&
       parsed.shareableSearchHint === true &&
-      !searchHintContainsPrivateToken,
+      isShareableHint(parsed.searchHint, context.privateTokens),
   };
 }
 

@@ -204,10 +204,15 @@ import { normalizeCollapsedSections } from "./sectionCollapse";
 import { normalizeSessions,splitStoredSessions } from "@playcounter/core/sessionPersistence";
 import {
   combineSessions,
-  editSession,
   splitSession,
+  type CountChanges,
   type SessionTimes,
 } from "./sessionEdits";
+import {
+  prepareSessionEdit,
+  type HistoryChange,
+  type NewSessionCounter,
+} from "./personalLibraryStore";
 import {
   journalNote,
   playthroughName
@@ -9217,13 +9222,11 @@ export function removeHistorySession(sessionId: number) {
 
 // Edit, split and combine store like a new session does: sorted, the oldest
 // beyond the limit moved into the archive, achievements checked again.
-function changeHistorySessions(
-  change: (sessions: Session[]) => Session[],
-  message: string,
-) {
+function changeHistorySessions(change: HistoryChange, message: string) {
   useAppStore.setState((state) => {
-    const { kept, removed } = splitStoredSessions(change(state.recentSessions));
+    const { kept, removed } = splitStoredSessions(change.recentSessions);
     return {
+      ...change,
       recentSessions: kept,
       ...foldSessionsIntoArchive(
         state.archivedSeconds,
@@ -9240,24 +9243,37 @@ function changeHistorySessions(
   evaluateAndStoreMilestones();
 }
 
-export function editHistorySession(sessionId: number, times: SessionTimes) {
-  changeHistorySessions(
-    (sessions) => editSession(sessions, sessionId, times),
-    `history session edited ${sessionId}`,
+export function editHistorySession(
+  sessionId: number,
+  times: SessionTimes | null,
+  countChanges?: CountChanges,
+  additions?: readonly NewSessionCounter[],
+) {
+  const change = prepareSessionEdit(
+    useAppStore.getState(),
+    sessionId,
+    times,
+    countChanges,
+    additions,
   );
+  if (!change) return false;
+  changeHistorySessions(change, `history session edited ${sessionId}`);
+  return true;
 }
 
 export function splitHistorySession(sessionId: number, pause: SessionTimes) {
   const newId = createSessionId();
+  const { recentSessions } = useAppStore.getState();
   changeHistorySessions(
-    (sessions) => splitSession(sessions, sessionId, pause, newId),
+    { recentSessions: splitSession(recentSessions, sessionId, pause, newId) },
     `history session split ${sessionId} -> ${newId}`,
   );
 }
 
 export function combineHistorySessions(firstId: number, secondId: number) {
+  const { recentSessions } = useAppStore.getState();
   changeHistorySessions(
-    (sessions) => combineSessions(sessions, firstId, secondId),
+    { recentSessions: combineSessions(recentSessions, firstId, secondId) },
     `history sessions combined ${firstId} + ${secondId}`,
   );
 }

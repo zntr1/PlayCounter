@@ -23,7 +23,7 @@ export function whileYouPlayGuide(): TourDefinition {
         anchor: a("nav-settings"),
         title: t("Turn on what you liked"),
         body: t(
-          "Start a game and try Pause. If you liked the clock, the reminder or the keys, turn them on under <b>Settings</b>, on the pages While you play and Keyboard shortcuts.",
+          "Launch a game to try Pause. Turn on the live timer, reminders, or hotkeys anytime in <b>Settings</b> under While you play and Keyboard shortcuts.",
         ),
       }
     : {
@@ -82,7 +82,7 @@ export function whileYouPlayGuide(): TourDefinition {
         advanceOn: { type: "event", name: "demo.step-completed" },
         title: t("Stop a timer you started"),
         body: t(
-          "A PC game needs no stop: its session ends and is saved when you close the game. Only a timer you started by hand, for console play, has <b>Stop</b> here.",
+          "PC games save automatically when you close them. <b>Stop</b> only appears for manual timers, like when tracking console play.",
         ),
         task: t("Click <b>Stop</b> next to the clock."),
       },
@@ -94,7 +94,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("A clock in your game"),
         body: t(
-          "<b>Live timer</b> puts a small clock into your game's window, so you see the session time without leaving the game. It is off until you turn it on. Games in exclusive fullscreen hide it.",
+          "<b>Live timer</b> shows a small clock right over your game (off by default). Note: it can't appear over exclusive fullscreen games.",
         ),
       },
       {
@@ -105,7 +105,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("Its corner, and its own pause"),
         body: t(
-          "<b>Timer position</b> picks the corner. In the game, clicks go through the clock; rest the mouse on it and it shows a pause button of its own.",
+          "Pick a corner with <b>Timer position</b>. In-game clicks pass right through it — hover over the clock to reveal a pause button.",
         ),
       },
       {
@@ -116,7 +116,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("A reminder to take a break"),
         body: t(
-          "<b>Playtime reminder</b> is off until you pick a span. Then a popup comes every time today's playtime, all games together, has grown by that much.",
+          "Pick an interval for <b>Playtime reminder</b> to get a break popup each time your total playtime today adds up to that amount.",
         ),
       },
       {
@@ -127,7 +127,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("Keys that work inside the game"),
         body: t(
-          "Under <b>While you play</b>, set shortcuts to show the session time, open a note, move the clock, pause the timer, restart the session or start the next playthrough. Click a field and press your preferred keys.",
+          "Under <b>While you play</b>, set shortcuts to check time, take a note, pause, or switch playthroughs. Click any field and press your keys.",
         ),
       },
       finish,

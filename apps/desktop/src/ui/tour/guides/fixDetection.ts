@@ -82,7 +82,7 @@ export function fixDetectionGuide(): TourDefinition {
       {
         id: "software",
         ...exercise("software"),
-        title: t("Count an app that is no game"),
+        title: t("Track a non-game app"),
         body: t(
           "Discord, a launcher, a tool you work in: software is counted on its own page and never as a game.",
         ),

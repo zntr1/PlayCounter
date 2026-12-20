@@ -1,6 +1,11 @@
 import type { Session } from "@playcounter/shared";
 import { SESSION_NOTE_LIMIT } from "@playcounter/core/personalLibrary";
-import { addCounts } from "@playcounter/core/counters";
+import {
+  addCounts,
+  COUNT_LIMIT,
+  sanitizeCounts,
+  withCounts,
+} from "@playcounter/core/counters";
 import { isSamePc } from "@playcounter/core/pcNames";
 
 /* Edit, split and combine History sessions. A session stays "start to end":
@@ -44,18 +49,34 @@ function newestFirst(sessions: Session[]) {
   );
 }
 
-/** Moves a session's start and end. Everything else on it stays. */
+/** Only the counters the player changed, with zero meaning clear. */
+export type CountChanges = Record<string, number>;
+
+export function validSessionCount(value: number) {
+  return Number.isInteger(value) && value >= 0 && value <= COUNT_LIMIT;
+}
+
+/** Leave untouched times exactly as recorded, including seconds and day-only
+ *  sessions. Apply counter edits to the latest session, so other counts that
+ *  arrived while the editor was open survive. */
 export function editSession(
   sessions: Session[],
   sessionId: number,
-  times: SessionTimes,
+  times: SessionTimes | null,
+  countChanges: CountChanges = {},
 ): Session[] {
-  if (!(times.endMs - times.startMs >= minuteMs)) return sessions;
-  return newestFirst(
-    sessions.map((session) =>
-      session.id === sessionId ? withTimes(session, times) : session,
-    ),
-  );
+  if (times && !(times.endMs - times.startMs >= minuteMs)) return sessions;
+  const values = Object.values(countChanges);
+  if ((!times && !values.length) || !values.every(validSessionCount))
+    return sessions;
+  const edited = sessions.map((session) => {
+    if (session.id !== sessionId) return session;
+    const next = times ? withTimes(session, times) : session;
+    return values.length
+      ? withCounts(next, sanitizeCounts({ ...session.counts, ...countChanges }))
+      : next;
+  });
+  return times ? newestFirst(edited) : edited;
 }
 
 /** Cuts a break out of a session. The later part keeps the id and the note

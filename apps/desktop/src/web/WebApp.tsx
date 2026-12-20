@@ -148,7 +148,7 @@ function Library() {
           <div className="grid justify-items-center gap-4 py-24 text-sm">
             <p role="status" className="text-text-muted">{t("Offline")}</p>
             <button className="font-semibold text-accent" onClick={() => void refreshLibrary()}>
-              {t("Look for changes")}
+              {t("Refresh")}
             </button>
             <button className="text-text-muted hover:text-text" onClick={() => void signOut()}>
               {accounts("Sign out")}
@@ -212,8 +212,8 @@ function RefreshButton() {
   return (
     <button
       type="button"
-      title={t("Look for changes")}
-      aria-label={t("Look for changes")}
+      title={t("Refresh")}
+      aria-label={t("Refresh")}
       disabled={loading}
       onClick={() => void refreshLibrary()}
       className="grid h-[38px] w-[38px] place-items-center rounded-[10px] text-text-muted hover:bg-surface-hover hover:text-text"

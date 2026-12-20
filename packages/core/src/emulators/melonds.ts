@@ -1,4 +1,9 @@
-import { basename, isShareableToken, normalizeToken } from "./signals";
+import {
+  basename,
+  isShareableToken,
+  normalizeEmulatorName,
+  normalizeToken,
+} from "./signals";
 import type {
   EmulatorAdapter,
   EmulatorContentSignal,
@@ -43,7 +48,7 @@ function identifyFile(
   context: EmulatorReadContext,
   detectionSource: EmulatorDetectionSource,
 ): EmulatorContentSignal | null {
-  const fileName = romName(path).normalize("NFKC");
+  const fileName = normalizeEmulatorName(romName(path));
   if (
     !CONTENT_EXTENSION.test(fileName) ||
     /[\u0000-\u001f\u007f]/.test(fileName)
@@ -109,7 +114,9 @@ export const melondsAdapter: EmulatorAdapter = {
       identifyFile(target.filePath, context, "launch_arguments"),
     discoverTarget: discoverMelonDSLaunchTarget,
     validateTargetForMapping: (mapping, target) => {
-      const value = fileIdentity(romName(target.filePath).normalize("NFKC"));
+      const value = fileIdentity(
+        normalizeEmulatorName(romName(target.filePath)),
+      );
       return value && value === mapping.contentValue
         ? { valid: true, association: "proven" }
         : { valid: false, reason: "content-name-mismatch" };

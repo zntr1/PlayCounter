@@ -19,7 +19,7 @@ export function syncLine(
     case "offline":
       return { tone: "wait", label: t("Waiting for a connection") };
     case "behind":
-      return { tone: "wait", label: t("Behind your account") };
+      return { tone: "wait", label: t("Out of sync") };
     case "update-required":
       return { tone: "stop", label: t("Update needed") };
     default:

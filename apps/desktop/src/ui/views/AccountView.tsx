@@ -57,7 +57,7 @@ function SignedOut() {
           {ended ? (
             <p className="rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2.5 text-sm leading-6 text-text-muted">
               {t(
-                "This PC was signed out of {{email}}. Sign in again and it goes on where it stopped: what it tracked since then goes to your account.",
+                "This PC was signed out of {{email}}. Sign in again to pick up where you left off — anything tracked since then will sync to your account.",
                 { email: ended.email },
               )}
             </p>

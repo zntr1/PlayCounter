@@ -414,7 +414,7 @@ export function GameScreenshotsTab({
       addToast({
         tone: "success",
         title: t("Linked {{count}} files", { count: picked.length }),
-        detail: t("Your files stay where they are on disk."),
+        detail: t("Your files stay right where they are."),
       });
     } catch (error) {
       console.error("link media files failed", error);
@@ -516,13 +516,13 @@ export function GameScreenshotsTab({
       await relocateMediaFile(gameKey, oldPath, next);
       addToast({
         tone: "success",
-        title: t("File relocated"),
+        title: t("File relinked"),
       });
     } catch (error) {
       console.error("relocate media file failed", error);
       addToast({
         tone: "error",
-        title: t("Could not relocate file"),
+        title: t("Could not relink file"),
       });
     }
   }
@@ -633,7 +633,7 @@ export function GameScreenshotsTab({
               />
               <span>
                 {t(
-                  "{{count}} linked files could not be found right now. Reconnect the drive, relocate, or unlink them.",
+                  "{{count}} linked files are missing. Reconnect their drive, locate them again, or unlink them.",
                   { count: missingCount },
                 )}
               </span>
@@ -828,7 +828,7 @@ export function GameScreenshotsTab({
                                   }
                                   className="rounded-md border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-text transition hover:border-accent hover:text-accent-ink"
                                 >
-                                  {t("Relocate…")}
+                                  {t("Locate…")}
                                 </button>
                                 <button
                                   type="button"
@@ -920,7 +920,7 @@ export function GameScreenshotsTab({
                         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
                           <span className="min-w-0 truncate" title={shot.name}>
                             {seconds
-                              ? t("{{takenAt}} · session of {{duration}}", {
+                              ? t("{{takenAt}} · {{duration}} session", {
                                   takenAt,
                                   duration: formatDuration(
                                     seconds,
@@ -964,7 +964,7 @@ export function GameScreenshotsTab({
                 <p className="text-xs text-text-muted">
                   {canLink
                     ? t(
-                        "Link screenshots or video clips from File Explorer, link a GeForce or OBS folder, or drag and drop files here. Nothing is copied.",
+                        "Link screenshots, clips, or a GeForce/OBS folder — or just drop files here. Nothing gets copied.",
                       )
                     : hotkey
                       ? t(
@@ -1067,7 +1067,7 @@ export function MediaDropOverlay({
           </h3>
           <p className="text-sm text-text-muted">
             {t(
-              "Files and folders are linked in place — nothing is copied.",
+              "Files and folders stay where they are — nothing is copied.",
             )}
           </p>
           {paths.length > 0 ? (

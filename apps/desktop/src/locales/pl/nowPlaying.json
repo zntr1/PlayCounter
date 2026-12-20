@@ -56,7 +56,7 @@
   "Did you launch one of these?": "Czy to jedna z tych gier została uruchomiona?",
   "Offline - track it under a name you type...": "Offline - śledź pod wpisaną nazwą...",
   "Track it under a name you type...": "Śledź pod wpisaną nazwą...",
-  "Search the database. The pick counts for this folder and is sent for review.": "Przeszukaj bazę danych. Wybór dotyczy tego folderu i zostaje wysłany do weryfikacji.",
+  "Search the database. Your choice applies to this folder and will be sent for review.": "Przeszukaj bazę danych. Twój wybór dotyczy tego folderu i zostanie wysłany do weryfikacji.",
   "Search the database and send the match in for review.": "Przeszukaj bazę danych i wyślij powiązanie do weryfikacji.",
   "Track it under a name you type yourself. Stays on this PC only.": "Śledź pod nazwą wpisaną samodzielnie. Zostaje tylko na tym PC.",
   "{{exeName}} is an app, part of a game, or you're not sure: choose what it is.": "{{exeName}} to aplikacja, część gry albo nie masz pewności: wybierz, czym jest.",
@@ -124,7 +124,7 @@
   "Add one: {{counter}}": "Dodaj jeden: {{counter}}",
   "Add a counter to count deaths, tries or anything else.": "Dodaj licznik, aby liczyć śmierci, próby albo cokolwiek innego.",
   "+ Add counter": "+ Dodaj licznik",
-  "Hide the hidden ones": "Schowaj ukryte",
+  "Hide hidden counters": "Schowaj ukryte liczniki",
   "Show {{count}} hidden_one": "Pokaż {{count}} ukryty",
   "Show {{count}} hidden_few": "Pokaż {{count}} ukryte",
   "Show {{count}} hidden_many": "Pokaż {{count}} ukrytych",
@@ -137,6 +137,6 @@
   "Remove the key from {{counter}}": "Usuń klawisz z „{{counter}}”",
   "Count {{counter}} here, or give it a key of its own.": "Licznik „{{counter}}”: licz tutaj albo przypisz mu własny klawisz.",
   "{{key}} takes the last one back.": "{{key}} cofa ostatnie liczenie.",
-  "View/Create/Share + D-pad up counts this one. Click to stop.": "View/Create/Share + krzyżak w górę liczy ten licznik. Kliknij, aby przestać.",
+  "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.": "Skrót na kontrolerze aktywny (View/Create/Share + krzyżak w górę). Kliknij, aby wyłączyć.",
   "Count this one with View/Create/Share + D-pad up.": "Licz ten licznik przez View/Create/Share + krzyżak w górę."
 }

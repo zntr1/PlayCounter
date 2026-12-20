@@ -75,7 +75,7 @@ export const bluestacksAdapter: EmulatorAdapter = {
   platformLabel: "Android",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("Android games, mappings, and emulator playtime");
+    return t("Android games, matches, and emulator playtime");
   },
   exeNames: ["hd-player.exe"],
   read(signals, context) {

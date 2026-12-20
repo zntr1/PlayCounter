@@ -242,7 +242,7 @@ export function PaceChart({
       )}
       <ChartTooltip state={tooltip.state} onClose={tooltip.hide} />
       <span className="sr-only">
-        {t("Running total: {{current}}, the period before: {{previous}}", {
+        {t("Total so far: {{current}} (previous period: {{previous}})", {
           current: formatDuration(currentTotals.at(-1) ?? 0, showDurationDays),
           previous: formatDuration(
             previousTotals.at(-1) ?? 0,

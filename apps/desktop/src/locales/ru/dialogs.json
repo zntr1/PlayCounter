@@ -228,7 +228,7 @@
   "Undo": "Отменить",
   "This is a sample: nothing was added to your library.": "Это пример: в вашу библиотеку ничего не добавлено.",
   "Sample pictures. Nothing is searched or saved.": "Картинки-примеры. Ничего не ищется и не сохраняется.",
-  "Goals, plans and anything else for this playthrough. Where you stopped goes on the session.": "Цели, планы и всё остальное для этого прохождения. Где вы остановились, записывается в сессию.",
+  "Goals, plans, and notes for this playthrough. Add where you left off to each session.": "Цели, планы и заметки для этого прохождения. А где вы остановились — лучше отмечать в самой сессии.",
   "Add a note — goals, plans, or reminders…": "Добавьте заметку — цели, планы или напоминания…",
   "Playthrough {{number}}": "Прохождение {{number}}",
   "The journal has changed. Check the sessions and try again.": "Дневник изменился. Проверьте сессии и повторите попытку.",
@@ -247,7 +247,7 @@
   "Start a new playthrough here": "Начать новое прохождение отсюда",
   "Timeline": "Хронология",
   "Finish playthrough": "Завершить прохождение",
-  "Media without a session": "Медиафайлы без привязки к сессии",
+  "Screenshots without a session": "Скриншоты без сессии",
   "Playthroughs": "Прохождения",
   "Edit playthrough": "Изменить прохождение",
   "For new sessions": "Для новых сессий",
@@ -259,5 +259,5 @@
   "Break · {{weeks}} wk": "Перерыв · {{weeks}} нед.",
   "Show more sessions": "Показать ещё сессии",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "В этом прохождении сейчас идёт сессия. Сначала закройте игру или перенесите сессию в другое прохождение.",
-  "No sessions recorded in this playthrough yet. Play or log a session first.": "В этом прохождении пока нет сессий. Сначала сыграйте или добавьте сессию."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "В этом прохождении пока нет сессий. Сначала поиграйте или внесите сессию вручную."
 }

@@ -599,7 +599,7 @@ export function HistoryDatePicker({
                   className="h-1.5 w-1.5 rounded-full bg-accent"
                 />
                 {t(
-                  "Days you played · click a month's name to take the whole month",
+                  "Days you played · click a month name to pick the whole month",
                 )}
               </p>
             </>

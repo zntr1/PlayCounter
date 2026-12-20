@@ -20,6 +20,16 @@ beforeEach(() => {
 });
 
 describe("the per-folder list", () => {
+  it("retains non-Latin filenames without merging distinct names", async () => {
+    const { isGenericExeName, setPerFolderFiles } = await newStart();
+    setPerFolderFiles(["起動.exe", "ゲーム2.exe"]);
+    expect(isGenericExeName("起動.exe")).toBe(true);
+    expect(isGenericExeName("別物.exe")).toBe(false);
+    expect(isGenericExeName("ゲーム2.exe")).toBe(true);
+    expect(isGenericExeName("別物2.exe")).toBe(false);
+    expect(isGenericExeName("Game日本.exe")).toBe(true);
+  });
+
   it("knows only the built-in names on the first start, before any request", async () => {
     const { isGenericExeName } = await newStart();
 
@@ -75,6 +85,19 @@ describe("picking the Play file of an imported game", () => {
     relativePath: fileName,
     sizeBytes: 50_000_000,
     depth: 0,
+  });
+
+  it("only awards a title bonus to a matching executable with a nonempty name", async () => {
+    const { importExeCandidates } = await newStart();
+    for (const title of ["猫探偵", "Космос", "Space"]) {
+      const ranked = importExeCandidates(
+        [file("設定.exe"), file("---.exe"), file(title + ".exe")],
+        [],
+        title,
+      );
+      expect(ranked[0].fileName).toBe(title + ".exe");
+      expect(ranked[0].score - ranked[1].score).toBe(1000);
+    }
   });
 
   it("ranks a name from the server as low as a built-in shared name", async () => {

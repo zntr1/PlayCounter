@@ -101,7 +101,7 @@ export type ScreenshotBoxLabel =
   | "Enter saves · Esc cancels"
   | "“{{caption}}”"
   | "Moved to the Recycle Bin"
-  | "Saved into the picture"
+  | "Saved to picture"
   | "That didn't work"
   | "The picture may have been moved or deleted."
   | "The caption couldn't be saved."
@@ -148,7 +148,7 @@ function screenshotBoxLabels(): Record<ScreenshotBoxLabel, string> {
     "Enter saves · Esc cancels": t("Enter saves · Esc cancels"),
     "“{{caption}}”": t("“{{caption}}”", { caption: "{{caption}}" }),
     "Moved to the Recycle Bin": t("Moved to the Recycle Bin"),
-    "Saved into the picture": t("Saved into the picture"),
+    "Saved to picture": t("Saved to picture"),
     "That didn't work": t("That didn't work"),
     "The picture may have been moved or deleted.": t(
       "The picture may have been moved or deleted.",

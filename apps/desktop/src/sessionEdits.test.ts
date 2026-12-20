@@ -135,6 +135,48 @@ describe("the edit box: type any two, the third fills in", () => {
 });
 
 describe("editSession", () => {
+  it("can add counts without rewriting an old day-only session or a short lap", () => {
+    const day = session("12:00", "13:00", {
+      dayOnly: true,
+      origin: "iphone",
+      endedAt: null,
+      durationSeconds: 3617,
+    });
+    const lap = session("10:00", "10:01", {
+      playthroughLap: true,
+      durationSeconds: 12,
+      endedAt: new Date(at("10:00") + 12_000).toISOString(),
+    });
+    for (const entry of [day, lap]) {
+      expect(editSession([entry], entry.id, null, { deaths: 3 })).toEqual([
+        { ...entry, counts: { deaths: 3 } },
+      ]);
+    }
+  });
+
+  it("changes times and counts together or rejects the whole edit", () => {
+    const entry = session("10:00", "11:00", { counts: { deaths: 6 } });
+    const sessions = [entry];
+    const times = { startMs: at("10:15"), endMs: at("11:00") };
+    expect(
+      editSession(sessions, entry.id, times, { deaths: 1 })[0],
+    ).toMatchObject({
+      durationSeconds: 45 * 60,
+      counts: { deaths: 1 },
+    });
+    for (const deaths of [-1, 0.1, NaN, 10_000_001]) {
+      expect(editSession(sessions, entry.id, times, { deaths })).toBe(sessions);
+    }
+    expect(
+      editSession(
+        sessions,
+        entry.id,
+        { ...times, endMs: times.startMs },
+        { deaths: 1 },
+      ),
+    ).toBe(sessions);
+  });
+
   it("moves start and end and keeps everything else", () => {
     const edited = session("20:00", "21:00", {
       note: "Beat Hornet",

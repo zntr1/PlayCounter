@@ -51,7 +51,7 @@ const APP_USER_AGENT: &str = "com.nintendo.znej/3.0.3 (iOS/26.0.1)";
 /// Nintendo answers 400 without a locale. English titles match IGDB best.
 const LOCALE: &str = "en-GB";
 const CANCELLED: &str = "Nintendo sign-in was cancelled.";
-const UNAVAILABLE: &str = "Nintendo could not provide your play history. Try again later.";
+const UNAVAILABLE: &str = "Couldn't load your Nintendo play history. Please try again later.";
 const REFUSED: &str = "Nintendo sign-in expired or could not be verified. Please sign in again.";
 const NOT_SAVED: &str = "Could not securely save the Nintendo sign-in. Please try again.";
 const NOT_OPENED: &str = "Could not open Nintendo sign-in. Please try again.";
@@ -1054,7 +1054,7 @@ async fn run_account_session(
                     was_cancelled = true;
                     Err(CANCELLED.into())
                 },
-                _ = rejected_navigation => Err("Nintendo tried to open an unsupported sign-in page. Use Sign in with a link instead.".into()),
+                _ = rejected_navigation => Err("Nintendo opened a sign-in page PlayCounter doesn't support. Use “Sign in with a link” instead.".into()),
                 result = tokio::time::timeout(LINK_VALID_FOR, async {
                     setup?;
                     sign_in.navigate(authorize_url(&pkce)).map_err(|_| NOT_OPENED)?;
@@ -1106,7 +1106,7 @@ async fn run_account_session(
                 // Leave the slot locked; restarting the app destroys its
                 // private profile. Never reuse an uncleared session.
                 return Err(
-                    "Could not clear the Nintendo sign-in session. Close PlayCounter before signing in again."
+                    "Couldn't reset your Nintendo sign-in. Restart PlayCounter and try signing in again."
                         .into(),
                 );
             }
