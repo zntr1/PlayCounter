@@ -85,7 +85,7 @@ importers:
         version: 19.2.3(@types/react@19.2.15)
       '@vitejs/plugin-react':
         specifier: ^4.7.0
-        version: 4.7.0(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
+        version: 4.7.0(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
       autoprefixer:
         specifier: ^10.5.5
         version: 10.5.5(postcss@8.5.28)
@@ -102,11 +102,11 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
       vite:
-        specifier: ^6.4.3
-        version: 6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
+        specifier: ^6.4.6
+        version: 6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
       vitest:
         specifier: ^4.1.11
-        version: 4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
+        version: 4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
 
   packages/core:
     dependencies:
@@ -122,7 +122,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^4.1.11
-        version: 4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
+        version: 4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
 
   packages/shared:
     devDependencies:
@@ -1342,9 +1342,9 @@ packages:
   siginfo@2.0.0:
     resolution: {integrity: sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==}
 
-  source-map-js@1.2.1:
-    resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
-    engines: {node: '>=0.10.0'}
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+    engines: {node: '>=6.0.0'}
 
   stackback@0.0.2:
     resolution: {integrity: sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==}
@@ -1433,8 +1433,8 @@ packages:
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
-  vite@6.4.3:
-    resolution: {integrity: sha512-NTKlcQjlAK7MlQoyb6LgaqHc8sso/pVyUJYWMws3jg21uTJw/LddqIFPcPqP6PzpgbIcZyKI85sFE4HBrQDA8A==}
+  vite@6.4.6:
+    resolution: {integrity: sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
     hasBin: true
     peerDependencies:
@@ -1523,8 +1523,8 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -2089,7 +2089,7 @@ snapshots:
     dependencies:
       '@types/node': 22.19.19
 
-  '@vitejs/plugin-react@4.7.0(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))':
+  '@vitejs/plugin-react@4.7.0(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))':
     dependencies:
       '@babel/core': 7.29.7
       '@babel/plugin-transform-react-jsx-self': 7.27.1(@babel/core@7.29.7)
@@ -2097,7 +2097,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
+      vite: 6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
     transitivePeerDependencies:
       - supports-color
 
@@ -2110,13 +2110,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.11(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))':
+  '@vitest/mocker@4.1.11(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))':
     dependencies:
       '@vitest/spy': 4.1.11
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
+      vite: 6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
 
   '@vitest/pretty-format@4.1.11':
     dependencies:
@@ -2342,7 +2342,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.21.3
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -2478,7 +2478,7 @@ snapshots:
     dependencies:
       nanoid: 3.3.18
       picocolors: 1.1.1
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   prettier@3.8.3: {}
 
@@ -2563,7 +2563,7 @@ snapshots:
 
   siginfo@2.0.0: {}
 
-  source-map-js@1.2.1: {}
+  source-map-js@1.3.0: {}
 
   stackback@0.0.2: {}
 
@@ -2673,7 +2673,7 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3):
+  vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.7)
@@ -2687,10 +2687,10 @@ snapshots:
       jiti: 1.21.7
       tsx: 4.22.3
 
-  vitest@4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)):
+  vitest@4.1.11(@types/node@22.19.19)(happy-dom@20.14.0)(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)):
     dependencies:
       '@vitest/expect': 4.1.11
-      '@vitest/mocker': 4.1.11(vite@6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
+      '@vitest/mocker': 4.1.11(vite@6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3))
       '@vitest/pretty-format': 4.1.11
       '@vitest/runner': 4.1.11
       '@vitest/snapshot': 4.1.11
@@ -2707,7 +2707,7 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 6.4.3(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
+      vite: 6.4.6(@types/node@22.19.19)(jiti@1.21.7)(tsx@4.22.3)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.19.19
@@ -2722,7 +2722,7 @@ snapshots:
       siginfo: 2.0.0
       stackback: 0.0.2
 
-  ws@8.21.3: {}
+  ws@8.23.4: {}
 
   yallist@3.1.1: {}
 

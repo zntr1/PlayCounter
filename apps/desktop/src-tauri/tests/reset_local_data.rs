@@ -14,6 +14,20 @@ mod notification_overlay {
     pub const MAIN_LABEL: &str = "main";
 }
 
+// This isolated profile belongs to the owner and has no active visit.
+mod visit {
+    pub fn owner_only(_app: &tauri::AppHandle) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+mod media {
+    pub mod commands {
+        pub const STORE_FILE: &str = "game-media.json";
+        pub const PREVIEWS_DIR: &str = "media-previews";
+    }
+}
+
 // The synthetic profile holds no launcher sign-ins to end.
 mod library {
     pub mod kept_logins {
@@ -105,6 +119,11 @@ fn native_reset_preserves_backups_and_reopens_with_a_new_identity() {
                 fs::create_dir_all(data.join("backups/automatic")).unwrap();
                 fs::create_dir_all(data.join("custom-backups")).unwrap();
                 fs::write(data.join("covers/1.png"), "synthetic cover").unwrap();
+                let media_index = data.join(media::commands::STORE_FILE);
+                let previews = data.join(media::commands::PREVIEWS_DIR);
+                fs::write(&media_index, "{}").unwrap();
+                fs::create_dir_all(&previews).unwrap();
+                fs::write(previews.join("1.png"), "synthetic preview").unwrap();
                 let backups = [
                     (data.join("backups/playcounter-backup-123.json"), "safety backup"),
                     (data.join(format!("backups/automatic/playcounter-auto-123-{}.json", uuid::Uuid::new_v4())), "automatic backup"),
@@ -119,6 +138,8 @@ fn native_reset_preserves_backups_and_reopens_with_a_new_identity() {
 
                 reset::reset_local_data(checker.clone(), window.clone()).await.unwrap();
                 assert!(!data.join("covers").exists());
+                assert!(!media_index.exists());
+                assert!(!previews.exists());
                 for (path, contents) in &backups {
                     assert_eq!(fs::read_to_string(path).unwrap(), *contents);
                 }
