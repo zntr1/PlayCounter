@@ -35,6 +35,12 @@ import {
 } from "@playcounter/core/library/playtimeFloor";
 import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { useCoverUrl, usePickedCovers } from "../../pickedCovers";
+import {
+  prepareSessionEdit,
+  type HistoryChange,
+  type NewSessionCounter,
+  type PersonalLibraryState,
+} from "../../personalLibraryStore";
 import { thisPcName } from "../../thisPc";
 import {
   createGameIdentityResolver,
@@ -43,11 +49,11 @@ import {
 } from "../../store";
 import {
   combineSessions,
-  editSession,
   overlappingSession,
   sessionNeighbours,
   sessionTimes,
   splitSession,
+  type CountChanges,
   type SessionTimes,
 } from "../../sessionEdits";
 import {
@@ -100,6 +106,7 @@ export type HistoryTab = "sessions" | "insights" | "games";
 type PendingChange = {
   kind: "edit" | "split" | "combine";
   session: Session;
+  counterId?: string;
 };
 
 /** What a guide's step asks of its sample history
@@ -824,7 +831,8 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   ]);
 
   const requestEdit = useCallback(
-    (session: Session) => setPendingChange({ kind: "edit", session }),
+    (session: Session, counterId?: string) =>
+      setPendingChange({ kind: "edit", session, counterId }),
     [],
   );
   const requestSplit = useCallback(
@@ -846,41 +854,51 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   // The tour's sample History runs the same change on its own store.
   const applyChange = useCallback(
     (
-      change: (sessions: Session[]) => Session[],
-      save: () => void,
+      change: (state: PersonalLibraryState) => HistoryChange | null,
+      save: () => boolean | void,
       focusId: number,
     ) => {
-      if (practice)
-        libraryApi.setState((state) => ({
-          recentSessions: change(state.recentSessions),
-        }));
-      else save();
+      if (practice) {
+        const next = change(libraryApi.getState());
+        if (!next) return false;
+        libraryApi.setState(next);
+      } else if (save() === false) return false;
       setPendingChange(null);
       focusTimelineSession(focusId);
+      return true;
     },
     [focusTimelineSession, libraryApi, practice],
   );
-  const confirmEdit = (session: Session, times: SessionTimes) =>
+  const confirmEdit = (
+    session: Session,
+    times: SessionTimes | null,
+    countChanges: CountChanges,
+    additions: NewSessionCounter[],
+  ) =>
     applyChange(
-      (all) => editSession(all, session.id, times),
-      () => editHistorySession(session.id, times),
+      (state) =>
+        prepareSessionEdit(state, session.id, times, countChanges, additions),
+      () => editHistorySession(session.id, times, countChanges, additions),
       session.id,
     );
   const confirmSplit = (session: Session, pause: SessionTimes) =>
     applyChange(
-      (all) =>
-        splitSession(
+      ({ recentSessions: all }) => ({
+        recentSessions: splitSession(
           all,
           session.id,
           pause,
           Math.max(0, ...all.map((entry) => entry.id)) + 1,
         ),
+      }),
       () => splitHistorySession(session.id, pause),
       session.id,
     );
   const confirmCombine = (session: Session, other: Session) =>
     applyChange(
-      (all) => combineSessions(all, session.id, other.id),
+      ({ recentSessions }) => ({
+        recentSessions: combineSessions(recentSessions, session.id, other.id),
+      }),
       () => combineHistorySessions(session.id, other.id),
       sessionTimes(other).startMs > sessionTimes(session).startMs
         ? other.id
@@ -1201,6 +1219,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
       {pendingChange?.kind === "edit" && pendingChangeGame ? (
         <EditSessionDialog
           session={pendingChange.session}
+          focusCounterId={pendingChange.counterId}
           gameName={pendingChangeGame.name}
           coverUrl={pendingChangeGame.coverUrl}
           showDurationDays={showDurationDays}
@@ -1213,7 +1232,9 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
               sessionGameKey,
             )
           }
-          onConfirm={(times) => confirmEdit(pendingChange.session, times)}
+          onConfirm={(times, counts, additions) =>
+            confirmEdit(pendingChange.session, times, counts, additions)
+          }
         />
       ) : null}
       {pendingChange?.kind === "split" && pendingChangeGame ? (

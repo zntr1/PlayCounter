@@ -196,6 +196,23 @@ describe("Correct your history: the practice", () => {
     expectOwnHistoryUntouched(own);
   });
 
+  it("creates a counter in the practice library only", async () => {
+    const own = ownHistory();
+    const journals = useAppStore.getState().gameJournals;
+    await startGuide("correct-history", "edit");
+    await openFromPlaytime(overnight, "Edit session");
+    await click(control("Add counter"));
+    await type(
+      q<HTMLInputElement>("fieldset input[placeholder]"),
+      "Boss attempts",
+    );
+    await type(q<HTMLInputElement>('input[aria-label="Boss attempts"]'), "4");
+    await click(control("Save"));
+    expect(row(overnight).textContent).toContain("Boss attempts");
+    expect(useAppStore.getState().gameJournals).toBe(journals);
+    expectOwnHistoryUntouched(own);
+  });
+
   it("edit: the pencil on the row opens the same dialog", async () => {
     await startGuide("correct-history", "edit");
     await click(row(overnight).querySelector('[aria-label="Edit session"]')!);

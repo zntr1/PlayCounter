@@ -4,9 +4,20 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (value: string) => value,
   invoke: vi.fn(),
 }));
+import { recordId, recordsFromSaved } from "@playcounter/core/account/records";
+import {
+  COUNTER_LIMIT,
+  counterTallies,
+  journalCounters,
+} from "@playcounter/core/counters";
 import { milestoneMetrics } from "@playcounter/core/milestones";
 import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
-import { createGameIdentityResolver, useAppStore } from "./store";
+import { readPersistedRecord } from "./persistence";
+import {
+  createGameIdentityResolver,
+  getGameJournal,
+  useAppStore,
+} from "./store";
 import {
   combineHistorySessions,
   editHistorySession,
@@ -55,10 +66,11 @@ const ids = () => useAppStore.getState().recentSessions.map((s) => s.id);
 
 beforeEach(() => {
   useAppStore.setState(useAppStore.getInitialState(), true);
+  const saved = new Map<string, string>();
   vi.stubGlobal("localStorage", {
-    getItem: () => null,
-    setItem: () => {},
-    removeItem: () => {},
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -73,6 +85,124 @@ describe("changing History sessions", () => {
 
     expect(ids()).toEqual([early.id, late.id]);
     expect(shownHours()).toBe(2.5);
+  });
+
+  it("saves only the corrected counts and updates game and playthrough totals", () => {
+    const early = session("10:00", "11:00");
+    const late = session("20:00", "21:00");
+    const run = useAppStore.getState().createPlaythrough(early, "Steel Soul")!;
+    const wins = useAppStore.getState().addGameCounter(early, "Wins")!;
+    early.playthroughId = run;
+    early.counts = { deaths: 7, [wins]: 1 };
+    early.note = "First boss";
+    late.counts = { deaths: 4 };
+    const archived = { [`${run}:deaths`]: 10 };
+    useAppStore.setState({
+      recentSessions: [late, early],
+      archivedCounts: { "community:7": archived },
+    });
+
+    editHistorySession(early.id, null, { deaths: 2 });
+    const corrected = { ...early, counts: { deaths: 2, [wins]: 1 } };
+    const state = useAppStore.getState();
+    expect(state.recentSessions).toEqual([late, corrected]);
+    expect(shownHours()).toBe(2);
+    expect(
+      counterTallies({
+        sessions: state.recentSessions,
+        archived: Object.values(state.archivedCounts),
+        playthroughId: run,
+        sessionId: early.id,
+      }).get("deaths"),
+    ).toMatchObject({
+      session: 2,
+      playthrough: 12,
+      all: 16,
+      best: { count: 4 },
+    });
+    const saved = readPersistedRecord();
+    expect(saved.sessions).toEqual([late, corrected]);
+    const key = recordId("session", String(early.id));
+    expect(recordsFromSaved(saved).get(key)?.content).toEqual(corrected);
+
+    editHistorySession(early.id, null, { deaths: 0, [wins]: 0 });
+    expect(useAppStore.getState().recentSessions[1]).not.toHaveProperty(
+      "counts",
+    );
+    expect(
+      recordsFromSaved(readPersistedRecord()).get(key)?.content,
+    ).not.toHaveProperty("counts");
+  });
+
+  it("publishes new game counters and only this session's values together", () => {
+    const early = session("10:00", "11:00");
+    const late = session("20:00", "21:00");
+    useAppStore.setState({ recentSessions: [late, early] });
+    const observed: boolean[] = [];
+    const unsubscribe = useAppStore.subscribe((state) => {
+      const wins = journalCounters(getGameJournal(state, late)).find(
+        (c) => c.name === "Wins",
+      );
+      observed.push(!!wins && state.recentSessions[1].counts?.[wins.id] === 7);
+    });
+    const saved = editHistorySession(
+      early.id,
+      { startMs: at("10:15"), endMs: at("11:00") },
+      { deaths: 4 },
+      [
+        { name: " Wins ", value: 7, shown: false },
+        { name: "Misses", value: 0, shown: true },
+      ],
+    );
+    unsubscribe();
+    expect(saved).toBe(true);
+    expect(observed.length).toBeGreaterThan(0);
+    expect(observed.every(Boolean)).toBe(true);
+    const state = useAppStore.getState();
+    const counters = journalCounters(getGameJournal(state, late));
+    expect(counters).toMatchObject([
+      { id: "deaths" },
+      { name: "Wins", shown: false },
+      { name: "Misses", shown: true },
+    ]);
+    const counts = { deaths: 4, [counters[1].id]: 7 };
+    expect(state.recentSessions[0]).toEqual(late);
+    expect(state.recentSessions[1].durationSeconds).toBe(45 * 60);
+    expect(state.recentSessions[1].counts).toEqual(counts);
+    const records = recordsFromSaved(readPersistedRecord());
+    expect(
+      records.get(recordId("journal", "community:7"))?.content,
+    ).toMatchObject({ counters });
+    expect(
+      records.get(recordId("session", String(early.id)))?.content,
+    ).toMatchObject({ counts });
+  });
+
+  it("rejects the entire edit for duplicates, missing sessions or invalid values", () => {
+    const early = session("10:00", "11:00");
+    useAppStore.setState({ recentSessions: [early] });
+    const initial = useAppStore.getState();
+    const wins = { name: "Wins", value: 1, shown: false };
+    for (const invalid of [
+      { ...wins, name: " WINS " },
+      { ...wins, name: "deaths" },
+      { ...wins, name: " " },
+      { ...wins, name: "Lost", value: -1 },
+    ]) {
+      expect(
+        editHistorySession(early.id, null, { deaths: 4 }, [wins, invalid]),
+      ).toBe(false);
+    }
+    expect(editHistorySession(-100, null, {}, [wins])).toBe(false);
+    expect(editHistorySession(early.id, null, { removed: 1 }, [wins])).toBe(
+      false,
+    );
+    const tooMany = Array.from({ length: COUNTER_LIMIT }, (_, n) => ({
+      ...wins,
+      name: `Counter ${n}`,
+    }));
+    expect(editHistorySession(early.id, null, {}, tooMany)).toBe(false);
+    expect(useAppStore.getState()).toBe(initial);
   });
 
   it("splits a session, removes the break and changes the total", () => {

@@ -124,7 +124,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
   onFilterGame: (key: string, name: string) => void;
   onClearGameFilter: () => void;
   onRequestDelete: (session: Session) => void;
-  onRequestEdit?: (session: Session) => void;
+  onRequestEdit?: (session: Session, counterId?: string) => void;
   onRequestSplit?: (session: Session) => void;
   onRequestCombine?: (session: Session) => void;
   /** The game has a session right before or after this one. */
@@ -498,7 +498,7 @@ export const HistorySessionRow = memo(function HistorySessionRow({
               <span className="truncate">{deviceName ?? "iPhone"}</span>
             </span>
           ) : null}
-          <SessionCountChips session={session} />
+          <SessionCountChips session={session} onEdit={onRequestEdit} />
         </div>
         {session.note || editingNote ? (
           <div

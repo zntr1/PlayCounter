@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { appLocale, formatNumericDate, getT } from "../../../i18n";
+import type { NewSessionCounter } from "../../../personalLibraryStore";
 import { useCoverUrl } from "../../../pickedCovers";
 import {
   breakAround,
@@ -30,12 +31,17 @@ import {
   splitSession,
   UNCHANGED_FIELDS,
   type ChangedFields,
+  type CountChanges,
   type SessionNeighbours,
   type SessionTimeField,
   type SessionTimes,
   type SessionTimeValues,
 } from "../../../sessionEdits";
 import { formatDuration } from "../../components";
+import {
+  SessionCountFields,
+  useSessionCountEdits,
+} from "../../counters/SessionCountFields";
 import { localDateTimeValue } from "../../dateTimeInput";
 import { GameCover } from "../../GameCover";
 import { NumberDrum } from "./NumberDrum";
@@ -180,7 +186,6 @@ type EditForm = {
   hours: string;
   minutes: string;
   changed: ChangedFields;
-  touched: boolean;
 };
 
 function formValues(form: EditForm): SessionTimeValues {
@@ -255,7 +260,6 @@ function nextForm(
     ...current,
     ...patch,
     changed: changedFields(current.changed, field),
-    touched: true,
   };
   const filled = fillSessionTimes(next.changed, formValues(next));
   if (!next.changed.includes("length"))
@@ -339,17 +343,23 @@ const lengthStep =
 /** Started → Ended = Length. Change any two, the third fills in. */
 export function EditSessionDialog({
   session,
+  focusCounterId,
   gameName,
   onCancel,
   overlapFor,
   onConfirm,
 }: DialogProps & {
+  focusCounterId?: string;
   overlapFor: (times: SessionTimes) => Session | undefined;
-  onConfirm: (times: SessionTimes) => void;
+  onConfirm: (
+    times: SessionTimes | null,
+    countChanges: CountChanges,
+    additions: NewSessionCounter[],
+  ) => boolean | void;
 }) {
   const ids = useId();
   const guide = useGuideName();
-  const [form, setForm] = useState<EditForm>(() => {
+  const [initial] = useState<EditForm>(() => {
     const { startMs, endMs } = sessionTimes(session);
     const start = localDateTimeValue(new Date(startMs));
     const end = localDateTimeValue(new Date(endMs));
@@ -358,9 +368,11 @@ export function EditSessionDialog({
       end,
       ...lengthTexts((parseLocal(end) - parseLocal(start)) / 1000),
       changed: UNCHANGED_FIELDS,
-      touched: false,
     };
   });
+  const [form, setForm] = useState(initial);
+  const counts = useSessionCountEdits(session);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Picking a card changes nothing: the three values always agree.
   const pick = (field: SessionTimeField) =>
@@ -441,12 +453,18 @@ export function EditSessionDialog({
     wholeNumber(form.hours) * 60 + wholeNumber(form.minutes);
 
   const { startMs, endMs } = fillSessionTimes(form.changed, formValues(form));
-  const times = { startMs, endMs };
+  // The drums show whole minutes. Never round a session or make an existing
+  // overlap block a save when only its counters changed.
+  const times =
+    form.start !== initial.start || form.end !== initial.end
+      ? { startMs, endMs }
+      : null;
   const filledField = (["start", "end", "length"] as const).find(
     (field) => !form.changed.includes(field),
   );
-  const problem = problemOf(form);
-  const canSubmit = form.touched && problem === null;
+  const problem = times ? problemOf(form) : null;
+  const canSubmit =
+    (times !== null || counts.changed) && problem === null && counts.valid;
 
   const timeCard = (field: "start" | "end", label: string) => {
     const date = new Date(parseLocal(form[field]));
@@ -473,7 +491,7 @@ export function EditSessionDialog({
             labelledBy={`${labelId} ${ids}-hours`}
             caption={t("Hours")}
             cycle={24}
-            autoFocus={field === "start"}
+            autoFocus={field === "start" && !focusCounterId}
             canStep={(delta) =>
               stepAllowed(form, field, timeStep(field, delta * 60))
             }
@@ -523,7 +541,11 @@ export function EditSessionDialog({
         id="edit-history-session-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSubmit) onConfirm(times);
+          if (
+            canSubmit &&
+            onConfirm(times, counts.changes, counts.additions) === false
+          )
+            setSaveFailed(true);
         }}
       >
         <p className="text-sm leading-6 text-text-muted">
@@ -591,6 +613,12 @@ export function EditSessionDialog({
             <Info size={14} className="mt-0.5 shrink-0 text-accent-ink" />
             {stopHint}
           </p>
+        ) : null}
+        <SessionCountFields edits={counts} focusCounterId={focusCounterId} />
+        {saveFailed ? (
+          <Problem>
+            {t("This session changed. Reopen it and try again.")}
+          </Problem>
         ) : null}
       </form>
     </SessionChangeModal>

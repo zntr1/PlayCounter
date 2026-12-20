@@ -243,6 +243,8 @@ export function createPhoneCompanion(server: LiveServer, controls: Controls) {
     useAppStore.subscribe((state, before) => {
       if (
         state.activeSessions !== before.activeSessions ||
+        state.recentSessions !== before.recentSessions ||
+        state.archivedCounts !== before.archivedCounts ||
         state.gameJournals !== before.gameJournals ||
         state.personalShelves !== before.personalShelves
       ) {

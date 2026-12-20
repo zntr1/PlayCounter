@@ -183,6 +183,20 @@ it("hides Split for a session under two minutes", async () => {
   expect(items).not.toContain("Split session");
 });
 
+it("opens the selected counter from a session's count chip", async () => {
+  const onRequestEdit = vi.fn();
+  const entry = { ...session, counts: { deaths: 3 } };
+  await renderRow({ onRequestEdit }, entry);
+  await act(() =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label^="Deaths in this session: 3"]',
+      )!
+      .click(),
+  );
+  expect(onRequestEdit).toHaveBeenCalledWith(entry, "deaths");
+});
+
 it("opens Edit session from the pencil next to the note", async () => {
   const onRequestEdit = vi.fn();
   await renderRow({ ...changeProps(true), onRequestEdit });

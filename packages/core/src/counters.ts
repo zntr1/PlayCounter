@@ -15,7 +15,7 @@ export const DEATHS_COUNTER_ID = "deaths";
 export const COUNTER_NAME_LIMIT = 60;
 /** Per game; the box and Now Playing stay usable below this. */
 export const COUNTER_LIMIT = 50;
-const COUNT_LIMIT = 10_000_000;
+export const COUNT_LIMIT = 10_000_000;
 const ID_LIMIT = 64;
 
 export type GameCounter = {

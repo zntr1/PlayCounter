@@ -191,6 +191,8 @@ export function initializeLiveTimer(
       if (
         state.settings !== previous.settings ||
         state.activeSessions !== previous.activeSessions ||
+        // A History correction changes the running playthrough's total.
+        state.recentSessions !== previous.recentSessions ||
         // A counter shown, hidden or renamed.
         state.gameJournals !== previous.gameJournals ||
         state.archivedCounts !== previous.archivedCounts
