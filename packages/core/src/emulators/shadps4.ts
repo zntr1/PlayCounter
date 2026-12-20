@@ -127,7 +127,7 @@ export const shadps4Adapter: EmulatorAdapter = {
   platformLabel: "PlayStation 4",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("PlayStation 4 games, mappings, and emulator playtime");
+    return t("PlayStation 4 games, matches, and emulator playtime");
   },
   exeNames: ["shadps4.exe"],
   launch: {

@@ -332,7 +332,7 @@ export function TierListShareDialog({
       {missing > 0 ? (
         <p className="mt-2 text-xs text-text-faint">
           {t(
-            "{{count, number}} covers could not be loaded, so the picture shows the game's name instead.",
+            "{{count, number}} covers couldn't be loaded, so the picture shows their names instead.",
             { count: missing },
           )}
         </p>

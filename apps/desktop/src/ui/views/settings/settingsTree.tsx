@@ -184,7 +184,7 @@ const liveTimerKey = hotkey(
   () => t("Show or hide live timer"),
   () =>
     t(
-      "Each press moves the live timer to the next corner: top left, top right, bottom right, bottom left, then off. The last choice stays for your next games.",
+      "Cycles the live timer through each corner, then turns it off. PlayCounter remembers your choice for future games.",
     ),
   popupsUnsupported,
 );
@@ -193,7 +193,7 @@ const pauseTimerKey = hotkey(
   () => t("Pause or resume timer"),
   () =>
     t(
-      "Stops counting the game you're playing while you're away, and counts on when you press it again. The game stays open.",
+      "Pauses the timer while you step away and resumes it when you press the hotkey again. Your game stays open.",
     ),
   popupsUnsupported,
 );
@@ -208,10 +208,10 @@ const counterBoxKey = hotkey(
 );
 const counterUndoKey = hotkey(
   "counterUndoHotkey",
-  () => t("Take one back"),
+  () => t("Undo last count"),
   () =>
     t(
-      "Takes one off the counter you counted last, if you pressed its key by mistake. Each counter gets its own key in the counter box or in Game Details.",
+      "Undoes the last count if you hit a key by mistake. You can set a key for each counter in the counter box or Game Details.",
     ),
   popupsUnsupported,
 );
@@ -229,7 +229,7 @@ const screenshotMarkUpKey = hotkey(
   () => t("Screenshot and mark up"),
   () =>
     t(
-      "Takes the picture at once, then opens it over your game to mark it up. You can add a caption there too. Saving or Esc takes you back to the game.",
+      "Takes a screenshot and opens it over your game so you can mark it up or add a caption. Save or press Esc to return.",
     ),
   screenshotsUnsupported,
 );
@@ -238,7 +238,7 @@ const screenshotViewerKey = hotkey(
   () => t("Show screenshots"),
   () =>
     t(
-      "Opens the newest picture of the game you're playing, right over the game. The arrows go to older ones, and you can mark them up there. Esc takes you back to the game.",
+      "Opens your latest screenshot right over the game. Use the arrow keys to browse older ones or mark them up, and press Esc to return.",
     ),
   screenshotsUnsupported,
 );
@@ -410,7 +410,7 @@ const GROUPS: SettingsGroupDef[] = [
     searchDescription: true,
     foot: () =>
       t(
-        "In exclusive fullscreen games, the game may minimize while a box is open, and a screenshot may come out black.",
+        "In exclusive fullscreen, games may minimize when an overlay opens, and screenshots may turn out black.",
       ),
     sections: [
       {
@@ -495,7 +495,7 @@ const GROUPS: SettingsGroupDef[] = [
     title: () => t("While you play"),
     description: () =>
       t(
-        "Keep an eye on your time without leaving the game. Both work even when desktop popups are off.",
+        "Live timer, reminders, counters, and screenshots right over your game. They work even when desktop popups are off.",
       ),
     guide: "while-you-play",
     sections: [
@@ -529,7 +529,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Pause when you're away"),
             description: () =>
               t(
-                "The timer pauses after a minute with another app in front or the game minimized, or after 5 minutes without keyboard, mouse or controller input. Time away doesn't count, and it counts on when you play again.",
+                "Pauses after 1 minute in the background or minimized, or 5 minutes with no input. Idle time isn't counted, and the timer resumes when you're back.",
               ),
             available: onWindows,
             Row: AutoPauseRow,
@@ -539,7 +539,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Playtime reminder"),
             description: () =>
               t(
-                "A popup every time today's playtime grows by this much. All games count together.",
+                "Shows a popup reminder every time you add this much playtime today, across all games.",
               ),
             Row: PlaytimeReminderRow,
           },
@@ -561,7 +561,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Screenshots"),
             description: () =>
               t(
-                "Pictures from the screenshot key go to your Pictures folder, one folder per game.",
+                "Screenshots are saved in your Pictures folder, one folder per game.",
               ),
             Row: ScreenshotFolderRow,
           },
@@ -609,7 +609,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Popup monitor"),
             description: () =>
               t(
-                "Popups appear on this display. Hotkey popups, boxes and timers you start by hand use it too. If it is disconnected, PlayCounter uses your primary monitor.",
+                "Popups, overlays, and timers appear on this monitor. If it's disconnected, PlayCounter falls back to your primary display.",
               ),
             Row: PopupMonitorRow,
           },
@@ -711,7 +711,7 @@ const GROUPS: SettingsGroupDef[] = [
         title: () => t("Session time popup"),
         description: () =>
           t(
-            "The popup of the Show current session time hotkey. It works even when desktop popups are off.",
+            "Shown when you press the “Show current session time” hotkey. Works even when desktop popups are off.",
           ),
         nodes: [
           {
@@ -779,7 +779,7 @@ const GROUPS: SettingsGroupDef[] = [
                     title: () => t("Show Install in Steam"),
                     description: () =>
                       t(
-                        "For imported Steam games that are no longer installed, show a button that opens Steam's installer where Play would be.",
+                        "Show an Install button in place of “Play” for uninstalled Steam games.",
                       ),
                     Row: InstallInSteamRow,
                   },
@@ -829,7 +829,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Add new games automatically"),
             description: () =>
               t(
-                "After your first import from Steam, Battle.net, Epic Games or GOG, games you install there show up in My Games on their own, and so do new games you play on PlayStation or Nintendo Switch. Games you remove from PlayCounter are not added again. Xbox games still need an Xbox import, because Xbox does not tell PlayCounter which game an installation is.",
+                "New games from Steam, Battle.net, Epic Games, GOG, PlayStation, and Nintendo Switch appear in My Games automatically after your first import. Removed games won't come back. Xbox still needs a manual import.",
               ),
             available: onWindows,
             Row: AutoAddGamesRow,
@@ -1038,7 +1038,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => accountsT("Your PCs and browsers"),
             description: () =>
               accountsT(
-                "A PC or browser that has not synced for three months is signed out by itself. A PC keeps its library.",
+                "PCs and browsers inactive for 3 months are signed out automatically. Local PC libraries stay intact.",
               ),
             keywords: () => [
               accountsT("Sign out all other PCs"),
@@ -1057,7 +1057,7 @@ const GROUPS: SettingsGroupDef[] = [
             id: "accountHolds",
             title: () => accountsT("What your account holds"),
             description: () =>
-              accountsT("The same on every PC of your account."),
+              accountsT("Synced across all your PCs."),
             keywords: () => [
               ...alwaysHeld(),
               accountsT("Planned"),
@@ -1078,7 +1078,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => accountsT("Your library on your phone"),
             description: () =>
               accountsT(
-                "Open playcounter.app/me in any browser and sign in with this account's address. It only shows your library; nothing there changes it.",
+                "Open playcounter.app/me in any browser and sign in with your account email. It's view-only, so nothing there can change your library.",
               ),
             keywords: () => [accountsT("Open in browser")],
             available: signedIn,
@@ -1103,7 +1103,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => accountsT("Delete account"),
             description: () =>
               accountsT(
-                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+                "Everything in your account will be permanently deleted across all PCs. This PC keeps its local library and keeps working without an account.",
               ),
             available: signedIn,
             Row: DeleteAccountRow,
@@ -1234,7 +1234,7 @@ const GROUPS: SettingsGroupDef[] = [
           },
           {
             id: "userUuid",
-            title: () => t("User UUID"),
+            title: () => t("Install ID"),
             description: () =>
               t(
                 "A random ID that recognizes your installation without an account. Used to count active installations and link your community suggestions and reports.",

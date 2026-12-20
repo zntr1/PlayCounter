@@ -99,7 +99,7 @@ export function WatchFoldersSettings({
                 />
                 <span>
                   {t(
-                    "Add folder needs Remember launch paths, because PlayCounter saves where each game's file is.",
+                    "“Add folder” requires “Remember launch paths” so PlayCounter can save each game's location.",
                   )}{" "}
                   <button
                     type="button"

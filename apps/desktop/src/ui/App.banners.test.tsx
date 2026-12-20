@@ -227,13 +227,13 @@ it("says on every page that this PC is visited, and keeps launcher imports off",
   });
   try {
     await renderApp();
-    expect(container.textContent).toContain("You're visiting this PC");
+    expect(container.textContent).toContain("You're signed in as a guest");
     for (const view of ["import", "accounts"] as const) {
       await act(() => useAppStore.getState().setActiveView(view));
-      expect(container.textContent).toContain("Not during a visit");
+      expect(container.textContent).toContain("Unavailable in guest mode");
     }
     await act(() => useAppStore.getState().setActiveView("history"));
-    expect(container.textContent).toContain("You're visiting this PC");
+    expect(container.textContent).toContain("You're signed in as a guest");
   } finally {
     setAccountSession(null);
   }

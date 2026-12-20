@@ -95,10 +95,12 @@ describe("the guide's steps", () => {
   it("say how Play starts each kind of game", () => {
     const body = step("starts").body;
     expect(body).toMatch(/Xbox/);
-    expect(body).toMatch(/launch file/);
+    expect(body).toMatch(/Launch options › Start with/);
     expect(body).toMatch(/Steam/);
     expect(body).toMatch(/Epic Games/);
-    expect(body).toMatch(/Steam and Epic Games start through their launcher/);
+    expect(body).toMatch(
+      /Steam, Xbox, and Epic Games launch via their launcher/,
+    );
     expect(body).toMatch(/GOG/);
     expect(body).toMatch(/Battle\.net/);
   });

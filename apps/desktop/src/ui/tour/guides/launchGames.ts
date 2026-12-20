@@ -91,7 +91,7 @@ export function launchGamesGuide(): TourDefinition {
         anchor: row("gameLaunching"),
         title: t("How Play starts your games"),
         body: t(
-          "Games from Xbox, Steam and Epic Games start through their launcher, unless you set a launch file or pick another way under Launch options › Start with. GOG starts its own file. Battle.net only opens the launcher.",
+          "Steam, Xbox, and Epic Games launch via their launcher unless changed under Launch options › Start with. GOG launches directly, while Battle.net opens its launcher.",
         ),
       },
       {
@@ -111,7 +111,7 @@ export function launchGamesGuide(): TourDefinition {
         anchor: a("settings-install-in-steam"),
         title: t("When a game is uninstalled"),
         body: t(
-          "PlayCounter checks at start-up and when you return to its window whether imported launcher games are still installed. Uninstalled ones lose Play. <b>Show Install in Steam</b> adds an install button for Steam games.",
+          "PlayCounter auto-detects uninstalled launcher games and hides their Play button. Turn on <b>Show Install in Steam</b> to show an Install button instead.",
         ),
       },
       {

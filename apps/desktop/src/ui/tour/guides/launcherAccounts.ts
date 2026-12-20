@@ -29,7 +29,7 @@ export function launcherAccountsGuide(): TourDefinition {
     icon: Users,
     title: t("Launcher accounts"),
     description: t(
-      "Sign-ins, several accounts and what to do when one runs out.",
+      "Sign-ins, multiple accounts, and what to do when one expires.",
     ),
     duration: t("1 min"),
     nextTourId: "import-library",
@@ -50,7 +50,7 @@ export function launcherAccountsGuide(): TourDefinition {
         anchorTargets: [inCard("signed-in", "accounts-status")],
         title: t("One card per launcher"),
         body: t(
-          "The line under a launcher's name says where it stands: signed in and as whom, <b>Not signed in</b> or <b>Needs sign-in</b>. Steam needs no sign-in: its accounts are read on this PC.",
+          "Each card shows your connection status: signed-in account, <b>Not signed in</b>, or <b>Needs sign-in</b>. Steam is detected locally without signing in.",
         ),
       },
       {
@@ -74,9 +74,9 @@ export function launcherAccountsGuide(): TourDefinition {
           inCard("needs-sign-in", "accounts-action"),
           inCard("signed-in", "accounts-action"),
         ],
-        title: t("When a sign-in runs out"),
+        title: t("When a sign-in expires"),
         body: t(
-          "Launchers end sign-ins now and then. The card then says <b>Needs sign-in</b> and offers <b>Sign in again</b>. After that, <b>Import games</b> brings your playtime up to date.",
+          "Launcher logins expire occasionally. When a card shows <b>Needs sign-in</b>, click <b>Sign in again</b>, then <b>Import games</b> to refresh your playtime.",
         ),
       },
       {
@@ -86,7 +86,7 @@ export function launcherAccountsGuide(): TourDefinition {
         anchorTargets: [inCard("signed-in", "accounts-status")],
         title: t("Several accounts of one launcher"),
         body: t(
-          "One account per launcher is signed in at a time. For another, sign out, sign in with it and import again. Its hours are added to the first's, and Details lists each account.",
+          "To import a second account, sign out, sign in with the other account, and import again. Hours add up automatically, and Details lists each account.",
         ),
       },
       {

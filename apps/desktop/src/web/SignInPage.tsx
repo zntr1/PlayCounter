@@ -84,7 +84,7 @@ export function SignInPage() {
             </h1>
             <p className="mb-6 mt-2 text-[15px] text-text-muted">
               {t(
-                "Sign in with the address of your PlayCounter account. We send you a code.",
+                "Sign in with your PlayCounter email. We'll send you a code.",
               )}
             </p>
             <label className="mb-3.5 block">
@@ -113,7 +113,7 @@ export function SignInPage() {
             <p className="mt-6 flex gap-2.5 rounded-xl border border-border/80 bg-surface/60 px-3.5 py-3 text-[13.5px] text-text-muted">
               <Info size={16} className="mt-0.5 shrink-0 text-info" />
               {t(
-                "No account yet? You make one in the PlayCounter app, in Settings → Account.",
+                "No account yet? Create one in the PlayCounter app under Settings → Account.",
               )}
             </p>
           </form>
@@ -168,7 +168,7 @@ export function SignInPage() {
             <p className="mb-5 flex gap-2.5 rounded-xl border border-warning/40 bg-warning/[0.08] p-3.5 text-sm text-text">
               <Info size={18} className="mt-0.5 shrink-0 text-warning" />
               {t(
-                "Make the account in the PlayCounter app, in Settings → Account. Then sign in here with the same address.",
+                "Create your account in the PlayCounter app (Settings → Account), then sign in here with the same email.",
               )}
             </p>
             <Button className="w-full py-3" onClick={another}>
@@ -203,7 +203,7 @@ export function Legal() {
       <a href={german ? "/nutzungsbedingungen" : "/nutzungsbedingungen#en"}>
         {accounts("Terms of use")}
       </a>
-      <a href="/impressum">{t("Imprint")}</a>
+      <a href="/impressum">{t("Legal notice")}</a>
     </div>
   );
 }

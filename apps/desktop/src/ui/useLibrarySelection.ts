@@ -238,7 +238,7 @@ export function useLibrarySelection(
           : t("Tier cleared for {{count}} games", { count })
         : tier
           ? t("Selected games already have tier {{tier}}", { tier })
-          : t("Selected games already have no tier"),
+          : t("None of the selected games have a tier."),
     });
     finish();
   }

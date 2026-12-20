@@ -290,7 +290,7 @@ export function UserUuidRow({ level, disabled }: SettingsRowProps) {
       id="userUuid"
       level={level}
       disabled={disabled}
-      title={t("User UUID")}
+      title={t("Install ID")}
       description={t(
         "A random ID that recognizes your installation without an account. Used to count active installations and link your community suggestions and reports.",
       )}

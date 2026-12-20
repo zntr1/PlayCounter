@@ -124,7 +124,7 @@ export function CounterControllerButton({
     (s) => s.setControllerCounter,
   );
   const label = active
-    ? t("View/Create/Share + D-pad up counts this one. Click to stop.")
+    ? t("Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.")
     : t("Count this one with View/Create/Share + D-pad up.");
   return (
     <button
@@ -604,7 +604,7 @@ function SessionCounters({
                 className="rounded-lg px-2.5 py-1 text-xs font-medium text-text-faint hover:text-text"
               >
                 {showHidden
-                  ? t("Hide the hidden ones")
+                  ? t("Hide hidden counters")
                   : t("Show {{count}} hidden", { count: hidden.length })}
               </button>
             ) : null}

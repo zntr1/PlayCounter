@@ -209,13 +209,13 @@ function HotkeyKeys({
       {hint ? (
         <p className="max-w-[20rem] text-right text-xs text-warning">
           {t(
-            "Use Ctrl, Alt or Win / Cmd with a letter, a number, a navigation key or one of + - , . or press F1–F24, a Numpad key, Pause, Scroll Lock, Print Screen or a media key alone.",
+            "Combine Ctrl, Alt, or Win/Cmd with another key (letter, number, navigation, or + - , .). F1–F24, Numpad, Pause, Scroll Lock, Print Screen, and media keys also work on their own.",
           )}
           {mouseAllowed ? (
             <>
               {" "}
               {t(
-                "Mouse 4, Mouse 5 and the middle mouse button work too, while your game is in front.",
+                "Mouse 4, Mouse 5, and the middle mouse button also work while your game is in focus.",
               )}
             </>
           ) : null}

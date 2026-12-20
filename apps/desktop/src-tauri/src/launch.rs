@@ -181,7 +181,7 @@ fn validate_launch_path(raw: &str) -> Result<PathBuf, LaunchError> {
     {
         return Err(LaunchError::new(
             LaunchErrorKind::InvalidPath,
-            "PlayCounter can only start local game .exe files with a full Windows path.",
+            "PlayCounter can only launch .exe files saved on this PC.",
         ));
     }
     Ok(PathBuf::from(path))
@@ -203,7 +203,7 @@ fn resolve_launch_target(raw: &str) -> Result<(PathBuf, Option<PathBuf>), Launch
                 if stripped.starts_with(r"UNC\") || stripped.starts_with(r"\\") {
                     return Err(LaunchError::new(
                         LaunchErrorKind::InvalidPath,
-                        "PlayCounter cannot start executables on network shares.",
+                        "PlayCounter can't launch games stored on a network drive.",
                     ));
                 }
                 let canonical_name = canonical
@@ -216,7 +216,7 @@ fn resolve_launch_target(raw: &str) -> Result<(PathBuf, Option<PathBuf>), Launch
                 {
                     return Err(LaunchError::new(
                         LaunchErrorKind::InvalidPath,
-                        "PlayCounter cannot start this system executable.",
+                        "PlayCounter can't launch Windows system files.",
                     ));
                 }
             }

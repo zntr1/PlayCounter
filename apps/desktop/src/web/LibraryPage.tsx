@@ -61,7 +61,7 @@ export function LibraryState() {
     return (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-text-faint">
         <LoaderCircle size={13} className="animate-spin" />
-        {t("Looking for changes…")}
+        {t("Refreshing…")}
       </span>
     );
   }
@@ -231,7 +231,7 @@ export function LibraryPage() {
         </p>
       ) : filtered.length === 0 ? (
         <div className="px-2.5 py-10 text-center text-text-muted">
-          <p>{t("No game fits.")}</p>
+          <p>{t("No matching games.")}</p>
           <Button
             variant="ghost"
             className="mt-2"

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::WebviewWindow;
 
-const LOAD_ERROR: &str = "Could not open saved sign-ins.";
+const LOAD_ERROR: &str = "Couldn't access your saved sign-ins. Please try again.";
 const SAVE_ERROR: &str = "Could not save the sign-in.";
 const MAX_COOKIES: usize = 128;
 const MAX_SNAPSHOT_BYTES: usize = 256 * 1024;

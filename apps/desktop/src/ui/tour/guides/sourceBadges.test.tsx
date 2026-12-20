@@ -55,7 +55,7 @@ describe("the guide's steps", () => {
 
   it("say where badges sit, that hovering explains them and that Customize hides them", () => {
     const where = step("where");
-    expect(where.body).toMatch(/top left/);
+    expect(where.body).toMatch(/top-left/);
     expect(where.body).toMatch(/pointer|hover/i);
     expect(bold(where.body)).toEqual([
       "Customize",

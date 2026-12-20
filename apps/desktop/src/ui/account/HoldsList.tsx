@@ -74,7 +74,7 @@ export function comingItems(): ComingItem[] {
       true,
       Layers,
       t("Your own covers and banners"),
-      t("The ones you upload, not only on the PC you uploaded them on"),
+      t("Custom uploads synced to every PC, not just the one you used"),
     ),
     item(
       "pc-backups",
@@ -105,7 +105,7 @@ export function comingItems(): ComingItem[] {
       Gem,
       t("Your PlayScore"),
       t(
-        "One number for hours, finished games and achievements from every launcher, counted alike",
+        "One score combining your hours, finished games, and achievements across every launcher",
       ),
     ),
     item(
@@ -113,7 +113,7 @@ export function comingItems(): ComingItem[] {
       true,
       Pencil,
       t("Changes from the phone"),
-      t("Status, tier and notes on playcounter.app/me, not only looking"),
+      t("Edit status, tiers, and notes on playcounter.app/me — not just view them"),
     ),
     item(
       "phone-apps",

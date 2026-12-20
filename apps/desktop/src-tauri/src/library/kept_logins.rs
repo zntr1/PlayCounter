@@ -133,7 +133,7 @@ impl Store {
     fn at(dir: PathBuf) -> Result<Self, String> {
         let generations = *GENERATIONS
             .lock()
-            .map_err(|_| "Could not open saved sign-ins.")?
+            .map_err(|_| "Couldn't access your saved sign-ins. Please try again.")?
             .entry(dir.clone())
             .or_default();
         Ok(Self { dir, generations })
@@ -173,7 +173,7 @@ impl Store {
     pub(crate) fn try_load(&self, service: Service) -> Result<Option<KeptLogin>, String> {
         let generations = GENERATIONS
             .lock()
-            .map_err(|_| "Could not open saved sign-ins.")?;
+            .map_err(|_| "Couldn't access your saved sign-ins. Please try again.")?;
         if generations
             .get(&self.dir)
             .map(|current| current[service.index()])
@@ -185,12 +185,12 @@ impl Store {
         let sealed = match fs::read(&path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(_) => return Err("Could not open saved sign-ins.".into()),
+            Err(_) => return Err("Couldn't access your saved sign-ins. Please try again.".into()),
         };
-        let bytes = unseal(&sealed).map_err(|_| "Could not open saved sign-ins.")?;
+        let bytes = unseal(&sealed).map_err(|_| "Couldn't access your saved sign-ins. Please try again.")?;
         serde_json::from_slice(&bytes)
             .map(Some)
-            .map_err(|_| "Could not open saved sign-ins.".into())
+            .map_err(|_| "Couldn't access your saved sign-ins. Please try again.".into())
     }
 
     pub(crate) fn save(&self, service: Service, login: &KeptLogin) -> Result<(), String> {

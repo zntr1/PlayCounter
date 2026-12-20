@@ -133,7 +133,7 @@ export function ImportGameDetail({
                 />
                 <span className="min-w-0">
                   {t(
-                    "Sony lists this game without a console. Check it only if you played it yourself and want to add it to your PlayCounter library.",
+                    "Sony doesn't list a console for this title. Only check it if you played it and want it in My Games.",
                   )}
                 </span>
               </p>
@@ -186,7 +186,7 @@ export function ImportGameDetail({
             <MatchReplacement session={session} row={row} />
             <p className="text-xs leading-5 text-text-faint">
               {t(
-                "Your pick is imported instead of the matched game. Nothing is sent.",
+                "Your pick will be imported instead. This change stays on this PC.",
               )}
             </p>
           </div>

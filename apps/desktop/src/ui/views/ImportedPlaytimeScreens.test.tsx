@@ -297,7 +297,7 @@ describe("removing a launcher account in Details", () => {
       "Remove Kid from Hitman 2?",
     );
     expect(dialogs().at(-1)!.textContent).toContain(
-      "The 100h 0m from this account stop counting for Hitman 2. Import the account again to bring them back.",
+      "100h 0m from this account won't count toward Hitman 2 anymore. Import the account again anytime to restore it.",
     );
     await answer("Cancel");
     expect(removeLauncherAccount).not.toHaveBeenCalled();
@@ -322,7 +322,7 @@ describe("removing a launcher account in Details", () => {
       "Remove Steam from Hitman 2?",
     );
     expect(dialogs().at(-1)!.textContent).toContain(
-      "Steam's playtime, achievements and launching leave Hitman 2. Import the account again to bring them back.",
+      "Playtime, achievements, and launching from Steam will be removed from Hitman 2. Import the account again to restore them.",
     );
     await answer("Remove");
     expect(removeLauncherAccount).toHaveBeenCalledWith(
@@ -345,7 +345,7 @@ describe("removing a launcher account in Details", () => {
       "Remove Hitman 2 from My Games?",
     );
     expect(dialogs().at(-1)!.textContent).toContain(
-      "Hitman 2 came only from this Steam account, and PlayCounter counted no time for it. Import the account again to bring it back.",
+      "Hitman 2 was only imported from this Steam account and has no tracked playtime in PlayCounter. Import the account again to bring it back.",
     );
     await answer("Remove");
     expect(removeLauncherAccount).toHaveBeenCalledTimes(1);

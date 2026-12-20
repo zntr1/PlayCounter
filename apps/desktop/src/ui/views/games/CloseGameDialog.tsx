@@ -126,7 +126,7 @@ export function useCloseGameSteps({
     title = t("Stop {{gameName}}?", { gameName });
     body = [
       t(
-        "PlayCounter asks the game to close, like clicking its ✕. Save first if the game doesn't save when it closes.",
+        "Closes the game normally, just like clicking ✕. Save first if it doesn't auto-save on exit.",
       ),
     ];
     if (session.emulator) {

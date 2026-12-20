@@ -428,7 +428,7 @@ describe("games only for this list", () => {
     const offered = [
       ...container.querySelectorAll<HTMLElement>("[data-game^='catalog:']"),
     ].map((element) => element.getAttribute("aria-label"));
-    expect(offered).toEqual(["Ocarina of Time, from the catalog"]);
+    expect(offered).toEqual(["Ocarina of Time, from IGDB"]);
   });
 
   it("says each catalog game's platforms and year, short", async () => {
@@ -491,7 +491,7 @@ describe("games only for this list", () => {
       )!;
     expect(document.body.textContent).toContain("Leave the tier list?");
     expect(document.body.textContent).toContain(
-      "The 1 game you added only for this list is not saved. It goes when you leave.",
+      "1 game was added just for this list and won't be saved. It'll be cleared when you leave.",
     );
     await act(async () => button("Stay").click());
     expect(useAppStore.getState().activeView).toBe("tierList");
@@ -706,7 +706,7 @@ describe("the free list", () => {
     await act(async () => useAppStore.getState().setActiveView("history"));
     expect(useAppStore.getState().activeView).toBe("tierList");
     expect(document.body.textContent).toContain(
-      "Your free list is not saved. It goes when you leave.",
+      "Your free list isn't saved and will be cleared when you leave.",
     );
     await act(async () =>
       [...document.querySelectorAll("button")]

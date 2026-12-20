@@ -27,7 +27,7 @@ export function AutoAddGamesRow({ level, disabled }: SettingsRowProps) {
       disabled={disabled}
       title={t("Add new games automatically")}
       description={t(
-        "After your first import from Steam, Battle.net, Epic Games or GOG, games you install there show up in My Games on their own, and so do new games you play on PlayStation or Nintendo Switch. Games you remove from PlayCounter are not added again. Xbox games still need an Xbox import, because Xbox does not tell PlayCounter which game an installation is.",
+        "New games from Steam, Battle.net, Epic Games, GOG, PlayStation, and Nintendo Switch appear in My Games automatically after your first import. Removed games won't come back. Xbox still needs a manual import.",
       )}
       control={
         <Switch

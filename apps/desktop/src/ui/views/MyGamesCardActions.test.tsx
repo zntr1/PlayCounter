@@ -1093,7 +1093,7 @@ it("shows a PlayStation-only game no file matches and no Installed here in Detai
   await act(() => root.render(<LibraryTestShell />));
   await openFilesTab(ELDEN_RING.name);
 
-  expect(filesPanel()).toContain("PlayStation concept");
+  expect(filesPanel()).toContain("PlayStation ID");
   expect(filesPanel()).not.toContain("Known file matches");
   expect(filesPanel()).not.toContain("Installed here");
 });

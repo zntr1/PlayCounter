@@ -47,7 +47,7 @@ export function launcherNote(id: BuiltinImportProviderId) {
       // Only Windows keeps sign-ins (see keptLogins).
       return currentPlatform() === "windows"
         ? t(
-            "Microsoft sign-in opens in your browser. PlayCounter never sees your password and keeps you signed in on this PC, so the next import needs no sign-in.",
+            "Opens in your browser. PlayCounter never sees your password and keeps you signed in on this PC for future imports.",
           )
         : t(
             "Microsoft sign-in opens in your browser. PlayCounter never sees your password, and your sign-in is thrown away as soon as the import is done.",
@@ -134,7 +134,7 @@ export function importStageText(
     case "account":
       return browserSignIn
         ? t("Reading your Xbox history…")
-        : t("Reading your {{providerName}} library…", { providerName });
+        : t("Loading your {{providerName}} library…", { providerName });
     case "installs":
       return t("Looking for {{providerName}} games on this PC…", {
         providerName,

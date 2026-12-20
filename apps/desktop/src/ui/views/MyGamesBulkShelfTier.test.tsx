@@ -267,7 +267,7 @@ it("clears the tier of the selected games only", async () => {
   await setTier("Clear tier");
   expect(latestToast()).toMatchObject({
     tone: "info",
-    title: "Selected games already have no tier",
+    title: "None of the selected games have a tier.",
   });
 });
 

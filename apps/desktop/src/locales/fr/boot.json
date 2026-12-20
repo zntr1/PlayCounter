@@ -2,7 +2,7 @@
   "Loading your games..": "Chargement de vos jeux..",
   "Try again": "Réessayer",
   "PlayCounter couldn't start. Please try again.": "PlayCounter n'a pas pu démarrer. Veuillez réessayer.",
-  "Visit recovery paused. Check access to the owner's data and try again.": "Récupération de la visite en pause. Vérifiez l’accès aux données du propriétaire et réessayez.",
+  "Couldn't finish leaving guest mode. Check access to the owner's data and try again.": "Impossible de terminer la fermeture du mode invité. Vérifiez l'accès aux données du propriétaire et réessayez.",
   "Window controls": "Contrôles de la fenêtre",
   "Minimize window": "Réduire la fenêtre",
   "Minimize": "Réduire",

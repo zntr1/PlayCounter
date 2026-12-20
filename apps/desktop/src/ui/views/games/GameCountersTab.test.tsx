@@ -239,7 +239,9 @@ describe("Game Details → Counters (list + detail)", () => {
       detail().querySelector(
         'input[aria-label="Count with View/Create/Share + D-pad up"]',
       ) as HTMLInputElement;
-    expect(detail().textContent).toContain("One counter per game.");
+    expect(detail().textContent).toContain(
+      "Only one counter per game can use this controller shortcut.",
+    );
     // Deaths has it until it is moved.
     expect(toggle().checked).toBe(false);
     await click(toggle());

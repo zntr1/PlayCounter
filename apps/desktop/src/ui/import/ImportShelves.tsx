@@ -30,7 +30,7 @@ export function importGroupHint(group: ImportGroupKey) {
       );
     case "attention":
       return t(
-        "Say which game it is, or which file starts it. Then import it right here.",
+        "Pick the right game or launch file, then import it right here.",
       );
     case "imported":
       return t("Check a game to import it again and update it.");

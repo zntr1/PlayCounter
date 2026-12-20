@@ -46,7 +46,7 @@ export function sourceBadgesGuide(): TourDefinition {
         anchor: a("demo-legend-igdb"),
         title: "IGDB",
         body: t(
-          "IGDB is a large public game database. Some entries record the game's .exe name, like bg3.exe for Baldur's Gate 3, and PlayCounter finds those right away. Many don't; the Community database fills that gap.",
+          "IGDB is a public game database. When an entry includes the .exe (like bg3.exe), PlayCounter matches it right away; the Community database covers the rest.",
         ),
       },
       {
@@ -64,7 +64,7 @@ export function sourceBadgesGuide(): TourDefinition {
         anchor: a("library-customize"),
         title: t("Where badges sit, and hiding them"),
         body: t(
-          "Match badges are the seals at the top left of a cover; rest the pointer on one to read it. <b>Customize</b> › <b>Card details</b> has <b>File match info</b> and <b>Source badges</b> to hide them.",
+          "Hover over the badge at the top-left of a cover to see how it matched. Hide badges under <b>Customize</b> › <b>Card details</b> (<b>File match info</b> and <b>Source badges</b>).",
         ),
       },
       {
@@ -73,7 +73,7 @@ export function sourceBadgesGuide(): TourDefinition {
         anchor: a("demo-launcher-examples"),
         title: t("Launcher and emulator badges"),
         body: t(
-          "In the app, a launcher badge sits beside a game's name: Steam, Xbox, Battle.net, Epic Games, GOG, PlayStation or Nintendo. An emulator badge like Dolphin shows how it ran. Neither means the game is installed.",
+          "In the app, launcher badges (like Steam, PlayStation, or Nintendo) and emulator badges (like Dolphin) appear beside a game's name to show its source — not whether it's currently installed.",
         ),
       },
     ],

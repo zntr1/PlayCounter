@@ -56,7 +56,7 @@
   "Did you launch one of these?": "Você iniciou algum destes?",
   "Offline - track it under a name you type...": "Offline: registre com um nome que você digitar…",
   "Track it under a name you type...": "Registrar com um nome que você digitar…",
-  "Search the database. The pick counts for this folder and is sent for review.": "Pesquise no banco de dados. A escolha vale para esta pasta e é enviada para análise.",
+  "Search the database. Your choice applies to this folder and will be sent for review.": "Pesquise no banco de dados. Sua escolha vale para esta pasta e será enviada para análise.",
   "Search the database and send the match in for review.": "Pesquise no banco de dados e envie a associação para análise.",
   "Track it under a name you type yourself. Stays on this PC only.": "Registre com um nome que você mesmo digitar. Fica só neste PC.",
   "{{exeName}} is an app, part of a game, or you're not sure: choose what it is.": "{{exeName}} é um app, parte de um jogo, ou você não tem certeza: escolha o que é.",
@@ -123,7 +123,7 @@
   "Add one: {{counter}}": "Somar um: {{counter}}",
   "Add a counter to count deaths, tries or anything else.": "Adicione um contador para contar mortes, tentativas ou o que quiser.",
   "+ Add counter": "+ Adicionar contador",
-  "Hide the hidden ones": "Esconder os ocultos",
+  "Hide hidden counters": "Recolher contadores ocultos",
   "Show {{count}} hidden_one": "Mostrar {{count}} oculto",
   "Show {{count}} hidden_many": "Mostrar {{count}} ocultos",
   "Show {{count}} hidden_other": "Mostrar {{count}} ocultos",
@@ -135,6 +135,6 @@
   "Remove the key from {{counter}}": "Remover a tecla de {{counter}}",
   "Count {{counter}} here, or give it a key of its own.": "Conte {{counter}} aqui ou dê a ele uma tecla própria.",
   "{{key}} takes the last one back.": "{{key}} tira o último.",
-  "View/Create/Share + D-pad up counts this one. Click to stop.": "View/Create/Share + direcional para cima conta este. Clique para parar.",
+  "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.": "Atalho do controle ativo (View/Create/Share + direcional para cima). Clique para desativar.",
   "Count this one with View/Create/Share + D-pad up.": "Contar este com View/Create/Share + direcional para cima."
 }

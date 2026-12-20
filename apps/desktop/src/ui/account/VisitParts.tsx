@@ -33,9 +33,9 @@ export function VisitNotice() {
       <NoticeCard
         tone="accent"
         icon={<MapPin size={18} />}
-        title={t("You're visiting this PC")}
+        title={t("You're signed in as a guest")}
         text={t(
-          "Your play counts for your account. Sign out when you leave: then nothing of yours stays here. Quitting PlayCounter ends the visit too.",
+          "Your playtime counts toward your account. Sign out when you're done to leave no trace — closing PlayCounter also ends guest mode.",
         )}
         actions={
           <Button
@@ -81,7 +81,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
     <Modal
       size="sm"
       labelId="account-end-visit-title"
-      title={t("End your visit")}
+      title={t("Leave guest mode")}
       icon={DoorOpen}
       onClose={busy ? () => {} : onClose}
       footer={
@@ -108,7 +108,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
       <div className="space-y-3 text-sm leading-6 text-text-muted">
         <p>
           {t(
-            "Your data is removed from this PC, and its owner's PlayCounter comes back. PlayCounter then starts again.",
+            "Your data will be removed from this PC, the owner's library will return, and PlayCounter will restart.",
           )}
         </p>
         <ul className="space-y-2">
@@ -116,7 +116,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
             Trash2,
             "text-danger",
             t(
-              "Removed from this PC: your library, play history and notes from this visit.",
+              "Removed from this PC: your guest library, play history, and notes.",
             ),
           )}
           {unsent ? (
@@ -126,7 +126,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
           ) : line(
             ShieldCheck,
             "text-success",
-            t("Sign-out ends active sessions and uploads your play before removing this visit."),
+            t("Signing out ends active sessions and uploads your playtime before clearing guest mode."),
           )}
         </ul>
         {holds && !holds.notes ? (
@@ -142,7 +142,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
 /** Why a backup, an export, an import or Start over is off during a visit. */
 export const offDuringVisitText = () =>
   t(
-    "Off during a visit: nothing of yours is saved on this PC, and its owner's data stays as it is.",
+    "Disabled in guest mode so none of your data is saved here and the owner's library stays untouched.",
   );
 
 /** In place of a page that is off during a visit: launcher imports and the
@@ -157,11 +157,11 @@ export function NotDuringVisit() {
         <MapPin size={22} />
       </span>
       <h2 className="text-lg font-semibold text-text">
-        {t("Not during a visit")}
+        {t("Unavailable in guest mode")}
       </h2>
       <p className="leading-6 text-text-muted">
         {t(
-          "Launcher imports are off while you visit this PC: they would bring this PC's games into your account.",
+          "Launcher imports are disabled in guest mode so this PC's games don't get added to your account.",
         )}
       </p>
     </div>

@@ -123,7 +123,7 @@ function button(text: string) {
 async function startRound() {
   // The first platform photo, then the round.
   await act(async () => content.querySelector<HTMLButtonElement>("button")!.click());
-  await act(async () => button("Start the round").click());
+  await act(async () => button("Start round").click());
   await act(async () => {});
   expect(content.textContent).toContain("Game 1");
   // A click somewhere on the page leaves the focus on the content area.

@@ -482,7 +482,7 @@ fn read_picked_json_file(path: &Path) -> Result<String, String> {
     json_to_open(path)?;
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
     if !metadata.is_file() {
-        return Err("Selected path is not a file.".to_string());
+        return Err("That's not a file. Please pick a file instead.".to_string());
     }
     if metadata.len() > MAX_IMPORT_BYTES {
         return Err("Backup file is too large to import.".to_string());
@@ -528,7 +528,7 @@ async fn pick_open_file(
     });
     let Some(file) = rx
         .await
-        .map_err(|_| "File dialog was interrupted.".to_string())?
+        .map_err(|_| "Couldn't finish picking a file. Please try again.".to_string())?
     else {
         return Ok(None);
     };
@@ -563,7 +563,7 @@ async fn pick_save_file(
     });
     let Some(file) = rx
         .await
-        .map_err(|_| "File dialog was interrupted.".to_string())?
+        .map_err(|_| "Couldn't finish picking a file. Please try again.".to_string())?
     else {
         return Ok(None);
     };

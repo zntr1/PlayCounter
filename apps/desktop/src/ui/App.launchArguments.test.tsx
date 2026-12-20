@@ -261,7 +261,7 @@ it("through Steam they go along, and the window says so", async () => {
 
   await clickMenuItem("Startup arguments…");
   expect(dialog()!.textContent).toContain(
-    "PlayCounter sends them when Play starts Rocket League, from its file or through Steam.",
+    "Passed to Rocket League when you click “Play” — from its launch file or through Steam.",
   );
   await type("-dx11 -nomovie");
   await save();
@@ -342,10 +342,10 @@ it("through Epic Games nothing is sent, and the window says to set them in Epic 
 
   await clickMenuItem("Startup arguments…");
   expect(dialog()!.textContent).toContain(
-    "Started through Epic Games, the game gets the launch options set in Epic Games.",
+    "When launched through Epic Games, the game uses the launch options set in Epic Games instead.",
   );
   expect(dialog()!.textContent).toContain(
-    "PlayCounter adds them when it starts Rocket League from its file.",
+    "Passed to Rocket League when PlayCounter starts it from its launch file.",
   );
   await type("-dx11");
   await save();

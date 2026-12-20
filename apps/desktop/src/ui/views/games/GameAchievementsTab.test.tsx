@@ -373,7 +373,7 @@ describe("Steam", () => {
       ["noSteam", "Steam was not found on this PC."],
       [
         "unreadable",
-        "PlayCounter can't read Steam's achievement file for this game.",
+        "PlayCounter couldn't load Steam achievements for this game.",
       ],
     ] as const) {
       steamAnswers({ status });
@@ -803,11 +803,11 @@ describe("Epic Games", () => {
     expect(buttons()).toContain("Sign in again");
   });
 
-  it("says Reading achievements… while it reads", async () => {
+  it("says Loading achievements… while it reads", async () => {
     nothingSaved();
     epic(() => new Promise(() => {}));
     await render(sugar);
-    expect(container.textContent).toContain("Reading achievements…");
+    expect(container.textContent).toContain("Loading achievements…");
   });
 
   // Phil, 2026-11-24: the details dialog jumped from one line to the list.

@@ -44,7 +44,7 @@
   "Add": "Add",
   "Add as": "Add as",
   "No shelf": "No shelf",
-  "Shelves that fill themselves from filters aren't listed.": "Shelves that fill themselves from filters aren't listed.",
+  "Filter-based shelves aren't listed here.": "Filter-based shelves aren't listed here.",
   "search, then add": "search, then add",
   "pick": "pick",
   "close": "close",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "It appears while a game is running.",
   "Added to this session.": "Added to this session.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "The picture came out black. Switch the game to borderless or windowed, then try again.",
-  "The game is minimized. Bring it back and try again.": "The game is minimized. Bring it back and try again.",
+  "The game is minimized. Restore the window and try again.": "The game is minimized. Restore the window and try again.",
   "PlayCounter couldn't find the game's window.": "PlayCounter couldn't find the game's window.",
   "PlayCounter couldn't take the screenshot.": "PlayCounter couldn't take the screenshot.",
   "SCREENSHOT SAVED": "SCREENSHOT SAVED",
@@ -80,7 +80,7 @@
   "This playthrough": "This playthrough",
   "COUNTERS": "COUNTERS",
   "This game has no counters yet. Add one in the counter box.": "This game has no counters yet. Add one in the counter box.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "No counter has the controller icon. Click it on the counter the controller should count.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.",
   "SCREENSHOTS": "SCREENSHOTS",
   "No screenshots of this game yet.": "No screenshots of this game yet."
 }

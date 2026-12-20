@@ -217,7 +217,7 @@ describe("its own tab", () => {
     await openTab();
 
     // 52h - 42h 13m = 9h 47m, said in whole hours.
-    expect(panelText()).toContain("About 10h to Main story");
+    expect(panelText()).toContain("About 10h left for Main story");
     // The bubble on the bar has the played time, so the line leaves it out.
     expect(panelText()).not.toContain("played ·");
     expect(panel().querySelectorAll("[data-hltb-mark]")).toHaveLength(3);
@@ -528,7 +528,7 @@ describe("picking the playthrough", () => {
 
     expect(picker()).not.toBeNull();
     expect(runButton("NG+")?.getAttribute("aria-checked")).toBe("true");
-    expect(panelText()).toContain("About 47h to Main story");
+    expect(panelText()).toContain("About 47h left for Main story");
     expect(value("time")).toContain("5 h 0 min 0 s");
 
     await act(() => runButton("Default playthrough")!.click());

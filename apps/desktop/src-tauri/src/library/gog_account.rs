@@ -39,7 +39,7 @@ const LIBRARY_URL: &str = "https://embed.gog.com/account/getFilteredProducts";
 const PLAYTIME_URL: &str = "https://gameplay.gog.com/games";
 const CANCELLED: &str = "GOG sign-in was cancelled.";
 const UNAVAILABLE: &str =
-    "GOG could not provide your game list. Try again, or scan installed games.";
+    "Couldn't load your GOG games. Try again, or scan installed games instead.";
 const MAX_LIBRARY_PAGES: u32 = 100;
 const MAX_GAMES: usize = 5_000;
 const PLAYTIME_REQUESTS_IN_FLIGHT: usize = 6;
@@ -266,7 +266,7 @@ fn keep(
         .as_deref()
         .or_else(|| previous.map(|login| login.secret.as_str()))
         .filter(|secret| !secret.is_empty() && secret.len() <= 8192)
-        .ok_or("GOG did not provide a reusable sign-in. Please try again.")?;
+        .ok_or("GOG didn't finish the sign-in. Please try again.")?;
     let name = name.or_else(|| previous.and_then(|login| login.name.clone()));
     store
         .save(Service::Gog, &KeptLogin::new(secret.to_owned(), name))
@@ -304,7 +304,7 @@ fn with_query(base: &str, pairs: &[(&str, &str)]) -> Result<tauri::Url, String> 
 
 /// Which step failed and how, for the message and for support.
 fn unavailable(step: &str, detail: &str) -> String {
-    format!("GOG could not provide your game list ({step}: {detail}). Try again, or scan installed games.")
+    format!("Couldn't load your GOG games ({step}: {detail}). Try again, or scan installed games instead.")
 }
 
 async fn request_token(
@@ -774,7 +774,7 @@ async fn run_account_session(
                     was_cancelled = true;
                     Err(CANCELLED.into())
                 },
-                _ = rejected_navigation => Err("GOG tried to open an unsupported sign-in page. Update PlayCounter or use Find installed games.".into()),
+                _ = rejected_navigation => Err("GOG opened a sign-in page PlayCounter doesn't support. Update PlayCounter or use “Find installed games” instead.".into()),
                 result = tokio::time::timeout(Duration::from_secs(600), async {
                     setup?;
                     sign_in.navigate(LOGIN_URL.parse().expect("fixed GOG URL"))
@@ -821,7 +821,7 @@ async fn run_account_session(
                 // Leave the slot locked; restarting the app destroys its
                 // private profile. Never reuse an uncleared session.
                 return Err(
-                    "Could not clear the GOG sign-in session. Close PlayCounter before signing in again."
+                    "Couldn't reset your GOG sign-in. Restart PlayCounter and try signing in again."
                         .into(),
                 );
             }

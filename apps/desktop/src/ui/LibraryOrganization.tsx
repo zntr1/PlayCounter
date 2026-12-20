@@ -196,7 +196,7 @@ function HidingNote({
   if (!shelf.hiddenIn?.length)
     return (
       <p className={cn("text-xs text-text-muted", className)}>
-        {t("Only shelves you fill yourself can hide games.")}
+        {t("Only manual shelves can hide games.")}
       </p>
     );
   return (
@@ -209,7 +209,7 @@ function HidingNote({
       <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span className="min-w-0">
         {t(
-          "Hiding is paused while this shelf fills itself from filters. Remove the saved filters to hide its games again.",
+          "Hiding is paused while this shelf uses saved filters. Remove the filters to hide its games again.",
         )}
       </span>
     </p>
@@ -262,7 +262,7 @@ function shelfTitle(shelf: PersonalShelf) {
   if (shelf.filters)
     return shelf.hiddenIn?.length
       ? t(
-          "Fills itself from saved filters, so hiding is paused. Right-click to edit filters, rename, or delete.",
+          "Uses saved filters (hiding is paused). Right-click to edit filters, rename, or delete.",
         )
       : t(
           "Fills itself from saved filters. Right-click to edit filters, rename, or delete.",
@@ -948,7 +948,7 @@ export function LibraryOrganizationToolbar({
             <Pill
               selected={filters.installed === true}
               title={t(
-                "Games PlayCounter can start: an installed Steam, Xbox, Epic or GOG copy, or a known .exe or ROM on this PC",
+                "Games PlayCounter can launch directly — installed via Steam, Xbox, Epic, or GOG, or linked to a game file on this PC.",
               )}
               onClick={() =>
                 setFilter("installed", filters.installed ? undefined : true)
@@ -1044,7 +1044,7 @@ export function LibraryOrganizationToolbar({
                             shelf: selected.name,
                           }),
                           detail: t(
-                            "Its games show everywhere again while it fills itself from filters.",
+                            "Its games show up everywhere again while saved filters are active.",
                           ),
                         }
                       : {
@@ -1418,7 +1418,7 @@ function ShelfHideSection({
       ) : (
         <p className="text-xs text-text-muted">
           {t(
-            "They stay on this shelf. Untick a place to show them there again.",
+            "They stay on this shelf. Uncheck a place to show them there again.",
           )}
         </p>
       )}

@@ -908,7 +908,7 @@ export function TierListView() {
       }
       aria-label={
         isCatalog(game)
-          ? t("{{game}}, from the catalog", { game: game.name })
+          ? t("{{game}}, from IGDB", { game: game.name })
           : isTemporary(game)
             ? game.tier
               ? t("{{game}}, tier {{tier}}, only on this list", {
@@ -1030,7 +1030,7 @@ export function TierListView() {
         </div>
         {freeMode ? (
           <span className="text-[12.5px] text-text-faint">
-            {t("Changes no ratings and is not saved.")}
+            {t("Won't change your ratings and isn't saved.")}
           </span>
         ) : null}
         {fromProfile ? (
@@ -1128,7 +1128,7 @@ export function TierListView() {
                   {nothingRanked && tier === "S" && !target ? (
                     <p className="pointer-events-none absolute inset-0 flex items-center px-5 text-sm text-text-muted">
                       {t(
-                        "Drag a game into a tier, or point at it and press S, A, B, C, D or F.",
+                        "Drag a game into a tier, or hover over it and press S, A, B, C, D, or F.",
                       )}
                     </p>
                   ) : null}
@@ -1207,7 +1207,7 @@ export function TierListView() {
                   : shown.some((game) => !game.tier)
                     ? t("Every game you have played has a tier.")
                     : t(
-                        "Every game has a tier. Drag one here to take its tier away.",
+                        "Every game is ranked! Drag one here to unrank it.",
                       )}
               </p>
             ) : null}
@@ -1218,7 +1218,7 @@ export function TierListView() {
                 </h3>
                 <p className="mb-2 text-xs text-text-faint">
                   {t(
-                    "Not on {{shelf}}. The shelf stays as it is: they are on this list until you leave this page.",
+                    "Not in {{shelf}}. Your shelf won't change — games added here stay on this list only until you leave.",
                     { shelf: shelfName },
                   )}
                 </p>
@@ -1232,7 +1232,7 @@ export function TierListView() {
                 <h3 className="text-[13px] font-bold">{t("Found on IGDB")}</h3>
                 <p className="mb-2 text-xs text-text-faint">
                   {t(
-                    "Click or drag one to put it on this list. It is not saved and goes when you leave this page.",
+                    "Click or drag a game to add it here temporarily — it won't be saved when you leave.",
                   )}
                 </p>
                 <div className="grid gap-1.5">
@@ -1240,15 +1240,15 @@ export function TierListView() {
                 </div>
                 {catalog.state === "searching" ? (
                   <p className="text-xs text-text-muted">
-                    {t("Searching the catalog…")}
+                    {t("Searching IGDB…")}
                   </p>
                 ) : catalog.state === "failed" ? (
                   <p className="text-xs text-text-muted">
-                    {t("The catalog search did not work. Try again later.")}
+                    {t("Couldn't search IGDB. Try again later.")}
                   </p>
                 ) : catalogGames.length === 0 ? (
                   <p className="text-xs text-text-muted">
-                    {t("Nothing else found in the catalog.")}
+                    {t("No other games found on IGDB.")}
                   </p>
                 ) : null}
               </div>
@@ -1372,12 +1372,12 @@ export function TierListView() {
         >
           <div className="grid gap-2 text-sm text-text-muted">
             {hasFree ? (
-              <p>{t("Your free list is not saved. It goes when you leave.")}</p>
+              <p>{t("Your free list isn't saved and will be cleared when you leave.")}</p>
             ) : null}
             {temporary.length ? (
               <p>
                 {t(
-                  "The {{count, number}} games you added only for this list are not saved. They go when you leave.",
+                  "{{count, number}} games were added just for this list and won't be saved. They'll be cleared when you leave.",
                   { count: temporary.length },
                 )}
               </p>

@@ -501,7 +501,7 @@ export function GamePlaythroughsTab({
           {run.id === null && unmatched.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <h4 className="text-[13px] font-medium text-text-muted">
-                {t("Media without a session")}
+                {t("Screenshots without a session")}
               </h4>
               <ScreenshotStrip shots={unmatched} gameName={game.gameName} />
             </div>
@@ -626,7 +626,7 @@ function PinnedNote({
       </h4>
       <p className="text-[13px] text-text-muted">
         {t(
-          "Goals, plans and anything else for this playthrough. Where you stopped goes on the session.",
+          "Goals, plans, and notes for this playthrough. Add where you left off to each session.",
         )}
       </p>
       <textarea
@@ -707,7 +707,7 @@ function RunDialog({
       )
     : emptyDefault
       ? t(
-          "No sessions recorded in this playthrough yet. Play or log a session first.",
+          "No sessions in this playthrough yet. Play the game or log a session first.",
         )
       : undefined;
   const title =

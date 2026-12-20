@@ -298,7 +298,7 @@ export function SoftwareView() {
               emitTourEvent(
                 "demo.step-completed",
                 t(
-                  "Software has no sessions, only time per day. That is what one app's numbers show.",
+                  "Software tracks daily time instead of sessions — that's what each app's stats show.",
                 ),
               );
           }}

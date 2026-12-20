@@ -33,7 +33,7 @@ export function ProfilePage() {
             <div className="min-w-0 flex-1">
               <b className="block truncate font-semibold">{email}</b>
               <span className="text-[12.5px] text-text-faint">
-                {t("Signed in in this browser")}
+                {t("Signed in on this browser")}
               </span>
             </div>
             <Button

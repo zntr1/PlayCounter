@@ -44,7 +44,7 @@
   "Add": "Добавить",
   "Add as": "Добавить как",
   "No shelf": "Без полки",
-  "Shelves that fill themselves from filters aren't listed.": "Полки, которые заполняются фильтрами, здесь не показаны.",
+  "Filter-based shelves aren't listed here.": "Полки с автоматическими фильтрами здесь не показываются.",
   "search, then add": "поиск, затем добавить",
   "pick": "выбор",
   "close": "закрыть",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "Он появляется, пока запущена игра.",
   "Added to this session.": "Добавлен к этой сессии.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "Снимок получился чёрным. Переключите игру в окно без рамки или оконный режим и попробуйте снова.",
-  "The game is minimized. Bring it back and try again.": "Игра свёрнута. Разверните её и попробуйте снова.",
+  "The game is minimized. Restore the window and try again.": "Игра свёрнута. Разверните окно и попробуйте снова.",
   "PlayCounter couldn't find the game's window.": "PlayCounter не нашёл окно игры.",
   "PlayCounter couldn't take the screenshot.": "PlayCounter не смог сделать скриншот.",
   "SCREENSHOT SAVED": "СКРИНШОТ СОХРАНЁН",
@@ -80,7 +80,7 @@
   "This playthrough": "Это прохождение",
   "COUNTERS": "СЧЁТЧИКИ",
   "This game has no counters yet. Add one in the counter box.": "У этой игры пока нет счётчиков. Добавьте его в окне счётчиков.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Ни у одного счётчика нет значка геймпада. Нажмите его у счётчика, который должен считать геймпад.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "К геймпаду пока не привязан ни один счётчик. Нажмите на значок геймпада у нужного счётчика, чтобы выбрать его.",
   "SCREENSHOTS": "СКРИНШОТЫ",
   "No screenshots of this game yet.": "Скриншотов этой игры пока нет."
 }

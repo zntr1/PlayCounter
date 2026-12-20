@@ -51,7 +51,7 @@ void startApp().catch((error: unknown) => {
   const label = document.querySelector<HTMLElement>(".pc-boot-status");
   if (label)
     label.textContent = checkingVisit
-      ? bootTexts["Visit recovery paused. Check access to the owner's data and try again."]
+      ? bootTexts["Couldn't finish leaving guest mode. Check access to the owner's data and try again."]
       : bootTexts["PlayCounter couldn't start. Please try again."];
   const retry = document.querySelector<HTMLButtonElement>("#pc-boot-retry");
   if (retry) {

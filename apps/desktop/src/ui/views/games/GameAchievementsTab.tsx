@@ -342,7 +342,7 @@ function SteamAchievements({ appId }: { appId: string }) {
       ),
       noAchievements: t("This game has no Steam achievements."),
       unreadable: t(
-        "PlayCounter can't read Steam's achievement file for this game.",
+        "PlayCounter couldn't load Steam achievements for this game.",
       ),
     }[read.status];
     return <Message action={refresh}>{text}</Message>;
@@ -759,7 +759,7 @@ function KeptLoginAchievements<S extends string>({
 function Reading() {
   return (
     <div role="status" className="grid gap-4">
-      <span className="sr-only">{t("Reading achievements…")}</span>
+      <span className="sr-only">{t("Loading achievements…")}</span>
       <div className="rounded-xl border border-border bg-bg p-4">
         <div className="flex items-center gap-4">
           <SkeletonBar className="h-12 w-12 shrink-0 rounded-full" />

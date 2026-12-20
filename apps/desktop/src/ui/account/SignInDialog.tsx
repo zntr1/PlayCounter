@@ -93,7 +93,7 @@ export function signInError(error: unknown) {
     // The server's limits for codes, or the app holding the request back
     // for as long as the server said.
     if (error.status === 429) {
-      return t("Too many codes were asked for. Try again later.");
+      return t("Too many code requests. Try again later.");
     }
     if (error.status === 400) return t("Enter a valid email address.");
   }
@@ -571,7 +571,7 @@ function WhosePc({
           MapPin,
           t("Someone else's PC"),
           t(
-            "A visit: you play on your account. When it ends, nothing of yours stays here, and the owner's PlayCounter comes back.",
+            "Guest mode: play on your account without leaving anything behind. When you leave, the owner's library returns.",
           ),
         )}
       </div>

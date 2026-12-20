@@ -56,7 +56,7 @@
   "Did you launch one of these?": "Вы запускали одну из этих игр?",
   "Offline - track it under a name you type...": "Офлайн — учитывать под названием, которое вы введёте...",
   "Track it under a name you type...": "Учитывать под названием, которое вы введёте...",
-  "Search the database. The pick counts for this folder and is sent for review.": "Поиск по базе данных. Выбор действует для этой папки и отправляется на проверку.",
+  "Search the database. Your choice applies to this folder and will be sent for review.": "Найдите игру в базе. Ваш выбор применится к этой папке и будет отправлен на проверку.",
   "Search the database and send the match in for review.": "Поиск по базе данных с отправкой привязки на проверку.",
   "Track it under a name you type yourself. Stays on this PC only.": "Учитывать под названием, которое вы введёте сами. Останется только на этом ПК.",
   "{{exeName}} is an app, part of a game, or you're not sure: choose what it is.": "{{exeName}} — приложение, часть игры или вы не уверены: выберите, что это.",
@@ -124,7 +124,7 @@
   "Add one: {{counter}}": "Добавить один: {{counter}}",
   "Add a counter to count deaths, tries or anything else.": "Добавьте счётчик, чтобы считать смерти, попытки или что угодно.",
   "+ Add counter": "+ Добавить счётчик",
-  "Hide the hidden ones": "Скрыть скрытые",
+  "Hide hidden counters": "Скрыть спрятанные счётчики",
   "Show {{count}} hidden_one": "Показать {{count}} скрытый",
   "Show {{count}} hidden_few": "Показать {{count}} скрытых",
   "Show {{count}} hidden_many": "Показать {{count}} скрытых",
@@ -137,6 +137,6 @@
   "Remove the key from {{counter}}": "Убрать клавишу у «{{counter}}»",
   "Count {{counter}} here, or give it a key of its own.": "Считайте «{{counter}}» здесь или назначьте ему свою клавишу.",
   "{{key}} takes the last one back.": "{{key}} убирает последний.",
-  "View/Create/Share + D-pad up counts this one. Click to stop.": "View/Create/Share + крестовина вверх считает этот счётчик. Нажмите, чтобы отключить.",
+  "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.": "Сочетание на геймпаде активно (View/Create/Share + крестовина вверх). Нажмите, чтобы отключить.",
   "Count this one with View/Create/Share + D-pad up.": "Считать этот счётчик через View/Create/Share + крестовину вверх."
 }

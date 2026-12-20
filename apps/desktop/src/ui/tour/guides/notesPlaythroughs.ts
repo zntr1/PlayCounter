@@ -147,7 +147,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
           "What happened and where you stopped go on the session itself: a line under it, here and in My History.",
         ),
         task: t(
-          "Click <b>Add session note</b>, the pen on a session row, write where you stopped and press <kbd>Enter</kbd>.",
+          "Click the pen icon (<b>Add session note</b>) on a session row, jot down where you stopped, and press <kbd>Enter</kbd>.",
         ),
       },
       {
@@ -184,7 +184,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
         allow: [a("demo-popup-preview")],
         title: t("Take notes from the popup"),
         body: t(
-          "A game-start popup can show the playthrough's note. A saved-session popup can offer a box for the session note. The real switches are in Settings under Desktop popups, off until you turn them on.",
+          "Desktop popups can show your playthrough note on launch and let you jot a session note when you finish. Turn them on in Settings under Desktop popups.",
         ),
         task: t(
           "Turn on <b>Session notes in popups</b>, click <b>Add session note</b> in the saved-session popup, write a line and click <b>Save</b>.",
@@ -196,7 +196,7 @@ export function notesPlaythroughsGuide(): TourDefinition {
         anchor: libraryTourCard,
         title: t("Use it with your own games"),
         body: t(
-          "In My Games, right-click a game and choose <b>Playthroughs</b>. While you play, Now Playing shows the active playthrough's note, and a hotkey from Settings opens a quick session note.",
+          "Right-click any game and pick <b>Playthroughs</b>. Now Playing shows your active note while you play, and you can bind a quick-note hotkey in Settings.",
         ),
       },
     ],

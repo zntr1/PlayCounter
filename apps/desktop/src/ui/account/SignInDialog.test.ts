@@ -76,7 +76,7 @@ describe("what the sign-in window says when no code comes", () => {
   });
 
   it("says too many codes were asked for, also when the app itself holds the request back", () => {
-    const tooMany = "Too many codes were asked for. Try again later.";
+    const tooMany = "Too many code requests. Try again later.";
     expect(
       signInError(
         new AccountApiError(429, "Too many codes.", { code: "too-many-codes" }),

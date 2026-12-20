@@ -31,7 +31,7 @@ export const nintendoProvider: LocalLibraryProvider = {
     if (options?.savedLoginOnly) {
       const saved = await readSavedNintendoGames();
       if (saved.status !== "valid" || !saved.value)
-        throw new Error(t("Sign in to Nintendo to read your games."));
+        throw new Error(t("Sign in to Nintendo to load your games."));
       return nintendoScanResult(saved.value);
     }
     const library = await readNintendoAccountLibrary(options?.signal);

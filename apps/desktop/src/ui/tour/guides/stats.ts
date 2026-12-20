@@ -96,7 +96,7 @@ export function statsGuide(): TourDefinition {
         anchor: a("demo-history-games"),
         title: t("Your most played games"),
         body: t(
-          "<b>Games</b> ranks your playtime by game. In the app, a click on a game shows its sessions. Your own numbers are one click away: <b>Open My History</b>. Milestones come in the next guide.",
+          "In the app, <b>Games</b> ranks your most-played titles — click any game to see its sessions. Check your own stats with <b>Open My History</b>, or learn about milestones next.",
         ),
       },
     ],

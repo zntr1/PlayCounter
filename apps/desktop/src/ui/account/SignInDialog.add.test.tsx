@@ -230,7 +230,7 @@ describe("the window before this PC's library is added", () => {
     await click("Show all 8 games");
     const elden = row("Elden Ring")?.textContent;
     expect(elden).toContain("14 sessions");
-    expect(elden).toContain("30h 0m are already in this game's hours");
+    expect(elden).toContain("30h 0m is already counted in this game's playtime");
     expect(elden).toContain("+0m");
     expect(elden).not.toContain("New");
   });
@@ -278,13 +278,13 @@ describe("the window before this PC's library is added", () => {
 describe("leaving games out", () => {
   it("has every game ticked, and a click on a row unticks it and ticks it again", async () => {
     await askToAdd();
-    expect(text()).toContain("All 8 games ticked");
+    expect(text()).toContain("All 8 games selected");
     const tick = () => row("Hades")?.querySelector("[role=checkbox]");
     expect(tick()?.getAttribute("aria-checked")).toBe("true");
     await toggle("Hades");
     expect(tick()?.getAttribute("aria-checked")).toBe("false");
-    expect(row("Hades")?.textContent).toContain("Left out");
-    expect(text()).toContain("7 of 8 games ticked");
+    expect(row("Hades")?.textContent).toContain("Skipped");
+    expect(text()).toContain("7 of 8 games selected");
     await toggle("Hades");
     expect(tick()?.getAttribute("aria-checked")).toBe("true");
   });
@@ -299,23 +299,23 @@ describe("leaving games out", () => {
 
   it("says above the buttons what leaving games out means", async () => {
     await askToAdd();
-    expect(text()).not.toContain("left out.");
+    expect(text()).not.toContain("skipped.");
     await toggle("Stardew Valley");
     await toggle("Hades");
-    expect(text()).toContain("2 games are left out.");
+    expect(text()).toContain("2 games skipped.");
     expect(text()).toContain(
-      "What is left out is not added to your account and stays only in the backup file.",
+      "Unselected games won't be added to your account — they stay safely in the backup file.",
     );
   });
 
   it("cannot be said yes to while no game is ticked", async () => {
     await askToAdd();
     await click("Select none");
-    expect(text()).toContain("No game ticked");
-    expect(text()).toContain("No game is ticked.");
+    expect(text()).toContain("No games selected");
+    expect(text()).toContain("No games selected.");
     expect(button("Add to my account")?.disabled).toBe(true);
     await click("Select all");
-    expect(text()).toContain("All 8 games ticked");
+    expect(text()).toContain("All 8 games selected");
     expect(button("Add to my account")?.disabled).toBe(false);
   });
 

@@ -56,7 +56,7 @@
   "Did you launch one of these?": "你启动了其中某个吗？",
   "Offline - track it under a name you type...": "离线：用你输入的名称记录…",
   "Track it under a name you type...": "使用你输入的名称记录…",
-  "Search the database. The pick counts for this folder and is sent for review.": "搜索数据库。选择只对这个文件夹生效，并会提交审核。",
+  "Search the database. Your choice applies to this folder and will be sent for review.": "搜索数据库。你的选择将应用于此文件夹，并提交审核。",
   "Search the database and send the match in for review.": "搜索数据库，并提交匹配供审核。",
   "Track it under a name you type yourself. Stays on this PC only.": "用你自己输入的名称记录。只保存在这台电脑上。",
   "{{exeName}} is an app, part of a game, or you're not sure: choose what it is.": "{{exeName}} 是应用、游戏的一部分，或者你不确定：请选择它是什么。",
@@ -121,7 +121,7 @@
   "Add one: {{counter}}": "加一：{{counter}}",
   "Add a counter to count deaths, tries or anything else.": "添加一个计数器，记录死亡、尝试次数或任何东西。",
   "+ Add counter": "+ 添加计数器",
-  "Hide the hidden ones": "收起隐藏的计数器",
+  "Hide hidden counters": "收起隐藏的计数器",
   "Show {{count}} hidden_other": "显示 {{count}} 个隐藏的计数器",
   "{{key}} counts {{counter}} while the game runs. Click to change.": "游戏运行时，{{key}} 为“{{counter}}”计数。点击更改。",
   "Set a key that counts {{counter}} while the game runs.": "设置一个按键，在游戏运行时为“{{counter}}”计数。",
@@ -131,6 +131,6 @@
   "Remove the key from {{counter}}": "移除“{{counter}}”的按键",
   "Count {{counter}} here, or give it a key of its own.": "在这里为“{{counter}}”计数，或给它设置专属按键。",
   "{{key}} takes the last one back.": "{{key}} 撤销上一次计数。",
-  "View/Create/Share + D-pad up counts this one. Click to stop.": "View/Create/Share + 方向键上为这个计数器计数。点击取消。",
+  "Controller shortcut active (View/Create/Share + D-pad up). Click to turn off.": "手柄快捷键已启用（View/Create/Share + 方向键上）。点击关闭。",
   "Count this one with View/Create/Share + D-pad up.": "用 View/Create/Share + 方向键上为这个计数器计数。"
 }

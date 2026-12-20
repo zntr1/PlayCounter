@@ -15,7 +15,7 @@ export function notifyFolderIgnored(
     tone: "success",
     title: t("{{exeName}} ignored in {{folderName}}", { exeName, folderName }),
     detail: t(
-      "Only this file, only on this PC. The rest of the folder stays tracked, and so do other games with this file name. Nothing was reported.",
+      "Ignored only in this folder on this PC. Other games with this file name stay unaffected, and nothing was reported.",
     ),
   });
 }

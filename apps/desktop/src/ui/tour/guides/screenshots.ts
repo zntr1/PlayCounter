@@ -42,7 +42,7 @@ export function screenshotsGuide(): TourDefinition {
         optional: true,
         title: t("Pick your screenshot keys"),
         body: t(
-          "<b>Take a screenshot</b> saves a picture at once. <b>Screenshot and mark up</b> also opens it over your game, to draw on it or add a caption. No key is set until you pick one: click a field and press the keys you want.",
+          "<b>Take a screenshot</b> saves right away; <b>Screenshot and mark up</b> opens it over your game to draw or add a caption. No key is set until you pick one — click a field and press keys to bind it.",
         ),
       },
       {
@@ -72,7 +72,7 @@ export function screenshotsGuide(): TourDefinition {
         advanceOn: { type: "event", name: "demo.step-completed" },
         title: t("Look closer and add a caption"),
         body: t(
-          "The viewer shows one picture at a time; the arrow keys page through the session's pictures. A caption is one line under the picture.",
+          "Use the arrow keys to flip through a session's screenshots. Captions appear right below each picture.",
         ),
         task: t(
           "Click <b>Add a caption</b>, or the caption that is there, type a line and press <kbd>Enter</kbd>.",

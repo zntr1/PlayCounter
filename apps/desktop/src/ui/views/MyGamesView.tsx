@@ -2468,7 +2468,7 @@ export function MyGamesView({
                             id="library-cover-gap-help"
                             className="text-xs leading-4 text-text-faint"
                           >
-                            {t("How much room the covers get around them.")}
+                            {t("Adjusts the spacing between covers.")}
                           </p>
                           <input
                             id="library-cover-gap"
@@ -2503,7 +2503,7 @@ export function MyGamesView({
                           id="library-cover-spotlight"
                           label={t("Spotlight on hover")}
                           help={t(
-                            "The other covers step back while you point at one.",
+                            "Dims the other covers when you hover over one.",
                           )}
                           checked={coverSpotlight}
                           onChange={setMyGamesCoverSpotlight}
@@ -9453,17 +9453,17 @@ function LaunchArgumentsDialog({
       <p className="mt-2 text-sm text-text-muted">
         {throughSteam
           ? t(
-              "PlayCounter sends them when Play starts {{name}}, from its file or through Steam.",
+              "Passed to {{name}} when you click “Play” — from its launch file or through Steam.",
               { name: gameName },
             )
-          : t("PlayCounter adds them when it starts {{name}} from its file.", {
+          : t("Passed to {{name}} when PlayCounter starts it from its launch file.", {
               name: gameName,
             })}
       </p>
       {launchers.map((launcher) => (
         <p key={launcher} className="mt-2 text-sm text-text-muted">
           {t(
-            "Started through {{launcher}}, the game gets the launch options set in {{launcher}}.",
+            "When launched through {{launcher}}, the game uses the launch options set in {{launcher}} instead.",
             { launcher },
           )}
         </p>

@@ -226,7 +226,7 @@
   "Undo": "Undo",
   "This is a sample: nothing was added to your library.": "This is a sample: nothing was added to your library.",
   "Sample pictures. Nothing is searched or saved.": "Sample pictures. Nothing is searched or saved.",
-  "Goals, plans and anything else for this playthrough. Where you stopped goes on the session.": "Goals, plans and anything else for this playthrough. Where you stopped goes on the session.",
+  "Goals, plans, and notes for this playthrough. Add where you left off to each session.": "Goals, plans, and notes for this playthrough. Add where you left off to each session.",
   "Add a note — goals, plans, or reminders…": "Add a note — goals, plans, or reminders…",
   "Playthrough {{number}}": "Playthrough {{number}}",
   "The journal has changed. Check the sessions and try again.": "The journal has changed. Check the sessions and try again.",
@@ -245,7 +245,7 @@
   "Start a new playthrough here": "Start a new playthrough here",
   "Timeline": "Timeline",
   "Finish playthrough": "Finish playthrough",
-  "Media without a session": "Media without a session",
+  "Screenshots without a session": "Screenshots without a session",
   "Playthroughs": "Playthroughs",
   "Edit playthrough": "Edit playthrough",
   "For new sessions": "For new sessions",
@@ -257,5 +257,5 @@
   "Break · {{weeks}} wk": "Break · {{weeks}} wk",
   "Show more sessions": "Show more sessions",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "A session is running on this playthrough. Stop the game or move the session to another playthrough first.",
-  "No sessions recorded in this playthrough yet. Play or log a session first.": "No sessions recorded in this playthrough yet. Play or log a session first."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "No sessions in this playthrough yet. Play the game or log a session first."
 }

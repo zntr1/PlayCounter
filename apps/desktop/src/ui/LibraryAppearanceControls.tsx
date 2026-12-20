@@ -352,7 +352,7 @@ export function LibraryCardControls({
         <p className="mb-1 mt-1.5 flex gap-2 rounded-lg border border-accent/25 bg-accent-tint px-2.5 py-2 text-xs leading-[1.45] text-text">
           <Info size={14} className="mt-px shrink-0 text-accent-ink" />
           {t(
-            "The Covers view keeps its own choices here, all off until you turn them on.",
+            "Covers view has its own settings here — all start off by default.",
           )}
         </p>
       ) : null}

@@ -44,7 +44,7 @@
   "Add": "Hinzufügen",
   "Add as": "Hinzufügen als",
   "No shelf": "Kein Regal",
-  "Shelves that fill themselves from filters aren't listed.": "Regale, die sich aus Filtern füllen, stehen hier nicht.",
+  "Filter-based shelves aren't listed here.": "Automatische Filter-Regale werden hier nicht angezeigt.",
   "search, then add": "suchen, dann hinzufügen",
   "pick": "wählen",
   "close": "schließen",
@@ -65,7 +65,7 @@
   "It appears while a game is running.": "Er erscheint, solange ein Spiel läuft.",
   "Added to this session.": "Zu dieser Sitzung hinzugefügt.",
   "The picture came out black. Switch the game to borderless or windowed, then try again.": "Das Bild ist schwarz. Stell das Spiel auf randloses Fenster oder Fenstermodus und versuch es noch einmal.",
-  "The game is minimized. Bring it back and try again.": "Das Spiel ist minimiert. Hol es zurück und versuch es noch einmal.",
+  "The game is minimized. Restore the window and try again.": "Das Spiel ist minimiert. Hol es wieder in den Vordergrund und versuch es erneut.",
   "PlayCounter couldn't find the game's window.": "PlayCounter hat das Fenster des Spiels nicht gefunden.",
   "PlayCounter couldn't take the screenshot.": "PlayCounter konnte den Screenshot nicht aufnehmen.",
   "SCREENSHOT SAVED": "SCREENSHOT GESPEICHERT",
@@ -80,7 +80,7 @@
   "This playthrough": "Dieser Durchgang",
   "COUNTERS": "ZÄHLER",
   "This game has no counters yet. Add one in the counter box.": "Dieses Spiel hat noch keine Zähler. Füg einen in der Zählerbox hinzu.",
-  "No counter has the controller icon. Click it on the counter the controller should count.": "Kein Zähler hat das Controller-Symbol. Klick es bei dem Zähler an, den der Controller zählen soll.",
+  "No counter is linked to your controller yet. Click the controller icon on a counter to pick one.": "Kein Zähler ist mit dem Controller verknüpft. Klick auf das Controller-Symbol bei einem Zähler, um ihn auszuwählen.",
   "SCREENSHOTS": "SCREENSHOTS",
   "No screenshots of this game yet.": "Von diesem Spiel gibt es noch keine Screenshots."
 }

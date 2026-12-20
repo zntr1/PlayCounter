@@ -52,7 +52,7 @@ export function watchFoldersGuide(): TourDefinition {
         optional: true,
         title: t("When PlayCounter looks"),
         body: t(
-          "PlayCounter looks for new game folders right after you add a folder, every time it starts, and when you come back to its window. There is no button to press.",
+          "PlayCounter scans automatically when you add a folder, launch the app, or switch back to its window — no manual refresh needed.",
         ),
       },
       {
@@ -64,7 +64,7 @@ export function watchFoldersGuide(): TourDefinition {
         optional: true,
         title: t("Where the games show up"),
         body: t(
-          "A game folder whose files point to exactly one game lands in <b>My Games</b> with its launch file, ready to play. Anything unclear waits in <b>Discovered</b>, marked with its folder.",
+          "Clear matches go straight to <b>My Games</b>, ready to play. Unsure matches wait in <b>Discovered</b> with their folder name shown.",
         ),
       },
       {
@@ -108,7 +108,7 @@ export function watchFoldersGuide(): TourDefinition {
         optional: true,
         title: t("Launcher games join on their own"),
         body: t(
-          "<b>Add new games automatically</b> does the same for launchers: after a first import, new Steam, Battle.net, Epic Games and GOG installs join by themselves, and so do new PlayStation games. Xbox needs another import.",
+          "<b>Add new games automatically</b> picks up new installs from Steam, Battle.net, Epic Games, GOG, and PlayStation after your first import. Only Xbox needs a re-import.",
         ),
       },
       {

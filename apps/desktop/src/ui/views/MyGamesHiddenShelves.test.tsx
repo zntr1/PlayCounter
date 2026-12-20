@@ -316,7 +316,7 @@ const pausedWarning = (scope: ParentNode) =>
   [...scope.querySelectorAll<HTMLElement>(".text-warning")].some(
     (element) =>
       element.textContent?.trim() ===
-        "Hiding is paused while this shelf fills itself from filters. Remove the saved filters to hide its games again." &&
+        "Hiding is paused while this shelf uses saved filters. Remove the filters to hide its games again." &&
       element.querySelector(
         ".lucide-triangle-alert, .lucide-alert-triangle",
       ) !== null,
@@ -461,7 +461,7 @@ it("shows Hide in disabled with its line for a shelf that fills itself from filt
   await act(() => menuRow("Hide in").click());
   expect(submenuItems("Hide in").every((item) => item.disabled)).toBe(true);
   expect(submenu("Hide in").textContent).toContain(
-    "Only shelves you fill yourself can hide games.",
+    "Only manual shelves can hide games.",
   );
 });
 
@@ -524,7 +524,7 @@ it("saves the dialog's ticks with Save shelf, also for a new shelf; a filter she
   await act(() => menuRow("Edit").click());
   expect(checkbox("Now Playing").disabled).toBe(true);
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-    "Only shelves you fill yourself can hide games.",
+    "Only manual shelves can hide games.",
   );
 });
 
@@ -760,7 +760,7 @@ it("pauses a shelf's hiding while it fills itself from filters, says so, and say
   expect(useAppStore.getState().toasts[0]).toMatchObject({
     title: "Hiding is paused for Private",
     detail:
-      "Its games show everywhere again while it fills itself from filters.",
+      "Its games show up everywhere again while saved filters are active.",
   });
   expect(
     shelfChip("Private").querySelector(".lucide-sliders-horizontal"),

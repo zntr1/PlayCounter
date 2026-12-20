@@ -43,7 +43,7 @@ export function addGameGuide(): TourDefinition {
         },
         title: t("Open Add game"),
         body: t(
-          "The button sits above your cards in <b>My Games</b>. It works for any game, also one PlayCounter has never seen running.",
+          "The button is above your cards in <b>My Games</b>. It works for any game, even ones PlayCounter hasn't seen yet.",
         ),
         task: t("Click <b>Add game</b>."),
       },

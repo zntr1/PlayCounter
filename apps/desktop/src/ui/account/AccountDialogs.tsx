@@ -125,7 +125,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
       await resetLocalData().catch((error) =>
         addToast({
           tone: "error",
-          title: t("This PC could not be emptied"),
+          title: t("Couldn't reset this PC"),
           detail: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -172,7 +172,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 text-sm leading-6 text-text-muted">
           <p>
             {t(
-              "PlayCounter signs out and erases its data on this PC: your library, play history, settings, launcher sign-ins, folders and launch files. Then it starts again as after a new install.",
+              "Signs you out and clears all PlayCounter data on this PC (library, history, settings, launcher sign-ins, folders, and launch files), then restarts like a fresh install.",
             )}
           </p>
           <p>
@@ -227,7 +227,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
           selected={!fresh}
           title={t("Keep tracking locally")}
           text={t(
-            "The library stays here as a copy. PlayCounter works on without an account.",
+            "Your library stays here as a local copy. PlayCounter keeps working without an account.",
           )}
           onSelect={() => setFresh(false)}
         />
@@ -235,7 +235,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
           selected={fresh}
           title={t("Reset this PC")}
           text={t(
-            "Erases PlayCounter's data on this PC, as after a new install. Your account keeps its copy.",
+            "Clears PlayCounter data on this PC for a fresh start. Your account keeps everything.",
           )}
           onSelect={() => setFresh(true)}
         />
@@ -262,7 +262,7 @@ function deleteCodeError(error: unknown) {
       return t("The code could not be sent. Try again in a moment.");
     }
     if (error.status === 429) {
-      return t("Too many codes were asked for. Try again later.");
+      return t("Too many code requests. Try again later.");
     }
   }
   return unreachable();
@@ -404,7 +404,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
           <>
             <p className="leading-6 text-text-muted">
               {t(
-                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+                "Everything in your account will be permanently deleted across all PCs. This PC keeps its local library and keeps working without an account.",
               )}
             </p>
             <p className="text-[13px] text-text-faint">
@@ -433,7 +433,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
             />
             <p className="text-[13px] text-text-faint">
               {t(
-                "Everything in your account is deleted on our server, for every PC. This PC keeps its library and works on without an account.",
+                "Everything in your account will be permanently deleted across all PCs. This PC keeps its local library and keeps working without an account.",
               )}
             </p>
           </>
@@ -491,7 +491,7 @@ export function SignOutOthersDialog({ onClose }: { onClose: () => void }) {
     >
       <p className="leading-6 text-text-muted">
         {t(
-          "Every other PC is signed out of your account. Each keeps its library, and your account keeps everything. To sync again, a PC signs in with a new code.",
+          "All other PCs will be signed out. They'll keep their local libraries, and your account stays intact. Sign in with a new code to sync them again.",
         )}
       </p>
       {error ? (
@@ -808,14 +808,14 @@ export function UseAccountLibraryDialog({ onClose }: { onClose: () => void }) {
             loading={started && !failed}
             onClick={() => void start()}
           >
-            {t("Look at my account")}
+            {t("Preview my account")}
           </Button>
         </div>
       }
     >
       <p className="leading-6 text-text-muted">
         {t(
-          "PlayCounter reads your account and shows what it holds. Nothing changes before you say so.",
+          "PlayCounter will show you what's in your account first. Nothing changes until you confirm.",
         )}
       </p>
       {failed ? (

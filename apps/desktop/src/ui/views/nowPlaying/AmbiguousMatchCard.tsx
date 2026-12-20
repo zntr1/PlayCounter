@@ -393,7 +393,7 @@ export function AmbiguousMatchCard({
               title={
                 genericName
                   ? t(
-                      "Search the database. The pick counts for this folder and is sent for review.",
+                      "Search the database. Your choice applies to this folder and will be sent for review.",
                     )
                   : t("Search the database and send the match in for review.")
               }

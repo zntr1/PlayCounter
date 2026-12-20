@@ -72,13 +72,13 @@ export type MarkupText =
   | "Clear all"
   | "Cancel"
   | "Save"
-  | "Save into picture"
+  | "Save to picture"
   | "Discard your marks?"
   | "Scroll over a sticker or number to resize it."
   | "Keep drawing"
   | "Discard"
   | "The marks couldn't be saved."
-  | "Saving draws the marks into the picture for good. The picture without them goes to the Recycle Bin.";
+  | "Saving permanently adds your marks to the picture. The original goes to the Recycle Bin.";
 
 export type MarkupTexts = Record<MarkupText, string>;
 
@@ -106,13 +106,13 @@ export const MARKUP_TEXTS: MarkupText[] = [
   "Clear all",
   "Cancel",
   "Save",
-  "Save into picture",
+  "Save to picture",
   "Discard your marks?",
   "Scroll over a sticker or number to resize it.",
   "Keep drawing",
   "Discard",
   "The marks couldn't be saved.",
-  "Saving draws the marks into the picture for good. The picture without them goes to the Recycle Bin.",
+  "Saving permanently adds your marks to the picture. The original goes to the Recycle Bin.",
 ];
 
 type Tool = "pen" | "arrow" | "circle" | "number" | "sticker";
@@ -626,7 +626,7 @@ export function MarkupTools({
             className={cn(buttonBase, buttonLooks.primary)}
           >
             {saving ? <Loader2 size={15} className="animate-spin" /> : null}
-            {empty ? t("Save") : t("Save into picture")}
+            {empty ? t("Save") : t("Save to picture")}
           </button>
         </div>
         <div className="flex h-8 flex-wrap items-center justify-center gap-2">
@@ -695,7 +695,7 @@ export function MarkupTools({
           ) : (
             <p className="text-xs text-white/50">
               {t(
-                "Saving draws the marks into the picture for good. The picture without them goes to the Recycle Bin.",
+                "Saving permanently adds your marks to the picture. The original goes to the Recycle Bin.",
               )}
             </p>
           )}

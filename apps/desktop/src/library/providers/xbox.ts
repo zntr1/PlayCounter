@@ -148,7 +148,7 @@ export async function refreshXboxAchievementList(
   if (!read) {
     throw new Error(
       t(
-        "Refreshing Xbox achievements needs a newer PlayCounter server. Try again later.",
+        "Xbox achievements can't be refreshed right now. Please try again later.",
       ),
     );
   }

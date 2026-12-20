@@ -2,7 +2,7 @@
   "Loading your games..": "正在加载你的游戏…",
   "Try again": "重试",
   "PlayCounter couldn't start. Please try again.": "无法启动 PlayCounter。请重试。",
-  "Visit recovery paused. Check access to the owner's data and try again.": "访问恢复已暂停。请检查能否访问所有者的数据，然后重试。",
+  "Couldn't finish leaving guest mode. Check access to the owner's data and try again.": "无法完成退出访客模式。请检查能否访问电脑所有者的数据，然后重试。",
   "Window controls": "窗口控制",
   "Minimize window": "最小化窗口",
   "Minimize": "最小化",

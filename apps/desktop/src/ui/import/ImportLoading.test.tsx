@@ -196,10 +196,10 @@ it("reads an Epic account at once when its sign-in is kept", async () => {
   mocks.logins = [{ service: "epic", name: "Player One", savedAt: 1 }];
   await open("epic");
   await click("Find games");
-  expect(label()).toBe("Reading your Epic Games library…");
+  expect(label()).toBe("Loading your Epic Games library…");
 
   await act(() => options.onStage?.("account"));
-  expect(label()).toBe("Reading your Epic Games library…");
+  expect(label()).toBe("Loading your Epic Games library…");
 
   await act(() => options.onStage?.("installs"));
   expect(label()).toBe("Looking for Epic Games games on this PC…");

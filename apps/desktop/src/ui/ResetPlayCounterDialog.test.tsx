@@ -271,7 +271,7 @@ describe("on a signed-in PC", () => {
         .getState()
         .toasts.some(
           (toast) =>
-            toast.title === "This PC could not be emptied" &&
+            toast.title === "Couldn't reset this PC" &&
             toast.detail === "The disk is full",
         ),
     ).toBe(true);

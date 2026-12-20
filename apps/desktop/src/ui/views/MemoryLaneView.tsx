@@ -144,7 +144,7 @@ export function MemoryLaneView() {
 function eraLabel(era: LaneEra) {
   switch (era) {
     case "anyTime":
-      return t("Any time");
+      return t("Any era");
     case "upTo1999":
       return t("{{from}}–{{to}}", { from: number(1980), to: number(1999) });
     case "2000s":
@@ -157,7 +157,7 @@ function eraLabel(era: LaneEra) {
 }
 
 function soldText(platform: LanePlatform) {
-  if (platform.key === "pc") return t("Any year");
+  if (platform.key === "pc") return t("All years");
   return platform.end
     ? t("{{from}}–{{to}}", {
         from: number(platform.start),
@@ -285,21 +285,21 @@ function pickSentence(pick: LanePick) {
   const platform = pick.platform.name;
   if (pick.scope === "upTo")
     return pick.order === "known"
-      ? t("{{platform}} games out by {{year}}, the best known first.", {
+      ? t("{{platform}} games released up to {{year}}, best-known first.", {
           platform,
           year: number(pick.to),
         })
-      : t("{{platform}} games out by {{year}}, in random order.", {
+      : t("{{platform}} games released up to {{year}}, in random order.", {
           platform,
           year: number(pick.to),
         });
   return pick.order === "known"
-    ? t("{{platform}} games out {{from}}–{{to}}, the best known first.", {
+    ? t("{{platform}} games from {{from}}–{{to}}, best-known first.", {
         platform,
         from: number(pick.from),
         to: number(pick.to),
       })
-    : t("{{platform}} games out {{from}}–{{to}}, in random order.", {
+    : t("{{platform}} games from {{from}}–{{to}}, in random order.", {
         platform,
         from: number(pick.from),
         to: number(pick.to),
@@ -338,13 +338,13 @@ function PickScreen({
           </b>
           <small className="text-[13px] text-text-muted">
             {isPc
-              ? t("Any year")
+              ? t("All years")
               : platform.end
-                ? t("Sold {{from}}–{{to}}", {
+                ? t("Available {{from}}–{{to}}", {
                     from: number(platform.start),
                     to: number(platform.end),
                   })
-                : t("Sold since {{year}}", { year: number(platform.start) })}
+                : t("Available since {{year}}", { year: number(platform.start) })}
           </small>
         </div>
         <Button onClick={onBack}>{t("Change platform")}</Button>
@@ -366,7 +366,7 @@ function PickScreen({
             onClick={() => onChange({ ...pick, ...lifetime })}
             className="mb-1 h-[26px] rounded-md px-2.5 text-[12.5px] font-semibold text-accent hover:bg-accent-tint disabled:cursor-default disabled:bg-transparent disabled:text-text-faint"
           >
-            {t("Its whole lifetime")}
+            {t("Full lifespan")}
           </button>
         )}
       </div>
@@ -389,13 +389,13 @@ function PickScreen({
             options={[
               {
                 value: "upTo",
-                label: t("Everything out by {{year}}", {
+                label: t("Everything up to {{year}}", {
                   year: number(pick.to),
                 }),
               },
               {
                 value: "within",
-                label: t("Only out {{from}}–{{to}}", {
+                label: t("Only from {{from}}–{{to}}", {
                   from: number(pick.from),
                   to: number(pick.to),
                 }),
@@ -405,7 +405,7 @@ function PickScreen({
         </div>
         <div>
           <h3 className="mb-3 text-[15px] font-bold text-text">
-            {t("In which order?")}
+            {t("In what order?")}
           </h3>
           <Choice
             value={pick.order}
@@ -430,7 +430,7 @@ function PickScreen({
         </span>
         <span className="flex-1" />
         <Button variant="primary" className="h-11 px-5" onClick={onStart}>
-          {t("Start the round")}
+          {t("Start round")}
         </Button>
       </Footer>
     </div>
@@ -735,7 +735,7 @@ function Round({
       onFound(found.filter((entry) => entry.game.igdbId !== last.game.igdbId));
       addToast({
         tone: "info",
-        title: t("{{game}} is out of My Games again.", {
+        title: t("Removed {{game}} from My Games.", {
           game: last.game.name,
         }),
       });
@@ -1209,7 +1209,7 @@ function Trailer({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={t("Trailer of {{game}}", { game: game.name })}
+      aria-label={t("{{game}} trailer", { game: game.name })}
       tabIndex={-1}
       className="fixed inset-0 z-[60] grid place-items-center bg-black/90 p-10 outline-none backdrop-blur-sm"
     >
@@ -1235,7 +1235,7 @@ function Trailer({
       ) : null}
       <iframe
         key={video.youtubeId}
-        title={t("Trailer of {{game}}", { game: game.name })}
+        title={t("{{game}} trailer", { game: game.name })}
         src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0`}
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen
@@ -1451,10 +1451,10 @@ function FoundGameRow({
         />
         <button
           type="button"
-          aria-label={t("Take {{game}} out of My Games", {
+          aria-label={t("Remove {{game}} from My Games", {
             game: entry.game.name,
           })}
-          title={t("Take {{game}} out of My Games", {
+          title={t("Remove {{game}} from My Games", {
             game: entry.game.name,
           })}
           onClick={() => onRemove(entry)}

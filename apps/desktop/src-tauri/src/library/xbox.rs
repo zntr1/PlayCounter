@@ -110,7 +110,7 @@ fn scan_local_games_windows() -> XboxLocalScan {
             if Instant::now() >= deadline {
                 partial = true;
                 warnings.push(
-                    "Not every installed Xbox game could be checked in time, so some may show as not installed. Scan again to retry."
+                    "Some installed Xbox games took too long to check and may show as uninstalled. Scan again to retry."
                         .to_string(),
                 );
                 break 'roots;

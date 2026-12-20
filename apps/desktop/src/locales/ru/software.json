@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} снова в «Обнаруженных»",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Ваше предложение отозвано. Добавьте приложение там как игру или игнорируйте его.",
   "Add it as a game there, or ignore it.": "Добавьте приложение там как игру или игнорируйте его.",
-  "Software has no sessions, only time per day. That is what one app's numbers show.": "У программ нет сессий, только время по дням. Именно это показывают данные одного приложения."
+  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Для программ учитывается время по дням, а не отдельные сессии — именно это показано в статистике каждой программы."
 }

@@ -132,7 +132,7 @@ it("with a kept Xbox sign-in there is no sign-in link to copy", async () => {
 
   expect(text()).toContain("Signed in as Master Chief");
   expect(text()).toContain(
-    "keeps you signed in on this PC, so the next import needs no sign-in.",
+    "keeps you signed in on this PC for future imports.",
   );
   expect(buttons()).not.toContain("Copy sign-in link");
   expect(buttons()).toContain("Find games");

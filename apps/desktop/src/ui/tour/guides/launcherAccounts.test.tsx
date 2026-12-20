@@ -220,7 +220,7 @@ describe("the guide", () => {
     const { body } = stepOf(guide, "accounts");
     expect(body).toMatch(/sign out/i);
     expect(body).toMatch(/import again/);
-    expect(body).toMatch(/added/);
+    expect(body).toMatch(/add up/);
   });
 
   it("ends with both places to forget a launcher's imported data", () => {

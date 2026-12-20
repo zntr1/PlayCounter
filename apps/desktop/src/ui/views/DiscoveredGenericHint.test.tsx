@@ -11,7 +11,7 @@ vi.mock("../../tracker");
 vi.mock("../../platform", () => ({ currentPlatform: () => "windows" }));
 
 const HINT =
-  "Find the game in the database. Many games ship a file with this name, so it is linked to this folder and sent for review.";
+  "Search for this game. Because many games use this file name, it's linked only to this folder and sent for review.";
 
 let root: Root;
 let container: HTMLDivElement;

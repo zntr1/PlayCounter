@@ -231,12 +231,10 @@ describe("the guide", () => {
 
   it("tells which launchers bring playtime totals, and that no sessions are made up", () => {
     const { body } = stepOf(guide, "totals");
-    expect(body).toMatch(/Steam[^.]*this PC/);
-    expect(body).toMatch(
-      /Xbox, Epic Games, GOG, PlayStation and Nintendo[^.]*sign in/,
-    );
-    expect(body).toMatch(/Battle\.net[^.]*none/);
-    expect(body).toMatch(/made-up sessions/);
+    expect(body).toMatch(/Steam[^.]*locally/);
+    expect(body).toMatch(/signed-in launchers/);
+    expect(body).toMatch(/Battle\.net[^.]*no totals/);
+    expect(body).toMatch(/fake sessions/);
   });
 
   it("tells that importing again updates playtime, for every account", () => {
@@ -250,9 +248,9 @@ describe("the guide", () => {
     const { body } = stepOf(guide, "auto-add");
     for (const launcher of ["Steam", "Battle.net", "Epic Games", "GOG"])
       expect(body).toContain(launcher);
-    expect(body).toMatch(/PlayStation games you play/);
-    expect(body).toMatch(/Xbox needs another import/);
-    expect(body).toMatch(/removed[^.]*not added again/i);
+    expect(body).toMatch(/PlayStation games/);
+    expect(body).toMatch(/Xbox needs a re-import/);
+    expect(body).toMatch(/removed games stay removed/i);
   });
 
   it("says launcher and file, never provider or executable", () => {

@@ -36,7 +36,7 @@ export function markupTexts(): MarkupTexts {
     "Clear all": t("Clear all"),
     Cancel: t("Cancel"),
     Save: t("Save"),
-    "Save into picture": t("Save into picture"),
+    "Save to picture": t("Save to picture"),
     "Discard your marks?": t("Discard your marks?"),
     "Scroll over a sticker or number to resize it.": t(
       "Scroll over a sticker or number to resize it.",
@@ -44,9 +44,9 @@ export function markupTexts(): MarkupTexts {
     "Keep drawing": t("Keep drawing"),
     Discard: t("Discard"),
     "The marks couldn't be saved.": t("The marks couldn't be saved."),
-    "Saving draws the marks into the picture for good. The picture without them goes to the Recycle Bin.":
+    "Saving permanently adds your marks to the picture. The original goes to the Recycle Bin.":
       t(
-        "Saving draws the marks into the picture for good. The picture without them goes to the Recycle Bin.",
+        "Saving permanently adds your marks to the picture. The original goes to the Recycle Bin.",
       ),
   };
 }
@@ -80,8 +80,8 @@ export function ScreenshotMarkup({
         await markUpScreenshot(shot.path, png);
         useAppStore.getState().addToast({
           tone: "success",
-          title: t("Saved into the picture"),
-          detail: t("The picture without your marks is in the Recycle Bin."),
+          title: t("Saved to picture"),
+          detail: t("The original picture is in the Recycle Bin."),
         });
       }}
     />
