@@ -160,7 +160,7 @@ describe("the sample game in Now Playing", () => {
     await goTo("pause");
     expect(pauseButton()?.title).toBe("Pause");
     expect(stopButton()).toBeNull();
-    expect(sample()?.textContent).toContain(TOUR_DEMO_GAME.exeName);
+    expect(sample()?.textContent).toContain(TOUR_DEMO_GAME.name);
   });
 
   it("pauses and resumes, and the step finishes by itself", async () => {
@@ -193,12 +193,12 @@ describe("the sample game in Now Playing", () => {
     expect(pauseButton()?.title).toBe("Pause");
   });
 
-  it("becomes a timer started by hand for the Stop step: Stop next to Pause, no game file", async () => {
+  it("shows Stop next to Pause for the same game in the manual timer step", async () => {
     await start();
     await goTo("stop");
     expect(stopButton()?.title).toBe("Stop");
     expect(pauseButton()).not.toBeNull();
-    expect(sample()?.textContent).not.toContain(TOUR_DEMO_GAME.exeName);
+    expect(sample()?.textContent).toContain(TOUR_DEMO_GAME.name);
   });
 
   it("answers Stop with a sample result and moves on", async () => {

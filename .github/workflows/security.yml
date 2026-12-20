@@ -1,0 +1,31 @@
+name: Check dependencies and secrets
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Scan tracked files and lockfiles
+        shell: bash
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            fs --offline-scan --disable-telemetry --scanners vuln,secret \
+            --include-dev-deps --severity HIGH,CRITICAL --format json /repo > "$RUNNER_TEMP/scan.json"
+
+          # Warn on dependency advisories. Fail this scan for secrets without logging matched text.
+          jq -r '.Results[] | .Target as $file |
+            (.Vulnerabilities[]? | "::warning file=\($file)::\(.PkgName) \(.InstalledVersion) - \(.VulnerabilityID) (\(.Severity))"),
+            (.Secrets[]? | "::error file=\($file),line=\(.StartLine)::Possible \(.RuleID) secret")' "$RUNNER_TEMP/scan.json"
+          jq -e 'all(.Results[]; (.Secrets | length) == 0)' "$RUNNER_TEMP/scan.json" > /dev/null
