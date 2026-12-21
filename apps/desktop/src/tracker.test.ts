@@ -4526,6 +4526,7 @@ describe("imported local link sharing", () => {
       vi.stubGlobal("fetch", fetchMock);
       const pending = submitLocalLinkToCommunity(
         { kind: "scoped", key },
+        { origin: "library_import" },
         controller.signal,
       );
       const assertion = expect(pending).rejects.toMatchObject({
@@ -4578,6 +4579,7 @@ describe("imported local link sharing", () => {
       coverUrl: "cover",
       igdbId: 123,
       installUuid,
+      origin: "my_games",
     });
   });
 

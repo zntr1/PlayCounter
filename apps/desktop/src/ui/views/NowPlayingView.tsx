@@ -2,6 +2,7 @@ import { AlertTriangle, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { PlayCounterAnimatedIcon } from "../../brand/PlayCounterAnimatedIcon";
 import { useGameDetails } from "../../gameDetails";
+import { previousMatchForSuggestion } from "../../communitySuggestion";
 import { useCoverUrl, usePickedBanner } from "../../pickedCovers";
 import { useLibrarySources } from "../librarySources";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
@@ -487,8 +488,13 @@ function TrackedGameCorrectionDialog({
   // Game.exe and co.: only the folder it runs from changes game. The pick
   // then goes to review from that folder.
   const sharedFile = isGenericExeName(exeName);
+  const context = {
+    origin: "wrong_game",
+    previousMatch: previousMatchForSuggestion(session),
+  } as const;
   const correction = useCommunityGameCorrection({
     exeName,
+    context,
     resultInstruction: sharedFile
       ? t("Pick the game in this folder.")
       : undefined,
@@ -559,7 +565,7 @@ function TrackedGameCorrectionDialog({
       return;
     }
     void linkServerKnownFiles(game);
-    const sent = await sendSharedFileGame(exeName, game);
+    const sent = await sendSharedFileGame(exeName, game, context);
     addToast({
       tone: "success",
       title: t("Correct match applied"),

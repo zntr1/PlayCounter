@@ -503,6 +503,26 @@ describe("It's software", () => {
     expect(requestsTo("/api/community/identifier-reports")).toHaveLength(0);
   });
 
+  it("keeps the previous match when correcting a game to software", async () => {
+    const { exeName } = nextExe();
+    useAppStore.getState().setExeCacheEntry(matchedEntry(exeName, code29));
+    await markTrackedExecutableAsSoftware(exeName, {
+      name: "Visual Studio Code",
+      share: true,
+    });
+    expect(
+      JSON.parse(requestsTo("/api/community/suggestions")[0][1].body),
+    ).toMatchObject({
+      kind: "tool",
+      origin: "wrong_game",
+      previousMatch: {
+        source: "igdb",
+        gameId: code29.id,
+        igdbId: code29.igdbId,
+      },
+    });
+  });
+
   it("counts a picker's time since detection", async () => {
     const { exeName, key, exePath } = nextExe();
     useAppStore.getState().setAmbiguousMatch({

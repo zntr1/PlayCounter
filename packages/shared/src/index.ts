@@ -362,7 +362,25 @@ export interface CommunityMetadataSearchResponse {
   nextOffset?: number;
 }
 
-export interface CommunityGameSuggestionPayload {
+export const COMMUNITY_SUGGESTION_ORIGINS = [
+  "wrong_game",
+  "discovered",
+  "ambiguous_picker",
+  "my_games",
+  "library_import",
+  "manual_add",
+] as const;
+
+/** Review context only. A correction does not file a wrong-game report. */
+export interface CommunitySuggestionContext {
+  origin: (typeof COMMUNITY_SUGGESTION_ORIGINS)[number];
+  /** Only public identities. Never send local ids, custom names or paths. */
+  previousMatch?:
+    | { source: "igdb" | "community"; gameId: number; igdbId?: number }
+    | { source: "custom"; igdbId: number };
+}
+
+export interface CommunityGameSuggestionPayload extends Partial<CommunitySuggestionContext> {
   exeName: string;
   name: string;
   coverUrl?: string;

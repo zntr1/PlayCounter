@@ -153,6 +153,7 @@ import { formatClock } from "./ActiveGameHero";
 import { returnToRunningGame } from "../../returnToGame";
 import { playedSeconds } from "@playcounter/core/sessionTime";
 import { useCommunityGameCorrection } from "../useCommunityGameCorrection";
+import { previousMatchForSuggestion } from "../../communitySuggestion";
 import { effectiveTotalSeconds } from "@playcounter/core/playtimeAdjustments";
 import { recordedSecondsByGame } from "@playcounter/core/milestones";
 import {
@@ -230,6 +231,7 @@ import {
   isSameGame,
   sortMatchCandidates,
 } from "./matchCheckModel";
+import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
@@ -3472,7 +3474,9 @@ export function GameLibraryCard({
   const [shareOpen, setShareOpen] = useState(false);
   // The database search either shares the file or, for "Change Game", only
   // relinks it on this PC.
-  const [searchMode, setSearchMode] = useState<"share" | "change">("share");
+  const [searchMode, setSearchMode] = useState<"share" | "change" | "report">(
+    "share",
+  );
   const [showConvert, setShowConvert] = useState(false);
   const [convertName, setConvertName] = useState("");
   const [showRename, setShowRename] = useState(false);
@@ -4121,10 +4125,18 @@ export function GameLibraryCard({
   // this, not by the card's first source.
   const flowFileGame =
     flowExeEntry?.state === "matched" && flowExeEntry.gameId !== undefined
-      ? { gameId: flowExeEntry.gameId, source: flowExeEntry.source ?? null }
+      ? {
+          gameId: flowExeEntry.gameId,
+          source: flowExeEntry.source ?? null,
+          igdbId: flowExeEntry.igdbId,
+        }
       : flowFolderLink
-        ? { gameId: flowFolderLink.gameId, source: flowFolderLink.source }
-        : { gameId: game.gameId, source: game.source };
+        ? {
+            gameId: flowFolderLink.gameId,
+            source: flowFolderLink.source,
+            igdbId: flowFolderLink.igdbId,
+          }
+        : { gameId: game.gameId, source: game.source, igdbId: game.igdbId };
   const shareTarget = flowLocalLink?.ref ?? flowExeName;
   const pendingCommunitySuggestion = useMemo(
     () =>
@@ -4519,8 +4531,13 @@ export function GameLibraryCard({
     );
   }
 
+  const suggestionContext = {
+    origin: searchMode === "report" ? "wrong_game" : "my_games",
+    previousMatch: previousMatchForSuggestion(flowLocalLink ?? flowFileGame),
+  } as const;
   const correction = useCommunityGameCorrection({
     exeName: flowExeName ?? "",
+    context: suggestionContext,
     targetKey:
       typeof shareTarget === "string"
         ? shareTarget
@@ -4648,7 +4665,11 @@ export function GameLibraryCard({
       return;
     }
     void linkServerKnownFiles(applied);
-    const sent = await sendSharedFileGame(flowExeName, applied);
+    const sent = await sendSharedFileGame(
+      flowExeName,
+      applied,
+      suggestionContext,
+    );
     addToast({
       tone: "success",
       title: t("Match applied"),
@@ -6722,8 +6743,10 @@ export function GameLibraryCard({
           onDifferentGame={() => {
             setReportOpen(false);
             if (demo) setDemoAction("matching");
-            else if (sharedFileSearch) openSearch();
-            else setShareOpen(true);
+            else {
+              setSearchMode("report");
+              openSearch();
+            }
           }}
           onNotAGame={(exeName) => {
             if (demo) {
@@ -9331,6 +9354,10 @@ function MatchCheckDialog({
             {candidates.map((match) => {
               const selected = selection ? isSameGame(selection, match) : false;
               const current = isCurrentMatch(match);
+              const platforms = formatLocalizedSearchPlatforms(
+                match.platforms,
+                4,
+              );
               const content = (
                 <>
                   {match.coverUrl ? (
@@ -9356,6 +9383,14 @@ function MatchCheckDialog({
                       {match.releaseYear ? (
                         <span className="text-xs text-text-faint">
                           {match.releaseYear}
+                        </span>
+                      ) : null}
+                      {platforms ? (
+                        <span
+                          className="text-xs text-text-muted"
+                          title={platforms.tooltip}
+                        >
+                          {platforms.summary}
                         </span>
                       ) : null}
                       {current ? (

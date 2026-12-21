@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatLocalizedSearchPlatforms } from "../../../igdbTerms";
+import { useGameDetails } from "../../../gameDetails";
 import { useAppStore, type Toast } from "../../../store";
 import {
   dismissAmbiguousMatch,
@@ -89,6 +90,7 @@ export function AmbiguousMatchCard({
   const [candidatesExpanded, setCandidatesExpanded] = useState(false);
   const correction = useCommunityGameCorrection({
     exeName,
+    context: { origin: "ambiguous_picker" },
     onKnownGame: (game) => {
       selectAmbiguousMatch(exeName, game);
       closeSuggestion();
@@ -190,7 +192,9 @@ export function AmbiguousMatchCard({
     selectAmbiguousMatch(exeName, game);
     void linkServerKnownFiles(game);
     closeSuggestion();
-    const sent = await sendSharedFileGame(exeName, game);
+    const sent = await sendSharedFileGame(exeName, game, {
+      origin: "ambiguous_picker",
+    });
     addToast({
       tone: "success",
       title: t("Match selected"),
@@ -538,9 +542,29 @@ export function CandidateTile({
 }) {
   const addToast = useAppStore((state) => state.addToast);
   const isSoftware = game.kind === "tool";
+  // Saved pickers and older servers can lack dates or platforms. Only mounted
+  // choices use the batched details loader, never the tour's sample games.
+  const missingDetails = !game.releaseYear || !game.platforms?.length;
+  const details = useGameDetails(
+    !onSelect && !isSoftware && missingDetails ? game.igdbId : undefined,
+  );
+  const fallback =
+    details.status === "ready" && details.details.igdbId === game.igdbId
+      ? details.details
+      : undefined;
+  const year = game.releaseYear ?? fallback?.releaseYear;
   const platforms = isSoftware
     ? null
-    : formatLocalizedSearchPlatforms(game.platforms, 2);
+    : formatLocalizedSearchPlatforms(
+        game.platforms?.length ? game.platforms : fallback?.platforms,
+        4,
+      );
+  const title = [
+    year ? `${game.name} (${year})` : game.name,
+    platforms?.tooltip,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <button
@@ -551,14 +575,14 @@ export function CandidateTile({
               exeName,
               name: game.name,
             })
-          : t("Track {{exeName}} as {{name}}", { exeName, name: game.name })
+          : t("Track {{exeName}} as {{name}}", { exeName, name: title })
       }
       title={
         isSoftware
           ? t("Count on the Software page as {{name}}", { name: game.name })
           : ended
-            ? t("Save this time as {{name}}", { name: game.name })
-            : t("Track as {{name}}", { name: game.name })
+            ? t("Save this time as {{name}}", { name: title })
+            : t("Track as {{name}}", { name: title })
       }
       onClick={() => {
         if (onSelect) return onSelect(game);
@@ -609,7 +633,7 @@ export function CandidateTile({
           )}
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-2.5">
+      <div className="flex w-full flex-1 flex-col gap-1 p-2.5">
         <span
           className="line-clamp-2 text-sm font-medium leading-tight text-text"
           title={game.name}
@@ -618,15 +642,13 @@ export function CandidateTile({
         </span>
         {platforms ? (
           <span
-            className="truncate text-xs text-text-muted"
+            className="line-clamp-2 break-words text-xs text-text-muted"
             title={platforms.tooltip}
           >
             {platforms.summary}
           </span>
         ) : null}
-        <span className="mt-auto text-xs text-text-faint">
-          {game.releaseYear ?? ""}
-        </span>
+        <span className="mt-auto text-xs text-text-faint">{year ?? ""}</span>
       </div>
     </button>
   );

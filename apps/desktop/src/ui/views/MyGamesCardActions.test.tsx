@@ -727,7 +727,11 @@ it("sends a different game for the reported file, not the user's own file on the
     String(url).includes("/api/community/suggestions"),
   ) as unknown as [string, RequestInit] | undefined;
   expect(post, "missing suggestion request").toBeDefined();
-  expect(JSON.parse(String(post![1].body)).exeName).toBe(DATABASE_FILE.exeName);
+  expect(JSON.parse(String(post![1].body))).toMatchObject({
+    exeName: DATABASE_FILE.exeName,
+    origin: "wrong_game",
+    previousMatch: { source: "igdb", gameId: 1, igdbId: 100 },
+  });
   // This PC records the suggestion on the same file, not on OWN_FILE.
   expect(suggestTrackedGameToCommunity).toHaveBeenCalledWith(
     DATABASE_FILE.exeName,

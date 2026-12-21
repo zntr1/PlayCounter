@@ -1191,9 +1191,10 @@ describe.each(SHARED_FILES)(
         const game = localDatabaseGame(EXE, TUPAC, REAL_TUPAC);
         selectAmbiguousMatch(EXE, game);
 
-        expect(await sendSharedFileGame(EXE, game)).toBe(true);
+        const context = { origin: "ambiguous_picker" } as const;
+        expect(await sendSharedFileGame(EXE, game, context)).toBe(true);
 
-        expect(suggestionsSent()).toEqual([SENT]);
+        expect(suggestionsSent()).toEqual([{ ...SENT, ...context }]);
         expect(linkFor(TUPAC)).toMatchObject({
           gameName: "Real Tupac",
           communitySuggestionId: 900,
@@ -1209,9 +1210,13 @@ describe.each(SHARED_FILES)(
         const [session] = useAppStore.getState().activeSessions;
         const game = correctRunningGenericExe(session, REAL_TUPAC)!;
 
-        expect(await sendSharedFileGame(EXE, game)).toBe(true);
+        const context = {
+          origin: "wrong_game",
+          previousMatch: { source: "igdb", gameId: 42, igdbId: 42 },
+        } as const;
+        expect(await sendSharedFileGame(EXE, game, context)).toBe(true);
 
-        expect(suggestionsSent()).toEqual([SENT]);
+        expect(suggestionsSent()).toEqual([{ ...SENT, ...context }]);
         expect(linkFor(TUPAC)).toMatchObject({ communitySuggestionId: 900 });
         expect(linkFor(SOLITAIRE)).toMatchObject({ gameName: "Solitaire" });
         expect(linkFor(SOLITAIRE)?.communitySuggestionId).toBeUndefined();
@@ -1221,9 +1226,10 @@ describe.each(SHARED_FILES)(
       it("from Discovered's search & add", async () => {
         const game = addDatabaseGameLocally(EXE, TUPAC, REAL_TUPAC);
 
-        expect(await sendSharedFileGame(EXE, game)).toBe(true);
+        const context = { origin: "discovered" } as const;
+        expect(await sendSharedFileGame(EXE, game, context)).toBe(true);
 
-        expect(suggestionsSent()).toEqual([SENT]);
+        expect(suggestionsSent()).toEqual([{ ...SENT, ...context }]);
         expect(linkFor(TUPAC)).toMatchObject({ communitySuggestionId: 900 });
         expectNoNameLink();
       });
@@ -1240,7 +1246,7 @@ describe.each(SHARED_FILES)(
 
         expect(await sendSharedFileGame(EXE, game)).toBe(true);
 
-        expect(suggestionsSent()).toEqual([SENT]);
+        expect(suggestionsSent()).toEqual([{ ...SENT, origin: "my_games" }]);
         expect(linkFor(TUPAC)).toMatchObject({ communitySuggestionId: 900 });
         expect(linkFor(SOLITAIRE)?.communitySuggestionId).toBeUndefined();
         expectNoNameLink();
@@ -1253,10 +1259,15 @@ describe.each(SHARED_FILES)(
         )!;
 
         expect(
-          await submitLocalLinkToCommunity({ kind: "scoped", key }),
+          await submitLocalLinkToCommunity(
+            { kind: "scoped", key },
+            { origin: "library_import" },
+          ),
         ).toEqual({ kind: "submitted" });
 
-        expect(suggestionsSent()).toEqual([SENT]);
+        expect(suggestionsSent()).toEqual([
+          { ...SENT, origin: "library_import" },
+        ]);
       });
 
       it("keeps a folder link when the server already knows the pair", async () => {

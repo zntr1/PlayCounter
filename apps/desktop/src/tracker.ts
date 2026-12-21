@@ -47,12 +47,14 @@ import {
 } from "./automaticBackups";
 import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
+import { previousMatchForSuggestion } from "./communitySuggestion";
 import type {
   CommunityGameAlias,
   CommunityGameSuggestionPayload,
   CommunityGameSuggestionResponse,
   CommunitySuggestionCancelPayload,
   CommunitySuggestionCancelResponse,
+  CommunitySuggestionContext,
   Contribution,ContributionStatus,
   ContributionsResponse,
   EmulatorLaunchContext,
@@ -5184,6 +5186,7 @@ export type MarkAsSoftwareOutcome =
 export async function markExecutableAsSoftware(
   exeName: string,
   input: { name: string; coverUrl?: string; share: boolean },
+  context: CommunitySuggestionContext = { origin: "discovered" },
 ): Promise<MarkAsSoftwareOutcome> {
   const name = input.name.trim();
   if (!name) throw new Error(t("A name is required."));
@@ -5208,6 +5211,8 @@ export async function markExecutableAsSoftware(
       ...(coverUrl ? { coverUrl } : {}),
       installUuid: state.installUuid ?? undefined,
       kind: "tool",
+      origin: context.origin,
+      previousMatch: context.previousMatch,
     };
     const response = await requestJsonResponse<CommunityGameSuggestionResponse>(
       endpoint,
@@ -5291,7 +5296,13 @@ export async function markTrackedExecutableAsSoftware(
       lastCheckedAt: new Date().toISOString(),
     });
   }
-  return markExecutableAsSoftware(exeName, input);
+  return markExecutableAsSoftware(exeName, input, {
+    origin: ambiguous ? "ambiguous_picker" : "wrong_game",
+    previousMatch:
+      existing?.state === "matched"
+        ? previousMatchForSuggestion(existing)
+        : undefined,
+  });
 }
 
 /**
@@ -8112,6 +8123,7 @@ export type LocalLinkShareOutcome =
 
 export async function submitLocalLinkToCommunity(
   ref: LocalLinkRef,
+  context: CommunitySuggestionContext = { origin: "my_games" },
   signal?: AbortSignal,
 ): Promise<LocalLinkShareOutcome> {
   signal?.throwIfAborted();
@@ -8142,6 +8154,8 @@ export async function submitLocalLinkToCommunity(
           coverUrl: link.coverUrl,
           igdbId: link.igdbId,
           installUuid: state.installUuid ?? undefined,
+          origin: context.origin,
+          previousMatch: context.previousMatch,
           // Game.exe and co.: review sees that the file is one several games
           // ship, and approving it adds a choice instead of a match.
           ...(isGenericExeName(link.exeName) ? { sharedFile: true } : {}),
@@ -8205,6 +8219,7 @@ export async function submitLocalLinkToCommunity(
 export async function sendSharedFileGame(
   exeName: string,
   game: Pick<Game, "id" | "source">,
+  context: CommunitySuggestionContext = { origin: "my_games" },
 ): Promise<boolean> {
   const state = useAppStore.getState();
   if (
@@ -8226,7 +8241,7 @@ export async function sendSharedFileGame(
     .map(([linkKey]): LocalLinkRef => ({ kind: "scoped", key: linkKey }));
   let sent = false;
   for (const ref of refs) {
-    const outcome = await submitLocalLinkToCommunity(ref);
+    const outcome = await submitLocalLinkToCommunity(ref, context);
     if (outcome.kind === "submitted") sent = true;
   }
   return sent;

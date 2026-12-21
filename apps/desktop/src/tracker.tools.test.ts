@@ -334,6 +334,7 @@ describe("Track as software", () => {
       exeName: "Voicemeeter.exe",
       name: "Voicemeeter",
       kind: "tool",
+      origin: "discovered",
     });
     expect(
       useAppStore.getState().exeCache.get("voicemeeter.exe"),

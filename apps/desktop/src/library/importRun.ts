@@ -55,7 +55,11 @@ async function shareLinks(refs: readonly LocalLinkRef[], signal?: AbortSignal) {
     signal?.throwIfAborted();
     shareOutcomes.push({
       ref,
-      outcome: await submitLocalLinkToCommunity(ref, signal),
+      outcome: await submitLocalLinkToCommunity(
+        ref,
+        { origin: "library_import" },
+        signal,
+      ),
     });
   }
   signal?.throwIfAborted();

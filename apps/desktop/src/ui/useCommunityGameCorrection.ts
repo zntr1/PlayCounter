@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   prioritizePcSearchResults,
+  type CommunityGameSuggestionPayload,
   type CommunityGameSuggestionResponse,
+  type CommunitySuggestionContext,
   type CommunityMetadataCandidate,
   type CommunityMetadataSearchResponse,
   type Game,
@@ -40,6 +42,7 @@ export type CommunityCorrectionOutcome = {
 
 export function useCommunityGameCorrection({
   exeName,
+  context,
   targetKey = exeName,
   resultInstruction = t("Pick the game you started."),
   onKnownGame,
@@ -47,6 +50,7 @@ export function useCommunityGameCorrection({
   onSuggested,
 }: {
   exeName: string;
+  context: CommunitySuggestionContext;
   /** Distinguishes local links that share an executable name. */
   targetKey?: string;
   resultInstruction?: string;
@@ -237,7 +241,9 @@ export function useCommunityGameCorrection({
             coverUrl: chosen.coverUrl,
             igdbId: chosen.igdbId,
             installUuid: installUuid ?? undefined,
-          }),
+            origin: context.origin,
+            previousMatch: context.previousMatch,
+          } satisfies CommunityGameSuggestionPayload),
         },
       );
       if (request.current?.controller !== controller) return;

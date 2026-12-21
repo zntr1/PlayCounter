@@ -1,4 +1,5 @@
 import type { Game } from "@playcounter/shared";
+import { previousMatchForSuggestion } from "../communitySuggestion";
 import {
   isWindowsExecutablePath,
   launchFileBaseName,
@@ -169,5 +170,11 @@ export async function addAndShareGameFile(
   declined?: Game,
 ) {
   const ref = linkGameFileByHand(file, game, "custom", declined);
-  return ref ? submitLocalLinkToCommunity(ref) : null;
+  if (!ref) return null;
+  return submitLocalLinkToCommunity(ref, {
+    origin: "manual_add",
+    previousMatch:
+      declined &&
+      previousMatchForSuggestion({ ...declined, gameId: declined.id }),
+  });
 }
