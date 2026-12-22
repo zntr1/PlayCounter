@@ -461,7 +461,7 @@ export const retroarchAdapter: EmulatorAdapter = {
             {
               core: core ?? launchCore,
               path: launch.contentPath,
-              innerNames: state?.launchInnerNames,
+              innerNames: state?.launchZips?.[launch.contentPath],
             },
             "launch_arguments",
             context,

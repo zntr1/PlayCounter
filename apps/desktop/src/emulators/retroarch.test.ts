@@ -267,7 +267,7 @@ describe("one identity per game", () => {
       const fromStart = content({
         core,
         args: launch(core, path),
-        state: { launchInnerNames: innerNames, historyDisabled: true },
+        state: { launchZips: { [path]: innerNames }, historyDisabled: true },
       });
       expect(fromStart).toEqual({
         ...fromHistory,
@@ -306,6 +306,23 @@ describe("one identity per game", () => {
       ["snes9x", "snes|my pack", "Kirby.sfc", "Contra.sfc"],
     ]) {
       expect(packed(core, ...files), files.join()).toEqual([value, false]);
+    }
+    // Only the names of the zip that was started: an option's value is no game.
+    for (const [args, expected] of [
+      [["-v", "--nick", "Pack.zip", "-L", dll("mgba"), "First.gba"], "first"],
+      [["Pack.zip", "-v", "-L", dll("mgba")], "inside"],
+      [["-v", "-L", dll("mgba"), '"Pack.zip"'], "inside"],
+    ] as const) {
+      expect(
+        content({
+          core: "mgba",
+          args: [...args],
+          state: {
+            launchZips: { "Pack.zip": ["Inside.gba"] },
+            historyDisabled: true,
+          },
+        }),
+      ).toMatchObject({ value: `gba|${expected}`, shareable: true });
     }
     // A name of its own beats all of that.
     expect(

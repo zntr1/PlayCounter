@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use serde::Serialize;
 use std::{
+    collections::BTreeMap,
     error::Error,
     sync::{Arc, OnceLock},
 };
@@ -37,8 +38,8 @@ pub struct RetroArchState {
     /// The top entry can be from another running RetroArch.
     pub history_shared: bool,
     pub history_mtime_unix: Option<u64>,
-    /// The files in the zip RetroArch was started with.
-    pub launch_inner_names: Vec<String>,
+    /// The files in each zip the start arguments name, by the argument.
+    pub launch_zips: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]

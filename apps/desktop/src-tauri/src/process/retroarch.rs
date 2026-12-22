@@ -4,7 +4,7 @@ use serde::{
     Deserialize, Deserializer,
 };
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
     path::{Component, Path, PathBuf},
@@ -382,7 +382,7 @@ pub fn inspect_process(
         history_disabled: false,
         history_shared: false,
         history_mtime_unix: None,
-        launch_inner_names: Vec::new(),
+        launch_zips: BTreeMap::new(),
     };
     // In the menu no file can name a game.
     if state.modules_readable && state.loaded_core.is_none() {
@@ -413,7 +413,7 @@ pub fn inspect_process(
     state.history_top = signals.top;
     state.history_disabled = signals.disabled;
     state.history_mtime_unix = signals.mtime_unix;
-    state.launch_inner_names = signals.launch_inner_names;
+    state.launch_zips = signals.launch_zips;
     Inspection {
         state,
         internal_dirs: signals.internal_dirs,
@@ -428,7 +428,7 @@ struct HistorySignals {
     disabled: bool,
     mtime_unix: Option<u64>,
     history: Option<(PathBuf, FileStamp)>,
-    launch_inner_names: Vec<String>,
+    launch_zips: BTreeMap<String, Vec<String>>,
     internal_dirs: InternalDirs,
 }
 
@@ -458,7 +458,7 @@ impl Reader {
 
         let mut signals = HistorySignals {
             disabled: settings.history_disabled(),
-            launch_inner_names: self.zip_names(launched_zip(args, bases)),
+            launch_zips: self.launch_zips(args, bases),
             internal_dirs: InternalDirs::from_roots(
                 bases.exe_dir,
                 config_dir,
@@ -529,20 +529,20 @@ impl Reader {
         }
         .unwrap_or_default()
     }
-}
 
-/// The zip among the start arguments. With it the game has its name before
-/// RetroArch writes the history, and without one.
-fn launched_zip(args: &[String], bases: Bases<'_>) -> Option<PathBuf> {
-    let raw = args
-        .iter()
-        .skip(1)
-        .map(|arg| strip_quotes(arg))
-        .find(|arg| is_zip(arg))?;
-    Some(match bases.working_dir {
-        Some(dir) => dir.join(raw),
-        None => PathBuf::from(raw),
-    })
+    /// With these the game has its name before RetroArch writes the history,
+    /// and without one. The adapter knows which argument is the game.
+    fn launch_zips(&mut self, args: &[String], bases: Bases<'_>) -> BTreeMap<String, Vec<String>> {
+        args.iter()
+            .map(|arg| strip_quotes(arg))
+            .filter(|arg| is_zip(arg))
+            .map(|arg| {
+                let path = bases.working_dir.unwrap_or(Path::new("")).join(arg);
+                (arg.to_string(), self.zip_names(Some(path)))
+            })
+            .filter(|(_, names)| !names.is_empty())
+            .collect()
+    }
 }
 
 fn is_zip(path: &str) -> bool {
@@ -1674,24 +1674,37 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         let dir = temp_dir("launch-zip");
         fs::write(dir.join("Tetris.zip"), zip(&[b"Tetris (World).gb"])).unwrap();
         fs::write(dir.join("retroarch.cfg"), "history_list_enable = \"false\"").unwrap();
-        let names = |rom: &str| {
-            let args = ["retroarch.exe", "-L", "mgba_libretro.dll", rom].map(String::from);
+        let zips = |args: &[&str]| {
+            let args = args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>();
             let bases = Bases {
                 working_dir: Some(&dir),
                 ..in_exe_dir(&dir)
             };
             Reader::default()
                 .read_signals(bases, None, &args)
-                .launch_inner_names
+                .launch_zips
         };
+        let core = "mgba_libretro.dll";
+        let tetris =
+            |arg: &str| BTreeMap::from([(arg.to_string(), vec!["Tetris (World).gb".to_string()])]);
+        let full = dir.join("Tetris.zip").display().to_string();
+        assert_eq!(zips(&["-L", core, &full]), tetris(&full));
+        // The arguments come without the program: a dropped zip is the first.
+        assert_eq!(zips(&["Tetris.zip"]), tetris("Tetris.zip"));
+        assert_eq!(zips(&["Tetris.zip", "-L", core]), tetris("Tetris.zip"));
+        assert_eq!(zips(&["-L", core, "\"Tetris.zip\""]), tetris("Tetris.zip"));
+        // Which one is the game, the adapter decides.
         assert_eq!(
-            names(&dir.join("Tetris.zip").display().to_string()),
-            ["Tetris (World).gb"]
+            zips(&["--nick", "Tetris.zip", "-L", core, "Tetris.gb"]),
+            tetris("Tetris.zip")
         );
-        assert_eq!(names("Tetris.zip"), ["Tetris (World).gb"]);
-        assert_eq!(names(r"..\missing\Tetris.zip"), [""; 0]);
-        assert_eq!(names("Tetris.zip#Tetris (World).gb"), [""; 0]);
-        assert_eq!(names("Tetris.gb"), [""; 0]);
+        for rom in [
+            r"..\missing\Tetris.zip",
+            "Tetris.zip#Tetris (World).gb",
+            "Tetris.gb",
+        ] {
+            assert_eq!(zips(&["-L", core, rom]), BTreeMap::new());
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1755,7 +1768,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
                 history_disabled: false,
                 history_shared: false,
                 history_mtime_unix: None,
-                launch_inner_names: Vec::new(),
+                launch_zips: BTreeMap::new(),
             },
             internal_dirs: InternalDirs::default(),
             process: (1, 1),

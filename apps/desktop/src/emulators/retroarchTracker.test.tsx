@@ -149,10 +149,10 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     const path = String.raw`D:\ROMs\Bundle.zip`;
     const started = {
       ...retroArch,
-      commandLine: ["retroarch.exe", "-L", "snes9x_libretro.dll", path],
+      commandLine: ["-L", "snes9x_libretro.dll", path],
       retroarch: {
         ...retroArch.retroarch,
-        launchInnerNames: ["Kirby.sfc", "README.md"],
+        launchZips: { [path]: ["Kirby.sfc", "README.md"] },
       },
     };
     const processes = [started];
