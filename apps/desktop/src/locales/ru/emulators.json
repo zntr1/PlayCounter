@@ -1,5 +1,5 @@
 {
-  "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.": "{{exeName}} — это эмулятор. PlayCounter считает игры, в которые вы в нём играете, а не сам эмулятор.",
+  "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.": "{{exeName}} является эмулятором. PlayCounter считает игры, в которые вы в нём играете, а не сам эмулятор.",
   "{{label}} games PlayCounter remembers and recognizes automatically.": "Игры {{label}}, которые PlayCounter помнит и узнаёт автоматически.",
   "No recognized {{label}} games yet": "Распознанных игр {{label}} пока нет",
   "Sample match forgotten. The five sample sessions remain in History.": "Пример привязки забыт. Пять примеров сессий остались в истории.",
