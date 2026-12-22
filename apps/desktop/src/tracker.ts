@@ -255,6 +255,7 @@ import {
   accumulateObservationRuntime,
   creditableSeconds,
   reconcileEmulatorReadings,
+  rejectedLookups,
 } from "./emulators/resolve";
 import {
   contentKey,
@@ -2549,11 +2550,14 @@ async function applyEmulatorReadings(
       logRuntime(`emulator binary learned emulator=${host.emulatorId}`);
     }
   }
-  if (state.settings.apiEndpoint !== emulatorLookupUnavailableEndpoint) {
-    emulatorLookupUnavailableEndpoint = state.settings.apiEndpoint;
+  const isOtherServer =
+    emulatorLookupUnavailableEndpoint !== "" &&
+    state.settings.apiEndpoint !== emulatorLookupUnavailableEndpoint;
+  if (isOtherServer) {
     emulatorLookupUnavailableById.clear();
     emulatorLookupUnavailableUntil = 0;
   }
+  emulatorLookupUnavailableEndpoint = state.settings.apiEndpoint;
   const lookupEnabled =
     state.settings.emulatorContentLookup !== false &&
     !isOfflineStatus(state.backendHealth.status) &&
@@ -2567,13 +2571,22 @@ async function applyEmulatorReadings(
   }
   const reconciled = reconcileEmulatorReadings({
     readings: readEmulatorSignals(hosts, associations),
-    observations: state.emulatorObservations.filter(
-      (observation) => !associations.byAlias.get(observation.key),
-    ),
+    observations: state.emulatorObservations
+      .filter((observation) => !associations.byAlias.get(observation.key))
+      .map((observation) =>
+        isOtherServer && observation.kind === "content"
+          ? { ...observation, lastCheckedAt: undefined }
+          : observation,
+      ),
     mappings: state.emulatorMappings,
     runtime: emulatorRuntime,
     now,
     lookupEnabled,
+    unsupportedEmulators: new Set(
+      [...emulatorLookupUnavailableById]
+        .filter(([, until]) => now < until)
+        .map(([emulatorId]) => emulatorId),
+    ),
     retryMs: PENDING_COMMUNITY_RETRY_MS,
   });
   lastEmulatorRunningKeys = reconciled.runningKeys;
@@ -2608,7 +2621,10 @@ async function applyEmulatorReadings(
     return matches;
   }
 
-  const markItemsUnknown = (items: typeof resolveIntent.items) => {
+  type LookupItems = typeof resolveIntent.items;
+  const endpoint = `${state.settings.apiEndpoint}/api/emulator/resolve`;
+
+  const failLookup = (items: LookupItems, error: unknown) => {
     for (const item of items) {
       const observation = useAppStore
         .getState()
@@ -2624,77 +2640,61 @@ async function applyEmulatorReadings(
         });
       }
     }
+    state.addApiRequestLogEntry({
+      endpoint,
+      exeName: `Emulator: ${items.length} content token(s)`,
+      status: "error",
+      detail: formatError(error),
+    });
+    verboseRuntime(`emulator resolve unavailable: ${formatError(error)}`);
   };
 
-  const cooledDownItems: typeof resolveIntent.items = [];
-  const activeItems: typeof resolveIntent.items = [];
-  for (const item of resolveIntent.items) {
-    const unavailableUntil =
-      emulatorLookupUnavailableById.get(item.emulatorId) ?? 0;
-    if (now < unavailableUntil) {
-      cooledDownItems.push(item);
-    } else {
-      activeItems.push(item);
-    }
-  }
-  if (cooledDownItems.length > 0) {
-    markItemsUnknown(cooledDownItems);
-  }
-
-  const resolveBatch = async (
-    batchItems: typeof resolveIntent.items,
-  ): Promise<void> => {
-    if (batchItems.length === 0) return;
+  const lookUp = async (items: LookupItems, canRetry: boolean) => {
     try {
       const response = await requestJsonResponse<EmulatorResolveResponse>(
-        `${state.settings.apiEndpoint}/api/emulator/resolve`,
+        endpoint,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
           timeoutMs: API_REQUEST_TIMEOUT_MS,
-          body: JSON.stringify({ items: batchItems }),
+          body: JSON.stringify({ items }),
         },
       );
+      const { settings } = useAppStore.getState();
+      if (
+        settings.apiEndpoint !== state.settings.apiEndpoint ||
+        settings.emulatorContentLookup === false
+      ) {
+        return;
+      }
       if (!response.ok) {
         if (response.status === 400) {
-          const grouped = new Map<string, typeof resolveIntent.items>();
-          for (const item of batchItems) {
-            const list = grouped.get(item.emulatorId) ?? [];
-            list.push(item);
-            grouped.set(item.emulatorId, list);
-          }
-          if (grouped.size > 1) {
-            for (const group of grouped.values()) {
-              await resolveBatch(group);
-            }
-            return;
-          }
-          const [onlyEmulatorId] = grouped.keys();
-          if (onlyEmulatorId) {
+          const { rejected, unsupported } = rejectedLookups(
+            response.errorBody,
+            items,
+          );
+          for (const emulatorId of unsupported) {
             emulatorLookupUnavailableById.set(
-              onlyEmulatorId,
+              emulatorId,
               Date.now() + 30 * 60_000,
             );
           }
-          markItemsUnknown(batchItems);
-          state.addApiRequestLogEntry({
-            endpoint: `${state.settings.apiEndpoint}/api/emulator/resolve`,
-            exeName: `Emulator: ${batchItems.length} content token(s)`,
-            status: "error",
-            detail: formatError(responseError(response)),
-          });
-          return;
+          const others = items.filter((item) => !rejected.has(item));
+          if (canRetry && rejected.size > 0 && others.length > 0) {
+            failLookup([...rejected], responseError(response));
+            await lookUp(others, false);
+            return;
+          }
         }
         if (response.status === 404 || response.status === 501) {
           emulatorLookupUnavailableUntil = Date.now() + 30 * 60_000;
         }
         throw responseError(response);
       }
-      const body = response.data;
       const results = new Map(
-        body.results.map((result) => [result.key, result]),
+        response.data.results.map((result) => [result.key, result]),
       );
-      for (const item of batchItems) {
+      for (const item of items) {
         const result = results.get(item.key);
         const observation = useAppStore
           .getState()
@@ -2725,18 +2725,11 @@ async function applyEmulatorReadings(
         });
       }
     } catch (error) {
-      markItemsUnknown(batchItems);
-      state.addApiRequestLogEntry({
-        endpoint: `${state.settings.apiEndpoint}/api/emulator/resolve`,
-        exeName: `Emulator: ${batchItems.length} content token(s)`,
-        status: "error",
-        detail: formatError(error),
-      });
-      verboseRuntime(`emulator resolve unavailable: ${formatError(error)}`);
+      failLookup(items, error);
     }
   };
 
-  await resolveBatch(activeItems);
+  await lookUp(resolveIntent.items, true);
   await learnEmulatorContentTargets(hosts, nowIso);
   return matches;
 }
@@ -4340,7 +4333,7 @@ export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
 ): Promise<Game[]> {
-  const value = query.trim();
+  const value = query.trim().slice(0, 120).trim();
   if (!value) return [];
   const endpoint = useAppStore
     .getState()
