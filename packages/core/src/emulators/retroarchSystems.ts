@@ -488,6 +488,32 @@ export function playsWholeArchives(core: string | null) {
   return systemsOf(core).some((it) => WHOLE_ARCHIVE_SYSTEMS.has(it));
 }
 
+/** The game among the files in an archive, or null when several could be it.
+ *  RetroArch opens only what the core plays. */
+export function packedGame(
+  core: string | null,
+  fileNames: readonly string[],
+): string | null {
+  if (fileNames.length === 1) return fileNames[0];
+  const systems = systemsOf(core);
+  const playable = fileNames
+    .map((name) => ({ name, ...splitContentExtension(name) }))
+    .map((file) => ({ ...file, system: EXTENSION_SYSTEMS.get(file.extension) }))
+    .filter(
+      ({ known, extension, system }) =>
+        known &&
+        !ARCHIVE_EXTENSIONS.has(extension) &&
+        (!system || systems.length === 0 || systems.includes(system)),
+    );
+  if (playable.length === 1) return playable[0].name;
+  // Files like `.bin` can be anything, but a read-me file ends in `.md` like
+  // a Mega Drive game.
+  const cartridges = playable.filter(({ system }) => system);
+  return cartridges.length === 1 && cartridges[0].extension !== "md"
+    ? cartridges[0].name
+    : null;
+}
+
 /** Whether a game can be a folder whose files are named alike in every game
  *  (`disc.gdi`, `pak0.pak`, `RPG_RT.ldb`). */
 export function keepsGamesInFolders(system: string) {

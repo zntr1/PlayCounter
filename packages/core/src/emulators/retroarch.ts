@@ -13,6 +13,7 @@ import {
   coreFromTitle,
   isConsoleName,
   keepsGamesInFolders,
+  packedGame,
   playsWholeArchives,
   resolveRetroArchSystem,
   retroArchSystemLabel,
@@ -135,8 +136,8 @@ function cleanLabel(
 type ContentFile = {
   core: string | null;
   path: string;
-  /** The only ROM in the archive, when `path` does not name it. */
-  innerName?: string | null;
+  /** The files in the archive, when `path` does not name one. */
+  innerNames?: readonly string[];
   label?: string | null;
 };
 
@@ -147,9 +148,14 @@ function identify(
 ): EmulatorContentSignal | null {
   const { outerPath, innerName } = splitRetroArchArchivePath(file.path);
   const outerName = basename(outerPath);
-  const packed = playsWholeArchives(file.core)
-    ? null
-    : (innerName ?? file.innerName ?? null);
+  const innerNames = playsWholeArchives(file.core)
+    ? []
+    : innerName
+      ? [innerName]
+      : (file.innerNames ?? []);
+  const packed = packedGame(file.core, innerNames);
+  // Several files could be the game: the archive's name is only a guess.
+  const isGuess = !packed && innerNames.length > 0;
   const fileName = packed ?? outerName;
   if (
     !outerName ||
@@ -191,6 +197,7 @@ function identify(
     shareable:
       certain &&
       known &&
+      !isGuess &&
       !fromFolder &&
       value.length <= MAX_SHAREABLE_VALUE_LENGTH &&
       /^[\p{L}\p{N}]/u.test(name) &&
@@ -302,7 +309,7 @@ function isSameFile(
   return (
     comparablePath(left.outerPath, workingDirectory) ===
       comparablePath(right.outerPath) &&
-    (!left.innerName || left.innerName === right.innerName)
+    (!left.innerName || !right.innerName || left.innerName === right.innerName)
   );
 }
 
@@ -427,7 +434,11 @@ export const retroarchAdapter: EmulatorAdapter = {
     const launched =
       launch.contentPath && (!launchCore || !core || launchCore === core)
         ? identify(
-            { core: core ?? launchCore, path: launch.contentPath },
+            {
+              core: core ?? launchCore,
+              path: launch.contentPath,
+              innerNames: state?.launchInnerNames,
+            },
             "launch_arguments",
             context,
           )
@@ -443,9 +454,15 @@ export const retroarchAdapter: EmulatorAdapter = {
             signals.workingDirectory,
           ));
       if (isSameGame) {
+        // The history can name the archive only, the start its file as well.
+        const isMoreExact =
+          launched.value !== recent.value &&
+          splitRetroArchArchivePath(launch.contentPath!).innerName !== null;
         return {
           state: "content",
-          content: { ...recent, detectionSource: "launch_arguments" },
+          content: isMoreExact
+            ? launched
+            : { ...recent, detectionSource: "launch_arguments" },
         };
       }
       // Written after the start: the player opened another game since.

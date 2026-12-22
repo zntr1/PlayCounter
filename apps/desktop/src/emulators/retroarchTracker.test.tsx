@@ -145,6 +145,41 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       settings: { ...useAppStore.getState().settings, apiEndpoint },
     });
 
+  it("asks once for a zipped game, before and after its history entry", async () => {
+    const path = String.raw`D:\ROMs\Bundle.zip`;
+    const started = {
+      ...retroArch,
+      commandLine: ["retroarch.exe", "-L", "snes9x_libretro.dll", path],
+      retroarch: {
+        ...retroArch.retroarch,
+        launchInnerNames: ["Kirby.sfc", "README.md"],
+      },
+    };
+    const processes = [started];
+    const requests = setUp(processes, () => null);
+    await scanProcessesNow();
+    processes[0] = {
+      ...started,
+      retroarch: {
+        ...started.retroarch,
+        historyTop: {
+          ...retroArch.retroarch.historyTop,
+          path,
+          innerNames: ["Kirby.sfc", "README.md"],
+        },
+        historyMtimeUnix: retroArch.startedAtUnix + 5,
+      },
+    } as typeof started;
+    await scanProcessesNow();
+    await scanProcessesNow();
+    expect(requests).toHaveLength(1);
+    const { emulatorMappings, emulatorObservations, activeSessions } =
+      useAppStore.getState();
+    expect([...emulatorMappings.keys()]).toEqual(["retroarch:rom:snes|kirby"]);
+    expect(emulatorObservations).toEqual([]);
+    expect(activeSessions).toHaveLength(1);
+  });
+
   it("looks up the other emulators when the server does not know one", async () => {
     const requests = setUp([retroArch, dolphin], unknownRetroArch);
     await scanProcessesNow();

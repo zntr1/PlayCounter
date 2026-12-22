@@ -366,6 +366,7 @@ fn scan_blocking(
                 retroarch_hosts.push(emulator_processes.len());
                 retroarch_inspections.push(retroarch::inspect_process(
                     entry.pid,
+                    entry.started_at_unix,
                     entry.exe_path.as_deref(),
                     command_line.as_deref(),
                     working_directory,
@@ -412,7 +413,7 @@ fn scan_blocking(
         });
     }
 
-    retroarch::mark_shared_histories(&mut retroarch_inspections);
+    retroarch::tell_histories_apart(&mut retroarch_inspections);
     for (index, inspection) in retroarch_hosts.into_iter().zip(retroarch_inspections) {
         let snapshot: &mut ProcessSnapshot = &mut emulator_processes[index];
         snapshot.open_files = inspection

@@ -233,7 +233,7 @@ describe("one identity per game", () => {
       String.raw`D:\SNES\pack.7z#roms/Super Metroid (Japan, USA).sfc`,
       {
         path: String.raw`D:\SNES\pack.zip`,
-        innerName: "Super Metroid (Japan, USA).sfc",
+        innerNames: ["Super Metroid (Japan, USA).sfc"],
       },
     ]) {
       expect(value({ core: "snes9x", history })).toBe(expected);
@@ -245,7 +245,7 @@ describe("one identity per game", () => {
         args: launch("mgba", String.raw`D:\ROMs\zelda.zip`),
         history: {
           path: String.raw`D:\ROMs\zelda.zip`,
-          innerName: "Zelda - Link's Awakening DX (USA).gbc",
+          innerNames: ["Zelda - Link's Awakening DX (USA).gbc"],
           corePath: dll("mgba"),
         },
       }),
@@ -256,13 +256,69 @@ describe("one identity per game", () => {
     });
   });
 
+  it("comes from the file in a zip that the core can play", () => {
+    const packed = (core: string, ...innerNames: string[]) => {
+      const path = String.raw`D:\ROMs\My pack.zip`;
+      const fromHistory = content({
+        core,
+        history: { path, innerNames, corePath: dll(core) },
+      });
+      // Started with the zip, before the history or without one.
+      const fromStart = content({
+        core,
+        args: launch(core, path),
+        state: { launchInnerNames: innerNames, historyDisabled: true },
+      });
+      expect(fromStart).toEqual({
+        ...fromHistory,
+        detectionSource: "launch_arguments",
+      });
+      return "value" in fromHistory
+        ? [fromHistory.value, fromHistory.shareable]
+        : fromHistory;
+    };
+    expect(packed("mgba", "ZipFixture.gba", "README.md")).toEqual([
+      "gba|zipfixture",
+      true,
+    ]);
+    expect(packed("mgba", "Tetris DX.gbc", "patch.bin", "info.txt")).toEqual([
+      "gb|tetris dx",
+      true,
+    ]);
+    expect(packed("genesis_plus_gx", "Sonic.md", "info.txt")).toEqual([
+      "md|sonic",
+      true,
+    ]);
+    // Several could be it: the player says which, nothing is asked online.
+    for (const [core, value, ...files] of [
+      ["genesis_plus_gx", "genesis_plus_gx|my pack", "Sonic.bin", "Manual.md"],
+      ["genesis_plus_gx", "genesis_plus_gx|my pack", "Sonic.gen", "README.md"],
+      ["snes9x", "snes|my pack", "Kirby.sfc", "Contra.sfc"],
+    ]) {
+      expect(packed(core, ...files), files.join()).toEqual([value, false]);
+    }
+    // A name of its own beats all of that.
+    expect(
+      content({
+        core: "snes9x",
+        args: launch("snes9x", String.raw`D:\ROMs\My pack.zip#Contra.sfc`),
+        history: {
+          path: String.raw`D:\ROMs\My pack.zip`,
+          innerNames: ["Kirby.sfc", "Contra.sfc"],
+          corePath: dll("snes9x"),
+        },
+        state: { historyMtimeUnix: STARTED + 60 },
+      }),
+    ).toMatchObject({ value: "snes|contra", shareable: true });
+  });
+
   it("takes the archive itself for arcade and DOS games", () => {
     expect(
       value({
         core: "fbneo",
         history: {
           path: String.raw`D:\Arcade\mslug.zip`,
-          innerName: "201-p1.bin",
+          innerNames: ["201-p1.bin"],
         },
       }),
     ).toBe("arcade|mslug");
@@ -454,7 +510,7 @@ describe("which source names the game", () => {
         args: launch("snes9x", String.raw`D:\Hacks\game1.zip`),
         history: {
           path: String.raw`E:\Other\game1.zip`,
-          innerName: "Zelda.sfc",
+          innerNames: ["Zelda.sfc"],
           corePath: dll("snes9x"),
         },
       }),
@@ -467,7 +523,7 @@ describe("which source names the game", () => {
         workingDirectory: String.raw`D:\RetroArch`,
         history: {
           path: String.raw`D:/ROMs/game1.zip`,
-          innerName: "Zelda.sfc",
+          innerNames: ["Zelda.sfc"],
           corePath: dll("snes9x"),
         },
       }),
