@@ -14,6 +14,7 @@ import { PlayCounterWordmark } from "../../brand/PlayCounterWordmark";
 import { downloadArtImage } from "../../gameArt";
 import { getT } from "../../i18n";
 import { Button, Input, Modal } from "../primitives";
+import type { TierLabels } from "../tierListEntry";
 import {
   blobToDataUrl,
   isSteamGridDbUrl,
@@ -89,7 +90,11 @@ const TIER_COLOURS: Record<GameTier, string> = {
 
 const PICTURE_WIDTH = 1200;
 
-export type TierPictureRow = { tier: GameTier; games: CardGame[] };
+export type TierPictureRow = {
+  tier: GameTier;
+  label: string;
+  games: CardGame[];
+};
 
 /** The list as it will be in the picture: the tiers with games, nothing to
  *  click. */
@@ -108,6 +113,7 @@ function TierListPicture({
 }) {
   const count = rows.reduce((sum, row) => sum + row.games.length, 0);
   const most = Math.max(...rows.map((row) => row.games.length));
+  const labelWidth = rows.some((row) => row.label.length > 1) ? 196 : 112;
   const width = count > 120 ? 62 : most > 9 || count > 60 ? 88 : 102;
   const art = rows
     .flatMap((row) => row.games)
@@ -141,11 +147,23 @@ function TierListPicture({
           <div
             key={row.tier}
             data-picture-tier={row.tier}
-            style={{ "--t": TIER_COLOURS[row.tier] } as CSSProperties}
-            className="grid grid-cols-[112px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[color-mix(in_srgb,rgb(var(--t))_15%,rgb(21_21_23/0.82))]"
+            style={
+              {
+                "--t": TIER_COLOURS[row.tier],
+                gridTemplateColumns: `${labelWidth}px minmax(0,1fr)`,
+              } as CSSProperties
+            }
+            className="grid overflow-hidden rounded-xl bg-[color-mix(in_srgb,rgb(var(--t))_15%,rgb(21_21_23/0.82))]"
           >
-            <b className="grid place-items-center bg-[rgb(var(--t))] text-[60px] font-extrabold tracking-tight text-[#17171a]">
-              {row.tier}
+            <b
+              dir="auto"
+              className="grid place-items-center bg-[rgb(var(--t))] p-2 text-center font-extrabold leading-tight tracking-tight text-[#17171a] [overflow-wrap:anywhere]"
+              style={{
+                fontSize:
+                  row.label.length === 1 ? 60 : row.label.length <= 6 ? 34 : 24,
+              }}
+            >
+              {row.label}
             </b>
             <div className="flex flex-wrap gap-2 p-2.5">
               {row.games.map((game) => {
@@ -192,11 +210,13 @@ function TierListPicture({
 /** "Share your tier list": the picture, a title to change, Copy and Save. */
 export function TierListShareDialog({
   rows: allRows,
+  labels,
   defaultTitle,
   coverUrl,
   onClose,
 }: {
   rows: Record<GameTier, CardGame[]>;
+  labels?: TierLabels | null;
   defaultTitle: string;
   coverUrl: (game: CardGame) => string;
   onClose: () => void;
@@ -204,8 +224,9 @@ export function TierListShareDialog({
   // Empty tiers are left out.
   const rows = GAME_TIERS.map((tier) => ({
     tier,
+    label: labels?.[tier] ?? tier,
     games: allRows[tier],
-  })).filter((row) => row.games.length > 0);
+  })).filter((row) => row.label && row.games.length > 0);
   const [title, setTitle] = useState(defaultTitle);
   const [covers, setCovers] = useState<Map<string, string | null> | null>(null);
   const pictureRef = useRef<HTMLDivElement>(null);
