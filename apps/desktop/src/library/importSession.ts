@@ -5,6 +5,8 @@ import { create } from "zustand";
 import { saveAchievementLists } from "../achievements/achievementLists";
 import { getT } from "../i18n";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
+import { emulatorFileMessage } from "../emulators/share";
 import { nativeText } from "../nativeText";
 import { readPersistedText } from "../persistence";
 import { useAppStore, type GameMetadata } from "../store";
@@ -1054,6 +1056,9 @@ export async function browseGameFile(externalId: string) {
       },
     );
     if (!isCurrent(signal, providerId)) return;
+    if (isEmulatorExe(executable.fileName)) {
+      throw new Error(emulatorFileMessage(executable.fileName));
+    }
     if (
       matchesProcessPatternSet(
         executable.fileName,

@@ -10,6 +10,7 @@ import {
   scopedLocalGameId,
 } from "@playcounter/core/library/localGameIds";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { readingOf } from "@playcounter/core/library/accountReadings";
 import { playsOnConsole } from "@playcounter/core/library/importProfiles";
 import type {
@@ -55,6 +56,7 @@ export function buildLibraryImportCommit(input: {
         (item) =>
           item.platform === "windows" &&
           item.kind === "exe" &&
+          !isEmulatorExe(item.value.trim()) &&
           (provider !== "battlenet" ||
             localByName.has(item.value.trim().toLowerCase())),
       );
@@ -159,7 +161,11 @@ export function buildLibraryImportCommit(input: {
     }
   }
 
-  if (input.selectedExecutable && installPath) {
+  if (
+    input.selectedExecutable &&
+    installPath &&
+    !isEmulatorExe(input.selectedExecutable.fileName)
+  ) {
     const selectedName = input.selectedExecutable.fileName;
     // Picking a locally installed file confirms where the known identifier
     // lives; it does not turn that same IGDB/community identifier into a

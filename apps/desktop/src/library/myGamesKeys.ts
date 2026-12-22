@@ -107,7 +107,7 @@ export function myGamesKeys(state: MyGamesSources): Set<string> {
     if (
       mapping.decision !== "game" ||
       mapping.gameId === undefined ||
-      !adapterFor(mapping.emulatorId)?.launch
+      !adapterFor(mapping.emulatorId)
     ) {
       continue;
     }

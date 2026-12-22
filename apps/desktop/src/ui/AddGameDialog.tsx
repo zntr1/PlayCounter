@@ -21,6 +21,7 @@ import {
   checkGameFile,
   type GameFile,
 } from "../library/manualAdd";
+import { emulatorFileMessage } from "../emulators/share";
 import { useAppStore, type GameMetadata } from "../store";
 import { linkGameFileByHand, linkServerKnownFiles } from "../tracker";
 import { GameCover } from "./GameCover";
@@ -222,6 +223,9 @@ export function AddGameDialog({
               { exeName: check.file.exeName },
             ),
           );
+          return;
+        case "emulator":
+          setFileError(emulatorFileMessage(check.file.exeName));
           return;
         case "software":
           setFileError(
