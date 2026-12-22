@@ -909,7 +909,7 @@ const GROUPS: SettingsGroupDef[] = [
                 title: () => t("Look up recognized content"),
                 description: () =>
                   t(
-                    "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles stay on this PC.",
+                    "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles are not sent.",
                   ),
                 Row: ContentLookupRow,
               },
