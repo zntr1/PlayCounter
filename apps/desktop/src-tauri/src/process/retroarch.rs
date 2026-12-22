@@ -485,7 +485,7 @@ impl Reader {
     }
 
     fn read_cfg_cached(&mut self, path: &Path) -> Option<CfgSettings> {
-        let stamp = FileStamp::of(path)?;
+        let stamp = FileStamp::of(path).filter(|stamp| stamp.len <= MAX_CFG_BYTES)?;
         self.configs.get_or_read(path, stamp, || {
             #[cfg(test)]
             {
@@ -501,6 +501,9 @@ impl Reader {
         path: &Path,
         stamp: FileStamp,
     ) -> Option<RetroArchHistoryEntry> {
+        if stamp.len > MAX_LPL_BYTES {
+            return None;
+        }
         self.histories
             .get_or_read(path, stamp, || {
                 #[cfg(test)]
@@ -546,7 +549,8 @@ fn is_zip(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".zip")
 }
 
-/// Reads a whole file, or nothing when it is larger than `max`.
+/// Reads a whole file, or nothing when it is larger than `max`. It can have
+/// grown since its size was looked up.
 fn read_bounded(path: &Path, max: u64) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)
@@ -934,8 +938,8 @@ fn parse_lpl_first_entry(bytes: &[u8]) -> Option<RetroArchHistoryEntry> {
         bytes
     };
     let text = String::from_utf8_lossy(bytes);
-    let text = text.trim_start_matches('\u{feff}').trim_start();
-    let entry = if text.starts_with('{') {
+    let text = text.trim_start_matches('\u{feff}');
+    let entry = if text.trim_start().starts_with('{') {
         serde_json::from_str::<Playlist>(text).ok()?.items?
     } else {
         parse_legacy_first_item(text)?
@@ -1004,14 +1008,20 @@ fn first_item<'de, D: Deserializer<'de>>(items: D) -> Result<Option<PlaylistItem
 }
 
 /// The old plain-text format: path, label, core path, core name and two more, one
-/// line each. The core path tells it from any other text.
+/// line each, also when empty. With fewer lines it is still being written. The
+/// core path tells it from any other text.
 fn parse_legacy_first_item(text: &str) -> Option<PlaylistItem> {
-    let mut lines = text.lines().map(str::to_string);
+    const LINES: usize = 6;
+    let lines = text.lines().take(LINES).collect::<Vec<_>>();
+    if lines.len() < LINES {
+        return None;
+    }
+    let line = |index: usize| Some(lines[index].to_string());
     let item = PlaylistItem {
-        path: lines.next(),
-        label: lines.next(),
-        core_path: lines.next(),
-        core_name: lines.next(),
+        path: line(0),
+        label: line(1),
+        core_path: line(2),
+        core_name: line(3),
     };
     let core = item.core_path.as_deref()?.trim();
     (core.eq_ignore_ascii_case("DETECT") || is_core_path(core)).then_some(item)
@@ -1465,9 +1475,30 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         assert_eq!(entry.core_name.as_deref(), Some("Sega (Genesis Plus GX)"));
 
         let bad_bytes =
-            b"D:\\ROMs\\Caf\xe9.sfc\nCafe\nC:\\RetroArch\\cores\\snes9x_libretro.dll\nSnes9x\n";
+            b"D:\\ROMs\\Caf\xe9.sfc\nCafe\nC:\\RetroArch\\cores\\snes9x_libretro.dll\nSnes9x\n\n\n";
         let entry = parse_lpl_first_entry(bad_bytes).unwrap();
         assert!(entry.path.starts_with(r"D:\ROMs\Caf"));
+    }
+
+    #[test]
+    fn an_old_playlist_counts_with_a_whole_entry_only() {
+        let core = r"C:\RA\cores\snes9x_libretro.dll";
+        let read = |text: &str| parse_lpl_first_entry(text.as_bytes());
+        let whole = format!("smw.sfc\r\nMario\r\n{core}\r\nSnes9x\r\n0|crc\r\n\r\n");
+        let entry = read(&whole).unwrap();
+        assert_eq!(
+            (entry.path.as_str(), entry.label.as_deref()),
+            ("smw.sfc", Some("Mario"))
+        );
+        // Written halfway.
+        for lines in 0..6 {
+            let part = whole.split_inclusive('\n').take(lines).collect::<String>();
+            assert_eq!(read(&part), None, "{lines} lines");
+        }
+        // A core running without a file: its first line is empty.
+        let entry = read(&format!("\n\n{core}\nSnes9x\n\n\nold.sfc\n")).unwrap();
+        assert_eq!(entry.path, "");
+        assert_eq!(entry.core_path.as_deref(), Some(core));
     }
 
     #[test]
@@ -1509,6 +1540,26 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         assert_eq!(read_bounded(&path, 5).as_deref(), Some(&b"12345"[..]));
         assert_eq!(read_bounded(&path, 4), None);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_known_to_be_too_large_is_not_opened() {
+        let exe_dir = temp_dir("too-large");
+        let mut reader = Reader::default();
+        let mut reads = |config: u64, history: u64| {
+            for (name, len) in [("retroarch.cfg", config), (HISTORY_FILE, history)] {
+                File::create(exe_dir.join(name))
+                    .unwrap()
+                    .set_len(len)
+                    .unwrap();
+            }
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[]);
+            assert_eq!(signals.top, None);
+            (reader.cfg_reads, reader.history_reads)
+        };
+        assert_eq!(reads(MAX_CFG_BYTES + 1, MAX_LPL_BYTES + 1), (0, 0));
+        assert_eq!(reads(MAX_CFG_BYTES, MAX_LPL_BYTES), (1, 1));
+        fs::remove_dir_all(exe_dir).unwrap();
     }
 
     #[test]

@@ -14,6 +14,7 @@ vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.9.0" }));
 import { useAppStore, type ExeCacheEntry } from "./store";
 import {
   applyLocalLinkGameMatch,
+  cancelCommunitySuggestion,
   forgetEmulatorMapping,
   ignoreEmulatorContent,
   scanProcessesNow,
@@ -171,6 +172,68 @@ describe("sharing an emulator game", () => {
       });
     },
   );
+});
+
+describe("a server that cannot do something yet", () => {
+  function serve(answers: Record<string, () => Response>) {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        asked.push(String(input));
+        const path = Object.keys(answers).find((it) =>
+          String(input).startsWith(it),
+        );
+        return path
+          ? answers[path]()
+          : Response.json({ results: [], matches: [] });
+      }),
+    );
+    return asked;
+  }
+  const useServer = (apiEndpoint: string) =>
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, apiEndpoint },
+    });
+  const servers = {
+    "https://old.example.test": () => Response.json({}, { status: 404 }),
+    "https://new.example.test": () =>
+      Response.json({ status: "pending", ok: true }),
+  };
+
+  it("does not stop sharing on another one", async () => {
+    const asked = serve(servers);
+    useServer("https://old.example.test");
+    useAppStore.setState({ emulatorMappings: new Map([[KEY, mapped()]]) });
+    expect(await shareEmulatorMapping(KEY)).toEqual({ kind: "unavailable" });
+    expect(await shareEmulatorMapping(KEY)).toEqual({ kind: "unavailable" });
+    expect(asked).toHaveLength(1);
+    useServer("https://new.example.test");
+    expect(await shareEmulatorMapping(KEY)).toMatchObject({ kind: "shared" });
+  });
+
+  it("does not stop taking a suggestion back on another one", async () => {
+    const asked = serve({
+      ...servers,
+      "https://new.example.test": () => Response.json({ status: "cancelled" }),
+    });
+    useServer("https://old.example.test");
+    useAppStore.getState().setExeCacheEntry({
+      exeName: "Mine.exe",
+      state: "matched",
+      gameId: -42,
+      gameName: "Mine",
+      source: "custom",
+      communitySuggestionId: 42,
+      lastCheckedAt: NOW,
+    });
+    const cancel = () => cancelCommunitySuggestion("Mine.exe", 42);
+    expect(await cancel()).toEqual({ kind: "unavailable" });
+    expect(await cancel()).toEqual({ kind: "unavailable" });
+    expect(asked).toHaveLength(1);
+    useServer("https://new.example.test");
+    expect(await cancel()).toEqual({ kind: "cancelled" });
+  });
 });
 
 describe("sharing a normal game", () => {

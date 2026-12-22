@@ -309,6 +309,20 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     ).toBe(true);
   });
 
+  it("searches a long name without cutting a character in half", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        asked.push(new URL(String(input)).searchParams.get("query")!);
+        return Response.json({ games: [] });
+      }),
+    );
+    await searchEmulatorGames("retroarch", `${"a".repeat(119)}🎮`);
+    await searchEmulatorGames("retroarch", `${"a".repeat(118)}🎮 more`);
+    expect(asked).toEqual(["a".repeat(119), `${"a".repeat(118)}🎮`]);
+  });
+
   it("renders game.platforms in EmulatorGamePicker and hides Add & Share for custom candidates", async () => {
     const container = document.createElement("div");
     document.body.append(container);

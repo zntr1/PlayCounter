@@ -14,10 +14,10 @@ import {
   isConsoleName,
   keepsGamesInFolders,
   packedGame,
+  playsFileOf,
   playsWholeArchives,
   resolveRetroArchSystem,
   retroArchSystemLabel,
-  sharesSystem,
   splitContentExtension,
   streamsDiscs,
 } from "./retroarchSystems";
@@ -124,13 +124,18 @@ function gameFolder(filePath: string, context: EmulatorReadContext) {
     : null;
 }
 
-/** The player can name a playlist entry anything: shown, never sent. */
+/** The player can name a playlist entry anything: shown, never sent. Unlike a
+ *  file's name it can hold a colon or a slash; a path is no name. */
 function cleanLabel(
   label: string | null | undefined,
   context: EmulatorReadContext,
 ) {
   const text = cleanText(label ?? "");
-  return text.length <= 160 && isUsableName(text, context) ? text : null;
+  return text.length <= 160 &&
+    !/^(?:[a-z]:)?\//i.test(text) &&
+    isUsableName(text.replace(/[:/]/g, " ").trim(), context)
+    ? text
+    : null;
 }
 
 type ContentFile = {
@@ -313,6 +318,9 @@ function isSameFile(
   );
 }
 
+/** An image that is a whole disc, unlike a list of discs or tracks. */
+const WHOLE_DISC_RE = /\.(?:chd|iso|cso|ciso|pbp|rvz|gcz|wia|wbfs)$/i;
+
 type TitleReading =
   | { state: "idle" }
   | { state: "core"; core: string | null; name: string }
@@ -351,11 +359,15 @@ function isFromCore(
   if (!recorded || core === recorded) return true;
   if (title === null) return false;
   const coreName = entry.coreName?.trim() ?? "";
-  if (coreName && coreName.toLowerCase() !== "detect") {
-    if (isNamedInTitle(title, coreName)) return true;
-    return core !== null && sharesSystem(core, recorded);
-  }
-  return core === null || sharesSystem(core, recorded);
+  const isNamed = coreName !== "" && coreName.toLowerCase() !== "detect";
+  if (isNamed && isNamedInTitle(title, coreName)) return true;
+  if (core === null) return !isNamed;
+  const { outerPath, innerName } = splitRetroArchArchivePath(entry.path);
+  return playsFileOf(
+    core,
+    recorded,
+    innerName ?? packedGame(recorded, entry.innerNames ?? []) ?? outerPath,
+  );
 }
 
 export const retroarchAdapter: EmulatorAdapter = {
@@ -428,6 +440,18 @@ export const retroarchAdapter: EmulatorAdapter = {
       );
     // Two running copies write one history: the entry can be the other's.
     const isOwnHistory = state?.historyShared !== true;
+    /** The one game whose disc is open. */
+    const openDisc = () => {
+      const discs = streamsDiscs(core)
+        ? (signals.openFiles ?? []).flatMap(
+            (path) =>
+              identify({ core, path }, "open_file_handle", context) ?? [],
+          )
+        : [];
+      return new Set(discs.map((disc) => disc.value)).size === 1
+        ? discs[0]
+        : null;
+    };
 
     const launch = parseRetroArchArgs(signals.args);
     const launchCore = coreSlug(launch.corePath);
@@ -471,21 +495,21 @@ export const retroarchAdapter: EmulatorAdapter = {
         isOwnHistory &&
         signals.startedAtUnix > 0 &&
         (state?.historyMtimeUnix ?? 0) > signals.startedAtUnix;
-      if (!hasMovedOn) return { state: "content", content: launched };
+      if (!hasMovedOn) {
+        // Without a history, only the disc tells that another game was opened.
+        const disc = WHOLE_DISC_RE.test(launch.contentPath!) && openDisc();
+        return { state: "content", content: disc || launched };
+      }
     }
 
     if (recent && isOwnHistory) return { state: "content", content: recent };
 
-    const discs = streamsDiscs(core)
-      ? (signals.openFiles ?? []).flatMap(
-          (path) => identify({ core, path }, "open_file_handle", context) ?? [],
-        )
-      : [];
-    if (new Set(discs.map((disc) => disc.value)).size === 1) {
-      const label = recent?.value === discs[0].value ? recent.display : null;
+    const disc = openDisc();
+    if (disc) {
+      const label = recent?.value === disc.value ? recent.display : null;
       return {
         state: "content",
-        content: label ? { ...discs[0], display: label } : discs[0],
+        content: label ? { ...disc, display: label } : disc,
       };
     }
 

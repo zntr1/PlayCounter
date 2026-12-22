@@ -3,9 +3,9 @@ import {
   CONTENTLESS_GAME_CORES,
   NON_GAME_CORES,
   coreFromTitle,
+  playsFileOf,
   resolveRetroArchSystem,
   retroArchSystemLabel,
-  sharesSystem,
   splitContentExtension,
 } from "@playcounter/core/emulators/retroarchSystems";
 // Every core on buildbot.libretro.com for Windows with its name and the file
@@ -56,12 +56,15 @@ describe("RetroArch core table", () => {
   });
 
   it("finds every core by the name it puts in the window title", () => {
-    const wrong = cores.flatMap(([core, [name]]) => {
+    const wrong = cores.flatMap(([core, [name, extensions]]) => {
       if (!name) return [];
       const found = coreFromTitle(`${name} 1.2.3 af870e0`);
       const fits =
         found === core ||
-        sharesSystem(found, core) ||
+        (found !== null &&
+          extensions
+            .split(" ")
+            .every((it) => playsFileOf(found, core, `Game.${it}`))) ||
         (NON_GAME_CORES.has(core) && NON_GAME_CORES.has(found ?? ""));
       return fits ? [] : [`${core} ("${name}") → ${found}`];
     });
@@ -155,7 +158,7 @@ describe("RetroArch core table", () => {
 
   it("does not guess the console of an archive it cannot look into", () => {
     expect(resolveRetroArchSystem("mgba", "7z")).toEqual({
-      system: "mgba",
+      system: "core-mgba",
       certain: false,
     });
     expect(resolveRetroArchSystem("snes9x", "7z")).toEqual({

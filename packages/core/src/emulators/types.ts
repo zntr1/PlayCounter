@@ -172,7 +172,17 @@ export type EmulatorContentObservation = {
   /** The play going on now. It becomes the session once the game is known;
    *  what was played before it is a session of its own. */
   openPlay?: EmulatorOpenPlay;
+  /** Finished plays, each a session once the game is known. trackedSeconds
+   *  counts them too, and can hold more: time from before these were kept. */
+  earlierPlays?: EmulatorEarlierPlay[];
   endedAt?: string;
+};
+
+export type EmulatorEarlierPlay = {
+  startedAt: string;
+  endedAt: string;
+  /** Played in it, without sleep. */
+  seconds: number;
 };
 
 export type EmulatorOpenPlay = {
