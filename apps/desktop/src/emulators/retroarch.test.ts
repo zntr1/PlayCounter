@@ -291,8 +291,18 @@ describe("one identity per game", () => {
     ]);
     // Several could be it: the player says which, nothing is asked online.
     for (const [core, value, ...files] of [
-      ["genesis_plus_gx", "genesis_plus_gx|my pack", "Sonic.bin", "Manual.md"],
-      ["genesis_plus_gx", "genesis_plus_gx|my pack", "Sonic.gen", "README.md"],
+      [
+        "genesis_plus_gx",
+        "core-genesis_plus_gx|my pack",
+        "Sonic.bin",
+        "Manual.md",
+      ],
+      [
+        "genesis_plus_gx",
+        "core-genesis_plus_gx|my pack",
+        "Sonic.gen",
+        "README.md",
+      ],
       ["snes9x", "snes|my pack", "Kirby.sfc", "Contra.sfc"],
     ]) {
       expect(packed(core, ...files), files.join()).toEqual([value, false]);
@@ -457,6 +467,35 @@ describe("which source names the game", () => {
     ).toEqual(NOTHING);
   });
 
+  it("takes another core's entry only when this one plays the file too", () => {
+    const named = (title: string, entryCore: string, path: string) =>
+      value({
+        title: `RetroArch ${title}`,
+        history: {
+          path,
+          corePath: dll(entryCore),
+          coreName: "Nintendo (Mine)",
+        },
+      });
+    // Both play the Super Nintendo, only one the Game Boy.
+    expect(
+      named("Snes9x 1.62.3", "mesen2", String.raw`D:\ROMs\Mystery.sfc`),
+    ).toBe("snes|mystery");
+    expect(
+      named("Snes9x 1.62.3", "snes9x2010", String.raw`D:\ROMs\Mystery.bin`),
+    ).toBe("snes|mystery");
+    for (const file of [
+      "Mystery.gbc",
+      "Mystery.bin",
+      "Mystery.zip",
+      "Mystery.zip#Mystery.gbc",
+    ]) {
+      expect(named("Snes9x 1.62.3", "mesen2", `D:\\ROMs\\${file}`), file).toBe(
+        "unidentified",
+      );
+    }
+  });
+
   it("accepts an unlisted core the history knows by name", () => {
     expect(
       value({
@@ -530,6 +569,25 @@ describe("which source names the game", () => {
     ).toBe("snes|zelda");
   });
 
+  it("follows an open disc to the next game when the history is off", () => {
+    const open = (started: string, ...openFiles: string[]) =>
+      value({
+        core: "swanstation",
+        args: launch("swanstation", `D:\\PS1\\${started}`),
+        openFiles: openFiles.map((file) => `D:\\PS1\\${file}`),
+        state: { historyDisabled: true },
+      });
+    expect(open("Kirby.chd", "Contra.chd")).toBe("ps1|contra");
+    expect(open("Kirby.chd", "Kirby.chd")).toBe("ps1|kirby");
+    expect(open("Kirby.chd")).toBe("ps1|kirby");
+    expect(open("Kirby (Disc 1).chd", "Kirby (Disc 2).chd")).toBe("ps1|kirby");
+    // Both still open: nothing says which one runs.
+    expect(open("Kirby.chd", "Kirby.chd", "Contra.chd")).toBe("ps1|kirby");
+    // These name a game made of other files.
+    expect(open("Kirby.m3u", "Contra.chd")).toBe("ps1|kirby");
+    expect(open("Kirby.cue", "Contra.bin")).toBe("ps1|kirby");
+  });
+
   it("reads an open disc when the history is off", () => {
     const openFiles = [
       String.raw`C:\Users\philip\AppData\Local\NVIDIA\GLCache\abc.bin`,
@@ -590,6 +648,53 @@ describe("what may leave this PC", () => {
         content({ core, history: `D:\\ROMs\\${file}` }),
         file,
       ).toMatchObject({ kind: "rom", shareable: false });
+    }
+  });
+
+  it("keeps two cores it does not know apart, from each other and from a console", () => {
+    const values = [
+      "superbooster-special-edition1",
+      "superbooster-special-edition2",
+      "snes",
+      "snes9x",
+    ].map((core) =>
+      value({ core, history: String.raw`D:\ROMs\Some Game.sfc` }),
+    );
+    expect(new Set(values).size).toBe(4);
+    expect(values[3]).toBe("snes|some game");
+  });
+
+  it("shows a name with a colon or a slash, but no path", () => {
+    const shown = (label: string) => {
+      const signal = content({
+        core: "fbneo",
+        history: {
+          path: String.raw`D:\Arcade\mslug.zip`,
+          label,
+          corePath: dll("fbneo"),
+        },
+      });
+      return (
+        "display" in signal && [
+          signal.display,
+          signal.searchHint,
+          signal.shareableSearchHint,
+        ]
+      );
+    };
+    for (const label of [
+      "Metal Slug: Super Vehicle-001",
+      "Fate/unlimited codes",
+    ]) {
+      expect(shown(label)).toEqual([label, label, false]);
+    }
+    for (const label of [
+      String.raw`D:\Arcade\Metal Slug.zip`,
+      "D:/Arcade/Metal Slug.zip",
+      "/home/me/Metal Slug.zip",
+      ": /",
+    ]) {
+      expect(shown(label)).toEqual(["mslug", "mslug", false]);
     }
   });
 

@@ -433,6 +433,9 @@ const CONSOLE_NAMES: ReadonlySet<string> = new Set(
     .map(comparable),
 );
 
+/** For what PlayCounter cannot place on a console. Never a console's name. */
+const coreOnly = (core: string) => `core-${core}`;
+
 export type RetroArchSystemMatch = {
   system: string;
   /** False when neither core nor file tells the console: the identity then
@@ -447,8 +450,7 @@ export function resolveRetroArchSystem(
 ): RetroArchSystemMatch {
   const systems = core ? CORE_SYSTEMS.get(core) : undefined;
   if (!systems) {
-    const own = core?.replace(/[^a-z0-9_-]/g, "").slice(0, 24);
-    return { system: own || "unknown", certain: false };
+    return { system: core ? coreOnly(core) : "unknown", certain: false };
   }
   if (systems.length === 1) return { system: systems[0], certain: true };
 
@@ -466,16 +468,27 @@ export function resolveRetroArchSystem(
     };
   }
   return ARCHIVE_EXTENSIONS.has(extension)
-    ? { system: core!, certain: false }
+    ? { system: coreOnly(core!), certain: false }
     : { system: systems[0], certain: true };
 }
 
 const systemsOf = (core: string | null) =>
   (core && CORE_SYSTEMS.get(core)) || [];
 
-/** Two cores that play the same console. */
-export function sharesSystem(left: string | null, right: string | null) {
-  return systemsOf(left).some((system) => systemsOf(right).includes(system));
+/** Whether `core` plays this file of `other` as well. Mesen and Snes9x share
+ *  the Super Nintendo, but not Mesen's Game Boy games. */
+export function playsFileOf(core: string, other: string, fileName: string) {
+  const others = systemsOf(other);
+  const shared = systemsOf(core).filter((system) => others.includes(system));
+  const { extension } = splitContentExtension(fileName);
+  if (DISC_EXTENSIONS.has(extension)) {
+    return shared.some((system) => DISC_SYSTEMS.has(system));
+  }
+  const system = EXTENSION_SYSTEMS.get(extension);
+  // An ending like `.bin` says nothing: then all of `other` has to fit.
+  return system
+    ? shared.includes(system)
+    : shared.length > 0 && shared.length === others.length;
 }
 
 /** Whether a file the core keeps open can name its game. */
