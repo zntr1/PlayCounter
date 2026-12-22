@@ -1,15 +1,20 @@
 use super::{RetroArchHistoryEntry, RetroArchState};
+use serde::{
+    de::{IgnoredAny, SeqAccess, Visitor},
+    Deserialize, Deserializer,
+};
 use std::{
     collections::HashMap,
-    fs,
+    fs::{self, File},
+    io::{Read, Seek, SeekFrom},
     path::{Component, Path, PathBuf},
     sync::{LazyLock, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::{
     Foundation::{
-        CloseHandle, GetLastError, ERROR_BAD_LENGTH, ERROR_PARTIAL_COPY, HANDLE,
-        INVALID_HANDLE_VALUE,
+        CloseHandle, GetLastError, ERROR_BAD_LENGTH, ERROR_NO_MORE_FILES, ERROR_PARTIAL_COPY,
+        HANDLE, INVALID_HANDLE_VALUE,
     },
     System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Module32FirstW, Module32NextW, MODULEENTRY32W, TH32CS_SNAPMODULE,
@@ -19,11 +24,16 @@ use windows_sys::Win32::{
 
 const MAX_CFG_BYTES: u64 = 512 * 1024;
 const MAX_LPL_BYTES: u64 = 4 * 1024 * 1024;
-const MAX_LPL_INFLATED_BYTES: usize = 4 * 1024 * 1024;
 const MAX_APPEND_CONFIGS: usize = 8;
 const MAX_MODULES: usize = 2_048;
 const MAX_CORE_FILENAME_CHARS: usize = 128;
+const MAX_PATH_CHARS: usize = 1_024;
 const MAX_CACHE_ENTRIES: usize = 16;
+/// A zip's end record plus its longest possible comment.
+const MAX_ZIP_TAIL_BYTES: u64 = 22 + 65_535;
+const MAX_ZIP_DIRECTORY_BYTES: u64 = 1024 * 1024;
+
+const HISTORY_FILE: &str = "content_history.lpl";
 
 const INTERNAL_SUBDIRS: &[&str] = &[
     "system",
@@ -46,29 +56,60 @@ const INTERNAL_SUBDIRS: &[&str] = &[
     "remaps",
 ];
 
+/// Cartridge files that name the game inside a zip. `.bin` and `.rom` are left
+/// out: arcade sets are full of them.
+const ZIPPED_ROM_EXTENSIONS: &[&str] = &[
+    "nes", "fds", "unf", "unif", "sfc", "smc", "fig", "swc", "bs", "n64", "z64", "v64", "ndd",
+    "gb", "gbc", "sgb", "dmg", "cgb", "gba", "nds", "ids", "dsi", "vb", "vboy", "md", "gen", "smd",
+    "68k", "sgd", "32x", "sms", "bms", "gg", "sg", "sc", "pce", "sgx", "ngp", "ngc", "ngpc", "npc",
+    "ws", "wsc", "pc2", "pcv2", "a26", "a52", "a78", "lnx", "lyx", "j64", "jag", "col", "cv",
+    "min", "sv", "mgw", "int", "vec",
+];
+
+/// The keys as the config has them. An empty value or "default" is kept: in an
+/// appended config it takes back what the main one says.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct CfgSettings {
     history_list_enable: Option<bool>,
+    content_history_size: Option<u32>,
     content_history_path: Option<String>,
-    content_history_dir: Option<String>,
+    content_history_directory: Option<String>,
+    playlist_directory: Option<String>,
     system_directory: Option<String>,
 }
 
 impl CfgSettings {
-    fn apply_overlay(&mut self, overlay: &CfgSettings) {
-        if let Some(value) = overlay.history_list_enable {
-            self.history_list_enable = Some(value);
+    fn apply_overlay(&mut self, overlay: CfgSettings) {
+        fn set<T>(target: &mut Option<T>, value: Option<T>) {
+            if value.is_some() {
+                *target = value;
+            }
         }
-        if let Some(value) = &overlay.content_history_path {
-            self.content_history_path = Some(value.clone());
-        }
-        if let Some(value) = &overlay.content_history_dir {
-            self.content_history_dir = Some(value.clone());
-        }
-        if let Some(value) = &overlay.system_directory {
-            self.system_directory = Some(value.clone());
-        }
+        set(&mut self.history_list_enable, overlay.history_list_enable);
+        set(&mut self.content_history_size, overlay.content_history_size);
+        set(&mut self.content_history_path, overlay.content_history_path);
+        set(
+            &mut self.content_history_directory,
+            overlay.content_history_directory,
+        );
+        set(&mut self.playlist_directory, overlay.playlist_directory);
+        set(&mut self.system_directory, overlay.system_directory);
     }
+
+    /// Switched off, or no room for an entry: RetroArch then leaves an old file
+    /// in place, and its top entry is not the running game.
+    fn history_disabled(&self) -> bool {
+        self.history_list_enable == Some(false) || self.content_history_size == Some(0)
+    }
+}
+
+/// Where the special prefixes of a RetroArch path lead.
+#[derive(Clone, Copy, Default)]
+struct Bases<'a> {
+    exe_dir: Option<&'a Path>,
+    home_dir: Option<&'a Path>,
+    /// The folder RetroArch was started in, for plain relative paths.
+    working_dir: Option<&'a Path>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -77,17 +118,51 @@ struct FileStamp {
     len: u64,
 }
 
-#[derive(Clone, Debug)]
-struct CachedHistory {
-    stamp: FileStamp,
-    mtime_unix: Option<u64>,
-    top: Option<RetroArchHistoryEntry>,
+impl FileStamp {
+    fn of(path: &Path) -> Option<Self> {
+        let meta = fs::metadata(path).ok()?;
+        meta.is_file().then(|| Self {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        })
+    }
+}
+
+/// Parsed files by path, read again only when their time or size changes.
+struct FileCache<T>(HashMap<PathBuf, (FileStamp, T)>);
+
+impl<T> Default for FileCache<T> {
+    fn default() -> Self {
+        Self(HashMap::new())
+    }
+}
+
+impl<T: Clone> FileCache<T> {
+    fn get_or_read(
+        &mut self,
+        path: &Path,
+        stamp: FileStamp,
+        read: impl FnOnce() -> Option<T>,
+    ) -> Option<T> {
+        if let Some((cached_stamp, value)) = self.0.get(path) {
+            if *cached_stamp == stamp {
+                return Some(value.clone());
+            }
+        }
+        let value = read()?;
+        if self.0.len() >= MAX_CACHE_ENTRIES && !self.0.contains_key(path) {
+            self.0.clear();
+        }
+        self.0.insert(path.to_path_buf(), (stamp, value.clone()));
+        Some(value)
+    }
 }
 
 #[derive(Default)]
 struct Reader {
-    cfg_cache: HashMap<PathBuf, (FileStamp, CfgSettings)>,
-    history_cache: HashMap<PathBuf, CachedHistory>,
+    configs: FileCache<CfgSettings>,
+    histories: FileCache<Option<RetroArchHistoryEntry>>,
+    zips: FileCache<Option<String>>,
     #[cfg(test)]
     cfg_reads: usize,
     #[cfg(test)]
@@ -99,204 +174,341 @@ static READER: LazyLock<Mutex<Reader>> = LazyLock::new(|| Mutex::new(Reader::def
 /// RetroArch-owned directories used strictly inside Rust to filter internal
 /// handles (BIOS, saves, shaders) without exposing local paths over IPC.
 #[derive(Clone, Debug, Default)]
-pub struct RetroArchInternalDirs {
-    prefixes: Vec<String>,
-}
+struct InternalDirs(Vec<PathBuf>);
 
-impl RetroArchInternalDirs {
+impl InternalDirs {
     fn from_roots(
         exe_dir: Option<&Path>,
         config_dir: Option<&Path>,
-        system_dir: Option<&Path>,
+        system_dir: Option<PathBuf>,
     ) -> Self {
-        let mut prefixes = Vec::new();
-        if let Some(dir) = system_dir {
-            push_prefix(&mut prefixes, dir);
-        }
+        let mut dirs = Vec::from_iter(system_dir);
         for root in [exe_dir, config_dir].into_iter().flatten() {
-            for sub in INTERNAL_SUBDIRS {
-                push_prefix(&mut prefixes, &root.join(sub));
-            }
+            dirs.extend(INTERNAL_SUBDIRS.iter().map(|sub| root.join(sub)));
         }
-        prefixes.sort();
-        prefixes.dedup();
-        Self { prefixes }
+        Self(dirs)
     }
 
-    pub fn contains_path(&self, raw: &str) -> bool {
-        let normalized = normalize_win_path(raw);
-        self.prefixes
+    fn without_internal(&self, mut paths: Vec<String>) -> Vec<String> {
+        if paths.is_empty() {
+            return paths;
+        }
+        let prefixes = self
+            .0
             .iter()
-            .any(|prefix| normalized.starts_with(prefix))
+            // Windows reports open files by their real path, and Scoop links
+            // `system` and others to a folder elsewhere.
+            .flat_map(|dir| [Some(dir.clone()), fs::canonicalize(dir).ok()])
+            .flatten()
+            .map(|dir| format!("{}\\", normalize_win_path(&dir.to_string_lossy())))
+            .collect::<Vec<_>>();
+        paths.retain(|path| {
+            let path = normalize_win_path(path);
+            !prefixes.iter().any(|prefix| path.starts_with(prefix))
+        });
+        paths
     }
 }
 
-pub fn filter_open_files(paths: Vec<String>, internal_dirs: &RetroArchInternalDirs) -> Vec<String> {
-    paths
-        .into_iter()
-        .filter(|path| !internal_dirs.contains_path(path))
-        .collect()
+/// One running RetroArch: what the tracker gets, and what stays in here.
+pub struct Inspection {
+    pub state: RetroArchState,
+    internal_dirs: InternalDirs,
+    history_path: Option<PathBuf>,
+}
+
+impl Inspection {
+    /// The open files matter only when nothing better names the game: listing
+    /// them is the slowest part, and a disc image can be called anything.
+    pub fn needs_open_files(&self) -> bool {
+        let state = &self.state;
+        if state.modules_readable && state.loaded_core.is_none() {
+            return false;
+        }
+        let history_names_the_game = !state.history_shared
+            && state.history_top.as_ref().is_some_and(|top| {
+                !top.path.is_empty()
+                    && same_core(state.loaded_core.as_deref(), top.core_path.as_deref())
+            });
+        !history_names_the_game
+    }
+
+    pub fn without_internal_files(&self, paths: Vec<String>) -> Vec<String> {
+        self.internal_dirs.without_internal(paths)
+    }
+}
+
+fn same_core(loaded: Option<&str>, history_core_path: Option<&str>) -> bool {
+    let file_name = |path: &str| {
+        path.rsplit(['\\', '/'])
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
+    match (loaded, history_core_path) {
+        (Some(loaded), Some(core_path)) => file_name(loaded) == file_name(core_path),
+        _ => false,
+    }
+}
+
+/// Two RetroArch that write one history: its top entry belongs to whichever
+/// loaded a game last. Only a different core tells them apart.
+pub fn mark_shared_histories(inspections: &mut [Inspection]) {
+    let owners = inspections
+        .iter()
+        .map(|item| {
+            let path = item.history_path.as_deref()?;
+            Some((
+                normalize_win_path(&path.to_string_lossy()),
+                item.state.loaded_core.as_deref().map(str::to_lowercase),
+            ))
+        })
+        .collect::<Vec<_>>();
+    for (index, item) in inspections.iter_mut().enumerate() {
+        let Some((path, core)) = &owners[index] else {
+            continue;
+        };
+        item.state.history_shared = owners.iter().enumerate().any(|(other, owner)| {
+            other != index
+                && owner.as_ref().is_some_and(|(other_path, other_core)| {
+                    other_path == path
+                        && (core.is_none() || other_core.is_none() || core == other_core)
+                })
+        });
+    }
 }
 
 pub fn inspect_process(
     pid: u32,
     exe_path: Option<&str>,
     command_line: Option<&[String]>,
-) -> (RetroArchState, RetroArchInternalDirs) {
+    working_directory: Option<&Path>,
+) -> Inspection {
     let (loaded_core, modules_readable) = loaded_core_module(pid);
-    let exe_dir = exe_path.and_then(|path| Path::new(path).parent());
+    let mut state = RetroArchState {
+        loaded_core,
+        modules_readable,
+        history_top: None,
+        history_disabled: false,
+        history_shared: false,
+        history_mtime_unix: None,
+    };
+    // In the menu no file can name a game.
+    if state.modules_readable && state.loaded_core.is_none() {
+        return Inspection {
+            state,
+            internal_dirs: InternalDirs::default(),
+            history_path: None,
+        };
+    }
+
     let appdata_dir = std::env::var_os("APPDATA").map(PathBuf::from);
     let home_dir = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from);
-
-    let mut reader = READER
+    let signals = READER
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let (history_top, history_disabled, history_mtime_unix, internal_dirs) = reader.read_signals(
-        exe_dir,
-        appdata_dir.as_deref(),
-        home_dir.as_deref(),
-        command_line.unwrap_or(&[]),
-    );
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .read_signals(
+            Bases {
+                exe_dir: exe_path.and_then(|path| Path::new(path).parent()),
+                home_dir: home_dir.as_deref(),
+                working_dir: working_directory,
+            },
+            appdata_dir.as_deref(),
+            command_line.unwrap_or(&[]),
+        );
+    state.history_top = signals.top;
+    state.history_disabled = signals.disabled;
+    state.history_mtime_unix = signals.mtime_unix;
+    Inspection {
+        state,
+        internal_dirs: signals.internal_dirs,
+        history_path: signals.path,
+    }
+}
 
-    let state = RetroArchState {
-        loaded_core,
-        modules_readable,
-        history_top,
-        history_disabled,
-        history_mtime_unix,
-    };
-    (state, internal_dirs)
+#[derive(Debug, Default)]
+struct HistorySignals {
+    top: Option<RetroArchHistoryEntry>,
+    disabled: bool,
+    mtime_unix: Option<u64>,
+    path: Option<PathBuf>,
+    internal_dirs: InternalDirs,
 }
 
 impl Reader {
     fn read_signals(
         &mut self,
-        exe_dir: Option<&Path>,
+        bases: Bases<'_>,
         appdata_dir: Option<&Path>,
-        home_dir: Option<&Path>,
         args: &[String],
-    ) -> (
-        Option<RetroArchHistoryEntry>,
-        bool,
-        Option<u64>,
-        RetroArchInternalDirs,
-    ) {
+    ) -> HistorySignals {
         let (explicit_config, append_configs) = parse_config_args(args);
-        let base_config =
-            resolve_base_config_path(exe_dir, appdata_dir, home_dir, explicit_config.as_deref());
+        let base_config = resolve_base_config_path(bases, appdata_dir, explicit_config.as_deref());
         let config_dir = base_config
             .as_deref()
-            .and_then(|path| path.parent())
-            .map(Path::to_path_buf)
-            .or_else(|| exe_dir.map(Path::to_path_buf));
+            .and_then(Path::parent)
+            .or(bases.exe_dir);
 
         let mut settings = CfgSettings::default();
-        if let Some(path) = base_config.as_deref() {
-            if let Some(parsed) = self.read_cfg_cached(path) {
-                settings.apply_overlay(&parsed);
-            }
-        }
-        for raw_append in append_configs.iter().take(MAX_APPEND_CONFIGS) {
-            if let Some(expanded) = expand_retroarch_path(raw_append, exe_dir, home_dir) {
-                if let Some(parsed) = self.read_cfg_cached(&expanded) {
-                    settings.apply_overlay(&parsed);
-                }
+        let appended = append_configs
+            .iter()
+            .filter_map(|raw| expand_retroarch_path(raw, bases));
+        for path in base_config.clone().into_iter().chain(appended) {
+            if let Some(parsed) = self.read_cfg_cached(&path) {
+                settings.apply_overlay(parsed);
             }
         }
 
-        let system_dir = settings
-            .system_directory
-            .as_deref()
-            .and_then(|raw| expand_retroarch_path(raw, exe_dir, home_dir));
-        let internal_dirs = RetroArchInternalDirs::from_roots(
-            exe_dir,
-            config_dir.as_deref(),
-            system_dir.as_deref(),
-        );
-
-        let history_disabled = settings.history_list_enable == Some(false);
-        if history_disabled {
-            return (None, true, None, internal_dirs);
-        }
-
-        let Some(history_path) =
-            resolve_history_path(exe_dir, config_dir.as_deref(), home_dir, &settings)
-        else {
-            return (None, false, None, internal_dirs);
+        let mut signals = HistorySignals {
+            disabled: settings.history_disabled(),
+            internal_dirs: InternalDirs::from_roots(
+                bases.exe_dir,
+                config_dir,
+                expand_setting(&settings.system_directory, bases),
+            ),
+            ..HistorySignals::default()
         };
-
-        let cached = self.read_history_cached(&history_path);
-        match cached {
-            Some(entry) => (entry.top, false, entry.mtime_unix, internal_dirs),
-            None => (None, false, None, internal_dirs),
+        if signals.disabled {
+            return signals;
         }
-    }
-
-    fn read_cfg_cached(&mut self, path: &Path) -> Option<CfgSettings> {
-        let meta = fs::metadata(path).ok()?;
-        if !meta.is_file() || meta.len() > MAX_CFG_BYTES {
-            return None;
-        }
-        let stamp = FileStamp {
-            modified: meta.modified().ok(),
-            len: meta.len(),
+        let Some((path, stamp)) = resolve_history_file(bases, config_dir, &settings) else {
+            return signals;
         };
-        if let Some((cached_stamp, cached_settings)) = self.cfg_cache.get(path) {
-            if *cached_stamp == stamp {
-                return Some(cached_settings.clone());
-            }
-        }
-        let bytes = fs::read(path).ok()?;
-        let text = String::from_utf8_lossy(&bytes);
-        #[cfg(test)]
-        {
-            self.cfg_reads += 1;
-        }
-        let parsed = parse_retroarch_cfg(&text);
-        if self.cfg_cache.len() >= MAX_CACHE_ENTRIES && !self.cfg_cache.contains_key(path) {
-            self.cfg_cache.clear();
-        }
-        self.cfg_cache
-            .insert(path.to_path_buf(), (stamp, parsed.clone()));
-        Some(parsed)
-    }
-
-    fn read_history_cached(&mut self, path: &Path) -> Option<CachedHistory> {
-        let meta = fs::metadata(path).ok()?;
-        if !meta.is_file() || meta.len() > MAX_LPL_BYTES {
-            return None;
-        }
-        let stamp = FileStamp {
-            modified: meta.modified().ok(),
-            len: meta.len(),
-        };
-        if let Some(cached) = self.history_cache.get(path) {
-            if cached.stamp == stamp {
-                return Some(cached.clone());
-            }
-        }
-        let bytes = fs::read(path).ok()?;
-        #[cfg(test)]
-        {
-            self.history_reads += 1;
-        }
-        let top = parse_lpl_first_entry(&bytes);
-        let mtime_unix = stamp
+        signals.mtime_unix = stamp
             .modified
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map(|duration| duration.as_secs());
-        let entry = CachedHistory {
-            stamp,
-            mtime_unix,
-            top,
-        };
-        if self.history_cache.len() >= MAX_CACHE_ENTRIES && !self.history_cache.contains_key(path) {
-            self.history_cache.clear();
+        signals.top = self.read_history_cached(&path, stamp).map(|mut top| {
+            top.inner_name = self.zipped_rom_name(&top.path, bases);
+            top
+        });
+        signals.path = Some(path);
+        signals
+    }
+
+    fn read_cfg_cached(&mut self, path: &Path) -> Option<CfgSettings> {
+        let stamp = FileStamp::of(path)?;
+        self.configs.get_or_read(path, stamp, || {
+            #[cfg(test)]
+            {
+                self.cfg_reads += 1;
+            }
+            let bytes = read_bounded(path, MAX_CFG_BYTES)?;
+            Some(parse_retroarch_cfg(&String::from_utf8_lossy(&bytes)))
+        })
+    }
+
+    fn read_history_cached(
+        &mut self,
+        path: &Path,
+        stamp: FileStamp,
+    ) -> Option<RetroArchHistoryEntry> {
+        self.histories
+            .get_or_read(path, stamp, || {
+                #[cfg(test)]
+                {
+                    self.history_reads += 1;
+                }
+                Some(parse_lpl_first_entry(&read_bounded(path, MAX_LPL_BYTES)?))
+            })
+            .flatten()
+    }
+
+    /// The game's file inside a zip, when the history names only the zip.
+    fn zipped_rom_name(&mut self, raw: &str, bases: Bases<'_>) -> Option<String> {
+        if !raw.to_ascii_lowercase().ends_with(".zip") {
+            return None;
         }
-        self.history_cache.insert(path.to_path_buf(), entry.clone());
-        Some(entry)
+        let path = expand_retroarch_path(raw, bases)?;
+        let stamp = FileStamp::of(&path)?;
+        self.zips
+            .get_or_read(&path, stamp, || Some(read_zipped_rom_name(&path)))
+            .flatten()
+    }
+}
+
+/// Reads a whole file, or nothing when it is larger than `max`.
+fn read_bounded(path: &Path, max: u64) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(max + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (bytes.len() as u64 <= max).then_some(bytes)
+}
+
+fn le_u16(bytes: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
+}
+
+fn le_u32(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+
+fn le_u64(bytes: &[u8], at: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?))
+}
+
+/// Reads only the zip's list of file names, never a file in it. `None` when it
+/// holds no ROM, or more than one.
+fn read_zipped_rom_name(path: &Path) -> Option<String> {
+    let mut file = File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let tail_len = len.min(MAX_ZIP_TAIL_BYTES);
+    file.seek(SeekFrom::Start(len - tail_len)).ok()?;
+    let mut tail = Vec::new();
+    file.by_ref().take(tail_len).read_to_end(&mut tail).ok()?;
+
+    let end = tail.windows(4).rposition(|bytes| bytes == b"PK\x05\x06")?;
+    let directory_len = u64::from(le_u32(&tail, end + 12)?);
+    let directory_start = u64::from(le_u32(&tail, end + 16)?);
+    if directory_len > MAX_ZIP_DIRECTORY_BYTES || directory_start + directory_len > len {
+        return None;
+    }
+    file.seek(SeekFrom::Start(directory_start)).ok()?;
+    let mut directory = Vec::new();
+    file.take(directory_len).read_to_end(&mut directory).ok()?;
+    let zip_stem = path.file_stem()?.to_string_lossy();
+    rom_in_zip_directory(&directory, &zip_stem)
+}
+
+fn rom_in_zip_directory(directory: &[u8], zip_stem: &str) -> Option<String> {
+    let mut names = Vec::new();
+    let mut at = 0;
+    while directory.get(at..at + 4) == Some(b"PK\x01\x02") {
+        let name_len = usize::from(le_u16(directory, at + 28)?);
+        let extra_len = usize::from(le_u16(directory, at + 30)?);
+        let comment_len = usize::from(le_u16(directory, at + 32)?);
+        let raw = directory.get(at + 46..at + 46 + name_len)?;
+        at += 46 + name_len + extra_len + comment_len;
+        let raw = raw.rsplit(|byte| matches!(byte, b'/' | b'\\')).next()?;
+        if !raw.is_empty() {
+            names.push(raw);
+        }
+    }
+
+    let extension = |raw: &[u8]| {
+        let dot = raw.iter().rposition(|byte| *byte == b'.')?;
+        Some(String::from_utf8_lossy(&raw[dot + 1..]).to_ascii_lowercase())
+    };
+    let roms = names
+        .iter()
+        .filter(|raw| {
+            extension(raw).is_some_and(|ext| ZIPPED_ROM_EXTENSIONS.contains(&ext.as_str()))
+        })
+        .collect::<Vec<_>>();
+    let rom = match (roms.as_slice(), names.as_slice()) {
+        ([rom], _) => **rom,
+        ([], [only]) => *only,
+        _ => return None,
+    };
+    match std::str::from_utf8(rom) {
+        Ok(name) => Some(name.to_string()),
+        // An old zip in some other code page: its ending is still readable.
+        Err(_) => Some(format!("{zip_stem}.{}", extension(rom)?)),
     }
 }
 
@@ -311,6 +523,12 @@ impl Drop for SnapshotHandle {
             }
         }
     }
+}
+
+enum ModuleStep {
+    Module(String),
+    End,
+    Failed,
 }
 
 /// Lists loaded DLLs in `pid` via Toolhelp32 and finds the first `*_libretro.dll`.
@@ -338,29 +556,48 @@ fn loaded_core_module(pid: u32) -> (Option<String>, bool) {
 
     let mut entry: MODULEENTRY32W = unsafe { std::mem::zeroed() };
     entry.dwSize = std::mem::size_of::<MODULEENTRY32W>() as u32;
-
-    // SAFETY: `entry.dwSize` is initialized and `handle` is valid.
-    if unsafe { Module32FirstW(handle, &mut entry) } == 0 {
-        return (None, false);
-    }
-
-    for _ in 0..MAX_MODULES {
+    let mut started = false;
+    find_core(|| {
+        // SAFETY: `entry.dwSize` is initialized and `handle` is valid.
+        let found = unsafe {
+            if started {
+                Module32NextW(handle, &mut entry)
+            } else {
+                Module32FirstW(handle, &mut entry)
+            }
+        };
+        if found == 0 {
+            let error = unsafe { GetLastError() };
+            // A process without a single module was not really listed.
+            return if started && error == ERROR_NO_MORE_FILES {
+                ModuleStep::End
+            } else {
+                ModuleStep::Failed
+            };
+        }
+        started = true;
         let len = entry
             .szModule
             .iter()
             .position(|unit| *unit == 0)
             .unwrap_or(entry.szModule.len());
-        let name = String::from_utf16_lossy(&entry.szModule[..len]);
-        if is_libretro_core_filename(&name) {
-            return (Some(name), true);
-        }
-        // SAFETY: `entry` remains valid for Module32NextW.
-        if unsafe { Module32NextW(handle, &mut entry) } == 0 {
-            break;
+        ModuleStep::Module(String::from_utf16_lossy(&entry.szModule[..len]))
+    })
+}
+
+/// "No core" is only certain once the whole list was read.
+fn find_core(mut next: impl FnMut() -> ModuleStep) -> (Option<String>, bool) {
+    for _ in 0..MAX_MODULES {
+        match next() {
+            ModuleStep::Module(name) if is_libretro_core_filename(&name) => {
+                return (Some(name), true)
+            }
+            ModuleStep::Module(_) => {}
+            ModuleStep::End => return (None, true),
+            ModuleStep::Failed => return (None, false),
         }
     }
-
-    (None, true)
+    (None, false)
 }
 
 fn is_libretro_core_filename(name: &str) -> bool {
@@ -373,83 +610,59 @@ fn is_libretro_core_filename(name: &str) -> bool {
 fn parse_config_args(args: &[String]) -> (Option<String>, Vec<String>) {
     let mut explicit_config = None;
     let mut append_configs = Vec::new();
-    let mut index = 0;
+    let mut args = args.iter().map(|arg| strip_quotes(arg));
 
-    while index < args.len() {
-        let raw = strip_quotes(&args[index]);
+    while let Some(raw) = args.next() {
         if raw == "--" {
             break;
         }
-        if raw == "-c" || raw.eq_ignore_ascii_case("--config") {
-            if let Some(next) = args.get(index + 1) {
-                let value = strip_quotes(next);
-                if !value.is_empty() {
-                    explicit_config = Some(value.to_string());
-                }
-            }
-            index += 2;
+        let (flag, value) = match raw.split_once('=') {
+            Some((flag, value)) if flag.starts_with("--") => (flag, Some(value)),
+            _ => (raw, None),
+        };
+        let is_config = flag == "-c" || flag.eq_ignore_ascii_case("--config");
+        if !is_config && !flag.eq_ignore_ascii_case("--appendconfig") {
             continue;
         }
-        if let Some(rest) = strip_ascii_prefix(raw, "--config=") {
-            let value = strip_quotes(rest);
+        let Some(value) = value.or_else(|| args.next()).map(strip_quotes) else {
+            break;
+        };
+        if is_config {
             if !value.is_empty() {
                 explicit_config = Some(value.to_string());
             }
-            index += 1;
             continue;
         }
-        if raw.eq_ignore_ascii_case("--appendconfig") {
-            if let Some(next) = args.get(index + 1) {
-                for part in strip_quotes(next).split([',', '|']) {
-                    let trimmed = strip_quotes(part);
-                    if !trimmed.is_empty() && append_configs.len() < MAX_APPEND_CONFIGS {
-                        append_configs.push(trimmed.to_string());
-                    }
-                }
-            }
-            index += 2;
-            continue;
-        }
-        if let Some(rest) = strip_ascii_prefix(raw, "--appendconfig=") {
-            for part in strip_quotes(rest).split([',', '|']) {
-                let trimmed = strip_quotes(part);
-                if !trimmed.is_empty() && append_configs.len() < MAX_APPEND_CONFIGS {
-                    append_configs.push(trimmed.to_string());
-                }
-            }
-            index += 1;
-            continue;
-        }
-        index += 1;
+        // RetroArch separates several files with "|" only; a comma can be
+        // part of a file name.
+        append_configs.extend(
+            value
+                .split('|')
+                .map(strip_quotes)
+                .filter(|part| !part.is_empty())
+                .map(str::to_string),
+        );
     }
 
+    append_configs.truncate(MAX_APPEND_CONFIGS);
     (explicit_config, append_configs)
 }
 
 fn resolve_base_config_path(
-    exe_dir: Option<&Path>,
+    bases: Bases<'_>,
     appdata_dir: Option<&Path>,
-    home_dir: Option<&Path>,
     explicit_config: Option<&str>,
 ) -> Option<PathBuf> {
-    if let Some(raw) = explicit_config {
-        if let Some(expanded) = expand_retroarch_path(raw, exe_dir, home_dir) {
-            return Some(expanded);
-        }
+    if let Some(expanded) = explicit_config.and_then(|raw| expand_retroarch_path(raw, bases)) {
+        return Some(expanded);
     }
-    if let Some(dir) = exe_dir {
-        let portable = dir.join("retroarch.cfg");
-        if portable.is_file() {
-            return Some(portable);
-        }
-    }
-    if let Some(appdata) = appdata_dir {
-        let installed = appdata.join("RetroArch").join("retroarch.cfg");
-        if installed.is_file() {
-            return Some(installed);
-        }
-    }
-    exe_dir.map(|dir| dir.join("retroarch.cfg"))
+    let portable = bases.exe_dir.map(|dir| dir.join("retroarch.cfg"));
+    let installed = appdata_dir.map(|dir| dir.join("RetroArch").join("retroarch.cfg"));
+    [portable.clone(), installed]
+        .into_iter()
+        .flatten()
+        .find(|path| path.is_file())
+        .or(portable)
 }
 
 fn parse_retroarch_cfg(text: &str) -> CfgSettings {
@@ -462,9 +675,8 @@ fn parse_retroarch_cfg(text: &str) -> CfgSettings {
         let Some((key, raw_value)) = line.split_once('=') else {
             continue;
         };
-        let key = key.trim();
         let value = parse_cfg_value(raw_value);
-        match key {
+        match key.trim() {
             "history_list_enable" => {
                 if value.eq_ignore_ascii_case("true") || value == "1" {
                     settings.history_list_enable = Some(true);
@@ -472,15 +684,14 @@ fn parse_retroarch_cfg(text: &str) -> CfgSettings {
                     settings.history_list_enable = Some(false);
                 }
             }
-            "content_history_path" => {
-                settings.content_history_path = non_default_cfg_value(value);
+            "content_history_size" => settings.content_history_size = value.parse().ok(),
+            "content_history_path" => settings.content_history_path = Some(value.to_string()),
+            // The short name is RetroArch 1.9's.
+            "content_history_directory" | "content_history_dir" => {
+                settings.content_history_directory = Some(value.to_string());
             }
-            "content_history_dir" => {
-                settings.content_history_dir = non_default_cfg_value(value);
-            }
-            "system_directory" => {
-                settings.system_directory = non_default_cfg_value(value);
-            }
+            "playlist_directory" => settings.playlist_directory = Some(value.to_string()),
+            "system_directory" => settings.system_directory = Some(value.to_string()),
             _ => {}
         }
     }
@@ -497,75 +708,39 @@ fn parse_cfg_value(raw: &str) -> &str {
     trimmed.split('#').next().unwrap_or("").trim()
 }
 
-fn non_default_cfg_value(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+fn expand_setting(value: &Option<String>, bases: Bases<'_>) -> Option<PathBuf> {
+    expand_retroarch_path(value.as_deref()?, bases)
 }
 
 /// Expands RetroArch special path prefixes matching `fill_pathname_expand_special`:
 /// - `:\` and `:/` expand strictly against `exe_dir` (never `config_dir`)
 /// - `~\` and `~/` expand against `home_dir`
+/// - A plain relative path belongs to the folder RetroArch was started in.
 /// - Rejects any `..` parent traversal segments.
-fn expand_retroarch_path(
-    raw: &str,
-    exe_dir: Option<&Path>,
-    home_dir: Option<&Path>,
-) -> Option<PathBuf> {
+fn expand_retroarch_path(raw: &str, bases: Bases<'_>) -> Option<PathBuf> {
     let trimmed = strip_quotes(raw);
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
         return None;
     }
-
-    let candidate = if let Some(rest) = trimmed
-        .strip_prefix(":\\")
-        .or_else(|| trimmed.strip_prefix(":/"))
-    {
-        let base = exe_dir?;
-        join_safe_relative(base, rest)?
-    } else if trimmed == ":" {
-        exe_dir?.to_path_buf()
-    } else if let Some(rest) = trimmed
-        .strip_prefix("~\\")
-        .or_else(|| trimmed.strip_prefix("~/"))
-    {
-        let base = home_dir?;
-        join_safe_relative(base, rest)?
-    } else if trimmed == "~" {
-        home_dir?.to_path_buf()
-    } else {
-        let path = PathBuf::from(trimmed);
-        if has_parent_traversal(&path) {
-            return None;
-        }
-        if path.is_absolute() {
-            path
-        } else {
-            let base = exe_dir?;
-            join_safe_relative(base, trimmed)?
-        }
+    let after = |prefix: char| {
+        let rest = trimmed.strip_prefix(prefix)?;
+        (rest.is_empty() || rest.starts_with(['\\', '/'])).then_some(rest)
     };
-
-    if has_parent_traversal(&candidate) {
-        return None;
-    }
-    Some(candidate)
-}
-
-fn join_safe_relative(base: &Path, relative: &str) -> Option<PathBuf> {
-    let cleaned = relative.trim_start_matches(['\\', '/']);
-    let rel_path = Path::new(cleaned);
-    if rel_path.is_absolute() || has_parent_traversal(rel_path) {
-        return None;
-    }
-    if cleaned.is_empty() {
-        Some(base.to_path_buf())
+    let (base, relative) = if let Some(rest) = after(':') {
+        (bases.exe_dir, rest)
+    } else if let Some(rest) = after('~') {
+        (bases.home_dir, rest)
+    } else if Path::new(trimmed).is_absolute() {
+        let path = PathBuf::from(trimmed);
+        return (!has_parent_traversal(&path)).then_some(path);
     } else {
-        Some(base.join(rel_path))
+        (bases.working_dir.or(bases.exe_dir), trimmed)
+    };
+    let relative = Path::new(relative.trim_start_matches(['\\', '/']));
+    if relative.is_absolute() || has_parent_traversal(relative) {
+        return None;
     }
+    Some(base?.join(relative))
 }
 
 fn has_parent_traversal(path: &Path) -> bool {
@@ -573,129 +748,167 @@ fn has_parent_traversal(path: &Path) -> bool {
         .any(|component| matches!(component, Component::ParentDir))
 }
 
-fn resolve_history_path(
-    exe_dir: Option<&Path>,
+/// RetroArch works its history path out again at every start and only notes it
+/// in `content_history_path`, so with "save on exit" off the config can name a
+/// file that is gone. Which place it uses depends on its version: since 1.22.2
+/// `<playlists>\builtin`, before that next to the config. The file written last
+/// is the one in use.
+fn resolve_history_file(
+    bases: Bases<'_>,
     config_dir: Option<&Path>,
-    home_dir: Option<&Path>,
     settings: &CfgSettings,
-) -> Option<PathBuf> {
-    if let Some(raw) = settings.content_history_path.as_deref() {
-        if let Some(expanded) = expand_retroarch_path(raw, exe_dir, home_dir) {
-            return Some(expanded);
-        }
-    }
-    if let Some(raw_dir) = settings.content_history_dir.as_deref() {
-        if let Some(expanded_dir) = expand_retroarch_path(raw_dir, exe_dir, home_dir) {
-            return Some(expanded_dir.join("content_history.lpl"));
-        }
+) -> Option<(PathBuf, FileStamp)> {
+    if let Some(dir) = expand_setting(&settings.content_history_directory, bases) {
+        let path = dir.join(HISTORY_FILE);
+        return FileStamp::of(&path).map(|stamp| (path, stamp));
     }
 
-    let mut candidates = Vec::new();
-    if let Some(dir) = config_dir {
-        candidates.push(dir.join("content_history.lpl"));
-    }
-    if let Some(dir) = exe_dir {
-        let candidate = dir.join("content_history.lpl");
-        if !candidates.contains(&candidate) {
-            candidates.push(candidate);
+    let roots = [config_dir, bases.exe_dir];
+    let in_roots = |sub: &str| roots.map(|root| root.map(|dir| dir.join(sub).join(HISTORY_FILE)));
+    let mut newest: Option<(PathBuf, FileStamp)> = None;
+    for path in [
+        expand_setting(&settings.content_history_path, bases),
+        expand_setting(&settings.playlist_directory, bases)
+            .map(|dir| dir.join("builtin").join(HISTORY_FILE)),
+    ]
+    .into_iter()
+    .chain(in_roots(r"playlists\builtin"))
+    .chain(in_roots(""))
+    .chain(in_roots("playlists"))
+    .flatten()
+    {
+        let Some(stamp) = FileStamp::of(&path) else {
+            continue;
+        };
+        if newest
+            .as_ref()
+            .is_none_or(|(_, best)| stamp.modified > best.modified)
+        {
+            newest = Some((path, stamp));
         }
     }
-    if let Some(dir) = config_dir {
-        candidates.push(dir.join("playlists").join("content_history.lpl"));
-    }
-    if let Some(dir) = exe_dir {
-        let candidate = dir.join("playlists").join("content_history.lpl");
-        if !candidates.contains(&candidate) {
-            candidates.push(candidate);
-        }
-    }
-
-    candidates.into_iter().find(|path| path.is_file())
+    newest
 }
 
 fn parse_lpl_first_entry(bytes: &[u8]) -> Option<RetroArchHistoryEntry> {
-    if bytes.is_empty() || bytes.len() as u64 > MAX_LPL_BYTES {
-        return None;
-    }
-    let owned: Vec<u8>;
-    let slice = if looks_like_zlib(bytes) {
-        owned =
-            miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(bytes, MAX_LPL_INFLATED_BYTES)
-                .ok()?;
-        &owned
+    let inflated;
+    let bytes = if bytes.starts_with(RZIP_MAGIC) {
+        inflated = inflate_rzip(bytes)?;
+        &inflated
     } else {
         bytes
     };
-
-    let text = String::from_utf8_lossy(slice);
-    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
-    if trimmed.is_empty() {
-        return None;
-    }
-
-    if trimmed.starts_with('{') {
-        parse_lpl_json_first_entry(trimmed)
+    let text = String::from_utf8_lossy(bytes);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    let entry = if text.starts_with('{') {
+        serde_json::from_str::<Playlist>(text).ok()?.items?
     } else {
-        parse_lpl_legacy_first_entry(trimmed)
-    }
+        parse_legacy_first_item(text)?
+    };
+    entry.into_history_entry()
 }
 
-fn looks_like_zlib(bytes: &[u8]) -> bool {
-    bytes.len() >= 2 && bytes[0] == 0x78 && matches!(bytes[1], 0x01 | 0x5E | 0x9C | 0xDA)
-}
+/// "#RZIPv", the format version 1, "#".
+const RZIP_MAGIC: &[u8] = b"#RZIPv\x01#";
 
-fn parse_lpl_json_first_entry(text: &str) -> Option<RetroArchHistoryEntry> {
-    let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    let first = value.get("items")?.as_array()?.first()?.as_object()?;
-    let path = first
-        .get("path")
-        .and_then(|v| v.as_str())
-        .and_then(|s| cap_string(s, 1_024))
-        .unwrap_or_default();
-    let label = first
-        .get("label")
-        .and_then(|v| v.as_str())
-        .and_then(|s| cap_string(s, 256));
-    let core_path = first
-        .get("core_path")
-        .and_then(|v| v.as_str())
-        .and_then(|s| cap_string(s, 1_024));
-    let core_name = first
-        .get("core_name")
-        .and_then(|v| v.as_str())
-        .and_then(|s| cap_string(s, 128));
-    if path.is_empty() && core_path.is_none() {
+/// `playlist_compression`: RetroArch's own container, 20 bytes of header (magic,
+/// chunk size, total size), then chunks of a length and a zlib stream each.
+fn inflate_rzip(bytes: &[u8]) -> Option<Vec<u8>> {
+    let chunk_size = le_u32(bytes, 8)? as usize;
+    let total = le_u64(bytes, 12)?;
+    if chunk_size == 0 || total == 0 || total > MAX_LPL_BYTES {
         return None;
     }
-    Some(RetroArchHistoryEntry {
-        path,
-        label,
-        core_path,
-        core_name,
-    })
-}
-
-fn parse_lpl_legacy_first_entry(text: &str) -> Option<RetroArchHistoryEntry> {
-    let mut lines = text.lines();
-    let path_line = lines.next()?;
-    let label_line = lines.next().unwrap_or("");
-    let core_path_line = lines.next().unwrap_or("");
-    let core_name_line = lines.next().unwrap_or("");
-    let path = cap_string(path_line, 1_024)?;
-    Some(RetroArchHistoryEntry {
-        path,
-        label: cap_string(label_line, 256),
-        core_path: cap_string(core_path_line, 1_024),
-        core_name: cap_string(core_name_line, 128),
-    })
-}
-
-fn cap_string(raw: &str, max_chars: usize) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
+    let total = total as usize;
+    let mut rest = bytes.get(20..)?;
+    let mut inflated = Vec::new();
+    while inflated.len() < total {
+        let len = le_u32(rest, 0)? as usize;
+        let chunk = rest.get(4..)?.get(..len)?;
+        let expected = chunk_size.min(total - inflated.len());
+        let data = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(chunk, expected).ok()?;
+        if data.len() != expected {
+            return None;
+        }
+        inflated.extend(data);
+        rest = &rest[4 + len..];
     }
-    Some(trimmed.chars().take(max_chars).collect())
+    rest.is_empty().then_some(inflated)
+}
+
+#[derive(Deserialize)]
+struct Playlist {
+    #[serde(default, deserialize_with = "first_item")]
+    items: Option<PlaylistItem>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct PlaylistItem {
+    path: Option<String>,
+    label: Option<String>,
+    core_path: Option<String>,
+    core_name: Option<String>,
+}
+
+/// Keeps the first item and only checks the rest: a history can hold thousands.
+fn first_item<'de, D: Deserializer<'de>>(items: D) -> Result<Option<PlaylistItem>, D::Error> {
+    struct FirstItem;
+    impl<'de> Visitor<'de> for FirstItem {
+        type Value = Option<PlaylistItem>;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            formatter.write_str("a list of playlist items")
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<Self::Value, A::Error> {
+            let first = items.next_element()?;
+            while items.next_element::<IgnoredAny>()?.is_some() {}
+            Ok(first)
+        }
+    }
+    items.deserialize_seq(FirstItem)
+}
+
+/// The old plain-text format: path, label, core path, core name and two more, one
+/// line each. The core path tells it from any other text.
+fn parse_legacy_first_item(text: &str) -> Option<PlaylistItem> {
+    let mut lines = text.lines().map(str::to_string);
+    let item = PlaylistItem {
+        path: lines.next(),
+        label: lines.next(),
+        core_path: lines.next(),
+        core_name: lines.next(),
+    };
+    let core = item.core_path.as_deref()?.trim();
+    (core.eq_ignore_ascii_case("DETECT") || is_core_path(core)).then_some(item)
+}
+
+fn is_core_path(path: &str) -> bool {
+    path.rsplit(['\\', '/'])
+        .next()
+        .is_some_and(is_libretro_core_filename)
+}
+
+impl PlaylistItem {
+    fn into_history_entry(self) -> Option<RetroArchHistoryEntry> {
+        // Cutting a path would change the file it names.
+        let path = |value: Option<String>| {
+            let value = value.unwrap_or_default().trim().to_string();
+            (value.chars().count() <= MAX_PATH_CHARS && !value.contains(char::is_control))
+                .then_some(value)
+        };
+        let text = |value: Option<String>, max| {
+            let value = value?.trim().chars().take(max).collect::<String>();
+            (!value.is_empty()).then_some(value)
+        };
+        let entry = RetroArchHistoryEntry {
+            path: path(self.path)?,
+            label: text(self.label, 256),
+            core_path: Some(path(self.core_path)?).filter(|value| !value.is_empty()),
+            core_name: text(self.core_name, 128),
+            inner_name: None,
+        };
+        (!entry.path.is_empty() || entry.core_path.is_some()).then_some(entry)
+    }
 }
 
 fn strip_quotes(value: &str) -> &str {
@@ -710,32 +923,19 @@ fn strip_quotes(value: &str) -> &str {
     }
 }
 
-fn strip_ascii_prefix<'a>(value: &'a str, prefix: &str) -> Option<&'a str> {
-    // `get` also refuses a cut in the middle of a character.
-    value
-        .get(..prefix.len())?
-        .eq_ignore_ascii_case(prefix)
-        .then(|| &value[prefix.len()..])
-}
-
 fn normalize_win_path(raw: &str) -> String {
-    raw.trim()
-        .replace('/', "\\")
-        .trim_end_matches('\\')
-        .to_ascii_lowercase()
-}
-
-fn push_prefix(prefixes: &mut Vec<String>, dir: &Path) {
-    let mut normalized = normalize_win_path(&dir.to_string_lossy());
-    if !normalized.is_empty() {
-        normalized.push('\\');
-        prefixes.push(normalized);
-    }
+    let path = raw.trim().replace('/', "\\");
+    let path = match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.trim_start_matches(r"\\?\").to_string(),
+    };
+    path.trim_end_matches('\\').to_lowercase()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     fn temp_dir(label: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -746,257 +946,620 @@ mod tests {
         dir
     }
 
+    fn in_exe_dir(exe_dir: &Path) -> Bases<'_> {
+        Bases {
+            exe_dir: Some(exe_dir),
+            ..Bases::default()
+        }
+    }
+
+    fn playlist(path: &str) -> String {
+        serde_json::json!({ "version": "1.5", "items": [{
+            "path": path,
+            "label": "",
+            "core_path": r"C:\RetroArch\cores\snes9x_libretro.dll",
+            "core_name": "Nintendo - SNES / SFC (Snes9x)",
+        }] })
+        .to_string()
+    }
+
+    /// Writes a file with its folders, `age` seconds old.
+    fn write_aged(path: &Path, content: impl AsRef<[u8]>, age: u64) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+        File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(age))
+            .unwrap();
+    }
+
+    fn top_path(exe_dir: &Path, args: &[String]) -> Option<String> {
+        Reader::default()
+            .read_signals(in_exe_dir(exe_dir), None, args)
+            .top
+            .map(|top| top.path)
+    }
+
     #[test]
     fn parses_retroarch_cfg_keys_sentinels_and_comments() {
-        let cfg = r#"
+        let parsed = parse_retroarch_cfg(
+            r#"
 # RetroArch config
 history_list_enable = "false"
+content_history_size = "200"
 content_history_path = ":\content_history.lpl"
-content_history_dir = "default"
+content_history_directory = "default"
+playlist_directory = ":\playlists"
 system_directory = "D:\RetroArch\my_bios" # custom bios dir
-"#;
-        let parsed = parse_retroarch_cfg(cfg);
-        assert_eq!(parsed.history_list_enable, Some(false));
-        assert_eq!(
-            parsed.content_history_path.as_deref(),
-            Some(r":\content_history.lpl")
-        );
-        assert_eq!(parsed.content_history_dir, None);
-        assert_eq!(
-            parsed.system_directory.as_deref(),
-            Some(r"D:\RetroArch\my_bios")
-        );
-
-        let unset = parse_retroarch_cfg(
-            r#"
-history_list_enable = "true"
-content_history_path = ""
-content_history_dir = "DEFAULT"
-system_directory = "default"
 "#,
         );
-        assert_eq!(unset.history_list_enable, Some(true));
-        assert_eq!(unset.content_history_path, None);
-        assert_eq!(unset.content_history_dir, None);
-        assert_eq!(unset.system_directory, None);
+        assert_eq!(
+            parsed,
+            CfgSettings {
+                history_list_enable: Some(false),
+                content_history_size: Some(200),
+                content_history_path: Some(r":\content_history.lpl".into()),
+                content_history_directory: Some("default".into()),
+                playlist_directory: Some(r":\playlists".into()),
+                system_directory: Some(r"D:\RetroArch\my_bios".into()),
+            }
+        );
+        let old = parse_retroarch_cfg("content_history_dir = \"D:\\hist\"");
+        assert_eq!(old.content_history_directory.as_deref(), Some(r"D:\hist"));
     }
 
     #[test]
     fn expands_colon_prefix_strictly_against_exe_dir_not_config_dir() {
-        let exe_dir = Path::new(r"C:\RetroArch");
-        let home_dir = Path::new(r"C:\Users\River");
-
-        assert_eq!(
-            expand_retroarch_path(r":\content_history.lpl", Some(exe_dir), Some(home_dir)),
-            Some(PathBuf::from(r"C:\RetroArch\content_history.lpl"))
-        );
-        assert_eq!(
-            expand_retroarch_path(
-                ":/playlists/content_history.lpl",
-                Some(exe_dir),
-                Some(home_dir)
+        let bases = Bases {
+            exe_dir: Some(Path::new(r"C:\RetroArch")),
+            home_dir: Some(Path::new(r"C:\Users\River")),
+            working_dir: Some(Path::new(r"D:\Start")),
+        };
+        for (raw, expected) in [
+            (
+                r":\content_history.lpl",
+                Some(r"C:\RetroArch\content_history.lpl"),
             ),
-            Some(PathBuf::from(r"C:\RetroArch\playlists\content_history.lpl"))
-        );
-        assert_eq!(
-            expand_retroarch_path(
-                r"~\RetroArch\content_history.lpl",
-                Some(exe_dir),
-                Some(home_dir)
+            (":/playlists/a.lpl", Some(r"C:\RetroArch\playlists\a.lpl")),
+            (
+                r"~\RetroArch\a.lpl",
+                Some(r"C:\Users\River\RetroArch\a.lpl"),
             ),
-            Some(PathBuf::from(
-                r"C:\Users\River\RetroArch\content_history.lpl"
-            ))
-        );
-        // Reject parent traversal.
+            // A plain relative path belongs to the folder it was started in.
+            (r"cfg\my.cfg", Some(r"D:\Start\cfg\my.cfg")),
+            (r":\..\secret.lpl", None),
+            (r"D:\RetroArch\..\secret.lpl", None),
+            ("default", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                expand_retroarch_path(raw, bases),
+                expected.map(PathBuf::from),
+                "{raw}"
+            );
+        }
+        let without_start = Bases {
+            working_dir: None,
+            ..bases
+        };
         assert_eq!(
-            expand_retroarch_path(r":\..\secret.lpl", Some(exe_dir), Some(home_dir)),
-            None
-        );
-        assert_eq!(
-            expand_retroarch_path(r"D:\RetroArch\..\secret.lpl", Some(exe_dir), Some(home_dir)),
-            None
-        );
-        assert_eq!(
-            expand_retroarch_path("default", Some(exe_dir), Some(home_dir)),
-            None
+            expand_retroarch_path("my.cfg", without_start),
+            Some(PathBuf::from(r"C:\RetroArch\my.cfg"))
         );
     }
 
     #[test]
-    fn resolves_explicit_config_with_colon_history_path_to_exe_dir() {
-        let root = temp_dir("cfg-resolve");
-        let exe_dir = root.join("app");
-        let cfg_dir = root.join("custom_cfg");
-        fs::create_dir_all(&exe_dir).unwrap();
-        fs::create_dir_all(&cfg_dir).unwrap();
-
-        let custom_cfg = cfg_dir.join("custom.cfg");
-        fs::write(
-            &custom_cfg,
-            "content_history_path = \":\\content_history.lpl\"\n",
-        )
-        .unwrap();
-        fs::write(
-            exe_dir.join("content_history.lpl"),
-            r#"{"version":"1.5","items":[{"path":"D:\\ROMs\\smw.sfc","label":"Super Mario World","core_path":"C:\\RetroArch\\cores\\snes9x_libretro.dll","core_name":"Nintendo - SNES / SFC (Snes9x)"}]}"#,
-        )
-        .unwrap();
-
-        let mut reader = Reader::default();
-        let args = vec!["-c".to_string(), custom_cfg.to_string_lossy().to_string()];
-        let (top, disabled, mtime, _) = reader.read_signals(Some(&exe_dir), None, None, &args);
-        assert!(!disabled);
-        assert!(mtime.is_some());
-        assert_eq!(top.unwrap().path, r"D:\ROMs\smw.sfc");
-
-        let _ = fs::remove_dir_all(root);
+    fn reads_the_history_where_each_setup_keeps_it() {
+        // What RetroArch 1.22.2 left behind in a live run of each setup.
+        for (label, cfg, file) in [
+            (
+                "fresh, saving off",
+                "config_save_on_exit = \"false\"",
+                r"playlists\builtin",
+            ),
+            (
+                "fresh, saving on",
+                "content_history_directory = \"default\"\ncontent_history_path = \":\\playlists\\builtin\\content_history.lpl\"\nplaylist_directory = \":\\playlists\"",
+                r"playlists\builtin",
+            ),
+            (
+                "custom folder, saving off",
+                "content_history_directory = \":\\myhist\"",
+                "myhist",
+            ),
+            (
+                "own playlist folder",
+                "playlist_directory = \":\\lists\"",
+                r"lists\builtin",
+            ),
+            (
+                "updated, the config still names the old place",
+                "content_history_path = \":\\content_history.lpl\"",
+                r"playlists\builtin",
+            ),
+            ("before 1.22.2", "", ""),
+        ] {
+            let exe_dir = temp_dir("places");
+            fs::write(exe_dir.join("retroarch.cfg"), cfg).unwrap();
+            let history = exe_dir.join(file).join(HISTORY_FILE);
+            write_aged(&history, playlist(r"D:\ROMs\smw.sfc"), 0);
+            assert_eq!(
+                top_path(&exe_dir, &[]).as_deref(),
+                Some(r"D:\ROMs\smw.sfc"),
+                "{label}"
+            );
+            fs::remove_dir_all(exe_dir).unwrap();
+        }
     }
 
     #[test]
-    fn applies_appendconfig_overrides_and_caches_unchanged_files() {
-        let root = temp_dir("append-cache");
-        let exe_dir = root.join("app");
-        fs::create_dir_all(&exe_dir).unwrap();
-
+    fn of_several_histories_the_one_written_last_counts() {
+        let exe_dir = temp_dir("newest");
         fs::write(
             exe_dir.join("retroarch.cfg"),
-            "history_list_enable = \"true\"\ncontent_history_path = \":\\main.lpl\"\n",
+            "content_history_path = \":\\content_history.lpl\"",
         )
         .unwrap();
-        let override_cfg = exe_dir.join("override.cfg");
-        fs::write(&override_cfg, "content_history_path = \":\\other.lpl\"\n").unwrap();
+        let old = exe_dir.join(HISTORY_FILE);
+        let new = exe_dir.join(r"playlists\builtin").join(HISTORY_FILE);
+        write_aged(&old, playlist("old.sfc"), 60);
+        write_aged(&new, playlist("new.sfc"), 0);
+        assert_eq!(top_path(&exe_dir, &[]).as_deref(), Some("new.sfc"));
+
+        // Back on an older version.
+        write_aged(&new, playlist("new.sfc"), 120);
+        assert_eq!(top_path(&exe_dir, &[]).as_deref(), Some("old.sfc"));
+
+        // An own folder without a history yet: nothing else stands in for it.
         fs::write(
-            exe_dir.join("other.lpl"),
-            r#"{"version":"1.5","items":[{"path":"D:\\ROMs\\ct.sfc","label":"Chrono Trigger"}]}"#,
+            exe_dir.join("retroarch.cfg"),
+            "content_history_directory = \":\\own\"",
         )
         .unwrap();
-
-        let mut reader = Reader::default();
-        let args = vec![format!("--appendconfig={}", override_cfg.to_string_lossy())];
-        let (first, _, _, _) = reader.read_signals(Some(&exe_dir), None, None, &args);
-        assert_eq!(first.unwrap().path, r"D:\ROMs\ct.sfc");
-        assert_eq!(reader.cfg_reads, 2);
-        assert_eq!(reader.history_reads, 1);
-
-        // Second read with unchanged files hits cache (0 new reads).
-        let (second, _, _, _) = reader.read_signals(Some(&exe_dir), None, None, &args);
-        assert_eq!(second.unwrap().path, r"D:\ROMs\ct.sfc");
-        assert_eq!(reader.cfg_reads, 2);
-        assert_eq!(reader.history_reads, 1);
-
-        // Modifying history triggers a re-read.
-        fs::write(
-            exe_dir.join("other.lpl"),
-            r#"{"version":"1.5","items":[{"path":"D:\\ROMs\\ff6.sfc","label":"Final Fantasy VI (USA)"}]}"#,
-        )
-        .unwrap();
-        let (third, _, _, _) = reader.read_signals(Some(&exe_dir), None, None, &args);
-        assert_eq!(third.unwrap().path, r"D:\ROMs\ff6.sfc");
-        assert_eq!(reader.history_reads, 2);
-
-        let _ = fs::remove_dir_all(root);
+        assert_eq!(top_path(&exe_dir, &[]), None);
+        fs::remove_dir_all(exe_dir).unwrap();
     }
 
     #[test]
-    fn parses_json_bom_legacy_zlib_and_rejects_corrupt_or_oversized_lpl() {
-        let json_bom = "\u{feff}{\"version\":\"1.5\",\"items\":[{\"path\":\"D:\\\\ROMs\\\\game.zip#Inner.sfc\",\"label\":\"Inner Game\",\"core_path\":\"C:\\\\RA\\\\cores\\\\snes9x_libretro.dll\",\"core_name\":\"SNES (Snes9x)\"}]}";
-        let entry = parse_lpl_first_entry(json_bom.as_bytes()).unwrap();
-        assert_eq!(entry.path, r"D:\ROMs\game.zip#Inner.sfc");
-        assert_eq!(entry.label.as_deref(), Some("Inner Game"));
+    fn a_history_that_is_off_or_has_no_room_is_not_read() {
+        for cfg in [
+            "history_list_enable = \"false\"",
+            "content_history_size = \"0\"",
+        ] {
+            let exe_dir = temp_dir("disabled");
+            fs::write(exe_dir.join("retroarch.cfg"), cfg).unwrap();
+            write_aged(&exe_dir.join(HISTORY_FILE), playlist("old.sfc"), 0);
+            let signals = Reader::default().read_signals(in_exe_dir(&exe_dir), None, &[]);
+            assert!(signals.disabled, "{cfg}");
+            assert_eq!(signals.top, None, "{cfg}");
+            fs::remove_dir_all(exe_dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn appended_configs_override_reset_and_are_cached() {
+        let exe_dir = temp_dir("append");
+        let main = exe_dir.join("retroarch.cfg");
+        // A comma in a file name is no separator.
+        let append = exe_dir.join("my, own.cfg");
+        fs::write(&main, "content_history_directory = \":\\main\"").unwrap();
+        fs::write(&append, "content_history_directory = \":\\other\"").unwrap();
+        write_aged(
+            &exe_dir.join("main").join(HISTORY_FILE),
+            playlist("main.sfc"),
+            0,
+        );
+        let other = exe_dir.join("other").join(HISTORY_FILE);
+        write_aged(&other, playlist("other.sfc"), 60);
+        write_aged(&exe_dir.join(HISTORY_FILE), playlist("default.sfc"), 0);
+
+        assert_eq!(top_path(&exe_dir, &[]).as_deref(), Some("main.sfc"));
+
+        let args = vec![format!("--appendconfig={}", append.display())];
+        let mut reader = Reader::default();
+        let mut read = |args: &[String]| {
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, args);
+            (
+                signals.top.unwrap().path,
+                reader.cfg_reads,
+                reader.history_reads,
+            )
+        };
+        assert_eq!(read(&args), ("other.sfc".to_string(), 2, 1));
+        assert_eq!(read(&args), ("other.sfc".to_string(), 2, 1));
+        write_aged(&other, playlist("next.sfc"), 0);
+        assert_eq!(read(&args), ("next.sfc".to_string(), 2, 2));
+
+        // "default" takes the main config's folder back.
+        fs::write(&append, "content_history_directory = \"default\"").unwrap();
+        assert_eq!(read(&args).0, "default.sfc");
+        fs::remove_dir_all(exe_dir).unwrap();
+    }
+
+    #[test]
+    fn an_explicit_config_decides_where_the_history_is() {
+        let root = temp_dir("explicit");
+        let exe_dir = root.join("app");
+        let config = root.join("cfg").join("custom.cfg");
+        write_aged(&config, "", 0);
+        write_aged(
+            &root.join("cfg").join(HISTORY_FILE),
+            playlist("custom.sfc"),
+            0,
+        );
+        let args = ["-c".to_string(), config.display().to_string()];
+        assert_eq!(top_path(&exe_dir, &args).as_deref(), Some("custom.sfc"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn several_appended_configs_are_split_at_the_pipe_only() {
+        let (config, appended) = parse_config_args(&[
+            "--appendconfig".to_string(),
+            r#""D:\a, b.cfg|D:\c.cfg""#.to_string(),
+            "-c".to_string(),
+            "main.cfg".to_string(),
+        ]);
+        assert_eq!(config.as_deref(), Some("main.cfg"));
+        assert_eq!(appended, [r"D:\a, b.cfg", r"D:\c.cfg"]);
+        // Cut off after the flag.
+        assert_eq!(parse_config_args(&["-c".to_string()]), (None, vec![]));
+    }
+
+    /// The container as RetroArch 1.22.2 writes it.
+    fn rzip(data: &[u8], chunk_size: usize) -> Vec<u8> {
+        let mut file = RZIP_MAGIC.to_vec();
+        file.extend((chunk_size as u32).to_le_bytes());
+        file.extend((data.len() as u64).to_le_bytes());
+        for chunk in data.chunks(chunk_size) {
+            let packed = miniz_oxide::deflate::compress_to_vec_zlib(chunk, 6);
+            file.extend((packed.len() as u32).to_le_bytes());
+            file.extend(packed);
+        }
+        file
+    }
+
+    #[test]
+    fn reads_compressed_histories_and_refuses_damaged_ones() {
+        let json = playlist(r"D:\ROMs\game.zip#Inner.sfc");
+        for chunk_size in [131_072, 50] {
+            let file = rzip(json.as_bytes(), chunk_size);
+            let entry = parse_lpl_first_entry(&file).unwrap();
+            assert_eq!(entry.path, r"D:\ROMs\game.zip#Inner.sfc");
+
+            for cut in [8, 20, 23, file.len() - 1] {
+                assert_eq!(parse_lpl_first_entry(&file[..cut]), None, "cut at {cut}");
+            }
+            let mut damaged = file.clone();
+            damaged[30] ^= 0xff;
+            assert_eq!(parse_lpl_first_entry(&damaged), None);
+            let mut trailing = file.clone();
+            trailing.push(0);
+            assert_eq!(parse_lpl_first_entry(&trailing), None);
+        }
+        // Chunks shorter than the header says.
+        let mut short = rzip(json.as_bytes(), 40);
+        short[8..12].copy_from_slice(&50_u32.to_le_bytes());
+        assert_eq!(parse_lpl_first_entry(&short), None);
+        // Claims more than the limit, and a chunk that inflates past its size.
+        let mut huge = rzip(json.as_bytes(), 131_072);
+        huge[12..20].copy_from_slice(&u64::MAX.to_le_bytes());
+        assert_eq!(parse_lpl_first_entry(&huge), None);
+        let mut bomb = rzip(&vec![b' '; 100_000], 100_000);
+        bomb[8..12].copy_from_slice(&16_u32.to_le_bytes());
+        assert_eq!(parse_lpl_first_entry(&bomb), None);
+    }
+
+    #[test]
+    fn parses_json_and_the_old_text_format() {
+        let bom = format!("\u{feff}{}", playlist(r"D:\ROMs\smw.sfc"));
+        let entry = parse_lpl_first_entry(bom.as_bytes()).unwrap();
+        assert_eq!(entry.path, r"D:\ROMs\smw.sfc");
+        assert_eq!(entry.label, None);
+        assert_eq!(
+            entry.core_name.as_deref(),
+            Some("Nintendo - SNES / SFC (Snes9x)")
+        );
+
+        let text = "D:\\ROMs\\Aladdin (USA).md\n\nC:\\RA\\cores\\genesis_plus_gx_libretro.dll\nSega (Genesis Plus GX)\n00000000|crc\nSega.lpl\n";
+        let entry = parse_lpl_first_entry(text.as_bytes()).unwrap();
+        assert_eq!(entry.path, r"D:\ROMs\Aladdin (USA).md");
+        assert_eq!(entry.label, None);
         assert_eq!(
             entry.core_path.as_deref(),
-            Some(r"C:\RA\cores\snes9x_libretro.dll")
-        );
-        assert_eq!(entry.core_name.as_deref(), Some("SNES (Snes9x)"));
-
-        // Legacy 6-line plaintext format.
-        let legacy = "D:\\ROMs\\Aladdin (USA).md\nAladdin (USA)\nC:\\RA\\cores\\genesis_plus_gx_libretro.dll\nSega - MS/GG/MD/CD (Genesis Plus GX)\n00000000|crc\nSega - Mega Drive - Genesis.lpl\n";
-        let legacy_entry = parse_lpl_first_entry(legacy.as_bytes()).unwrap();
-        assert_eq!(legacy_entry.path, r"D:\ROMs\Aladdin (USA).md");
-        assert_eq!(legacy_entry.label.as_deref(), Some("Aladdin (USA)"));
-        assert_eq!(
-            legacy_entry.core_path.as_deref(),
             Some(r"C:\RA\cores\genesis_plus_gx_libretro.dll")
         );
+        assert_eq!(entry.core_name.as_deref(), Some("Sega (Genesis Plus GX)"));
 
-        // Zlib-compressed JSON playlist (playlist_compression = "true").
-        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(json_bom.as_bytes(), 6);
-        let inflated_entry = parse_lpl_first_entry(&compressed).unwrap();
-        assert_eq!(inflated_entry.path, r"D:\ROMs\game.zip#Inner.sfc");
+        let bad_bytes =
+            b"D:\\ROMs\\Caf\xe9.sfc\nCafe\nC:\\RetroArch\\cores\\snes9x_libretro.dll\nSnes9x\n";
+        let entry = parse_lpl_first_entry(bad_bytes).unwrap();
+        assert!(entry.path.starts_with(r"D:\ROMs\Caf"));
+    }
 
-        // Corrupt / empty inputs return None safely.
-        assert_eq!(parse_lpl_first_entry(b""), None);
-        assert_eq!(parse_lpl_first_entry(b"{not valid json"), None);
+    #[test]
+    fn other_text_is_not_a_history() {
+        let long_path = playlist(&format!(r"D:\{}.sfc", "a".repeat(MAX_PATH_CHARS)));
+        for text in [
+            "",
+            "private note",
+            "a\nb\nc\nd\n",
+            "{not valid json",
+            r#"{"items":[{"path":"D:\\a.sfc"}"#,
+            r#"{"items":[]}"#,
+            r#"{"items":[{"path":"","label":"Broken","core_path":""}]}"#,
+            r#"{"items":[{"path":"D:\\a\nb.sfc"}]}"#,
+            &long_path,
+        ] {
+            assert_eq!(parse_lpl_first_entry(text.as_bytes()), None, "{text}");
+        }
         assert_eq!(parse_lpl_first_entry(&[0x78, 0x9C, 0xFF, 0x00]), None);
     }
 
     #[test]
-    fn filters_retroarch_internal_dirs_without_blocking_user_system_rom_folders() {
-        let dirs = RetroArchInternalDirs::from_roots(
-            Some(Path::new(r"C:\RetroArch")),
-            Some(Path::new(r"C:\Users\River\AppData\Roaming\RetroArch")),
-            Some(Path::new(r"E:\MyBios")),
-        );
-
-        let filtered = filter_open_files(
-            vec![
-                r"C:\RetroArch\system\sega_101.bin".to_string(),
-                r"E:\MyBios\mpr-17933.bin".to_string(),
-                r"C:\Users\River\AppData\Roaming\RetroArch\saves\ff7.srm".to_string(),
-                r"D:\Emulation\System\PS1\Final Fantasy VII (USA).chd".to_string(),
-            ],
-            &dirs,
-        );
+    fn only_the_first_of_many_items_is_kept() {
+        let items = (0..5_000)
+            .map(|index| serde_json::json!({ "path": format!("{index}.sfc") }))
+            .collect::<Vec<_>>();
+        let text = serde_json::json!({ "items": items }).to_string();
         assert_eq!(
-            filtered,
-            vec![r"D:\Emulation\System\PS1\Final Fantasy VII (USA).chd".to_string()]
+            parse_lpl_first_entry(text.as_bytes()).unwrap().path,
+            "0.sfc"
         );
     }
 
     #[test]
-    fn resolves_fallback_history_locations_in_precedence_order() {
-        let root = temp_dir("fallback-order");
-        let exe_dir = root.join("exe");
-        let cfg_dir = root.join("cfg");
-        fs::create_dir_all(exe_dir.join("playlists")).unwrap();
-        fs::create_dir_all(cfg_dir.join("playlists")).unwrap();
+    fn files_over_the_limit_are_not_read() {
+        let dir = temp_dir("limit");
+        let path = dir.join("file");
+        fs::write(&path, b"12345").unwrap();
+        assert_eq!(read_bounded(&path, 5).as_deref(), Some(&b"12345"[..]));
+        assert_eq!(read_bounded(&path, 4), None);
+        fs::remove_dir_all(dir).unwrap();
+    }
 
-        let empty = CfgSettings::default();
-        assert_eq!(
-            resolve_history_path(Some(&exe_dir), Some(&cfg_dir), None, &empty),
-            None
+    #[test]
+    fn a_half_written_history_is_read_again() {
+        let exe_dir = temp_dir("partial");
+        let history = exe_dir.join(HISTORY_FILE);
+        let mut reader = Reader::default();
+        let mut read = || {
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[]);
+            signals.top.map(|top| top.path)
+        };
+        fs::write(&history, "{\"items\":[{\"path\":\"D").unwrap();
+        assert_eq!(read(), None);
+        fs::write(&history, playlist("smw.sfc")).unwrap();
+        assert_eq!(read().as_deref(), Some("smw.sfc"));
+        fs::remove_dir_all(exe_dir).unwrap();
+    }
+
+    /// A zip with empty files of these names.
+    fn zip(files: &[&[u8]]) -> Vec<u8> {
+        let (mut body, mut directory) = (Vec::new(), Vec::new());
+        for name in files {
+            let offset = body.len() as u32;
+            let len = (name.len() as u16).to_le_bytes();
+            body.extend(b"PK\x03\x04");
+            body.extend([0; 22]);
+            body.extend(len);
+            body.extend([0; 2]);
+            body.extend(*name);
+            directory.extend(b"PK\x01\x02");
+            directory.extend([0; 24]);
+            directory.extend(len);
+            directory.extend([0; 12]);
+            directory.extend(offset.to_le_bytes());
+            directory.extend(*name);
+        }
+        let start = body.len() as u32;
+        let count = (files.len() as u16).to_le_bytes();
+        body.extend(&directory);
+        body.extend(b"PK\x05\x06\0\0\0\0");
+        body.extend(count);
+        body.extend(count);
+        body.extend((directory.len() as u32).to_le_bytes());
+        body.extend(start.to_le_bytes());
+        body.extend(b"\x07\0comment");
+        body
+    }
+
+    #[test]
+    fn names_the_only_rom_in_a_zip() {
+        let dir = temp_dir("zip");
+        let path = dir.join("Tetris DX.zip");
+        for (files, expected) in [
+            (vec![&b"Tetris (World).gb"[..]], Some("Tetris (World).gb")),
+            (
+                vec![&b"readme.txt"[..], b"roms/", b"roms/Tetris DX.GBC"],
+                Some("Tetris DX.GBC"),
+            ),
+            (vec![&b"a.gb"[..], b"b.gbc"], None),
+            (vec![&b"sf33.7c"[..], b"sf33.8c"], None),
+            // One file only: it is the game, whatever its ending.
+            (vec![&b"Sonic.bin"[..]], Some("Sonic.bin")),
+            (
+                "ポケモン.gb".as_bytes().chunks(100).collect(),
+                Some("ポケモン.gb"),
+            ),
+            // Not UTF-8: the zip's name with the inner ending.
+            (vec![&b"Pok\x82mon.gb"[..]], Some("Tetris DX.gb")),
+            (vec![], None),
+        ] {
+            fs::write(&path, zip(&files)).unwrap();
+            assert_eq!(read_zipped_rom_name(&path).as_deref(), expected);
+        }
+
+        let mut file = zip(&[b"Tetris.gb"]);
+        file.truncate(file.len() - 12);
+        fs::write(&path, file).unwrap();
+        assert_eq!(read_zipped_rom_name(&path), None);
+        for text in ["", "PK\x05\x06", "no zip at all"] {
+            fs::write(&path, text).unwrap();
+            assert_eq!(read_zipped_rom_name(&path), None);
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_history_entry_gets_the_name_inside_its_zip() {
+        let exe_dir = temp_dir("history-zip");
+        let rom = exe_dir.join("Tetris.zip");
+        fs::write(&rom, zip(&[b"Tetris (World).gb"])).unwrap();
+        let inner = |path: &str| {
+            fs::write(exe_dir.join(HISTORY_FILE), playlist(path)).unwrap();
+            Reader::default()
+                .read_signals(in_exe_dir(&exe_dir), None, &[])
+                .top
+                .unwrap()
+                .inner_name
+        };
+        let rom = rom.display().to_string();
+        assert_eq!(inner(&rom).as_deref(), Some("Tetris (World).gb"));
+        assert_eq!(inner(&format!("{rom}#Tetris (World).gb")), None);
+        assert_eq!(inner(r"D:\missing\Tetris.zip"), None);
+        fs::remove_dir_all(exe_dir).unwrap();
+    }
+
+    #[test]
+    fn filters_retroarch_internal_dirs_without_blocking_user_system_rom_folders() {
+        let dirs = InternalDirs::from_roots(
+            Some(Path::new(r"C:\RetroArch")),
+            Some(Path::new(r"C:\Users\River\AppData\Roaming\RetroArch")),
+            Some(PathBuf::from(r"E:\MyBios")),
         );
-
-        let exe_playlist = exe_dir.join("playlists").join("content_history.lpl");
-        fs::write(&exe_playlist, "{}").unwrap();
+        let game = r"D:\Emulation\System\PS1\Final Fantasy VII (USA).chd".to_string();
         assert_eq!(
-            resolve_history_path(Some(&exe_dir), Some(&cfg_dir), None, &empty),
-            Some(exe_playlist)
+            dirs.without_internal(vec![
+                r"C:\RetroArch\system\sega_101.bin".to_string(),
+                r"E:\MyBios\mpr-17933.bin".to_string(),
+                r"C:\Users\River\AppData\Roaming\RetroArch\saves\ff7.srm".to_string(),
+                game.clone(),
+            ]),
+            [game]
         );
+    }
 
-        let cfg_playlist = cfg_dir.join("playlists").join("content_history.lpl");
-        fs::write(&cfg_playlist, "{}").unwrap();
+    #[test]
+    fn filters_internal_dirs_that_are_links_to_another_folder() {
+        let root = temp_dir("junction");
+        let persisted = root.join("persist").join("system");
+        let exe_dir = root.join("current");
+        fs::create_dir_all(&persisted).unwrap();
+        fs::create_dir_all(&exe_dir).unwrap();
+        let linked = std::process::Command::new("cmd")
+            .args(["/D", "/C", "mklink", "/J"])
+            .args([exe_dir.join("system"), persisted.clone()])
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(linked.success());
+
+        let bios = fs::canonicalize(&persisted).unwrap().join("bios.bin");
+        let bios = bios
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_string();
+        let dirs = InternalDirs::from_roots(Some(&exe_dir), None, None);
+        assert_eq!(dirs.without_internal(vec![bios]), Vec::<String>::new());
+        fs::remove_dir(exe_dir.join("system")).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn inspection(core: Option<&str>, history: Option<&str>, history_core: &str) -> Inspection {
+        Inspection {
+            state: RetroArchState {
+                loaded_core: core.map(str::to_string),
+                modules_readable: true,
+                history_top: Some(RetroArchHistoryEntry {
+                    path: "game.chd".into(),
+                    label: None,
+                    core_path: Some(format!(r"C:\RA\cores\{history_core}")),
+                    core_name: None,
+                    inner_name: None,
+                }),
+                history_disabled: false,
+                history_shared: false,
+                history_mtime_unix: None,
+            },
+            internal_dirs: InternalDirs::default(),
+            history_path: history.map(PathBuf::from),
+        }
+    }
+
+    #[test]
+    fn two_retroarch_with_one_history_and_core_share_it() {
+        let shared = |items: &[(Option<&str>, Option<&str>)]| {
+            let mut inspections = items
+                .iter()
+                .map(|(core, history)| inspection(*core, *history, "mgba_libretro.dll"))
+                .collect::<Vec<_>>();
+            mark_shared_histories(&mut inspections);
+            inspections
+                .iter()
+                .map(|item| item.state.history_shared)
+                .collect::<Vec<_>>()
+        };
+        let mgba = Some("mgba_libretro.dll");
+        let snes = Some("snes9x_libretro.dll");
+        let (a, b) = (Some(r"C:\RA\a.lpl"), Some(r"C:\RA\b.lpl"));
+        assert_eq!(shared(&[(mgba, a)]), [false]);
         assert_eq!(
-            resolve_history_path(Some(&exe_dir), Some(&cfg_dir), None, &empty),
-            Some(cfg_playlist)
+            shared(&[(mgba, a), (mgba, Some("c:/ra/A.lpl"))]),
+            [true, true]
         );
+        assert_eq!(shared(&[(mgba, a), (mgba, b)]), [false, false]);
+        // The entry's core tells whose game it is.
+        assert_eq!(shared(&[(mgba, a), (snes, a)]), [false, false]);
+        // One whose core cannot be read could be either.
+        assert_eq!(shared(&[(mgba, a), (None, a)]), [true, true]);
+        assert_eq!(shared(&[(mgba, None), (mgba, None)]), [false, false]);
+    }
 
-        let exe_root = exe_dir.join("content_history.lpl");
-        fs::write(&exe_root, "{}").unwrap();
+    #[test]
+    fn open_files_are_listed_only_when_nothing_better_names_the_game() {
+        let psx = "swanstation_libretro.dll";
+        let mut item = inspection(Some(psx), Some("a"), psx);
+        assert!(!item.needs_open_files());
+        item.state.history_shared = true;
+        assert!(item.needs_open_files());
+
+        assert!(inspection(Some(psx), Some("a"), "mgba_libretro.dll").needs_open_files());
+        let mut without_history = inspection(Some(psx), None, psx);
+        without_history.state.history_top = None;
+        assert!(without_history.needs_open_files());
+
+        let mut menu = inspection(None, Some("a"), psx);
+        assert!(!menu.needs_open_files());
+        menu.state.modules_readable = false;
+        assert!(menu.needs_open_files());
+    }
+
+    #[test]
+    fn no_core_is_certain_only_after_the_whole_module_list() {
+        let run = |steps: Vec<ModuleStep>| {
+            let mut steps = steps.into_iter();
+            find_core(|| steps.next().unwrap())
+        };
+        let module = |name: &str| ModuleStep::Module(name.to_string());
+        let core = "snes9x_libretro.dll";
         assert_eq!(
-            resolve_history_path(Some(&exe_dir), Some(&cfg_dir), None, &empty),
-            Some(exe_root)
+            run(vec![module("kernel32.dll"), module(core)]),
+            (Some(core.to_string()), true)
         );
-
-        let cfg_root = cfg_dir.join("content_history.lpl");
-        fs::write(&cfg_root, "{}").unwrap();
         assert_eq!(
-            resolve_history_path(Some(&exe_dir), Some(&cfg_dir), None, &empty),
-            Some(cfg_root)
+            run(vec![module("kernel32.dll"), ModuleStep::End]),
+            (None, true)
         );
-
-        let _ = fs::remove_dir_all(root);
+        assert_eq!(
+            run(vec![module("kernel32.dll"), ModuleStep::Failed]),
+            (None, false)
+        );
+        assert_eq!(find_core(|| module("kernel32.dll")), (None, false));
+        // This test's own process: no core, list read to its end.
+        assert_eq!(loaded_core_module(std::process::id()), (None, true));
     }
 
     #[test]
@@ -1006,62 +1569,6 @@ system_directory = "default"
         assert!(!is_libretro_core_filename("_libretro.dll"));
         assert!(!is_libretro_core_filename("kernel32.dll"));
         assert!(!is_libretro_core_filename("retroarch.exe"));
-    }
-
-    #[test]
-    fn accepts_contentless_json_history_entry_when_core_path_present() {
-        let json = r#"{
-            "version": "1.5",
-            "items": [{
-                "path": "",
-                "label": "2048",
-                "core_path": "C:\\RetroArch\\cores\\2048_libretro.dll",
-                "core_name": "2048"
-            }]
-        }"#;
-        let entry = parse_lpl_first_entry(json.as_bytes()).expect("contentless entry");
-        assert_eq!(entry.path, "");
-        assert_eq!(entry.label.as_deref(), Some("2048"));
-        assert_eq!(
-            entry.core_path.as_deref(),
-            Some(r"C:\RetroArch\cores\2048_libretro.dll")
-        );
-
-        let empty_both = r#"{
-            "version": "1.5",
-            "items": [{
-                "path": "",
-                "label": "Broken",
-                "core_path": ""
-            }]
-        }"#;
-        assert!(parse_lpl_first_entry(empty_both.as_bytes()).is_none());
-    }
-
-    #[test]
-    fn tolerates_non_utf8_bytes_in_cfg_and_legacy_lpl() {
-        let root = temp_dir("non-utf8");
-        let cfg_path = root.join("retroarch.cfg");
-        let mut cfg_bytes = b"# comment with bad byte: \xff\n".to_vec();
-        cfg_bytes.extend_from_slice(br#"history_list_enable = "false""#);
-        fs::write(&cfg_path, &cfg_bytes).unwrap();
-
-        let mut reader = Reader::default();
-        let settings = reader.read_cfg_cached(&cfg_path).expect("cfg parsed");
-        assert_eq!(settings.history_list_enable, Some(false));
-
-        let mut legacy_bytes = b"D:\\ROMs\\Caf\xe9.sfc\n".to_vec();
-        legacy_bytes
-            .extend_from_slice(b"Cafe\nC:\\RetroArch\\cores\\snes9x_libretro.dll\nSnes9x\n");
-        let entry = parse_lpl_first_entry(&legacy_bytes).expect("legacy lpl parsed");
-        assert!(entry.path.starts_with(r"D:\ROMs\Caf"));
-        assert_eq!(entry.label.as_deref(), Some("Cafe"));
-        assert_eq!(
-            entry.core_path.as_deref(),
-            Some(r"C:\RetroArch\cores\snes9x_libretro.dll")
-        );
-
-        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

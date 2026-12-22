@@ -344,6 +344,8 @@ fn scan_blocking(
 
     let mut processes = BTreeMap::new();
     let mut emulator_processes = Vec::new();
+    let mut retroarch_hosts = Vec::new();
+    let mut retroarch_inspections = Vec::new();
     for entry in resolved {
         if let Some(host) = entry.host {
             if emulator_processes.len() >= 16 {
@@ -359,28 +361,20 @@ fn scan_blocking(
             let recent_file = (host.id == "melonds")
                 .then(|| entry.exe_path.as_deref().and_then(emulator::melonds_recent_rom))
                 .flatten();
-            let (retroarch_state, retroarch_internal_dirs) = if host.id == "retroarch" {
-                let (state, dirs) = retroarch::inspect_process(
+            let working_directory = sys_proc.and_then(|process| process.cwd());
+            if host.id == "retroarch" {
+                retroarch_hosts.push(emulator_processes.len());
+                retroarch_inspections.push(retroarch::inspect_process(
                     entry.pid,
                     entry.exe_path.as_deref(),
                     command_line.as_deref(),
-                );
-                (Some(state), Some(dirs))
-            } else {
-                (None, None)
-            };
-            let should_scan_open_files = !host.content_extensions.is_empty()
-                && match retroarch_state.as_ref() {
-                    Some(state) => state.loaded_core.is_some() || !state.modules_readable,
-                    None => true,
-                };
-            let open_files = should_scan_open_files
+                    working_directory,
+                ));
+            }
+            // RetroArch's follow below, once every running one is known.
+            let open_files = (host.id != "retroarch" && !host.content_extensions.is_empty())
                 .then(|| emulator::open_content_files(entry.pid, host.content_extensions))
                 .flatten()
-                .map(|paths| match retroarch_internal_dirs.as_ref() {
-                    Some(dirs) => retroarch::filter_open_files(paths, dirs),
-                    None => paths,
-                })
                 // An empty scan distinguishes an ejected disc from unreadable handles.
                 .filter(|paths| matches!(host.id, "pcsx2" | "xemu") || !paths.is_empty());
             emulator_processes.push(ProcessSnapshot {
@@ -390,15 +384,14 @@ fn scan_blocking(
                 started_at_unix: entry.started_at_unix,
                 emulator_id: Some(host.id),
                 command_line,
-                working_directory: sys_proc
-                    .and_then(|process| process.cwd())
+                working_directory: working_directory
                     .map(|path| path.to_string_lossy().to_string())
                     .filter(|path| !path.is_empty()),
                 window_title: None,
                 open_files,
                 recent_file,
                 foreground_app: None,
-                retroarch: retroarch_state,
+                retroarch: None,
             });
             continue;
         }
@@ -417,6 +410,20 @@ fn scan_blocking(
             foreground_app: None,
             retroarch: None,
         });
+    }
+
+    retroarch::mark_shared_histories(&mut retroarch_inspections);
+    for (index, inspection) in retroarch_hosts.into_iter().zip(retroarch_inspections) {
+        let snapshot: &mut ProcessSnapshot = &mut emulator_processes[index];
+        snapshot.open_files = inspection
+            .needs_open_files()
+            .then(|| {
+                emulator::open_content_files(snapshot.pid, emulator::RETROARCH_OPEN_DISC_EXTENSIONS)
+            })
+            .flatten()
+            .map(|paths| inspection.without_internal_files(paths))
+            .filter(|paths| !paths.is_empty());
+        snapshot.retroarch = Some(inspection.state);
     }
 
     if !emulator_processes.is_empty() {

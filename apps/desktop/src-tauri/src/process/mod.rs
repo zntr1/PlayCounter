@@ -32,7 +32,10 @@ pub struct RetroArchState {
     pub loaded_core: Option<String>,
     pub modules_readable: bool,
     pub history_top: Option<RetroArchHistoryEntry>,
+    /// Off or without room for an entry: the file, if any, is out of date.
     pub history_disabled: bool,
+    /// Another running RetroArch with the same core writes the same history.
+    pub history_shared: bool,
     pub history_mtime_unix: Option<u64>,
 }
 
@@ -43,6 +46,8 @@ pub struct RetroArchHistoryEntry {
     pub label: Option<String>,
     pub core_path: Option<String>,
     pub core_name: Option<String>,
+    /// The only ROM in the zip `path` names, when `path` does not say it.
+    pub inner_name: Option<String>,
 }
 
 /// An Android app as BlueStacks names it: its package, and its name and Play
