@@ -22,6 +22,7 @@ import {
 } from "../tracker";
 import { EmulatorGamePicker } from "../ui/views/emulators/EmulatorGamePicker";
 import { EmulatorPickerCard } from "../ui/views/emulators/EmulatorPickerCard";
+import { EmulatorView } from "../ui/views/EmulatorsView";
 
 describe("retroarch pre-backend resilience and picker UX", () => {
   beforeEach(() => {
@@ -572,6 +573,45 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     const offline = await renderCard(observation);
     expect(offline.buttons).toContain("Track Aladdin (USA) as Aladdin");
     expect(offline.text).not.toContain("Add & Share");
+  });
+
+  it("asks about a forgotten game on its page only once it runs again", async () => {
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    const processes: object[] = [retroArch];
+    setUp(processes, () => null);
+    await scanProcessesNow();
+    processes.length = 0;
+    await scanProcessesNow();
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(() => root.render(<EmulatorView emulatorId="retroarch" />));
+    const asks = () => container.textContent?.includes("New game detected");
+    const press = (name: string) =>
+      act(async () =>
+        [...document.querySelectorAll("button")]
+          .find((button) =>
+            (
+              button.getAttribute("aria-label") ??
+              button.textContent ??
+              ""
+            ).includes(name),
+          )!
+          .click(),
+      );
+    await press("Forget");
+    await press("Forget game");
+    await act(() => scanProcessesNow());
+    expect(useAppStore.getState().emulatorMappings.size).toBe(0);
+    expect(asks()).toBe(false);
+
+    processes.push(retroArch);
+    await act(() => scanProcessesNow());
+    expect(useAppStore.getState().emulatorMappings.size).toBe(0);
+    expect(asks()).toBe(true);
+    expect(container.textContent).toContain("Best guesses from the database");
+    await act(() => root.unmount());
+    container.remove();
   });
 
   it("says where to turn the history on when no game is recognized", async () => {

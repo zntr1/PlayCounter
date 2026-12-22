@@ -11,7 +11,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.9.0" }));
 
 import { useAppStore } from "./store";
+import { needsPick } from "./emulators/resolve";
 import {
+  forgetEmulatorMapping,
   hydrate,
   persist,
   resumeSession,
@@ -330,5 +332,82 @@ describe("time before an emulator game is known", () => {
     expect(earlier.startedAt).toBe(iso(0));
     expect(earlier.durationSeconds).toBeGreaterThanOrEqual(60);
     expect(earlier.durationSeconds).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("a game the player told PlayCounter to forget", () => {
+  const seen = () => {
+    const [item] = useAppStore.getState().emulatorObservations;
+    return item?.kind === "content" ? item : undefined;
+  };
+  const isLinked = () => useAppStore.getState().emulatorMappings.has(KEY);
+  const known = { key: KEY, confidence: "curated", game: POKEMON };
+
+  beforeEach(async () => {
+    await runTo(60);
+    await selectEmulatorGame(KEY, POKEMON);
+    answer = () => ({ matches: [], results: [known] });
+  });
+
+  it("is asked about while it runs, with the server's game as a suggestion", async () => {
+    await runTo(120);
+    await forgetEmulatorMapping(KEY);
+    await runTo(200);
+    expect(isLinked()).toBe(false);
+    expect(active()).toEqual([]);
+    expect(seen()).toMatchObject({ state: "ambiguous", candidates: [POKEMON] });
+    expect(needsPick(seen()!)).toBe(true);
+
+    await selectEmulatorGame(KEY, { ...POKEMON, id: 43, igdbId: 43 });
+    await runTo(230);
+    expect(active()).toEqual([
+      expect.objectContaining({ gameId: 43, startedAt: iso(120) }),
+    ]);
+  });
+
+  it("is asked about when it runs again, also after a restart", async () => {
+    await unloadAt(120);
+    await forgetEmulatorMapping(KEY);
+    await runTo(200);
+    expect(isLinked()).toBe(false);
+    // Nothing to pick for a game that is not played.
+    expect(needsPick(seen()!)).toBe(false);
+
+    persist();
+    await stopTrackerForReset();
+    useAppStore.setState({ emulatorObservations: [] });
+    resetSleepWatch();
+    hydrate();
+    processes = [mgba("POKEMON FIRE")];
+    await runTo(300);
+    expect(isLinked()).toBe(false);
+    expect(active()).toEqual([]);
+    expect(seen()).toMatchObject({ state: "ambiguous", candidates: [POKEMON] });
+    expect(needsPick(seen()!)).toBe(true);
+    // Closed without a pick: its time waits.
+    await unloadAt(400);
+    expect(needsPick(seen()!)).toBe(true);
+  });
+
+  it("stays forgotten when PlayCounter closes during the lookup", async () => {
+    await unloadAt(120);
+    await forgetEmulatorMapping(KEY);
+    useAppStore.setState({
+      emulatorObservations: [{ ...seen()!, state: "resolving" }],
+    });
+    persist();
+    await stopTrackerForReset();
+    useAppStore.setState({ emulatorObservations: [] });
+    hydrate();
+    expect(seen()).toMatchObject({ autoResolve: false });
+  });
+
+  it("is searched by hand when the server does not know it", async () => {
+    answer = () => ({ matches: [], results: [] });
+    await forgetEmulatorMapping(KEY);
+    await runTo(120);
+    expect(isLinked()).toBe(false);
+    expect(seen()).toMatchObject({ state: "unknown" });
+    expect(needsPick(seen()!)).toBe(true);
   });
 });

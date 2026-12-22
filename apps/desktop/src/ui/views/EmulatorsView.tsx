@@ -13,6 +13,7 @@ import {
 import { useAppStore } from "../../store";
 import { adapterFor } from "@playcounter/core/emulators/registry";
 import type { EmulatorMapping } from "@playcounter/core/emulators/types";
+import { needsPick } from "../../emulators/resolve";
 import { emulatorLaunchErrorMessage } from "../../emulatorLaunchErrorText";
 import { currentPlatform } from "../../platform";
 import { useConsoleModeOpen } from "../../consoleMode/consoleModeState";
@@ -85,8 +86,9 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
       allObservations.filter(
         (observation) =>
           observation.emulatorId === emulatorId &&
-          (observation.kind === "content" ||
-            (!observation.endedAt && !observation.dismissedAt)),
+          (observation.kind === "content"
+            ? needsPick(observation)
+            : !observation.endedAt && !observation.dismissedAt),
       ),
     [allObservations, emulatorId],
   );

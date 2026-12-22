@@ -378,6 +378,7 @@ function buildPersistedPayload(
         observation.kind === "host-notice"
           ? Boolean(observation.dismissedAt)
           : observation.state !== "resolving" ||
+            observation.autoResolve === false ||
             Boolean(observation.trackedSeconds),
     ),
     blacklist: [...state.blacklist],

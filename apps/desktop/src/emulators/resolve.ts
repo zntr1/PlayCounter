@@ -79,10 +79,7 @@ function migrateDosboxStartupObservation(
     detectionSource: current.content.detectionSource,
     searchHint: current.content.searchHint,
     shareableSearchHint: current.content.shareableSearchHint,
-    state:
-      stale.autoResolve === false || !current.content.shareable
-        ? "unknown"
-        : "resolving",
+    state: current.content.shareable ? "resolving" : "unknown",
     candidates: undefined,
     lastCheckedAt: undefined,
     endedAt: undefined,
@@ -302,7 +299,6 @@ export function reconcileEmulatorReadings(input: {
       : Number.NEGATIVE_INFINITY;
     const canLookUp =
       observation.shareable &&
-      observation.autoResolve !== false &&
       input.lookupEnabled &&
       !input.unsupportedEmulators?.has(observation.emulatorId);
     // Nothing answers: the player can pick the game by hand.
@@ -399,6 +395,16 @@ export function rejectedLookups<Item extends { emulatorId: string }>(
     if (field === "emulatorId") unsupported.add(item.emulatorId);
   }
   return { rejected, unsupported };
+}
+
+/** Whether there is something to pick now. A forgotten game that is closed
+ *  waits until it runs again, unless it has time to save. */
+export function needsPick(observation: EmulatorContentObservation) {
+  return (
+    observation.autoResolve !== false ||
+    !observation.endedAt ||
+    finishedPlays(observation, Date.parse(observation.endedAt)).length > 0
+  );
 }
 
 /** Older plays stay in trackedSeconds, without their own times. */
