@@ -711,11 +711,11 @@ fn strip_quotes(value: &str) -> &str {
 }
 
 fn strip_ascii_prefix<'a>(value: &'a str, prefix: &str) -> Option<&'a str> {
-    if value.len() >= prefix.len() && value[..prefix.len()].eq_ignore_ascii_case(prefix) {
-        Some(&value[prefix.len()..])
-    } else {
-        None
-    }
+    // `get` also refuses a cut in the middle of a character.
+    value
+        .get(..prefix.len())?
+        .eq_ignore_ascii_case(prefix)
+        .then(|| &value[prefix.len()..])
 }
 
 fn normalize_win_path(raw: &str) -> String {
@@ -1062,5 +1062,35 @@ system_directory = "default"
         );
 
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn non_ascii_arguments_do_not_break_the_scan() {
+        // "--config=" is 9 bytes and "--appendconfig=" 15: both cut these paths
+        // in the middle of a character.
+        for rom in [
+            r"D:\ROMs\日本語.sfc",
+            r"D:\ROMs\abcdef日本語.sfc",
+            r"D:\Spiele\Größe 🎮.sfc",
+        ] {
+            let args = vec![
+                "-L".to_string(),
+                r"D:\コア\snes9x_libretro.dll".to_string(),
+                rom.to_string(),
+            ];
+            assert_eq!(parse_config_args(&args), (None, vec![]), "{rom}");
+        }
+
+        let config = r"D:\設定\retroarch.cfg";
+        for args in [
+            vec!["--config".to_string(), config.to_string()],
+            vec![format!("--config={config}")],
+        ] {
+            assert_eq!(parse_config_args(&args).0.as_deref(), Some(config));
+        }
+        assert_eq!(
+            parse_config_args(&[format!("--appendconfig={config}")]).1,
+            vec![config.to_string()]
+        );
     }
 }
