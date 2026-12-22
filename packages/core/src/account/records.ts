@@ -133,7 +133,13 @@ const ENTRY_LISTS: Record<string, EntryList> = {
   emulatorObservations: {
     kind: "emulator-seen",
     key: (entry) => text(entry.key),
-    local: ["runningSince", "trackedSeconds", "countedElsewhere", "openPlay"],
+    local: [
+      "runningSince",
+      "trackedSeconds",
+      "countedElsewhere",
+      "openPlay",
+      "earlierPlays",
+    ],
   },
   awardedMilestones: { kind: "milestone", key: (entry) => text(entry.id) },
 };

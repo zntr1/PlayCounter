@@ -255,6 +255,7 @@ import { adapterFor, isEmulatorExe } from "@playcounter/core/emulators/registry"
 import {
   accumulateObservationRuntime,
   creditableSeconds,
+  finishOpenPlay,
   reconcileEmulatorReadings,
   rejectedLookups,
 } from "./emulators/resolve";
@@ -914,12 +915,11 @@ export function hydrate(options: {
     emulatorObservations: (persisted.emulatorObservations ?? []).map(
       (observation) => {
         if (running || observation.kind !== "content") return observation;
-        const {
-          runningSince: _runningSince,
-          openPlay: _openPlay,
-          ...rest
-        } = observation;
-        return rest;
+        // Counted up to the last checkpoint before PlayCounter closed.
+        return finishOpenPlay(
+          observation,
+          observation.runningSince ?? observation.detectedAt,
+        );
       },
     ),
     notifications: persisted.notifications ?? [],
@@ -2771,15 +2771,40 @@ function applyEmulatorResolution(
   const nowIso = new Date(now).toISOString();
   const emulator = observationLaunchContext(observation);
   const open = observation.endedAt ? undefined : observation.openPlay;
-  const finished = [
-    {
-      endedAt: observation.endedAt ?? open?.startedAt ?? nowIso,
-      accumulated: open
-        ? Math.round(open.earlierSeconds)
-        : creditableSeconds(observation, now),
-      elsewhere: observation.countedElsewhere,
-    },
-  ];
+  const plays = observation.earlierPlays ?? [];
+  const waited = open
+    ? open.earlierSeconds
+    : creditableSeconds(observation, now);
+  const isWorthKeeping =
+    observation.endedAt !== undefined || waited >= MIN_BACKFILL_SECONDS;
+  const elsewhere = observation.countedElsewhere;
+  const finished: {
+    startedAt?: string;
+    endedAt: string;
+    accumulated: number;
+    elsewhere?: boolean;
+  }[] = isWorthKeeping
+    ? [
+        {
+          // Without times of its own: before the first play that has them.
+          endedAt:
+            plays[0]?.startedAt ??
+            observation.endedAt ??
+            open?.startedAt ??
+            nowIso,
+          accumulated: Math.round(
+            waited - plays.reduce((sum, play) => sum + play.seconds, 0),
+          ),
+          elsewhere,
+        },
+        ...plays.map(({ startedAt, endedAt, seconds }) => ({
+          startedAt,
+          endedAt,
+          accumulated: Math.round(seconds),
+          elsewhere,
+        })),
+      ]
+    : [];
   // The open play becomes the running session. If the game already has one,
   // that one counts, and only what came before it is added.
   const playing =
@@ -2790,18 +2815,13 @@ function applyEmulatorResolution(
         activeSessionKey(game.id, game.source, game.igdbId),
     );
   if (open && playing) {
-    finished.push({
-      endedAt: playing.startedAt,
-      accumulated: playedSeconds(open, Date.parse(playing.startedAt)),
-      elsewhere: undefined,
-    });
+    const accumulated = playedSeconds(open, Date.parse(playing.startedAt));
+    if (accumulated >= MIN_BACKFILL_SECONDS) {
+      finished.push({ endedAt: playing.startedAt, accumulated });
+    }
   }
-  for (const { endedAt, accumulated, elsewhere } of finished) {
-    if (
-      accumulated <= 0 ||
-      (!observation.endedAt && accumulated < MIN_BACKFILL_SECONDS)
-    )
-      continue;
+  for (const { startedAt, endedAt, accumulated, elsewhere } of finished) {
+    if (accumulated <= 0) continue;
     useAppStore.getState().addSession({
       id: createSessionId(),
       gameId: game.id,
@@ -2810,9 +2830,9 @@ function applyEmulatorResolution(
       coverUrl: game.coverUrl,
       source: game.source,
       exeName: "",
-      startedAt: new Date(
-        Date.parse(endedAt) - accumulated * 1000,
-      ).toISOString(),
+      startedAt:
+        startedAt ??
+        new Date(Date.parse(endedAt) - accumulated * 1000).toISOString(),
       endedAt,
       durationSeconds: accumulated,
       emulator,

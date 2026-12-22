@@ -156,12 +156,81 @@ describe("time before an emulator game is known", () => {
     expect(active()).toEqual([
       expect.objectContaining({ startedAt: iso(1005) }),
     ]);
-    expect(history()).toHaveLength(1);
-    expect(history()[0].durationSeconds).toBe(200);
-    // The two never overlap.
-    expect(Date.parse(history()[0].startedAt) + 200_000).toBeLessThanOrEqual(
-      START + 1_005_000,
+    expect(history()).toEqual([{ startedAt: iso(0), durationSeconds: 200 }]);
+  });
+
+  it("keeps every play at its own time, picked during a later one or after it", async () => {
+    for (const pickedDuring of [true, false]) {
+      await stopTrackerForReset();
+      resetSleepWatch();
+      useAppStore.setState({
+        emulatorObservations: [],
+        emulatorMappings: new Map(),
+        recentSessions: [],
+        activeSessions: [],
+      });
+      vi.setSystemTime(START);
+      processes = [mgba("POKEMON FIRE")];
+      await scanProcessesNow();
+      await unloadAt(80);
+      await runTo(200);
+      processes = [mgba("POKEMON FIRE")];
+      await runTo(240);
+      if (pickedDuring) await selectEmulatorGame(KEY, POKEMON);
+      await unloadAt(275);
+      await runTo(300);
+      if (!pickedDuring) await selectEmulatorGame(KEY, POKEMON);
+      expect(active()).toEqual([]);
+      const plays = useAppStore
+        .getState()
+        .recentSessions.map(({ startedAt, endedAt, durationSeconds }) => ({
+          startedAt,
+          endedAt,
+          durationSeconds,
+        }))
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+      expect(plays).toEqual([
+        { startedAt: iso(0), endedAt: iso(80), durationSeconds: 80 },
+        { startedAt: iso(205), endedAt: iso(275), durationSeconds: 70 },
+      ]);
+    }
+  });
+
+  it("puts time an older version only added up before the plays it knows", async () => {
+    await unloadAt(80);
+    useAppStore.setState({
+      emulatorObservations: useAppStore
+        .getState()
+        .emulatorObservations.map((item) =>
+          item.kind === "content"
+            ? { ...item, trackedSeconds: (item.trackedSeconds ?? 0) + 600 }
+            : item,
+        ),
+    });
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(history()).toEqual(
+      expect.arrayContaining([
+        { startedAt: iso(0), durationSeconds: 80 },
+        { startedAt: iso(-600), durationSeconds: 600 },
+      ]),
     );
+    expect(history()).toHaveLength(2);
+  });
+
+  it("keeps the time of a hundred plays when there are more", async () => {
+    for (let index = 0; index < 104; index += 1) {
+      processes = [mgba("POKEMON FIRE")];
+      await runTo(index * 100 + 60);
+      processes = [mgba(null)];
+      await runTo(index * 100 + 100);
+    }
+    const [seen] = useAppStore.getState().emulatorObservations;
+    const tracked = seen.kind === "content" ? seen.trackedSeconds : 0;
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(history()).toHaveLength(101);
+    expect(
+      history().reduce((sum, entry) => sum + (entry.durationSeconds ?? 0), 0),
+    ).toBe(tracked);
   });
 
   it("leaves a sleep out", async () => {
@@ -220,6 +289,7 @@ describe("time before an emulator game is known", () => {
       expect.objectContaining({ startedAt: iso(4_000) }),
     ]);
     const [earlier] = history();
+    expect(earlier.startedAt).toBe(iso(0));
     expect(earlier.durationSeconds).toBeGreaterThanOrEqual(60);
     expect(earlier.durationSeconds).toBeLessThanOrEqual(100);
   });

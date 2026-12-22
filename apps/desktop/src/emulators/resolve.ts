@@ -291,6 +291,7 @@ export function reconcileEmulatorReadings(input: {
       trackedSeconds: previous?.trackedSeconds,
       countedElsewhere: previous?.countedElsewhere,
       openPlay: previous?.openPlay,
+      earlierPlays: previous?.earlierPlays,
     };
     const checkedAt = observation.lastCheckedAt
       ? Date.parse(observation.lastCheckedAt)
@@ -396,6 +397,28 @@ export function rejectedLookups<Item extends { emulatorId: string }>(
   return { rejected, unsupported };
 }
 
+/** Older plays stay in trackedSeconds, without their own times. */
+const MAX_EARLIER_PLAYS = 100;
+
+/** The observation once its open play is over. */
+export function finishOpenPlay(
+  observation: EmulatorContentObservation,
+  endedAt: string,
+): EmulatorContentObservation {
+  const { runningSince: _runningSince, openPlay, ...rest } = observation;
+  const seconds = openPlay
+    ? (observation.trackedSeconds ?? 0) - openPlay.earlierSeconds
+    : 0;
+  if (!openPlay || !(seconds > 0)) return rest;
+  return {
+    ...rest,
+    earlierPlays: [
+      ...(observation.earlierPlays ?? []),
+      { startedAt: openPlay.startedAt, endedAt, seconds },
+    ].slice(-MAX_EARLIER_PLAYS),
+  };
+}
+
 export function accumulateObservationRuntime(
   observations: readonly EmulatorObservation[],
   runningKeys: ReadonlySet<string>,
@@ -436,15 +459,16 @@ export function accumulateObservationRuntime(
     if (!observation.runningSince) return observation;
     const since = Date.parse(observation.runningSince);
     const elapsed = Number.isFinite(since) ? Math.max(0, now - since) : 0;
-    const {
-      runningSince: _runningSince,
-      openPlay: _openPlay,
-      ...rest
-    } = observation;
+    const endedAt = observation.endedAt ?? nowIso;
     return {
-      ...rest,
-      trackedSeconds: (observation.trackedSeconds ?? 0) + elapsed / 1000,
-      endedAt: observation.endedAt ?? nowIso,
+      ...finishOpenPlay(
+        {
+          ...observation,
+          trackedSeconds: (observation.trackedSeconds ?? 0) + elapsed / 1000,
+        },
+        endedAt,
+      ),
+      endedAt,
     };
   });
 }

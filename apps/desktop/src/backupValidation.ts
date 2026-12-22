@@ -294,6 +294,9 @@ const contentObservation = object(
       { startedAt: date, earlierSeconds: nonnegative },
       { pausedMs: nonnegative, resumedAt: date },
     ),
+    earlierPlays: array(
+      object({ startedAt: date, endedAt: date, seconds: nonnegative }),
+    ),
     trackedSeconds: nonnegative,
     countedElsewhere: boolean,
     endedAt: date,
