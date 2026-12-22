@@ -3,56 +3,108 @@ import {
   coreSlug,
   parseRetroArchArgs,
   readRetroArchWindowTitle,
-  resolveRetroArchSystem,
   retroarchAdapter,
   splitRetroArchArchivePath,
 } from "@playcounter/core/emulators/retroarch";
 import { importExeCandidates } from "@playcounter/core/library/exeCandidates";
-import type { RawEmulatorSignals } from "@playcounter/core/emulators/types";
+import type {
+  RawEmulatorSignals,
+  RetroArchHistoryEntry,
+  RetroArchState,
+} from "@playcounter/core/emulators/types";
 
 const context = {
   denylist: new Set<string>(),
   privateTokens: ["philip"],
 };
+const STARTED = 1_700_000_000;
 
-function makeSignals(
-  overrides: Partial<RawEmulatorSignals> = {},
-): RawEmulatorSignals {
-  return {
+type Setup = {
+  /** Loaded core, e.g. `snes9x`; null: none. Undefined: not readable. */
+  core?: string | null;
+  /** Path of the newest history entry, or the whole entry. */
+  history?: string | RetroArchHistoryEntry;
+  /** Core of that entry, the loaded one by default. */
+  historyCore?: string;
+  title?: string | null;
+  args?: string[];
+  openFiles?: string[];
+  workingDirectory?: string;
+  state?: Partial<RetroArchState>;
+  startedAtUnix?: number;
+};
+
+const dll = (core: string) => `C:\\RetroArch\\cores\\${core}_libretro.dll`;
+
+function read({ core, history, historyCore, title, args, ...rest }: Setup) {
+  const recorded = historyCore ?? core;
+  const signals: RawEmulatorSignals = {
     emulatorId: "retroarch",
     exeName: "retroarch.exe",
     exePath: String.raw`C:\RetroArch\retroarch.exe`,
     pid: 4242,
-    startedAtUnix: 1_700_000_000,
-    args: [],
-    windowTitle: "RetroArch",
-    ...overrides,
+    startedAtUnix: rest.startedAtUnix ?? STARTED,
+    args: args ?? [],
+    windowTitle:
+      title === undefined ? (core ? `RetroArch ${core} 1.0` : null) : title,
+    openFiles: rest.openFiles,
+    workingDirectory: rest.workingDirectory,
+    retroarch: {
+      loadedCore: core ? `${core}_libretro.dll` : null,
+      modulesReadable: core !== undefined,
+      historyTop:
+        typeof history === "string"
+          ? { path: history, corePath: recorded && dll(recorded) }
+          : history,
+      ...rest.state,
+    },
   };
+  return retroarchAdapter.read(signals, context);
 }
 
-describe("retroarch adapter", () => {
-  it("reports idle when no core DLL is loaded even if history or CLI args exist", () => {
-    const reading = retroarchAdapter.read(
-      makeSignals({
-        args: ["-L", "snes9x_libretro.dll", String.raw`D:\ROMs\smw.sfc`],
-        windowTitle: "RetroArch Snes9x 1.62.3",
-        retroarch: {
-          loadedCore: null,
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\smw.sfc`,
-            label: "Super Mario World (USA)",
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-          historyMtimeUnix: 1_700_000_100,
-        },
+function content(setup: Setup) {
+  const reading = read(setup);
+  return reading.state === "content" ? reading.content : reading;
+}
+
+const value = (setup: Setup) => {
+  const signal = content(setup);
+  return "value" in signal ? signal.value : signal.state;
+};
+
+const NOTHING = { state: "unidentified", reason: "no-signal" };
+const launch = (core: string, path: string) => ["-L", dll(core), path];
+
+describe("when RetroArch runs a game", () => {
+  it("is idle without a core, whatever history and arguments say", () => {
+    expect(
+      read({
+        core: null,
+        title: "RetroArch",
+        historyCore: "snes9x",
+        history: String.raw`D:\ROMs\smw.sfc`,
+        args: launch("snes9x", String.raw`D:\ROMs\smw.sfc`),
       }),
-      context,
-    );
-    expect(reading).toEqual({ state: "idle" });
+    ).toEqual({ state: "idle" });
   });
 
-  it("recognizes idle window titles when module reading is unavailable", () => {
+  it("is idle while a game loads: the history still names the last one", () => {
+    const loading: Setup = {
+      core: "snes9x",
+      history: String.raw`D:\ROMs\Last Game.sfc`,
+      args: launch("snes9x", String.raw`D:\ROMs\New Game.zip`),
+    };
+    for (const title of ["RetroArch", "RetroArch || FPS: 60.0"]) {
+      expect(read({ ...loading, title })).toEqual({ state: "idle" });
+    }
+    // Exclusive fullscreen can leave no readable title.
+    expect(value({ ...loading, title: null })).toBe("snes|new game");
+    expect(value({ ...loading, title: "RetroArch Snes9x 1.63 af870e0" })).toBe(
+      "snes|new game",
+    );
+  });
+
+  it("reads the title when the core cannot be seen", () => {
     for (const title of [
       null,
       "",
@@ -61,666 +113,527 @@ describe("retroarch adapter", () => {
       "RetroArch 1.20.0 || FPS: 60.0",
       "RetroArch | FPS: 59.9",
     ]) {
+      expect(read({ title }), String(title)).toEqual({ state: "idle" });
+    }
+    expect(read({ title: "Something else" })).toEqual({
+      state: "unidentified",
+      reason: "title-not-parsable",
+    });
+    expect(
+      content({
+        title: "RetroArch Beetle PSX HW 0.9.44.1 || FPS: 60.0",
+        historyCore: "mednafen_psx_hw",
+        history: String.raw`D:\ROMs\Metal Gear Solid (USA) (Disc 1).chd`,
+      }),
+    ).toMatchObject({
+      value: "ps1|metal gear solid (usa)",
+      detectionSource: "recent_file",
+    });
+  });
+
+  it("is idle in media players and tools", () => {
+    for (const core of ["ffmpeg", "mpv", "imageviewer", "gme", "radio"]) {
+      expect(read({ core }), core).toEqual({ state: "idle" });
+    }
+    for (const name of [
+      "Video Processor",
+      "PocketCDG",
+      "RemoteJoy",
+      "WindowCast",
+      "FFmpeg",
+      "image display",
+    ]) {
       expect(
-        retroarchAdapter.read(
-          makeSignals({
-            windowTitle: title,
-            retroarch: { modulesReadable: false },
-          }),
-          context,
-        ),
+        read({
+          title: `RetroArch ${name} 1.0`,
+          historyCore: "snes9x",
+          history: String.raw`D:\ROMs\smw.sfc`,
+        }),
+        name,
       ).toEqual({ state: "idle" });
     }
   });
 
-  it("resolves fallback active core via display-name table or historyTop.coreName", () => {
-    const knownCore = retroarchAdapter.read(
-      makeSignals({
-        windowTitle: "RetroArch Beetle PSX HW 0.9.44.1 || FPS: 60.0",
-        retroarch: {
-          modulesReadable: false,
-          historyTop: {
-            path: String.raw`D:\ROMs\PS1\Metal Gear Solid (USA) (Disc 1).chd`,
-            label: "Metal Gear Solid (USA)",
-            corePath: String.raw`C:\RetroArch\cores\mednafen_psx_hw_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(knownCore).toMatchObject({
-      state: "content",
-      content: {
-        value: "ps1|metal gear solid (usa)",
-        detectionSource: "recent_file",
-      },
-    });
-
-    // Core display name not in hardcoded map, resolved via historyTop.coreName.
-    const unknownMapped = readRetroArchWindowTitle(
-      "RetroArch VirtualJaguar 2.1.0 abc1234",
-      {
-        path: String.raw`D:\ROMs\Jaguar\Tempest 2000 (World).j64`,
-        corePath: String.raw`C:\RetroArch\cores\virtualjaguar_libretro.dll`,
-        coreName: "Atari - Jaguar (VirtualJaguar)",
-      },
-    );
-    expect(unknownMapped).toEqual({
-      state: "core",
-      slug: "virtualjaguar",
-      displayName: "VirtualJaguar",
-    });
-  });
-
-  it("separates identical ROM names across different consoles", () => {
-    const snes = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\SNES\Aladdin (USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    const md = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "genesis_plus_gx_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\MD\Aladdin (USA).md`,
-            corePath: String.raw`C:\RetroArch\cores\genesis_plus_gx_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(snes).toMatchObject({
-      state: "content",
-      content: { value: "snes|aladdin (usa)", shareable: true },
-    });
-    expect(md).toMatchObject({
-      state: "content",
-      content: { value: "md|aladdin (usa)", shareable: true },
-    });
-  });
-
-  it("keeps one identity when switching cores for the same console", () => {
-    const cores = [
-      "snes9x_libretro.dll",
-      "bsnes_libretro.dll",
-      "mednafen_supafaust_libretro.dll",
-      "mesen-s_libretro.dll",
-    ];
-    const values = cores.map((dll) => {
-      const reading = retroarchAdapter.read(
-        makeSignals({
-          retroarch: {
-            loadedCore: dll,
-            modulesReadable: true,
-            historyTop: {
-              path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-              corePath: `C:\\RetroArch\\cores\\${dll}`,
-            },
-          },
-        }),
-        context,
-      );
-      return reading.state === "content" ? reading.content.value : null;
-    });
-    expect(new Set(values)).toEqual(new Set(["snes|super mario world (usa)"]));
-  });
-
-  it("maps multi-system cores deterministically by core + extension without db_name", () => {
-    expect(resolveRetroArchSystem("dolphin", "Mario Kart Double Dash.rvz")).toBe(
-      "gcwii",
-    );
-    expect(resolveRetroArchSystem("gambatte", "Pokemon Crystal.gbc")).toBe("gb");
-    expect(resolveRetroArchSystem("gambatte", "Tetris.gb")).toBe("gb");
-    expect(resolveRetroArchSystem("fceumm", "Zelda.fds")).toBe("nes");
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Sonic.md")).toBe("md");
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Sonic.bin")).toBe("md");
-    expect(
-      resolveRetroArchSystem("genesis_plus_gx", "Sonic CD (Track 01).bin"),
-    ).toBe("segacd");
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Sonic CD.chd")).toBe(
-      "segacd",
-    );
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Alex Kidd.sms")).toBe(
-      "sms",
-    );
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Shinobi.gg")).toBe("gg");
-    expect(resolveRetroArchSystem("genesis_plus_gx", "Flicky.sg")).toBe(
-      "sg1000",
-    );
-    expect(resolveRetroArchSystem("picodrive", "Knuckles Chaotix.32x")).toBe(
-      "32x",
-    );
-    expect(resolveRetroArchSystem("mgba", "Metroid Fusion.gba")).toBe("gba");
-    expect(resolveRetroArchSystem("mgba", "Links Awakening.gbc")).toBe("gb");
-    expect(resolveRetroArchSystem("mesen", "Chrono Trigger.sfc")).toBe("snes");
-    expect(resolveRetroArchSystem("mesen", "Super Mario Bros.nes")).toBe("nes");
-    expect(resolveRetroArchSystem("mesen", "Rondo of Blood.pce")).toBe("pce");
-    expect(resolveRetroArchSystem("mesen", "Pokemon Red.gb")).toBe("gb");
-    expect(resolveRetroArchSystem("mesen", "Gunpey.ws")).toBe("ws");
-  });
-
-  it("splits archive inner paths only after .zip# / .7z# / .apk# and preserves normal # filenames", () => {
-    expect(
-      splitRetroArchArchivePath(
-        String.raw`D:\ROMs\SNES\pack.zip#Super Metroid (Japan, USA).sfc`,
-      ),
-    ).toEqual({
-      outerPath: String.raw`D:\ROMs\SNES\pack.zip`,
-      innerName: "Super Metroid (Japan, USA).sfc",
-    });
-
-    expect(
-      splitRetroArchArchivePath(String.raw`D:\ROMs\SNES\Game #2 (USA).sfc`),
-    ).toEqual({
-      outerPath: String.raw`D:\ROMs\SNES\Game #2 (USA).sfc`,
-      innerName: null,
-    });
-
-    const zipped = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\SNES\archive.zip#Super Metroid (Japan, USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    const unzipped = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\SNES\Super Metroid (Japan, USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(zipped).toMatchObject({
-      state: "content",
-      content: { value: "snes|super metroid (japan, usa)" },
-    });
-    expect(unzipped).toMatchObject({
-      state: "content",
-      content: { value: "snes|super metroid (japan, usa)" },
-    });
-
-    const hashInName = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\SNES\Game #2 (USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(hashInName).toMatchObject({
-      state: "content",
-      content: { value: "snes|game #2 (usa)" },
-    });
-  });
-
-  it("unifies CLI .zip launches with history .zip#inner.sfc and yields on in-process switch", () => {
-    // CLI passes outer zip, history has inner .sfc for same archive -> single inner identity.
-    const enriched = retroarchAdapter.read(
-      makeSignals({
-        startedAtUnix: 1_000,
-        args: [
-          "-L",
-          String.raw`C:\RetroArch\cores\mgba_libretro.dll`,
-          String.raw`D:\ROMs\zelda.zip`,
-        ],
-        retroarch: {
-          loadedCore: "mgba_libretro.dll",
-          modulesReadable: true,
-          historyMtimeUnix: 1_000,
-          historyTop: {
-            path: String.raw`D:\ROMs\zelda.zip#Legend of Zelda, The - Link's Awakening DX (USA).gbc`,
-            label: "The Legend of Zelda: Link's Awakening DX",
-            corePath: String.raw`C:\RetroArch\cores\mgba_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(enriched).toMatchObject({
-      state: "content",
-      content: {
-        value: "gb|legend of zelda, the - link's awakening dx (usa)",
-        display: "The Legend of Zelda: Link's Awakening DX",
-        detectionSource: "launch_arguments",
-      },
-    });
-
-    // User later switches to a different game in the same process -> history supersedes CLI.
-    const switched = retroarchAdapter.read(
-      makeSignals({
-        startedAtUnix: 1_000,
-        args: [
-          "-L",
-          String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-        ],
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyMtimeUnix: 1_060,
-          historyTop: {
-            path: String.raw`D:\ROMs\Chrono Trigger (USA).sfc`,
-            label: "Chrono Trigger (USA)",
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(switched).toMatchObject({
-      state: "content",
-      content: {
-        value: "snes|chrono trigger (usa)",
-        detectionSource: "recent_file",
-      },
-    });
-  });
-
-  it("rejects stale history when active core disagrees with history core", () => {
-    const reading = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "dolphin_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(reading).toEqual({ state: "unidentified", reason: "no-signal" });
-  });
-
-  it("prioritizes open disc handles, unifies multi-disc formats, and accepts System ROM paths", () => {
-    const paths = [
-      String.raw`D:\Emulation\System\PS1\Final Fantasy VII (USA) (Disc 1).chd`,
-      String.raw`D:\Emulation\System\PS1\Final Fantasy VII (USA) (Disc 2).chd`,
-      String.raw`D:\Emulation\System\PS1\Final Fantasy VII (USA) (Track 01).bin`,
-      String.raw`D:\Emulation\System\PS1\Final Fantasy VII (USA).m3u`,
-    ];
-    for (const filePath of paths) {
-      const reading = retroarchAdapter.read(
-        makeSignals({
-          openFiles: [
-            String.raw`C:\Users\philip\AppData\Local\NVIDIA\GLCache\abc.bin`,
-            String.raw`D:\BIOS\scph5501.bin`,
-            filePath,
-          ],
-          retroarch: {
-            loadedCore: "swanstation_libretro.dll",
-            modulesReadable: true,
-            historyDisabled: true,
-          },
-        }),
-        context,
-      );
-      expect(reading).toMatchObject({
-        state: "content",
-        content: {
-          value: "ps1|final fantasy vii (usa)",
-          detectionSource: "open_file_handle",
-          shareable: true,
-        },
-      });
-    }
-  });
-
-  it("handles numeric ROM names, long ROM names, leading hyphens, and local detect sentinel", () => {
-    // Purely numeric game stem is valid and shareable once prefixed.
-    const arcade1942 = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "fbneo_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\Arcade\1942.zip`,
-            label: "1942 (Revision B)",
-            corePath: String.raw`C:\RetroArch\cores\fbneo_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(arcade1942).toMatchObject({
-      state: "content",
-      content: {
-        value: "arcade|1942",
-        display: "1942 (Revision B)",
-        searchHint: "1942 (Revision B)",
-        shareable: true,
-        shareableSearchHint: true,
-      },
-    });
-
-    // >96 chars tracks locally with shareable: false.
-    const longName = `${"a".repeat(110)}.sfc`;
-    const longReading = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: `D:\\ROMs\\${longName}`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(longReading).toMatchObject({
-      state: "content",
-      content: {
-        value: `snes|${"a".repeat(110)}`,
-        shareable: false,
-      },
-    });
-
-    // Leading hyphen on bare stem and "detect" sentinel are rejected.
-    for (const bad of ["-test.sfc", "DETECT.sfc", "bios.bin"]) {
-      const reading = retroarchAdapter.read(
-        makeSignals({
-          retroarch: {
-            loadedCore: "snes9x_libretro.dll",
-            modulesReadable: true,
-            historyTop: {
-              path: `D:\\ROMs\\${bad}`,
-              corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-            },
-          },
-        }),
-        context,
-      );
-      expect(reading).toEqual({ state: "unidentified", reason: "no-signal" });
-    }
-  });
-
-  it("handles contentless game cores and ignores non-game media cores", () => {
-    const game2048 = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "2048_libretro.dll",
-          modulesReadable: true,
-        },
-      }),
-      context,
-    );
-    expect(game2048).toMatchObject({
-      state: "content",
-      content: {
+  it("knows cores that are a game themselves", () => {
+    for (const setup of [
+      { core: "2048" },
+      { title: "RetroArch 2048 v1.0 39333f7" },
+    ]) {
+      expect(content(setup)).toMatchObject({
         value: "builtin|2048",
         display: "2048",
         searchHint: "2048",
         shareable: true,
-      },
-    });
+        shareableSearchHint: true,
+      });
+    }
+    // Its level file is not another game.
+    expect(
+      value({ core: "dinothawr", history: String.raw`D:\dino\levels.game` }),
+    ).toBe("builtin|dinothawr");
+  });
+});
 
-    for (const mediaCore of ["ffmpeg_libretro.dll", "mpv_libretro.dll", "imageviewer_libretro.dll"]) {
-      expect(
-        retroarchAdapter.read(
-          makeSignals({
-            retroarch: {
-              loadedCore: mediaCore,
-              modulesReadable: true,
-            },
-          }),
-          context,
-        ),
-      ).toEqual({ state: "idle" });
+describe("one identity per game", () => {
+  it("keeps the same name on two consoles apart", () => {
+    expect(
+      value({ core: "snes9x", history: String.raw`D:\SNES\Aladdin (USA).sfc` }),
+    ).toBe("snes|aladdin (usa)");
+    expect(
+      value({
+        core: "genesis_plus_gx",
+        history: String.raw`D:\MD\Aladdin (USA).md`,
+      }),
+    ).toBe("md|aladdin (usa)");
+  });
+
+  it("stays when the core changes", () => {
+    const history = String.raw`D:\ROMs\Super Mario World (USA).sfc`;
+    for (const core of [
+      "snes9x",
+      "bsnes",
+      "mednafen_supafaust",
+      "mesen-s",
+      "mesen2",
+      "bsnes-jg",
+    ]) {
+      expect(value({ core, history }), core).toBe(
+        "snes|super mario world (usa)",
+      );
     }
   });
 
-  it("keeps private tokens local and parses CLI flags accurately", () => {
-    const privateRom = retroarchAdapter.read(
-      makeSignals({
-        retroarch: {
-          loadedCore: "snes9x_libretro.dll",
-          modulesReadable: true,
-          historyTop: {
-            path: String.raw`D:\ROMs\Philip's Hack (USA).sfc`,
-            corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-          },
-        },
-      }),
-      context,
-    );
-    expect(privateRom).toMatchObject({
-      state: "content",
-      content: {
-        value: "snes|philip's hack (usa)",
-        shareable: false,
-        shareableSearchHint: false,
-      },
-    });
-
-    expect(
-      parseRetroArchArgs([
-        "-c",
-        String.raw`D:\cfg\custom.cfg`,
-        "--appendconfig=a.cfg,b.cfg",
-        "--libretro=C:\\RetroArch\\cores\\snes9x_libretro.dll",
-        "--verbose",
-        String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-      ]),
-    ).toEqual({
-      corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-      contentPath: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-    });
-
-    // Short flags are case-sensitive: -H (--host) is boolean and must not swallow the ROM path.
-    expect(
-      parseRetroArchArgs([
-        "-L",
-        String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-        "-H",
-        String.raw`D:\ROMs\smw.sfc`,
-      ]),
-    ).toEqual({
-      corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-      contentPath: String.raw`D:\ROMs\smw.sfc`,
-    });
-
-    // Lowercase -l is not -L, and -C/--connect consumes its server value.
-    expect(
-      parseRetroArchArgs([
-        "-C",
-        "netplay.example.com",
-        "-l",
-        String.raw`D:\ROMs\smw.sfc`,
-      ]),
-    ).toEqual({
-      corePath: null,
-      contentPath: String.raw`D:\ROMs\smw.sfc`,
-    });
-
-    expect(coreSlug("DETECT")).toBeNull();
-    expect(coreSlug(String.raw`C:\RetroArch\cores\snes9x_libretro.dll`)).toBe(
-      "snes9x",
-    );
-  });
-
-  it("rejects mismatched history and preserves corePath bucket when modulesReadable is false", () => {
-    // Unknown core name in title that disagrees with historyTop.coreName must reject history.
-    expect(
-      retroarchAdapter.read(
-        makeSignals({
-          windowTitle: "RetroArch SomeOtherCore 1.0",
-          retroarch: {
-            loadedCore: null,
-            modulesReadable: false,
-            historyTop: {
-              path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-              corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-              coreName: "Nintendo - SNES / SFC (Snes9x)",
-            },
-          },
-        }),
-        context,
-      ),
-    ).toEqual({ state: "unidentified", reason: "no-signal" });
-
-    // Non-game media cores in title map to idle even when modulesReadable is false.
-    for (const title of [
-      "RetroArch Video Processor 1.0",
-      "RetroArch PocketCDG 1.0",
-      "RetroArch RemoteJoy 1.0",
-      "RetroArch WindowCast 1.0",
+  it("stays for every disc and disc format of a game", () => {
+    for (const file of [
+      "Final Fantasy VII (USA) (Disc 1).chd",
+      "Final Fantasy VII (USA) (Disc 2).chd",
+      "Final Fantasy VII (USA) (Disc 1 of 3).cue",
+      "Final Fantasy VII (USA) [CD2].pbp",
+      "Final Fantasy VII (USA).m3u",
     ]) {
       expect(
-        retroarchAdapter.read(
-          makeSignals({
-            windowTitle: title,
-            retroarch: {
-              loadedCore: null,
-              modulesReadable: false,
-              historyTop: {
-                path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-                corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-                coreName: "Nintendo - SNES / SFC (Snes9x)",
-              },
-            },
-          }),
-          context,
-        ),
-      ).toEqual({ state: "idle" });
+        value({ core: "swanstation", history: `D:\\PS1\\${file}` }),
+        file,
+      ).toBe("ps1|final fantasy vii (usa)");
     }
-
-    // Known title core "DuckStation" maps to ps1 bucket.
     expect(
-      retroarchAdapter.read(
-        makeSignals({
-          windowTitle: "RetroArch DuckStation 1.0",
-          retroarch: {
-            loadedCore: null,
-            modulesReadable: false,
-            historyTop: {
-              path: String.raw`D:\ROMs\Metal Gear Solid.chd`,
-              corePath: String.raw`C:\RetroArch\cores\duckstation_libretro.dll`,
-              coreName: "DETECT",
-            },
-          },
-        }),
-        context,
-      ),
-    ).toMatchObject({
-      state: "content",
-      content: {
-        value: "ps1|metal gear solid",
-        detectionSource: "recent_file",
-      },
-    });
+      value({
+        core: "vice_x64sc",
+        history: String.raw`D:\C64\Maniac Mansion (Disk 1 Side B).g64`,
+      }),
+    ).toBe("c64|maniac mansion");
+  });
 
-    // Unknown title core with DETECT/missing coreName falls back to historyTop.corePath bucket, not generic|.
-    expect(
-      retroarchAdapter.read(
-        makeSignals({
-          windowTitle: "RetroArch CustomSwanBuild 1.0",
-          retroarch: {
-            loadedCore: null,
-            modulesReadable: false,
-            historyTop: {
-              path: String.raw`D:\ROMs\Metal Gear Solid.chd`,
-              corePath: String.raw`C:\RetroArch\cores\swanstation_libretro.dll`,
-              coreName: "DETECT",
-            },
-          },
-        }),
-        context,
-      ),
-    ).toMatchObject({
-      state: "content",
-      content: {
-        value: "ps1|metal gear solid",
-        detectionSource: "recent_file",
+  it("stays whether the game is packed or not", () => {
+    const expected = "snes|super metroid (japan, usa)";
+    for (const history of [
+      String.raw`D:\SNES\Super Metroid (Japan, USA).sfc`,
+      String.raw`D:\SNES\Super Metroid (Japan, USA).sfc.gz`,
+      String.raw`D:\SNES\pack.zip#Super Metroid (Japan, USA).sfc`,
+      String.raw`D:\SNES\pack.7z#roms/Super Metroid (Japan, USA).sfc`,
+      {
+        path: String.raw`D:\SNES\pack.zip`,
+        innerName: "Super Metroid (Japan, USA).sfc",
       },
+    ]) {
+      expect(value({ core: "snes9x", history })).toBe(expected);
+    }
+    // Started from the command line, the history names the zip only.
+    expect(
+      content({
+        core: "mgba",
+        args: launch("mgba", String.raw`D:\ROMs\zelda.zip`),
+        history: {
+          path: String.raw`D:\ROMs\zelda.zip`,
+          innerName: "Zelda - Link's Awakening DX (USA).gbc",
+          corePath: dll("mgba"),
+        },
+      }),
+    ).toMatchObject({
+      value: "gb|zelda - link's awakening dx (usa)",
+      shareable: true,
+      detectionSource: "launch_arguments",
     });
   });
 
-  it("enriches CLI-launched arcade zips with historyTop.label while preserving launch_arguments", () => {
+  it("takes the archive itself for arcade and DOS games", () => {
     expect(
-      retroarchAdapter.read(
-        makeSignals({
-          args: [
-            "-L",
-            String.raw`C:\RetroArch\cores\fbneo_libretro.dll`,
-            String.raw`D:\ROMs\Arcade\mslug.zip`,
-          ],
-          retroarch: {
-            loadedCore: "fbneo_libretro.dll",
-            modulesReadable: true,
-            historyTop: {
-              path: String.raw`D:\ROMs\Arcade\mslug.zip`,
-              label: "Metal Slug - Super Vehicle-001",
-              corePath: String.raw`C:\RetroArch\cores\fbneo_libretro.dll`,
-            },
-          },
-        }),
-        context,
-      ),
-    ).toMatchObject({
-      state: "content",
-      content: {
-        value: "arcade|mslug",
-        display: "Metal Slug - Super Vehicle-001",
-        searchHint: "Metal Slug - Super Vehicle-001",
-        detectionSource: "launch_arguments",
-      },
-    });
+      value({
+        core: "fbneo",
+        history: {
+          path: String.raw`D:\Arcade\mslug.zip`,
+          innerName: "201-p1.bin",
+        },
+      }),
+    ).toBe("arcade|mslug");
+    expect(
+      value({
+        core: "dosbox_core",
+        history: String.raw`D:\DOS\Commander Keen.zip#KEEN1.EXE`,
+      }),
+    ).toBe("dos|commander keen");
+    expect(
+      value({ core: "flycast", history: String.raw`D:\Naomi\ikaruga.zip` }),
+    ).toBe("arcade|ikaruga");
   });
 
-  it("excludes RetroArch and other emulator binaries from native library import candidates", () => {
-    const candidates = importExeCandidates(
+  it("splits a path only right after an archive's ending", () => {
+    expect(
+      splitRetroArchArchivePath(String.raw`D:\SNES\pack.zip#Game.sfc`),
+    ).toEqual({
+      outerPath: String.raw`D:\SNES\pack.zip`,
+      innerName: "Game.sfc",
+    });
+    expect(
+      value({ core: "snes9x", history: String.raw`D:\SNES\Game #2 (USA).sfc` }),
+    ).toBe("snes|game #2 (usa)");
+  });
+
+  it("names a game by its folder when the file's name says nothing", () => {
+    for (const [core, history, expected] of [
+      ["flycast", String.raw`D:\GDI\Crazy Taxi\disc.gdi`, "dc|crazy taxi"],
       [
-        {
-          fileName: "retroarch.exe",
-          relativePath: "retroarch.exe",
-          depth: 0,
-          sizeBytes: 12_000_000,
-        },
-        {
-          fileName: "retroarch_debug.exe",
-          relativePath: "retroarch_debug.exe",
-          depth: 0,
-          sizeBytes: 12_000_000,
-        },
-        {
-          fileName: "Hades.exe",
-          relativePath: "x64/Hades.exe",
-          depth: 1,
-          sizeBytes: 5_000_000,
-        },
+        "easyrpg",
+        String.raw`D:\RPG\Yume Nikki\RPG_RT.ldb`,
+        "easyrpg|yume nikki",
       ],
-      [],
-      "Hades",
-    );
-    expect(candidates.map((item) => item.fileName)).toEqual(["Hades.exe"]);
+      ["easyrpg", String.raw`D:\RPG\Ib.zip#RPG_RT.ldb`, "easyrpg|ib"],
+      ["tyrquake", String.raw`D:\Games\Quake\id1\pak0.pak`, "quake|quake"],
+      ["dosbox_pure", String.raw`D:\DOS\Lemmings\START.BAT`, "dos|lemmings"],
+    ] as const) {
+      expect(content({ core, history }), history).toMatchObject({
+        value: expected,
+      });
+    }
+    // A folder's name is the player's own.
+    expect(
+      content({ core: "flycast", history: String.raw`D:\Crazy Taxi\disc.gdi` }),
+    ).toMatchObject({ shareable: false });
   });
+
+  it("does not take a folder of many games for one", () => {
+    for (const [core, history] of [
+      ["flycast", String.raw`D:\ROMs\Dreamcast\disc.gdi`],
+      ["swanstation", String.raw`D:\PlayStation\Track 01.bin`],
+      ["dosbox_pure", String.raw`D:\Games\dos\START.BAT`],
+      ["dosbox_pure", String.raw`D:\Games\START.BAT`],
+      ["dosbox_pure", String.raw`C:\Users\me\Downloads\START.BAT`],
+      ["snes9x", String.raw`D:\Hacks\game.sfc`],
+    ] as const) {
+      expect(read({ core, history }), history).toEqual(NOTHING);
+    }
+  });
+
+  it("rejects BIOS files, but no game that only sounds like one", () => {
+    for (const [core, file] of [
+      ["snes9x", "bios.bin"],
+      ["snes9x", "-test.sfc"],
+      ["snes9x", "DETECT.sfc"],
+      ["puae", "kick34005.A500"],
+      ["puae", "Kickstart v1.3 rev 34.5.rom"],
+      ["fbneo", "neogeo.zip"],
+      ["mgba", "gba_bios.zip#gba.bin"],
+    ] as const) {
+      expect(read({ core, history: `D:\\ROMs\\${file}` }), file).toEqual(
+        NOTHING,
+      );
+    }
+    expect(
+      value({ core: "fmsx", history: String.raw`D:\MSX\Kick It!.rom` }),
+    ).toBe("msx|kick it!");
+    expect(
+      value({ core: "puae", history: String.raw`D:\A\Kick Off 2.adf` }),
+    ).toBe("amiga|kick off 2");
+  });
+});
+
+describe("which source names the game", () => {
+  const first = String.raw`D:\ROMs\Super Mario World (USA).sfc`;
+  const second = String.raw`D:\ROMs\Chrono Trigger (USA).sfc`;
+
+  it("follows the player to the next game in the same window", () => {
+    const setup = (historyMtimeUnix?: number): Setup => ({
+      core: "snes9x",
+      args: launch("snes9x", first),
+      history: second,
+      state: { historyMtimeUnix },
+    });
+    expect(content(setup(STARTED + 60))).toMatchObject({
+      value: "snes|chrono trigger (usa)",
+      detectionSource: "recent_file",
+    });
+    // Written before this start: the last session's game.
+    for (const mtime of [STARTED - 60, STARTED, undefined]) {
+      expect(content(setup(mtime))).toMatchObject({
+        value: "snes|super mario world (usa)",
+        detectionSource: "launch_arguments",
+      });
+    }
+    // Without a start time nothing says the entry is newer.
+    expect(value({ ...setup(STARTED), startedAtUnix: 0 })).toBe(
+      "snes|super mario world (usa)",
+    );
+  });
+
+  it("ignores the arguments once another core runs", () => {
+    expect(
+      value({
+        core: "mgba",
+        args: launch("snes9x", first),
+        history: String.raw`D:\ROMs\Metroid Fusion.gba`,
+      }),
+    ).toBe("gba|metroid fusion");
+  });
+
+  it("does not trust the history of another core", () => {
+    expect(
+      read({ core: "dolphin", historyCore: "snes9x", history: first }),
+    ).toEqual(NOTHING);
+    expect(
+      read({
+        title: "RetroArch SomeOtherCore 1.0",
+        history: {
+          path: first,
+          corePath: dll("snes9x"),
+          coreName: "Nintendo - SNES / SFC (Snes9x)",
+        },
+      }),
+    ).toEqual(NOTHING);
+  });
+
+  it("accepts an unlisted core the history knows by name", () => {
+    expect(
+      value({
+        title: "RetroArch CustomSwanBuild 1.0",
+        history: {
+          path: String.raw`D:\ROMs\Metal Gear Solid.chd`,
+          corePath: dll("swanstation"),
+          coreName: "DETECT",
+        },
+      }),
+    ).toBe("ps1|metal gear solid");
+    expect(
+      value({
+        title: "RetroArch MyCore 2.1.0 abc1234",
+        history: {
+          path: String.raw`D:\ROMs\Tempest 2000.j64`,
+          corePath: dll("virtualjaguar"),
+          coreName: "Atari - Jaguar (MyCore)",
+        },
+      }),
+    ).toBe("jaguar|tempest 2000");
+  });
+
+  it("does not take the other window's game when two share a history", () => {
+    const shared = { historyShared: true, historyMtimeUnix: STARTED + 60 };
+    expect(read({ core: "snes9x", history: second, state: shared })).toEqual(
+      NOTHING,
+    );
+    expect(
+      value({
+        core: "snes9x",
+        args: launch("snes9x", first),
+        history: second,
+        state: shared,
+      }),
+    ).toBe("snes|super mario world (usa)");
+    expect(
+      value({
+        core: "swanstation",
+        history: String.raw`D:\PS1\Tekken 3 (USA).chd`,
+        openFiles: [String.raw`D:\PS1\Ridge Racer (USA).chd`],
+        state: shared,
+      }),
+    ).toBe("ps1|ridge racer (usa)");
+  });
+
+  it("does not take two files of one name for the same archive", () => {
+    expect(
+      value({
+        core: "snes9x",
+        args: launch("snes9x", String.raw`D:\Hacks\game1.zip`),
+        history: {
+          path: String.raw`E:\Other\game1.zip`,
+          innerName: "Zelda.sfc",
+          corePath: dll("snes9x"),
+        },
+      }),
+    ).toBe("snes|game1");
+    // The same one, written relative to the folder it was started in.
+    expect(
+      value({
+        core: "snes9x",
+        args: launch("snes9x", String.raw`..\ROMs\.\game1.zip`),
+        workingDirectory: String.raw`D:\RetroArch`,
+        history: {
+          path: String.raw`D:/ROMs/game1.zip`,
+          innerName: "Zelda.sfc",
+          corePath: dll("snes9x"),
+        },
+      }),
+    ).toBe("snes|zelda");
+  });
+
+  it("reads an open disc when the history is off", () => {
+    const openFiles = [
+      String.raw`C:\Users\philip\AppData\Local\NVIDIA\GLCache\abc.bin`,
+      String.raw`D:\BIOS\scph5501.bin`,
+      String.raw`D:\Emulation\System\PS1\Final Fantasy VII (USA) (Track 01).bin`,
+    ];
+    const state = { historyDisabled: true };
+    expect(content({ core: "swanstation", openFiles, state })).toMatchObject({
+      value: "ps1|final fantasy vii (usa)",
+      detectionSource: "open_file_handle",
+      shareable: true,
+    });
+    expect(
+      value({
+        core: "genesis_plus_gx",
+        openFiles: [String.raw`D:\ROMs\Sonic CD (USA).bin`],
+        state,
+      }),
+    ).toBe("segacd|sonic cd (usa)");
+    // Two different discs, and a core that streams none.
+    expect(
+      read({
+        core: "swanstation",
+        openFiles: [String.raw`D:\A game.chd`, String.raw`D:\B game.chd`],
+        state,
+      }),
+    ).toEqual(NOTHING);
+    expect(
+      read({
+        core: "fbneo",
+        openFiles: [String.raw`D:\Arcade\kinst\kinst.chd`],
+        state,
+      }),
+    ).toEqual(NOTHING);
+  });
+});
+
+describe("what may leave this PC", () => {
+  it("shares a known game file of a known console", () => {
+    expect(
+      content({
+        core: "fbneo",
+        history: String.raw`D:\Arcade\1942.zip`,
+      }),
+    ).toMatchObject({ value: "arcade|1942", shareable: true });
+  });
+
+  it("keeps everything else here", () => {
+    for (const [core, file] of [
+      ["snes9x", `${"a".repeat(110)}.sfc`],
+      ["snes9x", "Philip's Hack (USA).sfc"],
+      ["snes9x", "letter to mum.docx"],
+      ["snes9x", "(Hack).sfc"],
+      ["myowncore", "Some Game.sfc"],
+      ["mgba", "Some Game.7z"],
+    ] as const) {
+      expect(
+        content({ core, history: `D:\\ROMs\\${file}` }),
+        file,
+      ).toMatchObject({ kind: "rom", shareable: false });
+    }
+  });
+
+  it("shows a playlist's own name but never sends it", () => {
+    expect(
+      content({
+        core: "fbneo",
+        args: launch("fbneo", String.raw`D:\Arcade\mslug.zip`),
+        history: {
+          path: String.raw`D:\Arcade\mslug.zip`,
+          label: "Metal Slug - Super Vehicle-001 (World)",
+          corePath: dll("fbneo"),
+        },
+      }),
+    ).toMatchObject({
+      value: "arcade|mslug",
+      display: "Metal Slug - Super Vehicle-001 (World)",
+      searchHint: "Metal Slug - Super Vehicle-001",
+      shareableSearchHint: false,
+      detectionSource: "launch_arguments",
+    });
+  });
+});
+
+describe("RetroArch's arguments", () => {
+  const core = String.raw`C:\RetroArch\cores\snes9x_libretro.dll`;
+  const rom = String.raw`D:\ROMs\smw.sfc`;
+  const nothing = { corePath: null, contentPath: null };
+
+  it("finds core and game between other options", () => {
+    for (const args of [
+      ["-L", core, rom],
+      [`-L${core}`, rom],
+      ["-fL", core, rom],
+      ["-v", rom, "-L", core],
+      ["-L", core, "-H", rom],
+      ["-L", core, "--", rom],
+      ["--libretro", core, "--fullscreen", rom],
+      [`--libretro=${core}`, "--verbose", rom],
+      [
+        "-c",
+        String.raw`D:\my.cfg`,
+        "--appendconfig=a.cfg|b.cfg",
+        "-L",
+        core,
+        rom,
+      ],
+      ["-C", "netplay.example.com", "-L", core, rom],
+      ["--size", "640x480", "-d", "1:5", "-L", core, rom],
+      ["-L", `"${core}"`, `"${rom}"`],
+    ]) {
+      expect(parseRetroArchArgs(args), args.join(" ")).toEqual({
+        corePath: core,
+        contentPath: rom,
+      });
+    }
+  });
+
+  it("takes nothing when an option is unknown, cut off or opens the menu", () => {
+    for (const args of [
+      ["-L", core, "--brand-new", rom],
+      ["-L", core, "-Z", rom],
+      ["-L", core, rom, "--config"],
+      [rom, "-L"],
+      ["-L", core, "--menu", rom],
+      ["-L", core, "--subsystem", "sgb", rom, "b.gb"],
+    ]) {
+      expect(parseRetroArchArgs(args), args.join(" ")).toEqual(nothing);
+    }
+  });
+
+  it("reads a core's name from any spelling", () => {
+    for (const raw of [core, "snes9x_libretro", "SNES9X_libretro.DLL"]) {
+      expect(coreSlug(raw)).toBe("snes9x");
+    }
+    expect(coreSlug("DETECT")).toBeNull();
+    expect(coreSlug(null)).toBeNull();
+  });
+});
+
+it("reads the core from the title without the frame rate", () => {
+  expect(
+    readRetroArchWindowTitle("RetroArch Snes9x 1.63 af870e0 || FPS: 60.0"),
+  ).toEqual({ state: "core", core: "snes9x", name: "Snes9x 1.63 af870e0" });
+});
+
+it("excludes RetroArch from native library import candidates", () => {
+  const candidates = importExeCandidates(
+    [
+      ["retroarch.exe", "retroarch.exe", 0],
+      ["retroarch_debug.exe", "retroarch_debug.exe", 0],
+      ["Hades.exe", "x64/Hades.exe", 1],
+    ].map(([fileName, relativePath, depth]) => ({
+      fileName: String(fileName),
+      relativePath: String(relativePath),
+      depth: Number(depth),
+      sizeBytes: 12_000_000,
+    })),
+    [],
+    "Hades",
+  );
+  expect(candidates.map((item) => item.fileName)).toEqual(["Hades.exe"]);
 });

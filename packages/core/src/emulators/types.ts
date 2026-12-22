@@ -37,7 +37,10 @@ export type RetroArchState = {
   loadedCore?: string | null;
   modulesReadable: boolean;
   historyTop?: RetroArchHistoryEntry | null;
+  /** Off or without room for an entry. */
   historyDisabled?: boolean;
+  /** Another running RetroArch with the same core writes the same history. */
+  historyShared?: boolean;
   historyMtimeUnix?: number | null;
 };
 
@@ -46,6 +49,8 @@ export type RetroArchHistoryEntry = {
   label?: string | null;
   corePath?: string | null;
   coreName?: string | null;
+  /** The only ROM in the zip `path` names, when `path` does not say it. */
+  innerName?: string | null;
 };
 
 /** An Android app: its package, plus name and Play category when known. */
