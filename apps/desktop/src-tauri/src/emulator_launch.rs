@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 
 use crate::process::emulator::{
     CEMU_CONTENT_EXTENSIONS, DOLPHIN_CONTENT_EXTENSIONS, MGBA_CONTENT_EXTENSIONS,
-    PCSX2_CONTENT_EXTENSIONS,
+    FLYCAST_EXTENSIONS, PCSX2_CONTENT_EXTENSIONS, XEMU_EXTENSIONS,
 };
 const RPCS3_EXTENSIONS: &[&str] = &["bin", "self", "elf", "iso"];
 const PPSSPP_EXTENSIONS: &[&str] = &["iso", "cso", "chd", "pbp", "elf", "prx"];
@@ -277,6 +277,23 @@ fn is_cemu_idle(process: &ProcessSnapshot) -> bool {
     !started_with_game && !version.is_empty() && !version.contains(char::is_whitespace)
 }
 
+// Vita3K's -r takes the ID of an installed app. Only derive it from a
+// validated ux0/app/<TITLEID>/eboot.bin, never from arbitrary .bin files.
+fn vita3k_installed_id(path: &str) -> Option<&str> {
+    let mut parts = path.rsplit(['\\', '/']);
+    let file = parts.next()?;
+    let id = parts.next()?;
+    let app = parts.next()?;
+    let ux0 = parts.next()?;
+    (file.eq_ignore_ascii_case("eboot.bin")
+        && app.eq_ignore_ascii_case("app")
+        && ux0.eq_ignore_ascii_case("ux0")
+        && id.len() == 9
+        && id.as_bytes()[..4].iter().all(u8::is_ascii_alphabetic)
+        && id.as_bytes()[4..].iter().all(u8::is_ascii_digit))
+    .then_some(id)
+}
+
 static EMULATOR_LAUNCH_ADAPTERS: &[EmulatorLaunchAdapter] = &[
     EmulatorLaunchAdapter {
         id: "dosbox",
@@ -397,6 +414,59 @@ static EMULATOR_LAUNCH_ADAPTERS: &[EmulatorLaunchAdapter] = &[
         extensions: SHADPS4_EXTENSIONS,
         arguments: |path| vec![OsString::from("-g"), path.as_os_str().to_os_string()],
         is_idle: is_shadps4_idle,
+    },
+    // A generic caption may also belong to a loading or paused instance.
+    // Never auto-close these hosts to start another game.
+    EmulatorLaunchAdapter {
+        id: "project64",
+        label: "Project64",
+        extensions: &["z64", "n64", "v64", "rom", "zip", "7z"],
+        arguments: |path| vec![path.as_os_str().to_os_string()],
+        is_idle: |_| false,
+    },
+    EmulatorLaunchAdapter {
+        id: "snes9x",
+        label: "Snes9x",
+        extensions: &["sfc", "smc", "fig", "swc", "bs", "st", "zip", "gz", "jma", "msu1"],
+        arguments: |path| vec![path.as_os_str().to_os_string()],
+        is_idle: |_| false,
+    },
+    EmulatorLaunchAdapter {
+        id: "mesen",
+        label: "Mesen",
+        extensions: &[
+            "nes", "fds", "qd", "unif", "unf", "sfc", "smc", "fig", "bs", "st",
+            "gb", "gbc", "gbx", "gba", "pce", "sgx", "cue", "sms", "gg", "sg",
+            "col", "ws", "wsc", "zip", "7z",
+        ],
+        arguments: |path| vec![path.as_os_str().to_os_string()],
+        is_idle: |_| false,
+    },
+    EmulatorLaunchAdapter {
+        id: "vita3k",
+        label: "Vita3K",
+        extensions: &["bin"],
+        arguments: |path| {
+            let id = vita3k_installed_id(&path.to_string_lossy())
+                .expect("validated Vita3K path")
+                .to_ascii_uppercase();
+            vec![OsString::from("-r"), OsString::from(id)]
+        },
+        is_idle: |_| false,
+    },
+    EmulatorLaunchAdapter {
+        id: "xemu",
+        label: "xemu",
+        extensions: XEMU_EXTENSIONS,
+        arguments: |path| vec![OsString::from("-dvd_path"), path.as_os_str().to_os_string()],
+        is_idle: |_| false,
+    },
+    EmulatorLaunchAdapter {
+        id: "flycast",
+        label: "Flycast",
+        extensions: FLYCAST_EXTENSIONS,
+        arguments: |path| vec![path.as_os_str().to_os_string()],
+        is_idle: |_| false,
     },
 ];
 
@@ -561,6 +631,9 @@ fn verify_file(path: &Path, label: &str) -> Result<(), LaunchError> {
 }
 
 fn has_supported_extension(adapter: &EmulatorLaunchAdapter, path: &str) -> bool {
+    if adapter.id == "vita3k" {
+        return vita3k_installed_id(path).is_some();
+    }
     let lower = file_name(path).to_ascii_lowercase();
     adapter
         .extensions
@@ -807,6 +880,18 @@ mod tests {
     }
 
     #[test]
+    fn vita3k_starts_an_installed_app_by_id_only() {
+        let adapter = launch_adapter_for("vita3k").unwrap();
+        let path = r"D:\PS Vita\ux0\app\PCSE00120\eboot.bin";
+        assert!(has_supported_extension(adapter, path));
+        assert_eq!(
+            (adapter.arguments)(Path::new(path)),
+            vec![OsString::from("-r"), OsString::from("PCSE00120")]
+        );
+        assert!(!has_supported_extension(adapter, r"D:\other\PCSE00120\eboot.bin"));
+    }
+
+    #[test]
     fn validates_dolphin_extensions_and_guard_reentry() {
         let adapter = launch_adapter_for("dolphin").expect("Dolphin adapter");
         assert!(has_supported_extension(adapter, r"C:\Games\Game.RVZ"));
@@ -1036,6 +1121,11 @@ mod tests {
                 r"D:\PS3\dev_hdd0\game\BLUS30443\USRDIR\EBOOT.BIN",
                 vec![],
             ),
+            ("project64", r"D:\N64\Mario Kart 64.z64", vec![]),
+            ("snes9x", r"D:\SNES\Super Mario World.sfc", vec![]),
+            ("mesen", r"D:\NES\Metroid.nes", vec![]),
+            ("xemu", r"D:\Xbox\Halo.xiso.iso", vec!["-dvd_path"]),
+            ("flycast", r"D:\DC\Sonic Adventure.gdi", vec![]),
             ("ppsspp", r"D:\PSP\Crisis Core.iso", vec![]),
             ("duckstation", r"D:\PS1\Final Fantasy VII.cue", vec!["--"]),
             ("ryujinx", r"D:\Switch\Odyssey.nsp", vec![]),
@@ -1061,6 +1151,13 @@ mod tests {
             assert_eq!((adapter.arguments)(Path::new(path)), expected, "{id}");
         }
         for (id, path) in [
+            ("project64", r"D:\N64\game.sav"),
+            ("snes9x", r"D:\SNES\game.srm"),
+            ("mesen", r"D:\NES\movie.mmo"),
+            ("vita3k", r"D:\ux0\app\PCSE00001\other.bin"),
+            ("vita3k", r"D:\ux0\app\--version\eboot.bin"),
+            ("xemu", r"D:\Xbox\xbox_hdd.qcow2"),
+            ("flycast", r"D:\DC\track01.bin"),
             ("rpcs3", r"D:\PS3\save.sav"),
             ("ppsspp", r"D:\PSP\save.sav"),
             ("duckstation", r"D:\PS1\card.mcd"),

@@ -497,6 +497,12 @@ describe("values for adding your time", () => {
     expect(emulated("azahar")).toBe("Nintendo 3DS");
     expect(emulated("melonds")).toBe("Nintendo DS");
     expect(emulated("xenia")).toBe("Xbox 360");
+    expect(emulated("project64")).toBe("Nintendo 64");
+    expect(emulated("snes9x")).toBe("Super Nintendo");
+    expect(emulated("mesen")).toBeUndefined();
+    expect(emulated("vita3k")).toBe("PlayStation Vita");
+    expect(emulated("xemu")).toBe("Xbox");
+    expect(emulated("flycast")).toBe("Dreamcast");
     expect(emulated("bluestacks")).toBe("Mobile");
     expect(emulated("dosbox")).toBe("PC");
     // Dolphin runs GameCube and Wii games, mGBA Game Boy, Game Boy Color and

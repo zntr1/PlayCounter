@@ -1616,7 +1616,7 @@ export async function chooseEmulatorLaunchFile(
     directory: false,
     filters: [
       {
-        name: `${adapter.label} content`,
+        name: adapter.launch.filePattern ?? `${adapter.label} content`,
         extensions: [...adapter.launch.fileExtensions],
       },
     ],
@@ -1847,7 +1847,7 @@ export async function startEmulatorGame(
       directory: false,
       filters: [
         {
-          name: `${adapter.label} content`,
+          name: adapter.launch.filePattern ?? `${adapter.label} content`,
           extensions: [...adapter.launch.fileExtensions],
         },
       ],

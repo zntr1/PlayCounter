@@ -88,6 +88,18 @@ it("shows Load game and says which files can be dropped", async () => {
   expect(overlay()).toBeNull();
 });
 
+it("shows the Vita3K installation layout and rejects unrelated bin files", async () => {
+  await act(async () => root.render(<EmulatorView emulatorId="vita3k" />));
+  expect(container.textContent).toContain("ux0/app/");
+  await drag({ type: "enter", paths: ["D:/Vita/firmware.bin"] });
+  expect(overlay()?.textContent).toContain("eboot.bin");
+  await drag({ type: "drop", paths: ["D:/Vita/firmware.bin"] });
+  expect(startEmulatorGame).not.toHaveBeenCalled();
+  const file = "D:/Vita/ux0/app/PCSE00120/eboot.bin";
+  await drag({ type: "drop", paths: [file] });
+  expect(startEmulatorGame).toHaveBeenCalledWith("vita3k", file);
+});
+
 it("opens the file picker from Load game", async () => {
   await show();
   const button = [...container.querySelectorAll("button")].find(

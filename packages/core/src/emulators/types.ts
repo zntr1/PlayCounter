@@ -102,7 +102,9 @@ export type EmulatorTargetCompatibility =
 export interface EmulatorLaunchCapability {
   targetKinds: readonly ["file"];
   fileExtensions: readonly string[];
-  isValidContentFile(fileName: string): boolean;
+  /** Example when the file has to be in a particular location. */
+  filePattern?: string;
+  isValidContentFile(fileName: string, filePath?: string): boolean;
   identifyTarget(
     target: EmulatorFileLaunchTarget,
     context: EmulatorReadContext,
