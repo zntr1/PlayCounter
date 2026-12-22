@@ -42,8 +42,8 @@ export type RetroArchState = {
   /** The top entry can be from another running RetroArch. */
   historyShared?: boolean;
   historyMtimeUnix?: number | null;
-  /** The files in the zip RetroArch was started with. */
-  launchInnerNames?: string[];
+  /** The files in each zip the start arguments name, by the argument. */
+  launchZips?: Record<string, string[]>;
 };
 
 export type RetroArchHistoryEntry = {

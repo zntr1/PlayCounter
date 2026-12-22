@@ -147,6 +147,44 @@ describe("time before an emulator game is known", () => {
     expect(history()).toEqual([]);
   });
 
+  it("is one session when the server answers just after the pick", async () => {
+    await runTo(40);
+    let release!: (response: Response) => void;
+    const held = new Promise<Response>((resolve) => (release = resolve));
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith("/api/emulator/resolve")
+        ? held
+        : Response.json({ matches: [] }),
+    );
+    // The next lookup is due.
+    useAppStore.setState({
+      emulatorObservations: useAppStore
+        .getState()
+        .emulatorObservations.map((item) =>
+          item.kind === "content"
+            ? { ...item, lastCheckedAt: undefined }
+            : item,
+        ),
+    });
+    vi.setSystemTime(START + 45_000);
+    const scanning = scanProcessesNow();
+    await vi.waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(([url]) =>
+            String(url).endsWith("/api/emulator/resolve"),
+          ).length,
+      ).toBeGreaterThan(1),
+    );
+    vi.setSystemTime(START + 47_000);
+    await selectEmulatorGame(KEY, POKEMON);
+    release(Response.json({ results: [] }));
+    await scanning;
+    await unloadAt(80);
+    expect(history()).toEqual([{ startedAt: iso(0), durationSeconds: 80 }]);
+  });
+
   it("keeps an earlier play apart from the running one", async () => {
     await unloadAt(200);
     await runTo(1000);

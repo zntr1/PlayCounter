@@ -18,6 +18,7 @@ import {
   forgetEmulatorMapping,
   ignoreEmulatorContent,
   scanProcessesNow,
+  selectAmbiguousMatch,
   selectEmulatorGame,
   shareEmulatorMapping,
   stopTrackerForReset,
@@ -375,5 +376,120 @@ describe("a lookup answered after emulator detection was turned off", () => {
     server.answer({ results: [], matches: [] });
     await scanning;
     expect(useAppStore.getState().activeSessions).toEqual([]);
+  });
+});
+
+describe("a game picked while a scan waits for the server", () => {
+  const sessions = () =>
+    useAppStore
+      .getState()
+      .activeSessions.map(({ id, gameId }) => ({ id, gameId }));
+  const finished = () => useAppStore.getState().recentSessions;
+  /** A second program the server has to be asked about. */
+  const metroid = () => ({
+    ...mgba(),
+    pid: 8,
+    windowTitle: "mGBA - METROID (60 fps) - 0.10.5",
+  });
+  const program = (exeName: string, pid: number) => ({
+    exeName,
+    exePath: `C:/Games/${exeName}`,
+    pid,
+    startedAtUnix: 1,
+  });
+
+  async function scanWhile(
+    path: string,
+    change: () => unknown,
+    body: unknown = { results: [], matches: [] },
+  ) {
+    const server = holdAnswer(path);
+    const scanning = scanProcessesNow();
+    await server.wasAsked;
+    await change();
+    const picked = sessions();
+    server.answer(body);
+    await scanning;
+    await scanProcessesNow();
+    return picked;
+  }
+
+  it.each([
+    ["nothing", undefined],
+    ["another game", SHARED],
+  ])("keeps its session when the server names %s", async (_name, named) => {
+    processes = [mgba()];
+    const picked = await scanWhile(
+      "/api/emulator/resolve",
+      () => selectEmulatorGame(KEY, NEWER),
+      {
+        results: named
+          ? [{ key: KEY, confidence: "curated", game: named }]
+          : [],
+      },
+    );
+    expect(picked).toEqual([expect.objectContaining({ gameId: NEWER.id })]);
+    expect(sessions()).toEqual(picked);
+    expect(finished()).toEqual([]);
+  });
+
+  it("keeps the session of a corrected game while another one is looked up", async () => {
+    useAppStore.setState({ emulatorMappings: new Map([[KEY, mapped()]]) });
+    processes = [mgba()];
+    await scanProcessesNow();
+    const [before] = sessions();
+    processes = [mgba(), metroid()];
+    await scanWhile("/api/emulator/resolve", () =>
+      selectEmulatorGame(KEY, NEWER),
+    );
+    expect(sessions()).toEqual([{ id: before.id, gameId: NEWER.id }]);
+    expect(finished()).toEqual([]);
+  });
+
+  it.each([
+    ["forgotten", () => forgetEmulatorMapping(KEY)],
+    ["ignored", () => ignoreEmulatorContent(KEY)],
+  ])("does not start a game that was %s", async (_name, change) => {
+    useAppStore.setState({ emulatorMappings: new Map([[KEY, mapped()]]) });
+    processes = [mgba(), metroid()];
+    await scanWhile("/api/emulator/resolve", change);
+    expect(sessions()).toEqual([]);
+  });
+
+  it("keeps the session of a normal game as well", async () => {
+    useAppStore.getState().setAmbiguousMatch({
+      ...program("Race.exe", 9),
+      candidates: [SHARED, NEWER],
+      detectedAt: new Date().toISOString(),
+      lastCheckedAt: new Date().toISOString(),
+    });
+    processes = [program("Race.exe", 9), program("Other.exe", 10)];
+    const picked = await scanWhile("/api/match-processes", () =>
+      selectAmbiguousMatch("Race.exe", NEWER),
+    );
+    expect(picked).toEqual([expect.objectContaining({ gameId: NEWER.id })]);
+    expect(sessions()).toEqual(picked);
+    expect(finished()).toEqual([]);
+  });
+
+  it("keeps a normal game removed", async () => {
+    useAppStore.getState().setExeCacheEntry({
+      exeName: "Race.exe",
+      state: "matched",
+      gameId: SHARED.id,
+      igdbId: SHARED.igdbId,
+      gameName: SHARED.name,
+      coverUrl: "",
+      source: "igdb",
+      lastCheckedAt: new Date().toISOString(),
+    });
+    processes = [program("Race.exe", 9), program("Other.exe", 10)];
+    const server = holdAnswer("/api/match-processes");
+    const scanning = scanProcessesNow();
+    await server.wasAsked;
+    useAppStore.setState({ exeCache: new Map() });
+    server.answer({ matches: [] });
+    await scanning;
+    expect(sessions()).toEqual([]);
   });
 });

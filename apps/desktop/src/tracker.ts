@@ -254,7 +254,7 @@ import {
 import { adapterFor, isEmulatorExe } from "@playcounter/core/emulators/registry";
 import {
   accumulateObservationRuntime,
-  creditableSeconds,
+  finishedPlays,
   finishOpenPlay,
   reconcileEmulatorReadings,
   rejectedLookups,
@@ -1919,6 +1919,26 @@ function isEmulatorWatched(emulatorId: string) {
   );
 }
 
+/** The emulator games of this scan as they are linked now: the player can
+ *  pick, correct, forget or ignore one while the server answers. */
+function currentEmulatorMatches(resolved: readonly ProcessMatch[]) {
+  const { emulatorMappings } = useAppStore.getState();
+  return [...lastEmulatorRunningKeys].flatMap((contentKey) => {
+    const mapping = emulatorMappings.get(contentKey);
+    if (!mapping || !isEmulatorWatched(mapping.emulatorId)) return [];
+    const match = emulatorMappingToMatch(mapping);
+    if (!match) return [];
+    // One the server just named also knows since when it runs.
+    const known = resolved.find(
+      ({ game, emulator }) =>
+        emulator?.contentKey === contentKey &&
+        game.id === match.game.id &&
+        game.source === match.game.source,
+    );
+    return [known ?? match];
+  });
+}
+
 async function handleProcessSnapshot(
   processes: ProcessSnapshot[],
   reason: string,
@@ -1952,10 +1972,7 @@ async function handleProcessSnapshot(
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
   const matches = [
     ...(await resolveProcesses(candidates, { reason })),
-    ...emulatorMatches.filter(
-      (match) =>
-        !match.emulator || isEmulatorWatched(match.emulator.emulatorId),
-    ),
+    ...currentEmulatorMatches(emulatorMatches),
   ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
@@ -2777,40 +2794,10 @@ function applyEmulatorResolution(
   const nowIso = new Date(now).toISOString();
   const emulator = observationLaunchContext(observation);
   const open = observation.endedAt ? undefined : observation.openPlay;
-  const plays = observation.earlierPlays ?? [];
-  const waited = open
-    ? open.earlierSeconds
-    : creditableSeconds(observation, now);
-  const isWorthKeeping =
-    observation.endedAt !== undefined || waited >= MIN_BACKFILL_SECONDS;
-  const elsewhere = observation.countedElsewhere;
-  const finished: {
-    startedAt?: string;
-    endedAt: string;
-    accumulated: number;
-    elsewhere?: boolean;
-  }[] = isWorthKeeping
-    ? [
-        {
-          // Without times of its own: before the first play that has them.
-          endedAt:
-            plays[0]?.startedAt ??
-            observation.endedAt ??
-            open?.startedAt ??
-            nowIso,
-          accumulated: Math.round(
-            waited - plays.reduce((sum, play) => sum + play.seconds, 0),
-          ),
-          elsewhere,
-        },
-        ...plays.map(({ startedAt, endedAt, seconds }) => ({
-          startedAt,
-          endedAt,
-          accumulated: Math.round(seconds),
-          elsewhere,
-        })),
-      ]
-    : [];
+  const finished = finishedPlays(observation, now).map((play) => ({
+    ...play,
+    elsewhere: observation.countedElsewhere,
+  }));
   // The open play becomes the running session. If the game already has one,
   // that one counts, and only what came before it is added.
   const playing =
@@ -2821,13 +2808,19 @@ function applyEmulatorResolution(
         activeSessionKey(game.id, game.source, game.igdbId),
     );
   if (open && playing) {
-    const accumulated = playedSeconds(open, Date.parse(playing.startedAt));
-    if (accumulated >= MIN_BACKFILL_SECONDS) {
-      finished.push({ endedAt: playing.startedAt, accumulated });
+    const seconds = playedSeconds(open, Date.parse(playing.startedAt));
+    if (seconds >= MIN_BACKFILL_SECONDS) {
+      finished.push({
+        startedAt: new Date(
+          Date.parse(playing.startedAt) - seconds * 1000,
+        ).toISOString(),
+        endedAt: playing.startedAt,
+        seconds,
+        elsewhere: undefined,
+      });
     }
   }
-  for (const { startedAt, endedAt, accumulated, elsewhere } of finished) {
-    if (accumulated <= 0) continue;
+  for (const { startedAt, endedAt, seconds, elsewhere } of finished) {
     useAppStore.getState().addSession({
       id: createSessionId(),
       gameId: game.id,
@@ -2836,11 +2829,9 @@ function applyEmulatorResolution(
       coverUrl: game.coverUrl,
       source: game.source,
       exeName: "",
-      startedAt:
-        startedAt ??
-        new Date(Date.parse(endedAt) - accumulated * 1000).toISOString(),
+      startedAt,
       endedAt,
-      durationSeconds: accumulated,
+      durationSeconds: seconds,
       emulator,
       ...(elsewhere ? {} : playedHere()),
     });
@@ -3081,6 +3072,7 @@ async function resolveProcesses(
     options.reason === "startup" ||
     options.reason === "enrichment";
   let resultsByExe: MatchResults;
+  const linkedMeanwhile = new Set<ProcessSnapshot>();
   if (automatic) {
     // Network work never holds the local polling loop. A response is
     // consumed only after a fresh scan has checked paths and local links.
@@ -3099,10 +3091,27 @@ async function resolveProcesses(
     // An explicit retry supersedes any automatic lookup in progress.
     if (options.reason) context.background?.abort();
     resultsByExe = await queryProcessMatches(queryProcesses, context);
+    // The player can link, correct or remove a game while the server answers.
+    const { exeCache, scopedExeLinks } = useAppStore.getState();
+    matches.length = 0;
+    for (const process of processes) {
+      if (options.forceQueryKeys?.has(processCacheKey(process))) continue;
+      const linked = resolveCachedProcess(
+        process,
+        exeCache,
+        scopedExeLinks,
+        now,
+        ttlMs,
+      );
+      if (linked.state !== "matched") continue;
+      matches.push({ process, game: linked.game });
+      linkedMeanwhile.add(process);
+    }
     if (!isCurrentMatchContext(context)) return matches;
   }
 
   for (const process of queryProcesses) {
+    if (linkedMeanwhile.has(process)) continue;
     if (automatic && !ready?.instances.has(lookupInstance(process))) continue;
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.

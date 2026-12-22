@@ -8,6 +8,10 @@ import type {
   EmulatorReading,
   EmulatorRuntimeState,
 } from "@playcounter/core/emulators/types";
+import {
+  MIN_SESSION_DURATION_SECONDS,
+  isPersistableSession,
+} from "@playcounter/core/sessionPersistence";
 import { getT } from "../i18n";
 
 const t = getT("emulators");
@@ -417,6 +421,45 @@ export function finishOpenPlay(
       { startedAt: openPlay.startedAt, endedAt, seconds },
     ].slice(-MAX_EARLIER_PLAYS),
   };
+}
+
+/** What was played before the open play, as the sessions it makes. Time
+ *  without times of its own ends where the first play that has them starts. */
+export function finishedPlays(
+  observation: EmulatorContentObservation,
+  now: number,
+): { startedAt: string; endedAt: string; seconds: number }[] {
+  const open = observation.endedAt ? undefined : observation.openPlay;
+  const waited = open
+    ? open.earlierSeconds
+    : creditableSeconds(observation, now);
+  if (!observation.endedAt && waited < MIN_SESSION_DURATION_SECONDS) return [];
+  const plays = (observation.earlierPlays ?? []).map((play) => ({
+    ...play,
+    seconds: Math.round(play.seconds),
+  }));
+  const untimed = Math.round(
+    waited -
+      (observation.earlierPlays ?? []).reduce(
+        (sum, play) => sum + play.seconds,
+        0,
+      ),
+  );
+  const untimedEnd =
+    plays[0]?.startedAt ??
+    observation.endedAt ??
+    open?.startedAt ??
+    new Date(now).toISOString();
+  return [
+    {
+      startedAt: new Date(
+        Date.parse(untimedEnd) - untimed * 1000,
+      ).toISOString(),
+      endedAt: untimedEnd,
+      seconds: untimed,
+    },
+    ...plays,
+  ].filter((play) => isPersistableSession({ durationSeconds: play.seconds }));
 }
 
 export function accumulateObservationRuntime(

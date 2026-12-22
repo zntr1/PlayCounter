@@ -149,10 +149,10 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     const path = String.raw`D:\ROMs\Bundle.zip`;
     const started = {
       ...retroArch,
-      commandLine: ["retroarch.exe", "-L", "snes9x_libretro.dll", path],
+      commandLine: ["-L", "snes9x_libretro.dll", path],
       retroarch: {
         ...retroArch.retroarch,
-        launchInnerNames: ["Kirby.sfc", "README.md"],
+        launchZips: { [path]: ["Kirby.sfc", "README.md"] },
       },
     };
     const processes = [started];
@@ -406,6 +406,66 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     await act(() => root.unmount());
     return { text, buttons, placeholder };
   }
+
+  it.each([
+    [[40, 40], null, "Now tracking Kirby"],
+    [[61, 59], "1m", "Kirby added to History"],
+    [[90, 61], "2m", "Kirby added to History"],
+  ])(
+    "says what it saved of plays of %j seconds",
+    async (plays, saved, title) => {
+      const at = (seconds: number) =>
+        new Date(1_700_000_000_000 + seconds * 1000).toISOString();
+      const observation: EmulatorObservation = {
+        kind: "content",
+        key: "snes9x:rom:kirby",
+        emulatorId: "snes9x",
+        label: "Snes9x",
+        hostExeName: "snes9x.exe",
+        contentKind: "rom",
+        contentValue: "kirby",
+        display: "Kirby.sfc",
+        trust: "recognized",
+        shareable: false,
+        state: "ambiguous",
+        candidates: [
+          { id: 5, igdbId: 5, name: "Kirby", coverUrl: "", source: "igdb" },
+        ],
+        detectedAt: at(0),
+        endedAt: at(1000),
+        trackedSeconds: plays[0] + plays[1],
+        earlierPlays: plays.map((seconds, index) => ({
+          startedAt: at(index * 500),
+          endedAt: at(index * 500 + seconds),
+          seconds,
+        })),
+      };
+      useAppStore.setState({ emulatorObservations: [observation] });
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      await act(() =>
+        root.render(<EmulatorPickerCard observation={observation} />),
+      );
+      expect(container.textContent?.includes("waiting to be saved")).toBe(
+        saved !== null,
+      );
+      await act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((button) =>
+            button.getAttribute("aria-label")?.includes("as Kirby"),
+          )!
+          .click(),
+      );
+      const [toast] = useAppStore.getState().toasts;
+      expect(toast.title).toBe(title);
+      expect(toast.detail).toBe(
+        saved
+          ? `Saved ${saved} of playtime.`
+          : "Kirby.sfc is now linked on this PC.",
+      );
+      await act(() => root.unmount());
+    },
+  );
 
   it("names a choice by its own year and console, never by the file's", async () => {
     const container = document.createElement("div");
