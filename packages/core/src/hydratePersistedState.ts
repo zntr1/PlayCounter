@@ -23,7 +23,7 @@ import {
   type EmulatorLaunchCandidate,
   type EmulatorLaunchTarget,
 } from "./emulatorLaunch";
-import { adapterFor } from "./emulators/registry";
+import { adapterFor, isEmulatorExe } from "./emulators/registry";
 import type {
   EmulatorMapping,
   EmulatorMappingShare,
@@ -343,6 +343,8 @@ export function backfillLibraryExecutableCache(
     for (const exeName of entry.linkedExeNames) {
       // A generic name (Game.exe) is only ever linked to its folder.
       if (isGenericExeName(exeName)) continue;
+      // An emulator counts through its games. Older imports could link it.
+      if (isEmulatorExe(exeName)) continue;
       const key = exeName.toLowerCase();
       const existing = exeCache.get(key);
       if (existing?.state === "blacklisted") continue;

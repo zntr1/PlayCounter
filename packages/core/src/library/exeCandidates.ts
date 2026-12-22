@@ -1,5 +1,6 @@
 import type { LibraryKnownExecutable } from "@playcounter/shared";
 import type { ScannedExecutable } from "./types";
+import { isEmulatorExe } from "../emulators/registry";
 import { matchesProcessPatternSet } from "../ignoredProcessPatterns";
 import {
   comparableFileTitle,
@@ -93,6 +94,7 @@ export function importExeCandidates(
         item.fileName.toLowerCase().endsWith(".exe") &&
         (item.declared || item.sizeBytes >= 64 * 1024) &&
         !BLOCKED_NAMES.has(item.fileName.toLowerCase()) &&
+        !isEmulatorExe(item.fileName) &&
         !isInstallerOrCrashExecutable(item.fileName) &&
         !matchesProcessPatternSet(item.fileName, ignoredProcesses),
     )

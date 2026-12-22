@@ -5,6 +5,7 @@ import {
   launchFileBaseName,
 } from "@playcounter/core/gameLaunch";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { personalGameIdentity, useAppStore, type GameMetadata } from "../store";
 import {
   linkGameFileByHand,
@@ -33,6 +34,8 @@ export type GameFileCheck =
   | { kind: "invalid" }
   /** On the ignore list, ignored by the user, or in an ignored folder. */
   | { kind: "ignored"; file: GameFile }
+  /** The emulator's own program: its games count, not the emulator. */
+  | { kind: "emulator"; file: GameFile }
   | { kind: "software"; file: GameFile; name: string }
   /** Already counts for another game on this PC. */
   | { kind: "taken"; file: GameFile; game: Game }
@@ -101,6 +104,7 @@ export async function checkGameFile(
   const exePath = path.trim();
   if (!isWindowsExecutablePath(exePath)) return { kind: "invalid" };
   const file = { exeName: launchFileBaseName(exePath), exePath };
+  if (isEmulatorExe(file.exeName)) return { kind: "emulator", file };
   const key = file.exeName.toLowerCase();
   const state = useAppStore.getState();
   const cached = state.exeCache.get(key);

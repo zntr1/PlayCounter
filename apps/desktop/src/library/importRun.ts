@@ -5,6 +5,7 @@ import {
 import { useAppStore } from "../store";
 import { rateLimitDelay } from "../rateLimitedFetch";
 import type { LocalLinkRef } from "../localLinks";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { commitLibraryImports } from "./commit";
 import {
   libraryEntryKey,
@@ -101,7 +102,8 @@ function customLinkRefsForCommits(
       importedKeys.has(
         libraryEntryKey(entry.libraryProvider, entry.libraryExternalId),
       ) &&
-      entry.communitySuggestionId === undefined
+      entry.communitySuggestionId === undefined &&
+      !isEmulatorExe(entry.exeName)
     ) {
       refs.push({ kind: "exe", key });
     }
@@ -112,7 +114,8 @@ function customLinkRefsForCommits(
       entry.provider !== undefined &&
       entry.externalId !== undefined &&
       importedKeys.has(libraryEntryKey(entry.provider, entry.externalId)) &&
-      entry.communitySuggestionId === undefined
+      entry.communitySuggestionId === undefined &&
+      !isEmulatorExe(entry.exeName)
     ) {
       refs.push({ kind: "scoped", key });
     }

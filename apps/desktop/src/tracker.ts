@@ -251,7 +251,7 @@ import {
   disposeControllerBridge,
   initializeControllerBridge,
 } from "./controllerBridge";
-import { adapterFor } from "@playcounter/core/emulators/registry";
+import { adapterFor, isEmulatorExe } from "@playcounter/core/emulators/registry";
 import {
   accumulateObservationRuntime,
   creditableSeconds,
@@ -263,6 +263,7 @@ import {
   isShareableToken,
 } from "@playcounter/core/emulators/signals";
 import {
+  emulatorFileMessage,
   isShareableEmulatorMapping,
   type EmulatorShareContext,
 } from "./emulators/share";
@@ -8180,6 +8181,9 @@ export async function submitLocalLinkToCommunity(
     link.igdbId === undefined
   ) {
     return { kind: "not-applicable" };
+  }
+  if (isEmulatorExe(link.exeName)) {
+    return { kind: "failed", error: emulatorFileMessage(link.exeName) };
   }
   const endpoint = `${state.settings.apiEndpoint.replace(/\/+$/, "")}/api/community/suggestions`;
   try {

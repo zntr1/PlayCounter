@@ -1,5 +1,6 @@
 import type { LibraryKnownExecutable } from "@playcounter/shared";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { buildLibraryImportCommit } from "./importPlan";
 import {
   libraryEntryKey,
@@ -162,6 +163,7 @@ function knownWindowsExecutableNames(
           entry.platform === "windows" &&
           entry.kind === "exe" &&
           entry.value.trim().toLowerCase().endsWith(".exe") &&
+          !isEmulatorExe(entry.value.trim()) &&
           !matchesProcessPatternSet(
             entry.value.trim(),
             ignoredProcesses ?? new Set(),
