@@ -10,6 +10,7 @@ import { melondsAdapter } from "./melonds";
 import { mgbaAdapter } from "./mgba";
 import { pcsx2Adapter } from "./pcsx2";
 import { ppssppAdapter } from "./ppsspp";
+import { retroarchAdapter } from "./retroarch";
 import { rpcs3Adapter } from "./rpcs3";
 import { ryujinxAdapter } from "./ryujinx";
 import { shadps4Adapter } from "./shadps4";
@@ -38,6 +39,7 @@ const adapters = {
   xenia: xeniaAdapter,
   shadps4: shadps4Adapter,
   bluestacks: bluestacksAdapter,
+  retroarch: retroarchAdapter,
 } satisfies Record<EmulatorId, EmulatorAdapter>;
 
 export const EMULATORS: readonly EmulatorAdapter[] = Object.values(adapters);

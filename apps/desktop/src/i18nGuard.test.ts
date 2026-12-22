@@ -319,6 +319,7 @@ const BRANDS = new Set([
   "Xenia",
   "shadPS4",
   "BlueStacks",
+  "RetroArch",
   "Windows",
   "macOS",
   "Linux",

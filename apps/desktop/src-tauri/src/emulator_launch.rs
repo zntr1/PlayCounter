@@ -836,6 +836,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         };
         assert!(is_dolphin_idle(&idle));
         assert!(!is_dolphin_idle(&ProcessSnapshot {
@@ -890,6 +891,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         };
         assert!(is_dosbox_idle(&idle));
         assert!(!is_dosbox_idle(&ProcessSnapshot {
@@ -945,6 +947,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         };
         assert!(is_mgba_idle(&idle));
         assert!(!is_mgba_idle(&ProcessSnapshot {
@@ -989,6 +992,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         };
         assert!(is_cemu_idle(&idle));
         assert!(!is_cemu_idle(&ProcessSnapshot {
@@ -1025,6 +1029,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         }
     }
 
@@ -1214,6 +1219,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         }]);
         assert_eq!(
             launch_with_dependencies(
@@ -1268,6 +1274,7 @@ mod tests {
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         };
         let state = Arc::new(Mutex::new(vec![process]));
         let scanner = SharedScanner(Arc::clone(&state));

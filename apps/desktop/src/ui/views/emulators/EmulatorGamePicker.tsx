@@ -372,6 +372,15 @@ function GameGrid({
       {games.map((game) => {
         const current =
           currentGame?.id === game.id && currentGame.source === game.source;
+        const canShareCandidate = Boolean(
+          onSelectAndShare && game.id > 0 && game.source !== "custom",
+        );
+        const platformsLabel = game.platforms?.length
+          ? game.platforms.slice(0, 3).join(", ")
+          : platformLabel;
+        const platformsTitle = game.platforms?.length
+          ? game.platforms.join(", ")
+          : undefined;
         const content = (
           <div className="flex min-w-0 items-center gap-3 p-3">
             {game.coverUrl ? (
@@ -392,14 +401,17 @@ function GameGrid({
               >
                 {game.name}
               </span>
-              <span className="mt-1 block text-xs text-text-faint">
+              <span
+                className="mt-1 block truncate text-xs text-text-faint"
+                title={platformsTitle}
+              >
                 {game.releaseYear ? `${game.releaseYear} · ` : ""}
-                {platformLabel}
+                {platformsLabel}
               </span>
               <span className="mt-2 block text-xs font-medium text-accent-ink">
                 {current
                   ? t("Currently linked")
-                  : onSelectAndShare
+                  : canShareCandidate
                     ? t("From the database")
                     : t("Select this game")}
               </span>
@@ -416,7 +428,7 @@ function GameGrid({
           <div key={`${game.source}:${game.id}`} className={className}>
             {content}
           </div>
-        ) : onSelectAndShare ? (
+        ) : canShareCandidate && onSelectAndShare ? (
           <div key={`${game.source}:${game.id}`} className={className}>
             {content}
             <div className="border-t border-border bg-surface/40 p-2">

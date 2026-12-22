@@ -28,6 +28,24 @@ export type RawEmulatorSignals = {
   recentFile?: string;
   /** The Android app in front, from the emulator's own log (BlueStacks). */
   foregroundApp?: ForegroundApp;
+  /** Loaded core DLL and content_history.lpl snapshot (RetroArch). */
+  retroarch?: RetroArchState;
+};
+
+/** Loaded Libretro core and top history entry from RetroArch. */
+export type RetroArchState = {
+  loadedCore?: string | null;
+  modulesReadable: boolean;
+  historyTop?: RetroArchHistoryEntry | null;
+  historyDisabled?: boolean;
+  historyMtimeUnix?: number | null;
+};
+
+export type RetroArchHistoryEntry = {
+  path: string;
+  label?: string | null;
+  corePath?: string | null;
+  coreName?: string | null;
 };
 
 /** An Android app: its package, plus name and Play category when known. */

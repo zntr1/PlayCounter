@@ -326,6 +326,8 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
   xenia: "Xbox 360",
   shadps4: "PlayStation 4",
   bluestacks: "Mobile",
+  // RetroArch spans dozens of consoles and handhelds.
+  retroarch: undefined,
 };
 
 function sessionPlatform(session: Session): string | undefined {

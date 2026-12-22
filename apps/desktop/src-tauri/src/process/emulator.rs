@@ -9,6 +9,11 @@ pub const MGBA_CONTENT_EXTENSIONS: &[&str] = &["gba", "gb", "gbc", "sgb", "zip",
 pub const CEMU_CONTENT_EXTENSIONS: &[&str] = &["wud", "wux", "wua", "wuhb", "iso", "rpx", "elf"];
 /// Disc files DuckStation keeps open while a game runs.
 pub const DUCKSTATION_DISC_EXTENSIONS: &[&str] = &["bin", "img", "iso", "chd", "pbp", "ecm", "mdf"];
+/// Disc-streaming formats RetroArch cores keep open while running.
+pub const RETROARCH_OPEN_DISC_EXTENSIONS: &[&str] = &[
+    "chd", "iso", "rvz", "cso", "pbp", "gcz", "wia", "wbfs", "ciso", "mdf", "img", "bin", "gdi",
+    "cdi",
+];
 /// melonDS's config is a few KB; anything far larger is not its config.
 const MELONDS_CONFIG_MAX_BYTES: u64 = 256 * 1024;
 
@@ -178,6 +183,19 @@ pub static EMULATOR_HOSTS: &[EmulatorHost] = &[
         needs_command_line: false,
         needs_window_title: false,
         content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "retroarch",
+        exe_names: &[
+            "retroarch.exe",
+            "retroarch_debug.exe",
+            "retroarch_angle.exe",
+        ],
+        needs_command_line: true,
+        needs_window_title: true,
+        // Open disc handles are gated in windows.rs so idle RetroArch (no core
+        // loaded) performs zero handle duplication.
+        content_extensions: RETROARCH_OPEN_DISC_EXTENSIONS,
     },
 ];
 
@@ -679,6 +697,9 @@ mod tests {
             ("yuzu.exe", "yuzu"),
             ("suyu.exe", "suyu"),
             ("HD-Player.exe", "bluestacks"),
+            ("retroarch.exe", "retroarch"),
+            ("RetroArch_Debug.exe", "retroarch"),
+            ("RETROARCH_ANGLE.EXE", "retroarch"),
         ] {
             assert_eq!(host_for(name).map(|host| host.id), Some(id));
         }
@@ -702,6 +723,10 @@ mod tests {
             "BlueStacksAppplayerWeb.exe",
             "BlueStacksServices.exe",
             "BstkSVC.exe",
+            "retroarch-launcher.exe",
+            "retroarch_updater.exe",
+            "retroarch-installer.exe",
+            "notretroarch.exe",
         ] {
             assert!(host_for(name).is_none());
         }

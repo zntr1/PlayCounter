@@ -5,11 +5,16 @@ import {
 } from "@playcounter/core/emulators/provenance";
 import type { EmulatorMapping } from "@playcounter/core/emulators/types";
 
-describe.each(["pcsx2", "dolphin", "dosbox"])(
+describe.each(["pcsx2", "dolphin", "dosbox", "retroarch"])(
   "%s match provenance",
   (emulatorId) => {
     const contentKind = emulatorId === "dosbox" ? "program" : "rom";
-    const contentValue = emulatorId === "dosbox" ? "nfs.exe" : "game.iso";
+    const contentValue =
+      emulatorId === "dosbox"
+        ? "nfs.exe"
+        : emulatorId === "retroarch"
+          ? "snes|super mario world (usa)"
+          : "game.iso";
     const mapping: EmulatorMapping = {
       emulatorId,
       label: emulatorId,

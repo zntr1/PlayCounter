@@ -864,7 +864,8 @@ export type EmulatorId =
   | "melonds"
   | "xenia"
   | "shadps4"
-  | "bluestacks";
+  | "bluestacks"
+  | "retroarch";
 
 export type DesktopViewId =
   | "now"

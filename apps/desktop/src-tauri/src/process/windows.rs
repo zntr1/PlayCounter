@@ -1,4 +1,4 @@
-use super::{bluestacks, emulator, ProcessScanner, ProcessSnapshot};
+use super::{bluestacks, emulator, retroarch, ProcessScanner, ProcessSnapshot};
 use async_trait::async_trait;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -352,30 +352,52 @@ fn scan_blocking(
             let sys_proc = emulator_system
                 .as_ref()
                 .and_then(|system| system.process(Pid::from_u32(entry.pid)));
+            let command_line = host
+                .needs_command_line
+                .then(|| sys_proc.map(|process| emulator::sanitize_args(process.cmd())))
+                .flatten();
             let recent_file = (host.id == "melonds")
                 .then(|| entry.exe_path.as_deref().and_then(emulator::melonds_recent_rom))
                 .flatten();
+            let (retroarch_state, retroarch_internal_dirs) = if host.id == "retroarch" {
+                let (state, dirs) = retroarch::inspect_process(
+                    entry.pid,
+                    entry.exe_path.as_deref(),
+                    command_line.as_deref(),
+                );
+                (Some(state), Some(dirs))
+            } else {
+                (None, None)
+            };
+            let should_scan_open_files = !host.content_extensions.is_empty()
+                && match retroarch_state.as_ref() {
+                    Some(state) => state.loaded_core.is_some() || !state.modules_readable,
+                    None => true,
+                };
+            let open_files = should_scan_open_files
+                .then(|| emulator::open_content_files(entry.pid, host.content_extensions))
+                .flatten()
+                .map(|paths| match retroarch_internal_dirs.as_ref() {
+                    Some(dirs) => retroarch::filter_open_files(paths, dirs),
+                    None => paths,
+                })
+                .filter(|paths| host.id == "pcsx2" || !paths.is_empty());
             emulator_processes.push(ProcessSnapshot {
                 exe_name: entry.exe_name,
                 exe_path: entry.exe_path,
                 pid: entry.pid,
                 started_at_unix: entry.started_at_unix,
                 emulator_id: Some(host.id),
-                command_line: host
-                    .needs_command_line
-                    .then(|| sys_proc.map(|process| emulator::sanitize_args(process.cmd())))
-                    .flatten(),
+                command_line,
                 working_directory: sys_proc
                     .and_then(|process| process.cwd())
                     .map(|path| path.to_string_lossy().to_string())
                     .filter(|path| !path.is_empty()),
                 window_title: None,
-                open_files: (!host.content_extensions.is_empty())
-                    .then(|| emulator::open_content_files(entry.pid, host.content_extensions))
-                    .flatten()
-                    .filter(|paths| host.id == "pcsx2" || !paths.is_empty()),
+                open_files,
                 recent_file,
                 foreground_app: None,
+                retroarch: retroarch_state,
             });
             continue;
         }
@@ -392,6 +414,7 @@ fn scan_blocking(
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         });
     }
 

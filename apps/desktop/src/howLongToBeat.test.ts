@@ -504,6 +504,7 @@ describe("values for adding your time", () => {
     // player picks on HowLongToBeat.
     expect(emulated("dolphin")).toBeUndefined();
     expect(emulated("mgba")).toBeUndefined();
+    expect(emulated("retroarch")).toBeUndefined();
     expect(
       hltbPlatform([session(1, { origin: "playstation", console: "PS5" })]),
     ).toBe("PlayStation 5");

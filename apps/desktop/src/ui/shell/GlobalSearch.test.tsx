@@ -50,6 +50,7 @@ const escapeOwner: Record<ViewId, "title bar" | "page"> = {
   xenia: "title bar",
   shadps4: "title bar",
   bluestacks: "title bar",
+  retroarch: "title bar",
   games: "page",
   import: "title bar",
   accounts: "title bar",

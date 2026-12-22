@@ -93,6 +93,7 @@ import type {
   EmulatorObservation,
   ForegroundApp,
   KnownEmulator,
+  RetroArchState,
 } from "@playcounter/core/emulators/types";
 import { findTour } from "./ui/tour/tourDefinitions";
 import { manualLaunchTargetKey } from "@playcounter/core/gameLaunch";
@@ -209,6 +210,7 @@ export type ProcessSnapshot = {
   openFiles?: string[] | null;
   recentFile?: string | null;
   foregroundApp?: ForegroundApp | null;
+  retroarch?: RetroArchState | null;
 };
 
 const DISCOVERED_TIME: ReadonlySet<string> = new Set<keyof ExeCacheEntry>([

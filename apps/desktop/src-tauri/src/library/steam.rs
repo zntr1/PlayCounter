@@ -23,9 +23,14 @@ use windows_sys::Win32::{
 };
 
 const MAX_SCANNED_APPS: usize = 5_000;
-/// Steamworks Common Redistributables: installed with most games, never a game.
-const REDISTRIBUTABLES_APP_ID: &str = "228980";
+/// Steam apps that are never native games: Steamworks Common Redistributables
+/// (228980) and RetroArch (1118310, tracked through PlayCounter's emulator pipeline).
+const EXCLUDED_APP_IDS: &[&str] = &["228980", "1118310"];
 const MAX_VDF_BYTES: u64 = 8 * 1024 * 1024;
+
+fn is_excluded_app_id(app_id: &str) -> bool {
+    EXCLUDED_APP_IDS.contains(&app_id)
+}
 
 #[derive(Default)]
 struct LoginUser {
@@ -118,7 +123,7 @@ fn scan_root(
         .iter()
         .filter(|(app_id, manifest)| {
             !playtimes.contains_key(*app_id)
-                && app_id.as_str() != REDISTRIBUTABLES_APP_ID
+                && !is_excluded_app_id(app_id.as_str())
                 && manifest_installed(manifest)
         })
         .map(|(app_id, _)| app_id.clone())
@@ -245,7 +250,7 @@ impl Installs {
             .manifests
             .iter()
             .filter(|(app_id, manifest)| {
-                app_id.as_str() != REDISTRIBUTABLES_APP_ID && manifest_installed(manifest)
+                !is_excluded_app_id(app_id.as_str()) && manifest_installed(manifest)
             })
             .map(|(app_id, manifest)| InstalledGame {
                 external_id: app_id.clone(),
@@ -480,7 +485,7 @@ fn read_playtimes(root: &Path, account_id: u32) -> Result<BTreeMap<String, Local
     let apps = vdf::object(steam, "apps").ok_or("Steam localconfig has no apps section.")?;
     let mut result = BTreeMap::new();
     for (app_id, value) in apps {
-        if !valid_app_id(app_id) {
+        if !valid_app_id(app_id) || is_excluded_app_id(app_id.as_str()) {
             continue;
         }
         let vdf::Value::Object(app) = value else {
@@ -766,7 +771,15 @@ mod tests {
             "Steamworks Common Redistributables",
             "Steamworks Shared",
         );
+        add_manifest(&root, "1118310", "RetroArch", "RetroArch");
         add_playtime(&root, 7, "440", 10);
+        // Also ensure RetroArch is excluded even if Steam recorded playtime for it.
+        let config = root.join("userdata").join("7").join("config");
+        fs::write(
+            config.join("localconfig.vdf"),
+            "\"UserLocalConfigStore\"\n{\n\"Software\"\n{\n\"Valve\"\n{\n\"Steam\"\n{\n\"apps\"\n{\n\"440\"\n{\n\"Playtime\"\t\"10\"\n}\n\"1118310\"\n{\n\"Playtime\"\t\"120\"\n}\n}\n}\n}\n}\n}\n",
+        )
+        .unwrap();
 
         let result = scan_root(&root, 7, None).unwrap();
         let ids = result

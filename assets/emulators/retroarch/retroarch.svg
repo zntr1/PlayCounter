@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="retroarch-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#272c38"/>
+      <stop offset="100%" stop-color="#14171f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="184" height="184" rx="34" fill="url(#retroarch-bg)" stroke="#475066" stroke-width="4"/>
+  <!-- Classic RetroArch space-invader mark on an 11x8 grid (cell = 12px, origin 34,52) -->
+  <g fill="#f8fafc">
+    <!-- Row 0: antennae -->
+    <rect x="58" y="52" width="12" height="12"/>
+    <rect x="130" y="52" width="12" height="12"/>
+    <!-- Row 1: inner antennae -->
+    <rect x="70" y="64" width="12" height="12"/>
+    <rect x="118" y="64" width="12" height="12"/>
+    <!-- Row 2: brow -->
+    <rect x="58" y="76" width="84" height="12"/>
+    <!-- Row 3: eye row (eyes cut out at x=70 and x=118) -->
+    <rect x="46" y="88" width="24" height="12"/>
+    <rect x="82" y="88" width="36" height="12"/>
+    <rect x="130" y="88" width="24" height="12"/>
+    <!-- Row 4: full body -->
+    <rect x="34" y="100" width="132" height="12"/>
+    <!-- Row 5: lower body & arms -->
+    <rect x="34" y="112" width="12" height="12"/>
+    <rect x="58" y="112" width="84" height="12"/>
+    <rect x="154" y="112" width="12" height="12"/>
+    <!-- Row 6: arms & legs -->
+    <rect x="34" y="124" width="12" height="12"/>
+    <rect x="58" y="124" width="12" height="12"/>
+    <rect x="130" y="124" width="12" height="12"/>
+    <rect x="154" y="124" width="12" height="12"/>
+    <!-- Row 7: feet -->
+    <rect x="70" y="136" width="24" height="12"/>
+    <rect x="106" y="136" width="24" height="12"/>
+  </g>
+</svg>
