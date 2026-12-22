@@ -4701,6 +4701,8 @@ export function GameLibraryCard({
     setConfirmShareOpen(false);
     if (!primaryLocalLink) return;
     const outcome = await submitLocalLinkToCommunity(primaryLocalLink.ref);
+    // Changed in the meantime: this game no longer has the file.
+    if (outcome.kind === "not-applicable") return;
     if (outcome.kind === "failed") {
       addToast({
         tone: "error",

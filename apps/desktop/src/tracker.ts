@@ -1891,6 +1891,19 @@ export async function startEmulatorGame(
   return outcome;
 }
 
+/** Whether the player still wants this emulator watched. The settings can
+ *  change while a scan waits for the server. */
+function isEmulatorWatched(emulatorId: string) {
+  const { emulatorDetection, ignoredEmulatorIds } =
+    useAppStore.getState().settings;
+  return (
+    emulatorDetection !== false &&
+    !(ignoredEmulatorIds ?? []).some(
+      (id) => id.toLowerCase() === emulatorId.toLowerCase(),
+    )
+  );
+}
+
 async function handleProcessSnapshot(
   processes: ProcessSnapshot[],
   reason: string,
@@ -1899,18 +1912,9 @@ async function handleProcessSnapshot(
   const normalized = uniqueProcesses(processes);
   const detectionEnabled =
     useAppStore.getState().settings.emulatorDetection !== false;
-  const ignoredEmulatorIds = new Set(
-    (useAppStore.getState().settings.ignoredEmulatorIds ?? []).map((id) =>
-      id.toLowerCase(),
-    ),
+  const hostProcesses = normalized.filter(
+    (process) => process.emulatorId && isEmulatorWatched(process.emulatorId),
   );
-  const hostProcesses = detectionEnabled
-    ? normalized.filter(
-        (process) =>
-          Boolean(process.emulatorId) &&
-          !ignoredEmulatorIds.has(process.emulatorId!.toLowerCase()),
-      )
-    : [];
   const normalProcesses = normalized.filter((process) => !process.emulatorId);
   const emulatorMatches = detectionEnabled
     ? await applyEmulatorReadings(hostProcesses)
@@ -1933,7 +1937,10 @@ async function handleProcessSnapshot(
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
   const matches = [
     ...(await resolveProcesses(candidates, { reason })),
-    ...emulatorMatches,
+    ...emulatorMatches.filter(
+      (match) =>
+        !match.emulator || isEmulatorWatched(match.emulator.emulatorId),
+    ),
   ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
@@ -2621,6 +2628,9 @@ async function applyEmulatorReadings(
       }
       throw responseError(response);
     }
+    if (useAppStore.getState().settings.emulatorContentLookup === false) {
+      return matches;
+    }
     const body = response.data;
     const results = new Map(body.results.map((result) => [result.key, result]));
     for (const item of resolveIntent.items) {
@@ -2631,7 +2641,7 @@ async function applyEmulatorReadings(
           (candidate): candidate is EmulatorContentObservation =>
             candidate.kind === "content" && candidate.key === item.key,
         );
-      if (!observation) continue;
+      if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
       if (
         result?.game &&
         (result.confidence === "curated" || result.confidence === "probable") &&
@@ -4401,7 +4411,14 @@ export async function shareEmulatorMapping(
       submittedAt: new Date().toISOString(),
       curatedGameName: body.game?.name,
     };
-    useAppStore.getState().setEmulatorMapping({ ...mapping, share });
+    // The player can pick another game, forget or ignore this one while the
+    // server answers: only a link that still names the shared game is marked.
+    const current = useAppStore.getState().emulatorMappings.get(contentKey);
+    const isStillLinked =
+      current?.decision === "game" && current.gameId === mapping.gameId;
+    if (isStillLinked) {
+      useAppStore.getState().setEmulatorMapping({ ...current, share });
+    }
     if (share.status !== "already_curated") {
       const seenStatus: ContributionStatus = share.status;
       const key = emulatorContributionKey({
@@ -4416,7 +4433,7 @@ export async function shareEmulatorMapping(
           [key]: seenStatus,
         },
       }));
-      if (share.status === "rejected") {
+      if (share.status === "rejected" && isStillLinked) {
         const notification = emulatorContributionNotification(
           {
             emulatorId: mapping.emulatorId,
@@ -8185,6 +8202,13 @@ export async function submitLocalLinkToCommunity(
   if (isEmulatorExe(link.exeName)) {
     return { kind: "failed", error: emulatorFileMessage(link.exeName) };
   }
+  // The player can pick another game or remove the link while the server
+  // answers: then the answer changes nothing.
+  const isStillLinked = () => {
+    const { exeCache, scopedExeLinks } = useAppStore.getState();
+    const current = findLocalLink(ref, exeCache, scopedExeLinks);
+    return current?.source === "custom" && current.igdbId === link.igdbId;
+  };
   const endpoint = `${state.settings.apiEndpoint.replace(/\/+$/, "")}/api/community/suggestions`;
   try {
     const response = await requestJsonResponse<CommunityGameSuggestionResponse>(
@@ -8213,6 +8237,7 @@ export async function submitLocalLinkToCommunity(
     }
     const result = response.data;
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     if (result.igdbGame) {
       applyLocalLinkGameMatch(ref, result.igdbGame);
       return { kind: "already-known" };
@@ -8246,6 +8271,7 @@ export async function submitLocalLinkToCommunity(
     return { kind: "submitted" };
   } catch (error) {
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     useAppStore.setState((current) =>
       writeLocalLink(current, ref, { shareState: "failed" }),
     );
