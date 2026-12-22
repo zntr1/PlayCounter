@@ -2761,10 +2761,12 @@ async function applyEmulatorReadings(
           if (match) matches.push(match);
           continue;
         }
+        const candidates =
+          result?.candidates ?? (result?.game ? [result.game] : undefined);
         useAppStore.getState().setEmulatorObservation({
           ...observation,
-          state: result?.candidates?.length ? "ambiguous" : "unknown",
-          candidates: result?.candidates,
+          state: candidates?.length ? "ambiguous" : "unknown",
+          candidates,
         });
       }
     } catch (error) {
@@ -4733,9 +4735,7 @@ export async function forgetEmulatorMapping(contentKey: string) {
   if (!mapping) return;
   await endActiveEmulatorRoute(contentKey);
   state.removeEmulatorMapping(contentKey);
-  if (lastEmulatorRunningKeys.has(contentKey)) {
-    state.setEmulatorObservation(observationFromMapping(mapping));
-  }
+  state.setEmulatorObservation(observationFromMapping(mapping));
   persist();
   void requestProcessScan("after emulator mapping forgotten");
 }
@@ -4814,10 +4814,12 @@ async function endActiveEmulatorRoute(contentKey: string) {
   if (active) await endSession(active, undefined, "route-change");
 }
 
+/** Takes the place of a forgotten link, so that the next scan asks. */
 function observationFromMapping(
   mapping: EmulatorMapping,
 ): EmulatorContentObservation {
   const now = new Date().toISOString();
+  const isRunning = lastEmulatorRunningKeys.has(mapping.contentKey);
   return {
     kind: "content",
     key: mapping.contentKey,
@@ -4844,10 +4846,9 @@ function observationFromMapping(
           }),
     searchHint: mapping.display,
     state: "unknown",
+    autoResolve: false,
     detectedAt: now,
-    runningSince: lastEmulatorRunningKeys.has(mapping.contentKey)
-      ? now
-      : undefined,
+    ...(isRunning ? { runningSince: now } : { endedAt: now }),
   };
 }
 

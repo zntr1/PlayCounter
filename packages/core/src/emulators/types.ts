@@ -160,7 +160,8 @@ export type EmulatorContentObservation = {
   searchHint?: string;
   shareableSearchHint?: boolean;
   state: "resolving" | "ambiguous" | "unknown";
-  /** False while the user is deliberately choosing a replacement game. */
+  /** False once the player forgot which game it is: what the server knows is
+   *  then only a suggestion. */
   autoResolve?: boolean;
   candidates?: Game[];
   detectedAt: string;

@@ -118,7 +118,7 @@ describe("emulator reconciliation", () => {
     expect(result.intents).toEqual([]);
   });
 
-  it("keeps a manually opened replacement picker from resolving again", () => {
+  it("still looks up a forgotten game, for the suggestion", () => {
     const observation = {
       kind: "content" as const,
       key: "dosbox:program:doom.exe",
@@ -145,11 +145,11 @@ describe("emulator reconciliation", () => {
     });
 
     expect(result.intents.some((intent) => intent.type === "resolve")).toBe(
-      false,
+      true,
     );
     expect(result.observations[0]).toMatchObject({
       key: observation.key,
-      state: "unknown",
+      state: "resolving",
       autoResolve: false,
     });
   });

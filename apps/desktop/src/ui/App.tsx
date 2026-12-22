@@ -65,6 +65,7 @@ import {
   deactivateControllerMode,
 } from "../controllerBridge";
 import { emulatorAssetUrls } from "../emulators/assets";
+import { needsPick } from "../emulators/resolve";
 import {
   EMULATORS,
   EMULATOR_IDS,
@@ -707,7 +708,10 @@ export function App() {
   const emulatorMappings = useAppStore((state) => state.emulatorMappings);
   const emulatorReviewCount = (emulatorId: string) =>
     emulatorObservations.filter(
-      (item) => item.kind === "content" && item.emulatorId === emulatorId,
+      (item) =>
+        item.kind === "content" &&
+        item.emulatorId === emulatorId &&
+        needsPick(item),
     ).length +
     [...emulatorMappings.values()].filter(
       (mapping) =>
