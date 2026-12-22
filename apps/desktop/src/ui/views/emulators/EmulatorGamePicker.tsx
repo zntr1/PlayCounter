@@ -103,6 +103,7 @@ export function EmulatorGamePicker({
   const search = useEmulatorGameSearch(emulatorId);
   // The search takes no console, so it may not promise one.
   const searchesAllConsoles = Boolean(adapterFor(emulatorId)?.systemLabel);
+  const candidatesPlatform = searchesAllConsoles ? undefined : platformLabel;
 
   const select = (game: Game) => {
     if (
@@ -145,7 +146,7 @@ export function EmulatorGamePicker({
           <GameGrid
             games={suggested}
             contentDisplay={contentDisplay}
-            platformLabel={platformLabel}
+            platformLabel={candidatesPlatform}
             currentGame={currentGame}
             busy={busy}
             onSelect={select}
@@ -282,7 +283,7 @@ export function EmulatorGamePicker({
             <GameGrid
               games={search.results}
               contentDisplay={contentDisplay}
-              platformLabel={platformLabel}
+              platformLabel={candidatesPlatform}
               currentGame={currentGame}
               busy={busy}
               onSelect={select}
@@ -360,7 +361,8 @@ function GameGrid({
 }: {
   games: Game[];
   contentDisplay: string;
-  platformLabel: string;
+  /** For a game that does not say its own. */
+  platformLabel?: string;
   currentGame?: { id: number; source?: GameSource };
   busy: boolean;
   onSelect: (game: Game) => void;
@@ -380,6 +382,11 @@ function GameGrid({
         const platformsTitle = game.platforms?.length
           ? game.platforms.join(", ")
           : undefined;
+        // Two games of one name differ only in these.
+        const details = [game.releaseYear, platformsLabel]
+          .filter(Boolean)
+          .join(" · ");
+        const name = details ? `${game.name} (${details})` : game.name;
         const content = (
           <div className="flex min-w-0 items-center gap-3 p-3">
             {game.coverUrl ? (
@@ -404,8 +411,7 @@ function GameGrid({
                 className="mt-1 block truncate text-xs text-text-faint"
                 title={platformsTitle}
               >
-                {game.releaseYear ? `${game.releaseYear} · ` : ""}
-                {platformsLabel}
+                {details}
               </span>
               <span className="mt-2 block text-xs font-medium text-accent-ink">
                 {current
@@ -437,7 +443,7 @@ function GameGrid({
                 disabled={busy}
                 aria-label={t(
                   "Add {{contentDisplay}} as {{name}} and share the match",
-                  { contentDisplay, name: game.name },
+                  { contentDisplay, name },
                 )}
                 className="w-full min-w-0 px-2 text-xs font-semibold"
                 onClick={() => onSelectAndShare(game)}
@@ -453,7 +459,7 @@ function GameGrid({
             disabled={busy}
             aria-label={t("Track {{contentDisplay}} as {{name}}", {
               contentDisplay,
-              name: game.name,
+              name,
             })}
             className={cn(
               className,

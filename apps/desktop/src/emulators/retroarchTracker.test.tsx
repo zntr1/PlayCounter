@@ -393,6 +393,67 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     return { text, buttons, placeholder };
   }
 
+  it("names a choice by its own year and console, never by the file's", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root: Root = createRoot(container);
+    const aladdin = {
+      name: "Aladdin",
+      coverUrl: "",
+      source: "igdb",
+    } as const;
+    const suggested: Game[] = [
+      {
+        ...aladdin,
+        id: 1,
+        igdbId: 1,
+        releaseYear: 1993,
+        platforms: ["Super Nintendo", "Game Boy Advance"],
+      },
+      { ...aladdin, id: 2, igdbId: 2, releaseYear: 1993 },
+      { ...aladdin, id: 3, igdbId: 3 },
+    ];
+    const names = (emulatorId: string, share: boolean) => {
+      act(() =>
+        root.render(
+          <EmulatorGamePicker
+            emulatorId={emulatorId}
+            platformLabel="Mega Drive"
+            contentDisplay="Aladdin.md"
+            initialQuery="Aladdin"
+            suggested={suggested}
+            variant="dialog"
+            busy={false}
+            onSelect={vi.fn()}
+            onSelectAndShare={share ? vi.fn() : undefined}
+            onSelectCustom={vi.fn()}
+          />,
+        ),
+      );
+      return [...container.querySelectorAll("button")]
+        .map((button) => button.getAttribute("aria-label") ?? "")
+        .filter((label) => label.includes("Aladdin.md"));
+    };
+    try {
+      expect(names("retroarch", false)).toEqual([
+        "Track Aladdin.md as Aladdin (1993 · Super Nintendo, Game Boy Advance)",
+        "Track Aladdin.md as Aladdin (1993)",
+        "Track Aladdin.md as Aladdin",
+      ]);
+      expect(container.textContent).not.toContain("Mega Drive");
+      expect(names("retroarch", true)[0]).toBe(
+        "Add Aladdin.md as Aladdin (1993 · Super Nintendo, Game Boy Advance) and share the match",
+      );
+      // An emulator of one console is searched for that console only.
+      expect(names("dolphin", false)[2]).toBe(
+        "Track Aladdin.md as Aladdin (Mega Drive)",
+      );
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
   it("shows the console, and keeps the plain choice without a way to share", async () => {
     const observation: EmulatorObservation = {
       kind: "content",
