@@ -186,18 +186,42 @@ fullscreen for the TV.
 
 ### Emulators and PC ports
 
-The game, not just the emulator: with these fourteen emulators, each game gets
-its own cover, total and sessions.
+PlayCounter recognizes individual games in 23 emulators on Windows. Each
+game gets its own cover, playtime total and sessions.
 
-| Emulator    | Systems                   | Emulator | Systems         |
-| ----------- | ------------------------- | -------- | --------------- |
-| DOSBox      | DOS                       | PPSSPP   | PSP             |
-| Dolphin     | GameCube, Wii             | Cemu     | Wii U           |
-| PCSX2       | PlayStation 2             | Ryujinx  | Nintendo Switch |
-| DuckStation | PlayStation               | Eden     | Nintendo Switch |
-| RPCS3       | PlayStation 3             | Azahar   | Nintendo 3DS    |
-| mGBA        | Game Boy, Color, Advance  | melonDS  | Nintendo DS     |
-| Xenia       | Xbox 360                  | BlueStacks | Android       |
+| System | Emulator |
+| --- | --- |
+| NES, Famicom and other Mesen systems | Mesen |
+| SNES | Snes9x, Mesen |
+| Nintendo 64 | Project64 |
+| Game Boy, Game Boy Color, Game Boy Advance | mGBA, Mesen |
+| Nintendo DS, DSi | melonDS |
+| Nintendo 3DS | Azahar |
+| GameCube, Wii | Dolphin |
+| Wii U | Cemu |
+| Nintendo Switch | Ryujinx, Eden, yuzu, suyu |
+| PlayStation | DuckStation |
+| PlayStation 2 | PCSX2 |
+| PlayStation 3 | RPCS3 |
+| PlayStation 4 | shadPS4 |
+| PSP | PPSSPP |
+| PlayStation Vita | Vita3K |
+| Xbox | xemu |
+| Xbox 360 | Xenia |
+| Dreamcast | Flycast |
+| DOS | DOSBox |
+| Android | BlueStacks |
+
+- Leave Project64's ROM browser enabled so PlayCounter can tell when you
+  stop emulation. Snes9x detection uses the Windows version's title bar.
+- Mesen shows a ROM's filename without the extension. Give different games
+  distinct names, even if they run on different systems.
+- In Vita3K, install the game first. To launch it through PlayCounter, select
+  the installed game's `ux0/app/<ID>/eboot.bin`.
+- xemu tracks the mounted ISO or XISO until you eject it or close xemu.
+  Games installed only on the virtual hard drive aren't detected.
+- Flycast uses the open Dreamcast disc image or a matching startup file.
+  A window title alone can be customized, so it stays local for review.
 
 PC ports and recompiled games run as normal Windows programs, so they are
 tracked like any other game. Ship of Harkinian, 2 Ship 2 Harkinian and Zelda 64:
@@ -226,9 +250,7 @@ once in Discovered.
   port PlayCounter doesn't know yet can be matched once in Discovered
 - Watched folders that add games from your game folders and new launcher
   installs
-- Dedicated per-game emulator detection for DOSBox, Dolphin, PCSX2, mGBA, Cemu,
-  RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia and
-  BlueStacks, with local review for uncertain matches
+- [Per-game emulator detection](#emulators-and-pc-ports) with local review for uncertain matches
 - Searchable game library with launcher tabs, grid, list and covers-only
   layouts, shelves (also shelves that hide their games), statuses, S to F tiers
   and custom covers and banners

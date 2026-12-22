@@ -12,7 +12,9 @@ const t = getT("emulators");
 
 /** The file endings this emulator opens, as the player reads them. */
 export function emulatorFileEndings(emulatorId: EmulatorId) {
-  return (adapterFor(emulatorId).launch?.fileExtensions ?? [])
+  const launch = adapterFor(emulatorId).launch;
+  if (launch?.filePattern) return launch.filePattern;
+  return (launch?.fileExtensions ?? [])
     .map((extension) => `.${extension}`)
     .join(" ");
 }

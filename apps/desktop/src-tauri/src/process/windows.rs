@@ -1,7 +1,7 @@
 use super::{bluestacks, emulator, retroarch, ProcessScanner, ProcessSnapshot};
 use async_trait::async_trait;
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap},
     error::Error,
     ffi::c_void,
     mem, ptr,
@@ -381,7 +381,8 @@ fn scan_blocking(
                     Some(dirs) => retroarch::filter_open_files(paths, dirs),
                     None => paths,
                 })
-                .filter(|paths| host.id == "pcsx2" || !paths.is_empty());
+                // An empty scan distinguishes an ejected disc from unreadable handles.
+                .filter(|paths| matches!(host.id, "pcsx2" | "xemu") || !paths.is_empty());
             emulator_processes.push(ProcessSnapshot {
                 exe_name: entry.exe_name,
                 exe_path: entry.exe_path,
@@ -419,19 +420,15 @@ fn scan_blocking(
     }
 
     if !emulator_processes.is_empty() {
-        let title_pids = emulator_processes
+        let title_hosts = emulator_processes
             .iter()
-            .filter(|snapshot| {
-                snapshot
-                    .emulator_id
-                    .and_then(|id| emulator::EMULATOR_HOSTS.iter().find(|host| host.id == id))
-                    .map(|host| host.needs_window_title)
-                    .unwrap_or(false)
+            .filter_map(|snapshot| {
+                let host = emulator::host_for(&snapshot.exe_name)?;
+                host.needs_window_title.then_some((snapshot.pid, host.id))
             })
-            .map(|snapshot| snapshot.pid)
-            .collect::<HashSet<_>>();
-        if !title_pids.is_empty() {
-            let titles = emulator::window_titles_for(&title_pids);
+            .collect::<HashMap<_, _>>();
+        if !title_hosts.is_empty() {
+            let titles = emulator::window_titles_for(&title_hosts);
             for snapshot in &mut emulator_processes {
                 snapshot.window_title = titles.get(&snapshot.pid).cloned();
             }

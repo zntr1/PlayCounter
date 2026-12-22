@@ -865,6 +865,12 @@ export type EmulatorId =
   | "xenia"
   | "shadps4"
   | "bluestacks"
+  | "project64"
+  | "snes9x"
+  | "mesen"
+  | "vita3k"
+  | "xemu"
+  | "flycast"
   | "retroarch";
 
 export type DesktopViewId =

@@ -63,6 +63,7 @@ export function isValidEmulatorContentPath(
   return (
     adapterFor(emulatorId)?.launch?.isValidContentFile(
       launchFileBaseName(path),
+      path,
     ) === true
   );
 }

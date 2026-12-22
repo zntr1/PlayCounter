@@ -326,6 +326,12 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
   xenia: "Xbox 360",
   shadps4: "PlayStation 4",
   bluestacks: "Mobile",
+  project64: "Nintendo 64",
+  snes9x: "Super Nintendo",
+  mesen: undefined,
+  vita3k: "PlayStation Vita",
+  xemu: "Xbox",
+  flycast: "Dreamcast",
   // RetroArch spans dozens of consoles and handhelds.
   retroarch: undefined,
 };

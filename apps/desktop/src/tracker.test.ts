@@ -722,6 +722,106 @@ describe("PCSX2 tracking integration", () => {
   });
 });
 
+it.each([
+  [
+    "project64",
+    "Project64.exe",
+    "Banjo-Kazooie - Project64 3.0.1",
+    "banjo-kazooie",
+    null,
+  ],
+  [
+    "snes9x",
+    "snes9x-x64.exe",
+    "Chrono Trigger - Snes9x 1.63",
+    "chrono trigger",
+    null,
+  ],
+  ["mesen", "Mesen.exe", "Mesen - Mega Man 2", "mega man 2", null],
+  ["vita3k", "Vita3K.exe", "Gravity Rush (PCSA00011)", "pcsa00011", null],
+  ["xemu", "xemu.exe", null, "fable", "D:/Xbox/Fable.xiso.iso"],
+  [
+    "flycast",
+    "flycast.exe",
+    "Flycast - Shenmue",
+    "shenmue",
+    "D:/Dreamcast/Shenmue.chd",
+  ],
+] as const)(
+  "tracks a mapped game and stops while %s stays open",
+  async (emulatorId, exeName, title, contentValue, disc) => {
+    await scanProcessesNow();
+    await scanProcessesNow();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+      const contentKind = emulatorId === "vita3k" ? "title_id" : "rom";
+      const contentKey = [emulatorId, contentKind, contentValue].join(":");
+      const mapping = emulatorMapping({
+        emulatorId,
+        contentKey,
+        contentKind,
+        contentValue,
+        label: emulatorId,
+        display: contentValue,
+        gameName: contentValue,
+      });
+      useAppStore.setState({
+        emulatorMappings: new Map([[contentKey, mapping]]),
+        settings: {
+          ...useAppStore.getState().settings,
+          emulatorDetection: true,
+          emulatorContentLookup: false,
+          rememberLaunchPaths: true,
+          ignoredEmulatorIds: [],
+        },
+      });
+      let running = true;
+      invokeMock.mockImplementation(async (command: string) => {
+        if (command === "verify_emulator_content_paths")
+          return disc ? [{ path: disc, status: "ok" }] : [];
+        if (command !== "scan_processes") return undefined;
+        return [
+          {
+            exeName,
+            emulatorId,
+            exePath: "C:/Emulators/" + exeName,
+            pid: 7200,
+            startedAtUnix: 10,
+            commandLine: disc ? [disc] : [],
+            windowTitle: running ? title : null,
+            openFiles: running && disc ? [disc] : [],
+          },
+        ];
+      });
+      await scanProcessesNow();
+      if (disc) {
+        expect(
+          useAppStore.getState().emulatorAutoLaunchTargets.get(contentKey),
+        ).toMatchObject({ filePath: disc });
+      }
+      const emulator = expect.objectContaining({ emulatorId, contentKey });
+      expect(useAppStore.getState().activeSessions).toEqual([
+        expect.objectContaining({ gameId: 42, emulator }),
+      ]);
+      expect(useAppStore.getState().exeCache.has(exeName.toLowerCase())).toBe(
+        false,
+      );
+      vi.setSystemTime(new Date("2026-12-10T12:03:00Z"));
+      running = false;
+      await scanProcessesNow();
+      await scanProcessesNow();
+      await scanProcessesNow();
+      expect(useAppStore.getState().activeSessions).toEqual([]);
+      expect(useAppStore.getState().recentSessions).toEqual([
+        expect.objectContaining({ gameId: 42, durationSeconds: 180, emulator }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 describe("BlueStacks tracking integration", () => {
   const key = "bluestacks:title_id:com.kiloo.subwaysurf";
   type App = { package: string; label: string | null; category: string | null };
@@ -2231,6 +2331,21 @@ describe("game launching", () => {
     it.each([
       ["cemu", "Cemu.exe", "wua", cemuTitle, cemuKey],
       [
+        "project64",
+        "Project64.exe",
+        "z64",
+        "Mario Kart 64 (U) - Project64 3.0.1",
+        "project64:rom:mario kart 64 (u)",
+      ],
+      [
+        "snes9x",
+        "snes9x-x64.exe",
+        "sfc",
+        "Super Metroid - Snes9x 1.63",
+        "snes9x:rom:super metroid",
+      ],
+      ["mesen", "Mesen.exe", "nes", "Mesen - Zelda", "mesen:rom:zelda"],
+      [
         "rpcs3",
         "rpcs3.exe",
         "iso",
@@ -2337,6 +2452,41 @@ describe("game launching", () => {
             .getState()
             .entries.some((entry) => entry.message.includes(filePath)),
         ).toBe(false);
+      },
+    );
+
+    it.each([
+      [
+        "vita3k",
+        "Vita3K.exe",
+        "D:/Vita/ux0/app/PCSE00120/eboot.bin",
+        "Persona 4 Golden (PCSE00120)",
+        "vita3k:title_id:pcse00120",
+      ],
+      ["xemu", "xemu.exe", "D:/Xbox/Halo.xiso.iso", null, "xemu:rom:halo"],
+      [
+        "flycast",
+        "flycast.exe",
+        "D:/DC/Sonic Adventure.chd",
+        "Flycast - Sonic Adventure",
+        "flycast:rom:sonic adventure",
+      ],
+    ])(
+      "remembers the installed or mounted game for %s",
+      async (id, exe, path, title, key) => {
+        const { host, filePath } = configurePickedLaunch(id, exe, path);
+        await startEmulatorGame(id);
+        Object.assign(host, {
+          windowTitle: title,
+          openFiles: id === "vita3k" ? undefined : [filePath],
+        });
+        await scanProcessesNow();
+        expect(
+          useAppStore.getState().emulatorManualLaunchTargets.get(key),
+        ).toMatchObject({
+          filePath,
+          emulatorId: id,
+        });
       },
     );
 
