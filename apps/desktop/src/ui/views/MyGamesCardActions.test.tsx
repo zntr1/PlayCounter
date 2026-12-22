@@ -1004,6 +1004,50 @@ it("plays a PlayStation-only game on the console: no warning sign, and the card 
   expect(card().textContent).toContain("Not launchable");
 });
 
+it("doesn't warn on a game from an emulator PlayCounter tracks but can't start", async () => {
+  const emulator = {
+    emulatorId: "bluestacks",
+    label: "BlueStacks",
+    contentKey: "bluestacks:title_id:com.kiloo.subwaysurf",
+    display: "Subway Surf",
+    trust: "recognized" as const,
+  };
+  const game = {
+    gameId: 42,
+    igdbId: 420,
+    gameName: "Subway Surfers",
+    coverUrl: "",
+    source: "igdb" as const,
+  };
+  const played = {
+    ...game,
+    id: 1,
+    exeName: "",
+    startedAt: DATE,
+    endedAt: DATE,
+    durationSeconds: 120,
+    emulator,
+  };
+  useAppStore.setState({ recentSessions: [played] });
+  await act(() => root.render(<LibraryTestShell />));
+  expect(trackingWarning()).not.toBeNull();
+
+  await act(async () =>
+    useAppStore.getState().setEmulatorMapping({
+      ...emulator,
+      ...game,
+      contentKind: "title_id",
+      contentValue: "com.kiloo.subwaysurf",
+      decision: "game",
+      confidence: "user",
+      decidedAt: DATE,
+      lastSeenAt: DATE,
+    }),
+  );
+  expect(trackingWarning()).toBeNull();
+  expect(card().querySelector('[aria-label^="Play "]')).toBeNull();
+});
+
 // docs/nintendo-import-plan.md, "What gets built" 4: a game only from
 // Nintendo plays on the console like a PlayStation-only game.
 it("plays a Nintendo-only game on the console: no warning sign, no launch file, and the card says Not launchable", async () => {

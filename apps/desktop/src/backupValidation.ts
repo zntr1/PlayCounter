@@ -290,6 +290,10 @@ const contentObservation = object(
     candidates: array(game),
     lastCheckedAt: date,
     runningSince: date,
+    openPlay: object(
+      { startedAt: date, earlierSeconds: nonnegative },
+      { pausedMs: nonnegative, resumedAt: date },
+    ),
     trackedSeconds: nonnegative,
     countedElsewhere: boolean,
     endedAt: date,

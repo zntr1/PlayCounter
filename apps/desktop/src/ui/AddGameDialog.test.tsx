@@ -311,6 +311,19 @@ it("shows why a file is refused and writes nothing", async () => {
   expect(onClose).not.toHaveBeenCalled();
 });
 
+it("explains that an emulator is not a game's file", async () => {
+  await render();
+  await search("Hades");
+  await pickFile("D:\\Emulators\\Dolphin.exe");
+  await click("Add game");
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+    "Dolphin.exe is an emulator. PlayCounter counts the games you play in it, not the emulator itself.",
+  );
+  expect(useAppStore.getState().exeCache.size).toBe(0);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 it("confirms before sharing an unknown file, then shares it", async () => {
   serve("unknown");
   await render();

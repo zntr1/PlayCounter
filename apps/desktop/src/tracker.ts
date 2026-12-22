@@ -242,6 +242,7 @@ import {
   resetSleepWatch,
   skipSleepInPicker,
   skipSleepInSession,
+  skipSleepInObservation,
   skipSleepInStretch,
 } from "./sleepGap";
 import { milestoneMetricLabel,pickTopMilestone } from "./desktopOverlays";
@@ -250,7 +251,7 @@ import {
   disposeControllerBridge,
   initializeControllerBridge,
 } from "./controllerBridge";
-import { adapterFor } from "@playcounter/core/emulators/registry";
+import { adapterFor, isEmulatorExe } from "@playcounter/core/emulators/registry";
 import {
   accumulateObservationRuntime,
   creditableSeconds,
@@ -263,6 +264,7 @@ import {
   isShareableToken,
 } from "@playcounter/core/emulators/signals";
 import {
+  emulatorFileMessage,
   isShareableEmulatorMapping,
   type EmulatorShareContext,
 } from "./emulators/share";
@@ -385,6 +387,9 @@ type ProcessMatch = {
   process: ProcessSnapshot;
   game: Game;
   startedAt?: string;
+  /** Sleep already left out since `startedAt`. */
+  pausedMs?: number;
+  resumedAt?: string;
   emulator?: EmulatorLaunchContext;
 };
 
@@ -909,7 +914,11 @@ export function hydrate(options: {
     emulatorObservations: (persisted.emulatorObservations ?? []).map(
       (observation) => {
         if (running || observation.kind !== "content") return observation;
-        const { runningSince: _runningSince, ...rest } = observation;
+        const {
+          runningSince: _runningSince,
+          openPlay: _openPlay,
+          ...rest
+        } = observation;
         return rest;
       },
     ),
@@ -1891,6 +1900,19 @@ export async function startEmulatorGame(
   return outcome;
 }
 
+/** Whether the player still wants this emulator watched. The settings can
+ *  change while a scan waits for the server. */
+function isEmulatorWatched(emulatorId: string) {
+  const { emulatorDetection, ignoredEmulatorIds } =
+    useAppStore.getState().settings;
+  return (
+    emulatorDetection !== false &&
+    !(ignoredEmulatorIds ?? []).some(
+      (id) => id.toLowerCase() === emulatorId.toLowerCase(),
+    )
+  );
+}
+
 async function handleProcessSnapshot(
   processes: ProcessSnapshot[],
   reason: string,
@@ -1899,18 +1921,9 @@ async function handleProcessSnapshot(
   const normalized = uniqueProcesses(processes);
   const detectionEnabled =
     useAppStore.getState().settings.emulatorDetection !== false;
-  const ignoredEmulatorIds = new Set(
-    (useAppStore.getState().settings.ignoredEmulatorIds ?? []).map((id) =>
-      id.toLowerCase(),
-    ),
+  const hostProcesses = normalized.filter(
+    (process) => process.emulatorId && isEmulatorWatched(process.emulatorId),
   );
-  const hostProcesses = detectionEnabled
-    ? normalized.filter(
-        (process) =>
-          Boolean(process.emulatorId) &&
-          !ignoredEmulatorIds.has(process.emulatorId!.toLowerCase()),
-      )
-    : [];
   const normalProcesses = normalized.filter((process) => !process.emulatorId);
   const emulatorMatches = detectionEnabled
     ? await applyEmulatorReadings(hostProcesses)
@@ -1933,7 +1946,10 @@ async function handleProcessSnapshot(
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
   const matches = [
     ...(await resolveProcesses(candidates, { reason })),
-    ...emulatorMatches,
+    ...emulatorMatches.filter(
+      (match) =>
+        !match.emulator || isEmulatorWatched(match.emulator.emulatorId),
+    ),
   ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
@@ -2076,6 +2092,8 @@ async function handleProcessSnapshot(
       }
       startSession(match.process, match.game, {
         startedAt: match.startedAt,
+        pausedMs: match.pausedMs,
+        resumedAt: match.resumedAt,
         emulator: match.emulator,
         origin: "automatic",
         targetPids: group.targetPids,
@@ -2679,7 +2697,9 @@ async function applyEmulatorReadings(
               Date.now() + 30 * 60_000,
             );
           }
-          const others = items.filter((item) => !rejected.has(item));
+          const others = items.filter(
+            (item) => !rejected.has(item) && isEmulatorWatched(item.emulatorId),
+          );
           if (canRetry && rejected.size > 0 && others.length > 0) {
             failLookup([...rejected], responseError(response));
             await lookUp(others, false);
@@ -2702,7 +2722,7 @@ async function applyEmulatorReadings(
             (candidate): candidate is EmulatorContentObservation =>
               candidate.kind === "content" && candidate.key === item.key,
           );
-        if (!observation) continue;
+        if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
         if (
           result?.game &&
           (result.confidence === "curated" ||
@@ -2749,13 +2769,39 @@ function applyEmulatorResolution(
 
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const accumulated = creditableSeconds(observation, now);
   const emulator = observationLaunchContext(observation);
-  if (
-    accumulated > 0 &&
-    (observation.endedAt || accumulated >= MIN_BACKFILL_SECONDS)
-  ) {
-    const endedAt = observation.endedAt ?? nowIso;
+  const open = observation.endedAt ? undefined : observation.openPlay;
+  const finished = [
+    {
+      endedAt: observation.endedAt ?? open?.startedAt ?? nowIso,
+      accumulated: open
+        ? Math.round(open.earlierSeconds)
+        : creditableSeconds(observation, now),
+      elsewhere: observation.countedElsewhere,
+    },
+  ];
+  // The open play becomes the running session. If the game already has one,
+  // that one counts, and only what came before it is added.
+  const playing =
+    open &&
+    state.activeSessions.find(
+      (session) =>
+        sessionIdentityKey(session) ===
+        activeSessionKey(game.id, game.source, game.igdbId),
+    );
+  if (open && playing) {
+    finished.push({
+      endedAt: playing.startedAt,
+      accumulated: playedSeconds(open, Date.parse(playing.startedAt)),
+      elsewhere: undefined,
+    });
+  }
+  for (const { endedAt, accumulated, elsewhere } of finished) {
+    if (
+      accumulated <= 0 ||
+      (!observation.endedAt && accumulated < MIN_BACKFILL_SECONDS)
+    )
+      continue;
     useAppStore.getState().addSession({
       id: createSessionId(),
       gameId: game.id,
@@ -2770,7 +2816,7 @@ function applyEmulatorResolution(
       endedAt,
       durationSeconds: accumulated,
       emulator,
-      ...(observation.countedElsewhere ? {} : playedHere()),
+      ...(elsewhere ? {} : playedHere()),
     });
   }
 
@@ -2800,13 +2846,18 @@ function applyEmulatorResolution(
   logRuntime(
     `emulator mapped ${observation.label} ${observation.display} -> ${game.name}`,
   );
-  return observation.endedAt ? null : emulatorMappingToMatch(mapping, nowIso);
+  const match = observation.endedAt ? null : emulatorMappingToMatch(mapping);
+  return (
+    match && {
+      ...match,
+      startedAt: open?.startedAt ?? nowIso,
+      pausedMs: open?.pausedMs,
+      resumedAt: open?.resumedAt,
+    }
+  );
 }
 
-function emulatorMappingToMatch(
-  mapping: EmulatorMapping,
-  startedAt?: string,
-): ProcessMatch | null {
+function emulatorMappingToMatch(mapping: EmulatorMapping): ProcessMatch | null {
   if (
     mapping.decision !== "game" ||
     mapping.gameId === undefined ||
@@ -2827,7 +2878,6 @@ function emulatorMappingToMatch(
       coverUrl: mapping.coverUrl ?? "",
       source: mapping.source ?? "igdb",
     },
-    startedAt,
     emulator: mappingLaunchContext(mapping),
   };
 }
@@ -4439,7 +4489,14 @@ export async function shareEmulatorMapping(
       submittedAt: new Date().toISOString(),
       curatedGameName: body.game?.name,
     };
-    useAppStore.getState().setEmulatorMapping({ ...mapping, share });
+    // The player can pick another game, forget or ignore this one while the
+    // server answers: only a link that still names the shared game is marked.
+    const current = useAppStore.getState().emulatorMappings.get(contentKey);
+    const isStillLinked =
+      current?.decision === "game" && current.gameId === mapping.gameId;
+    if (isStillLinked) {
+      useAppStore.getState().setEmulatorMapping({ ...current, share });
+    }
     if (share.status !== "already_curated") {
       const seenStatus: ContributionStatus = share.status;
       const key = emulatorContributionKey({
@@ -4454,7 +4511,7 @@ export async function shareEmulatorMapping(
           [key]: seenStatus,
         },
       }));
-      if (share.status === "rejected") {
+      if (share.status === "rejected" && isStillLinked) {
         const notification = emulatorContributionNotification(
           {
             emulatorId: mapping.emulatorId,
@@ -4573,6 +4630,8 @@ export async function selectEmulatorGame(contentKey: string, game: Game) {
   if (match) {
     startSession(match.process, match.game, {
       startedAt: match.startedAt,
+      pausedMs: match.pausedMs,
+      resumedAt: match.resumedAt,
       emulator: match.emulator,
       origin: "manual",
     });
@@ -7202,7 +7261,7 @@ function skipTimeAsleep() {
       ),
       emulatorObservations: state.emulatorObservations.map((observation) =>
         observation.kind === "content"
-          ? skipSleepInStretch(observation, gap)
+          ? skipSleepInObservation(observation, gap)
           : observation,
       ),
       exeCache,
@@ -8218,6 +8277,16 @@ export async function submitLocalLinkToCommunity(
   ) {
     return { kind: "not-applicable" };
   }
+  if (isEmulatorExe(link.exeName)) {
+    return { kind: "failed", error: emulatorFileMessage(link.exeName) };
+  }
+  // The player can pick another game or remove the link while the server
+  // answers: then the answer changes nothing.
+  const isStillLinked = () => {
+    const { exeCache, scopedExeLinks } = useAppStore.getState();
+    const current = findLocalLink(ref, exeCache, scopedExeLinks);
+    return current?.source === "custom" && current.igdbId === link.igdbId;
+  };
   const endpoint = `${state.settings.apiEndpoint.replace(/\/+$/, "")}/api/community/suggestions`;
   try {
     const response = await requestJsonResponse<CommunityGameSuggestionResponse>(
@@ -8246,6 +8315,7 @@ export async function submitLocalLinkToCommunity(
     }
     const result = response.data;
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     if (result.igdbGame) {
       applyLocalLinkGameMatch(ref, result.igdbGame);
       return { kind: "already-known" };
@@ -8279,6 +8349,7 @@ export async function submitLocalLinkToCommunity(
     return { kind: "submitted" };
   } catch (error) {
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     useAppStore.setState((current) =>
       writeLocalLink(current, ref, { shareState: "failed" }),
     );

@@ -290,6 +290,7 @@ export function reconcileEmulatorReadings(input: {
       runningSince: previous?.runningSince,
       trackedSeconds: previous?.trackedSeconds,
       countedElsewhere: previous?.countedElsewhere,
+      openPlay: previous?.openPlay,
     };
     const checkedAt = observation.lastCheckedAt
       ? Date.parse(observation.lastCheckedAt)
@@ -402,9 +403,19 @@ export function accumulateObservationRuntime(
   checkpointMs = 60_000,
 ) {
   const nowIso = new Date(now).toISOString();
-  return observations.map((observation): EmulatorObservation => {
-    if (observation.kind !== "content") return observation;
+  return observations.map((seen): EmulatorObservation => {
+    if (seen.kind !== "content") return seen;
+    let observation = seen;
     if (runningKeys.has(observation.key)) {
+      if (!observation.runningSince || !observation.openPlay) {
+        observation = {
+          ...observation,
+          openPlay: {
+            startedAt: observation.runningSince ?? nowIso,
+            earlierSeconds: observation.trackedSeconds ?? 0,
+          },
+        };
+      }
       if (!observation.runningSince) {
         return { ...observation, runningSince: nowIso, endedAt: undefined };
       }
@@ -425,7 +436,11 @@ export function accumulateObservationRuntime(
     if (!observation.runningSince) return observation;
     const since = Date.parse(observation.runningSince);
     const elapsed = Number.isFinite(since) ? Math.max(0, now - since) : 0;
-    const { runningSince: _runningSince, ...rest } = observation;
+    const {
+      runningSince: _runningSince,
+      openPlay: _openPlay,
+      ...rest
+    } = observation;
     return {
       ...rest,
       trackedSeconds: (observation.trackedSeconds ?? 0) + elapsed / 1000,

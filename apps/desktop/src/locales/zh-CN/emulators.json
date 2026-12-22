@@ -1,4 +1,5 @@
 {
+  "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.": "{{exeName}} 是模拟器。PlayCounter 统计的是你在其中玩的游戏，而不是模拟器本身。",
   "{{label}} games PlayCounter remembers and recognizes automatically.": "PlayCounter 会记住并自动识别的 {{label}} 游戏。",
   "No recognized {{label}} games yet": "还没有识别到 {{label}} 游戏",
   "Sample match forgotten. The five sample sessions remain in History.": "已清除示例匹配。五条示例游玩记录仍保留在历史中。",

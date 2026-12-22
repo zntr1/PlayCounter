@@ -167,7 +167,19 @@ export type EmulatorContentObservation = {
   trackedSeconds?: number;
   /** Part of trackedSeconds came in with a backup (see ExeCacheEntry). */
   countedElsewhere?: boolean;
+  /** The play going on now. It becomes the session once the game is known;
+   *  what was played before it is a session of its own. */
+  openPlay?: EmulatorOpenPlay;
   endedAt?: string;
+};
+
+export type EmulatorOpenPlay = {
+  startedAt: string;
+  /** Sleep left out since `startedAt`, as on a session. */
+  pausedMs?: number;
+  resumedAt?: string;
+  /** trackedSeconds from before `startedAt`. */
+  earlierSeconds: number;
 };
 
 export type EmulatorHostNotice = {

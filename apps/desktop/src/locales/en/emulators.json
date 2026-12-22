@@ -1,4 +1,5 @@
 {
+  "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.": "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.",
   "{{label}} games PlayCounter remembers and recognizes automatically.": "{{label}} games PlayCounter remembers and recognizes automatically.",
   "No recognized {{label}} games yet": "No recognized {{label}} games yet",
   "Sample match forgotten. The five sample sessions remain in History.": "Sample match forgotten. The five sample sessions remain in History.",

@@ -99,6 +99,11 @@ export function EmulatorPickerCard({
       const shareOutcome = share
         ? await shareEmulatorMapping(observation.key)
         : null;
+      // Another game was picked while the server answered: it has its own message.
+      const linkedNow = useAppStore
+        .getState()
+        .emulatorMappings.get(observation.key);
+      if (share && linkedNow?.gameId !== game.id) return;
       const shareDetail =
         shareOutcome?.kind === "shared"
           ? shareOutcome.share.status === "already_curated"

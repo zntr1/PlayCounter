@@ -1,0 +1,226 @@
+// An emulator game counts from the moment it runs, not from the moment the
+// player (or the server) says which game it is.
+import type { Game } from "@playcounter/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({
+  convertFileSrc: (value: string) => value,
+  invoke: invokeMock,
+}));
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.9.0" }));
+
+import { useAppStore } from "./store";
+import {
+  hydrate,
+  persist,
+  resumeSession,
+  pauseSession,
+  scanProcessesNow,
+  selectEmulatorGame,
+  stopTrackerForReset,
+} from "./tracker";
+import { resetSleepWatch } from "./sleepGap";
+
+const START = Date.parse("2026-12-20T18:00:00.000Z");
+const POKEMON: Game = {
+  id: 42,
+  igdbId: 42,
+  name: "Pokémon FireRed Version",
+  coverUrl: "",
+  source: "igdb",
+};
+const KEY = "mgba:rom:pokemon fire";
+
+const storage = new Map<string, string>();
+let processes: unknown[] = [];
+let answer: () => unknown;
+
+const mgba = (game: string | null, pid = 7) => ({
+  exeName: "mGBA.exe",
+  exePath: "C:/mGBA/mGBA.exe",
+  pid,
+  startedAtUnix: 1,
+  emulatorId: "mgba",
+  windowTitle: game ? `mGBA - ${game} (60 fps) - 0.10.5` : "mGBA - 0.10.5",
+});
+const iso = (seconds: number) => new Date(START + seconds * 1000).toISOString();
+const active = () => useAppStore.getState().activeSessions;
+const history = () =>
+  useAppStore
+    .getState()
+    .recentSessions.map(({ startedAt, durationSeconds }) => ({
+      startedAt,
+      durationSeconds,
+    }));
+
+/** Lets the clock run to `seconds` after the start, with a scan on the way
+ *  every five seconds and one at the end. */
+async function runTo(seconds: number) {
+  const until = START + seconds * 1000;
+  while (Date.now() < until) {
+    vi.setSystemTime(Math.min(until, Date.now() + 5_000));
+    await scanProcessesNow();
+  }
+}
+
+/** The game is unloaded at `seconds`; two scans in a row have to say so. */
+async function unloadAt(seconds: number) {
+  await runTo(seconds - 10);
+  processes = [mgba(null)];
+  await runTo(seconds);
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(START);
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("navigator", { userAgent: "Windows", platform: "Win32" });
+  storage.clear();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+    removeItem: (key: string) => void storage.delete(key),
+  });
+  answer = () => ({ results: [], matches: [] });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(answer())),
+  );
+  invokeMock.mockReset();
+  invokeMock.mockImplementation(async (command: string) =>
+    command === "scan_processes" ? processes : undefined,
+  );
+  resetSleepWatch();
+  useAppStore.setState({
+    ...useAppStore.getInitialState(),
+    backendHealth: { status: "online", checkedAt: iso(0), detail: null },
+  });
+  processes = [mgba("POKEMON FIRE")];
+  await scanProcessesNow();
+  expect(
+    useAppStore.getState().emulatorObservations.map((item) => item.key),
+  ).toEqual([KEY]);
+});
+
+afterEach(async () => {
+  await stopTrackerForReset();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("time before an emulator game is known", () => {
+  it.each([
+    [45, 30],
+    [59, 90],
+    [60, 90],
+    [75, 25],
+    [600, 300],
+  ])(
+    "picked after %i s and played %i s longer is one session",
+    async (waited, played) => {
+      await runTo(waited);
+      await selectEmulatorGame(KEY, POKEMON);
+      expect(history()).toEqual([]);
+      expect(active()).toEqual([
+        expect.objectContaining({ gameId: 42, startedAt: iso(0) }),
+      ]);
+      await unloadAt(waited + played);
+      expect(active()).toEqual([]);
+      expect(history()).toEqual([
+        { startedAt: iso(0), durationSeconds: waited + played },
+      ]);
+    },
+  );
+
+  it("counts from the start when the server names the game later", async () => {
+    await runTo(50);
+    answer = () => ({
+      matches: [],
+      results: [{ key: KEY, confidence: "probable", game: POKEMON }],
+    });
+    // The next lookup is due after the retry interval.
+    await runTo(45 * 60);
+    expect(active()).toEqual([
+      expect.objectContaining({ gameId: 42, startedAt: iso(0) }),
+    ]);
+    expect(history()).toEqual([]);
+  });
+
+  it("keeps an earlier play apart from the running one", async () => {
+    await unloadAt(200);
+    await runTo(1000);
+    processes = [mgba("POKEMON FIRE")];
+    await runTo(1040);
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(active()).toEqual([
+      expect.objectContaining({ startedAt: iso(1005) }),
+    ]);
+    expect(history()).toHaveLength(1);
+    expect(history()[0].durationSeconds).toBe(200);
+    // The two never overlap.
+    expect(Date.parse(history()[0].startedAt) + 200_000).toBeLessThanOrEqual(
+      START + 1_005_000,
+    );
+  });
+
+  it("leaves a sleep out", async () => {
+    await runTo(120);
+    vi.setSystemTime(START + 3_720_000);
+    await scanProcessesNow();
+    await runTo(3_780);
+    await selectEmulatorGame(KEY, POKEMON);
+    await unloadAt(3_840);
+    expect(history()).toEqual([{ startedAt: iso(0), durationSeconds: 240 }]);
+  });
+
+  it("still leaves a pause out", async () => {
+    await runTo(45);
+    await selectEmulatorGame(KEY, POKEMON);
+    pauseSession(active()[0].id);
+    await runTo(105);
+    resumeSession(active()[0].id);
+    await unloadAt(165);
+    expect(history()).toEqual([{ startedAt: iso(0), durationSeconds: 105 }]);
+  });
+
+  it("credits a game picked after it was closed as before", async () => {
+    await unloadAt(90);
+    await runTo(300);
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(active()).toEqual([]);
+    expect(history().map((entry) => entry.durationSeconds)).toEqual([90]);
+  });
+
+  it("adds only what an open session of the same game does not count", async () => {
+    await runTo(100);
+    processes = [mgba("POKEMON FIRE"), mgba("POKEMON FIRE (USA)", 8)];
+    await runTo(110);
+    await selectEmulatorGame("mgba:rom:pokemon fire (usa)", POKEMON);
+    expect(active()).toEqual([
+      expect.objectContaining({ startedAt: iso(105) }),
+    ]);
+    await runTo(200);
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(active()).toHaveLength(1);
+    expect(history()).toEqual([{ startedAt: iso(0), durationSeconds: 105 }]);
+  });
+
+  it("does not count the time PlayCounter was closed", async () => {
+    await runTo(100);
+    persist();
+    await stopTrackerForReset();
+    vi.setSystemTime(START + 4_000_000);
+    resetSleepWatch();
+    hydrate();
+    await scanProcessesNow();
+    await runTo(4_045);
+    await selectEmulatorGame(KEY, POKEMON);
+    expect(active()).toEqual([
+      expect.objectContaining({ startedAt: iso(4_000) }),
+    ]);
+    const [earlier] = history();
+    expect(earlier.durationSeconds).toBeGreaterThanOrEqual(60);
+    expect(earlier.durationSeconds).toBeLessThanOrEqual(100);
+  });
+});
