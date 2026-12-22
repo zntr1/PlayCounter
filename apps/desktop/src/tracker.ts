@@ -493,8 +493,14 @@ let emulatorPrivacyReady = false;
 let emulatorLookupUnavailableUntil = 0;
 let emulatorLookupUnavailableEndpoint = "";
 const emulatorLookupUnavailableById = new Map<string, number>();
-let emulatorSharingUnavailableUntil = 0;
-let communityCancelUnavailableUntil = 0;
+/** What a server cannot do yet. Another server is asked right away. */
+type ServerCooldown = { endpoint: string; until: number };
+let emulatorSharingUnavailable: ServerCooldown | null = null;
+let communityCancelUnavailable: ServerCooldown | null = null;
+
+function isUnavailable(cooldown: ServerCooldown | null, endpoint: string) {
+  return cooldown?.endpoint === endpoint && Date.now() < cooldown.until;
+}
 
 export function resetEmulatorLookupCooldownsForTests() {
   emulatorLookupUnavailableUntil = 0;
@@ -4403,7 +4409,12 @@ export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
 ): Promise<Game[]> {
-  const value = query.trim().slice(0, 120).trim();
+  // The server takes 120. Half an emoji at the cut could not be sent.
+  const value = query
+    .trim()
+    .slice(0, 120)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trim();
   if (!value) return [];
   const endpoint = useAppStore
     .getState()
@@ -4449,7 +4460,10 @@ export function emulatorShareRuntimeContext(): EmulatorShareContext {
     privacyReady: emulatorPrivacyReady,
     installUuid: state.installUuid,
     offline: isOfflineStatus(state.backendHealth.status),
-    serverUnavailable: Date.now() < emulatorSharingUnavailableUntil,
+    serverUnavailable: isUnavailable(
+      emulatorSharingUnavailable,
+      state.settings.apiEndpoint,
+    ),
   };
 }
 
@@ -4489,7 +4503,10 @@ export async function shareEmulatorMapping(
         }),
       });
     if (response.status === 404 || response.status === 501) {
-      emulatorSharingUnavailableUntil = Date.now() + 30 * 60_000;
+      emulatorSharingUnavailable = {
+        endpoint: state.settings.apiEndpoint,
+        until: Date.now() + 30 * 60_000,
+      };
       return { kind: "unavailable" };
     }
     if (!response.ok) {
@@ -8122,7 +8139,7 @@ export async function cancelCommunitySuggestion(
   if (!state.installUuid) {
     return { kind: "failed", error: t("No install identity available.") };
   }
-  if (Date.now() < communityCancelUnavailableUntil) {
+  if (isUnavailable(communityCancelUnavailable, state.settings.apiEndpoint)) {
     return { kind: "unavailable" };
   }
 
@@ -8141,7 +8158,10 @@ export async function cancelCommunitySuggestion(
         body: JSON.stringify(payload),
       });
     if (response.status === 404 || response.status === 501) {
-      communityCancelUnavailableUntil = Date.now() + 30 * 60_000;
+      communityCancelUnavailable = {
+        endpoint: state.settings.apiEndpoint,
+        until: Date.now() + 30 * 60_000,
+      };
       return { kind: "unavailable" };
     }
     if (!response.ok) {
