@@ -99,6 +99,10 @@ export interface EmulatorAdapter {
   platformLabel: string;
   /** Emulator page subtitle. */
   subtitle: string;
+  /** The console of one game, for an emulator of many consoles. */
+  systemLabel?(contentValue: string): string | undefined;
+  /** What the player can do when no game is recognized. */
+  unidentifiedHint?: string;
   /** Host executables, lowercase. Mirrors EMULATOR_HOSTS in Rust. */
   exeNames: readonly string[];
   read(

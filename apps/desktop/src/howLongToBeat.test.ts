@@ -510,7 +510,24 @@ describe("values for adding your time", () => {
     // player picks on HowLongToBeat.
     expect(emulated("dolphin")).toBeUndefined();
     expect(emulated("mgba")).toBeUndefined();
-    expect(emulated("retroarch")).toBeUndefined();
+    // RetroArch's content keys name the console.
+    const retroArch = (contentValue: string) =>
+      hltbPlatform([
+        session(1, {
+          emulator: {
+            emulatorId: "retroarch",
+            label: "RetroArch",
+            contentKey: `retroarch:rom:${contentValue}`,
+            display: "content",
+            trust: "recognized",
+          },
+        }),
+      ]);
+    expect(retroArch("snes|chrono trigger (usa)")).toBe("Super Nintendo");
+    expect(retroArch("md|sonic")).toBe("Sega Mega Drive/Genesis");
+    expect(retroArch("gb|tetris")).toBeUndefined();
+    expect(retroArch("builtin|2048")).toBeUndefined();
+    expect(retroArch("constructor|a")).toBeUndefined();
     expect(
       hltbPlatform([session(1, { origin: "playstation", console: "PS5" })]),
     ).toBe("PlayStation 5");

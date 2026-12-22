@@ -2,6 +2,7 @@ import type { Game } from "@playcounter/shared";
 import { AlertTriangle, Gamepad2, Loader2, Radio, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { creditableSeconds } from "../../../emulators/resolve";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import type { EmulatorObservation } from "@playcounter/core/emulators/types";
 import { useAppStore, useIsOffline } from "../../../store";
 import {
@@ -42,6 +43,9 @@ export function EmulatorPickerCard({
   }, [observation]);
 
   if (observation.kind === "host-notice") {
+    const unidentifiedHint = adapterFor(
+      observation.emulatorId,
+    )?.unidentifiedHint;
     return (
       <Panel className="overflow-hidden border-warning-border">
         <div className="flex items-start gap-4 p-5">
@@ -60,6 +64,9 @@ export function EmulatorPickerCard({
                 "PlayCounter cannot tell which game is loaded. Start a game in the emulator - it shows up here as soon as PlayCounter recognizes it.",
               )}
             </p>
+            {unidentifiedHint ? (
+              <p className="mt-1 text-sm text-text-muted">{unidentifiedHint}</p>
+            ) : null}
             <Button
               className="mt-3"
               variant="ghost"
@@ -73,7 +80,13 @@ export function EmulatorPickerCard({
     );
   }
 
-  const platformLabel = guestPlatformLabel(observation.emulatorId);
+  const platformLabel = guestPlatformLabel(
+    observation.emulatorId,
+    observation.contentValue,
+  );
+  const systemLabel = adapterFor(observation.emulatorId)?.systemLabel?.(
+    observation.contentValue,
+  );
   const copy = emulatorPickerCopy(observation, platformLabel);
   const pendingSeconds = creditableSeconds(observation, now);
   const phase = emulatorPickerPhase(observation);
@@ -107,19 +120,18 @@ export function EmulatorPickerCard({
         title: observation.endedAt
           ? t("{{name}} added to History", { name: game.name })
           : t("Now tracking {{name}}", { name: game.name }),
-        detail:
+        detail: [
           observation.endedAt && pendingSeconds >= 60
             ? t("Saved {{duration}} of playtime.", {
                 duration: formatDuration(pendingSeconds),
               })
-            : [
-                t("{{file}} is now linked on this PC.", {
-                  file: observation.display,
-                }),
-                shareDetail,
-              ]
-                .filter(Boolean)
-                .join(" "),
+            : t("{{file}} is now linked on this PC.", {
+                file: observation.display,
+              }),
+          shareDetail,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (error) {
       addToast({
@@ -179,6 +191,11 @@ export function EmulatorPickerCard({
             </h2>
             <p className="mt-1 text-sm text-text-muted">{copy.description}</p>
             <div className="mt-3 flex flex-wrap gap-2">
+              {systemLabel ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg/60 px-2.5 py-1 text-xs font-medium text-text-muted">
+                  <Gamepad2 size={13} /> {systemLabel}
+                </span>
+              ) : null}
               {observation.runningSince ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-tint px-2.5 py-1 text-xs font-medium text-success">
                   <Radio size={13} /> {t("Tracking now")}
@@ -213,17 +230,10 @@ export function EmulatorPickerCard({
           busy={busy}
           onSelect={(game) => void applyGame(game, false)}
           onSelectAndShare={
-            canShareEmulatorObservation(observation)
+            // Without a way to share, the plain choice stays.
+            canShareEmulatorObservation(observation) && !offline && installUuid
               ? (game) => void applyGame(game, true)
               : undefined
-          }
-          shareDisabled={offline || !installUuid}
-          shareDisabledReason={
-            offline
-              ? t("Sharing needs an internet connection.")
-              : !installUuid
-                ? t("PlayCounter is still starting up.")
-                : undefined
           }
           onSelectCustom={(name) => void applyCustom(name)}
         />

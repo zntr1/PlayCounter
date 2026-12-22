@@ -332,14 +332,88 @@ const EMULATOR_PLATFORMS: Record<EmulatorId, string | undefined> = {
   vita3k: "PlayStation Vita",
   xemu: "Xbox",
   flycast: "Dreamcast",
-  // RetroArch spans dozens of consoles and handhelds.
+  // By the game's console: RETROARCH_PLATFORMS.
   retroarch: undefined,
 };
+
+/** RetroArch's content keys start with the console. Left out: consoles that
+ *  are two on HowLongToBeat (Game Boy and Color, GameCube and Wii). */
+const RETROARCH_PLATFORMS: Partial<Record<string, string>> = {
+  nes: "NES",
+  snes: "Super Nintendo",
+  n64: "Nintendo 64",
+  gba: "Game Boy Advance",
+  nds: "Nintendo DS",
+  "3ds": "Nintendo 3DS",
+  wiiu: "Wii U",
+  vb: "Virtual Boy",
+  gamewatch: "Game & Watch",
+  ps1: "PlayStation",
+  ps2: "PlayStation 2",
+  ps3: "PlayStation 3",
+  ps4: "PlayStation 4",
+  psp: "PlayStation Portable",
+  vita: "PlayStation Vita",
+  xbox: "Xbox",
+  xbox360: "Xbox 360",
+  md: "Sega Mega Drive/Genesis",
+  sms: "Sega Master System",
+  gg: "Sega Game Gear",
+  sg1000: "SG-1000",
+  segacd: "Sega CD",
+  "32x": "Sega 32X",
+  saturn: "Sega Saturn",
+  dc: "Dreamcast",
+  pcfx: "NEC PC-FX",
+  ngp: "Neo Geo Pocket",
+  neogeocd: "Neo Geo CD",
+  ws: "WonderSwan",
+  atari2600: "Atari 2600",
+  atari5200: "Atari 5200",
+  atari7800: "Atari 7800",
+  atari8bit: "Atari 8-bit Family",
+  atarist: "Atari ST",
+  lynx: "Atari Lynx",
+  jaguar: "Atari Jaguar",
+  "3do": "3DO",
+  coleco: "ColecoVision",
+  intellivision: "Intellivision",
+  odyssey2: "Philips Videopac G7000",
+  vectrex: "Vectrex",
+  cdi: "Philips CD-i",
+  arcade: "Arcade",
+  dos: "PC",
+  amiga: "Amiga",
+  c64: "Commodore 64",
+  vic20: "Commodore VIC-20",
+  pet: "Commodore PET",
+  msx: "MSX",
+  zx81: "ZX81",
+  spectrum: "ZX Spectrum",
+  cpc: "Amstrad CPC",
+  apple2: "Apple II",
+  bbcmicro: "BBC Micro",
+  mac: "Mac",
+  pc98: "NEC PC-9801/21",
+  x1: "Sharp X1",
+  x68000: "Sharp X68000",
+  fmtowns: "FM Towns",
+};
+
+/** `retroarch:rom:snes|chrono trigger (usa)` → "Super Nintendo". */
+function retroArchPlatform(contentKey: string) {
+  const system = /^retroarch:rom:([^|]+)\|/.exec(contentKey)?.[1] ?? "";
+  return Object.hasOwn(RETROARCH_PLATFORMS, system)
+    ? RETROARCH_PLATFORMS[system]
+    : undefined;
+}
 
 function sessionPlatform(session: Session): string | undefined {
   if (session.origin === "playstation")
     return session.console === "PS4" ? "PlayStation 4" : "PlayStation 5";
   if (session.origin === "iphone") return "Mobile";
+  if (session.emulator?.emulatorId === "retroarch")
+    return retroArchPlatform(session.emulator.contentKey);
   if (session.emulator)
     return EMULATOR_PLATFORMS[session.emulator.emulatorId as EmulatorId];
   return "PC";

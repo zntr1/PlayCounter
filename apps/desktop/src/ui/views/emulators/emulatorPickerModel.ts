@@ -18,8 +18,13 @@ export function emulatorDetectionSourceLabel(source?: EmulatorDetectionSource) {
   return null;
 }
 
-export function guestPlatformLabel(emulatorId: string) {
-  return adapterFor(emulatorId)?.platformLabel ?? t("emulator");
+/** The console, of this one game where the emulator runs several. */
+export function guestPlatformLabel(emulatorId: string, contentValue?: string) {
+  const adapter = adapterFor(emulatorId);
+  return (
+    (contentValue && adapter?.systemLabel?.(contentValue)) ||
+    (adapter?.platformLabel ?? t("emulator"))
+  );
 }
 
 export type EmulatorPickerPhase = "resolving" | "candidates" | "search";

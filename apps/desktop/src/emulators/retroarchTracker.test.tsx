@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EmulatorObservation } from "@playcounter/core/emulators/types";
 import type { Game } from "@playcounter/shared";
 
 const { invokeMock } = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ import {
   searchEmulatorGames,
 } from "../tracker";
 import { EmulatorGamePicker } from "../ui/views/emulators/EmulatorGamePicker";
+import { EmulatorPickerCard } from "../ui/views/emulators/EmulatorPickerCard";
 
 describe("retroarch pre-backend resilience and picker UX", () => {
   beforeEach(() => {
@@ -44,121 +46,184 @@ describe("retroarch pre-backend resilience and picker UX", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("isolates HTTP 400 per emulator in mixed resolve batches and cools down only the unsupported emulator", async () => {
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url.endsWith("/api/emulator/resolve")) {
-          const body = JSON.parse(String(init?.body)) as {
-            items: Array<{ key: string; emulatorId: string }>;
-          };
-          if (body.items.some((item) => item.emulatorId === "retroarch")) {
-            return Response.json(
-              { error: "Unsupported emulatorId: retroarch" },
-              { status: 400 },
-            );
-          }
-          return Response.json({
-            results: body.items.map((item) => ({
-              key: item.key,
-              confidence: "curated",
-              game: {
-                id: 500,
-                igdbId: 1025,
-                name: "Super Mario Sunshine",
-                coverUrl: "",
-                source: "igdb",
-              },
-            })),
-          });
-        }
-        return Response.json({ results: [] });
+  const retroArch = {
+    exeName: "retroarch.exe",
+    exePath: String.raw`C:\RetroArch\retroarch.exe`,
+    pid: 101,
+    startedAtUnix: 1_700_000_000,
+    emulatorId: "retroarch",
+    commandLine: [],
+    windowTitle: "RetroArch Snes9x 1.62.3",
+    retroarch: {
+      loadedCore: "snes9x_libretro.dll",
+      modulesReadable: true,
+      historyTop: {
+        path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
+        corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
       },
-    );
-    vi.stubGlobal("fetch", fetchMock);
+    },
+  };
+  const dolphin = {
+    exeName: "Dolphin.exe",
+    exePath: String.raw`C:\Dolphin\Dolphin.exe`,
+    pid: 102,
+    startedAtUnix: 1_700_000_000,
+    emulatorId: "dolphin",
+    commandLine: ["-e", String.raw`D:\ROMs\Super Mario Sunshine.rvz`],
+    windowTitle: "Dolphin 2409 | Super Mario Sunshine",
+  };
 
-    invokeMock.mockImplementation(async (command: string) => {
-      if (command === "scan_processes") {
-        return [
-          {
-            exeName: "retroarch.exe",
-            exePath: String.raw`C:\RetroArch\retroarch.exe`,
-            pid: 101,
-            startedAtUnix: 1_700_000_000,
-            emulatorId: "retroarch",
-            commandLine: [],
-            windowTitle: "RetroArch Snes9x 1.62.3",
-            retroarch: {
-              loadedCore: "snes9x_libretro.dll",
-              modulesReadable: true,
-              historyTop: {
-                path: String.raw`D:\ROMs\Super Mario World (USA).sfc`,
-                corePath: String.raw`C:\RetroArch\cores\snes9x_libretro.dll`,
-              },
+  type Item = { key: string; emulatorId: string };
+
+  /** Scans with these emulators open against a server that names what it
+   *  rejects, as the real one does. */
+  function setUp(
+    processes: object[],
+    reject: (item: Item) => string | null,
+    opaque = false,
+  ) {
+    const requests: { url: string; emulators: string[] }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.endsWith("/api/emulator/resolve")) {
+          return Response.json({ results: [] });
+        }
+        const { items } = JSON.parse(String(init?.body)) as { items: Item[] };
+        requests.push({ url, emulators: items.map((it) => it.emulatorId) });
+        const issues = items.flatMap((item, index) => {
+          const field = reject(item);
+          return field
+            ? [{ path: `items.${index}.${field}`, message: "" }]
+            : [];
+        });
+        if (issues.length > 0) {
+          return Response.json(
+            opaque ? "no" : { error: "Bad Request", issues },
+            {
+              status: 400,
             },
-          },
-          {
-            exeName: "Dolphin.exe",
-            exePath: String.raw`C:\Dolphin\Dolphin.exe`,
-            pid: 102,
-            startedAtUnix: 1_700_000_000,
-            emulatorId: "dolphin",
-            commandLine: ["-e", String.raw`D:\ROMs\Super Mario Sunshine.rvz`],
-            windowTitle: "Dolphin 2409 | Super Mario Sunshine",
-          },
-        ];
-      }
-      return undefined;
+          );
+        }
+        return Response.json({
+          results: items.map((item) => ({
+            key: item.key,
+            confidence: "curated",
+            game: {
+              id: 500,
+              igdbId: 1025,
+              name: "Super Mario Sunshine",
+              coverUrl: "",
+              source: "igdb",
+            },
+          })),
+        });
+      }),
+    );
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "scan_processes" ? processes : undefined,
+    );
+    return requests;
+  }
+
+  const observed = (emulatorId: string) =>
+    useAppStore
+      .getState()
+      .emulatorObservations.find(
+        (it) => it.kind === "content" && it.emulatorId === emulatorId,
+      );
+  const unknownRetroArch = ({ emulatorId }: Item) =>
+    emulatorId === "retroarch" ? "emulatorId" : null;
+  const setServer = (apiEndpoint: string) =>
+    useAppStore.setState({
+      settings: { ...useAppStore.getState().settings, apiEndpoint },
     });
 
+  it("looks up the other emulators when the server does not know one", async () => {
+    const requests = setUp([retroArch, dolphin], unknownRetroArch);
     await scanProcessesNow();
-
-    // Mixed batch got 400, split by emulatorId: Dolphin succeeded, RetroArch marked unknown.
-    const state = useAppStore.getState();
+    expect(requests.map((it) => it.emulators)).toEqual([
+      ["dolphin", "retroarch"],
+      ["dolphin"],
+    ]);
     expect(
-      state.emulatorMappings.get("dolphin:rom:super mario sunshine.rvz")
-        ?.gameName,
+      useAppStore
+        .getState()
+        .emulatorMappings.get("dolphin:rom:super mario sunshine.rvz")?.gameName,
     ).toBe("Super Mario Sunshine");
-    const raObs = state.emulatorObservations.find(
-      (obs) => obs.kind === "content" && obs.emulatorId === "retroarch",
-    );
-    expect(raObs).toMatchObject({
-      kind: "content",
-      emulatorId: "retroarch",
-      state: "unknown",
-    });
+    expect(observed("retroarch")).toMatchObject({ state: "unknown" });
+  });
 
-    // Second scan should NOT re-send RetroArch during its 30-minute cooldown.
-    fetchMock.mockClear();
-    useAppStore.setState({
-      emulatorObservations: [],
+  it("asks an unknown emulator again after half an hour, not before", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_100_000 });
+    const requests = setUp([retroArch], unknownRetroArch);
+    await scanProcessesNow();
+    for (const minutes of [6, 29]) {
+      vi.setSystemTime(1_700_000_100_000 + minutes * 60_000);
+      await scanProcessesNow();
+      expect(observed("retroarch")).toMatchObject({ state: "unknown" });
+    }
+    expect(requests).toHaveLength(1);
+    // The waiting did not count as an attempt.
+    vi.setSystemTime(1_700_000_100_000 + 30 * 60_000 + 1);
+    await scanProcessesNow();
+    expect(requests).toHaveLength(2);
+  });
+
+  it("asks another server right away", async () => {
+    const requests = setUp([retroArch], unknownRetroArch);
+    await scanProcessesNow();
+    setServer("https://api-v2.example.test");
+    await scanProcessesNow();
+    await scanProcessesNow();
+    expect(requests.map((it) => it.url)).toEqual([
+      "https://api.example.test/api/emulator/resolve",
+      "https://api-v2.example.test/api/emulator/resolve",
+    ]);
+  });
+
+  it("does not pause an emulator for one rejected game", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_100_000 });
+    for (const opaque of [false, true]) {
+      resetEmulatorLookupCooldownsForTests();
+      useAppStore.setState({ emulatorObservations: [] });
+      const requests = setUp([retroArch], () => "contentValue", opaque);
+      await scanProcessesNow();
+      expect(observed("retroarch")).toMatchObject({ state: "unknown" });
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      await scanProcessesNow();
+      expect(requests).toHaveLength(2);
+    }
+  });
+
+  it("drops an answer from a server the player has left", async () => {
+    setUp([dolphin], () => null);
+    const answer = fetch;
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      setServer("https://api-v2.example.test");
+      return answer(...args);
     });
     await scanProcessesNow();
-    const resolveCalls = fetchMock.mock.calls.filter(([url]) =>
-      String(url).endsWith("/api/emulator/resolve"),
-    );
-    expect(resolveCalls).toHaveLength(0);
+    expect(useAppStore.getState().emulatorMappings.size).toBe(0);
+  });
 
-    // Changing apiEndpoint clears the per-emulator cooldown.
+  it("lets the player pick by hand while lookups are off", async () => {
+    const requests = setUp([retroArch], () => null);
     useAppStore.setState({
-      emulatorObservations: [],
       settings: {
         ...useAppStore.getState().settings,
-        apiEndpoint: "https://api-v2.example.test",
+        emulatorContentLookup: false,
       },
     });
     await scanProcessesNow();
-    const callsAfterSwitch = fetchMock.mock.calls.filter(([url]) =>
-      String(url).endsWith("/api/emulator/resolve"),
-    );
-    expect(callsAfterSwitch).toHaveLength(1);
-    expect(String(callsAfterSwitch[0][0])).toBe(
-      "https://api-v2.example.test/api/emulator/resolve",
-    );
+    expect(observed("retroarch")).toMatchObject({ state: "unknown" });
+    expect(requests).toEqual([]);
   });
 
   it("falls back to /api/games/search on HTTP 400 from /api/emulator/games/search", async () => {
@@ -179,7 +244,10 @@ describe("retroarch pre-backend resilience and picker UX", () => {
               name: "Super Mario World",
               coverUrl: "https://images.igdb.com/cover.jpg",
               releaseYear: 1990,
-              platforms: ["Super Nintendo Entertainment System", "Game Boy Advance"],
+              platforms: [
+                "Super Nintendo Entertainment System",
+                "Game Boy Advance",
+              ],
               source: "igdb",
             },
           ],
@@ -263,10 +331,9 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       expect(shareButtons).toHaveLength(1);
       expect(shareButtons[0].getAttribute("aria-label")).toContain("Aladdin");
 
-      const customSelectButton = [
-        ...container.querySelectorAll("button"),
-      ].find((button) =>
-        button.getAttribute("aria-label")?.includes("Local Only Prototype"),
+      const customSelectButton = [...container.querySelectorAll("button")].find(
+        (button) =>
+          button.getAttribute("aria-label")?.includes("Local Only Prototype"),
       );
       expect(customSelectButton).toBeTruthy();
       expect(customSelectButton?.textContent).toContain("Select this game");
@@ -274,5 +341,81 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       await act(() => root.unmount());
       container.remove();
     }
+  });
+
+  async function renderCard(observation: EmulatorObservation) {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(() =>
+      root.render(<EmulatorPickerCard observation={observation} />),
+    );
+    const buttons = [...container.querySelectorAll("button")].map((button) =>
+      (button.getAttribute("aria-label") ?? button.textContent ?? "").trim(),
+    );
+    const text = container.textContent ?? "";
+    const placeholder = container.querySelector("input")?.placeholder;
+    await act(() => root.unmount());
+    return { text, buttons, placeholder };
+  }
+
+  it("shows the console, and keeps the plain choice without a way to share", async () => {
+    const observation: EmulatorObservation = {
+      kind: "content",
+      key: "retroarch:rom:snes|aladdin (usa)",
+      emulatorId: "retroarch",
+      label: "RetroArch",
+      hostExeName: "retroarch.exe",
+      contentKind: "rom",
+      contentValue: "snes|aladdin (usa)",
+      display: "Aladdin (USA)",
+      trust: "recognized",
+      shareable: true,
+      state: "ambiguous",
+      candidates: [
+        {
+          id: 777,
+          igdbId: 1070,
+          name: "Aladdin",
+          coverUrl: "",
+          source: "igdb",
+        },
+      ],
+      detectedAt: new Date().toISOString(),
+    };
+    useAppStore.setState({
+      installUuid: "00000000-0000-4000-8000-000000000001",
+    });
+    const online = await renderCard(observation);
+    expect(online.text).toContain("Super Nintendo");
+    expect(online.placeholder).toBe("Search games by title or IGDB ID");
+    expect(online.buttons).toContain(
+      "Add Aladdin (USA) as Aladdin and share the match",
+    );
+
+    useAppStore.setState({
+      backendHealth: {
+        status: "offline",
+        checkedAt: new Date().toISOString(),
+        detail: null,
+      },
+    });
+    const offline = await renderCard(observation);
+    expect(offline.buttons).toContain("Track Aladdin (USA) as Aladdin");
+    expect(offline.text).not.toContain("Add & Share");
+  });
+
+  it("says where to turn the history on when no game is recognized", async () => {
+    const notice = (emulatorId: string): EmulatorObservation => ({
+      kind: "host-notice",
+      key: `${emulatorId}:host:a.exe`,
+      emulatorId,
+      label: emulatorId,
+      hostExeName: "a.exe",
+      reason: "no-signal",
+      detectedAt: new Date().toISOString(),
+    });
+    const hint = "Settings > Playlists > History";
+    expect((await renderCard(notice("retroarch"))).text).toContain(hint);
+    expect((await renderCard(notice("dolphin"))).text).not.toContain(hint);
   });
 });

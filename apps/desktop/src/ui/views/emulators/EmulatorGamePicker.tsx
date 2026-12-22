@@ -1,4 +1,5 @@
 import type { Game, GameSource } from "@playcounter/shared";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import clsx from "clsx";
 import { cn } from "../../cn";
 import {
@@ -80,8 +81,6 @@ export function EmulatorGamePicker({
   busy,
   onSelect,
   onSelectAndShare,
-  shareDisabled,
-  shareDisabledReason,
   onSelectCustom,
 }: {
   emulatorId: string;
@@ -94,8 +93,6 @@ export function EmulatorGamePicker({
   busy: boolean;
   onSelect: (game: Game) => void;
   onSelectAndShare?: (game: Game) => void;
-  shareDisabled?: boolean;
-  shareDisabledReason?: string;
   onSelectCustom: (name: string) => void;
 }) {
   const isOffline = useIsOffline();
@@ -104,6 +101,8 @@ export function EmulatorGamePicker({
   const [customName, setCustomName] = useState("");
   const customId = useId();
   const search = useEmulatorGameSearch(emulatorId);
+  // The search takes no console, so it may not promise one.
+  const searchesAllConsoles = Boolean(adapterFor(emulatorId)?.systemLabel);
 
   const select = (game: Game) => {
     if (
@@ -121,7 +120,6 @@ export function EmulatorGamePicker({
     ? (game: Game) => {
         if (
           busy ||
-          shareDisabled ||
           (currentGame &&
             currentGame.id === game.id &&
             currentGame.source === game.source)
@@ -152,8 +150,6 @@ export function EmulatorGamePicker({
             busy={busy}
             onSelect={select}
             onSelectAndShare={selectAndShare}
-            shareDisabled={shareDisabled}
-            shareDisabledReason={shareDisabledReason}
           />
         </section>
       ) : null}
@@ -176,10 +172,13 @@ export function EmulatorGamePicker({
               value={query}
               disabled={isOffline || busy}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={t(
-                "Search {{platformLabel}} games by title or IGDB ID",
-                { platformLabel },
-              )}
+              placeholder={
+                searchesAllConsoles
+                  ? t("Search games by title or IGDB ID")
+                  : t("Search {{platformLabel}} games by title or IGDB ID", {
+                      platformLabel,
+                    })
+              }
               className="w-full px-9"
             />
             {query && !isOffline && !busy ? (
@@ -204,10 +203,12 @@ export function EmulatorGamePicker({
           </Button>
         </form>
         <p className="mt-2 text-xs text-text-faint">
-          {t(
-            "Searches the IGDB game database for {{platformLabel}} games. Up to 50 results.",
-            { platformLabel },
-          )}
+          {searchesAllConsoles
+            ? t("Searches the IGDB game database.")
+            : t(
+                "Searches the IGDB game database for {{platformLabel}} games. Up to 50 results.",
+                { platformLabel },
+              )}
         </p>
       </section>
 
@@ -246,10 +247,14 @@ export function EmulatorGamePicker({
         ) : search.state === "done" && search.results.length === 0 ? (
           <StatePanel>
             <div className="font-medium text-text">
-              {t("No {{platformLabel}} game found for “{{lastQuery}}”.", {
-                platformLabel,
-                lastQuery: search.lastQuery,
-              })}
+              {searchesAllConsoles
+                ? t("No game found for “{{lastQuery}}”.", {
+                    lastQuery: search.lastQuery,
+                  })
+                : t("No {{platformLabel}} game found for “{{lastQuery}}”.", {
+                    platformLabel,
+                    lastQuery: search.lastQuery,
+                  })}
             </div>
             <div className="mt-1">
               {t(
@@ -282,8 +287,6 @@ export function EmulatorGamePicker({
               busy={busy}
               onSelect={select}
               onSelectAndShare={selectAndShare}
-              shareDisabled={shareDisabled}
-              shareDisabledReason={shareDisabledReason}
             />
           </section>
         ) : (
@@ -354,8 +357,6 @@ function GameGrid({
   busy,
   onSelect,
   onSelectAndShare,
-  shareDisabled,
-  shareDisabledReason,
 }: {
   games: Game[];
   contentDisplay: string;
@@ -364,8 +365,6 @@ function GameGrid({
   busy: boolean;
   onSelect: (game: Game) => void;
   onSelectAndShare?: (game: Game) => void;
-  shareDisabled?: boolean;
-  shareDisabledReason?: string;
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -435,8 +434,7 @@ function GameGrid({
               <Button
                 variant="primary"
                 icon={Send}
-                disabled={busy || shareDisabled}
-                title={shareDisabled ? shareDisabledReason : undefined}
+                disabled={busy}
                 aria-label={t(
                   "Add {{contentDisplay}} as {{name}} and share the match",
                   { contentDisplay, name: game.name },

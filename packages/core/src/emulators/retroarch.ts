@@ -15,6 +15,7 @@ import {
   keepsGamesInFolders,
   playsWholeArchives,
   resolveRetroArchSystem,
+  retroArchSystemLabel,
   sharesSystem,
   splitContentExtension,
   streamsDiscs,
@@ -356,6 +357,12 @@ export const retroarchAdapter: EmulatorAdapter = {
   platformLabel: "RetroArch",
   get subtitle() {
     return t("Multi-system games, matches, and emulator playtime");
+  },
+  systemLabel: retroArchSystemLabel,
+  get unidentifiedHint() {
+    return t(
+      "RetroArch's history tells PlayCounter the game. If it is off, turn it on in RetroArch under Settings > Playlists > History.",
+    );
   },
   exeNames: ["retroarch.exe", "retroarch_debug.exe", "retroarch_angle.exe"],
   read(signals, context): EmulatorReading {
