@@ -215,14 +215,19 @@
 
 <h3>Emulator-Erkennung</h3>
 <p>
-  Für unterstützte Emulatoren (derzeit DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 und BlueStacks) liest die App
+  Für unterstützte Emulatoren (derzeit DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, yuzu, suyu, Azahar, melonDS, Xenia, shadPS4, Project64, Snes9x, Mesen, Vita3K, xemu, Flycast, BlueStacks und RetroArch) liest die App
   lokal auch Prozessinformationen wie Kommandozeilen, Fenstertitel und die vom
   Emulator geöffnete Spieldatei, um das darin gestartete Spiel zu erkennen. Bei
   melonDS liest sie dazu den ersten Eintrag der Liste zuletzt geladener Spiele
   aus dessen Einstellungsdatei <code>melonDS.toml</code>. Bei BlueStacks liest
   sie die Protokolldatei <code>Player.log</code> von BlueStacks, um die App im
   Vordergrund zu erkennen, und aus der App-Liste von BlueStacks
-  (<code>AppCache.json</code>) deren Namen und Google-Play-Kategorie. Beim
+  (<code>AppCache.json</code>) deren Namen und Google-Play-Kategorie. Bei
+  RetroArch prüft sie, welchen Emulationskern (<code>*_libretro.dll</code>) das
+  Programm geladen hat, liest aus dessen Einstellungsdateien
+  (<code>retroarch.cfg</code>), wo der Spielverlauf liegt, und daraus
+  (<code>content_history.lpl</code>) den neuesten Eintrag. Steckt das Spiel in
+  einer Zip-Datei, liest sie deren Dateiliste, nicht deren Inhalt. Beim
   Online-Abgleich können daraus abgeleitete Spielkennungen, Dateinamen oder
   Titel an die API übertragen werden. Diese Abfragen sind keine Übermittlung
   deines Sitzungsverlaufs. Vollständige Kommandozeilen werden nicht als Teil
@@ -1138,14 +1143,18 @@
   </p>
   <h3>Emulator detection</h3>
   <p>
-    For supported emulators (currently DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 and BlueStacks), the app also
+    For supported emulators (currently DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, yuzu, suyu, Azahar, melonDS, Xenia, shadPS4, Project64, Snes9x, Mesen, Vita3K, xemu, Flycast, BlueStacks and RetroArch), the app also
     reads local process information such as command lines, window titles and the
     game file the emulator has open to identify the game inside the emulator.
     For melonDS, it also reads the first entry of the recently loaded games list
     from melonDS's settings file <code>melonDS.toml</code>. For BlueStacks, it
     reads BlueStacks's log file <code>Player.log</code> to see which app is in
     front, and that app's name and Google Play category from BlueStacks's app
-    list (<code>AppCache.json</code>).
+    list (<code>AppCache.json</code>). For RetroArch, it checks which core
+    (<code>*_libretro.dll</code>) the program has loaded, reads from its
+    settings files (<code>retroarch.cfg</code>) where its history is kept, and
+    reads the newest entry of that history (<code>content_history.lpl</code>).
+    If the game is in a zip file, it reads the zip's file list, not its content.
     Online matching can send extracted game identifiers, filenames or titles to
     the API. These lookups do not transmit your session history. Full command
     lines are not uploaded as part of these automatic matching requests.

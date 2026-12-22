@@ -15,6 +15,7 @@ import type {
   EmulatorMappingShare,
 } from "@playcounter/core/emulators/types";
 import { emulatorMappingProvenance } from "@playcounter/core/emulators/provenance";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import { mappingGameRef, useCoverUrl } from "../../../pickedCovers";
 import {
   emulatorShareControl,
@@ -94,6 +95,9 @@ export function LinkedGameCard({
       } as const)
     : emulatorShareControl(mapping, shareContext);
   const community = communityStatus(share, shareable);
+  const systemLabel = adapterFor(mapping.emulatorId)?.systemLabel?.(
+    mapping.contentValue,
+  );
   const recognized = detectionSource
     ? t("Recognized by {{detectionSource}}: {{display}}", {
         detectionSource,
@@ -212,6 +216,9 @@ export function LinkedGameCard({
           <span className="truncate font-mono text-text">
             {mapping.display}
           </span>
+          {systemLabel ? (
+            <span className="shrink-0">· {systemLabel}</span>
+          ) : null}
         </p>
         <dl className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 border-t border-border/70 pt-2 text-[11px]">
           <div className="mb-1 grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">

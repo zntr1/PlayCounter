@@ -33,7 +33,10 @@ export function EmulatorLinkedGameDialog({
   );
   const [busy, setBusy] = useState(false);
   const labelId = `change-emulator-game-${mapping.contentKey.replace(/[^a-z0-9]/gi, "-")}`;
-  const platformLabel = guestPlatformLabel(mapping.emulatorId);
+  const platformLabel = guestPlatformLabel(
+    mapping.emulatorId,
+    mapping.contentValue,
+  );
   const provenance = emulatorMappingProvenance(mapping);
   const coverUrl = useCoverUrl(mappingGameRef(mapping), mapping.coverUrl);
 

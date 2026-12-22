@@ -121,6 +121,19 @@ describe("JSON requests", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("tells what a Bad Request is about", async () => {
+    const issues = [{ path: "items.0.emulatorId", message: "Unsupported" }];
+    for (const [body, errorBody] of [
+      [JSON.stringify({ issues }), { issues }],
+      ["<html>", undefined],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(new Response(body, { status: 400 }));
+      await expect(
+        requestJsonResponse("https://api.example"),
+      ).resolves.toMatchObject({ ok: false, status: 400, errorBody });
+    }
+  });
+
   it("preserves unsupported endpoint status without reading an error body", async () => {
     const json = vi.fn();
     fetchMock.mockResolvedValue({

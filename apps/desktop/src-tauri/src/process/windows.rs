@@ -1,7 +1,7 @@
-use super::{bluestacks, emulator, ProcessScanner, ProcessSnapshot};
+use super::{bluestacks, emulator, retroarch, ProcessScanner, ProcessSnapshot};
 use async_trait::async_trait;
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap},
     error::Error,
     ffi::c_void,
     mem, ptr,
@@ -344,6 +344,8 @@ fn scan_blocking(
 
     let mut processes = BTreeMap::new();
     let mut emulator_processes = Vec::new();
+    let mut retroarch_hosts = Vec::new();
+    let mut retroarch_inspections = Vec::new();
     for entry in resolved {
         if let Some(host) = entry.host {
             if emulator_processes.len() >= 16 {
@@ -352,30 +354,45 @@ fn scan_blocking(
             let sys_proc = emulator_system
                 .as_ref()
                 .and_then(|system| system.process(Pid::from_u32(entry.pid)));
+            let command_line = host
+                .needs_command_line
+                .then(|| sys_proc.map(|process| emulator::sanitize_args(process.cmd())))
+                .flatten();
             let recent_file = (host.id == "melonds")
                 .then(|| entry.exe_path.as_deref().and_then(emulator::melonds_recent_rom))
                 .flatten();
+            let working_directory = sys_proc.and_then(|process| process.cwd());
+            if host.id == "retroarch" {
+                retroarch_hosts.push(emulator_processes.len());
+                retroarch_inspections.push(retroarch::inspect_process(
+                    entry.pid,
+                    entry.started_at_unix,
+                    entry.exe_path.as_deref(),
+                    command_line.as_deref(),
+                    working_directory,
+                ));
+            }
+            // RetroArch's follow below, once every running one is known.
+            let open_files = (host.id != "retroarch" && !host.content_extensions.is_empty())
+                .then(|| emulator::open_content_files(entry.pid, host.content_extensions))
+                .flatten()
+                // An empty scan distinguishes an ejected disc from unreadable handles.
+                .filter(|paths| matches!(host.id, "pcsx2" | "xemu") || !paths.is_empty());
             emulator_processes.push(ProcessSnapshot {
                 exe_name: entry.exe_name,
                 exe_path: entry.exe_path,
                 pid: entry.pid,
                 started_at_unix: entry.started_at_unix,
                 emulator_id: Some(host.id),
-                command_line: host
-                    .needs_command_line
-                    .then(|| sys_proc.map(|process| emulator::sanitize_args(process.cmd())))
-                    .flatten(),
-                working_directory: sys_proc
-                    .and_then(|process| process.cwd())
+                command_line,
+                working_directory: working_directory
                     .map(|path| path.to_string_lossy().to_string())
                     .filter(|path| !path.is_empty()),
                 window_title: None,
-                open_files: (!host.content_extensions.is_empty())
-                    .then(|| emulator::open_content_files(entry.pid, host.content_extensions))
-                    .flatten()
-                    .filter(|paths| host.id == "pcsx2" || !paths.is_empty()),
+                open_files,
                 recent_file,
                 foreground_app: None,
+                retroarch: None,
             });
             continue;
         }
@@ -392,23 +409,34 @@ fn scan_blocking(
             open_files: None,
             recent_file: None,
             foreground_app: None,
+            retroarch: None,
         });
     }
 
-    if !emulator_processes.is_empty() {
-        let title_pids = emulator_processes
-            .iter()
-            .filter(|snapshot| {
-                snapshot
-                    .emulator_id
-                    .and_then(|id| emulator::EMULATOR_HOSTS.iter().find(|host| host.id == id))
-                    .map(|host| host.needs_window_title)
-                    .unwrap_or(false)
+    retroarch::tell_histories_apart(&mut retroarch_inspections);
+    for (index, inspection) in retroarch_hosts.into_iter().zip(retroarch_inspections) {
+        let snapshot: &mut ProcessSnapshot = &mut emulator_processes[index];
+        snapshot.open_files = inspection
+            .needs_open_files()
+            .then(|| {
+                emulator::open_content_files(snapshot.pid, emulator::RETROARCH_OPEN_DISC_EXTENSIONS)
             })
-            .map(|snapshot| snapshot.pid)
-            .collect::<HashSet<_>>();
-        if !title_pids.is_empty() {
-            let titles = emulator::window_titles_for(&title_pids);
+            .flatten()
+            .map(|paths| inspection.without_internal_files(paths))
+            .filter(|paths| !paths.is_empty());
+        snapshot.retroarch = Some(inspection.state);
+    }
+
+    if !emulator_processes.is_empty() {
+        let title_hosts = emulator_processes
+            .iter()
+            .filter_map(|snapshot| {
+                let host = emulator::host_for(&snapshot.exe_name)?;
+                host.needs_window_title.then_some((snapshot.pid, host.id))
+            })
+            .collect::<HashMap<_, _>>();
+        if !title_hosts.is_empty() {
+            let titles = emulator::window_titles_for(&title_hosts);
             for snapshot in &mut emulator_processes {
                 snapshot.window_title = titles.get(&snapshot.pid).cloned();
             }

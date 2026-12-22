@@ -256,6 +256,7 @@ import {
   accumulateObservationRuntime,
   creditableSeconds,
   reconcileEmulatorReadings,
+  rejectedLookups,
 } from "./emulators/resolve";
 import {
   contentKey,
@@ -489,8 +490,16 @@ let emulatorRuntime = new Map<string, EmulatorRuntimeState>();
 let emulatorPrivacy = { userName: "", homeDirName: "" };
 let emulatorPrivacyReady = false;
 let emulatorLookupUnavailableUntil = 0;
+let emulatorLookupUnavailableEndpoint = "";
+const emulatorLookupUnavailableById = new Map<string, number>();
 let emulatorSharingUnavailableUntil = 0;
 let communityCancelUnavailableUntil = 0;
+
+export function resetEmulatorLookupCooldownsForTests() {
+  emulatorLookupUnavailableUntil = 0;
+  emulatorLookupUnavailableEndpoint = "";
+  emulatorLookupUnavailableById.clear();
+}
 const communitySuggestionCancelGuard = new Map<
   string,
   { ref: LocalLinkRef; exeName: string; gameId: number }
@@ -1625,7 +1634,7 @@ export async function chooseEmulatorLaunchFile(
     directory: false,
     filters: [
       {
-        name: `${adapter.label} content`,
+        name: adapter.launch.filePattern ?? `${adapter.label} content`,
         extensions: [...adapter.launch.fileExtensions],
       },
     ],
@@ -1856,7 +1865,7 @@ export async function startEmulatorGame(
       directory: false,
       filters: [
         {
-          name: `${adapter.label} content`,
+          name: adapter.launch.filePattern ?? `${adapter.label} content`,
           extensions: [...adapter.launch.fileExtensions],
         },
       ],
@@ -2237,6 +2246,7 @@ function rawEmulatorSignals(
     openFiles: process.openFiles ?? undefined,
     recentFile: process.recentFile ?? undefined,
     foregroundApp: process.foregroundApp ?? undefined,
+    retroarch: process.retroarch ?? undefined,
   };
 }
 
@@ -2558,6 +2568,14 @@ async function applyEmulatorReadings(
       logRuntime(`emulator binary learned emulator=${host.emulatorId}`);
     }
   }
+  const isOtherServer =
+    emulatorLookupUnavailableEndpoint !== "" &&
+    state.settings.apiEndpoint !== emulatorLookupUnavailableEndpoint;
+  if (isOtherServer) {
+    emulatorLookupUnavailableById.clear();
+    emulatorLookupUnavailableUntil = 0;
+  }
+  emulatorLookupUnavailableEndpoint = state.settings.apiEndpoint;
   const lookupEnabled =
     state.settings.emulatorContentLookup !== false &&
     !isOfflineStatus(state.backendHealth.status) &&
@@ -2571,13 +2589,22 @@ async function applyEmulatorReadings(
   }
   const reconciled = reconcileEmulatorReadings({
     readings: readEmulatorSignals(hosts, associations),
-    observations: state.emulatorObservations.filter(
-      (observation) => !associations.byAlias.get(observation.key),
-    ),
+    observations: state.emulatorObservations
+      .filter((observation) => !associations.byAlias.get(observation.key))
+      .map((observation) =>
+        isOtherServer && observation.kind === "content"
+          ? { ...observation, lastCheckedAt: undefined }
+          : observation,
+      ),
     mappings: state.emulatorMappings,
     runtime: emulatorRuntime,
     now,
     lookupEnabled,
+    unsupportedEmulators: new Set(
+      [...emulatorLookupUnavailableById]
+        .filter(([, until]) => now < until)
+        .map(([emulatorId]) => emulatorId),
+    ),
     retryMs: PENDING_COMMUNITY_RETRY_MS,
   });
   lastEmulatorRunningKeys = reconciled.runningKeys;
@@ -2612,58 +2639,11 @@ async function applyEmulatorReadings(
     return matches;
   }
 
-  try {
-    const response = await requestJsonResponse<EmulatorResolveResponse>(
-      `${state.settings.apiEndpoint}/api/emulator/resolve`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        timeoutMs: API_REQUEST_TIMEOUT_MS,
-        body: JSON.stringify({ items: resolveIntent.items }),
-      },
-    );
-    if (!response.ok) {
-      if (response.status === 404 || response.status === 501) {
-        emulatorLookupUnavailableUntil = Date.now() + 30 * 60_000;
-      }
-      throw responseError(response);
-    }
-    if (useAppStore.getState().settings.emulatorContentLookup === false) {
-      return matches;
-    }
-    const body = response.data;
-    const results = new Map(body.results.map((result) => [result.key, result]));
-    for (const item of resolveIntent.items) {
-      const result = results.get(item.key);
-      const observation = useAppStore
-        .getState()
-        .emulatorObservations.find(
-          (candidate): candidate is EmulatorContentObservation =>
-            candidate.kind === "content" && candidate.key === item.key,
-        );
-      if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
-      if (
-        result?.game &&
-        (result.confidence === "curated" || result.confidence === "probable") &&
-        observation.autoResolve !== false
-      ) {
-        const match = applyEmulatorResolution(
-          observation.key,
-          result.game,
-          result.confidence,
-          observation.trust,
-        );
-        if (match) matches.push(match);
-        continue;
-      }
-      useAppStore.getState().setEmulatorObservation({
-        ...observation,
-        state: result?.candidates?.length ? "ambiguous" : "unknown",
-        candidates: result?.candidates,
-      });
-    }
-  } catch (error) {
-    for (const item of resolveIntent.items) {
+  type LookupItems = typeof resolveIntent.items;
+  const endpoint = `${state.settings.apiEndpoint}/api/emulator/resolve`;
+
+  const failLookup = (items: LookupItems, error: unknown) => {
+    for (const item of items) {
       const observation = useAppStore
         .getState()
         .emulatorObservations.find(
@@ -2679,13 +2659,97 @@ async function applyEmulatorReadings(
       }
     }
     state.addApiRequestLogEntry({
-      endpoint: `${state.settings.apiEndpoint}/api/emulator/resolve`,
-      exeName: `Emulator: ${resolveIntent.items.length} content token(s)`,
+      endpoint,
+      exeName: `Emulator: ${items.length} content token(s)`,
       status: "error",
       detail: formatError(error),
     });
     verboseRuntime(`emulator resolve unavailable: ${formatError(error)}`);
-  }
+  };
+
+  const lookUp = async (items: LookupItems, canRetry: boolean) => {
+    try {
+      const response = await requestJsonResponse<EmulatorResolveResponse>(
+        endpoint,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          timeoutMs: API_REQUEST_TIMEOUT_MS,
+          body: JSON.stringify({ items }),
+        },
+      );
+      const { settings } = useAppStore.getState();
+      if (
+        settings.apiEndpoint !== state.settings.apiEndpoint ||
+        settings.emulatorContentLookup === false
+      ) {
+        return;
+      }
+      if (!response.ok) {
+        if (response.status === 400) {
+          const { rejected, unsupported } = rejectedLookups(
+            response.errorBody,
+            items,
+          );
+          for (const emulatorId of unsupported) {
+            emulatorLookupUnavailableById.set(
+              emulatorId,
+              Date.now() + 30 * 60_000,
+            );
+          }
+          const others = items.filter(
+            (item) => !rejected.has(item) && isEmulatorWatched(item.emulatorId),
+          );
+          if (canRetry && rejected.size > 0 && others.length > 0) {
+            failLookup([...rejected], responseError(response));
+            await lookUp(others, false);
+            return;
+          }
+        }
+        if (response.status === 404 || response.status === 501) {
+          emulatorLookupUnavailableUntil = Date.now() + 30 * 60_000;
+        }
+        throw responseError(response);
+      }
+      const results = new Map(
+        response.data.results.map((result) => [result.key, result]),
+      );
+      for (const item of items) {
+        const result = results.get(item.key);
+        const observation = useAppStore
+          .getState()
+          .emulatorObservations.find(
+            (candidate): candidate is EmulatorContentObservation =>
+              candidate.kind === "content" && candidate.key === item.key,
+          );
+        if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
+        if (
+          result?.game &&
+          (result.confidence === "curated" ||
+            result.confidence === "probable") &&
+          observation.autoResolve !== false
+        ) {
+          const match = applyEmulatorResolution(
+            observation.key,
+            result.game,
+            result.confidence,
+            observation.trust,
+          );
+          if (match) matches.push(match);
+          continue;
+        }
+        useAppStore.getState().setEmulatorObservation({
+          ...observation,
+          state: result?.candidates?.length ? "ambiguous" : "unknown",
+          candidates: result?.candidates,
+        });
+      }
+    } catch (error) {
+      failLookup(items, error);
+    }
+  };
+
+  await lookUp(resolveIntent.items, true);
   await learnEmulatorContentTargets(hosts, nowIso);
   return matches;
 }
@@ -4319,7 +4383,7 @@ export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
 ): Promise<Game[]> {
-  const value = query.trim();
+  const value = query.trim().slice(0, 120).trim();
   if (!value) return [];
   const endpoint = useAppStore
     .getState()
@@ -4328,6 +4392,20 @@ export async function searchEmulatorGames(
     `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}`,
     { timeoutMs: API_REQUEST_TIMEOUT_MS },
   );
+  if (response.status === 400) {
+    // Older backends without this emulator's resolver reject the emulatorId
+    // with HTTP 400. Fall back to general IGDB search so the player still gets
+    // real database game IDs, covers, and platform tags.
+    const fallback = await requestJsonResponse<GameMetadataResponse>(
+      `${endpoint}/api/games/search?query=${encodeURIComponent(value)}&mainGamesAndRemastersOnly=false`,
+      { timeoutMs: API_REQUEST_TIMEOUT_MS },
+    );
+    if (!fallback.ok) throw responseError(fallback);
+    return fallback.data.games.map((game) => ({
+      ...game,
+      source: game.source ?? "igdb",
+    }));
+  }
   if (!response.ok) throw responseError(response);
   return response.data.games.map((game) => ({
     ...game,

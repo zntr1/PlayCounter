@@ -87,7 +87,8 @@ function holdAnswer(path: string) {
   );
   return {
     wasAsked,
-    answer: (body: unknown) => answer(Response.json(body)),
+    answer: (body: unknown, status = 200) =>
+      answer(Response.json(body, { status })),
     fail: () => fail(new Error("Late failure")),
   };
 }
@@ -276,6 +277,25 @@ describe("a lookup answered after emulator detection was turned off", () => {
     expect(useAppStore.getState().emulatorMappings.size).toBe(0);
     expect(useAppStore.getState().activeSessions).toEqual([]);
     expect(useAppStore.getState().recentSessions).toEqual([]);
+  });
+
+  it("doesn't ask again without the rejected game", async () => {
+    processes = [
+      mgba(),
+      { ...mgba(), pid: 8, windowTitle: "mGBA - METROID (60 fps) - 0.10.5" },
+    ];
+    const server = holdAnswer("/api/emulator/resolve");
+    const scanning = scanProcessesNow();
+    await server.wasAsked;
+    useAppStore.getState().setEmulatorSetting("emulatorDetection", false);
+    server.answer({ issues: [{ path: "items.0.contentValue" }] }, 400);
+    await scanning;
+    const lookups = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) =>
+        String(url).endsWith("/api/emulator/resolve"),
+      );
+    expect(lookups).toHaveLength(1);
   });
 
   it("doesn't start a game that was already linked", async () => {

@@ -27,6 +27,19 @@ describe("localized emulator titles", () => {
     ["pcsx2", { openFiles: [`D:/ROMs/${name}.chd`] }],
     ["mgba", { windowTitle: `mGBA - ${name} (60 fps) - 0.10.5` }],
     ["dosbox", { args: ["-conf", `D:/ROMs/${name}.conf`] }],
+    [
+      "retroarch",
+      {
+        retroarch: {
+          loadedCore: "snes9x_libretro.dll",
+          modulesReadable: true,
+          historyTop: {
+            path: `D:/ROMs/${name}.sfc`,
+            corePath: "C:/RetroArch/cores/snes9x_libretro.dll",
+          },
+        },
+      },
+    ],
   ];
 
   it.each(cases)(
@@ -49,7 +62,12 @@ describe("localized emulator titles", () => {
         state: "content",
         content: {
           shareable: true,
-          value: id === "pcsx2" ? name + ".chd" : name,
+          value:
+            id === "pcsx2"
+              ? name + ".chd"
+              : id === "retroarch"
+                ? `snes|${name}`
+                : name,
         },
       });
     },
@@ -58,6 +76,10 @@ describe("localized emulator titles", () => {
   it.each([
     ["dolphin", ["-e", "D:/ROMs/[JPN] ゲーム.rvz"]],
     ["dosbox", ["-conf", "D:/ROMs/[JPN] ゲーム.conf"]],
+    [
+      "retroarch",
+      ["-L", "C:/RetroArch/cores/snes9x_libretro.dll", "D:/ROMs/[JPN] ゲーム.sfc"],
+    ],
   ] as const)(
     "keeps a leading tag in %s local so it cannot invalidate a batch",
     (id, args) => {
@@ -70,6 +92,14 @@ describe("localized emulator titles", () => {
           startedAtUnix: 1,
           windowTitle: null,
           args: [...args],
+          ...(id === "retroarch"
+            ? {
+                retroarch: {
+                  loadedCore: "snes9x_libretro.dll",
+                  modulesReadable: true,
+                },
+              }
+            : {}),
         },
         context,
       );

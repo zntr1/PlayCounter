@@ -1,0 +1,397 @@
+{
+  "81": ["81", "p tzx t81"],
+  "2048": ["2048", ""],
+  "3dengine": ["3DEngine", "png jpg mtl obj"],
+  "DoubleCherryGB": ["DoubleCherryGB", "cgb dmg gb gbc sgb"],
+  "a5200": ["a5200", "a52 bin"],
+  "amiarcadia": ["AmiArcadia", "bin tvc"],
+  "amiberry": [
+    "Amiberry",
+    "adf adz dms fdi raw ipf hdf hdz lha lzh zip 7z uae rp9 m3u m3u8 iso cue ccd nrg mds chd"
+  ],
+  "anarch": ["", ""],
+  "applewin": [
+    "applewin",
+    "bin do dsk nib po gz woz zip 2mg 2img iie apl hdv yaml m3u"
+  ],
+  "ardens": ["Ardens", "hex arduboy"],
+  "arduous": ["Arduous", "hex"],
+  "atari800": [
+    "Atari800",
+    "xfd atr dcm cas bin a52 zip atx car rom com xex m3u"
+  ],
+  "azahar": [
+    "Azahar",
+    "3ds 3dsx app axf bcci bcxi cci cxi elf z3dsx zcci zcxi"
+  ],
+  "b2": ["b2", "ssd dsd"],
+  "bbkemu": ["BBKEmu", "gam"],
+  "bennugd": ["BennuGD", "dcb dat exe"],
+  "bk": ["bk", "bin"],
+  "blastem": [
+    "BlastEm",
+    "md gen smd 32x sms gg sg sg1 sc sc3 sf7 col cue toc iso chd vgm vgz flac wav bin rom gz"
+  ],
+  "bluemsx": ["blueMSX", "rom ri mx1 mx2 dsk col sg sc sf cas m3u"],
+  "boom3": ["boom3", "pk4"],
+  "boom3_xp": ["", ""],
+  "boytacean": ["Boytacean", "gb gbc gba"],
+  "bsnes": ["bsnes", "smc sfc swc fig gb gbc bs"],
+  "bsnes-jg": ["bsnes-jg", "smc sfc st gb gbc bs"],
+  "bsnes2014_accuracy": ["bsnes 2014 Accuracy", "sfc smc bml gb gbc st bs"],
+  "bsnes2014_balanced": ["bsnes 2014 Balanced", "sfc smc bml gb gbc st bs"],
+  "bsnes2014_performance": [
+    "bsnes 2014 Performance",
+    "sfc smc bml gb gbc st bs"
+  ],
+  "bsnes_cplusplus98": ["bsnes C++98 (v085)", "sfc smc gb gbc st bs"],
+  "bsnes_hd_beta": ["bsnes-hd beta", "smc sfc swc fig gb gbc bs"],
+  "bsnes_mercury_accuracy": [
+    "bsnes-mercury Accuracy",
+    "sfc smc bml gb gbc st bs"
+  ],
+  "bsnes_mercury_balanced": [
+    "bsnes-mercury Balanced",
+    "sfc smc bml gb gbc st bs"
+  ],
+  "bsnes_mercury_performance": [
+    "bsnes-mercury Performance",
+    "sfc smc bml gb gbc st bs"
+  ],
+  "cannonball": ["Cannonball", "game 88"],
+  "cap32": ["Caprice32", "dsk sna zip tap cdt voc cpr m3u"],
+  "cdi2015": ["Philips CDi 2015", "chd"],
+  "cemu": ["Cemu", "wud wux wua iso rpx elf tmd"],
+  "chailove": ["ChaiLove", "chai chailove"],
+  "citra": ["Citra", "3ds 3dsx elf axf cci cxi app"],
+  "citra2018": ["Citra 2018", "3ds 3dsx elf axf cci cxi app"],
+  "clownmdemu": ["ClownMDEmu", "bin md gen cue iso chd"],
+  "coolbaremu": ["coolbaremu", "cbe"],
+  "craft": ["Craft", ""],
+  "crocods": ["CrocoDS", "dsk sna kcr"],
+  "desmume": ["DeSmuME", "nds ids bin"],
+  "desmume2015": ["DeSmuME 2015", "nds ids bin"],
+  "dice": ["DICE", "zip dmy k1 a1 6c c6 d2 s1 f4 a4 1da da1 c4 4c 4d d7 d4"],
+  "dingooemu": ["dingooemu", "app cc c2s c3s"],
+  "dinothawr": ["Dinothawr", "game"],
+  "dirksimple": ["DirkSimple", "ogv dirksimple"],
+  "dolphin": [
+    "Dolphin",
+    "gcm iso wbfs ciso gcz elf dol dff tgc wad rvz m3u wia"
+  ],
+  "dosbox": ["DOSBox-X", "exe com bat conf img ima vhd iso cue chd m3u zip 7z"],
+  "dosbox_core": ["DOSBox-core", "exe com bat conf cue iso img"],
+  "dosbox_pure": [
+    "DOSBox-pure",
+    "zip dosz exe com bat iso chd cue ins img ima vhd jrc tc m3u m3u8 conf"
+  ],
+  "dosbox_svn": ["DOSBox-SVN", "exe com bat conf cue iso img"],
+  "doukutsu_rs": ["doukutsu-rs", "exe dll so"],
+  "easyrpg": ["EasyRPG Player", "ldb zip lzh easyrpg"],
+  "ecwolf": ["ECWolf", "wl6 n3d sod sdm wl1 pk3 exe"],
+  "eduke32": ["EDuke32", "grp pk3 pk4 zip"],
+  "eka2l1": ["EKA2L1", "sis sisx eka2l1"],
+  "emuscv": ["EmuSCV", "cart bin rom 0 zip"],
+  "ep128emu_core": [
+    "ep128emu-core",
+    "img dsk tap dtf com trn 128 bas cas cdt tzx wav tvcwav"
+  ],
+  "fbalpha": ["", ""],
+  "fbalpha2012": ["FB Alpha 2012", "iso zip 7z"],
+  "fbalpha2012_cps1": ["FB Alpha 2012 CPS-1", "zip"],
+  "fbalpha2012_cps2": ["FB Alpha 2012 CPS-2", "zip"],
+  "fbalpha2012_cps3": ["FB Alpha 2012 CPS-3", "zip"],
+  "fbalpha2012_neogeo": ["FB Alpha 2012 Neo Geo", "zip"],
+  "fbneo": ["FinalBurn Neo", "zip 7z cue ccd"],
+  "fceumm": ["FCEUmm", "fds nes unif unf"],
+  "fixgb": ["fixGB", "gb gbc gbs"],
+  "fixnes": ["fixNES", "nes fds qd nsf"],
+  "flashem": ["FlashEm", "cue bin iso"],
+  "flycast": ["Flycast", "chd cdi elf bin cue gdi lst zip rar dat 7z m3u"],
+  "fmsx": ["fMSX", "rom mx1 mx2 dsk fdi cas m3u"],
+  "freechaf": ["FreeChaF", "bin chf"],
+  "freeintv": ["FreeIntv", "int bin rom"],
+  "frodo": ["Frodo", "d64 t64 x64 p00 lnx lyx zip"],
+  "fuse": ["Fuse", "tzx tap z80 rzx scl trd dsk dck sna szx zip ipf m3u"],
+  "galaksija": ["galaksija", "gal"],
+  "gam4980": ["", "gam"],
+  "gambatte": ["Gambatte", "gb gbc dmg"],
+  "gametank": ["GameTank", "gtr"],
+  "gba_ds": ["GBA DS", "gba gb gbc sgb dmg cgb zip 7z"],
+  "gearboy": ["Gearboy", "gb dmg gbc cgb sgb"],
+  "gearcoleco": ["Gearcoleco", "col cv bin rom zip ddp dsk m3u"],
+  "geardox": ["", ""],
+  "geargrafx": ["Geargrafx", "pce sgx hes cue chd mmi"],
+  "gearlynx": ["Gearlynx", "lnx lyx o bin"],
+  "gearsystem": ["Gearsystem", "sms gg sg mv bin rom"],
+  "geartowns": [
+    "Geartowns",
+    "cue chd iso zip d77 d88 hdm xdf img mfm bin m3u hdd h0 h1 h2 h3 h4 h5 h6"
+  ],
+  "genesis_plus_gx": [
+    "Genesis Plus GX",
+    "mdx md smd gen bin cue iso sms bms gg sg 68k sgd chd m3u"
+  ],
+  "genesis_plus_gx_wide": [
+    "Genesis Plus GX Wide",
+    "mdx md smd gen bin cue iso sms bms gg sg 68k sgd chd m3u"
+  ],
+  "geolith": ["Geolith", "neo cue chd"],
+  "gme": ["Game Music Emu", "ay gbs gym hes kss nsf nsfe sap spc vgm vgz zip"],
+  "gong": ["Gong", ""],
+  "gpsp": ["gpSP", "gba bin"],
+  "gw": ["GW", "mgw"],
+  "handy": ["Handy", "lnx lyx o"],
+  "hatari": ["hatari", "st msa zip stx dim ipf vhd gem ide m3u"],
+  "hatari2014": ["Hatari2014", "st msa zip stx dim ipf vhd gem ide m3u"],
+  "hatarib": [
+    "hatarib",
+    "st msa dim stx ipf ctr m3u m3u8 zip zst gz acsi ahd vhd scsi shd ide gem"
+  ],
+  "hbmame": ["HBMAME (Git)", "zip chd 7z cmd"],
+  "holani": ["Holani", "lnx o"],
+  "hyperscanemu": ["hyperscanemu", "bin cue zip"],
+  "hypseushw": ["Daphne (HypseusHW)", "zip txt bat"],
+  "irogb": ["IroGB", "gb gbc dmg cgb"],
+  "jaxe": ["JAXE", "ch8 sc8 xo8"],
+  "jollycv": ["JollyCV", "col rom myv bin"],
+  "jumpnbump": ["jumpnbump", "dat"],
+  "kronos": ["Kronos", "ccd chd cue iso mds zip m3u"],
+  "linuxloader": ["linuxloader", "elf lindbergh exe"],
+  "lowresnx": ["lowresnx", "nx"],
+  "lutro": ["Lutro", "lutro love lua"],
+  "m2000": ["M2000", "cas"],
+  "mame": ["MAME", "cmd zip 7z"],
+  "mame2000": ["MAME 2000 (0.37b5)", "zip"],
+  "mame2003": ["MAME 2003 (0.78)", "zip"],
+  "mame2003_midway": ["MAME 2003 Midway (0.78)", "zip"],
+  "mame2003_plus": ["MAME 2003-Plus", "zip"],
+  "mame2010": ["MAME 2010 (0.139)", "zip"],
+  "mame2015": ["MAME 2015 (0.160)", "cmd zip 7z"],
+  "mame2016": ["MAME 2016 (0.174)", "cmd zip 7z"],
+  "mcsoftserve": ["mcsoftserve", ""],
+  "mednafen_gba": ["Beetle GBA", "gba agb bin"],
+  "mednafen_lynx": ["Beetle Lynx", "lnx lyx bll o"],
+  "mednafen_ngp": ["Beetle NeoPop", "ngp ngc ngpc npc"],
+  "mednafen_pce": ["Beetle PCE", "pce sgx cue ccd chd toc m3u"],
+  "mednafen_pce_fast": ["Beetle PCE Fast", "pce cue ccd chd toc m3u"],
+  "mednafen_pcfx": ["Beetle PC-FX", "cue ccd toc chd"],
+  "mednafen_psx": ["Beetle PSX", "cue toc m3u ccd exe pbp chd bin"],
+  "mednafen_psx_hw": ["Beetle PSX HW", "cue toc m3u ccd exe pbp chd bin"],
+  "mednafen_saturn": ["Beetle Saturn", "ccd chd cue toc m3u zip"],
+  "mednafen_snes": ["Beetle bsnes", "smc fig bs st sfc"],
+  "mednafen_supafaust": ["Beetle Supafaust", "smc fig sfc gd3 gd7 dx2 bsx swc"],
+  "mednafen_supergrafx": ["Beetle SuperGrafx", "pce sgx cue ccd chd"],
+  "mednafen_vb": ["Beetle VB", "vb vboy bin"],
+  "mednafen_wswan": ["Beetle WonderSwan", "ws wsc pc2 pcv2"],
+  "melonds": ["melonDS", "nds ids dsi"],
+  "melondsds": ["melonDS DS", "nds ids dsi"],
+  "mesen": ["Mesen", "nes fds unf unif"],
+  "mesen-s": ["Mesen-S", "sfc smc fig swc bs gb gbc"],
+  "mesen2": [
+    "MesenCE",
+    "sfc smc fig swc bs gb gbc gba pce cue nes sms fc fds unf unif ws wsc pc2 pcv2 gg sg mv"
+  ],
+  "meteor": ["Meteor", "gba"],
+  "mgba": ["mGBA", "gb gbc gba"],
+  "minivmac": ["MinivmacII", "dsk img zip hvf cmd"],
+  "mojozork": ["mojozork", "dat z1 z3"],
+  "mrboom": ["Mr.Boom", "desktop"],
+  "mu": ["Mu", "prc pqa img pdb zip"],
+  "mupen64plus_next": ["Mupen64Plus-Next", "n64 v64 z64 ndd bin u1"],
+  "n64emu": ["n64emu", "n64 v64 z64 bin u1"],
+  "native32emu": ["native32emu", "smf sgm ssl zip"],
+  "nekop2": [
+    "Neko Project II",
+    "d98 zip 98d fdi fdd 2hd tfd d88 88d hdm xdf dup cmd hdi thd nhd hdd"
+  ],
+  "neocd": ["NeoCD", "cue chd"],
+  "nestopia": ["Nestopia", "nes fds unf unif nsf"],
+  "nicaiemu": ["", ""],
+  "noods": ["NooDS", "nds gba"],
+  "np2kai": [
+    "Neko Project II Kai",
+    "d98 zip 98d fdi fdd 2hd tfd d88 88d hdm xdf dup cmd hdi thd nhd hdd hdn"
+  ],
+  "nside_sfc_balanced": [
+    "nSide (Super Famicom Balanced)",
+    "sfc smc gb gbc bml rom"
+  ],
+  "nuance": ["Nuance", "run cof nuon cd iso img chd"],
+  "numero": ["Numero", "8xp 8xk 8xg"],
+  "nxengine": ["NXEngine", "exe"],
+  "o2em": ["O2EM", "bin"],
+  "oberon": ["Oberon", "dsk"],
+  "odin": ["Odin", "zip 7z"],
+  "openlara": ["OpenLara", "phd psx tr2"],
+  "openmsx": [
+    "openMSX",
+    "rom ri mx1 mx2 col sg sc dsk di1 di2 dmk xsa cas wav m3u zip 7z gz"
+  ],
+  "opera": ["Opera", "iso bin chd cue"],
+  "panda3ds": ["Panda3DS", "3ds 3dsx elf axf cci cxi app"],
+  "parallel_dc": [
+    "ParaLLEl DC",
+    "chd cdi elf bin cue gdi lst zip rar dat 7z m3u"
+  ],
+  "parallel_n64": ["ParaLLEl N64", "n64 v64 z64 bin u1 ndd"],
+  "pcee2": [
+    "PCEE2",
+    "iso chd cue m3u cso zso gz bin mdf nrg elf irx gs acgame"
+  ],
+  "pcem": ["PCem", "exe com bat conf"],
+  "pcsx2": [
+    "LRPS2",
+    "elf iso ciso cue bin gz chd cso zso mdf nrg dump img m3u"
+  ],
+  "pcsx_rearmed": [
+    "PCSX-ReARMed",
+    "bin cue img mdf pbp toc cbn m3u ccd chd iso exe"
+  ],
+  "pd777": ["PD777", "zip bin777 ptn777"],
+  "picodrive": [
+    "PicoDrive",
+    "bin gen smd md 32x cue iso chd sms gg sg sc m3u 68k sgd pco"
+  ],
+  "piece": ["piece-emu", "pfi"],
+  "play": ["Play!", "chd cso cue elf iso isz"],
+  "playdiaemu": ["playdiaemu", "cue zip iso bin"],
+  "pocketcdg": ["PocketCDG", "cdg"],
+  "pokemini": ["PokeMini", "min"],
+  "pokket": ["Pokket", "bin gme mcd mcr mcs pss"],
+  "pokketstation": ["", ""],
+  "potator": ["Potator", "bin sv"],
+  "ppsspp": ["PPSSPP", "elf iso cso prx pbp chd"],
+  "prboom": ["PrBoom", "wad iwad pwad pk3"],
+  "prosystem": ["ProSystem", "a78 bin cdf"],
+  "puae": [
+    "PUAE",
+    "adf adz dms fdi ipf hdf hdz lha slave info cue ccd nrg mds iso chd uae m3u zip 7z rp9"
+  ],
+  "puae2021": [
+    "PUAE 2021",
+    "adf adz dms fdi ipf hdf hdz lha slave info cue ccd nrg mds iso chd uae m3u zip 7z rp9"
+  ],
+  "px68k": ["PX68k", "dim img d88 88d hdm dup 2hd xdf hdf cmd m3u"],
+  "qemu": ["QEMU", "iso img qcow qcow2"],
+  "quasi88": ["QUASI88", "d88 u88 m3u"],
+  "quicknes": ["QuickNES", "nes"],
+  "race": ["RACE", "ngp ngc ngpc npc"],
+  "radio": ["Radio", "m3u txt mp3 wav"],
+  "reminiscence": ["REminiscence", "map aba seq lev"],
+  "remotejoy": ["RemoteJoy", ""],
+  "retro8": ["Retro8", "p8 png"],
+  "riverhorse": [
+    "Riverhorse",
+    "cue bin img iso chd ecm mds ccd pbp m3u exe psexe psf"
+  ],
+  "romcleaner": [
+    "romcleaner",
+    "sfc smc st swc bs cgb dmg gb gbc sgb a52 nes 3ds 3dsx cart rom sms bms int col cv md mdx smd gen gg sg gba nds lnx lyx pce sgx ws wsc vb vboy n64 z64 v64 vec"
+  ],
+  "rpcs3": ["RPCS3", "bin self elf iso pkg sfo sfb"],
+  "rust_dos": [
+    "rust-dos",
+    "exe com bat zip dosz dosc 7z conf img ima vfd flp dsk 86f vhd hdd iso cue ins chd m3u m3u8"
+  ],
+  "rustynes": ["RustyNES", "nes fds unf unif"],
+  "same_cdi": ["SAME CDi (Git)", "chd iso cue m3u"],
+  "sameboy": ["SameBoy", "gb gbc"],
+  "sameduck": ["SameDuck", "bin duck"],
+  "scummvm": ["ScummVM", "scummvm"],
+  "shadps4": ["shadPS4", "bin pkg"],
+  "skyemu": ["SkyEmu", "gb gbx gba nds"],
+  "smsplus": ["SMS Plus GX", "sms bin rom col gg sg"],
+  "snes9x": ["Snes9x", "smc sfc swc fig bs st"],
+  "snes9x2002": ["Snes9x 2002", "smc fig sfc gd3 gd7 dx2 bsx swc"],
+  "snes9x2005": ["Snes9x 2005", "smc fig sfc gd3 gd7 dx2 bsx swc"],
+  "snes9x2005_plus": ["Snes9x 2005 Plus", "smc fig sfc gd3 gd7 dx2 bsx swc"],
+  "snes9x2010": ["Snes9x 2010", "smc fig sfc gd3 gd7 dx2 bsx swc"],
+  "spmp8000emu": ["spmp8000emu", "bin"],
+  "squirreljme": [
+    "SquirrelJME",
+    "jar sqc jam jad kjx adf sec sto sp sp0 sp1 sp2 sp3 sp4 sp5 sp6 sp7 sp8 sp9"
+  ],
+  "stella": ["Stella", "a26 bin"],
+  "stella2014": ["Stella 2014", "a26 bin"],
+  "stella2023": ["Stella 2023", "a26 bin"],
+  "superbroswar": ["superbroswar", "game"],
+  "supermodel": ["Supermodel", "zip chd 7z"],
+  "swanstation": [
+    "SwanStation",
+    "exe psexe cue bin img iso chd pbp ecm mds psf m3u"
+  ],
+  "tamalibretro": ["TamaLIBretro", "b bin rom"],
+  "tgbdual": ["TGB Dual", "cgb dmg gb gbc sgb"],
+  "theodore": ["theodore", "fd sap k7 m7 m5 rom"],
+  "thepowdertoy": ["ThePowderToy", "cps"],
+  "tia": ["Tia", "a26 bin"],
+  "tic80": ["TIC-80", "tic"],
+  "tyrquake": ["TyrQuake", "pak"],
+  "uw8": ["MicroW8", "uw8 wasm"],
+  "uzdoom": ["UZDoom", "wad iwad pwad pk3 ipk3 pkz pk7 ipk7"],
+  "uzem": ["uzem", "uze"],
+  "vaporspec": ["VaporSpec", "vaporbin"],
+  "vba_next": ["VBA Next", "gba"],
+  "vbam": ["VBA-M", "dmg gb gbc cgb sgb gba"],
+  "vecx": ["vecx", "bin vec"],
+  "vemulator": ["VeMUlator", "vms dci bin"],
+  "vice_x128": [
+    "VICE x128",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_x64": [
+    "VICE x64",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_x64sc": [
+    "VICE x64sc",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xcbm2": [
+    "VICE xcbm2",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xcbm5x0": [
+    "VICE xcbm5x0",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xpet": [
+    "VICE xpet",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xplus4": [
+    "VICE xplus4",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xscpu64": [
+    "VICE xscpu64",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m"
+  ],
+  "vice_xvic": [
+    "VICE xvic",
+    "d64 d71 d80 d81 d82 g64 g41 x64 t64 tap prg p00 crt bin zip gz d6z d7z d8z g6z g4z x6z cmd m3u vfl vsf nib nbz d2m d4m 20 40 60 a0 b0 rom"
+  ],
+  "vircon32": ["Vircon32", "v32"],
+  "virtualjaguar": [
+    "Virtual Jaguar",
+    "j64 jag rom abs cof bin prg cue cdi chd"
+  ],
+  "virtualxt": ["virtualxt", "img zip"],
+  "vita3k": ["Vita3K", "vpk zip pkg bin pup"],
+  "vitaquake2": ["vitaQuake 2", "pak"],
+  "vitaquake2-rogue": ["vitaQuake 2 [Rogue]", "pak"],
+  "vitaquake2-xatrix": ["vitaQuake 2 [Xatrix]", "pak"],
+  "vitaquake2-zaero": ["vitaQuake 2 [Zaero]", "pak"],
+  "vitaquake3": ["vitaQuake 3", "pk3"],
+  "wasm4": ["WASM-4", "wasm"],
+  "wqxemu": ["wqxemu", ""],
+  "x1": ["x1", "dx1 zip 2d 2hd tfd d88 88d hdm xdf dup tap cmd"],
+  "x16emu": ["x16emu", "img prg bas crt"],
+  "xemu": ["xemu", "iso xiso bin chd"],
+  "xenia_edge": ["Xenia Edge", "iso xex zar xcp m3u"],
+  "xrick": ["XRick", "zip"],
+  "yabasanshiro": ["YabaSanshiro", "bin ccd chd cue iso mds zip"],
+  "yabause": ["Yabause", "bin ccd chd cue iso mds zip m3u"],
+  "ymir": ["Emir", "cue chd mds ccd iso m3u"]
+}

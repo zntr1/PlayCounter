@@ -26,7 +26,12 @@ export async function requestJson<T>(
 
 type JsonResponse<T> = { status: number; statusText: string } & (
   | { ok: true; data: T }
-  | { ok: false; data?: never }
+  | {
+      ok: false;
+      data?: never;
+      /** What a "Bad Request" is about, if the server said it as JSON. */
+      errorBody?: unknown;
+    }
 );
 
 /** Exposes HTTP status for callers with endpoint-specific fallback behavior. */
@@ -42,6 +47,10 @@ export function requestJsonResponse<T>(
         status: response.status,
         statusText: response.statusText,
       };
+      if (response.status === 400) {
+        const errorBody: unknown = await response.json().catch(() => undefined);
+        return { ...status, ok: false, errorBody };
+      }
       if (!response.ok) return { ...status, ok: false };
       return { ...status, ok: true, data: (await response.json()) as T };
     },

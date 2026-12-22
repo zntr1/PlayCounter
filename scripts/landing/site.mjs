@@ -490,6 +490,14 @@ export const site = {
       detail:
         "Track individual Android games by the app BlueStacks has in front, read from its own log.",
     },
+    {
+      id: "retroarch",
+      name: "RetroArch",
+      logo: "/brands/retroarch.svg",
+      systems: "NES to PlayStation",
+      detail:
+        "Track individual games of every console RetroArch plays, by its loaded core and its history.",
+    },
   ],
   languages: [
     "English",
@@ -529,7 +537,7 @@ export const faq = [
   ],
   [
     "Which emulators are supported?",
-    'Dedicated per-game detection supports DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 and BlueStacks. Recognition depends on the game information the emulator exposes; uncertain matches can be reviewed. <a href="/playtime-tracker-for-emulators/">Emulator setup and limits</a>.',
+    'Dedicated per-game detection supports DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks and RetroArch. Recognition depends on the game information the emulator exposes; uncertain matches can be reviewed. <a href="/playtime-tracker-for-emulators/">Emulator setup and limits</a>.',
   ],
   [
     "Can PlayCounter take screenshots of my games?",

@@ -21,6 +21,35 @@ pub struct ProcessSnapshot {
     pub recent_file: Option<String>,
     /// The Android app in front (BlueStacks only).
     pub foreground_app: Option<ForegroundApp>,
+    /// Loaded Libretro core and content_history.lpl snapshot (RetroArch only).
+    pub retroarch: Option<RetroArchState>,
+}
+
+/// Loaded Libretro core and top history entry from RetroArch.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetroArchState {
+    pub loaded_core: Option<String>,
+    pub modules_readable: bool,
+    pub history_top: Option<RetroArchHistoryEntry>,
+    /// Off or without room for an entry: the file, if any, is out of date.
+    pub history_disabled: bool,
+    /// The top entry can be from another running RetroArch.
+    pub history_shared: bool,
+    pub history_mtime_unix: Option<u64>,
+    /// The files in the zip RetroArch was started with.
+    pub launch_inner_names: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RetroArchHistoryEntry {
+    pub path: String,
+    pub label: Option<String>,
+    pub core_path: Option<String>,
+    pub core_name: Option<String>,
+    /// The files in the zip `path` names, when `path` does not say which.
+    pub inner_names: Vec<String>,
 }
 
 /// An Android app as BlueStacks names it: its package, and its name and Play
@@ -42,6 +71,8 @@ pub(crate) mod emulator;
 
 #[cfg(target_os = "windows")]
 mod bluestacks;
+#[cfg(target_os = "windows")]
+mod retroarch;
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]

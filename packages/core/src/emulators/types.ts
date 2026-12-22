@@ -28,6 +28,31 @@ export type RawEmulatorSignals = {
   recentFile?: string;
   /** The Android app in front, from the emulator's own log (BlueStacks). */
   foregroundApp?: ForegroundApp;
+  /** Loaded core DLL and content_history.lpl snapshot (RetroArch). */
+  retroarch?: RetroArchState;
+};
+
+/** Loaded Libretro core and top history entry from RetroArch. */
+export type RetroArchState = {
+  loadedCore?: string | null;
+  modulesReadable: boolean;
+  historyTop?: RetroArchHistoryEntry | null;
+  /** Off or without room for an entry. */
+  historyDisabled?: boolean;
+  /** The top entry can be from another running RetroArch. */
+  historyShared?: boolean;
+  historyMtimeUnix?: number | null;
+  /** The files in the zip RetroArch was started with. */
+  launchInnerNames?: string[];
+};
+
+export type RetroArchHistoryEntry = {
+  path: string;
+  label?: string | null;
+  corePath?: string | null;
+  coreName?: string | null;
+  /** The files in the zip `path` names, when `path` does not say which. */
+  innerNames?: string[];
 };
 
 /** An Android app: its package, plus name and Play category when known. */
@@ -76,6 +101,10 @@ export interface EmulatorAdapter {
   platformLabel: string;
   /** Emulator page subtitle. */
   subtitle: string;
+  /** The console of one game, for an emulator of many consoles. */
+  systemLabel?(contentValue: string): string | undefined;
+  /** What the player can do when no game is recognized. */
+  unidentifiedHint?: string;
   /** Host executables, lowercase. Mirrors EMULATOR_HOSTS in Rust. */
   exeNames: readonly string[];
   read(
@@ -102,7 +131,9 @@ export type EmulatorTargetCompatibility =
 export interface EmulatorLaunchCapability {
   targetKinds: readonly ["file"];
   fileExtensions: readonly string[];
-  isValidContentFile(fileName: string): boolean;
+  /** Example when the file has to be in a particular location. */
+  filePattern?: string;
+  isValidContentFile(fileName: string, filePath?: string): boolean;
   identifyTarget(
     target: EmulatorFileLaunchTarget,
     context: EmulatorReadContext,

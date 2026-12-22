@@ -92,6 +92,8 @@ export function reconcileEmulatorReadings(input: {
   runtime: Map<string, EmulatorRuntimeState>;
   now: number;
   lookupEnabled: boolean;
+  /** Emulators the server does not know yet. */
+  unsupportedEmulators?: ReadonlySet<string>;
   retryMs: number;
 }) {
   const observationMap = new Map(
@@ -278,9 +280,7 @@ export function reconcileEmulatorReadings(input: {
         group.item.content.detectionSource ?? previous?.detectionSource,
       searchHint: group.item.content.searchHint,
       shareableSearchHint: group.item.content.shareableSearchHint,
-      state:
-        previous?.state ??
-        (group.item.content.shareable ? "resolving" : "unknown"),
+      state: previous?.state ?? "unknown",
       autoResolve: previous?.autoResolve,
       candidates: previous?.candidates,
       detectedAt: previous?.detectedAt ?? nowIso,
@@ -295,12 +295,16 @@ export function reconcileEmulatorReadings(input: {
     const checkedAt = observation.lastCheckedAt
       ? Date.parse(observation.lastCheckedAt)
       : Number.NEGATIVE_INFINITY;
-    if (
+    const canLookUp =
       observation.shareable &&
       observation.autoResolve !== false &&
       input.lookupEnabled &&
-      input.now - checkedAt >= input.retryMs
-    ) {
+      !input.unsupportedEmulators?.has(observation.emulatorId);
+    // Nothing answers: the player can pick the game by hand.
+    if (!canLookUp && observation.state === "resolving") {
+      observation.state = "unknown";
+    }
+    if (canLookUp && input.now - checkedAt >= input.retryMs) {
       observation.state = "resolving";
       observation.lastCheckedAt = nowIso;
       resolveItems.push({
@@ -371,6 +375,25 @@ export function reconcileEmulatorReadings(input: {
     observations: [...observationMap.values()],
     runningKeys,
   };
+}
+
+/** Which of the sent items the server's "Bad Request" is about, and which
+ *  emulators it does not know. One bad item fails the whole request. */
+export function rejectedLookups<Item extends { emulatorId: string }>(
+  errorBody: unknown,
+  items: readonly Item[],
+) {
+  const rejected = new Set<Item>();
+  const unsupported = new Set<string>();
+  const issues = (errorBody as { issues?: unknown } | null | undefined)?.issues;
+  for (const issue of Array.isArray(issues) ? issues : []) {
+    const [list, index, field] = String(issue?.path).split(".");
+    const item = list === "items" ? items[Number(index)] : undefined;
+    if (!item) continue;
+    rejected.add(item);
+    if (field === "emulatorId") unsupported.add(item.emulatorId);
+  }
+  return { rejected, unsupported };
 }
 
 export function accumulateObservationRuntime(
