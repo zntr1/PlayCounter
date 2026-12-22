@@ -91,6 +91,24 @@ export function skipSleepInStretch<T extends OpenStretch>(
   };
 }
 
+/** An emulator game not yet known also takes the sleep off the session its
+ *  open play becomes. */
+export function skipSleepInObservation<
+  T extends OpenStretch & { openPlay?: Sleepable & { startedAt: string } },
+>(observation: T, gap: SleepGap): T {
+  const updated = skipSleepInStretch(observation, gap);
+  return updated.openPlay
+    ? {
+        ...updated,
+        openPlay: withSleepOff(
+          updated.openPlay,
+          updated.openPlay.startedAt,
+          gap,
+        ),
+      }
+    : updated;
+}
+
 type PickerWait = {
   detectedAt: string;
   endedAt?: string;

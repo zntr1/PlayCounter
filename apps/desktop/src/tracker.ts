@@ -242,6 +242,7 @@ import {
   resetSleepWatch,
   skipSleepInPicker,
   skipSleepInSession,
+  skipSleepInObservation,
   skipSleepInStretch,
 } from "./sleepGap";
 import { milestoneMetricLabel,pickTopMilestone } from "./desktopOverlays";
@@ -384,6 +385,9 @@ type ProcessMatch = {
   process: ProcessSnapshot;
   game: Game;
   startedAt?: string;
+  /** Sleep already left out since `startedAt`. */
+  pausedMs?: number;
+  resumedAt?: string;
   emulator?: EmulatorLaunchContext;
 };
 
@@ -900,7 +904,11 @@ export function hydrate(options: {
     emulatorObservations: (persisted.emulatorObservations ?? []).map(
       (observation) => {
         if (running || observation.kind !== "content") return observation;
-        const { runningSince: _runningSince, ...rest } = observation;
+        const {
+          runningSince: _runningSince,
+          openPlay: _openPlay,
+          ...rest
+        } = observation;
         return rest;
       },
     ),
@@ -2067,6 +2075,8 @@ async function handleProcessSnapshot(
       }
       startSession(match.process, match.game, {
         startedAt: match.startedAt,
+        pausedMs: match.pausedMs,
+        resumedAt: match.resumedAt,
         emulator: match.emulator,
         origin: "automatic",
         targetPids: group.targetPids,
@@ -2684,13 +2694,39 @@ function applyEmulatorResolution(
 
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const accumulated = creditableSeconds(observation, now);
   const emulator = observationLaunchContext(observation);
-  if (
-    accumulated > 0 &&
-    (observation.endedAt || accumulated >= MIN_BACKFILL_SECONDS)
-  ) {
-    const endedAt = observation.endedAt ?? nowIso;
+  const open = observation.endedAt ? undefined : observation.openPlay;
+  const finished = [
+    {
+      endedAt: observation.endedAt ?? open?.startedAt ?? nowIso,
+      accumulated: open
+        ? Math.round(open.earlierSeconds)
+        : creditableSeconds(observation, now),
+      elsewhere: observation.countedElsewhere,
+    },
+  ];
+  // The open play becomes the running session. If the game already has one,
+  // that one counts, and only what came before it is added.
+  const playing =
+    open &&
+    state.activeSessions.find(
+      (session) =>
+        sessionIdentityKey(session) ===
+        activeSessionKey(game.id, game.source, game.igdbId),
+    );
+  if (open && playing) {
+    finished.push({
+      endedAt: playing.startedAt,
+      accumulated: playedSeconds(open, Date.parse(playing.startedAt)),
+      elsewhere: undefined,
+    });
+  }
+  for (const { endedAt, accumulated, elsewhere } of finished) {
+    if (
+      accumulated <= 0 ||
+      (!observation.endedAt && accumulated < MIN_BACKFILL_SECONDS)
+    )
+      continue;
     useAppStore.getState().addSession({
       id: createSessionId(),
       gameId: game.id,
@@ -2705,7 +2741,7 @@ function applyEmulatorResolution(
       endedAt,
       durationSeconds: accumulated,
       emulator,
-      ...(observation.countedElsewhere ? {} : playedHere()),
+      ...(elsewhere ? {} : playedHere()),
     });
   }
 
@@ -2735,13 +2771,18 @@ function applyEmulatorResolution(
   logRuntime(
     `emulator mapped ${observation.label} ${observation.display} -> ${game.name}`,
   );
-  return observation.endedAt ? null : emulatorMappingToMatch(mapping, nowIso);
+  const match = observation.endedAt ? null : emulatorMappingToMatch(mapping);
+  return (
+    match && {
+      ...match,
+      startedAt: open?.startedAt ?? nowIso,
+      pausedMs: open?.pausedMs,
+      resumedAt: open?.resumedAt,
+    }
+  );
 }
 
-function emulatorMappingToMatch(
-  mapping: EmulatorMapping,
-  startedAt?: string,
-): ProcessMatch | null {
+function emulatorMappingToMatch(mapping: EmulatorMapping): ProcessMatch | null {
   if (
     mapping.decision !== "game" ||
     mapping.gameId === undefined ||
@@ -2762,7 +2803,6 @@ function emulatorMappingToMatch(
       coverUrl: mapping.coverUrl ?? "",
       source: mapping.source ?? "igdb",
     },
-    startedAt,
     emulator: mappingLaunchContext(mapping),
   };
 }
@@ -4494,6 +4534,8 @@ export async function selectEmulatorGame(contentKey: string, game: Game) {
   if (match) {
     startSession(match.process, match.game, {
       startedAt: match.startedAt,
+      pausedMs: match.pausedMs,
+      resumedAt: match.resumedAt,
       emulator: match.emulator,
       origin: "manual",
     });
@@ -7123,7 +7165,7 @@ function skipTimeAsleep() {
       ),
       emulatorObservations: state.emulatorObservations.map((observation) =>
         observation.kind === "content"
-          ? skipSleepInStretch(observation, gap)
+          ? skipSleepInObservation(observation, gap)
           : observation,
       ),
       exeCache,
