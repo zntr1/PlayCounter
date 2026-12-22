@@ -1,7 +1,7 @@
 import type { Game } from "@playcounter/shared";
 import { AlertTriangle, Gamepad2, Loader2, Radio, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
-import { creditableSeconds } from "../../../emulators/resolve";
+import { creditableSeconds, finishedPlays } from "../../../emulators/resolve";
 import { adapterFor } from "@playcounter/core/emulators/registry";
 import type { EmulatorObservation } from "@playcounter/core/emulators/types";
 import { useAppStore, useIsOffline } from "../../../store";
@@ -88,7 +88,14 @@ export function EmulatorPickerCard({
     observation.contentValue,
   );
   const copy = emulatorPickerCopy(observation, platformLabel);
-  const pendingSeconds = creditableSeconds(observation, now);
+  // A play under a minute makes no session, as anywhere else.
+  const pendingSeconds = observation.endedAt
+    ? finishedPlays(observation, now).reduce(
+        (sum, play) => sum + play.seconds,
+        0,
+      )
+    : creditableSeconds(observation, now);
+  const isSaved = observation.endedAt !== undefined && pendingSeconds > 0;
   const phase = emulatorPickerPhase(observation);
 
   async function applyGame(game: Game, share: boolean) {
@@ -122,11 +129,11 @@ export function EmulatorPickerCard({
             : null;
       addToast({
         tone: "success",
-        title: observation.endedAt
+        title: isSaved
           ? t("{{name}} added to History", { name: game.name })
           : t("Now tracking {{name}}", { name: game.name }),
         detail: [
-          observation.endedAt && pendingSeconds >= 60
+          isSaved
             ? t("Saved {{duration}} of playtime.", {
                 duration: formatDuration(pendingSeconds),
               })
@@ -155,15 +162,14 @@ export function EmulatorPickerCard({
       await addCustomEmulatorGame(observation.key, name);
       addToast({
         tone: "success",
-        title: observation.endedAt
+        title: isSaved
           ? t("{{name}} added to History", { name })
           : t("Now tracking {{name}}", { name }),
-        detail:
-          observation.endedAt && pendingSeconds >= 60
-            ? t("Saved {{duration}} of playtime.", {
-                duration: formatDuration(pendingSeconds),
-              })
-            : t("This name stays on this PC."),
+        detail: isSaved
+          ? t("Saved {{duration}} of playtime.", {
+              duration: formatDuration(pendingSeconds),
+            })
+          : t("This name stays on this PC."),
       });
     } catch (error) {
       addToast({
