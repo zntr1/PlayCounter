@@ -186,7 +186,7 @@ fullscreen for the TV.
 
 ### Emulators and PC ports
 
-PlayCounter recognizes individual games in 23 emulators on Windows. Each
+PlayCounter recognizes individual games in 24 emulators on Windows. Each
 game gets its own cover, playtime total and sessions.
 
 | System | Emulator |
@@ -211,6 +211,7 @@ game gets its own cover, playtime total and sessions.
 | Dreamcast | Flycast |
 | DOS | DOSBox |
 | Android | BlueStacks |
+| Many consoles, from the NES to the PlayStation | RetroArch |
 
 - Leave Project64's ROM browser enabled so PlayCounter can tell when you
   stop emulation. Snes9x detection uses the Windows version's title bar.
@@ -222,6 +223,9 @@ game gets its own cover, playtime total and sessions.
   Games installed only on the virtual hard drive aren't detected.
 - Flycast uses the open Dreamcast disc image or a matching startup file.
   A window title alone can be customized, so it stays local for review.
+- RetroArch names the game in its history. If games are not recognized, turn it
+  on in RetroArch under Settings > Playlists > History. For a game in a `.7z`
+  archive, PlayCounter may ask you once.
 
 PC ports and recompiled games run as normal Windows programs, so they are
 tracked like any other game. Ship of Harkinian, 2 Ship 2 Harkinian and Zelda 64:

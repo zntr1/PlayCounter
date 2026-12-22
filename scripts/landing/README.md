@@ -45,7 +45,9 @@ before the deployment action runs.
   next adds the GOG import; the next adds the PlayStation import, its live
   console status and the PS5 playtime guide; the next adds BlueStacks (which
   reads its `Player.log` and the instance's `AppCache.json`); the next adds the
-  Nintendo import and the Switch playtime guide; the next adds shadPS4.
+  Nintendo import and the Switch playtime guide; the next adds shadPS4; the next
+  adds RetroArch (which reads `retroarch.cfg`, the newest entry of
+  `content_history.lpl`, the loaded core and a zipped game's file list).
 
 `site.reviewed` is the explicit date of the full September 2026 content review;
 it is not the build date. Do not bump it on every build or ordinary release.
