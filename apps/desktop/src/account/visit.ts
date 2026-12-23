@@ -23,7 +23,14 @@ export const PARKED_KEYS = [
   "playcounter.watchFolders",
   "playcounter.perFolderFiles",
   "playcounter.libraryAutoAdd",
+  "playcounter:quick-add-choice",
 ];
+
+/** The same for the drafts of the Official Lists, one key per list
+ *  (officialLists/listPage.ts). */
+const DRAFT_PREFIX = "playcounter-list:";
+const isParked = (key: string) =>
+  PARKED_KEYS.includes(key) || key.startsWith(DRAFT_PREFIX);
 
 /** The PC's own: they stay through a visit and after it. */
 const PC_KEYS = [
@@ -68,9 +75,10 @@ function checkOwnerSave(saved: string | undefined) {
  *  was changed here, and Rust has put back what it moved. */
 export async function parkForVisit(): Promise<void> {
   const aside: Record<string, string> = {};
-  for (const key of PARKED_KEYS) {
-    const value = localStorage.getItem(key);
-    if (value !== null) aside[key] = value;
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    const value = key === null ? null : localStorage.getItem(key);
+    if (key !== null && value !== null && isParked(key)) aside[key] = value;
   }
   checkOwnerSave(aside["playcounter:v1"]);
   await invoke("visit_park", { state: JSON.stringify(aside) });
@@ -81,7 +89,7 @@ export async function parkForVisit(): Promise<void> {
       VISIT_STORAGE_KEY,
       JSON.stringify({ since: new Date().toISOString() }),
     );
-    for (const key of PARKED_KEYS) localStorage.removeItem(key);
+    for (const key of Object.keys(aside)) localStorage.removeItem(key);
   } catch (error) {
     await undoVisitStart();
     throw error;
@@ -111,8 +119,7 @@ async function bringOwnerBack() {
       typeof back !== "object" ||
       Array.isArray(back) ||
       Object.entries(back).some(
-        ([key, value]) =>
-          !PARKED_KEYS.includes(key) || typeof value !== "string",
+        ([key, value]) => !isParked(key) || typeof value !== "string",
       )
     ) {
       // i18n-exempt: diagnostic for the localized recovery screen

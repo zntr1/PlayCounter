@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Image, Link2, Share2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   SHARE_MAX_GAMES,
   type OwnShare,
@@ -196,17 +196,35 @@ function NewTerms({ onError }: { onError: (text: string) => void }) {
   );
 }
 
-/** A link to one of the player's own lists, or a picture of it. */
-export function ShareListDialog({
-  list,
-  onPicture,
-  onClose,
-}: {
+type Props = {
   list: OwnTierList;
   onPicture: () => void;
   onClose: () => void;
-}) {
-  const signedIn = useAccount((state) => state.session !== null);
+};
+
+/** A link to one of the player's own lists, or a picture of it. */
+export function ShareListDialog(props: Props) {
+  const accountId = useAccount((state) => state.session?.accountId ?? null);
+  const [signingIn, setSigningIn] = useState(false);
+  if (signingIn) return <SignInDialog onClose={() => setSigningIn(false)} />;
+  // Another account, or none any more: nothing of the last one stays.
+  return (
+    <ShareWindow
+      key={accountId ?? ""}
+      {...props}
+      signedIn={accountId !== null}
+      onSignIn={() => setSigningIn(true)}
+    />
+  );
+}
+
+function ShareWindow({
+  list,
+  onPicture,
+  onClose,
+  signedIn,
+  onSignIn,
+}: Props & { signedIn: boolean; onSignIn: () => void }) {
   const ranked = rankedOf(list);
   const waiting = unrankedOf(list).length;
   const [form, setForm] = useState<ShareForm>(ranked ? "result" : "template");
@@ -215,7 +233,6 @@ export function ShareListDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<OwnShare | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
   const { answer, load } = useShares();
   const links =
     typeof answer === "object" && answer
@@ -236,6 +253,14 @@ export function ShareListDialog({
   // A request that broke off is asked again under the same number: the server
   // gives the link it made then.
   const request = useRef({ what: "", id: "" });
+  // Closed, or the account is another one: what isn't sent yet stays here.
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
 
   const choose = (next: ShareForm) => {
     setForm(next);
@@ -249,6 +274,7 @@ export function ShareListDialog({
       let version = accountVersion(OWN_TIER_LIST_KIND, list.id, list);
       if (version === null) {
         await syncNow();
+        if (!shown.current) return;
         const now = useAppStore
           .getState()
           .tierLists.find((entry) => entry.id === list.id);
@@ -300,8 +326,6 @@ export function ShareListDialog({
     }
   }
 
-  if (signingIn) return <SignInDialog onClose={() => setSigningIn(false)} />;
-
   const picture = (
     <Button
       icon={Image}
@@ -324,7 +348,7 @@ export function ShareListDialog({
         <div className="flex flex-wrap items-center justify-end gap-2">
           {picture}
           {!signedIn ? (
-            <Button variant="primary" onClick={() => setSigningIn(true)}>
+            <Button variant="primary" onClick={onSignIn}>
               {t("Sign in")}
             </Button>
           ) : created ? (
@@ -363,6 +387,11 @@ export function ShareListDialog({
             <h3 className="text-base font-bold text-text">
               {t("Your link is ready")}
             </h3>
+            <p className="font-semibold text-text">
+              {created.form === "result"
+                ? t("With my ranking")
+                : t("Only the games")}
+            </p>
             <p className="break-all rounded-lg border border-border bg-bg px-3 py-2.5 text-[15px] text-text [user-select:text]">
               {shareLink(created.token)}
             </p>
@@ -382,6 +411,7 @@ export function ShareListDialog({
             >
               {ranked ? (
                 <Choice
+                  disabled={busy}
                   selected={form === "result"}
                   title={t("With my ranking")}
                   text={t(
@@ -391,6 +421,7 @@ export function ShareListDialog({
                 />
               ) : null}
               <Choice
+                disabled={busy}
                 selected={form === "template"}
                 title={t("Only the games")}
                 text={t(
@@ -403,6 +434,7 @@ export function ShareListDialog({
               <label className="flex cursor-pointer items-center gap-2.5">
                 <Switch
                   data-controller-item="dialog-action"
+                  disabled={busy}
                   checked={unranked}
                   onChange={(event) => setUnranked(event.target.checked)}
                 />

@@ -210,12 +210,13 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
     coverElement(rootRef.current, key)?.focus();
   });
 
-  /** Where in which row the pointer is: the slot a drop fills. */
-  const targetAt = (x: number, y: number): BoardPlace<T> | null => {
-    const box = document
-      .elementFromPoint(x, y)
-      ?.closest<HTMLElement>("[data-drop]");
-    if (!box) return null;
+  /** Where in which row the pointer is: the slot a drop fills. Undefined
+   *  between the rows and on their names, where the last slot stays; null
+   *  beside the list, where a drop moves nothing. */
+  const targetAt = (x: number, y: number): BoardPlace<T> | null | undefined => {
+    const under = document.elementFromPoint(x, y);
+    const box = under?.closest<HTMLElement>("[data-drop]");
+    if (!box) return boardRef.current?.contains(under) ? undefined : null;
     const tier = (box.dataset.drop || null) as T | null;
     if (!tier) return { tier: null, index: 0 };
     const rect = box.getBoundingClientRect();
@@ -304,11 +305,12 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
           box.style.minHeight = `${box.offsetHeight}px`;
         }
         document.body.classList.add("cursor-grabbing");
-        setTarget({
+        const start = {
           key: drag.game.key,
           tier: drag.from,
           index: drag.from ? drag.fromIndex : 0,
-        });
+        };
+        setTarget(start);
         const step = () => {
           const current = dragRef.current;
           if (!current) return;
@@ -323,7 +325,8 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
             }
           }
           const next = targetAt(current.x, current.y);
-          if (next) setTarget({ ...next, key: current.game.key });
+          if (next !== undefined)
+            setTarget(next ? { ...next, key: current.game.key } : start);
           current.frame = requestAnimationFrame(step);
         };
         drag.frame = requestAnimationFrame(step);
@@ -339,7 +342,7 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
         if (touchDrag) onOpen(drag.game, true);
         return;
       }
-      endDrag(true);
+      endDrag(targetAt(drag.x, drag.y) !== null);
     };
     const cancel = () => endDrag(false);
     const key = (event: KeyboardEvent) => {

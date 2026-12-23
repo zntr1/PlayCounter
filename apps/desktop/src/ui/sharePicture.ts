@@ -84,7 +84,8 @@ export function forgetInlinedCardArt() {
   inlinedArtCache.clear();
 }
 
-/** Save and Copy for a picture `make` draws, with their toasts. */
+/** Save and Copy for a picture `make` draws, with their toasts. Both say
+ *  whether it worked. */
 export function usePictureActions(
   make: () => Promise<Blob>,
   fileName: () => string,
@@ -98,7 +99,7 @@ export function usePictureActions(
       detail: t("Try again in a moment."),
     });
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setBusy("save");
     try {
       let blob: Blob;
@@ -106,15 +107,16 @@ export function usePictureActions(
         blob = await make();
       } catch {
         notMade();
-        return;
+        return false;
       }
       const path = await invoke<string | null>("pick_and_write_png_file", {
         defaultName: fileName(),
         filterName: "PNG",
         bytes: [...new Uint8Array(await blob.arrayBuffer())],
       });
-      if (!path) return;
+      if (!path) return false;
       addToast({ tone: "success", title: t("Picture saved"), detail: path });
+      return true;
     } catch (error) {
       addToast({
         tone: "error",
@@ -123,12 +125,13 @@ export function usePictureActions(
           error instanceof Error ? error.message : String(error),
         ),
       });
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
-  async function copy() {
+  async function copy(): Promise<boolean> {
     setBusy("copy");
     try {
       let blob: Blob;
@@ -136,7 +139,7 @@ export function usePictureActions(
         blob = await make();
       } catch {
         notMade();
-        return;
+        return false;
       }
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": blob }),
@@ -146,12 +149,14 @@ export function usePictureActions(
         title: t("Picture copied"),
         detail: t("Paste it into a chat or a post."),
       });
+      return true;
     } catch (error) {
       addToast({
         tone: "error",
         title: t("The picture could not be copied"),
         detail: error instanceof Error ? error.message : String(error),
       });
+      return false;
     } finally {
       setBusy(null);
     }

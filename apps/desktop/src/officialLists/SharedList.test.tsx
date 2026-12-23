@@ -46,7 +46,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   localStorage.clear();
   sent = [];
-  respond = () => new Response(null, { status: 204 });
+  respond = () => Response.json({ confirmation: true });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -200,6 +200,23 @@ describe("reporting a shared list", () => {
       goodFaith: true,
       language: "en",
     });
+  });
+
+  it("promises a confirmation only when one is sent", async () => {
+    for (const confirmation of [true, false]) {
+      respond = () => Response.json({ confirmation });
+      await open();
+      await pick("other");
+      await fill("email", "max@example.org");
+      await submit();
+      expect(container.textContent).toContain(
+        confirmation
+          ? "You get a confirmation by email"
+          : "There is no confirmation this time",
+      );
+      await act(async () => root.unmount());
+      root = createRoot(container);
+    }
   });
 
   it("lets somebody report child abuse without a name or an address", async () => {

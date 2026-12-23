@@ -581,3 +581,101 @@ describe("another PC changed the open list too", () => {
     expect(text()).not.toContain("PlayCounter kept both versions");
   });
 });
+
+it("keeps the open original when only the other PC made a conflict copy", async () => {
+  const mine = saved();
+  await openSaved(mine);
+  const remote = { ...mine, places: { f: ["igdb:960"] } };
+  await act(async () =>
+    useAppStore.setState({ tierLists: [mine, conflictCopy(remote)] }),
+  );
+  expect(names('[data-tier-row="s"]')).toEqual(["WotLK"]);
+});
+
+it("does not undo a change received while editing a different tier", async () => {
+  const mine = saved();
+  await openSaved(mine);
+  await click("Edit tiers");
+  await type("Tier S", "Excellent");
+  const other = {
+    ...mine,
+    tiers: mine.tiers.map((tier) =>
+      tier.id === "a" ? { ...tier, name: "Good from B" } : tier,
+    ),
+  };
+  await act(async () => useAppStore.setState({ tierLists: [other] }));
+  if (button("Apply")) await click("Apply");
+  expect(lists()[0].tiers.find((tier) => tier.id === "a")?.name).toBe(
+    "Good from B",
+  );
+});
+
+it("copies the visible Official List even when the draft could not be written", async () => {
+  await click("Official Lists");
+  await click("Soulslikes");
+  const real = window.localStorage;
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => real.getItem(key),
+    setItem: (key: string, value: string) => {
+      if (key.startsWith("playcounter-list:")) throw new Error("storage full");
+      real.setItem(key, value);
+    },
+    removeItem: (key: string) => real.removeItem(key),
+  });
+  await press("Elden Ring", "1");
+  expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
+  await click("Copy to own lists");
+  await click("Save");
+  expect(Object.values(lists()[0].places).flat()).toHaveLength(1);
+});
+
+it("keeps a tier the other PC added, with its games, while the tiers are edited", async () => {
+  const mine = {
+    ...saved(),
+    tiers: saved().tiers.filter((tier) => tier.id !== "f"),
+  };
+  await openSaved(mine);
+  await click("Edit tiers");
+  await type("Tier S", "Excellent");
+  const other = { ...saved(), places: { f: ["igdb:960"] } };
+  await act(async () => useAppStore.setState({ tierLists: [other] }));
+  await click("Apply");
+  expect(lists()[0].tiers.map((tier) => tier.name)).toEqual([
+    "Excellent",
+    "A",
+    "B",
+    "C",
+    "D",
+    "F",
+  ]);
+  expect(lists()[0].places).toEqual({ f: ["igdb:960"] });
+});
+
+it("names no key that puts a game somewhere else once a tier of a pasted list is gone", async () => {
+  const list = saved();
+  const pasted: OwnTierList = {
+    ...list,
+    tiers: ["1", "2", "3"].map((id) => ({
+      id,
+      name: `Tier no. ${id}`,
+      color: "#fda4af",
+    })),
+    places: {},
+  };
+  await openSaved(pasted);
+  await click("Edit tiers");
+  await type("Tier Tier no. 1", "");
+  await click("Apply");
+  await click("Edit tiers");
+  expect(
+    [...document.querySelectorAll("[role=dialog] kbd")].map(
+      (element) => element.textContent,
+    ),
+  ).not.toContain("2");
+  await click("Cancel");
+  // By their order: 1 and 2, and there is no third.
+  await press("WotLK", "3");
+  expect(lists()[0].places).toEqual({});
+  await press("WotLK", "2");
+  expect(lists()[0].places).toEqual({ "3": ["igdb:960"] });
+});

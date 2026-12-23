@@ -229,7 +229,10 @@ export function addLibrary(
     for (const list of readOwnTierLists(added.tierLists)) {
       const here = byId.get(list.id);
       // Another version of a list that is there is kept beside it.
-      const taken = here && !sameList(here, list) ? conflictCopy(list) : list;
+      const taken =
+        here && !sameList(here, list)
+          ? conflictCopy(list, (id) => (byId.has(id) ? [byId.get(id)] : []))
+          : list;
       if (byId.has(taken.id)) {
         count(OWN_TIER_LIST_KIND).same += 1;
         continue;

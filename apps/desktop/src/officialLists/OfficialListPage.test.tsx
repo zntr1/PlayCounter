@@ -7,7 +7,7 @@ import {
   type ListResult,
   type OnlineList,
 } from "@playcounter/core/onlineList";
-import { loadEdition, readAddress, saveDraft } from "./listPage";
+import { asksForOther, loadEdition, readAddress, saveDraft } from "./listPage";
 import { OfficialListPage } from "./OfficialListPage";
 
 vi.mock("html-to-image", () => ({
@@ -234,6 +234,18 @@ describe("a shared link", () => {
       edition: null,
       result: null,
     });
+  });
+
+  it("knows when the address asks for another result, or for none any more", () => {
+    const at = (hash: string) => ({ search: "", hash });
+    expect(asksForOther("1-00", at("#r=1-01"))).toBe(true);
+    expect(asksForOther("1-00", at(""))).toBe(true);
+    expect(asksForOther(null, at("#r=1-01"))).toBe(true);
+    expect(asksForOther("1-00", at("#r=1-00"))).toBe(false);
+    // "Skip to content" and back.
+    expect(asksForOther("1-00", at("#main"))).toBe(false);
+    expect(asksForOther(null, at("#main"))).toBe(false);
+    expect(asksForOther(null, at(""))).toBe(false);
   });
 
   it("loads the edition a link names, and no other list in its place", async () => {

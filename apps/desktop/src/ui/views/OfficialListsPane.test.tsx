@@ -8,6 +8,15 @@ import { useAppStore } from "../../store";
 import { useTemporaryTierGames } from "../tierListEntry";
 import { TierListView } from "./TierListView";
 
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", async (original) => ({
+  ...(await original<typeof import("@tauri-apps/api/core")>()),
+  invoke,
+}));
+vi.mock("html-to-image", () => ({
+  toBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })),
+}));
+
 // Phil, 2026-12-23: the Official Lists work on the website and in the app.
 
 let container: HTMLDivElement;
@@ -111,6 +120,42 @@ describe("the Official Lists on the Tier list page", () => {
     expect(container.querySelectorAll("[data-result-tier] li")).toHaveLength(3);
     await click(button("Compare"));
     expect(container.textContent).toContain("nothing to compare");
+  });
+
+  it("counts a picture as shared only once it is saved", async () => {
+    await pick("Soulslikes");
+    await place(0, "hard");
+    await click(
+      [...container.querySelectorAll("button")].filter(
+        (element) =>
+          element.textContent?.trim() === "Share" &&
+          !element.closest(".hidden"),
+      )[0],
+    );
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(button("Save picture")).toBeDefined();
+    });
+    const shared = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([, init]) =>
+          String(init?.body).includes('"event":"shared"'),
+        ).length;
+    // The file dialog was closed without a file.
+    invoke.mockReset().mockResolvedValue(null);
+    await click(button("Save picture"));
+    await act(async () => {});
+    expect(invoke).toHaveBeenCalledWith(
+      "pick_and_write_png_file",
+      expect.anything(),
+    );
+    expect(shared()).toBe(0);
+    invoke.mockResolvedValue("C:/list.png");
+    await vi.waitFor(async () => {
+      await click(button("Save picture"));
+      expect(shared()).toBe(1);
+    });
   });
 
   it("makes links to the website that the app reads again", () => {

@@ -63,6 +63,16 @@ export function readAddress(location: Pick<Location, "search" | "hash">) {
   };
 }
 
+/** Whether the address asks for another result than the one the page opened
+ *  with, or for none any more. A jump within the page asks for nothing. */
+export function asksForOther(
+  opened: string | null,
+  location: Pick<Location, "search" | "hash">,
+) {
+  const { result } = readAddress(location);
+  return result ? result !== opened : opened !== null && !location.hash;
+}
+
 /** The edition a link names, from its file. Null: there is none. */
 export async function loadEdition(
   current: OnlineList,

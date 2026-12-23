@@ -652,3 +652,32 @@ describe("library games a picked shelf leaves out", () => {
     expect(section("From your library")).toBeNull();
   });
 });
+
+describe("a drop beside the list", () => {
+  it("leaves the game where it was, whatever tier it came past", async () => {
+    await rate("Elden Ring", "S");
+    await render();
+    await dragTo("Elden Ring", row("B"));
+    expect(names(row("B"))).toEqual(["Elden Ring"]);
+    pointAt = document.body;
+    await frame();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+    await release();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+
+    // Let go before the next frame, and outside the window.
+    await dragTo("Elden Ring", row("B"));
+    pointAt = null;
+    await release();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+  });
+
+  it("still counts between two rows and on a tier's name", async () => {
+    await render();
+    await dragTo("Hades", row("B"));
+    pointAt = row("B").previousElementSibling as HTMLElement;
+    await frame();
+    await release();
+    expect(names(row("B"))).toEqual(["Hades"]);
+  });
+});

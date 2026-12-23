@@ -302,7 +302,7 @@ export function OfficialListPage({
           {app.heading}
           {view === "mine" ? progress : null}
           <div className="ml-auto flex items-center gap-2.5">
-            {app.extra}
+            {app.extra(mine)}
             {view === "mine" ? share : null}
           </div>
         </div>

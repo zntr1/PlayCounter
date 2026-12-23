@@ -54,6 +54,18 @@ export function takeIncoming(input: {
         ? [{ key: record.key, session }]
         : [];
     }));
+  const incoming = [...input.incoming];
+  /** What this PC and the account hold under an id, for the copy of a tier
+   *  list: the copy made last time may have been changed on either side. */
+  const listsUnder = (id: string): unknown[] => {
+    const mine = local.get(recordId(OWN_TIER_LIST_KIND, id));
+    return [
+      ...(mine ? [mine.content()] : []),
+      ...incoming
+        .filter(({ kind, key }) => kind === OWN_TIER_LIST_KIND && key === id)
+        .map(({ deleted, content }) => (deleted ? null : content)),
+    ];
+  };
   const taken: Taken = {
     apply: [],
     confirmed: new Map(),
@@ -61,7 +73,7 @@ export function takeIncoming(input: {
     contents: new Map(),
   };
 
-  for (const record of input.incoming) {
+  for (const record of incoming) {
     const { kind, key, version } = record;
     const id = recordId(kind, key);
     const known = confirmed.get(id);
@@ -155,7 +167,7 @@ export function takeIncoming(input: {
         !sameList(held, theirs) &&
         !(base !== undefined && sameList(held, base))
       ) {
-        const copy = conflictCopy(held as OwnTierList);
+        const copy = conflictCopy(held as OwnTierList, listsUnder);
         if (!local.has(recordId(kind, copy.id))) {
           taken.apply.push({ kind, key: copy.id, content: copy });
         }

@@ -513,3 +513,126 @@ describe("pasting a link", () => {
     ).toBe(true);
   });
 });
+
+it("does not show a late answer with the previous account's links", async () => {
+  let complete!: () => void;
+  shareLinks.list.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = () => resolve({ shares: [share()], open: true });
+      }),
+  );
+  signIn();
+  await openShare();
+  await act(async () => setAccountSession(null));
+  await act(async () => complete());
+  expect(document.querySelector("[data-share]")).toBeNull();
+});
+
+it("does not send a ranking while the dialog shows only games", async () => {
+  let finishSync!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    finishSync = resolve;
+  });
+  signIn();
+  await openShare();
+  accountVersion.mockReturnValueOnce(null).mockReturnValue(7);
+  syncNow.mockImplementationOnce(() => waiting);
+  await click("Create link");
+  const choice = find("Only the games")[0];
+  if (choice) await act(async () => choice.click());
+  const template = choice?.getAttribute("aria-checked") === "true";
+  await act(async () => finishSync());
+  if (template) {
+    expect(created().some((payload) => payload.form === "result")).toBe(false);
+  } else {
+    expect(created()[0]?.form).toBe("result");
+  }
+});
+
+it("shows nothing of the last account once another one is signed in", async () => {
+  signIn();
+  await openShare();
+  await click("Create link");
+  expect(text()).toContain(`/l/${TOKEN}`);
+  shares = [];
+  await act(async () =>
+    setAccountSession({
+      accountId: "account-2",
+      email: "other@example.org",
+      displayName: null,
+      since: "2026-08-25T09:36:36.527Z",
+      deviceId: "device-2",
+      deviceName: "PC",
+    }),
+  );
+  expect(text()).not.toContain(TOKEN);
+  expect(text()).not.toContain("Your link is ready");
+  // This account was never asked.
+  expect(text()).toContain("Agree and create link");
+});
+
+it("only the newest question about the links counts", async () => {
+  signIn();
+  const answers: ((shares: OwnShare[]) => void)[] = [];
+  shareLinks.list.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answers.push((shares) => resolve({ shares, open: true }));
+      }),
+  );
+  await openShare();
+  await act(async () => setAccountSession(null));
+  await act(async () => signIn());
+  await act(async () => answers.at(-1)!([]));
+  await act(async () => answers[0]([share()]));
+  expect(document.querySelector("[data-share]")).toBeNull();
+});
+
+it("creates nothing once the window is closed or the account is gone", async () => {
+  for (const leave of [
+    () =>
+      act(async () =>
+        dialog().querySelector<HTMLElement>('[aria-label^="Close"]')!.click(),
+      ),
+    () => act(async () => setAccountSession(null)),
+  ]) {
+    let finishSync!: () => void;
+    signIn();
+    await openShare();
+    accountVersion.mockReturnValueOnce(null).mockReturnValue(7);
+    syncNow.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishSync = resolve)),
+    );
+    await click("Create link");
+    await leave();
+    await act(async () => finishSync());
+    expect(shareLinks.create).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+  }
+});
+
+it("says at the finished link what it shows", async () => {
+  signIn();
+  await openShare();
+  await click("Only the games");
+  await click("Create link");
+  expect(text()).toContain("Your link is ready");
+  expect(dialog().querySelector("[role=status]")!.textContent).toContain(
+    "Only the games",
+  );
+});
+
+it("warns before deleting a list while its links are still being loaded", async () => {
+  shareLinks.list.mockImplementation(() => new Promise(() => {}));
+  signIn();
+  await openList();
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>('[aria-label="More for this list"]')!
+      .click(),
+  );
+  await click("Delete list");
+  expect(text()).toContain("If you shared links to this list");
+});

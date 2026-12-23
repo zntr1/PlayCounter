@@ -26,7 +26,7 @@ import {
   type ListResult,
   type OnlineList,
 } from "@playcounter/core/onlineList";
-import { DEFAULT_TIERS } from "@playcounter/core/ownTierList";
+import { DEFAULT_TIERS, sameList } from "@playcounter/core/ownTierList";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
   neverPlayedUnranked,
@@ -215,14 +215,21 @@ export function TierListView() {
     setOfficial(next.official ?? null);
   };
   // Another PC changed the open list too: this PC's version, the one the
-  // player works on, is a list of its own now, and stays on screen.
+  // player works on, is a list of its own now, and stays on screen. A copy
+  // of another PC's version changes nothing here.
   const listsBefore = useRef(tierLists);
   useEffect(() => {
-    const before = new Set(listsBefore.current.map((list) => list.id));
+    const before = new Map(listsBefore.current.map((list) => [list.id, list]));
     listsBefore.current = tierLists;
-    const copy = tierLists.find(
-      (list) => ownId && list.copyOf === ownId && !before.has(list.id),
-    );
+    const open = ownId ? before.get(ownId) : undefined;
+    const copy =
+      open &&
+      tierLists.find(
+        (list) =>
+          list.copyOf === open.id &&
+          !before.has(list.id) &&
+          sameList({ ...list, id: open.id, copyOf: open.copyOf }, open),
+      );
     if (copy) setOwnId(copy.id);
   }, [tierLists, ownId]);
   const [menu, setMenu] = useState<{

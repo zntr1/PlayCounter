@@ -118,7 +118,19 @@ export function EditTiersDialog({
   onApply: (names: TierNames) => void;
   onClose: () => void;
 }) {
-  const [typed, setTyped] = useState(() => slotNames(slots));
+  // Only what was changed here: the other names may still change on another
+  // PC while the window is open.
+  const [edited, setEdited] = useState<TierNames>({});
+  const typed = Object.fromEntries(
+    slots.map((slot) => [slot.id, edited[slot.id] ?? slot.name]),
+  );
+  const type = (next: TierNames) =>
+    setEdited({
+      ...edited,
+      ...Object.fromEntries(
+        Object.entries(next).filter(([id, name]) => name !== typed[id]),
+      ),
+    });
   const { names, error } = readTierNames(typed);
   return (
     <Modal
@@ -134,7 +146,7 @@ export function EditTiersDialog({
               className="mr-auto"
               icon={RotateCcw}
               onClick={() =>
-                setTyped(
+                type(
                   Object.fromEntries(
                     slots.map((slot) => [slot.id, slot.letter ?? ""]),
                   ),
@@ -165,7 +177,7 @@ export function EditTiersDialog({
           onClose();
         }}
       >
-        <TierFields slots={slots} typed={typed} onType={setTyped} />
+        <TierFields slots={slots} typed={typed} onType={type} />
       </form>
     </Modal>
   );

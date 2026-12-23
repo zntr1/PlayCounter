@@ -8,7 +8,7 @@ import {
 } from "@playcounter/core/onlineList";
 import "../brand/wordmark.css";
 import { appLanguage, applyLanguage, getT } from "../i18n";
-import { loadEdition, loadShare, readAddress } from "./listPage";
+import { asksForOther, loadEdition, loadShare, readAddress } from "./listPage";
 import { OfficialListPage } from "./OfficialListPage";
 import { ReportList } from "./ReportList";
 import "./officialLists.css";
@@ -118,8 +118,9 @@ async function startShared(token: string) {
 
 const token = /^\/l\/([^/]+)/.exec(window.location.pathname)?.[1];
 void (token ? startShared(token) : start());
-// Another result of this list opened in the same tab changes only the part
-// behind the "#".
+// Another result of this list opened in the same tab, or the list without
+// one, changes only the part behind the "#".
+const opened = readAddress(window.location).result;
 window.addEventListener("hashchange", () => {
-  if (readAddress(window.location).result) window.location.reload();
+  if (asksForOther(opened, window.location)) window.location.reload();
 });

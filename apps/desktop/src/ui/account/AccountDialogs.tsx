@@ -54,11 +54,13 @@ export function Choice({
   selected,
   title,
   text,
+  disabled,
   onSelect,
 }: {
   selected: boolean;
   title: string;
   text: string;
+  disabled?: boolean;
   onSelect: () => void;
 }) {
   return (
@@ -66,9 +68,10 @@ export function Choice({
       type="button"
       role="radio"
       aria-checked={selected}
+      disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "flex w-full gap-3 rounded-lg border p-3.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+        "flex w-full gap-3 rounded-lg border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
         selected
           ? "border-accent/70 bg-accent-tint"
           : "border-border bg-bg/50 hover:bg-surface-hover",

@@ -41,7 +41,8 @@ async function pictureCover(url: string): Promise<string | null> {
  *  way to save a picture. */
 export type ListApp = {
   heading: ReactNode;
-  extra: ReactNode;
+  /** With the list as it is on screen. */
+  extra: (mine: ListResult) => ReactNode;
   Dialog: ComponentType<{
     title: string;
     onClose: () => void;

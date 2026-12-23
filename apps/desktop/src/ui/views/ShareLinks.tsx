@@ -1,5 +1,5 @@
 import { Check, Copy, Link2, Link2Off } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { OwnShare, SharesResponse } from "@playcounter/shared";
 import { shareLinks } from "../../account/runtime";
 import { useAccount } from "../../account/session";
@@ -10,28 +10,36 @@ import { Button, Modal } from "../primitives";
 const t = getT("shareLists");
 const lists = getT("officialLists");
 
+type Answer = SharesResponse | "loading" | "failed";
+
 /** The account's links, asked for when a window opens. "failed": the server
- *  was not reached. Null without an account. */
+ *  was not reached. Null without an account. An answer belongs to the account
+ *  it was asked for, and only the newest question counts. */
 export function useShares() {
   const accountId = useAccount((state) => state.session?.accountId ?? null);
-  const [answer, setAnswer] = useState<
-    SharesResponse | "loading" | "failed" | null
-  >(accountId ? "loading" : null);
+  const [known, setKnown] = useState<{
+    accountId: string | null;
+    answer: Answer;
+  }>({ accountId, answer: "loading" });
+  const asked = useRef(0);
   const load = useCallback(async () => {
-    if (!accountId) {
-      setAnswer(null);
-      return;
-    }
-    setAnswer((before) =>
-      typeof before === "object" && before ? before : "loading",
+    const question = ++asked.current;
+    if (!accountId) return;
+    setKnown((before) =>
+      before.accountId === accountId && typeof before.answer === "object"
+        ? before
+        : { accountId, answer: "loading" },
     );
-    try {
-      setAnswer(await shareLinks.list());
-    } catch {
-      setAnswer("failed");
-    }
+    const answer = await shareLinks.list().catch(() => "failed" as const);
+    if (question === asked.current) setKnown({ accountId, answer });
   }, [accountId]);
   useEffect(() => void load(), [load]);
+  const answer: Answer | null =
+    accountId === null
+      ? null
+      : known.accountId === accountId
+        ? known.answer
+        : "loading";
   return { answer, load };
 }
 

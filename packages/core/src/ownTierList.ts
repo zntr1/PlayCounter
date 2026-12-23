@@ -285,13 +285,19 @@ function idFrom(content: unknown) {
 
 /** `list` as a list of its own beside the version that keeps the id. Asked
  *  again for the same version (a sync that broke off, a backup imported
- *  twice), it is the same copy. */
-export function conflictCopy(list: OwnTierList): OwnTierList {
-  return {
-    ...list,
-    id: idFrom({ ...list, updatedAt: undefined }),
-    copyOf: list.id,
-  };
+ *  twice), it is the same copy. `held` gives what an id holds or is about to
+ *  hold (null: it is being deleted): a copy that was changed since is another
+ *  list, and this version gets the next id. */
+export function conflictCopy(
+  list: OwnTierList,
+  held: (id: string) => readonly unknown[] = () => [],
+): OwnTierList {
+  const plain = (value: unknown) =>
+    isRecord(value) ? { ...value, id: undefined, copyOf: undefined } : value;
+  let id = idFrom({ ...list, updatedAt: undefined });
+  while (!held(id).every((other) => sameList(plain(other), plain(list))))
+    id = idFrom(id);
+  return { ...list, id, copyOf: list.id };
 }
 
 /* Saved lists ───────────────────────────────────────────────────────────── */

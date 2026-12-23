@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type {
   ContentReportPayload,
   ContentReportReason,
+  ContentReportResponse,
 } from "@playcounter/shared";
 import { appLanguage, getT } from "../i18n";
 import { apiUrl } from "./listPage";
@@ -26,7 +27,8 @@ export function ReportList({ token }: { token: string }) {
   const [reason, setReason] = useState<ContentReportReason | null>(null);
   const [state, setState] = useState<"form" | "sending" | "sent">("form");
   const [error, setError] = useState("");
-  const [answered, setAnswered] = useState(false);
+  /** What goes to the address, if there is one. */
+  const [mails, setMails] = useState<"none" | "both" | "decision">("none");
   const illegal = reason === "illegal";
   const notice = illegal || reason === "child-abuse";
 
@@ -55,17 +57,23 @@ export function ReportList({ token }: { token: string }) {
     };
     setState("sending");
     setError("");
-    const status = await fetch(`${apiUrl}/api/shares/${token}/reports`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(report),
-      credentials: "omit",
-    }).then(
-      (response) => response.status,
-      () => 0,
+    const [status, answer] = await fetch(
+      `${apiUrl}/api/shares/${token}/reports`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(report),
+        credentials: "omit",
+      },
+    ).then(
+      async (response): Promise<[number, ContentReportResponse | null]> => [
+        response.status,
+        response.ok ? await response.json().catch(() => null) : null,
+      ],
+      () => [0, null] as const,
     );
-    if (status === 204) {
-      setAnswered(Boolean(email));
+    if (status === 200) {
+      setMails(!email ? "none" : answer?.confirmation ? "both" : "decision");
       setState("sent");
       return;
     }
@@ -117,13 +125,17 @@ export function ReportList({ token }: { token: string }) {
             {state === "sent" ? (
               <div role="status" className="grid gap-2">
                 <p>{t("Thank you. We look at every report.")}</p>
-                {answered ? (
+                {mails === "none" ? null : (
                   <p>
-                    {t(
-                      "You get a confirmation by email, and another one with our decision.",
-                    )}
+                    {mails === "both"
+                      ? t(
+                          "You get a confirmation by email, and another one with our decision.",
+                        )
+                      : t(
+                          "You get our decision by email. There is no confirmation this time, because this address already got several today.",
+                        )}
                   </p>
-                ) : null}
+                )}
               </div>
             ) : (
               <form

@@ -371,3 +371,99 @@ describe("a library that is added", () => {
     ).toEqual([]);
   });
 });
+
+it("keeps a repeated conflicting order even when the previous copy was edited", async () => {
+  const { desktop, laptop } = await twoPcs();
+  const firstInS = (list: OwnTierList) => placeGame(list, wotlk.key, "s", 0);
+  desktop.change((list) => placeGame(list, wotlk.key, "a"));
+  laptop.change(firstInS);
+  await settle(desktop, laptop);
+
+  const copy = listsOf(laptop.saved).find((list) => list.copyOf === "wow")!;
+  laptop.change((list) => placeGame(list, wotlk.key, "b"), copy.id);
+  await settle(laptop, desktop);
+
+  desktop.change((list) => placeGame(list, wotlk.key, null));
+  laptop.change(firstInS);
+  await settle(desktop, laptop);
+  for (const machine of [laptop, desktop]) {
+    const all = listsOf(machine.saved);
+    expect(
+      inTier(
+        all.find((list) => list.id === "wow"),
+        "s",
+      ),
+    ).toEqual([wow.key]);
+    expect(
+      inTier(
+        all.find((list) => list.id === copy.id),
+        "b",
+      ),
+    ).toEqual([wotlk.key]);
+    expect(all.some((list) => inTier(list, "s")[0] === wotlk.key)).toBe(true);
+  }
+});
+
+it("keeps the order when it is the other PC that edited or deleted the previous copy", async () => {
+  for (const onCopy of ["edits", "deletes"]) {
+    const { desktop, laptop } = await twoPcs();
+    const firstInS = (list: OwnTierList) => placeGame(list, wotlk.key, "s", 0);
+    desktop.change((list) => placeGame(list, wotlk.key, "a"));
+    laptop.change(firstInS);
+    await settle(desktop, laptop);
+    const copy = listsOf(laptop.saved).find((list) => list.copyOf === "wow")!;
+
+    // The laptop still has the copy as it was made when it syncs.
+    if (onCopy === "edits")
+      desktop.change((list) => placeGame(list, wotlk.key, "b"), copy.id);
+    else desktop.remove(copy.id);
+    desktop.change((list) => placeGame(list, wotlk.key, null));
+    laptop.change(firstInS);
+    await settle(desktop, laptop);
+    for (const machine of [laptop, desktop])
+      expect(
+        listsOf(machine.saved).some(
+          (list) => inTier(list, "s")[0] === wotlk.key,
+        ),
+        onCopy,
+      ).toBe(true);
+  }
+});
+
+it("makes one copy of a repeated conflict, also when the sync breaks off", async () => {
+  const { desktop, laptop } = await twoPcs();
+  const firstInS = (list: OwnTierList) => placeGame(list, wotlk.key, "s", 0);
+  desktop.change((list) => placeGame(list, wotlk.key, "a"));
+  laptop.change(firstInS);
+  await settle(desktop, laptop);
+  const copy = listsOf(laptop.saved).find((list) => list.copyOf === "wow")!;
+  laptop.change((list) => placeGame(list, wotlk.key, "b"), copy.id);
+  await settle(laptop, desktop);
+
+  desktop.change((list) => placeGame(list, wotlk.key, null));
+  await desktop.syncNow();
+  laptop.change(firstInS);
+  laptop.crash();
+  await laptop.syncNow().catch(() => undefined);
+  laptop.crashAfterLoad = false;
+  await laptop.restart();
+  await settle(laptop, desktop);
+  // The original, the edited copy and the new one.
+  expect(listsOf(laptop.saved)).toHaveLength(3);
+  expect(listsOf(desktop.saved)).toHaveLength(3);
+});
+
+it("adds another version once more when its copy was edited, and only once", () => {
+  const add = (there: OwnTierList[], more: OwnTierList) =>
+    listsOf(addLibrary({ tierLists: there }, { tierLists: [more] }).saved);
+  const other = placeGame(wowList(), wotlk.key, "a");
+  const [first, copy] = add([wowList()], other);
+  const edited = placeGame(copy, wotlk.key, "b");
+  const again = add([first, edited], other);
+  expect(again).toHaveLength(3);
+  expect(again[2]).toMatchObject({ copyOf: "wow", places: other.places });
+  expect(add(again, other)).toEqual(again);
+  // "Keep both" alone is no edit.
+  const { copyOf: _copyOf, ...kept } = copy;
+  expect(add([first, kept], other)).toHaveLength(2);
+});

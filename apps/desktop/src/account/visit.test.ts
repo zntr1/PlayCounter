@@ -483,3 +483,27 @@ it("fails closed when the status cannot be read or the parked directory is missi
   expect(isVisiting()).toBe(true);
   expect(relaunchMock).not.toHaveBeenCalled();
 });
+
+it("keeps the owner's Official List draft private and restores it after a visit", async () => {
+  const { officialLists } = await import("../officialLists/bundledLists");
+  const { saveDraft, readDraft } = await import("../officialLists/listPage");
+  const { emptyResult, moveGame } =
+    await import("@playcounter/core/onlineList");
+  const list = officialLists[0];
+  const owner = moveGame(emptyResult(list), 0, 0);
+  expect(saveDraft(list, owner)).toBe(true);
+  await visiting();
+  expect.soft(readDraft(list)).toBeNull();
+  saveDraft(list, moveGame(emptyResult(list), 0, 1));
+  await endVisit();
+  expect(readDraft(list)).toEqual(owner);
+});
+
+it("does the same with what the owner picked last in the quick add box", async () => {
+  const key = "playcounter:quick-add-choice";
+  localStorage.setItem(key, "owner's choice");
+  await visiting();
+  expect(localStorage.getItem(key)).toBeNull();
+  await endVisit();
+  expect(localStorage.getItem(key)).toBe("owner's choice");
+});

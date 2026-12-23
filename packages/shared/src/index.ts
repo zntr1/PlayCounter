@@ -747,6 +747,12 @@ export interface ContentReportPayload {
   language?: string;
 }
 
+export interface ContentReportResponse {
+  /** Whether a confirmation goes to `email`. Not when the address got a few
+   *  within a day: anybody can type it in. The decision goes there anyway. */
+  confirmation: boolean;
+}
+
 // Memory lane (desktop docs/nostalgia-discover-plan.md).
 /** A game to ask about. `releaseYear` is the year on the asked platform. */
 export interface DiscoverGame extends Game {

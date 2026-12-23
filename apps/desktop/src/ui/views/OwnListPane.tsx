@@ -17,6 +17,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import {
   addGames,
+  DEFAULT_TIERS,
   duplicateList,
   fitsAccount,
   OWN_TIER_LIST_KIND,
@@ -107,8 +108,9 @@ function SaveState({ list }: { list: OwnTierList }) {
 /** Deleting a list turns its links off, once the account knows of it. */
 function LinksOfDeleted({ listId }: { listId: string }) {
   const { answer } = useShares();
-  if (answer === null || answer === "loading") return null;
-  if (answer === "failed")
+  if (answer === null) return null;
+  // The list can be deleted before the links are known.
+  if (answer === "loading" || answer === "failed")
     return (
       <p>
         {links(
@@ -246,8 +248,9 @@ export function OwnListPane({
     tierOfKey: (key) =>
       key === "Delete" || key === "Backspace"
         ? null
-        : (list.tiers[Number(key) - 1]?.id ??
-          list.tiers.find((tier) => tier.id === key.toLowerCase())?.id),
+        : /^\d$/.test(key)
+          ? list.tiers[Number(key) - 1]?.id
+          : list.tiers.find((tier) => tier.id === key.toLowerCase())?.id,
     keysOff: () => dialog !== null || hasOpenContextMenu(),
     describe: (entry) => ({
       title:
@@ -313,7 +316,11 @@ export function OwnListPane({
   });
   const { rootRef, target, rowOf, coverButton } = board;
   const slots = tierSlots(list);
-  const usual = slots.every(({ tier }) => tier.id.length === 1);
+  // Only the usual tiers have a letter as their key: the ids of a list from
+  // a link are numbers, and its keys go by the order.
+  const usual = slots.every(({ tier }) =>
+    DEFAULT_TIERS.some(({ id }) => id === tier.id),
+  );
   const owned = menu ? cards.get(menu.entry.key) : undefined;
 
   return (

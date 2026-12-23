@@ -1,7 +1,6 @@
 import { Copy, Download, ListPlus, Share2 } from "lucide-react";
 import { useState } from "react";
 import {
-  emptyResult,
   encodeResult,
   listText,
   type ListResult,
@@ -10,7 +9,6 @@ import {
 import { copyOfficialList } from "@playcounter/core/ownTierList";
 import { appLanguage, getT } from "../../i18n";
 import { openListLink } from "../../officialLists/bundledLists";
-import { readDraft } from "../../officialLists/listPage";
 import { OfficialListPage } from "../../officialLists/OfficialListPage";
 import type { ListApp } from "../../officialLists/ShareDialog";
 import { useAppStore } from "../../store";
@@ -50,8 +48,7 @@ const app: Pick<ListApp, "Dialog" | "PictureActions"> = {
           icon={Download}
           disabled={!!busy}
           onClick={() => {
-            onShared();
-            void save();
+            void save().then((saved) => saved && onShared());
           }}
         >
           {t("Save picture")}
@@ -60,8 +57,7 @@ const app: Pick<ListApp, "Dialog" | "PictureActions"> = {
           icon={Copy}
           disabled={!!busy}
           onClick={() => {
-            onShared();
-            void copy();
+            void copy().then((copied) => copied && onShared());
           }}
         >
           {accounts("Copy picture")}
@@ -85,7 +81,7 @@ export function OfficialListsPane({
   onCopied: (id: string) => void;
 }) {
   const [link, setLink] = useState("");
-  const [copying, setCopying] = useState(false);
+  const [copying, setCopying] = useState<ListResult | null>(null);
   const language = appLanguage();
   const wrong = link.trim() !== "";
 
@@ -105,9 +101,9 @@ export function OfficialListsPane({
               </span>
             </h2>
           ),
-          extra: (
+          extra: (mine) => (
             <>
-              <Button icon={ListPlus} onClick={() => setCopying(true)}>
+              <Button icon={ListPlus} onClick={() => setCopying(mine)}>
                 {own("Copy to own lists")}
               </Button>
               <div className="relative">
@@ -143,7 +139,7 @@ export function OfficialListsPane({
           onSave={(name) => {
             const id = crypto.randomUUID();
             useAppStore.getState().saveTierList(
-              copyOfficialList(list, readDraft(list) ?? emptyResult(list), {
+              copyOfficialList(list, copying, {
                 id,
                 name,
                 language,
@@ -152,7 +148,7 @@ export function OfficialListsPane({
             );
             onCopied(id);
           }}
-          onClose={() => setCopying(false)}
+          onClose={() => setCopying(null)}
         />
       ) : null}
     </>
