@@ -16,6 +16,7 @@ import nowPlaying from "./en/nowPlaying.json";
 import officialLists from "./en/officialLists.json";
 import overlays from "./en/overlays.json";
 import settings from "./en/settings.json";
+import shareLists from "./en/shareLists.json";
 import shell from "./en/shell.json";
 import software from "./en/software.json";
 import tierList from "./en/tierList.json";
@@ -42,6 +43,7 @@ export default {
   officialLists,
   overlays,
   settings,
+  shareLists,
   shell,
   software,
   tierList,

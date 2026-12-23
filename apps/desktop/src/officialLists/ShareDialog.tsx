@@ -10,6 +10,7 @@ import {
 import {
   gameTitle,
   listText,
+  type ListGame,
   type ListResult,
   type OnlineList,
 } from "@playcounter/core/onlineList";
@@ -27,6 +28,7 @@ const t = getT("officialLists");
 const lists = getT("tierList");
 
 async function pictureCover(url: string): Promise<string | null> {
+  if (!url) return null;
   try {
     const response = await fetch(url);
     return response.ok ? await blobToDataUrl(await response.blob()) : null;
@@ -80,9 +82,8 @@ export function ShareDialog({
   const link = listLink(list, result);
   const fileName = pictureFileName(title);
   const games = result.tiers.flat().map((game) => list.games[game]);
-  const missing = covers
-    ? games.filter((game) => !covers.get(game.coverUrl)).length
-    : 0;
+  const coverOf = (game: ListGame) => covers?.get(game.coverUrl ?? "") ?? null;
+  const missing = covers ? games.filter((game) => !coverOf(game)).length : 0;
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -93,7 +94,7 @@ export function ShareDialog({
     let current = true;
     setPicture({ state: "making" });
     void loadPictureCovers(
-      games.map((game) => game.coverUrl),
+      games.map((game) => game.coverUrl ?? ""),
       pictureCover,
     ).then((loaded) => {
       if (current) setCovers(loaded);
@@ -182,7 +183,7 @@ export function ShareDialog({
         <TierListPicture
           pictureRef={pictureRef}
           title={title}
-          subtitle={listText(list.question, language)}
+          subtitle={list.question && listText(list.question, language)}
           rows={list.tiers
             .map((tier, index) => ({
               id: tier.id,
@@ -191,7 +192,7 @@ export function ShareDialog({
               games: result.tiers[index].map((game) => ({
                 key: String(game),
                 name: gameTitle(list.games[game]),
-                cover: covers.get(list.games[game].coverUrl) ?? null,
+                cover: coverOf(list.games[game]),
               })),
             }))
             .filter((row) => row.games.length)}
@@ -209,9 +210,13 @@ export function ShareDialog({
           {t("As a link")}
         </h3>
         <p className="mb-2.5 mt-1 text-sm">
-          {t(
-            "Whoever opens it sees your list, can rank the games too and compare. The list is in the link itself, we don't store it.",
-          )}
+          {list.origin.source === "share"
+            ? t(
+                "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.",
+              )
+            : t(
+                "Whoever opens it sees your list, can rank the games too and compare. The list is in the link itself, we don't store it.",
+              )}
         </p>
         <div className="flex flex-wrap gap-2">
           <input

@@ -646,6 +646,9 @@ function listIndex() {
   });
 }
 
+const boardFiles =
+  '<link rel="stylesheet" href="/tierlists/assets/app.css" />\n<script type="module" src="/tierlists/assets/app.js"></script>\n';
+
 function listPage(entry) {
   const { slug, page, list } = entry;
   const path = `/tierlists/${slug}/`;
@@ -656,7 +659,7 @@ function listPage(entry) {
     description: page.description,
     path,
     social: listPicture(entry),
-    head: '<link rel="stylesheet" href="/tierlists/assets/app.css" />\n<script type="module" src="/tierlists/assets/app.js"></script>\n',
+    head: boardFiles,
     body: `<main id="main" class="wrap tierlist-page"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/tierlists/">Tier lists</a></nav><header><h1 data-list-title>${esc(title)}</h1><p class="tierlist-lead" data-list-question>${esc(inEnglish(list.question))}</p></header><div id="tierlist"><p class="tierlist-loading">Loading the board…</p><noscript><p>Ranking the games needs JavaScript. The games are listed below.</p></noscript></div><script type="application/json" id="tierlist-data">${JSON.stringify(list).replaceAll("<", "\\u003c")}</script><section class="tierlist-games" aria-labelledby="tierlist-games"><h2 id="tierlist-games">The games on this list</h2><ul>${list.games.map((game) => `<li>${esc(game.displayName ?? game.name)}${game.year ? ` <span>${game.year}</span>` : ""}</li>`).join("")}</ul></section><section class="related" aria-labelledby="more-tierlists"><h2 id="more-tierlists">More tier lists</h2><div class="guide-grid">${others.map(listCard).join("")}</div></section><aside class="tierlist-app"><p>PlayCounter tracks how long you play, in every launcher, and has a tier list for your own library.</p><a class="text-link" href="/">See what it does <span aria-hidden="true">→</span></a></aside></main>`,
     graph: [
       {
@@ -679,6 +682,53 @@ function listPage(entry) {
       ]),
     ],
   });
+}
+
+/* A player's shared list (/l/<token>). There is no finished file for it: the
+   small function in website-api fills in what the link shows. %%NAMES%% are
+   its placeholders. */
+const sharePath = "/l/%%TOKEN%%";
+
+function sharedListPage() {
+  return shell({
+    title: "%%TITLE%%",
+    description: "%%DESCRIPTION%%",
+    path: sharePath,
+    noindex: true,
+    head: boardFiles,
+    body: `<main id="main" class="wrap tierlist-page"><header class="tierlist-shared"><p class="eyebrow">A player’s tier list</p><h1 data-list-title dir="auto">%%TITLE%%</h1></header><div id="tierlist"><p class="tierlist-loading">Loading the board…</p><noscript><p>Ranking the games needs JavaScript. The games are listed below.</p></noscript></div><script type="application/json" id="tierlist-data">%%DATA%%</script><section class="tierlist-games" aria-labelledby="tierlist-games"><h2 id="tierlist-games">The games on this list</h2><ul>%%GAMES%%</ul></section><section class="related" aria-labelledby="more-tierlists"><h2 id="more-tierlists">Tier lists by PlayCounter</h2><div class="guide-grid">${tierLists.map(listCard).join("")}</div></section><aside class="tierlist-app"><p>Make your own list in PlayCounter, the free app that tracks how long you play. Paste this page’s address there to start with these games.</p><a class="text-link" href="/">See what it does <span aria-hidden="true">→</span></a></aside></main>`,
+  });
+}
+
+function noSharedList() {
+  return shell({
+    title: "Nothing here | PlayCounter",
+    description: "This link opens nothing.",
+    path: "/l/",
+    noindex: true,
+    body: `<main id="main" class="wrap not-found">${animatedMark("", 120)}<p class="eyebrow">Shared tier list</p><h1>This link opens nothing.</h1><p>It was turned off or never existed. Ask whoever sent it for a new one, or rank one of our lists.</p><div class="hero-actions"><a class="button" href="/tierlists/">Tier lists</a><a class="button secondary" href="/">PlayCounter home</a></div></main>`,
+  });
+}
+
+/** What website-api needs, beside landing/. */
+export function sharePages() {
+  const pages = "../website-api/pages";
+  return new Map([
+    [`${pages}/list.html`, sharedListPage()],
+    [`${pages}/nothing.html`, noSharedList()],
+    [
+      `${pages}/headers.json`,
+      `${JSON.stringify(
+        {
+          ...globalHeaders,
+          "Content-Security-Policy": boardPolicy,
+          "X-Robots-Tag": "noindex",
+        },
+        null,
+        2,
+      )}\n`,
+    ],
+  ]);
 }
 
 function legalPage(name) {
@@ -721,6 +771,16 @@ function notFound() {
     body: `<main id="main" class="wrap not-found">${animatedMark("", 120)}<p class="eyebrow">404 · Page not found</p><h1>This page isn’t here.</h1><p>The clock is still running, though. Find the app on the homepage, or browse the playtime guides.</p><div class="hero-actions"><a class="button" href="/">PlayCounter home</a><a class="button secondary" href="/guides/">Browse guides</a></div></main>`,
   });
 }
+
+const globalHeaders = {
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+  "X-Frame-Options": "DENY",
+};
+const boardPolicy =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 export function buildOutputs() {
   const outputs = new Map([
@@ -844,20 +904,15 @@ export function buildOutputs() {
       {
         route: "/tierlists/*",
         headers: {
-          "Content-Security-Policy":
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+          "Content-Security-Policy": boardPolicy,
         },
       },
+      { route: "/l/*", rewrite: "/api/share", methods: ["GET", "HEAD"] },
     ],
     responseOverrides: { 404: { rewrite: "/404.html", statusCode: 404 } },
     mimeTypes: { ".mp4": "video/mp4", ".webm": "video/webm" },
-    globalHeaders: {
-      "Cache-Control": "public, max-age=0, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
-      "X-Frame-Options": "DENY",
-    },
+    globalHeaders,
+    platform: { apiRuntime: "node:22" },
   };
   outputs.set(
     "staticwebapp.config.json",
@@ -900,7 +955,7 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const outputs = buildOutputs();
+  const outputs = new Map([...buildOutputs(), ...sharePages()]);
   if (process.argv.includes("--check")) {
     const stale = [...outputs].filter(([path, content]) => {
       try {
@@ -925,6 +980,6 @@ if (
       mkdirSync(dirname(destination), { recursive: true });
       writeFileSync(destination, content);
     }
-    console.log(`Built ${outputs.size} static files in landing/.`);
+    console.log(`Built ${outputs.size} static files in landing/ and website-api/.`);
   }
 }

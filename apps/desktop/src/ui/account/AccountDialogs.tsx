@@ -50,7 +50,7 @@ const t = getT("accounts");
 const unreachable = () =>
   t("Could not reach PlayCounter. Check your connection and try again.");
 
-function Choice({
+export function Choice({
   selected,
   title,
   text,

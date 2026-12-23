@@ -50,10 +50,13 @@ import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
 import { EditTiersDialog } from "./EditTiersDialog";
 import { ListNameDialog } from "./ListNameDialog";
 import { OwnListCover, useOwnListCovers } from "./OwnListCover";
+import { ShareListDialog } from "./ShareListDialog";
+import { useShares } from "./ShareLinks";
 import { TierListShareDialog } from "./TierListShareDialog";
 
 const t = getT("tierList");
 const lists = getT("officialLists");
+const links = getT("shareLists");
 
 /* One of the player's own tier lists (docs/online-konten/umsetzungsplan.md,
    section 4). Every change is saved at once. It changes no rating, no shelf
@@ -101,6 +104,29 @@ function SaveState({ list }: { list: OwnTierList }) {
   );
 }
 
+/** Deleting a list turns its links off, once the account knows of it. */
+function LinksOfDeleted({ listId }: { listId: string }) {
+  const { answer } = useShares();
+  if (answer === null || answer === "loading") return null;
+  if (answer === "failed")
+    return (
+      <p>
+        {links(
+          "If you shared links to this list, they stop working as soon as the deletion has synced.",
+        )}
+      </p>
+    );
+  const count = answer.shares.filter((share) => share.listId === listId).length;
+  return count ? (
+    <p className="text-text">
+      {links(
+        "{{count, number}} links to this list stop working as soon as the deletion has synced.",
+        { count },
+      )}
+    </p>
+  ) : null;
+}
+
 export function OwnListPane({
   list,
   library,
@@ -127,7 +153,14 @@ export function OwnListPane({
   const [search, setSearch] = useState("");
   const catalog = useCatalogSearch(search);
   const [dialog, setDialog] = useState<
-    "add" | "tiers" | "share" | "rename" | "duplicate" | "delete" | null
+    | "add"
+    | "tiers"
+    | "share"
+    | "picture"
+    | "rename"
+    | "duplicate"
+    | "delete"
+    | null
   >(null);
   const close = () => setDialog(null);
   const more = useAnchoredMenu();
@@ -304,7 +337,7 @@ export function OwnListPane({
           <Button
             variant="primary"
             icon={Share2}
-            disabled={ranked === 0}
+            disabled={list.games.length === 0}
             onClick={() => setDialog("share")}
           >
             {t("Share")}
@@ -559,6 +592,13 @@ export function OwnListPane({
         />
       ) : null}
       {dialog === "share" ? (
+        <ShareListDialog
+          list={list}
+          onPicture={() => setDialog("picture")}
+          onClose={close}
+        />
+      ) : null}
+      {dialog === "picture" ? (
         <TierListShareDialog
           tiers={list.tiers.map((tier) => ({
             id: tier.id,
@@ -624,6 +664,7 @@ export function OwnListPane({
                 ? t("The list is deleted from your account and all your PCs.")
                 : t("The list is deleted from this PC.")}
             </p>
+            <LinksOfDeleted listId={list.id} />
             <p>{t("Your ratings, shelves and library stay as they are.")}</p>
           </div>
         </Modal>

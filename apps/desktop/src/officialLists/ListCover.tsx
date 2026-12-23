@@ -12,7 +12,7 @@ export function ListCover({
   game: ListGame;
   className?: string;
 }) {
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState(!game.coverUrl);
   return missing ? (
     <span
       data-name-tile

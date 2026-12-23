@@ -2,6 +2,7 @@ import {
   encodeResult,
   parseOnlineList,
   parseResult,
+  parseSharedList,
   rankedCount,
   type ListResult,
   type OnlineList,
@@ -9,25 +10,44 @@ import {
 
 /* What an Official List page keeps and where: the result behind the "#" of a
    link, the draft in this browser, and the two counts for the API. Nothing
-   of a result goes to a server. */
+   of a result goes to a server. The page of a player's shared list
+   (playcounter.app/l/<token>) works the same way, without the counts. */
 
-const pathOf = (list: OnlineList) => `/tierlists/${list.origin.id}/`;
+const isShare = (list: OnlineList) => list.origin.source === "share";
+const pathOf = (list: OnlineList) =>
+  isShare(list) ? `/l/${list.origin.id}` : `/tierlists/${list.origin.id}/`;
+
+export const apiUrl: string =
+  import.meta.env.VITE_PLAYCOUNTER_API_URL ||
+  (import.meta.env.DEV
+    ? "http://localhost:3003"
+    : "https://api.playcounter.app");
 
 /** Where the lists are on the web: the page itself, and from the app the
  *  website (in development its preview, `pnpm landing:preview`). */
 const site = () =>
-  window.location.pathname.startsWith("/tierlists/")
+  /^\/(tierlists|l)\//.test(window.location.pathname)
     ? window.location.origin
     : import.meta.env.DEV
       ? "http://127.0.0.1:4180"
-      : "https://playcounter.app";
+      : import.meta.env.VITE_PLAYCOUNTER_STAGE === "test"
+        ? "https://test.playcounter.app"
+        : "https://playcounter.app";
+
+/** The link to a shared list, and its token in a link somebody sent. */
+export const shareLink = (token: string) => `${site()}/l/${token}`;
+export const shareTokenIn = (text: string) =>
+  /^(?:https?:\/\/[^/\s]+|[\w.-]+)\/l\/([a-km-np-z2-9]{20})\/?(?:[?#]\S*)?$/.exec(
+    text.trim(),
+  )?.[1] ?? null;
 
 /** The link to a list, with a result or without. */
 export function listLink(list: OnlineList, result?: ListResult) {
   const page = `${site()}${pathOf(list)}`;
-  return result
-    ? `${page}?v=${list.origin.edition}#r=${encodeResult(result)}`
-    : page;
+  if (!result) return page;
+  // A shared list has one edition for good.
+  const edition = isShare(list) ? "" : `?v=${list.origin.edition}`;
+  return `${page}${edition}#r=${encodeResult(result)}`;
 }
 
 /** The list's address for a picture, to type in. */
@@ -58,6 +78,21 @@ export async function loadEdition(
       : null;
   } catch {
     return null;
+  }
+}
+
+/** A shared list from the API. "gone": the link is off, blocked or never
+ *  was. The page usually holds the list already. */
+export async function loadShare(token: string, api = apiUrl) {
+  try {
+    const response = await fetch(`${api}/api/shares/${token}`, {
+      credentials: "omit",
+    });
+    if (response.status === 404) return "gone" as const;
+    const share = response.ok ? parseSharedList(await response.json()) : null;
+    return share ?? ("failed" as const);
+  } catch {
+    return "failed" as const;
   }
 }
 
@@ -92,15 +127,11 @@ export function saveDraft(list: OnlineList, result: ListResult): boolean {
 
 export type ListEvent = "started" | "shared";
 
-/** Tells the API that a list was started or shared: which list and edition,
+/** Tells the API that an Official List was started or shared: which list and edition,
  *  nothing else. A failure is nobody's problem. */
 export function reportListEvent(list: OnlineList, event: ListEvent) {
-  const api =
-    import.meta.env.VITE_PLAYCOUNTER_API_URL ||
-    (import.meta.env.DEV
-      ? "http://localhost:3003"
-      : "https://api.playcounter.app");
-  void fetch(`${api}/api/lists/count`, {
+  if (isShare(list)) return;
+  void fetch(`${apiUrl}/api/lists/count`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

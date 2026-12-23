@@ -10,8 +10,10 @@ import {
 import {
   ArrowLeft,
   ChevronDown,
+  ClipboardPaste,
   Clock3,
   Info,
+  Link2,
   Pin,
   Plus,
   Search,
@@ -34,6 +36,7 @@ import {
   type UnrankedSort,
 } from "@playcounter/core/tierList";
 import { usePlayerCard } from "../../account/playerCardStore";
+import { useAccount } from "../../account/session";
 import { appLanguage, appLocale, getT } from "../../i18n";
 import { officialLists } from "../../officialLists/bundledLists";
 import { toneOf as fixedTone } from "../../officialLists/tones";
@@ -67,6 +70,8 @@ import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
 import { NewListDialog } from "./NewListDialog";
 import { OfficialListsPane } from "./OfficialListsPane";
 import { OwnListPane } from "./OwnListPane";
+import { PasteLinkDialog } from "./PasteLinkDialog";
+import { MyLinksDialog } from "./ShareLinks";
 import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
@@ -76,6 +81,7 @@ import {
 
 const t = getT("tierList");
 const lists = getT("officialLists");
+const links = getT("shareLists");
 
 /* The Tier list page (docs/tier-list-plan.md): the tiers as rows of
    covers, the unranked games on the right. A drop, a key or the menu sets the
@@ -199,6 +205,8 @@ export function TierListView() {
   const ownMenu = useAnchoredMenu();
   const elsewhere = !!official || !!own;
   const [creating, setCreating] = useState(false);
+  const [linkDialog, setLinkDialog] = useState<"paste" | "mine" | null>(null);
+  const signedIn = useAccount((state) => state.session !== null);
   const show = (next: {
     own?: string | null;
     official?: { list: OnlineList; shared: ListResult | null };
@@ -668,6 +676,26 @@ export function TierListView() {
             >
               {t("New list")}
             </ContextMenuItem>
+            <ContextMenuItem
+              icon={ClipboardPaste}
+              onClick={() => {
+                ownMenu.close();
+                setLinkDialog("paste");
+              }}
+            >
+              {links("Paste a link")}
+            </ContextMenuItem>
+            {signedIn ? (
+              <ContextMenuItem
+                icon={Link2}
+                onClick={() => {
+                  ownMenu.close();
+                  setLinkDialog("mine");
+                }}
+              >
+                {links("My links")}
+              </ContextMenuItem>
+            ) : null}
           </ContextMenu>
           <button
             type="button"
@@ -957,6 +985,15 @@ export function TierListView() {
             onClose={() => setMenu(null)}
           />
         </ContextMenu>
+      ) : null}
+      {linkDialog === "paste" ? (
+        <PasteLinkDialog
+          onCreated={(id) => show({ own: id })}
+          onClose={() => setLinkDialog(null)}
+        />
+      ) : null}
+      {linkDialog === "mine" ? (
+        <MyLinksDialog onClose={() => setLinkDialog(null)} />
       ) : null}
       {creating ? (
         <NewListDialog

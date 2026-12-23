@@ -118,6 +118,15 @@ keeps its games, its tiers and their order; `landing:check` compares it with
 `published.json`. Texts may be corrected. To change the selection, copy the
 file to the next edition and leave the old one: old links go on showing it.
 
+Shared lists (`/l/<token>`) are not files. `staticwebapp.config.json` rewrites
+them to the function in `website-api/`, which asks the API for the list and
+puts its title and number of games into the page, because Discord runs no
+JavaScript. A link that is off, blocked or unknown gets one and the same 404
+page. `landing:build` writes the pages it fills in and the site's headers to
+`website-api/pages/` (do not edit them), `landing:check` runs the function
+against a test API, and `landing:preview` runs it at `/l/`. Both website
+workflows install and deploy `website-api` with the site.
+
 Retired URLs are recorded in `site.mjs`. The generic Windows page merges into
 the homepage; the old gaming-habits page points to the actual totals section.
 Comparison, self-ranking and Steam Replay pages have no equivalent replacement

@@ -30,7 +30,7 @@
   :where(#tierlist) :where(*)::after {
     --tw-content: "";
   }
-  :where(#tierlist) :where(button, input) {
+  :where(#tierlist) :where(button, input, textarea) {
     margin: 0;
     padding: 0;
     background: transparent;

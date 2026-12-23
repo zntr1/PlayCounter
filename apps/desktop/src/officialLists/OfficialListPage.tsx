@@ -72,6 +72,7 @@ function Notice({ children }: { children: ReactNode }) {
 export function OfficialListPage({
   list,
   shared = null,
+  original = null,
   brokenLink = false,
   newerEdition = false,
   app,
@@ -79,6 +80,9 @@ export function OfficialListPage({
   list: OnlineList;
   /** The result in the link that opened the page. */
   shared?: ListResult | null;
+  /** How the player who shared the list ranked it, when `shared` is somebody
+   *  else's answer. */
+  original?: ListResult | null;
   /** The link had a result that can't be read. */
   brokenLink?: boolean;
   newerEdition?: boolean;
@@ -368,7 +372,12 @@ export function OfficialListPage({
       ) : null}
       {view === "compare" && shared ? (
         <div className={scrolls}>
-          <CompareView list={list} mine={mine} theirs={shared} />
+          {/* The player who shared the list has no ranking in this browser. */}
+          {original && !ranked ? (
+            <CompareView list={list} mine={original} theirs={shared} original />
+          ) : (
+            <CompareView list={list} mine={mine} theirs={shared} />
+          )}
         </div>
       ) : null}
 

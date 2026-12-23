@@ -101,7 +101,7 @@ export function OfficialListsPane({
             <h2 className="text-lg font-bold">
               {listText(list.title, language)}
               <span className="ml-3 text-sm font-normal text-text-muted">
-                {listText(list.question, language)}
+                {list.question ? listText(list.question, language) : null}
               </span>
             </h2>
           ),

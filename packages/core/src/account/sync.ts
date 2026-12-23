@@ -1453,6 +1453,14 @@ export function createAccountSync(deps: {
       );
     },
 
+    /** The account's version of a record, when it has exactly this content;
+     *  null otherwise. */
+    versionInAccount(kind: string, key: string, content: unknown) {
+      return this.isInAccount(kind, key, content)
+        ? (confirmed.get(recordId(kind, key))?.version ?? null)
+        : null;
+    },
+
     /** Whether this PC still knows an account: it synced with one and has
      *  not forgotten it. */
     knowsAccount: () =>

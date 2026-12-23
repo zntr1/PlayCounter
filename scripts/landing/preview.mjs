@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { resolve, relative, extname } from "node:path";
 import { root } from "./build.mjs";
+import { sharePage } from "../../website-api/page.js";
 
 // A local static preview of the configured paths, redirects and response headers.
 // Azure host/domain behavior still needs a deployment check; this is not SWA itself.
@@ -57,6 +58,18 @@ createServer((request, response) => {
     headers["Content-Security-Policy"] = headers[
       "Content-Security-Policy"
     ].replace("connect-src ", `connect-src ${localApi} `);
+  // Azure runs the function in website-api for these.
+  if (rule?.rewrite === "/api/share") {
+    void sharePage(`http://127.0.0.1:${port}${request.url}`).then((page) => {
+      if (localApi)
+        page.headers["Content-Security-Policy"] = page.headers[
+          "Content-Security-Policy"
+        ].replace("connect-src ", `connect-src ${localApi} `);
+      response.writeHead(page.status, page.headers);
+      response.end(request.method === "HEAD" ? undefined : page.body);
+    });
+    return;
+  }
   if (rule?.redirect) {
     send(rule.statusCode ?? 302, "", { Location: rule.redirect });
     return;

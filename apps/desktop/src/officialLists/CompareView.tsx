@@ -75,15 +75,18 @@ export function ResultRows({
   );
 }
 
-/** Two results side by side. Only the games both rated count. */
+/** Two results side by side. Only the games both rated count. `original`: the
+ *  first is how the list was shared, not the visitor's own. */
 export function CompareView({
   list,
   mine,
   theirs,
+  original = false,
 }: {
   list: OnlineList;
   mine: ListResult;
   theirs: ListResult;
+  original?: boolean;
 }) {
   const { games, same } = compareResults(mine, theirs);
   const different = games.filter((game) => game.distance > 0).slice(0, MOST);
@@ -91,10 +94,15 @@ export function CompareView({
     <div className="grid gap-6">
       {games.length ? (
         <p className="text-base text-text">
-          {t("You agree on {{same}} of {{count, number}} games.", {
-            same,
-            count: games.length,
-          })}
+          {original
+            ? t("Both lists agree on {{same}} of {{count, number}} games.", {
+                same,
+                count: games.length,
+              })
+            : t("You agree on {{same}} of {{count, number}} games.", {
+                same,
+                count: games.length,
+              })}
         </p>
       ) : (
         <p className="rounded-xl border border-border bg-surface px-4 py-3 text-text">
@@ -124,7 +132,7 @@ export function CompareView({
                     {gameTitle(list.games[game])}
                   </b>
                   <dl className="m-0 mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-[13px]">
-                    <dt>{t("You")}</dt>
+                    <dt>{original ? t("Original list") : t("You")}</dt>
                     <dd className="m-0">
                       <TierName list={list} tier={own} />
                     </dd>
@@ -142,7 +150,7 @@ export function CompareView({
       <div className="grid gap-6 lg:grid-cols-2">
         {(
           [
-            ["mine", t("Your list"), mine],
+            ["mine", original ? t("Original list") : t("Your list"), mine],
             ["theirs", t("Shared list"), theirs],
           ] as const
         ).map(([id, name, result]) => (

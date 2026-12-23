@@ -23,8 +23,8 @@ export type ListGame = {
   /** Shown instead of the name, e.g. one entry for two editions. */
   displayName?: string;
   year?: number;
-  /** On images.igdb.com. */
-  coverUrl: string;
+  /** On images.igdb.com. Only a player's own list can be without. */
+  coverUrl?: string;
 };
 
 export type OnlineList = {
@@ -37,7 +37,8 @@ export type OnlineList = {
     edition: number;
   };
   title: ListText;
-  question: ListText;
+  /** A player's own list has none. */
+  question?: ListText;
   /** In this order; any number of them. */
   tiers: ListTier[];
   games: ListGame[];
@@ -80,8 +81,9 @@ function isGame(value: unknown): value is ListGame {
     isFilled(value.name) &&
     (value.displayName === undefined || isFilled(value.displayName)) &&
     (value.year === undefined || isId(value.year)) &&
-    typeof value.coverUrl === "string" &&
-    /^https:\/\/images\.igdb\.com\/[\w./-]+$/.test(value.coverUrl)
+    (value.coverUrl === undefined ||
+      (typeof value.coverUrl === "string" &&
+        /^https:\/\/images\.igdb\.com\/[\w./-]+$/.test(value.coverUrl)))
   );
 }
 
@@ -89,13 +91,14 @@ function isGame(value: unknown): value is ListGame {
 export function parseOnlineList(value: unknown): OnlineList | null {
   if (!isRecord(value) || value.format !== LIST_FORMAT) return null;
   const { origin, title, question, tiers, games } = value;
+  const own = isRecord(origin) && origin.source === "share";
   if (
     !isRecord(origin) ||
     !["official", "community", "share"].includes(origin.source as string) ||
     !isFilled(origin.id) ||
     !isId(origin.edition) ||
     !isText(title) ||
-    !isText(question) ||
+    !(isText(question) || (own && question === undefined)) ||
     !Array.isArray(tiers) ||
     !tiers.length ||
     !tiers.every(isListTier) ||
@@ -103,7 +106,7 @@ export function parseOnlineList(value: unknown): OnlineList | null {
     !Array.isArray(games) ||
     !games.length ||
     games.length > MAX_GAMES ||
-    !games.every(isGame) ||
+    !games.every((game) => isGame(game) && (own || game.coverUrl)) ||
     !allDifferent(games.map((game) => game.igdbId))
   )
     return null;
@@ -156,6 +159,35 @@ export function moveGame(
 export function skipGame(result: ListResult, game: number): ListResult {
   const next = without(result, game);
   return { ...next, skipped: [...next.skipped, game] };
+}
+
+/** What the API gives for a link to a player's own list (SharedTierList in
+ *  packages/shared): the list, and its places unless it is a template. Null
+ *  when it is none this version can show. */
+export function parseSharedList(
+  value: unknown,
+): { list: OnlineList; result: ListResult | null } | null {
+  if (!isRecord(value) || value.kind !== "tier-list") return null;
+  const list = parseOnlineList(value.list);
+  if (list?.origin.source !== "share") return null;
+  const { places } = value;
+  if (places === undefined) return { list, result: null };
+  if (
+    !Array.isArray(places) ||
+    places.length !== list.tiers.length ||
+    !places.every(Array.isArray)
+  )
+    return null;
+  const placed: unknown[] = places.flat();
+  if (
+    !placed.length ||
+    !allDifferent(placed) ||
+    !placed.every(
+      (game) => Number.isInteger(game) && list.games[game as number],
+    )
+  )
+    return null;
+  return { list, result: { tiers: places as number[][], skipped: [] } };
 }
 
 /* The result as text ────────────────────────────────────────────────────────

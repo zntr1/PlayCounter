@@ -287,6 +287,14 @@
       "headers": {
         "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
       }
+    },
+    {
+      "route": "/l/*",
+      "rewrite": "/api/share",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
     }
   ],
   "responseOverrides": {
@@ -305,5 +313,8 @@
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
     "X-Frame-Options": "DENY"
+  },
+  "platform": {
+    "apiRuntime": "node:22"
   }
 }
