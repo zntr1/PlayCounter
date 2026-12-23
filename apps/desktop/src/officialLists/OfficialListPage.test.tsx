@@ -180,6 +180,32 @@ describe("filling in a list", () => {
     expect(sheet()).toBeNull();
   });
 
+  it("opens the tiers with a right click, so a mouse can skip a game too", async () => {
+    await render();
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+    });
+    await act(async () => {
+      container.querySelector('[data-game="1"]')!.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(container.querySelector("[role=dialog]")!.textContent).toContain(
+      "Beta",
+    );
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((element) => element.textContent?.includes("Skip"))!
+        .click(),
+    );
+    expect(
+      container.querySelector(
+        'section[aria-labelledby="list-skipped"] [data-game="1"]',
+      ),
+    ).not.toBeNull();
+  });
+
   it("leaves a finger that scrolls alone and opens a game on its tap", async () => {
     await render();
     await act(async () => {

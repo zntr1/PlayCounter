@@ -218,6 +218,8 @@ export function OfficialListPage({
       <ListCover game={entry.game} className={className} />
     ),
     onOpen: (entry) => setSelected(entry.index),
+    // A mouse only drags; its right button brings up the sheet, with Skip.
+    onMenu: (entry) => setSelected(entry.index),
     onTier: (entry, tier) =>
       change(moveGame(mine, entry.index, tier === null ? null : indexOf(tier))),
     onDrop: (entry, to) =>
