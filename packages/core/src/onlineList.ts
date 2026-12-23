@@ -63,7 +63,7 @@ const isId = (value: unknown): value is number =>
 const allDifferent = (values: readonly unknown[]) =>
   new Set(values).size === values.length;
 
-function isTier(value: unknown): value is ListTier {
+export function isListTier(value: unknown): value is ListTier {
   return (
     isRecord(value) &&
     isFilled(value.id) &&
@@ -98,7 +98,7 @@ export function parseOnlineList(value: unknown): OnlineList | null {
     !isText(question) ||
     !Array.isArray(tiers) ||
     !tiers.length ||
-    !tiers.every(isTier) ||
+    !tiers.every(isListTier) ||
     !allDifferent(tiers.map((tier) => tier.id)) ||
     !Array.isArray(games) ||
     !games.length ||

@@ -7371,6 +7371,7 @@ export function persist() {
     }
   } else if (result.status === "failed") {
     logRuntime("local persistence failed after retry");
+    useAppStore.setState({ saveFailed: true });
     state.addToast({
       tone: "error",
       title: t("Changes could not be saved"),
@@ -9722,6 +9723,7 @@ export function clearLocalLibrary() {
     archivedPhoneGames: {},
     gameJournals: {},
     personalShelves: [],
+    tierLists: [],
     archivedPlaythroughSeconds: {},
     archivedCounts: {},
     journalTarget: null,

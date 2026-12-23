@@ -32,6 +32,7 @@ const OBJECT_LISTS = [
   "notifications",
   "awardedMilestones",
   "personalShelves",
+  "tierLists",
 ];
 
 const STRING_LISTS = [

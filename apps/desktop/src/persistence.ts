@@ -31,6 +31,7 @@ import { defaultTourProgress, type TourProgress } from "./ui/tour/tourState";
 import type { ToolUsage } from "./toolUsage";
 import type { PlayerProfile } from "@playcounter/core/account/profile";
 import type { PcNames } from "@playcounter/core/pcNames";
+import type { OwnTierList } from "@playcounter/core/ownTierList";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -61,6 +62,7 @@ export const MAX_STORED_NOTIFICATIONS = 100;
 export type PersistableAppState = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
+  tierLists?: OwnTierList[];
   archivedPlaythroughSeconds?: Record<string, number>;
   archivedCounts?: ArchivedCounts;
   installUuid: string | null;
@@ -125,6 +127,7 @@ export type PersistableAppState = {
 export type PersistedPayload = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
+  tierLists?: OwnTierList[];
   archivedPlaythroughSeconds: Record<string, number>;
   /** Counts of sessions that left History; absent in older saves. */
   archivedCounts?: ArchivedCounts;
@@ -216,6 +219,7 @@ export type PersistResult =
 const PERSISTABLE_STATE_KEYS = Object.keys({
   gameJournals: true,
   personalShelves: true,
+  tierLists: true,
   archivedPlaythroughSeconds: true,
   archivedCounts: true,
   installUuid: true,
@@ -338,6 +342,7 @@ function buildPersistedPayload(
     installUuid: state.installUuid ?? undefined,
     gameJournals: state.gameJournals ?? {},
     personalShelves: state.personalShelves ?? [],
+    tierLists: state.tierLists?.length ? state.tierLists : undefined,
     archivedPlaythroughSeconds: state.archivedPlaythroughSeconds ?? {},
     archivedCounts:
       state.archivedCounts && Object.keys(state.archivedCounts).length > 0

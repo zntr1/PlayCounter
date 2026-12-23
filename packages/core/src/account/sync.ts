@@ -36,6 +36,7 @@ import {
   withoutCopiedToolTime,
 } from "./records";
 import type { SyncStateStore } from "./syncState";
+import { OWN_TIER_LIST_KIND } from "../ownTierList";
 
 /* Keeps a PC and its account at the same state (docs/accounts-plan.md):
    sends the records that changed, asks for the ones that changed elsewhere,
@@ -191,6 +192,7 @@ const LIBRARY_KINDS: ReadonlySet<string> = new Set([
   "import",
   "journal",
   "shelf",
+  OWN_TIER_LIST_KIND,
   "adjustment",
   "emulator-game",
   "folded",
@@ -1437,6 +1439,19 @@ export function createAccountSync(deps: {
         await persist();
         return deps.store.contentsOfKind(kind);
       }),
+
+    /** Whether the account has exactly this content of a record, as far as
+     *  this PC knows. */
+    isInAccount(kind: string, key: string, content: unknown) {
+      const known = confirmed.get(recordId(kind, key));
+      return (
+        known !== undefined &&
+        known.here &&
+        !known.gone &&
+        !known.behind &&
+        known.hash === contentHash(content)
+      );
+    },
 
     /** Whether this PC still knows an account: it synced with one and has
      *  not forgotten it. */

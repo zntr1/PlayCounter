@@ -79,6 +79,8 @@ const ENTRY_LISTS: Record<string, EntryList> = {
     notes: { fields: ["note"] },
   },
   personalShelves: { kind: "shelf", key: (entry) => text(entry.id) },
+  // The player's own tier lists (ownTierList.ts, OWN_TIER_LIST_KIND).
+  tierLists: { kind: "tier-list", key: (entry) => text(entry.id) },
   playcounterLibrary: {
     kind: "library",
     key: (entry) => joined("#", "igdb", numberText(entry.igdbId)),

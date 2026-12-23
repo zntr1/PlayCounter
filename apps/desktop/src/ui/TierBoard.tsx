@@ -127,7 +127,8 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
     text?: ReactNode;
   };
   picture: (game: G, className: string) => ReactNode;
-  onOpen: (game: G) => void;
+  /** `byPress`: a click, not a key or a finger's tap. */
+  onOpen: (game: G, byPress?: boolean) => void;
   onTier: (game: G, tier: T | null) => void;
   /** The game lands at `to.index` among the row's other games. */
   onDrop: (
@@ -335,7 +336,7 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
       if (!drag) return;
       if (!drag.started) {
         dragRef.current = null;
-        if (touchDrag) onOpen(drag.game);
+        if (touchDrag) onOpen(drag.game, true);
         return;
       }
       endDrag(true);

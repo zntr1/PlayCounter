@@ -1,12 +1,9 @@
 import { toBlob } from "html-to-image";
 import { Copy, Download, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CardGame } from "@playcounter/core/account/playerCard";
-import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import { downloadArtImage } from "../../gameArt";
 import { getT } from "../../i18n";
 import { Button, Input, Modal } from "../primitives";
-import type { TierLabels } from "../tierListEntry";
 import {
   loadPictureCovers,
   PICTURE_WIDTH,
@@ -53,37 +50,29 @@ export async function pictureCover(url: string): Promise<string | null> {
 export const pictureCovers = (urls: readonly string[]) =>
   loadPictureCovers(urls, pictureCover);
 
-/** The picture is dark in both themes: the tier colours of the dark theme
- *  (styles.css). */
-const TIER_COLOURS: Record<GameTier, string> = {
-  S: "253 164 175",
-  A: "253 186 116",
-  B: "253 230 138",
-  C: "190 242 100",
-  D: "125 211 252",
-  F: "161 161 170",
+/** A tier to show, with its games in their order. The picture is dark in both
+ *  themes, so `tone` is a fixed `r g b`, no colour of the app's theme. */
+export type SharedTier<G> = {
+  id: string;
+  label: string;
+  tone: string;
+  games: readonly G[];
 };
 
 /** "Share your tier list": the picture, a title to change, Copy and Save. */
-export function TierListShareDialog({
-  rows: allRows,
-  labels,
+export function TierListShareDialog<G extends { key: string; name: string }>({
+  tiers,
   defaultTitle,
   coverUrl,
   onClose,
 }: {
-  rows: Record<GameTier, CardGame[]>;
-  labels?: TierLabels | null;
+  tiers: readonly SharedTier<G>[];
   defaultTitle: string;
-  coverUrl: (game: CardGame) => string;
+  coverUrl: (game: G) => string;
   onClose: () => void;
 }) {
   // Empty tiers are left out.
-  const rows = GAME_TIERS.map((tier) => ({
-    tier,
-    label: labels?.[tier] ?? tier,
-    games: allRows[tier],
-  })).filter((row) => row.label && row.games.length > 0);
+  const rows = tiers.filter((tier) => tier.games.length > 0);
   const [title, setTitle] = useState(defaultTitle);
   const [covers, setCovers] = useState<Map<string, string | null> | null>(null);
   const pictureRef = useRef<HTMLDivElement>(null);
@@ -197,9 +186,9 @@ export function TierListShareDialog({
               pictureRef={pictureRef}
               title={title}
               rows={rows.map((row) => ({
-                id: row.tier,
+                id: row.id,
                 label: row.label,
-                tone: TIER_COLOURS[row.tier],
+                tone: row.tone,
                 games: row.games.map((game) => ({
                   key: game.key,
                   name: game.name,

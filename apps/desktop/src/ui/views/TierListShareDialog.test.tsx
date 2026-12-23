@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardGame } from "@playcounter/core/account/playerCard";
-import type { GameTier } from "@playcounter/core/personalLibrary";
+import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 
 // docs/tier-list-plan.md, "The picture: where covers can fail" and "What the
 // player sees" (Share).
@@ -109,11 +109,13 @@ const game = (key: string, name: string, coverUrl: string): CardGame => ({
   shelfIds: [],
   imports: [],
 });
-const rows = (filled: Partial<Record<GameTier, CardGame[]>>) =>
-  ({ S: [], A: [], B: [], C: [], D: [], F: [], ...filled }) as Record<
-    GameTier,
-    CardGame[]
-  >;
+const tiers = (filled: Partial<Record<GameTier, CardGame[]>>) =>
+  GAME_TIERS.map((tier) => ({
+    id: tier,
+    label: tier,
+    tone: "161 161 170",
+    games: filled[tier] ?? [],
+  }));
 
 describe("Share your tier list", () => {
   let container: HTMLDivElement;
@@ -131,8 +133,8 @@ describe("Share your tier list", () => {
   const open = async (filled: Partial<Record<GameTier, CardGame[]>>) => {
     await act(async () =>
       root.render(
-        createElement(TierListShareDialog, {
-          rows: rows(filled),
+        createElement(TierListShareDialog<CardGame>, {
+          tiers: tiers(filled),
           defaultTitle: "My tier list",
           coverUrl: (entry: CardGame) => entry.coverUrl,
           onClose: () => undefined,

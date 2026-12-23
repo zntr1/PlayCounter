@@ -79,6 +79,7 @@ import {
 } from "./milestones";
 import type { AppNotification } from "./notificationTypes";
 import { isComputerName, sanitizePcNames } from "./pcNames";
+import { readOwnTierLists } from "./ownTierList";
 import {
   sanitizePlaythroughSeconds,
   type GameJournal,
@@ -109,6 +110,7 @@ function withUsablePc(session: Session): Session {
 export type PersistedState = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
+  tierLists?: unknown;
   archivedPlaythroughSeconds?: Record<string, number>;
   archivedCounts?: unknown;
   installUuid?: string;
@@ -1167,6 +1169,7 @@ export function hydratePersistedState(
       recentSessions: hydratedSessions,
       gameJournals: sanitizeJournalCounters(persisted.gameJournals ?? {}),
       personalShelves: persisted.personalShelves ?? [],
+      tierLists: readOwnTierLists(persisted.tierLists),
       archivedPlaythroughSeconds: hydratedArchive.archivedPlaythroughSeconds,
       archivedCounts: hydratedArchive.archivedCounts,
       activeSessions: hydratedActiveSessions,

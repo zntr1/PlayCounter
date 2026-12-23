@@ -602,6 +602,12 @@ async function syncInTurn(
   return status;
 }
 
+/** Whether the account has exactly this content of a record, as far as this
+ *  PC knows. Without an account: no. */
+export function accountHas(kind: string, key: string, content: unknown) {
+  return sync?.isInAccount(kind, key, content) ?? false;
+}
+
 /** "Sync now", and coming back to the window: send, and ask for changes. */
 export function syncNow() {
   return runSync({ pull: true });
