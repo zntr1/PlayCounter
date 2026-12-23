@@ -87,7 +87,7 @@ beforeEach(() => {
     personalShelves: [{ id: "fav", name: "Favorites of mine" }],
   });
   useTierListEntry.setState({ fromProfile: false, tier: null });
-  useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
+  useTemporaryTierGames.setState(useTemporaryTierGames.getInitialState());
   searchLibraryGames.mockReset();
   searchLibraryGames.mockResolvedValue([
     {
@@ -133,6 +133,14 @@ const rate = (name: string, tier: GameTier) =>
   act(async () => useAppStore.getState().setGameTier(ref(byName(name)), tier));
 const row = (tier: GameTier) =>
   container.querySelector<HTMLElement>(`[data-drop="${tier}"]`)!;
+const pickShelf = (id: string) =>
+  act(async () => {
+    const select = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Games to show"]',
+    )!;
+    select.value = id;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 const pool = () => container.querySelector<HTMLElement>('[data-drop=""]')!;
 /** The games' names: their labels say the name first. */
 const names = (box: HTMLElement) =>
@@ -552,14 +560,6 @@ describe("library games a picked shelf leaves out", () => {
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 520)));
   };
-  const pickShelf = (id: string) =>
-    act(async () => {
-      const select = container.querySelector<HTMLSelectElement>(
-        'select[aria-label="Games to show"]',
-      )!;
-      select.value = id;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
   const section = (heading: string) =>
     [...container.querySelectorAll("h3")].find(
       (element) => element.textContent === heading,
@@ -657,11 +657,25 @@ describe("library games a picked shelf leaves out", () => {
 // hardest") must not change the games' own tiers. (A): a free list, only on
 // the page, never saved.
 describe("the free list", () => {
-  const mode = (label: string) =>
-    act(async () =>
-      [...container.querySelectorAll("button")]
-        .find((button) => button.textContent === label)!
-        .click(),
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent === label,
+    )!;
+  const clickButton = (label: string) => act(async () => button(label).click());
+  const edit = (tier: GameTier, text: string) =>
+    act(async () => {
+      const input = document.querySelector<HTMLInputElement>(
+        `input[aria-label="Tier ${tier}"]`,
+      )!;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const labels = () =>
+    [...container.querySelectorAll("[data-tier-row] b")].map(
+      (label) => label.textContent,
     );
   const key = (name: string, init: KeyboardEventInit) =>
     act(async () => {
@@ -674,15 +688,121 @@ describe("the free list", () => {
   it("starts empty: every game waits in Unranked, the rated ones too", async () => {
     await rate("Elden Ring", "S");
     await render();
-    await mode("Free list");
+    await clickButton("Free list");
     expect(names(row("S"))).toEqual([]);
     expect(names(pool())).toContain("Elden Ring");
+  });
+
+  it("uses free tier names on the board, covers, menu and picture only", async () => {
+    await rate("Elden Ring", "F");
+    await render();
+    expect(button("Edit tiers")).toBeUndefined();
+    await clickButton("Free list");
+    await key("Elden Ring", { key: "s" });
+    await clickButton("Edit tiers");
+    await edit("S", " GOAT ");
+    await edit("A", "Great");
+    await edit("B", "Good");
+    for (const tier of ["C", "D", "F"] as const) await edit(tier, "");
+    await clickButton("Apply");
+    expect(labels()).toEqual(["GOAT", "Great", "Good"]);
+    expect(cover("Elden Ring").getAttribute("aria-label")).toBe(
+      "Elden Ring, tier GOAT",
+    );
+    await key("Celeste", { key: "f" });
+    expect(names(pool())).toContain("Celeste");
+    await key("Celeste", { key: "a" });
+    expect(names(row("A"))).toEqual(["Celeste"]);
+    await dragTo("Hades", row("B"));
+    await release();
+    expect(names(row("B"))).toEqual(["Hades"]);
+
+    await act(async () => {
+      cover("Hades").dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true }),
+      );
+    });
+    const choices = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+    ];
+    expect(choices.map((item) => item.textContent)).toEqual(labels());
+    await act(async () => choices[0].click());
+    expect(names(row("S"))).toContain("Hades");
+    await clickButton("My ratings");
+    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
+    expect(names(row("F"))).toEqual(["Elden Ring"]);
+    expect(tierOf("Hades")).toBeUndefined();
+    await clickButton("Free list");
+    expect(labels()).toEqual(["GOAT", "Great", "Good"]);
+    await clickButton("Share");
+    expect(
+      [...document.querySelectorAll("[data-picture-tier] b")].map(
+        (label) => label.textContent,
+      ),
+    ).toEqual(["GOAT", "Great"]);
+  });
+
+  it("returns games in cleared tiers to Unranked, including off-shelf games", async () => {
+    await render();
+    await clickButton("Free list");
+    await key("Portal 2", { key: "s" });
+    await key("Hades", { key: "a" });
+    await pickShelf("fav");
+    await clickButton("Edit tiers");
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Clear tier S"]')!
+        .click(),
+    );
+    expect(document.body.textContent).toContain(
+      "Games in removed tiers will return to Unranked.",
+    );
+    await clickButton("Apply");
+    await pickShelf("all");
+    expect(labels()).toEqual(["A", "B", "C", "D", "F"]);
+    expect(names(pool())).toContain("Portal 2");
+    expect(names(row("A"))).toEqual(["Hades"]);
+    await clickButton("Edit tiers");
+    await clickButton("Restore defaults");
+    await clickButton("Apply");
+    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
+    expect(names(row("S"))).toEqual([]);
+    expect(names(row("A"))).toEqual(["Hades"]);
+  });
+
+  it("requires a named tier, rejects duplicate names and discards cancelled edits", async () => {
+    await render();
+    await clickButton("Free list");
+    await clickButton("Edit tiers");
+    for (const tier of ["S", "A", "B", "C", "D", "F"] as const)
+      await edit(tier, " ");
+    expect(button("Apply").disabled).toBe(true);
+    await edit("B", "Good");
+    expect(button("Apply").disabled).toBe(false);
+    await edit("C", " good ");
+    expect(button("Apply").disabled).toBe(true);
+    await clickButton("Cancel");
+    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
+  });
+
+  it("protects edited names even before ranking and clears them on leaving", async () => {
+    await render();
+    await clickButton("Free list");
+    await clickButton("Edit tiers");
+    await edit("S", "Best ever");
+    await clickButton("Apply");
+    await clickButton("My ratings");
+    await act(async () => useAppStore.getState().setActiveView("history"));
+    expect(useAppStore.getState().activeView).toBe("tierList");
+    await clickButton("Leave");
+    expect(useAppStore.getState().activeView).toBe("history");
+    expect(useTemporaryTierGames.getState().freeLabels).toBeNull();
   });
 
   it("never changes a game's own tier", async () => {
     await rate("Elden Ring", "S");
     await render();
-    await mode("Free list");
+    await clickButton("Free list");
     await key("Elden Ring", { key: "f" });
     expect(names(row("F"))).toEqual(["Elden Ring"]);
     await dragTo("Hades", row("F"), 0);
@@ -691,17 +811,17 @@ describe("the free list", () => {
     expect(tierOf("Elden Ring")).toBe("S");
     expect(tierOf("Hades")).toBeUndefined();
 
-    await mode("My ratings");
+    await clickButton("My ratings");
     expect(names(row("S"))).toEqual(["Elden Ring"]);
     expect(names(row("F"))).toEqual([]);
     // Back to the free list: it is still there while the page is open.
-    await mode("Free list");
+    await clickButton("Free list");
     expect(names(row("F"))).toEqual(["Hades", "Elden Ring"]);
   });
 
   it("asks before the page is left, and is gone after", async () => {
     await render();
-    await mode("Free list");
+    await clickButton("Free list");
     await key("Celeste", { key: "b" });
     await act(async () => useAppStore.getState().setActiveView("history"));
     expect(useAppStore.getState().activeView).toBe("tierList");
@@ -718,13 +838,13 @@ describe("the free list", () => {
     root = createRoot(container);
     await act(async () => useAppStore.getState().setActiveView("tierList"));
     await render();
-    await mode("Free list");
+    await clickButton("Free list");
     expect(names(row("B"))).toEqual([]);
   });
 
   it("leaves without a question while the free list is still empty", async () => {
     await render();
-    await mode("Free list");
+    await clickButton("Free list");
     await act(async () => useAppStore.getState().setActiveView("history"));
     expect(useAppStore.getState().activeView).toBe("history");
   });

@@ -9,7 +9,16 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { ArrowLeft, Clock3, Info, Pin, Search, Share2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Clock3,
+  Info,
+  Pencil,
+  Pin,
+  Search,
+  Share2,
+  X,
+} from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
@@ -48,6 +57,7 @@ import {
 } from "../PersonalLibraryContext";
 import { Button, Input, Modal, Select, Switch } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
+import { FreeTierDialog } from "./FreeTierDialog";
 import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
@@ -58,7 +68,7 @@ import {
 
 const t = getT("tierList");
 
-/* The Tier list page (docs/tier-list-plan.md): the six tiers as rows of
+/* The Tier list page (docs/tier-list-plan.md): the tiers as rows of
    covers, the unranked games on the right. A drop, a key or the menu sets the
    tier; inside a tier the player's order is the journal's tierPos. */
 
@@ -126,7 +136,6 @@ const patchTemporary = (
 /** Covers stop shrinking here; below it the list scrolls. */
 const MIN_COVER = 68;
 const MAX_COVER = 150;
-const LETTER = 84;
 const GAP = 6;
 const PAD_X = 8;
 const PAD_Y = 6;
@@ -249,6 +258,12 @@ export function TierListView() {
   // "My ratings": the games' own tiers. "Free list": places only here.
   const [freeMode, setFreeMode] = useState(false);
   const freePlaces = useTemporaryTierGames((state) => state.free);
+  const [editingTiers, setEditingTiers] = useState(false);
+  const freeLabels = useTemporaryTierGames((state) => state.freeLabels);
+  const labels = freeMode ? freeLabels : null;
+  const tiers = GAME_TIERS.filter((tier) => !labels || labels[tier]);
+  const label = (tier: GameTier) => labels?.[tier] ?? tier;
+  const labelWidth = tiers.some((tier) => label(tier).length > 1) ? 144 : 84;
   const [menu, setMenu] = useState<{
     game: CardGame;
     position: { x: number; y: number };
@@ -452,7 +467,7 @@ export function TierListView() {
 
   // Leaving with games added for this list, or with a free list, asks
   // first: neither is saved.
-  const hasFree = Object.keys(freePlaces ?? {}).length > 0;
+  const hasFree = !!freeLabels || Object.keys(freePlaces ?? {}).length > 0;
   const hasTemporary = temporary.length > 0 || hasFree;
   useEffect(() => {
     if (!hasTemporary) return;
@@ -476,7 +491,7 @@ export function TierListView() {
   useEffect(
     () => () => {
       if (useAppStore.getState().activeView !== "tierList")
-        useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
+        useTemporaryTierGames.setState(useTemporaryTierGames.getInitialState());
     },
     [],
   );
@@ -484,7 +499,7 @@ export function TierListView() {
     const to = leaving;
     setLeaving(null);
     setViewLeaveGuard(null);
-    useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
+    useTemporaryTierGames.setState(useTemporaryTierGames.getInitialState());
     if (!to) return;
     to.then?.();
     useAppStore.getState().setActiveView(to.view);
@@ -579,7 +594,7 @@ export function TierListView() {
   };
 
   // Cover size: never during a drag, the targets must hold still.
-  const counts = GAME_TIERS.map((tier) => rows[tier].length).join(",");
+  const counts = tiers.map((tier) => rows[tier].length).join(",");
   useLayoutEffect(() => {
     const board = boardRef.current;
     if (!board || typeof ResizeObserver === "undefined") return;
@@ -587,7 +602,7 @@ export function TierListView() {
       if (dragRef.current?.started) return;
       setCover(
         coverHeight(
-          board.clientWidth - LETTER,
+          board.clientWidth - labelWidth,
           board.clientHeight,
           counts.split(",").map(Number),
         ),
@@ -597,7 +612,7 @@ export function TierListView() {
     const observer = new ResizeObserver(measure);
     observer.observe(board);
     return () => observer.disconnect();
-  }, [counts]);
+  }, [counts, labelWidth]);
 
   // From the Profile: the tier that was clicked, in view and lit up.
   useEffect(() => {
@@ -834,7 +849,7 @@ export function TierListView() {
         : hoverRef.current;
       if (!game) return;
       const letter = event.key.toUpperCase() as GameTier;
-      if (!event.altKey && GAME_TIERS.includes(letter)) {
+      if (!event.altKey && tiers.includes(letter)) {
         if (game.tier !== letter) setTier(game, letter);
       } else if (event.key === "Delete" && game.tier) {
         setTier(game, null);
@@ -913,7 +928,7 @@ export function TierListView() {
             ? game.tier
               ? t("{{game}}, tier {{tier}}, only on this list", {
                   game: game.name,
-                  tier: game.tier,
+                  tier: label(game.tier),
                 })
               : t("{{game}}, unranked, only on this list", {
                   game: game.name,
@@ -921,7 +936,7 @@ export function TierListView() {
             : game.tier
               ? t("{{game}}, tier {{tier}}", {
                   game: game.name,
-                  tier: game.tier,
+                  tier: label(game.tier),
                 })
               : t("{{game}}, unranked", { game: game.name })
       }
@@ -973,7 +988,7 @@ export function TierListView() {
             {isCatalog(game)
               ? catalog.about.get(game.key)
               : game.tier
-                ? t("Tier {{tier}}", { tier: game.tier })
+                ? t("Tier {{tier}}", { tier: label(game.tier) })
                 : t("Unranked")}
           </span>
         </span>
@@ -995,8 +1010,6 @@ export function TierListView() {
       ) : null}
     </button>
   );
-
-  const nothingRanked = GAME_TIERS.every((tier) => rows[tier].length === 0);
 
   return (
     <div
@@ -1029,9 +1042,14 @@ export function TierListView() {
           ))}
         </div>
         {freeMode ? (
-          <span className="text-[12.5px] text-text-faint">
-            {t("Won't change your ratings and isn't saved.")}
-          </span>
+          <>
+            <Button icon={Pencil} onClick={() => setEditingTiers(true)}>
+              {t("Edit tiers")}
+            </Button>
+            <span className="min-w-36 flex-1 text-[12.5px] text-text-faint">
+              {t("Won't change your ratings and isn't saved.")}
+            </span>
+          </>
         ) : null}
         {fromProfile ? (
           <Button
@@ -1048,30 +1066,31 @@ export function TierListView() {
             count: shown.length,
           })}
         </span>
-        <div className="flex-1" />
-        <Select
-          aria-label={t("Games to show")}
-          value={shelf}
-          onChange={(event) => {
-            setShelf(event.target.value);
-            useTemporaryTierGames.setState({ borrowed: [] });
-          }}
-        >
-          <option value="all">{t("All games")}</option>
-          {shelves.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant="primary"
-          icon={Share2}
-          disabled={ranked === 0}
-          onClick={() => setSharing(true)}
-        >
-          {t("Share")}
-        </Button>
+        <div className="ml-auto flex min-w-0 items-center gap-2.5">
+          <Select
+            aria-label={t("Games to show")}
+            value={shelf}
+            onChange={(event) => {
+              setShelf(event.target.value);
+              useTemporaryTierGames.setState({ borrowed: [] });
+            }}
+          >
+            <option value="all">{t("All games")}</option>
+            {shelves.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </Select>
+          <Button
+            variant="primary"
+            icon={Share2}
+            disabled={ranked === 0}
+            onClick={() => setSharing(true)}
+          >
+            {t("Share")}
+          </Button>
+        </div>
       </div>
 
       <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3">
@@ -1084,34 +1103,44 @@ export function TierListView() {
           }
           className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
         >
-          {GAME_TIERS.map((tier) => {
+          {tiers.map((tier) => {
             const row = rowOf(tier);
+            const name = label(tier);
             return (
               <section
                 key={tier}
                 data-tier-row={tier}
-                aria-label={t("Tier {{tier}}", { tier })}
-                style={tone(tier)}
+                aria-label={t("Tier {{tier}}", { tier: name })}
+                style={{
+                  ...tone(tier),
+                  gridTemplateColumns: `${labelWidth}px minmax(0,1fr)`,
+                }}
                 className={cn(
                   // Grows into what is left once the covers are as large as they get
                   // (few games, e.g. a shelf), so the list ends with Unranked.
-                  "grid flex-[1_0_auto] grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)] transition-colors",
+                  "grid flex-[1_0_auto] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)] transition-colors",
                   target?.tier === tier && "bg-[rgb(var(--t)/0.26)]",
                 )}
               >
-                {/* status-on-dark: the letter's block keeps the bright
-                    colours in the light theme, under the black letter. */}
+                {/* Keep the bright colours behind black labels in both themes. */}
                 <div
                   style={tone(tier)}
-                  className="status-on-dark grid place-content-center justify-items-center bg-[rgb(var(--t))] text-black"
+                  title={labels ? `${name} (${tier})` : undefined}
+                  className="status-on-dark flex flex-col items-center justify-center bg-[rgb(var(--t))] p-1.5 text-center text-black"
                 >
                   <b
-                    className="font-extrabold leading-none tracking-tight"
+                    dir="auto"
+                    className="max-w-full font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere]"
                     style={{
-                      fontSize: Math.min(52, Math.max(30, cover * 0.42)),
+                      fontSize:
+                        name.length === 1
+                          ? Math.min(52, Math.max(30, cover * 0.42))
+                          : name.length <= 6
+                            ? 24
+                            : 16,
                     }}
                   >
-                    {tier}
+                    {name}
                   </b>
                   {rows[tier].length ? (
                     <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
@@ -1125,11 +1154,15 @@ export function TierListView() {
                   style={{ minHeight: cover + PAD_Y * 2 }}
                 >
                   {row.map((game) => coverButton(game, cover))}
-                  {nothingRanked && tier === "S" && !target ? (
+                  {!ranked && tier === tiers[0] && !target ? (
                     <p className="pointer-events-none absolute inset-0 flex items-center px-5 text-sm text-text-muted">
-                      {t(
-                        "Drag a game into a tier, or hover over it and press S, A, B, C, D, or F.",
-                      )}
+                      {labels
+                        ? t(
+                            "Drag a game into a tier or right-click it to pick one.",
+                          )
+                        : t(
+                            "Drag a game into a tier, or hover over it and press S, A, B, C, D, or F.",
+                          )}
                     </p>
                   ) : null}
                 </div>
@@ -1278,16 +1311,27 @@ export function TierListView() {
               <ContextMenuSeparator />
             </>
           ) : null}
-          {GAME_TIERS.map((tier) => (
+          {tiers.map((tier) => (
             <ContextMenuItem
               key={tier}
+              mark={
+                labels ? (
+                  <kbd
+                    aria-hidden="true"
+                    data-key={tier}
+                    style={tone(tier)}
+                    className="grid h-5 w-5 shrink-0 place-items-center rounded border border-current text-xs font-bold text-[rgb(var(--t))] before:content-[attr(data-key)]"
+                  />
+                ) : undefined
+              }
+              title={labels ? label(tier) : undefined}
               selected={menu.game.tier === tier}
               onClick={() => {
                 setMenu(null);
                 setTier(menu.game, tier);
               }}
             >
-              {tierMenuLabel(tier)}
+              {labels ? label(tier) : tierMenuLabel(tier)}
             </ContextMenuItem>
           ))}
           {freeMode && menu.game.tier ? (
@@ -1342,9 +1386,13 @@ export function TierListView() {
           />
         </ContextMenu>
       ) : null}
+      {editingTiers ? (
+        <FreeTierDialog onClose={() => setEditingTiers(false)} />
+      ) : null}
       {sharing ? (
         <TierListShareDialog
           rows={rows}
+          labels={labels}
           defaultTitle={
             shelfName
               ? t("My {{shelf}} tier list", { shelf: shelfName })
