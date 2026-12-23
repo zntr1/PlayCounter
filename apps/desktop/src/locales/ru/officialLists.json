@@ -18,7 +18,7 @@
   "This link doesn't hold a complete list. You can fill in your own.": "В этой ссылке нет полного списка. Вы можете заполнить свой.",
   "All done! Share your list and see what the others say.": "Готово! Поделитесь списком и узнайте, что скажут другие.",
   "Tap a game, then pick its tier.": "Нажмите на игру и выберите её тир.",
-  "Drag a game here, or click it and pick a tier. The keys 1 to {{last}} work too.": "Перетащите игру сюда или нажмите на неё и выберите тир. Клавиши от 1 до {{last}} тоже работают.",
+  "Drag a game here, or hover over it and press 1 to {{last}}.": "Перетащите игру сюда или наведите на неё курсор и нажмите клавишу от 1 до {{last}}.",
   "Skipped": "Пропущено",
   "Draft deleted.": "Черновик удалён.",
   "Undo": "Отменить",

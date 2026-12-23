@@ -165,6 +165,21 @@ describe("filling in a list", () => {
     );
   });
 
+  it("only drags with a mouse: a click opens nothing", async () => {
+    await render();
+    await act(async () => {
+      cover(0).dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          pointerType: "mouse",
+        }),
+      );
+      window.dispatchEvent(new PointerEvent("pointerup"));
+    });
+    await click(cover(0));
+    expect(sheet()).toBeNull();
+  });
+
   it("leaves a finger that scrolls alone and opens a game on its tap", async () => {
     await render();
     await act(async () => {

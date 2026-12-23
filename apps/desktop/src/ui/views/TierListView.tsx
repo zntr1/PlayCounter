@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   Clock3,
   Info,
   Pencil,
@@ -19,6 +20,11 @@ import {
   X,
 } from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
+import {
+  listText,
+  type ListResult,
+  type OnlineList,
+} from "@playcounter/core/onlineList";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
   neverPlayedUnranked,
@@ -31,7 +37,8 @@ import { isSearchableGameQuery } from "../../communityMetadataSearch";
 import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { searchLibraryGames } from "../../library/gameLookup";
 import { usePlayerCard } from "../../account/playerCardStore";
-import { appLocale, getT } from "../../i18n";
+import { appLanguage, appLocale, getT } from "../../i18n";
+import { officialLists } from "../../officialLists/bundledLists";
 import { useCoverLookup } from "../../pickedCovers";
 import {
   personalGameIdentity,
@@ -46,6 +53,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   hasOpenContextMenu,
+  useAnchoredMenu,
 } from "../ContextMenu";
 import { GameCover } from "../GameCover";
 import { TierRows, useTierBoard, type BoardPlace } from "../TierBoard";
@@ -186,9 +194,13 @@ export function TierListView() {
   const [sharing, setSharing] = useState(false);
   // "My ratings": the games' own tiers. "Free list": places only here.
   const [freeMode, setFreeMode] = useState(false);
-  // "Official Lists": the website's lists. The player's own board stays
-  // behind it, so a free list that isn't saved is still there afterwards.
-  const [official, setOfficial] = useState(false);
+  // One of the website's Official Lists. The player's own board stays behind
+  // it, so a free list that isn't saved is still there afterwards.
+  const [official, setOfficial] = useState<{
+    list: OnlineList;
+    shared: ListResult | null;
+  } | null>(null);
+  const officialMenu = useAnchoredMenu();
   const freePlaces = useTemporaryTierGames((state) => state.free);
   const [editingTiers, setEditingTiers] = useState(false);
   const freeLabels = useTemporaryTierGames((state) => state.freeLabels);
@@ -559,7 +571,7 @@ export function TierListView() {
       const letter = key.toUpperCase() as GameTier;
       return tiers.includes(letter) ? letter : undefined;
     },
-    keysOff: () => official || !!menu || hasOpenContextMenu(),
+    keysOff: () => !!official || !!menu || hasOpenContextMenu(),
     describe: (game) => ({
       title: isTemporary(game)
         ? t("{{game}}: only on this list, not saved", { game: game.name })
@@ -664,7 +676,7 @@ export function TierListView() {
       ref={rootRef}
       data-tour="tier-list"
       className="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3"
-      style={height && !official ? { height } : undefined}
+      style={height ? { height } : undefined}
     >
       <div className="flex flex-wrap items-center gap-2.5">
         <div
@@ -678,7 +690,7 @@ export function TierListView() {
               type="button"
               aria-pressed={!official && freeMode === free}
               onClick={() => {
-                setOfficial(false);
+                setOfficial(null);
                 setFreeMode(free);
               }}
               className={cn(
@@ -693,17 +705,40 @@ export function TierListView() {
           ))}
           <button
             type="button"
-            aria-pressed={official}
-            onClick={() => setOfficial(true)}
+            ref={officialMenu.anchorRef}
+            aria-haspopup="menu"
+            aria-expanded={officialMenu.open}
+            onClick={officialMenu.toggle}
             className={cn(
-              "px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold transition-colors",
               official
                 ? "bg-accent-tint text-accent-ink"
                 : "text-text-muted hover:bg-surface-hover hover:text-text",
             )}
           >
             {lists("Official Lists")}
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
+          <ContextMenu
+            open={officialMenu.open}
+            position={officialMenu.position}
+            anchorRef={officialMenu.anchorRef}
+            onClose={officialMenu.close}
+            ariaLabel={lists("Which Official List")}
+          >
+            {officialLists.map((list) => (
+              <ContextMenuItem
+                key={list.origin.id}
+                selected={official?.list.origin.id === list.origin.id}
+                onClick={() => {
+                  officialMenu.close();
+                  setOfficial({ list, shared: null });
+                }}
+              >
+                {listText(list.title, appLanguage())}
+              </ContextMenuItem>
+            ))}
+          </ContextMenu>
         </div>
         {freeMode && !official ? (
           <>
@@ -767,7 +802,12 @@ export function TierListView() {
         </div>
       </div>
 
-      {official ? <OfficialListsPane height={height} /> : null}
+      {official ? (
+        <OfficialListsPane
+          {...official}
+          onOpenLink={(list, shared) => setOfficial({ list, shared })}
+        />
+      ) : null}
       <div
         className={cn(
           "grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3",

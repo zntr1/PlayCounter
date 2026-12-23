@@ -15,7 +15,7 @@
   "This link doesn't hold a complete list. You can fill in your own.": "此链接中没有完整的榜单。你可以填写自己的榜单。",
   "All done! Share your list and see what the others say.": "全部完成！分享你的榜单，看看大家怎么说。",
   "Tap a game, then pick its tier.": "点击游戏，然后选择它的评级。",
-  "Drag a game here, or click it and pick a tier. The keys 1 to {{last}} work too.": "将游戏拖到这里，或点击游戏选择评级。也可以使用按键 1 到 {{last}}。",
+  "Drag a game here, or hover over it and press 1 to {{last}}.": "将游戏拖到这里，或把鼠标悬停在游戏上并按 1 到 {{last}}。",
   "Skipped": "已跳过",
   "Draft deleted.": "草稿已删除。",
   "Undo": "撤销",

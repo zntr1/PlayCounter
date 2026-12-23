@@ -18,7 +18,7 @@
   "This link doesn't hold a complete list. You can fill in your own.": "Ten link nie zawiera kompletnej listy. Możesz wypełnić własną.",
   "All done! Share your list and see what the others say.": "Gotowe! Udostępnij listę i zobacz, co powiedzą inni.",
   "Tap a game, then pick its tier.": "Dotknij gry, a potem wybierz jej tier.",
-  "Drag a game here, or click it and pick a tier. The keys 1 to {{last}} work too.": "Przeciągnij tu grę albo kliknij ją i wybierz tier. Działają też klawisze od 1 do {{last}}.",
+  "Drag a game here, or hover over it and press 1 to {{last}}.": "Przeciągnij tu grę albo najedź na nią i naciśnij klawisz od 1 do {{last}}.",
   "Skipped": "Pominięte",
   "Draft deleted.": "Szkic usunięty.",
   "Undo": "Cofnij",

@@ -36,10 +36,15 @@ afterEach(async () => {
 
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find(
-    (element) => element.textContent === text,
+    (element) => element.textContent?.trim() === text,
   )!;
 const click = (element: Element) =>
   act(async () => (element as HTMLElement).click());
+/** The lists are in the button's menu. */
+const pick = async (title: string) => {
+  await click(button("Official Lists"));
+  await click(button(title));
+};
 const paste = (text: string) =>
   act(async () => {
     const input = container.querySelector<HTMLInputElement>(
@@ -79,29 +84,30 @@ describe("the Official Lists on the Tier list page", () => {
     ])
       expect(button(title)).toBeDefined();
     await click(button("Soulslikes"));
+    expect(button("Zelda games")).toBeUndefined();
+    expect(container.querySelector("h2")!.textContent).toContain("Soulslikes");
     await place(0, "hard");
     expect(row("hard")).toEqual(["0"]);
 
-    await click(button("World of Warcraft"));
+    await pick("World of Warcraft");
     expect(row("hard")).toEqual([]);
     await click(button("My ratings"));
     expect(container.textContent).not.toContain("Skip, don't know it");
-    await click(button("Official Lists"));
-    await click(button("Soulslikes"));
+    await pick("Soulslikes");
     expect(row("hard")).toEqual(["0"]);
     // The library's own tiers are another thing.
     expect(useAppStore.getState().gameJournals).toEqual({});
   });
 
   it("opens a friend's link to compare, and says when it is none", async () => {
-    await click(button("Official Lists"));
+    await pick("Zelda games");
     await paste("https://playcounter.app/tierlists/soulslikes/");
     expect(container.querySelector("[role=alert]")).not.toBeNull();
     await paste(
       "https://playcounter.app/tierlists/soulslikes/?v=1#r=1-02-01-03--00-3",
     );
     expect(container.querySelector("[role=alert]")).toBeNull();
-    expect(button("Soulslikes").getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector("h2")!.textContent).toContain("Soulslikes");
     expect(container.querySelectorAll("[data-result-tier] li")).toHaveLength(3);
     await click(button("Compare"));
     expect(container.textContent).toContain("nothing to compare");

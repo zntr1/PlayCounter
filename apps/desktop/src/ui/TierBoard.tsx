@@ -112,7 +112,7 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
   /** Covers of this height; without it they fill the board. */
   coverSize?: number;
   /** Whether a finger drags covers. Without it a finger scrolls the page
-   *  and a tap opens the game. */
+   *  and its tap opens the game, while a mouse only drags. */
   touchDrag?: boolean;
   /** The tier a key stands for; null: takes the tier away. */
   tierOfKey: (key: string) => T | null | undefined;
@@ -335,7 +335,7 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
       if (!drag) return;
       if (!drag.started) {
         dragRef.current = null;
-        onOpen(drag.game);
+        if (touchDrag) onOpen(drag.game);
         return;
       }
       endDrag(true);

@@ -48,17 +48,17 @@ type View = "theirs" | "mine" | "compare";
 
 const number = (value: number) => value.toLocaleString(appLocale());
 
-function useIsNarrow() {
-  const [narrow, setNarrow] = useState(
-    () => window.matchMedia("(max-width: 700px)").matches,
+function useMedia(media: string) {
+  const [matches, setMatches] = useState(
+    () => window.matchMedia(media).matches,
   );
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 700px)");
-    const update = () => setNarrow(query.matches);
+    const query = window.matchMedia(media);
+    const update = () => setMatches(query.matches);
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, []);
-  return narrow;
+  }, [media]);
+  return matches;
 }
 
 function Notice({ children }: { children: ReactNode }) {
@@ -91,7 +91,8 @@ export function OfficialListPage({
   const [deleted, setDeleted] = useState<ListResult | null>(null);
   const [sharing, setSharing] = useState(false);
   const [kept, setKept] = useState(true);
-  const narrow = useIsNarrow();
+  const narrow = useMedia("(max-width: 700px)");
+  const touch = useMedia("(pointer: coarse)");
   const sheetRef = useRef<HTMLDivElement>(null);
 
   const reported = useRef(new Set<ListEvent>());
@@ -187,8 +188,9 @@ export function OfficialListPage({
       : list.tiers.some((_, index) => tierName(index).length > 1)
         ? 144
         : 84,
-    coverSize: narrow ? 84 : 112,
-    // A finger scrolls the page; a tap opens the sheet.
+    // In the app the list fills the window, on the website the page scrolls.
+    coverSize: app ? undefined : narrow ? 84 : 112,
+    // A mouse drags; a finger scrolls the page and its tap opens the sheet.
     touchDrag: false,
     tierOfKey,
     keysOff: () => sharing,
@@ -230,7 +232,7 @@ export function OfficialListPage({
   const sheetOpen = view === "mine" && selected !== null;
   useLayoutEffect(() => {
     setSheetHeight(
-      sheetOpen ? (sheetRef.current?.offsetHeight ?? 0) + (app ? 40 : 0) : 0,
+      sheetOpen && !app ? (sheetRef.current?.offsetHeight ?? 0) : 0,
     );
   }, [sheetOpen, selected, narrow]);
   useEffect(() => {
@@ -250,12 +252,57 @@ export function OfficialListPage({
     ["compare", t("Compare")],
   ];
 
+  /** In the app the window stays put and what is long scrolls in it. */
+  const scrolls =
+    app && "relative min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]";
+  const progress = (
+    <p
+      role="status"
+      className={
+        app ? "text-[13px] text-text-muted" : "min-w-[160px] flex-1 text-[15px]"
+      }
+    >
+      {done
+        ? t("All done! Share your list and see what the others say.")
+        : board("{{ranked}} of {{count, number}} ranked", {
+            ranked: number(ranked),
+            count: list.games.length,
+          })}
+    </p>
+  );
+  const share = (
+    <button
+      type="button"
+      disabled={!ranked}
+      onClick={() => setSharing(true)}
+      className="list-button list-button-primary"
+      style={app ? { minHeight: 36 } : undefined}
+    >
+      <Share2 size={18} aria-hidden="true" />
+      {board("Share")}
+    </button>
+  );
+
   return (
     <div
       ref={tierBoard.rootRef}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4"
+      className={
+        app
+          ? "flex min-h-0 flex-col gap-3"
+          : "grid grid-cols-[minmax(0,1fr)] gap-4"
+      }
       style={{ paddingBottom: sheetHeight || undefined }}
     >
+      {app ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {app.heading}
+          {view === "mine" ? progress : null}
+          <div className="ml-auto flex items-center gap-2.5">
+            {app.extra}
+            {view === "mine" ? share : null}
+          </div>
+        </div>
+      ) : null}
       {newerEdition ? (
         <Notice>
           <span className="flex-1">
@@ -301,7 +348,7 @@ export function OfficialListPage({
       ) : null}
 
       {view === "theirs" && shared ? (
-        <>
+        <div className={cn("grid content-start gap-4", scrolls)}>
           <Notice>
             <span className="min-w-[200px] flex-1">
               {t(
@@ -317,56 +364,62 @@ export function OfficialListPage({
             </button>
           </Notice>
           <ResultRows list={list} result={shared} label={t("Shared list")} />
-        </>
+        </div>
       ) : null}
       {view === "compare" && shared ? (
-        <CompareView list={list} mine={mine} theirs={shared} />
+        <div className={scrolls}>
+          <CompareView list={list} mine={mine} theirs={shared} />
+        </div>
       ) : null}
 
       {view === "mine" ? (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            <p role="status" className="min-w-[160px] flex-1 text-[15px]">
-              {done
-                ? t("All done! Share your list and see what the others say.")
-                : board("{{ranked}} of {{count, number}} ranked", {
-                    ranked: number(ranked),
-                    count: list.games.length,
-                  })}
-            </p>
-            <button
-              type="button"
-              disabled={!ranked}
-              onClick={() => setSharing(true)}
-              className="list-button list-button-primary"
-            >
-              <Share2 size={18} aria-hidden="true" />
-              {board("Share")}
-            </button>
-          </div>
+          {app ? null : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              {progress}
+              {share}
+            </div>
+          )}
 
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div
+            className={
+              app
+                ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3"
+                : "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]"
+            }
+          >
             <TierRows
               board={tierBoard}
               label={board("Tier list")}
+              className={
+                app &&
+                "min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
+              }
               hint={
                 ranked
                   ? null
-                  : narrow
+                  : touch
                     ? t("Tap a game, then pick its tier.")
                     : t(
-                        "Drag a game here, or click it and pick a tier. The keys 1 to {{last}} work too.",
+                        "Drag a game here, or hover over it and press 1 to {{last}}.",
                         { last: list.tiers.length },
                       )
               }
             />
             {/* Beside the board while its end is scrolled to. */}
-            <div className="grid gap-4 lg:sticky lg:top-[var(--list-top,88px)] lg:max-h-[var(--list-room,calc(100dvh-104px))] lg:overflow-y-auto lg:[scrollbar-width:thin]">
+            <div
+              className={
+                app
+                  ? "flex min-h-0 flex-col gap-3"
+                  : "grid gap-4 lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto lg:[scrollbar-width:thin]"
+              }
+            >
               <section
                 aria-labelledby="list-open"
                 data-drop=""
                 className={cn(
                   "rounded-xl border border-border bg-surface p-3",
+                  app && "flex min-h-0 flex-1 flex-col",
                   tierBoard.target?.tier === null &&
                     "border-accent bg-surface-hover",
                 )}
@@ -377,7 +430,12 @@ export function OfficialListPage({
                     {number(open.length)}
                   </span>
                 </h2>
-                <div className="flex min-h-[84px] flex-wrap content-start gap-1.5">
+                <div
+                  className={cn(
+                    "flex min-h-[84px] flex-wrap content-start gap-1.5",
+                    app && "overflow-y-auto [scrollbar-width:thin]",
+                  )}
+                >
                   {tierBoard
                     .rowOf(null)
                     .map((entry) =>

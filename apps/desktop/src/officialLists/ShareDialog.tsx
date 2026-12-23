@@ -35,8 +35,11 @@ async function pictureCover(url: string): Promise<string | null> {
   }
 }
 
-/** The desktop app's own dialog and its way to save a picture. */
+/** What the desktop app brings: its toolbar's parts, its own dialog and its
+ *  way to save a picture. */
 export type ListApp = {
+  heading: ReactNode;
+  extra: ReactNode;
   Dialog: ComponentType<{
     title: string;
     onClose: () => void;
