@@ -1,6 +1,12 @@
 import { toBlob } from "html-to-image";
 import { Check, Copy, Download, Send, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import {
   gameTitle,
   listText,
@@ -29,6 +35,16 @@ async function pictureCover(url: string): Promise<string | null> {
   }
 }
 
+/** The desktop app's own dialog and its way to save a picture. */
+export type ListApp = {
+  Dialog: ComponentType<{
+    title: string;
+    onClose: () => void;
+    children: ReactNode;
+  }>;
+  PictureActions: ComponentType<{ picture: File; onShared: () => void }>;
+};
+
 type Picture =
   | { state: "making" }
   | { state: "failed" }
@@ -38,11 +54,13 @@ type Picture =
 export function ShareDialog({
   list,
   result,
+  app,
   onShared,
   onClose,
 }: {
   list: OnlineList;
   result: ListResult;
+  app?: ListApp;
   onShared: () => void;
   onClose: () => void;
 }) {
@@ -151,6 +169,153 @@ export function ShareDialog({
     }
   }
 
+  const drawing = covers ? (
+    // Drawn out of sight at its own size.
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 top-0 -z-10 h-0 w-0 overflow-hidden"
+    >
+      <div style={{ width: PICTURE_WIDTH }}>
+        <TierListPicture
+          pictureRef={pictureRef}
+          title={title}
+          subtitle={listText(list.question, language)}
+          rows={list.tiers
+            .map((tier, index) => ({
+              id: tier.id,
+              label: listText(tier.name, language),
+              tone: toneOf(tier.color),
+              games: result.tiers[index].map((game) => ({
+                key: String(game),
+                name: gameTitle(list.games[game]),
+                cover: covers.get(list.games[game].coverUrl) ?? null,
+              })),
+            }))
+            .filter((row) => row.games.length)}
+          address={listAddress(list)}
+          brandBase={app ? undefined : "/brands"}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const content = (
+    <>
+      <section aria-labelledby="list-share-link">
+        <h3 id="list-share-link" className="text-base font-bold">
+          {t("As a link")}
+        </h3>
+        <p className="mb-2.5 mt-1 text-sm">
+          {t(
+            "Whoever opens it sees your list, can rank the games too and compare. The list is in the link itself, we don't store it.",
+          )}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={linkRef}
+            readOnly
+            value={link}
+            aria-label={t("Link to your list")}
+            onFocus={(event) => event.target.select()}
+            className="h-11 min-w-0 flex-[1_1_220px] rounded-lg border border-border bg-bg px-3 text-base text-text"
+          />
+          <button
+            type="button"
+            onClick={() => void copy()}
+            className="list-button list-button-primary"
+          >
+            {copied === "yes" ? (
+              <Check size={18} aria-hidden="true" />
+            ) : (
+              <Copy size={18} aria-hidden="true" />
+            )}
+            {t("Copy link")}
+          </button>
+        </div>
+        <p role="status" className="mt-2 text-sm empty:hidden">
+          {copied === "yes"
+            ? t("Link copied.")
+            : copied === "failed"
+              ? t("Copying didn't work. Select the link and copy it.")
+              : null}
+        </p>
+      </section>
+
+      <section aria-labelledby="list-share-picture">
+        <h3 id="list-share-picture" className="mb-2.5 text-base font-bold">
+          {t("As a picture")}
+        </h3>
+        {picture.state === "ready" ? (
+          <>
+            <img
+              src={picture.url}
+              alt={t("Your list as a picture")}
+              className="h-auto w-full rounded-lg border border-border"
+            />
+            {missing ? (
+              <p className="mt-2 text-sm">
+                {lists(
+                  "{{count, number}} covers couldn't be loaded, so the picture shows their names instead.",
+                  { count: missing },
+                )}
+              </p>
+            ) : null}
+            {app ? (
+              <app.PictureActions picture={picture.file} onShared={onShared} />
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={picture.url}
+                  download={fileName}
+                  onClick={onShared}
+                  className="list-button"
+                >
+                  <Download size={18} aria-hidden="true" />
+                  {t("Save picture")}
+                </a>
+                {canSend ? (
+                  <button
+                    type="button"
+                    onClick={() => void send()}
+                    className="list-button"
+                  >
+                    <Send size={18} aria-hidden="true" />
+                    {t("Send picture")}
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </>
+        ) : picture.state === "making" ? (
+          <p
+            role="status"
+            className="rounded-lg border border-border bg-bg px-4 py-10 text-center text-sm"
+          >
+            {t("Making the picture…")}
+          </p>
+        ) : (
+          <div role="alert" className="grid justify-items-start gap-3">
+            <p className="text-sm">{t("The picture couldn't be made.")}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((count) => count + 1)}
+              className="list-button"
+            >
+              {t("Try again")}
+            </button>
+          </div>
+        )}
+      </section>
+    </>
+  );
+
+  if (app)
+    return (
+      <app.Dialog title={t("Share your list")} onClose={onClose}>
+        <div className="grid gap-5">{content}</div>
+        {drawing}
+      </app.Dialog>
+    );
   return (
     <dialog
       ref={dialogRef}
@@ -176,137 +341,9 @@ export function ShareDialog({
           </button>
         </div>
 
-        <section aria-labelledby="list-share-link">
-          <h3 id="list-share-link" className="text-base">
-            {t("As a link")}
-          </h3>
-          <p className="mb-2.5 mt-1 text-sm">
-            {t(
-              "Whoever opens it sees your list, can rank the games too and compare. The list is in the link itself, we don't store it.",
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={linkRef}
-              readOnly
-              value={link}
-              aria-label={t("Link to your list")}
-              onFocus={(event) => event.target.select()}
-              className="h-11 min-w-0 flex-[1_1_220px] rounded-lg border border-border bg-bg px-3 text-base text-text"
-            />
-            <button
-              type="button"
-              onClick={() => void copy()}
-              className="list-button list-button-primary"
-            >
-              {copied === "yes" ? (
-                <Check size={18} aria-hidden="true" />
-              ) : (
-                <Copy size={18} aria-hidden="true" />
-              )}
-              {t("Copy link")}
-            </button>
-          </div>
-          <p role="status" className="mt-2 text-sm empty:hidden">
-            {copied === "yes"
-              ? t("Link copied.")
-              : copied === "failed"
-                ? t("Copying didn't work. Select the link and copy it.")
-                : null}
-          </p>
-        </section>
-
-        <section aria-labelledby="list-share-picture">
-          <h3 id="list-share-picture" className="mb-2.5 text-base">
-            {t("As a picture")}
-          </h3>
-          {picture.state === "ready" ? (
-            <>
-              <img
-                src={picture.url}
-                alt={t("Your list as a picture")}
-                className="h-auto w-full rounded-lg border border-border"
-              />
-              {missing ? (
-                <p className="mt-2 text-sm">
-                  {lists(
-                    "{{count, number}} covers couldn't be loaded, so the picture shows their names instead.",
-                    { count: missing },
-                  )}
-                </p>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <a
-                  href={picture.url}
-                  download={fileName}
-                  onClick={onShared}
-                  className="list-button"
-                >
-                  <Download size={18} aria-hidden="true" />
-                  {t("Save picture")}
-                </a>
-                {canSend ? (
-                  <button
-                    type="button"
-                    onClick={() => void send()}
-                    className="list-button"
-                  >
-                    <Send size={18} aria-hidden="true" />
-                    {t("Send picture")}
-                  </button>
-                ) : null}
-              </div>
-            </>
-          ) : picture.state === "making" ? (
-            <p
-              role="status"
-              className="rounded-lg border border-border bg-bg px-4 py-10 text-center text-sm"
-            >
-              {t("Making the picture…")}
-            </p>
-          ) : (
-            <div role="alert" className="grid justify-items-start gap-3">
-              <p className="text-sm">{t("The picture couldn't be made.")}</p>
-              <button
-                type="button"
-                onClick={() => setAttempt((count) => count + 1)}
-                className="list-button"
-              >
-                {t("Try again")}
-              </button>
-            </div>
-          )}
-        </section>
+        {content}
       </div>
-      {covers ? (
-        // Drawn out of sight at its own size.
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed left-0 top-0 -z-10 h-0 w-0 overflow-hidden"
-        >
-          <div style={{ width: PICTURE_WIDTH }}>
-            <TierListPicture
-              pictureRef={pictureRef}
-              title={title}
-              subtitle={listText(list.question, language)}
-              rows={list.tiers
-                .map((tier, index) => ({
-                  id: tier.id,
-                  label: listText(tier.name, language),
-                  tone: toneOf(tier.color),
-                  games: result.tiers[index].map((game) => ({
-                    key: String(game),
-                    name: gameTitle(list.games[game]),
-                    cover: covers.get(list.games[game].coverUrl) ?? null,
-                  })),
-                }))
-                .filter((row) => row.games.length)}
-              address={listAddress(list)}
-              brandBase="/brands"
-            />
-          </div>
-        </div>
-      ) : null}
+      {drawing}
     </dialog>
   );
 }

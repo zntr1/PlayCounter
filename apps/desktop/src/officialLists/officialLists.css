@@ -49,21 +49,3 @@
     padding: 0;
   }
 }
-
-@layer components {
-  .list-button {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border bg-surface-hover px-4 text-[15px] font-semibold text-text no-underline;
-  }
-  .list-button:hover {
-    @apply text-text brightness-125;
-  }
-  .list-button-primary {
-    @apply border-accent bg-accent text-[#17130a];
-  }
-  .list-button-primary:hover {
-    @apply text-[#17130a] brightness-110;
-  }
-  .list-link {
-    @apply min-h-[44px] font-semibold text-accent underline underline-offset-4;
-  }
-}

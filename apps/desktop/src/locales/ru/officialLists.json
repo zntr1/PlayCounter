@@ -42,5 +42,10 @@
   "Send picture": "Отправить картинку",
   "Making the picture…": "Создаём картинку…",
   "The picture couldn't be made.": "Не удалось создать картинку.",
-  "Try again": "Попробовать снова"
+  "Try again": "Попробовать снова",
+  "Official Lists": "Официальные списки",
+  "Which Official List": "Какой официальный список",
+  "Paste a friend's link to compare": "Вставьте ссылку друга для сравнения",
+  "This isn't a link to a finished Official List.": "Это не ссылка на заполненный официальный список.",
+  "Your list is saved on this PC, so you can continue later.": "Ваш список сохранён на этом компьютере, так что можно продолжить позже."
 }

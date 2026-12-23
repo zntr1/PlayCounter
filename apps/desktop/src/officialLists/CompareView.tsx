@@ -105,7 +105,7 @@ export function CompareView({
       )}
       {different.length ? (
         <section aria-labelledby="list-differences">
-          <h2 id="list-differences" className="mb-3 text-xl">
+          <h2 id="list-differences" className="mb-3 text-xl font-bold">
             {t("Biggest differences")}
           </h2>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
@@ -147,7 +147,7 @@ export function CompareView({
           ] as const
         ).map(([id, name, result]) => (
           <section key={id}>
-            <h2 className="mb-3 text-xl">{name}</h2>
+            <h2 className="mb-3 text-xl font-bold">{name}</h2>
             <ResultRows list={list} result={result} label={name} />
           </section>
         ))}

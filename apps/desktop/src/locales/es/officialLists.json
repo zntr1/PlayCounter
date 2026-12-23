@@ -41,5 +41,10 @@
   "Send picture": "Enviar imagen",
   "Making the picture…": "Creando la imagen…",
   "The picture couldn't be made.": "No se pudo crear la imagen.",
-  "Try again": "Intentar de nuevo"
+  "Try again": "Intentar de nuevo",
+  "Official Lists": "Listas oficiales",
+  "Which Official List": "Qué lista oficial",
+  "Paste a friend's link to compare": "Pega el enlace de un amigo para comparar",
+  "This isn't a link to a finished Official List.": "Este no es un enlace a una lista oficial completada.",
+  "Your list is saved on this PC, so you can continue later.": "Tu lista se guarda en este PC, así que puedes seguir más tarde."
 }

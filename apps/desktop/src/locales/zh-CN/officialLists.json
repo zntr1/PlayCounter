@@ -39,5 +39,10 @@
   "Send picture": "发送图片",
   "Making the picture…": "正在生成图片…",
   "The picture couldn't be made.": "无法生成图片。",
-  "Try again": "重试"
+  "Try again": "重试",
+  "Official Lists": "官方榜单",
+  "Which Official List": "选择官方榜单",
+  "Paste a friend's link to compare": "粘贴好友的链接进行对比",
+  "This isn't a link to a finished Official List.": "这不是已填写的官方榜单链接。",
+  "Your list is saved on this PC, so you can continue later.": "你的榜单保存在这台电脑上，可以稍后继续。"
 }

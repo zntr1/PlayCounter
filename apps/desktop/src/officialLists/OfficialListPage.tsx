@@ -31,7 +31,8 @@ import {
   saveDraft,
   type ListEvent,
 } from "./listPage";
-import { ShareDialog } from "./ShareDialog";
+import "./listButtons.css";
+import { ShareDialog, type ListApp } from "./ShareDialog";
 import { toneOf } from "./tones";
 
 const t = getT("officialLists");
@@ -73,6 +74,7 @@ export function OfficialListPage({
   shared = null,
   brokenLink = false,
   newerEdition = false,
+  app,
 }: {
   list: OnlineList;
   /** The result in the link that opened the page. */
@@ -80,6 +82,8 @@ export function OfficialListPage({
   /** The link had a result that can't be read. */
   brokenLink?: boolean;
   newerEdition?: boolean;
+  /** Inside the desktop app: what the app does its own way. */
+  app?: ListApp;
 }) {
   const [mine, setMine] = useState(() => readDraft(list) ?? emptyResult(list));
   const [view, setView] = useState<View>(shared ? "theirs" : "mine");
@@ -157,8 +161,8 @@ export function OfficialListPage({
     // The focus goes back to the game it came from.
     if (sheetRef.current?.contains(document.activeElement))
       requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>(`#tierlist [data-game="${game}"]`)
+        tierBoard.rootRef.current
+          ?.querySelector<HTMLElement>(`[data-game="${game}"]`)
           ?.focus(),
       );
   };
@@ -225,7 +229,9 @@ export function OfficialListPage({
   const [sheetHeight, setSheetHeight] = useState(0);
   const sheetOpen = view === "mine" && selected !== null;
   useLayoutEffect(() => {
-    setSheetHeight(sheetOpen ? (sheetRef.current?.offsetHeight ?? 0) : 0);
+    setSheetHeight(
+      sheetOpen ? (sheetRef.current?.offsetHeight ?? 0) + (app ? 40 : 0) : 0,
+    );
   }, [sheetOpen, selected, narrow]);
   useEffect(() => {
     if (sheetOpen)
@@ -355,7 +361,7 @@ export function OfficialListPage({
               }
             />
             {/* Beside the board while its end is scrolled to. */}
-            <div className="grid gap-4 lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
+            <div className="grid gap-4 lg:sticky lg:top-[var(--list-top,88px)] lg:max-h-[var(--list-room,calc(100dvh-104px))] lg:overflow-y-auto lg:[scrollbar-width:thin]">
               <section
                 aria-labelledby="list-open"
                 data-drop=""
@@ -365,7 +371,7 @@ export function OfficialListPage({
                     "border-accent bg-surface-hover",
                 )}
               >
-                <h2 id="list-open" className="mb-2.5 text-base">
+                <h2 id="list-open" className="mb-2.5 text-base font-bold">
                   {board("Unranked")}
                   <span className="ml-2 font-medium tabular-nums text-text-muted">
                     {number(open.length)}
@@ -384,7 +390,7 @@ export function OfficialListPage({
                   aria-labelledby="list-skipped"
                   className="rounded-xl border border-border/60 p-3"
                 >
-                  <h2 id="list-skipped" className="mb-2.5 text-base">
+                  <h2 id="list-skipped" className="mb-2.5 text-base font-bold">
                     {t("Skipped")}
                     <span className="ml-2 font-medium tabular-nums text-text-muted">
                       {number(skipped.length)}
@@ -414,9 +420,13 @@ export function OfficialListPage({
               <>
                 <span>
                   {kept
-                    ? t(
-                        "Your list is saved in this browser, so you can continue later.",
-                      )
+                    ? app
+                      ? t(
+                          "Your list is saved on this PC, so you can continue later.",
+                        )
+                      : t(
+                          "Your list is saved in this browser, so you can continue later.",
+                        )
                     : t(
                         "This browser doesn't save anything here. Your list is gone when you close the page.",
                       )}
@@ -458,7 +468,13 @@ export function OfficialListPage({
               choose(current.index, indexOf(tier));
             }
           }}
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[720px] rounded-t-2xl border border-b-0 border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-16px_48px_rgb(0_0_0/0.6)] sm:p-4"
+          className={cn(
+            "fixed inset-x-0 z-40 mx-auto max-w-[720px] border border-border bg-surface p-3 shadow-[0_-16px_48px_rgb(0_0_0/0.6)] sm:p-4",
+            // The app fades its pages out at the window's bottom.
+            app
+              ? "bottom-10 rounded-2xl"
+              : "bottom-0 rounded-t-2xl border-b-0 pb-[max(12px,env(safe-area-inset-bottom))]",
+          )}
         >
           <div className="flex items-center gap-3">
             <ListCover
@@ -537,6 +553,7 @@ export function OfficialListPage({
         <ShareDialog
           list={list}
           result={mine}
+          app={app}
           onShared={() => report("shared")}
           onClose={() => setSharing(false)}
         />

@@ -58,6 +58,7 @@ import {
 import { Button, Input, Modal, Select, Switch } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
 import { FreeTierDialog } from "./FreeTierDialog";
+import { OfficialListsPane } from "./OfficialListsPane";
 import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
@@ -67,6 +68,7 @@ import {
 } from "../tierListEntry";
 
 const t = getT("tierList");
+const lists = getT("officialLists");
 
 /* The Tier list page (docs/tier-list-plan.md): the tiers as rows of
    covers, the unranked games on the right. A drop, a key or the menu sets the
@@ -184,6 +186,9 @@ export function TierListView() {
   const [sharing, setSharing] = useState(false);
   // "My ratings": the games' own tiers. "Free list": places only here.
   const [freeMode, setFreeMode] = useState(false);
+  // "Official Lists": the website's lists. The player's own board stays
+  // behind it, so a free list that isn't saved is still there afterwards.
+  const [official, setOfficial] = useState(false);
   const freePlaces = useTemporaryTierGames((state) => state.free);
   const [editingTiers, setEditingTiers] = useState(false);
   const freeLabels = useTemporaryTierGames((state) => state.freeLabels);
@@ -554,7 +559,7 @@ export function TierListView() {
       const letter = key.toUpperCase() as GameTier;
       return tiers.includes(letter) ? letter : undefined;
     },
-    keysOff: () => !!menu || hasOpenContextMenu(),
+    keysOff: () => official || !!menu || hasOpenContextMenu(),
     describe: (game) => ({
       title: isTemporary(game)
         ? t("{{game}}: only on this list, not saved", { game: game.name })
@@ -659,7 +664,7 @@ export function TierListView() {
       ref={rootRef}
       data-tour="tier-list"
       className="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3"
-      style={height ? { height } : undefined}
+      style={height && !official ? { height } : undefined}
     >
       <div className="flex flex-wrap items-center gap-2.5">
         <div
@@ -671,11 +676,14 @@ export function TierListView() {
             <button
               key={String(free)}
               type="button"
-              aria-pressed={freeMode === free}
-              onClick={() => setFreeMode(free)}
+              aria-pressed={!official && freeMode === free}
+              onClick={() => {
+                setOfficial(false);
+                setFreeMode(free);
+              }}
               className={cn(
-                "px-3 py-1.5 text-[13px] font-semibold transition-colors first:border-r first:border-border",
-                freeMode === free
+                "px-3 py-1.5 text-[13px] font-semibold transition-colors border-r border-border",
+                !official && freeMode === free
                   ? "bg-accent-tint text-accent-ink"
                   : "text-text-muted hover:bg-surface-hover hover:text-text",
               )}
@@ -683,8 +691,21 @@ export function TierListView() {
               {free ? t("Free list") : t("My ratings")}
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={official}
+            onClick={() => setOfficial(true)}
+            className={cn(
+              "px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              official
+                ? "bg-accent-tint text-accent-ink"
+                : "text-text-muted hover:bg-surface-hover hover:text-text",
+            )}
+          >
+            {lists("Official Lists")}
+          </button>
         </div>
-        {freeMode ? (
+        {freeMode && !official ? (
           <>
             <Button icon={Pencil} onClick={() => setEditingTiers(true)}>
               {t("Edit tiers")}
@@ -703,13 +724,23 @@ export function TierListView() {
             {t("Back to Profile")}
           </Button>
         ) : null}
-        <span className="rounded-full border border-border bg-surface/70 px-3 py-1 text-[13px] text-text-muted">
+        <span
+          className={cn(
+            "rounded-full border border-border bg-surface/70 px-3 py-1 text-[13px] text-text-muted",
+            official && "hidden",
+          )}
+        >
           {t("{{ranked}} of {{count, number}} ranked", {
             ranked: number(ranked),
             count: shown.length,
           })}
         </span>
-        <div className="ml-auto flex min-w-0 items-center gap-2.5">
+        <div
+          className={cn(
+            "ml-auto flex min-w-0 items-center gap-2.5",
+            official && "hidden",
+          )}
+        >
           <Select
             aria-label={t("Games to show")}
             value={shelf}
@@ -736,7 +767,13 @@ export function TierListView() {
         </div>
       </div>
 
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3">
+      {official ? <OfficialListsPane height={height} /> : null}
+      <div
+        className={cn(
+          "grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3",
+          official && "hidden",
+        )}
+      >
         <TierRows
           board={board}
           label={

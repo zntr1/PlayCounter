@@ -13,9 +13,18 @@ import {
 
 const pathOf = (list: OnlineList) => `/tierlists/${list.origin.id}/`;
 
+/** Where the lists are on the web: the page itself, and from the app the
+ *  website (in development its preview, `pnpm landing:preview`). */
+const site = () =>
+  window.location.pathname.startsWith("/tierlists/")
+    ? window.location.origin
+    : import.meta.env.DEV
+      ? "http://127.0.0.1:4180"
+      : "https://playcounter.app";
+
 /** The link to a list, with a result or without. */
 export function listLink(list: OnlineList, result?: ListResult) {
-  const page = `${window.location.origin}${pathOf(list)}`;
+  const page = `${site()}${pathOf(list)}`;
   return result
     ? `${page}?v=${list.origin.edition}#r=${encodeResult(result)}`
     : page;
@@ -23,7 +32,7 @@ export function listLink(list: OnlineList, result?: ListResult) {
 
 /** The list's address for a picture, to type in. */
 export const listAddress = (list: OnlineList) =>
-  `${window.location.host}${pathOf(list)}`.replace(/\/$/, "");
+  `${new URL(site()).host}${pathOf(list)}`.replace(/\/$/, "");
 
 /** What the address asks for: an edition and somebody's result. */
 export function readAddress(location: Pick<Location, "search" | "hash">) {
@@ -87,7 +96,10 @@ export type ListEvent = "started" | "shared";
  *  nothing else. A failure is nobody's problem. */
 export function reportListEvent(list: OnlineList, event: ListEvent) {
   const api =
-    import.meta.env.VITE_PLAYCOUNTER_API_URL || "https://api.playcounter.app";
+    import.meta.env.VITE_PLAYCOUNTER_API_URL ||
+    (import.meta.env.DEV
+      ? "http://localhost:3003"
+      : "https://api.playcounter.app");
   void fetch(`${api}/api/lists/count`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
