@@ -43,6 +43,8 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --filter @playcounter/shared build
           pnpm web:build:test
+      - name: Build the board of the Official Lists against the test API
+        run: pnpm lists:build:test
       - name: Keep the test site out of search engines
         run: |
           node -e '

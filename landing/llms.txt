@@ -37,6 +37,7 @@
 - [GOG import](https://playcounter.app/check-playtime-gog-galaxy/)
 - [PS5 playtime and PlayStation import](https://playcounter.app/check-playtime-ps5/)
 - [Nintendo Switch playtime and Nintendo import](https://playcounter.app/check-playtime-nintendo-switch/)
+- [Tier lists to fill in and compare, without an account](https://playcounter.app/tierlists/): Game of the Year 2026, Soulslikes, Pokémon games, World of Warcraft, Zelda games
 - [Which games are recognized, including PC ports](https://playcounter.app/supported-games/)
 - [Emulator support](https://playcounter.app/playtime-tracker-for-emulators/)
 - [Privacy policy](https://playcounter.app/datenschutz#en)

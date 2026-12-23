@@ -96,6 +96,28 @@ videos are rendered from a separate project (`PlayCounter-trailer`, not in
 this repository). `/videos/` is cached for a year, so replacements need new
 file names (`-v2`).
 
+The Official Lists (`/tierlists/`) are files in `tierlists/`, one per list and
+edition (`zelda-games.v1.json`): `list` is the shared list format
+(`packages/core/src/onlineList.ts`) with its texts in all eight languages,
+`page` the English title and description for search and link previews, `order`
+the place on the overview. The board is a script built from `apps/desktop`
+into `landing/tierlists/assets` by `pnpm lists:build` (the deploy workflow runs
+it after the checks); for a local preview build it once. With
+`VITE_PLAYCOUNTER_API_URL=http://127.0.0.1:3003` set for both the build and
+`landing:preview`, the page counts in an API on this PC. To add a list:
+
+1. Write `tierlists/<list>.v1.json`. Covers are `images.igdb.com` addresses.
+2. Make its preview picture `landing/images/tierlist-<list>-v1.jpg`
+   (1200x630; `docs/online-konten/social-image.cjs`, local only).
+3. Add its fingerprint to `tierlists/published.json`; `landing:check` prints
+   the one it expects.
+4. Add it to `OFFICIAL_LISTS` in the backend, or its counts are refused.
+
+A result link names games and tiers by their place, so a published edition
+keeps its games, its tiers and their order; `landing:check` compares it with
+`published.json`. Texts may be corrected. To change the selection, copy the
+file to the next edition and leave the old one: old links go on showing it.
+
 Retired URLs are recorded in `site.mjs`. The generic Windows page merges into
 the homepage; the old gaming-habits page points to the actual totals section.
 Comparison, self-ranking and Steam Replay pages have no equivalent replacement

@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import { buildOutputs, guides, removedHtml, root } from "./build.mjs";
 import { site, mergedPages, retiredPages } from "./site.mjs";
+import { editions, fingerprint, published } from "./tierlists.mjs";
 
 const directory = resolve(root, "landing");
 const outputs = buildOutputs();
@@ -186,6 +187,8 @@ for (const path of expectedHtml) {
     // The library in a browser: pnpm web:build writes landing/me, after this
     // check has run. Its routes are in staticwebapp.config.json.
     if (target.pathname === "/me/") continue;
+    // The board of the Official Lists: pnpm lists:build writes it later too.
+    if (/^\/tierlists\/assets\/app\.(js|css)$/.test(target.pathname)) continue;
     const targetPage = files.get(target.pathname);
     const targetFile = targetPage ?? target.pathname.slice(1);
     const absolute = resolve(directory, targetFile);
@@ -219,6 +222,18 @@ for (const guide of guides) {
     guide.sections.length,
   );
 }
+// Result links name a list's games and tiers by their place, so a published
+// edition keeps both. A changed selection is a new edition.
+assert.deepEqual(
+  Object.fromEntries(
+    editions.map((entry) => [
+      `${entry.slug}.v${entry.edition}`,
+      fingerprint(entry),
+    ]),
+  ),
+  published,
+  "The games or tiers of a published tier list changed, or an edition is missing in tierlists/published.json (scripts/landing/README.md)",
+);
 const sitemap = readFileSync(resolve(directory, "sitemap.xml"), "utf8");
 const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
   .map((match) => match[1])

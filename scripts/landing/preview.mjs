@@ -25,6 +25,7 @@ const mime = {
   ".webm": "video/webm",
 };
 const port = Number(process.env.PLAYCOUNTER_LANDING_PORT ?? 4180);
+const localApi = process.env.VITE_PLAYCOUNTER_API_URL;
 createServer((request, response) => {
   const headers = { ...config.globalHeaders };
   const send = (status, body = "", extra = {}) => {
@@ -51,6 +52,11 @@ createServer((request, response) => {
       : normalizedPath === (route.route.replace(/\/+$/, "") || "/"),
   );
   if (rule?.headers) Object.assign(headers, rule.headers);
+  // A page built against an API on this PC may talk to it here.
+  if (localApi && headers["Content-Security-Policy"])
+    headers["Content-Security-Policy"] = headers[
+      "Content-Security-Policy"
+    ].replace("connect-src ", `connect-src ${localApi} `);
   if (rule?.redirect) {
     send(rule.statusCode ?? 302, "", { Location: rule.redirect });
     return;
