@@ -74,7 +74,8 @@ beforeEach(() => {
   localStorage.clear();
   useAppStore.setState(useAppStore.getInitialState(), true);
   useAppStore.setState({ activeView: "tierList", tierLists: [LIST] });
-  shares = [];
+  // An earlier link: this account has agreed to the terms for sharing.
+  shares = [share({ id: "earlier", listId: "list-9" })];
   open = true;
   copied = [];
   vi.stubGlobal("navigator", {
@@ -299,6 +300,54 @@ describe("creating a link", () => {
     );
     await click("Create link");
     expect(alert()).toContain("can't create links any more");
+  });
+});
+
+// Section 13 of the terms: a change only applies after a click on "Agree" in
+// the app. Phil, 2026-12-23: before the first link, in this window.
+describe("agreeing to the terms for sharing", () => {
+  it("says before the first link what is new, and creates it only with the agreement", async () => {
+    shares = [];
+    signIn();
+    await openShare();
+    expect(text()).toContain("New in the terms of use");
+    expect(text()).toContain("show it to everyone who has the link");
+    expect(find("Terms of use")).toHaveLength(1);
+    expect(find("Create link")).toHaveLength(0);
+    expect(shareLinks.create).not.toHaveBeenCalled();
+    await click("Agree and create link");
+    expect(created()).toHaveLength(1);
+    await click("Create another link");
+    expect(text()).not.toContain("New in the terms of use");
+    expect(find("Agree and create link")).toHaveLength(0);
+  });
+
+  it("doesn't ask again for another list", async () => {
+    signIn();
+    await openShare();
+    expect(text()).not.toContain("New in the terms of use");
+    expect(find("Create link").length).toBeGreaterThan(0);
+  });
+
+  it("asks when it can't be known whether there was a link", async () => {
+    shareLinks.list.mockRejectedValue(new TypeError("offline"));
+    signIn();
+    await openShare();
+    expect(text()).toContain("New in the terms of use");
+    expect(find("Create link")).toHaveLength(0);
+  });
+
+  it("creates nothing while that is still loading", async () => {
+    shareLinks.list.mockReturnValue(new Promise(() => {}));
+    signIn();
+    await openShare();
+    await click("Create link");
+    expect(shareLinks.create).not.toHaveBeenCalled();
+  });
+
+  it("doesn't ask somebody without an account", async () => {
+    await openShare();
+    expect(text()).not.toContain("New in the terms of use");
   });
 });
 

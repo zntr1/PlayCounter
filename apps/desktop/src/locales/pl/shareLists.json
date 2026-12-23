@@ -55,5 +55,10 @@
   "{{count, number}} links to this list stop working as soon as the deletion has synced._one": "{{count, number}} link do tej listy przestanie działać, gdy tylko usunięcie się zsynchronizuje.",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._few": "{{count, number}} linki do tej listy przestaną działać, gdy tylko usunięcie się zsynchronizuje.",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._many": "{{count, number}} linków do tej listy przestanie działać, gdy tylko usunięcie się zsynchronizuje.",
-  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} linku do tej listy przestanie działać, gdy tylko usunięcie się zsynchronizuje."
+  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} linku do tej listy przestanie działać, gdy tylko usunięcie się zsynchronizuje.",
+  "New in the terms of use": "Nowe w Warunkach korzystania",
+  "PlayCounter may keep a copy of a list you share and show it to everyone who has the link.": "PlayCounter może przechowywać kopię udostępnionej przez Ciebie listy i pokazywać ją każdemu, kto ma link.",
+  "Shared lists must not be illegal or insulting, and must not contain personal data of others.": "Udostępnione listy nie mogą być bezprawne ani obraźliwe i nie mogą zawierać danych osobowych innych osób.",
+  "If a list breaks these rules, PlayCounter can block its link or stop your account from sharing. You get an email that says why.": "Jeśli lista łamie te zasady, PlayCounter może zablokować jej link albo wyłączyć udostępnianie na Twoim koncie. Powód otrzymasz e-mailem.",
+  "Agree and create link": "Zgadzam się, utwórz link"
 }

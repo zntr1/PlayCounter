@@ -55,5 +55,10 @@
   "{{count, number}} links to this list stop working as soon as the deletion has synced._one": "{{count, number}} ссылка на этот список перестанет работать, как только удаление синхронизируется.",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._few": "{{count, number}} ссылки на этот список перестанут работать, как только удаление синхронизируется.",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._many": "{{count, number}} ссылок на этот список перестанут работать, как только удаление синхронизируется.",
-  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} ссылки на этот список перестанут работать, как только удаление синхронизируется."
+  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} ссылки на этот список перестанут работать, как только удаление синхронизируется.",
+  "New in the terms of use": "Новое в Условиях использования",
+  "PlayCounter may keep a copy of a list you share and show it to everyone who has the link.": "PlayCounter может хранить копию списка, которым вы поделились, и показывать её всем, у кого есть ссылка.",
+  "Shared lists must not be illegal or insulting, and must not contain personal data of others.": "Такие списки не должны быть незаконными или оскорбительными и не должны содержать персональные данные других людей.",
+  "If a list breaks these rules, PlayCounter can block its link or stop your account from sharing. You get an email that says why.": "Если список нарушает эти правила, PlayCounter может заблокировать ссылку или запретить вашему аккаунту делиться. Причину вы получите по почте.",
+  "Agree and create link": "Согласиться и создать ссылку"
 }

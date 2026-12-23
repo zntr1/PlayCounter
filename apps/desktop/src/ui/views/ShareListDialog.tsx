@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { Image, Link2, Share2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -22,12 +23,14 @@ import { ListCover } from "../../officialLists/ListCover";
 import { shareLink } from "../../officialLists/listPage";
 import { useAppStore } from "../../store";
 import { Choice } from "../account/AccountDialogs";
-import { SignInDialog } from "../account/SignInDialog";
+import { SignInDialog, termsOfUseUrl } from "../account/SignInDialog";
 import { Button, Modal, Switch } from "../primitives";
 import { CopyLink, ShareRows, useShares } from "./ShareLinks";
 
 const t = getT("shareLists");
 const lists = getT("officialLists");
+const accounts = getT("accounts");
+const shell = getT("shell");
 
 /** Why there is no link, for the player. */
 function refusal(error: unknown) {
@@ -136,6 +139,63 @@ function Preview({
   );
 }
 
+/** What the terms say about sharing. A change of the terms only applies to an
+ *  account that agreed to it in the app (section 13 there), and accounts are
+ *  older than shared lists. */
+function NewTerms({ onError }: { onError: (text: string) => void }) {
+  const language = appLanguage();
+  return (
+    <section
+      aria-labelledby="share-list-terms"
+      className="grid justify-items-start gap-2 rounded-xl border border-border bg-bg/50 p-3.5"
+    >
+      <h3 id="share-list-terms" className="font-semibold text-text">
+        {t("New in the terms of use")}
+      </h3>
+      <ul className="m-0 grid list-disc gap-1 pl-5 text-text-muted">
+        <li>
+          {t(
+            "PlayCounter may keep a copy of a list you share and show it to everyone who has the link.",
+          )}
+        </li>
+        <li>
+          {t(
+            "Shared lists must not be illegal or insulting, and must not contain personal data of others.",
+          )}
+        </li>
+        <li>
+          {t(
+            "If a list breaks these rules, PlayCounter can block its link or stop your account from sharing. You get an email that says why.",
+          )}
+        </li>
+      </ul>
+      {language !== "de" && language !== "en" ? (
+        <p className="text-text-muted">
+          {accounts("The terms of use are available in German and English.")}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        data-controller-item="dialog-action"
+        className="list-link"
+        onClick={() =>
+          void invoke("open_external_url", {
+            url: termsOfUseUrl(language),
+          }).catch(() =>
+            onError(
+              shell("Could not open {{label}}", {
+                label: accounts("Terms of use"),
+              }),
+            ),
+          )
+        }
+      >
+        {accounts("Terms of use")}
+      </button>
+    </section>
+  );
+}
+
 /** A link to one of the player's own lists, or a picture of it. */
 export function ShareListDialog({
   list,
@@ -163,6 +223,10 @@ export function ShareListDialog({
           (share) => share.listId === list.id && share.id !== created?.id,
         )
       : [];
+  // Every link was made with the agreement, so an account with one has agreed.
+  const agreed =
+    created !== null || (typeof answer === "object" && !!answer?.shares.length);
+  const asking = !agreed && answer !== "loading";
   const off = typeof answer === "object" && answer !== null && !answer.open;
   const preview = useMemo(
     () => sharePreview(list, { form, unranked, unknown }),
@@ -272,12 +336,16 @@ export function ShareListDialog({
               variant="primary"
               icon={Link2}
               loading={busy}
-              disabled={busy || off || tooMany || !preview.list}
+              disabled={
+                busy || off || tooMany || !preview.list || answer === "loading"
+              }
               onClick={() => void create()}
             >
-              {links.some((share) => share.form === form)
-                ? t("Share the current state")
-                : t("Create link")}
+              {asking
+                ? t("Agree and create link")
+                : links.some((share) => share.form === form)
+                  ? t("Share the current state")
+                  : t("Create link")}
             </Button>
           )}
         </div>
@@ -348,6 +416,7 @@ export function ShareListDialog({
                 "Anyone with the link can pass it on. Your name isn't shown. Game names and covers come from the game catalog.",
               )}
             </p>
+            {asking ? <NewTerms onError={setError} /> : null}
             <Preview form={form} preview={preview} />
             {preview.list ? null : (
               <p role="alert">

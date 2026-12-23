@@ -53,5 +53,10 @@
   "Also show the {{count, number}} games without a tier_other": "Mostrar también los {{count, number}} juegos sin tier",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._one": "{{count, number}} enlace a esta lista dejará de funcionar en cuanto se sincronice la eliminación.",
   "{{count, number}} links to this list stop working as soon as the deletion has synced._many": "{{count, number}} de enlaces a esta lista dejarán de funcionar en cuanto se sincronice la eliminación.",
-  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} enlaces a esta lista dejarán de funcionar en cuanto se sincronice la eliminación."
+  "{{count, number}} links to this list stop working as soon as the deletion has synced._other": "{{count, number}} enlaces a esta lista dejarán de funcionar en cuanto se sincronice la eliminación.",
+  "New in the terms of use": "Novedades en los Términos de uso",
+  "PlayCounter may keep a copy of a list you share and show it to everyone who has the link.": "PlayCounter puede guardar una copia de la lista que compartas y mostrarla a cualquiera que tenga el enlace.",
+  "Shared lists must not be illegal or insulting, and must not contain personal data of others.": "Las listas compartidas no pueden ser ilegales ni ofensivas, ni contener datos personales de otros.",
+  "If a list breaks these rules, PlayCounter can block its link or stop your account from sharing. You get an email that says why.": "Si una lista incumple estas reglas, PlayCounter puede bloquear su enlace o impedir que tu cuenta comparta. Recibirás un correo con el motivo.",
+  "Agree and create link": "Aceptar y crear enlace"
 }
