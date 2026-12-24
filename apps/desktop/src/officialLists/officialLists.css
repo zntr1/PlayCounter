@@ -17,6 +17,7 @@
   --color-accent: 239 193 96;
   --color-accent-tint: rgba(239, 193, 96, 0.13);
   --color-accent-ink: 239 193 96;
+  --color-danger-solid: 225 29 72;
 }
 
 @layer base {

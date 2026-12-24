@@ -580,6 +580,13 @@ export function TierListView() {
     onTier: setTier,
     onDrop: drop,
     onMenu: (game, position) => setMenu({ game, position }),
+    removal: (game) =>
+      game.tier
+        ? {
+            label: lists("Back to Unranked"),
+            run: () => setTier(game, null),
+          }
+        : null,
   });
   const { rootRef, boardRef, target, rowOf, coverButton } = board;
   const height = usePageHeight(rootRef);

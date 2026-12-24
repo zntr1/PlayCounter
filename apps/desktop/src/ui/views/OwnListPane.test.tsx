@@ -328,6 +328,23 @@ describe("a saved list", () => {
     expect(lists()[0].places).toEqual({ b: ["igdb:960"] });
   });
 
+  // Phil, 2026-12-24: the x on a cover.
+  it("takes a ranked game back to Unranked with the x on its cover, and an unranked one off the list", async () => {
+    await openSaved();
+    const remove = (name: string) =>
+      covers("")
+        .find((element) => element.title.split(":")[0] === name)!
+        .parentElement!.querySelector<HTMLElement>("[data-remove]")!;
+    expect(remove("WotLK").title).toBe("Back to Unranked");
+    await act(async () => remove("WotLK").click());
+    expect(lists()[0].places.s ?? []).toEqual([]);
+    expect(lists()[0].games).toHaveLength(2);
+
+    expect(remove("WotLK").title).toBe("Remove from this list");
+    await act(async () => remove("WotLK").click());
+    expect(lists()[0].games.map((game) => game.name)).toEqual(["Homemade"]);
+  });
+
   it("changes no rating, no shelf and not the library", async () => {
     await openSaved();
     const before = useAppStore.getState();

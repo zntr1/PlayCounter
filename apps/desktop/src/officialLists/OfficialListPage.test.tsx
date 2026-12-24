@@ -206,6 +206,32 @@ describe("filling in a list", () => {
     ).not.toBeNull();
   });
 
+  // Phil, 2026-12-24: the x on a cover.
+  it("skips an unranked game with the x on its cover, and takes a ranked one back to Unranked", async () => {
+    await render();
+    const remove = (game: number) =>
+      cover(game).parentElement!.querySelector<HTMLElement>("[data-remove]");
+    expect(remove(1)!.title).toBe("Skip, don't know it");
+    await click(remove(1));
+    const skipped = 'section[aria-labelledby="list-skipped"]';
+    expect(
+      container.querySelector(`${skipped} [data-game="1"]`),
+    ).not.toBeNull();
+    // Skipped already: nothing left to take away.
+    expect(remove(1)).toBeNull();
+
+    await open(0);
+    await choose("fine");
+    expect(remove(0)!.title).toBe("Back to Unranked");
+    await click(remove(0));
+    expect(inTier("fine")).toEqual([]);
+    expect(
+      container.querySelector(
+        'section[aria-labelledby="list-open"] [data-game="0"]',
+      ),
+    ).not.toBeNull();
+  });
+
   it("leaves a finger that scrolls alone and opens a game on its tap", async () => {
     await render();
     await act(async () => {

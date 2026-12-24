@@ -313,6 +313,16 @@ export function OwnListPane({
     onMenu: (entry, position) => {
       if (entry.about === undefined) setMenu({ entry, position });
     },
+    removal: (entry) =>
+      entry.tier
+        ? {
+            label: lists("Back to Unranked"),
+            run: () => setTier(entry, null),
+          }
+        : {
+            label: t("Remove from this list"),
+            run: () => change(removeGame(list, entry.key)),
+          },
   });
   const { rootRef, target, rowOf, coverButton } = board;
   const slots = tierSlots(list);

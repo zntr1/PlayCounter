@@ -220,6 +220,18 @@ export function OfficialListPage({
     onOpen: (entry) => setSelected(entry.index),
     // A mouse only drags; its right button brings up the sheet, with Skip.
     onMenu: (entry) => setSelected(entry.index),
+    removal: (entry) =>
+      entry.tier
+        ? {
+            label: t("Back to Unranked"),
+            run: () => change(moveGame(mine, entry.index, null)),
+          }
+        : mine.skipped.includes(entry.index)
+          ? null
+          : {
+              label: t("Skip, don't know it"),
+              run: () => change(skipGame(mine, entry.index)),
+            },
     onTier: (entry, tier) =>
       change(moveGame(mine, entry.index, tier === null ? null : indexOf(tier))),
     onDrop: (entry, to) =>

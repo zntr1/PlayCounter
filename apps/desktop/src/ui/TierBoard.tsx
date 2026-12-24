@@ -4,9 +4,11 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { X } from "lucide-react";
 import { appLocale, getT } from "../i18n";
 import { cn } from "./cn";
 
@@ -100,6 +102,7 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
   onTier,
   onDrop,
   onMenu,
+  removal,
 }: {
   tiers: readonly BoardTier<T>[];
   /** Every tier's games in their order. */
@@ -138,6 +141,8 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
     fromIndex: number,
   ) => void;
   onMenu?: (game: G, position: { x: number; y: number }) => void;
+  /** What the x on a cover does, shown while a mouse is over it. */
+  removal?: (game: G) => { label: string; run: () => void } | null;
 }) {
   const [target, setTargetState] = useState<
     (BoardPlace<T> & { key: string }) | null
@@ -431,7 +436,23 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
   /** A game on the page; `row`: a result with text beside the cover. */
   const coverButton = (game: G, size: number, row = false) => {
     const { title, label, badge, text } = describe(game);
-    return (
+    const removing = row || target ? null : removal?.(game);
+    // For the cover and the x on it alike.
+    const over = {
+      onPointerEnter: () => {
+        hoverRef.current = game;
+      },
+      onPointerLeave: () => {
+        if (hoverRef.current?.key === game.key) hoverRef.current = null;
+      },
+      onContextMenu: onMenu
+        ? (event: ReactMouseEvent) => {
+            event.preventDefault();
+            onMenu(game, { x: event.clientX, y: event.clientY });
+          }
+        : undefined,
+    };
+    const button = (
       <button
         key={game.key}
         type="button"
@@ -446,26 +467,13 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
           tapRef.current = false;
           onOpen(game);
         }}
-        onPointerEnter={() => {
-          hoverRef.current = game;
-        }}
-        onPointerLeave={() => {
-          if (hoverRef.current?.key === game.key) hoverRef.current = null;
-        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             onOpen(game);
           }
         }}
-        onContextMenu={
-          onMenu
-            ? (event) => {
-                event.preventDefault();
-                onMenu(game, { x: event.clientX, y: event.clientY });
-              }
-            : undefined
-        }
+        {...(row ? over : {})}
         style={row ? undefined : { width: size * 0.75, height: size }}
         className={cn(
           row
@@ -473,7 +481,10 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
             : "rounded-md",
           "relative shrink-0 cursor-grab bg-surface-hover outline-none",
           touchDrag && "touch-none",
-          "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] hover:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))] focus-visible:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
+          "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
+          row
+            ? "hover:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]"
+            : "group-hover/cover:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
           target?.key === game.key &&
             "bg-transparent after:border-2 after:border-dashed after:border-[rgb(var(--t))] after:bg-[rgb(var(--t)/0.16)] [&>[data-name-tile]]:opacity-0 [&>img]:opacity-0",
         )}
@@ -490,6 +501,33 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
         {row ? text : null}
         {badge}
       </button>
+    );
+    if (row) return button;
+    return (
+      <div
+        key={game.key}
+        className="group/cover relative flex shrink-0"
+        {...over}
+      >
+        {button}
+        {removing ? (
+          <button
+            type="button"
+            data-remove=""
+            title={removing.label}
+            aria-label={removing.label}
+            onClick={() => {
+              // The cover goes from under the pointer without a leave event.
+              hoverRef.current = null;
+              removing.run();
+            }}
+            // Only for a mouse: a finger's tap would hit it unseen.
+            className="absolute right-1 top-1 hidden h-6 w-6 place-items-center rounded-full bg-black text-white shadow hover:bg-danger-solid [@media(hover:hover)_and_(pointer:fine)]:group-hover/cover:grid"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     );
   };
 

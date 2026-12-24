@@ -263,6 +263,49 @@ describe("the Tier list page", () => {
     expect(names(pool())).toContain("Hades");
   });
 
+  // Phil, 2026-12-24: the x on a cover.
+  it("takes only the tier away with the x on a cover; an unranked game has none", async () => {
+    await rate("Hades", "D");
+    await render();
+    const remove = (name: string) =>
+      cover(name).parentElement!.querySelector<HTMLElement>("[data-remove]");
+    expect(remove("Hades")!.title).toBe("Back to Unranked");
+    await act(async () => remove("Hades")!.click());
+    expect(tierOf("Hades")).toBeUndefined();
+    expect(names(pool())).toContain("Hades");
+    expect(remove("Hades")).toBeNull();
+  });
+
+  it("forgets the removed cover under the pointer, so a key ranks nothing", async () => {
+    await rate("Hades", "D");
+    await render();
+    await act(async () => {
+      cover("Hades").dispatchEvent(
+        new MouseEvent("pointerover", { bubbles: true }),
+      );
+    });
+    await act(async () =>
+      cover("Hades")
+        .parentElement!.querySelector<HTMLElement>("[data-remove]")!
+        .click(),
+    );
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", bubbles: true }),
+      );
+    });
+    expect(tierOf("Hades")).toBeUndefined();
+  });
+
+  it("shows no x while a cover is dragged", async () => {
+    await rate("Hades", "D");
+    await render();
+    await dragTo("Hades", row("A"));
+    expect(container.querySelector("[data-remove]")).toBeNull();
+    await release();
+    expect(container.querySelector("[data-remove]")).not.toBeNull();
+  });
+
   it("puts the game back on Esc", async () => {
     await rate("Hades", "D");
     await render();
