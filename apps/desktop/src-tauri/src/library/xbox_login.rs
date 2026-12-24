@@ -17,7 +17,7 @@ const PRODUCTION_ORIGIN: &str = "https://api.playcounter.app";
 /// compiled with it (the `test-api` feature, tauri.test.conf.json): the
 /// released app holds no second server's address.
 #[cfg(any(test, feature = "test-api"))]
-const TEST_ORIGIN: &str = "https://app-playcounter-api-001.azurewebsites.net";
+const TEST_ORIGIN: &str = "https://app-playcounter-api-test.azurewebsites.net";
 
 #[cfg(any(test, feature = "test-api"))]
 fn is_test_origin(origin: &str) -> bool {
@@ -763,7 +763,7 @@ mod tests {
     // docs/test-environment-plan.md, 2: a test build signs in at the test API
     // (apps/desktop/.env.test) and at production; a prod build only at
     // production.
-    const TEST_API: &str = "https://app-playcounter-api-001.azurewebsites.net";
+    const TEST_API: &str = "https://app-playcounter-api-test.azurewebsites.net";
 
     #[test]
     fn a_test_build_may_sign_in_at_the_test_api() {
@@ -772,7 +772,7 @@ mod tests {
             Some(TEST_API)
         );
         assert_eq!(
-            trusted_origin_for("https://app-playcounter-api-001.azurewebsites.net/", true)
+            trusted_origin_for("https://app-playcounter-api-test.azurewebsites.net/", true)
                 .as_deref(),
             Some(TEST_API)
         );
@@ -791,12 +791,12 @@ mod tests {
     #[test]
     fn a_test_build_refuses_look_alikes() {
         for endpoint in [
-            "http://app-playcounter-api-001.azurewebsites.net",
-            "https://app-playcounter-api-001.azurewebsites.net.evil.test",
-            "https://app-playcounter-api-002.azurewebsites.net",
-            "https://user@app-playcounter-api-001.azurewebsites.net",
-            "https://app-playcounter-api-001.azurewebsites.net/api",
-            "https://app-playcounter-api-001.azurewebsites.net:444",
+            "http://app-playcounter-api-test.azurewebsites.net",
+            "https://app-playcounter-api-test.azurewebsites.net.evil.test",
+            "https://app-playcounter-api-001.azurewebsites.net",
+            "https://user@app-playcounter-api-test.azurewebsites.net",
+            "https://app-playcounter-api-test.azurewebsites.net/api",
+            "https://app-playcounter-api-test.azurewebsites.net:444",
             "http://api.playcounter.app",
             "https://api.playcounter.app.evil.test",
             "https://api.playcounter.app/api",

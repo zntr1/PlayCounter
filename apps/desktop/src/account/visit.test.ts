@@ -320,11 +320,11 @@ describe("trustedVisitEndpoint", () => {
     ).toBe("https://api.playcounter.app");
 
     expect(
-      trustedVisitEndpoint("https://app-playcounter-api-001.azurewebsites.net", {
-        defaultEndpoint: "https://app-playcounter-api-001.azurewebsites.net",
+      trustedVisitEndpoint("https://app-playcounter-api-test.azurewebsites.net", {
+        defaultEndpoint: "https://app-playcounter-api-test.azurewebsites.net",
         stage: "test",
       }),
-    ).toBe("https://app-playcounter-api-001.azurewebsites.net");
+    ).toBe("https://app-playcounter-api-test.azurewebsites.net");
 
     expect(
       trustedVisitEndpoint("http://127.0.0.1:3003/", {
@@ -343,7 +343,7 @@ describe("trustedVisitEndpoint", () => {
       "https://api.playcounter.app#frag",
       "https://api.playcounter.app:444",
       "http://localhost:3003",
-      "https://app-playcounter-api-001.azurewebsites.net",
+      "https://app-playcounter-api-test.azurewebsites.net",
       "javascript:alert(1)",
       "",
       null,
