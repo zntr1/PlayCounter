@@ -1,16 +1,32 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { ArrowLeft, Clock3, Info, Pin, Search, Share2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ClipboardPaste,
+  Clock3,
+  Info,
+  Link2,
+  Pin,
+  Plus,
+  Search,
+  Share2,
+  X,
+} from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
+import {
+  listText,
+  type ListResult,
+  type OnlineList,
+} from "@playcounter/core/onlineList";
+import { DEFAULT_TIERS, sameList } from "@playcounter/core/ownTierList";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
   neverPlayedUnranked,
@@ -19,11 +35,11 @@ import {
   unrankedGames,
   type UnrankedSort,
 } from "@playcounter/core/tierList";
-import { isSearchableGameQuery } from "../../communityMetadataSearch";
-import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
-import { searchLibraryGames } from "../../library/gameLookup";
 import { usePlayerCard } from "../../account/playerCardStore";
-import { appLocale, getT } from "../../i18n";
+import { useAccount } from "../../account/session";
+import { appLanguage, appLocale, getT } from "../../i18n";
+import { officialLists } from "../../officialLists/bundledLists";
+import { toneOf as fixedTone } from "../../officialLists/tones";
 import { useCoverLookup } from "../../pickedCovers";
 import {
   personalGameIdentity,
@@ -38,8 +54,10 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   hasOpenContextMenu,
+  useAnchoredMenu,
 } from "../ContextMenu";
 import { GameCover } from "../GameCover";
+import { TierRows, useTierBoard, type BoardPlace } from "../TierBoard";
 import { GameTierMenuItems, tierMenuLabel } from "../GameJournalActions";
 import { openGameDetails } from "../openGameDetails";
 import {
@@ -48,17 +66,24 @@ import {
 } from "../PersonalLibraryContext";
 import { Button, Input, Modal, Select, Switch } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
+import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
+import { NewListDialog } from "./NewListDialog";
+import { OfficialListsPane } from "./OfficialListsPane";
+import { OwnListPane } from "./OwnListPane";
+import { PasteLinkDialog } from "./PasteLinkDialog";
+import { MyLinksDialog } from "./ShareLinks";
 import { TierListShareDialog } from "./TierListShareDialog";
 import {
   useTemporaryTierGames,
   useTierListEntry,
-  type FreeTierPlace,
   type TemporaryTierGame,
 } from "../tierListEntry";
 
 const t = getT("tierList");
+const lists = getT("officialLists");
+const links = getT("shareLists");
 
-/* The Tier list page (docs/tier-list-plan.md): the six tiers as rows of
+/* The Tier list page (docs/tier-list-plan.md): the tiers as rows of
    covers, the unranked games on the right. A drop, a key or the menu sets the
    tier; inside a tier the player's order is the journal's tierPos. */
 
@@ -69,17 +94,9 @@ const ref = (game: CardGame): GameIdentityRef => ({
   gameName: game.name,
 });
 
-const tone = (tier: GameTier): CSSProperties =>
-  ({ "--t": `var(--color-tier-${tier.toLowerCase()})` }) as CSSProperties;
+const toneOf = (tier: GameTier) => `var(--color-tier-${tier.toLowerCase()})`;
 
 const number = (value: number) => value.toLocaleString(appLocale());
-
-/** The cover of a game on the page. Keys hold colons and hashes, so they
- *  are compared, not put in a selector. */
-const coverElement = (root: HTMLElement | null, key: string) =>
-  [...(root?.querySelectorAll<HTMLElement>("[data-game]") ?? [])].find(
-    (element) => element.dataset.game === key,
-  ) ?? null;
 
 /* Games from the catalog, only for this list (Phil, 2026-12-15): never
    saved, gone when the page is left. "list:" ones are on the page, "catalog:"
@@ -123,16 +140,6 @@ const patchTemporary = (
     }),
   }));
 
-/** Covers stop shrinking here; below it the list scrolls. */
-const MIN_COVER = 68;
-const MAX_COVER = 150;
-const LETTER = 84;
-const GAP = 6;
-const PAD_X = 8;
-const PAD_Y = 6;
-/** Pointer travel before a press becomes a drag. */
-const DRAG_THRESHOLD = 8;
-
 /** The page ends at the window's bottom. Measured, not `100vh`: the content
  *  area is zoomed (ERRORS.md, 2026-11-11). */
 function usePageHeight(rootRef: RefObject<HTMLElement | null>) {
@@ -160,43 +167,6 @@ function usePageHeight(rootRef: RefObject<HTMLElement | null>) {
   return height;
 }
 
-/** Covers as tall as fit with the whole list on one screen. */
-function coverHeight(width: number, height: number, counts: number[]) {
-  let size = MAX_COVER;
-  for (; size > MIN_COVER; size--) {
-    const columns = Math.max(
-      1,
-      Math.floor((width - PAD_X * 2 + GAP) / (size * 0.75 + GAP)),
-    );
-    const needed = counts.reduce(
-      (sum, count) =>
-        sum +
-        Math.max(1, Math.ceil(count / columns)) * (size + GAP) -
-        GAP +
-        PAD_Y * 2,
-      (counts.length - 1) * 4,
-    );
-    if (needed <= height) break;
-  }
-  return size;
-}
-
-type Target = { tier: GameTier | null; index: number };
-type Drag = {
-  game: CardGame;
-  from: GameTier | null;
-  fromIndex: number;
-  x0: number;
-  y0: number;
-  started: boolean;
-  ghost: HTMLElement | null;
-  offsetX: number;
-  offsetY: number;
-  frame: number;
-  x: number;
-  y: number;
-};
-
 export function TierListView() {
   const card = usePlayerCard((state) => state.card);
   const shelves = usePersonalLibraryState((s) => s.personalShelves);
@@ -206,7 +176,8 @@ export function TierListView() {
   const exeCache = useLibraryExeCache();
   const hidden = useHiddenGameKeys("all");
   const coverOf = useCoverLookup();
-  const apiEndpoint = useAppStore((state) => state.settings.apiEndpoint);
+  const tierLists = useAppStore((state) => state.tierLists);
+  const saveFailed = useAppStore((state) => state.saveFailed);
   const temporary = useTemporaryTierGames((state) => state.games);
   const borrowed = useTemporaryTierGames((state) => state.borrowed);
   const fromProfile = useTierListEntry((state) => state.fromProfile);
@@ -216,51 +187,55 @@ export function TierListView() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<UnrankedSort>("played");
   const [neverPlayed, setNeverPlayed] = useState(false);
-  const [target, setTargetState] = useState<(Target & { key: string }) | null>(
-    null,
-  );
-  // The same, for the drop: read outside React's render.
-  const targetRef = useRef<(Target & { key: string }) | null>(null);
-  const setTarget = (next: (Target & { key: string }) | null) => {
-    const current = targetRef.current;
-    if (
-      current === next ||
-      (current &&
-        next &&
-        current.key === next.key &&
-        current.tier === next.tier &&
-        current.index === next.index)
-    )
-      return;
-    targetRef.current = next;
-    setTargetState(next);
-  };
-  const [catalog, setCatalog] = useState<{
-    state: "idle" | "searching" | "done" | "failed";
-    games: CardGame[];
-    /** Year and platforms per result: many games share a name. */
-    about: Map<string, string>;
-  }>({ state: "idle", games: [], about: new Map() });
   const [leaving, setLeaving] = useState<{
     view: ViewId;
     then?: () => void;
   } | null>(null);
   const [sharing, setSharing] = useState(false);
-  // "My ratings": the games' own tiers. "Free list": places only here.
-  const [freeMode, setFreeMode] = useState(false);
-  const freePlaces = useTemporaryTierGames((state) => state.free);
+  // One of the website's Official Lists. My ratings stay behind it, with the
+  // games added for now.
+  const [official, setOfficial] = useState<{
+    list: OnlineList;
+    shared: ListResult | null;
+  } | null>(null);
+  const officialMenu = useAnchoredMenu();
+  // One of the player's saved lists; the same goes for it.
+  const [ownId, setOwnId] = useState<string | null>(null);
+  const own = tierLists.find((list) => list.id === ownId) ?? null;
+  const ownMenu = useAnchoredMenu();
+  const elsewhere = !!official || !!own;
+  const [creating, setCreating] = useState(false);
+  const [linkDialog, setLinkDialog] = useState<"paste" | "mine" | null>(null);
+  const signedIn = useAccount((state) => state.session !== null);
+  const show = (next: {
+    own?: string | null;
+    official?: { list: OnlineList; shared: ListResult | null };
+  }) => {
+    setOwnId(next.own ?? null);
+    setOfficial(next.official ?? null);
+  };
+  // Another PC changed the open list too: this PC's version, the one the
+  // player works on, is a list of its own now, and stays on screen. A copy
+  // of another PC's version changes nothing here.
+  const listsBefore = useRef(tierLists);
+  useEffect(() => {
+    const before = new Map(listsBefore.current.map((list) => [list.id, list]));
+    listsBefore.current = tierLists;
+    const open = ownId ? before.get(ownId) : undefined;
+    const copy =
+      open &&
+      tierLists.find(
+        (list) =>
+          list.copyOf === open.id &&
+          !before.has(list.id) &&
+          sameList({ ...list, id: open.id, copyOf: open.copyOf }, open),
+      );
+    if (copy) setOwnId(copy.id);
+  }, [tierLists, ownId]);
   const [menu, setMenu] = useState<{
     game: CardGame;
     position: { x: number; y: number };
   } | null>(null);
-
-  const rootRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
-  const height = usePageHeight(rootRef);
-  const [cover, setCover] = useState(100);
-  const dragRef = useRef<Drag | null>(null);
-  const hoverRef = useRef<CardGame | null>(null);
-  const focusAfter = useRef<string | null>(null);
 
   // Leaving the page forgets how it was opened.
   useEffect(
@@ -274,39 +249,12 @@ export function TierListView() {
   );
   // Games a shelf hides from All games are not on this page, so they never
   // end up in a shared picture.
-  /** In the free list every game shows its place there, not its tier. */
-  const asShown = useCallback(
-    (cards: readonly CardGame[]): CardGame[] =>
-      freeMode
-        ? cards.map((card) => {
-            const { tier: _tier, tierPos: _tierPos, ...rest } = card;
-            const place = freePlaces?.[card.key];
-            return place
-              ? {
-                  ...rest,
-                  tier: place.tier,
-                  ...(place.tierPos === undefined
-                    ? {}
-                    : { tierPos: place.tierPos }),
-                }
-              : rest;
-          })
-        : [...cards],
-    [freeMode, freePlaces],
-  );
   const games = useMemo(
     () =>
-      asShown(
-        (card?.library ?? []).filter(
-          (game) => !hidden.has(identity(ref(game))),
-        ),
-      ),
-    [card, hidden, identity, asShown],
+      (card?.library ?? []).filter((game) => !hidden.has(identity(ref(game)))),
+    [card, hidden, identity],
   );
-  const temporaryCards = useMemo(
-    () => asShown(temporary.map(asCard)),
-    [temporary, asShown],
-  );
+  const temporaryCards = useMemo(() => temporary.map(asCard), [temporary]);
   const library = useMemo(
     () =>
       shelf === "all"
@@ -334,8 +282,8 @@ export function TierListView() {
   // Every game of a tier, the ones the picked shelf leaves out included: a
   // drop leaves those where they are.
   const fullRows = useMemo(
-    () => tierRows([...asShown(card?.library ?? []), ...temporaryCards]),
-    [card, temporaryCards, asShown],
+    () => tierRows([...(card?.library ?? []), ...temporaryCards]),
+    [card, temporaryCards],
   );
   const pool = useMemo(
     () => [
@@ -382,59 +330,15 @@ export function TierListView() {
 
   // The search also looks in the catalog: games not in the library can be
   // put on this list for once.
-  const query = search.trim();
-  useEffect(() => {
-    if (!isSearchableGameQuery(query)) {
-      setCatalog({ state: "idle", games: [], about: new Map() });
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setCatalog((current) => ({ ...current, state: "searching" }));
-      searchLibraryGames(apiEndpoint, query, {
-        signal: controller.signal,
-        // No editions, packs or DLC: they bury the game itself.
-        mainGamesAndRemastersOnly: true,
-      }).then(
-        (found) => {
-          if (controller.signal.aborted) return;
-          const key = (game: (typeof found)[number]) =>
-            `catalog:${game.igdbId ?? game.id}`;
-          setCatalog({
-            state: "done",
-            about: new Map(
-              found.map((game) => [
-                key(game),
-                [
-                  game.releaseYear,
-                  formatLocalizedSearchPlatforms(game.platforms, 3)?.summary,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              ]),
-            ),
-            games: found.map((game) =>
-              asCard({
-                key: key(game),
-                gameId: game.id,
-                ...(game.igdbId === undefined ? {} : { igdbId: game.igdbId }),
-                name: game.name,
-                coverUrl: game.coverUrl,
-              }),
-            ),
-          });
-        },
-        () => {
-          if (!controller.signal.aborted)
-            setCatalog({ state: "failed", games: [], about: new Map() });
-        },
-      );
-    }, 450);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, apiEndpoint]);
+  const catalog = useCatalogSearch(search);
+  const found = useMemo(
+    () =>
+      catalog.games.map(({ about, ...game }) => ({
+        card: asCard({ ...game, key: `catalog:${game.igdbId ?? game.gameId}` }),
+        about,
+      })),
+    [catalog.games],
+  );
   // Not the games the library or this list has already.
   const known = useMemo(() => {
     const ids = new Set<string>();
@@ -444,39 +348,31 @@ export function TierListView() {
     }
     return ids;
   }, [card, temporaryCards]);
-  const catalogGames = catalog.games.filter(
-    (game) =>
-      !known.has(`id:${game.gameId}`) &&
-      (game.igdbId === undefined || !known.has(`igdb:${game.igdbId}`)),
-  );
+  const catalogGames = found
+    .map(({ card }) => card)
+    .filter(
+      (game) =>
+        !known.has(`id:${game.gameId}`) &&
+        (game.igdbId === undefined || !known.has(`igdb:${game.igdbId}`)),
+    );
 
-  // Leaving with games added for this list, or with a free list, asks
-  // first: neither is saved.
-  const hasFree = Object.keys(freePlaces ?? {}).length > 0;
-  const hasTemporary = temporary.length > 0 || hasFree;
+  // Leaving with games added for this list asks first: they aren't saved. So
+  // does a saved list the PC could not store.
+  const listNotStored = saveFailed && tierLists.length > 0;
+  const asksFirst = temporary.length > 0 || listNotStored;
   useEffect(() => {
-    if (!hasTemporary) return;
+    if (!asksFirst) return;
     setViewLeaveGuard((view) => {
       setLeaving({ view });
       return true;
     });
     return () => setViewLeaveGuard(null);
-  }, [hasTemporary]);
-  /** Places in the free list; null takes a game off it. */
-  const setFree = (patch: Record<string, FreeTierPlace | null>) =>
-    useTemporaryTierGames.setState((state) => {
-      const next = { ...(state.free ?? {}) };
-      for (const [key, place] of Object.entries(patch)) {
-        if (place) next[key] = place;
-        else delete next[key];
-      }
-      return { free: next };
-    });
+  }, [asksFirst]);
   // Taken down while another page shows (a guide moved on): they go too.
   useEffect(
     () => () => {
       if (useAppStore.getState().activeView !== "tierList")
-        useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
+        useTemporaryTierGames.setState(useTemporaryTierGames.getInitialState());
     },
     [],
   );
@@ -484,7 +380,7 @@ export function TierListView() {
     const to = leaving;
     setLeaving(null);
     setViewLeaveGuard(null);
-    useTemporaryTierGames.setState({ games: [], borrowed: [], free: null });
+    useTemporaryTierGames.setState(useTemporaryTierGames.getInitialState());
     if (!to) return;
     to.then?.();
     useAppStore.getState().setActiveView(to.view);
@@ -506,13 +402,6 @@ export function TierListView() {
 
   /** The tier from a key or the menu; a new tier puts the game at its end. */
   const setTier = (game: CardGame, tier: GameTier | null) => {
-    if (freeMode) {
-      if (game.tier === tier) return;
-      if (isLibraryResult(game)) borrow(game);
-      const onList = isCatalog(game) ? addToList(game) : game;
-      setFree({ [onList.key]: tier ? { tier } : null });
-      return;
-    }
     if (isCatalog(game)) {
       addToList(game, tier ?? undefined);
       return;
@@ -538,14 +427,6 @@ export function TierListView() {
       moved.key,
       before?.key ?? null,
     );
-    if (freeMode) {
-      setFree(
-        Object.fromEntries(
-          [...writes].map(([key, tierPos]) => [key, { tier, tierPos }]),
-        ),
-      );
-      return;
-    }
     const saved: { game: GameIdentityRef; tierPos: number }[] = [];
     const kept = new Map<string, Partial<TemporaryTierGame>>();
     const seen = new Set<string>();
@@ -567,37 +448,148 @@ export function TierListView() {
         .setTierPlaces(tier, isTemporary(moved) ? null : ref(moved), saved);
   };
 
-  /** A row as it shows: during a drag the moved game sits where it lands. */
-  const rowOf = (tier: GameTier | null): CardGame[] => {
-    const base = tier ? rows[tier] : pool;
-    if (!target) return base;
-    const moved = dragRef.current?.game;
-    const rest = base.filter((game) => game.key !== target.key);
-    if (target.tier !== tier || !moved) return rest;
-    const at = tier ? target.index : 0;
-    return [...rest.slice(0, at), moved, ...rest.slice(at)];
+  const openDetails = (game: CardGame) => {
+    if (isTemporary(game)) return;
+    if (isCatalog(game)) {
+      addToList(game);
+      return;
+    }
+    if (isLibraryResult(game)) {
+      borrow(game);
+      return;
+    }
+    showDetails(game);
+  };
+  const showDetails = (game: CardGame) => {
+    if (asksFirst) {
+      setLeaving({ view: "games", then: () => openGameDetails(game) });
+      return;
+    }
+    openGameDetails(game);
+    useAppStore.getState().setActiveView("games");
   };
 
-  // Cover size: never during a drag, the targets must hold still.
-  const counts = GAME_TIERS.map((tier) => rows[tier].length).join(",");
-  useLayoutEffect(() => {
-    const board = boardRef.current;
-    if (!board || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      if (dragRef.current?.started) return;
-      setCover(
-        coverHeight(
-          board.clientWidth - LETTER,
-          board.clientHeight,
-          counts.split(",").map(Number),
-        ),
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(board);
-    return () => observer.disconnect();
-  }, [counts]);
+  /** The drop: the moved game lands before the game now at its place. */
+  const drop = (
+    game: CardGame,
+    to: BoardPlace<GameTier>,
+    from: GameTier | null,
+    fromIndex: number,
+  ) => {
+    if (isLibraryResult(game)) borrow(game);
+    if (to.tier === null) {
+      if (isCatalog(game)) addToList(game);
+      else if (from !== null) setTier(game, null);
+      return;
+    }
+    if (to.tier === from && to.index === fromIndex) return;
+    const rest = rows[to.tier].filter((entry) => entry.key !== game.key);
+    place(game, to.tier, rest[to.index] ?? null);
+  };
+
+  const board = useTierBoard<GameTier, CardGame>({
+    tiers: GAME_TIERS.map((tier) => ({
+      id: tier,
+      name: tier,
+      tone: toneOf(tier),
+    })),
+    rows,
+    pool,
+    others: [...shown, ...catalogGames, ...libraryResults],
+    labelWidth: 84,
+    // S A B C D F; Delete clears.
+    tierOfKey: (key) => {
+      if (key === "Delete") return null;
+      const letter = key.toUpperCase() as GameTier;
+      return GAME_TIERS.includes(letter) ? letter : undefined;
+    },
+    keysOff: () => elsewhere || !!menu || hasOpenContextMenu(),
+    describe: (game) => ({
+      title: isTemporary(game)
+        ? t("{{game}}: only on this list, not saved", { game: game.name })
+        : isCatalog(game)
+          ? t("{{game}}: click or drag to put it on this list", {
+              game: game.name,
+            })
+          : isBorrowed(game)
+            ? t(
+                "{{game}}: not on {{shelf}}, on this list until you leave this page",
+                { game: game.name, shelf: shelfName },
+              )
+            : isLibraryResult(game)
+              ? t("{{game}}: click or drag to put it on this list", {
+                  game: game.name,
+                })
+              : game.name,
+      label: isCatalog(game)
+        ? t("{{game}}, from IGDB", { game: game.name })
+        : isTemporary(game)
+          ? game.tier
+            ? t("{{game}}, tier {{tier}}, only on this list", {
+                game: game.name,
+                tier: game.tier,
+              })
+            : t("{{game}}, unranked, only on this list", {
+                game: game.name,
+              })
+          : game.tier
+            ? t("{{game}}, tier {{tier}}", {
+                game: game.name,
+                tier: game.tier,
+              })
+            : t("{{game}}, unranked", { game: game.name }),
+      badge: isTemporary(game) ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
+        >
+          <Clock3 size={12} />
+        </span>
+      ) : isBorrowed(game) ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
+        >
+          <Pin size={12} />
+        </span>
+      ) : null,
+      text: (
+        <span className="pointer-events-none min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text">
+            {game.name}
+          </span>
+          <span className="block truncate text-xs text-text-muted">
+            {isCatalog(game)
+              ? found.find((entry) => entry.card.key === game.key)?.about
+              : game.tier
+                ? t("Tier {{tier}}", { tier: game.tier })
+                : t("Unranked")}
+          </span>
+        </span>
+      ),
+    }),
+    picture: (game, className) => (
+      <GameCover
+        src={coverOf(ref(game), game.coverUrl)}
+        alt=""
+        draggable={false}
+        className={className}
+      />
+    ),
+    onOpen: openDetails,
+    onTier: setTier,
+    onDrop: drop,
+    onMenu: (game, position) => setMenu({ game, position }),
+    removal: (game) =>
+      game.tier
+        ? {
+            label: lists("Back to Unranked"),
+            run: () => setTier(game, null),
+          }
+        : null,
+  });
+  const { rootRef, boardRef, target, rowOf, coverButton } = board;
+  const height = usePageHeight(rootRef);
 
   // From the Profile: the tier that was clicked, in view and lit up.
   useEffect(() => {
@@ -618,386 +610,6 @@ export function TierListView() {
     useTierListEntry.setState({ tier: null });
   }, [entryTier]);
 
-  // Alt + arrow keeps the focus on the moved cover.
-  useEffect(() => {
-    const key = focusAfter.current;
-    if (!key) return;
-    focusAfter.current = null;
-    coverElement(rootRef.current, key)?.focus();
-  });
-
-  const openDetails = (game: CardGame) => {
-    if (isTemporary(game)) return;
-    if (isCatalog(game)) {
-      addToList(game);
-      return;
-    }
-    if (isLibraryResult(game)) {
-      borrow(game);
-      return;
-    }
-    if (hasTemporary) {
-      setLeaving({ view: "games", then: () => openGameDetails(game) });
-      return;
-    }
-    openGameDetails(game);
-    useAppStore.getState().setActiveView("games");
-  };
-
-  /** The drop: the moved game lands before the game now at its place. */
-  const drop = (
-    game: CardGame,
-    to: Target,
-    from: GameTier | null,
-    fromIndex: number,
-  ) => {
-    if (isLibraryResult(game)) borrow(game);
-    if (to.tier === null) {
-      if (isCatalog(game)) addToList(game);
-      else if (from !== null) setTier(game, null);
-      return;
-    }
-    if (to.tier === from && to.index === fromIndex) return;
-    const rest = rows[to.tier].filter((entry) => entry.key !== game.key);
-    place(game, to.tier, rest[to.index] ?? null);
-  };
-
-  /** Where in which row the pointer is: the slot a drop fills. */
-  const targetAt = (x: number, y: number): Target | null => {
-    const box = document
-      .elementFromPoint(x, y)
-      ?.closest<HTMLElement>("[data-drop]");
-    if (!box) return null;
-    const tier = (box.dataset.drop || null) as GameTier | null;
-    if (!tier) return { tier: null, index: 0 };
-    const rect = box.getBoundingClientRect();
-    const zoom = rect.width / box.offsetWidth || 1;
-    const width = cover * 0.75 + GAP;
-    const columns = Math.max(
-      1,
-      Math.floor((box.clientWidth - PAD_X * 2 + GAP) / width),
-    );
-    const line = Math.max(
-      0,
-      Math.floor(((y - rect.top) / zoom - PAD_Y) / (cover + GAP)),
-    );
-    const column = Math.min(
-      columns - 1,
-      Math.max(0, Math.floor(((x - rect.left) / zoom - PAD_X) / width)),
-    );
-    const moved = dragRef.current?.game.key;
-    const length = rows[tier].filter((game) => game.key !== moved).length;
-    return { tier, index: Math.min(line * columns + column, length) };
-  };
-
-  const endDrag = (keep: boolean) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    dragRef.current = null;
-    cancelAnimationFrame(drag.frame);
-    drag.ghost?.remove();
-    document.body.classList.remove("cursor-grabbing");
-    // Back to the height React gave the row.
-    for (const box of boardRef.current?.querySelectorAll<HTMLElement>(
-      "[data-drop]",
-    ) ?? []) {
-      box.style.minHeight = box.dataset.minHeight ?? "";
-      delete box.dataset.minHeight;
-    }
-    const landed = targetRef.current;
-    setTarget(null);
-    if (keep && landed && drag.started)
-      drop(drag.game, landed, drag.from, drag.fromIndex);
-  };
-
-  // The pointer while pressed: past the threshold it drags a copy of the
-  // cover; the board scrolls near its edges.
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      drag.x = event.clientX;
-      drag.y = event.clientY;
-      if (!drag.started) {
-        if (
-          Math.hypot(event.clientX - drag.x0, event.clientY - drag.y0) <
-          DRAG_THRESHOLD
-        )
-          return;
-        drag.started = true;
-        const source = coverElement(rootRef.current, drag.game.key);
-        // The cover itself: a catalog result is a row with text beside it.
-        const rect = (
-          source?.querySelector("img") ?? source
-        )?.getBoundingClientRect();
-        if (source && rect) {
-          drag.offsetX = Math.min(Math.max(0, drag.x0 - rect.left), rect.width);
-          drag.offsetY = Math.min(Math.max(0, drag.y0 - rect.top), rect.height);
-          const ghost = document.createElement("div");
-          ghost.setAttribute("aria-hidden", "true");
-          ghost.className =
-            "pointer-events-none fixed left-0 top-0 z-[90] overflow-hidden rounded-md shadow-2xl ring-2 ring-accent";
-          ghost.style.width = `${rect.width}px`;
-          ghost.style.height = `${rect.height}px`;
-          const image = source.querySelector("img")?.cloneNode() as
-            | HTMLImageElement
-            | undefined;
-          if (image) {
-            image.className = "h-full w-full object-cover";
-            ghost.append(image);
-          }
-          document.body.append(ghost);
-          drag.ghost = ghost;
-        }
-        // Rows keep their height while dragging: otherwise the targets
-        // move under the pointer.
-        for (const box of boardRef.current?.querySelectorAll<HTMLElement>(
-          "[data-drop]",
-        ) ?? []) {
-          box.dataset.minHeight = box.style.minHeight;
-          box.style.minHeight = `${box.offsetHeight}px`;
-        }
-        document.body.classList.add("cursor-grabbing");
-        setTarget({
-          key: drag.game.key,
-          tier: drag.from,
-          index: drag.from ? drag.fromIndex : 0,
-        });
-        const step = () => {
-          const current = dragRef.current;
-          if (!current) return;
-          const board = boardRef.current;
-          if (board) {
-            const box = board.getBoundingClientRect();
-            if (current.x > box.left && current.x < box.right) {
-              if (current.y > box.top && current.y < box.top + 40)
-                board.scrollTop -= 8;
-              else if (current.y < box.bottom && current.y > box.bottom - 40)
-                board.scrollTop += 8;
-            }
-          }
-          const next = targetAt(current.x, current.y);
-          if (next) setTarget({ ...next, key: current.game.key });
-          current.frame = requestAnimationFrame(step);
-        };
-        drag.frame = requestAnimationFrame(step);
-      }
-      if (drag.ghost)
-        drag.ghost.style.transform = `translate(${drag.x - drag.offsetX}px, ${drag.y - drag.offsetY}px) scale(1.05)`;
-    };
-    const up = () => {
-      const drag = dragRef.current;
-      if (!drag) return;
-      if (!drag.started) {
-        dragRef.current = null;
-        openDetails(drag.game);
-        return;
-      }
-      endDrag(true);
-    };
-    const cancel = () => endDrag(false);
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dragRef.current?.started) {
-        event.preventDefault();
-        event.stopPropagation();
-        endDrag(false);
-      }
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("blur", cancel);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("blur", cancel);
-      window.removeEventListener("keydown", key, true);
-    };
-  });
-  useEffect(() => () => endDrag(false), []);
-
-  // S A B C D F on the cover under the pointer or the focused one; Delete
-  // clears; Alt + Left/Right moves it inside its tier.
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || dragRef.current || menu) return;
-      if (hasOpenContextMenu()) return;
-      const element = event.target as HTMLElement | null;
-      if (element?.closest("input, select, textarea, [role='dialog']")) return;
-      const focused = element?.closest<HTMLElement>("[data-game]");
-      const game = focused
-        ? [...shown, ...catalogGames, ...libraryResults].find(
-            (entry) => entry.key === focused.dataset.game,
-          )
-        : hoverRef.current;
-      if (!game) return;
-      const letter = event.key.toUpperCase() as GameTier;
-      if (!event.altKey && GAME_TIERS.includes(letter)) {
-        if (game.tier !== letter) setTier(game, letter);
-      } else if (event.key === "Delete" && game.tier) {
-        setTier(game, null);
-      } else if (
-        event.altKey &&
-        game.tier &&
-        (event.key === "ArrowLeft" || event.key === "ArrowRight")
-      ) {
-        const row = rows[game.tier];
-        const index = row.findIndex((entry) => entry.key === game.key);
-        const to = index + (event.key === "ArrowLeft" ? -1 : 1);
-        if (to < 0 || to >= row.length) return;
-        const rest = row.filter((entry) => entry.key !== game.key);
-        focusAfter.current = game.key;
-        place(game, game.tier, rest[to] ?? null);
-      } else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", keydown);
-    return () => window.removeEventListener("keydown", keydown);
-  });
-
-  const press = (
-    event: ReactPointerEvent<HTMLButtonElement>,
-    game: CardGame,
-  ) => {
-    if (event.button !== 0) return;
-    const tier = game.tier ?? null;
-    dragRef.current = {
-      game,
-      from: tier,
-      fromIndex: tier
-        ? rows[tier].findIndex((entry) => entry.key === game.key)
-        : 0,
-      x0: event.clientX,
-      y0: event.clientY,
-      x: event.clientX,
-      y: event.clientY,
-      started: false,
-      ghost: null,
-      offsetX: 0,
-      offsetY: 0,
-      frame: 0,
-    };
-  };
-
-  /** A game on the page; `row`: a catalog result with its year and
-   *  platforms beside the cover. */
-  const coverButton = (game: CardGame, size: number, row = false) => (
-    <button
-      key={game.key}
-      type="button"
-      data-game={game.key}
-      title={
-        isTemporary(game)
-          ? t("{{game}}: only on this list, not saved", { game: game.name })
-          : isCatalog(game)
-            ? t("{{game}}: click or drag to put it on this list", {
-                game: game.name,
-              })
-            : isBorrowed(game)
-              ? t(
-                  "{{game}}: not on {{shelf}}, on this list until you leave this page",
-                  { game: game.name, shelf: shelfName },
-                )
-              : isLibraryResult(game)
-                ? t("{{game}}: click or drag to put it on this list", {
-                    game: game.name,
-                  })
-                : game.name
-      }
-      aria-label={
-        isCatalog(game)
-          ? t("{{game}}, from IGDB", { game: game.name })
-          : isTemporary(game)
-            ? game.tier
-              ? t("{{game}}, tier {{tier}}, only on this list", {
-                  game: game.name,
-                  tier: game.tier,
-                })
-              : t("{{game}}, unranked, only on this list", {
-                  game: game.name,
-                })
-            : game.tier
-              ? t("{{game}}, tier {{tier}}", {
-                  game: game.name,
-                  tier: game.tier,
-                })
-              : t("{{game}}, unranked", { game: game.name })
-      }
-      onPointerDown={(event) => press(event, game)}
-      onPointerEnter={() => {
-        hoverRef.current = game;
-      }}
-      onPointerLeave={() => {
-        if (hoverRef.current?.key === game.key) hoverRef.current = null;
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          openDetails(game);
-        }
-      }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        setMenu({ game, position: { x: event.clientX, y: event.clientY } });
-      }}
-      style={row ? undefined : { width: size * 0.75, height: size }}
-      className={cn(
-        row
-          ? "flex w-full items-center gap-3 rounded-lg border border-border px-2.5 py-2 text-left hover:bg-surface-hover"
-          : "rounded-md",
-        "relative shrink-0 cursor-grab touch-none bg-surface-hover outline-none",
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] hover:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))] focus-visible:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
-        target?.key === game.key &&
-          "bg-transparent after:border-2 after:border-dashed after:border-[rgb(var(--t))] after:bg-[rgb(var(--t)/0.16)] [&>img]:opacity-0",
-      )}
-    >
-      <GameCover
-        src={coverOf(ref(game), game.coverUrl)}
-        alt=""
-        draggable={false}
-        className={cn(
-          "pointer-events-none object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.35)]",
-          row
-            ? "h-[54px] w-[40px] shrink-0 rounded-md"
-            : "h-full w-full rounded-[inherit]",
-        )}
-      />
-      {row ? (
-        <span className="pointer-events-none min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-text">
-            {game.name}
-          </span>
-          <span className="block truncate text-xs text-text-muted">
-            {isCatalog(game)
-              ? catalog.about.get(game.key)
-              : game.tier
-                ? t("Tier {{tier}}", { tier: game.tier })
-                : t("Unranked")}
-          </span>
-        </span>
-      ) : null}
-      {isTemporary(game) ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
-        >
-          <Clock3 size={12} />
-        </span>
-      ) : isBorrowed(game) ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white shadow"
-        >
-          <Pin size={12} />
-        </span>
-      ) : null}
-    </button>
-  );
-
-  const nothingRanked = GAME_TIERS.every((tier) => rows[tier].length === 0);
-
   return (
     <div
       ref={rootRef}
@@ -1011,28 +623,131 @@ export function TierListView() {
           aria-label={t("Which list")}
           className="inline-flex overflow-hidden rounded-lg border border-border"
         >
-          {[false, true].map((free) => (
-            <button
-              key={String(free)}
-              type="button"
-              aria-pressed={freeMode === free}
-              onClick={() => setFreeMode(free)}
-              className={cn(
-                "px-3 py-1.5 text-[13px] font-semibold transition-colors first:border-r first:border-border",
-                freeMode === free
-                  ? "bg-accent-tint text-accent-ink"
-                  : "text-text-muted hover:bg-surface-hover hover:text-text",
-              )}
+          <button
+            type="button"
+            aria-pressed={!elsewhere}
+            onClick={() => show({})}
+            className={cn(
+              "border-r border-border px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              !elsewhere
+                ? "bg-accent-tint text-accent-ink"
+                : "text-text-muted hover:bg-surface-hover hover:text-text",
+            )}
+          >
+            {t("My ratings")}
+          </button>
+          <button
+            type="button"
+            ref={ownMenu.anchorRef}
+            aria-haspopup="menu"
+            aria-expanded={ownMenu.open}
+            onClick={ownMenu.toggle}
+            className={cn(
+              "inline-flex items-center gap-1.5 border-r border-border px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              own
+                ? "bg-accent-tint text-accent-ink"
+                : "text-text-muted hover:bg-surface-hover hover:text-text",
+            )}
+          >
+            {t("Own lists")}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <ContextMenu
+            open={ownMenu.open}
+            position={ownMenu.position}
+            anchorRef={ownMenu.anchorRef}
+            onClose={ownMenu.close}
+            ariaLabel={t("Which of your lists")}
+            maxHeight={420}
+          >
+            {[...tierLists]
+              .sort((left, right) =>
+                right.updatedAt.localeCompare(left.updatedAt),
+              )
+              .map((list) => (
+                <ContextMenuItem
+                  key={list.id}
+                  title={list.name}
+                  selected={own?.id === list.id}
+                  onClick={() => {
+                    ownMenu.close();
+                    show({ own: list.id });
+                  }}
+                >
+                  {list.copyOf &&
+                  tierLists.some((entry) => entry.id === list.copyOf)
+                    ? t("{{name}} (second version)", { name: list.name })
+                    : list.name}
+                </ContextMenuItem>
+              ))}
+            {tierLists.length ? <ContextMenuSeparator /> : null}
+            <ContextMenuItem
+              icon={Plus}
+              onClick={() => {
+                ownMenu.close();
+                setCreating(true);
+              }}
             >
-              {free ? t("Free list") : t("My ratings")}
-            </button>
-          ))}
+              {t("New list")}
+            </ContextMenuItem>
+            <ContextMenuItem
+              icon={ClipboardPaste}
+              onClick={() => {
+                ownMenu.close();
+                setLinkDialog("paste");
+              }}
+            >
+              {links("Paste a link")}
+            </ContextMenuItem>
+            {signedIn ? (
+              <ContextMenuItem
+                icon={Link2}
+                onClick={() => {
+                  ownMenu.close();
+                  setLinkDialog("mine");
+                }}
+              >
+                {links("My links")}
+              </ContextMenuItem>
+            ) : null}
+          </ContextMenu>
+          <button
+            type="button"
+            ref={officialMenu.anchorRef}
+            aria-haspopup="menu"
+            aria-expanded={officialMenu.open}
+            onClick={officialMenu.toggle}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold transition-colors",
+              official
+                ? "bg-accent-tint text-accent-ink"
+                : "text-text-muted hover:bg-surface-hover hover:text-text",
+            )}
+          >
+            {lists("Official Lists")}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          <ContextMenu
+            open={officialMenu.open}
+            position={officialMenu.position}
+            anchorRef={officialMenu.anchorRef}
+            onClose={officialMenu.close}
+            ariaLabel={lists("Which Official List")}
+          >
+            {officialLists.map((list) => (
+              <ContextMenuItem
+                key={list.origin.id}
+                selected={official?.list.origin.id === list.origin.id}
+                onClick={() => {
+                  officialMenu.close();
+                  show({ official: { list, shared: null } });
+                }}
+              >
+                {listText(list.title, appLanguage())}
+              </ContextMenuItem>
+            ))}
+          </ContextMenu>
         </div>
-        {freeMode ? (
-          <span className="text-[12.5px] text-text-faint">
-            {t("Won't change your ratings and isn't saved.")}
-          </span>
-        ) : null}
         {fromProfile ? (
           <Button
             icon={ArrowLeft}
@@ -1042,101 +757,87 @@ export function TierListView() {
             {t("Back to Profile")}
           </Button>
         ) : null}
-        <span className="rounded-full border border-border bg-surface/70 px-3 py-1 text-[13px] text-text-muted">
+        <span
+          className={cn(
+            "rounded-full border border-border bg-surface/70 px-3 py-1 text-[13px] text-text-muted",
+            elsewhere && "hidden",
+          )}
+        >
           {t("{{ranked}} of {{count, number}} ranked", {
             ranked: number(ranked),
             count: shown.length,
           })}
         </span>
-        <div className="flex-1" />
-        <Select
-          aria-label={t("Games to show")}
-          value={shelf}
-          onChange={(event) => {
-            setShelf(event.target.value);
-            useTemporaryTierGames.setState({ borrowed: [] });
-          }}
+        <div
+          className={cn(
+            "ml-auto flex min-w-0 items-center gap-2.5",
+            elsewhere && "hidden",
+          )}
         >
-          <option value="all">{t("All games")}</option>
-          {shelves.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant="primary"
-          icon={Share2}
-          disabled={ranked === 0}
-          onClick={() => setSharing(true)}
-        >
-          {t("Share")}
-        </Button>
+          <Select
+            aria-label={t("Games to show")}
+            value={shelf}
+            onChange={(event) => {
+              setShelf(event.target.value);
+              useTemporaryTierGames.setState({ borrowed: [] });
+            }}
+          >
+            <option value="all">{t("All games")}</option>
+            {shelves.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </Select>
+          <Button
+            variant="primary"
+            icon={Share2}
+            disabled={ranked === 0}
+            onClick={() => setSharing(true)}
+          >
+            {t("Share")}
+          </Button>
+        </div>
       </div>
 
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3">
-        <div
-          ref={boardRef}
-          aria-label={
+      {official ? (
+        <OfficialListsPane
+          {...official}
+          onOpenLink={(list, shared) => show({ official: { list, shared } })}
+          onCopied={(id) => show({ own: id })}
+        />
+      ) : null}
+      {own ? (
+        <OwnListPane
+          key={own.id}
+          list={own}
+          library={games}
+          onOpenList={(id) => show({ own: id })}
+          onOpenDetails={showDetails}
+        />
+      ) : null}
+      <div
+        className={cn(
+          "grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(224px,320px)] gap-3",
+          elsewhere && "hidden",
+        )}
+      >
+        <TierRows
+          board={board}
+          label={
             shelfName
               ? t("Tier list for {{shelf}}", { shelf: shelfName })
               : t("Tier list")
           }
-          className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
-        >
-          {GAME_TIERS.map((tier) => {
-            const row = rowOf(tier);
-            return (
-              <section
-                key={tier}
-                data-tier-row={tier}
-                aria-label={t("Tier {{tier}}", { tier })}
-                style={tone(tier)}
-                className={cn(
-                  // Grows into what is left once the covers are as large as they get
-                  // (few games, e.g. a shelf), so the list ends with Unranked.
-                  "grid flex-[1_0_auto] grid-cols-[84px_minmax(0,1fr)] overflow-hidden rounded-[10px] bg-[rgb(var(--t)/0.12)] transition-colors",
-                  target?.tier === tier && "bg-[rgb(var(--t)/0.26)]",
-                )}
-              >
-                {/* status-on-dark: the letter's block keeps the bright
-                    colours in the light theme, under the black letter. */}
-                <div
-                  style={tone(tier)}
-                  className="status-on-dark grid place-content-center justify-items-center bg-[rgb(var(--t))] text-black"
-                >
-                  <b
-                    className="font-extrabold leading-none tracking-tight"
-                    style={{
-                      fontSize: Math.min(52, Math.max(30, cover * 0.42)),
-                    }}
-                  >
-                    {tier}
-                  </b>
-                  {rows[tier].length ? (
-                    <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
-                      {number(rows[tier].length)}
-                    </span>
-                  ) : null}
-                </div>
-                <div
-                  data-drop={tier}
-                  className="relative flex flex-wrap content-start gap-1.5 px-2 py-1.5"
-                  style={{ minHeight: cover + PAD_Y * 2 }}
-                >
-                  {row.map((game) => coverButton(game, cover))}
-                  {nothingRanked && tier === "S" && !target ? (
-                    <p className="pointer-events-none absolute inset-0 flex items-center px-5 text-sm text-text-muted">
-                      {t(
-                        "Drag a game into a tier, or hover over it and press S, A, B, C, D, or F.",
-                      )}
-                    </p>
-                  ) : null}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+          className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-width:thin]"
+          hint={
+            ranked
+              ? null
+              : t(
+                  "Drag a game into a tier, or hover over it and press S, A, B, C, D, or F.",
+                )
+          }
+        />
 
         <section
           aria-label={t("Unranked games")}
@@ -1227,57 +928,25 @@ export function TierListView() {
                 </div>
               </div>
             ) : null}
-            {catalog.state !== "idle" ? (
-              <div className="mt-2 w-full border-t border-border/70 pt-2.5">
-                <h3 className="text-[13px] font-bold">{t("Found on IGDB")}</h3>
-                <p className="mb-2 text-xs text-text-faint">
-                  {t(
-                    "Click or drag a game to add it here temporarily — it won't be saved when you leave.",
-                  )}
-                </p>
-                <div className="grid gap-1.5">
-                  {catalogGames.map((game) => coverButton(game, 112, true))}
-                </div>
-                {catalog.state === "searching" ? (
-                  <p className="text-xs text-text-muted">
-                    {t("Searching IGDB…")}
-                  </p>
-                ) : catalog.state === "failed" ? (
-                  <p className="text-xs text-text-muted">
-                    {t("Couldn't search IGDB. Try again later.")}
-                  </p>
-                ) : catalogGames.length === 0 ? (
-                  <p className="text-xs text-text-muted">
-                    {t("No other games found on IGDB.")}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+            <CatalogResults
+              search={catalog}
+              note={t(
+                "Click or drag a game to add it here temporarily — it won't be saved when you leave.",
+              )}
+            >
+              {catalogGames.map((game) => coverButton(game, 112, true))}
+            </CatalogResults>
           </div>
         </section>
       </div>
 
-      {menu && (freeMode || isTemporary(menu.game) || isCatalog(menu.game)) ? (
+      {menu && (isTemporary(menu.game) || isCatalog(menu.game)) ? (
         <ContextMenu
           open
           position={menu.position}
           onClose={() => setMenu(null)}
           ariaLabel={menu.game.name}
         >
-          {freeMode && !isTemporary(menu.game) && !isCatalog(menu.game) ? (
-            <>
-              <ContextMenuItem
-                icon={Info}
-                onClick={() => {
-                  setMenu(null);
-                  openDetails(menu.game);
-                }}
-              >
-                {t("Open Details")}
-              </ContextMenuItem>
-              <ContextMenuSeparator />
-            </>
-          ) : null}
           {GAME_TIERS.map((tier) => (
             <ContextMenuItem
               key={tier}
@@ -1290,17 +959,6 @@ export function TierListView() {
               {tierMenuLabel(tier)}
             </ContextMenuItem>
           ))}
-          {freeMode && menu.game.tier ? (
-            <ContextMenuItem
-              icon={X}
-              onClick={() => {
-                setMenu(null);
-                setTier(menu.game, null);
-              }}
-            >
-              {t("Clear tier")}
-            </ContextMenuItem>
-          ) : null}
           {isTemporary(menu.game) ? (
             <>
               <ContextMenuSeparator />
@@ -1342,9 +1000,33 @@ export function TierListView() {
           />
         </ContextMenu>
       ) : null}
+      {linkDialog === "paste" ? (
+        <PasteLinkDialog
+          onCreated={(id) => show({ own: id })}
+          onClose={() => setLinkDialog(null)}
+        />
+      ) : null}
+      {linkDialog === "mine" ? (
+        <MyLinksDialog onClose={() => setLinkDialog(null)} />
+      ) : null}
+      {creating ? (
+        <NewListDialog
+          library={games}
+          onCreated={(id) => show({ own: id })}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
       {sharing ? (
         <TierListShareDialog
-          rows={rows}
+          tiers={GAME_TIERS.map((tier) => ({
+            id: tier,
+            label: tier,
+            tone: fixedTone(
+              DEFAULT_TIERS.find((entry) => entry.id === tier.toLowerCase())!
+                .color,
+            ),
+            games: rows[tier],
+          }))}
           defaultTitle={
             shelfName
               ? t("My {{shelf}} tier list", { shelf: shelfName })
@@ -1371,8 +1053,12 @@ export function TierListView() {
           }
         >
           <div className="grid gap-2 text-sm text-text-muted">
-            {hasFree ? (
-              <p>{t("Your free list isn't saved and will be cleared when you leave.")}</p>
+            {listNotStored ? (
+              <p>
+                {t(
+                  "Your last changes couldn't be saved on this PC. They're lost when PlayCounter closes.",
+                )}
+              </p>
             ) : null}
             {temporary.length ? (
               <p>

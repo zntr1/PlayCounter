@@ -7,8 +7,15 @@ pub const PCSX2_CONTENT_EXTENSIONS: &[&str] =
     &["iso", "bin", "img", "mdf", "chd", "cso", "zso", "gz", "elf"];
 pub const MGBA_CONTENT_EXTENSIONS: &[&str] = &["gba", "gb", "gbc", "sgb", "zip", "7z"];
 pub const CEMU_CONTENT_EXTENSIONS: &[&str] = &["wud", "wux", "wua", "wuhb", "iso", "rpx", "elf"];
+pub const XEMU_EXTENSIONS: &[&str] = &["iso", "xiso"];
+pub const FLYCAST_EXTENSIONS: &[&str] = &["gdi", "cdi", "chd", "cue"];
 /// Disc files DuckStation keeps open while a game runs.
 pub const DUCKSTATION_DISC_EXTENSIONS: &[&str] = &["bin", "img", "iso", "chd", "pbp", "ecm", "mdf"];
+/// Disc-streaming formats RetroArch cores keep open while running.
+pub const RETROARCH_OPEN_DISC_EXTENSIONS: &[&str] = &[
+    "chd", "iso", "rvz", "cso", "pbp", "gcz", "wia", "wbfs", "ciso", "mdf", "img", "bin", "gdi",
+    "cdi",
+];
 /// melonDS's config is a few KB; anything far larger is not its config.
 const MELONDS_CONFIG_MAX_BYTES: u64 = 256 * 1024;
 
@@ -179,6 +186,66 @@ pub static EMULATOR_HOSTS: &[EmulatorHost] = &[
         needs_window_title: false,
         content_extensions: &[],
     },
+    EmulatorHost {
+        id: "project64",
+        exe_names: &["project64.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "snes9x",
+        exe_names: &[
+            "snes9x.exe",
+            "snes9x-x64.exe",
+            "snes9x-debug.exe",
+            "snes9x-debug-x64.exe",
+        ],
+        needs_command_line: true,
+        needs_window_title: true,
+        content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "mesen",
+        exe_names: &["mesen.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "vita3k",
+        exe_names: &["vita3k.exe"],
+        needs_command_line: false,
+        needs_window_title: true,
+        content_extensions: &[],
+    },
+    EmulatorHost {
+        id: "xemu",
+        exe_names: &["xemu.exe"],
+        needs_command_line: false,
+        needs_window_title: false,
+        content_extensions: XEMU_EXTENSIONS,
+    },
+    EmulatorHost {
+        id: "flycast",
+        exe_names: &["flycast.exe"],
+        needs_command_line: true,
+        needs_window_title: true,
+        content_extensions: FLYCAST_EXTENSIONS,
+    },
+    EmulatorHost {
+        id: "retroarch",
+        exe_names: &[
+            "retroarch.exe",
+            "retroarch_debug.exe",
+            "retroarch_angle.exe",
+        ],
+        needs_command_line: true,
+        needs_window_title: true,
+        // Open disc handles are gated in windows.rs so idle RetroArch (no core
+        // loaded) performs zero handle duplication.
+        content_extensions: RETROARCH_OPEN_DISC_EXTENSIONS,
+    },
 ];
 
 pub fn host_for(exe_name: &str) -> Option<&'static EmulatorHost> {
@@ -226,19 +293,19 @@ fn first_recent_rom(config: &str) -> Option<String> {
 
 #[cfg(target_os = "windows")]
 pub fn window_titles_for(
-    pids: &std::collections::HashSet<u32>,
+    hosts: &std::collections::HashMap<u32, &'static str>,
 ) -> std::collections::HashMap<u32, String> {
     use std::collections::HashMap;
     use windows_sys::Win32::{
         Foundation::{BOOL, HWND, LPARAM},
         UI::WindowsAndMessaging::{
-            EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+            EnumWindows, GetDlgItem, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
             IsWindowVisible,
         },
     };
 
     struct EnumContext<'a> {
-        pids: &'a std::collections::HashSet<u32>,
+        hosts: &'a HashMap<u32, &'static str>,
         titles: HashMap<u32, String>,
     }
 
@@ -250,8 +317,17 @@ pub fn window_titles_for(
 
         let mut pid = 0_u32;
         GetWindowThreadProcessId(hwnd, &mut pid);
-        if !context.pids.contains(&pid) {
+        let Some(&host) = context.hosts.get(&pid) else {
             return 1;
+        };
+        // Project64 leaves the last game's caption in place on End Emulation.
+        // Its ROM browser (IDC_ROMLIST in RomBrowser.h) is shown only while idle.
+        if host == "project64" {
+            const IDC_ROMLIST: i32 = 223;
+            let browser = GetDlgItem(hwnd, IDC_ROMLIST);
+            if !browser.is_null() && IsWindowVisible(browser) != 0 {
+                return 1;
+            }
         }
 
         let length = GetWindowTextLengthW(hwnd);
@@ -281,7 +357,7 @@ pub fn window_titles_for(
     }
 
     let mut context = EnumContext {
-        pids,
+        hosts,
         titles: HashMap::new(),
     };
     unsafe {
@@ -679,6 +755,18 @@ mod tests {
             ("yuzu.exe", "yuzu"),
             ("suyu.exe", "suyu"),
             ("HD-Player.exe", "bluestacks"),
+            ("Project64.exe", "project64"),
+            ("Snes9x.exe", "snes9x"),
+            ("Snes9x-x64.exe", "snes9x"),
+            ("Snes9x-debug.exe", "snes9x"),
+            ("Snes9x-debug-x64.exe", "snes9x"),
+            ("Mesen.exe", "mesen"),
+            ("Vita3K.exe", "vita3k"),
+            ("xemu.exe", "xemu"),
+            ("Flycast.exe", "flycast"),
+            ("retroarch.exe", "retroarch"),
+            ("RetroArch_Debug.exe", "retroarch"),
+            ("RETROARCH_ANGLE.EXE", "retroarch"),
         ] {
             assert_eq!(host_for(name).map(|host| host.id), Some(id));
         }
@@ -697,11 +785,21 @@ mod tests {
             "xenia-canary.exe",
             "xenia_canary_netplay.exe",
             "shadPS4QtLauncher.exe",
+            "Project64-setup.exe",
+            "Snes9x-qt.exe",
+            "MesenServer.exe",
+            "Vita3K-updater.exe",
+            "xemu-launcher.exe",
+            "flycast_libretro.dll",
             "HD-Adb.exe",
             "HD-MultiInstanceManager.exe",
             "BlueStacksAppplayerWeb.exe",
             "BlueStacksServices.exe",
             "BstkSVC.exe",
+            "retroarch-launcher.exe",
+            "retroarch_updater.exe",
+            "retroarch-installer.exe",
+            "notretroarch.exe",
         ] {
             assert!(host_for(name).is_none());
         }
@@ -849,6 +947,62 @@ JoystickID = 0
                 !super::is_non_game_cache_path(allowed),
                 "expected game path to be kept: {allowed}"
             );
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn project64_rom_browser_hides_the_last_game_caption() {
+        use std::{collections::HashMap, ptr};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, ShowWindow, SW_HIDE, WS_CHILD, WS_EX_NOACTIVATE,
+            WS_EX_TOOLWINDOW, WS_POPUP, WS_VISIBLE,
+        };
+        let pid = std::process::id();
+        let hosts = HashMap::from([(pid, "project64")]);
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let title = "The Legend of Zelda - Ocarina of Time (U) [!] - Project64 3.0.1.5664";
+        let text: Vec<u16> = title.encode_utf16().chain([0]).collect();
+        // Keep the fixture off screen and never activate it.
+        unsafe {
+            let main = CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, class.as_ptr(), text.as_ptr(),
+                WS_POPUP | WS_VISIBLE, -20_000, -20_000, 32, 32, ptr::null_mut(),
+                ptr::null_mut(), ptr::null_mut(), ptr::null(),
+            );
+            assert!(!main.is_null());
+            let browser = CreateWindowExW(
+                0, class.as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE,
+                0, 0, 32, 32, main, 223_usize as _, ptr::null_mut(), ptr::null(),
+            );
+            let idle = super::window_titles_for(&hosts);
+            ShowWindow(browser, SW_HIDE);
+            let playing = super::window_titles_for(&hosts);
+            DestroyWindow(main);
+            assert!(!browser.is_null());
+            assert_ne!(idle.get(&pid).map(String::as_str), Some(title));
+            assert_eq!(playing.get(&pid).map(String::as_str), Some(title));
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn finds_mounted_xbox_and_dreamcast_discs_until_ejected() {
+        for (host, extension) in [("xemu.exe", "xiso"), ("flycast.exe", "chd")] {
+            let extensions = host_for(host).unwrap().content_extensions;
+            let name = format!("playcounter-disc-{}.{extension}", std::process::id());
+            let path = std::env::temp_dir().join(&name);
+            let disc = std::fs::File::create(&path).unwrap();
+            let mounted = || {
+                super::open_content_files(std::process::id(), extensions)
+                    .unwrap()
+                    .iter()
+                    .any(|candidate| candidate.ends_with(&name))
+            };
+            assert!(mounted());
+            drop(disc);
+            assert!(!mounted());
+            std::fs::remove_file(path).unwrap();
         }
     }
 

@@ -727,7 +727,11 @@ it("sends a different game for the reported file, not the user's own file on the
     String(url).includes("/api/community/suggestions"),
   ) as unknown as [string, RequestInit] | undefined;
   expect(post, "missing suggestion request").toBeDefined();
-  expect(JSON.parse(String(post![1].body)).exeName).toBe(DATABASE_FILE.exeName);
+  expect(JSON.parse(String(post![1].body))).toMatchObject({
+    exeName: DATABASE_FILE.exeName,
+    origin: "wrong_game",
+    previousMatch: { source: "igdb", gameId: 1, igdbId: 100 },
+  });
   // This PC records the suggestion on the same file, not on OWN_FILE.
   expect(suggestTrackedGameToCommunity).toHaveBeenCalledWith(
     DATABASE_FILE.exeName,
@@ -998,6 +1002,50 @@ it("plays a PlayStation-only game on the console: no warning sign, and the card 
   expect(trackingWarning()).toBeNull();
   expect(cardButton("Set launch file")).toBeUndefined();
   expect(card().textContent).toContain("Not launchable");
+});
+
+it("doesn't warn on a game from an emulator PlayCounter tracks but can't start", async () => {
+  const emulator = {
+    emulatorId: "bluestacks",
+    label: "BlueStacks",
+    contentKey: "bluestacks:title_id:com.kiloo.subwaysurf",
+    display: "Subway Surf",
+    trust: "recognized" as const,
+  };
+  const game = {
+    gameId: 42,
+    igdbId: 420,
+    gameName: "Subway Surfers",
+    coverUrl: "",
+    source: "igdb" as const,
+  };
+  const played = {
+    ...game,
+    id: 1,
+    exeName: "",
+    startedAt: DATE,
+    endedAt: DATE,
+    durationSeconds: 120,
+    emulator,
+  };
+  useAppStore.setState({ recentSessions: [played] });
+  await act(() => root.render(<LibraryTestShell />));
+  expect(trackingWarning()).not.toBeNull();
+
+  await act(async () =>
+    useAppStore.getState().setEmulatorMapping({
+      ...emulator,
+      ...game,
+      contentKind: "title_id",
+      contentValue: "com.kiloo.subwaysurf",
+      decision: "game",
+      confidence: "user",
+      decidedAt: DATE,
+      lastSeenAt: DATE,
+    }),
+  );
+  expect(trackingWarning()).toBeNull();
+  expect(card().querySelector('[aria-label^="Play "]')).toBeNull();
 });
 
 // docs/nintendo-import-plan.md, "What gets built" 4: a game only from

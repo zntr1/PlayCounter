@@ -28,6 +28,31 @@ export type RawEmulatorSignals = {
   recentFile?: string;
   /** The Android app in front, from the emulator's own log (BlueStacks). */
   foregroundApp?: ForegroundApp;
+  /** Loaded core DLL and content_history.lpl snapshot (RetroArch). */
+  retroarch?: RetroArchState;
+};
+
+/** Loaded Libretro core and top history entry from RetroArch. */
+export type RetroArchState = {
+  loadedCore?: string | null;
+  modulesReadable: boolean;
+  historyTop?: RetroArchHistoryEntry | null;
+  /** Off or without room for an entry. */
+  historyDisabled?: boolean;
+  /** The top entry can be from another running RetroArch. */
+  historyShared?: boolean;
+  historyMtimeUnix?: number | null;
+  /** The files in each zip the start arguments name, by the argument. */
+  launchZips?: Record<string, string[]>;
+};
+
+export type RetroArchHistoryEntry = {
+  path: string;
+  label?: string | null;
+  corePath?: string | null;
+  coreName?: string | null;
+  /** The files in the zip `path` names, when `path` does not say which. */
+  innerNames?: string[];
 };
 
 /** An Android app: its package, plus name and Play category when known. */
@@ -76,6 +101,10 @@ export interface EmulatorAdapter {
   platformLabel: string;
   /** Emulator page subtitle. */
   subtitle: string;
+  /** The console of one game, for an emulator of many consoles. */
+  systemLabel?(contentValue: string): string | undefined;
+  /** What the player can do when no game is recognized. */
+  unidentifiedHint?: string;
   /** Host executables, lowercase. Mirrors EMULATOR_HOSTS in Rust. */
   exeNames: readonly string[];
   read(
@@ -102,7 +131,9 @@ export type EmulatorTargetCompatibility =
 export interface EmulatorLaunchCapability {
   targetKinds: readonly ["file"];
   fileExtensions: readonly string[];
-  isValidContentFile(fileName: string): boolean;
+  /** Example when the file has to be in a particular location. */
+  filePattern?: string;
+  isValidContentFile(fileName: string, filePath?: string): boolean;
   identifyTarget(
     target: EmulatorFileLaunchTarget,
     context: EmulatorReadContext,
@@ -129,7 +160,8 @@ export type EmulatorContentObservation = {
   searchHint?: string;
   shareableSearchHint?: boolean;
   state: "resolving" | "ambiguous" | "unknown";
-  /** False while the user is deliberately choosing a replacement game. */
+  /** False once the player forgot which game it is: what the server knows is
+   *  then only a suggestion. */
   autoResolve?: boolean;
   candidates?: Game[];
   detectedAt: string;
@@ -138,7 +170,29 @@ export type EmulatorContentObservation = {
   trackedSeconds?: number;
   /** Part of trackedSeconds came in with a backup (see ExeCacheEntry). */
   countedElsewhere?: boolean;
+  /** The play going on now. It becomes the session once the game is known;
+   *  what was played before it is a session of its own. */
+  openPlay?: EmulatorOpenPlay;
+  /** Finished plays, each a session once the game is known. trackedSeconds
+   *  counts them too, and can hold more: time from before these were kept. */
+  earlierPlays?: EmulatorEarlierPlay[];
   endedAt?: string;
+};
+
+export type EmulatorEarlierPlay = {
+  startedAt: string;
+  endedAt: string;
+  /** Played in it, without sleep. */
+  seconds: number;
+};
+
+export type EmulatorOpenPlay = {
+  startedAt: string;
+  /** Sleep left out since `startedAt`, as on a session. */
+  pausedMs?: number;
+  resumedAt?: string;
+  /** trackedSeconds from before `startedAt`. */
+  earlierSeconds: number;
 };
 
 export type EmulatorHostNotice = {

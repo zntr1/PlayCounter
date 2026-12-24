@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import { buildOutputs, guides, removedHtml, root } from "./build.mjs";
 import { site, mergedPages, retiredPages } from "./site.mjs";
+import { editions, fingerprint, published } from "./tierlists.mjs";
+import { sharePage } from "../../website-api/page.js";
 
 const directory = resolve(root, "landing");
 const outputs = buildOutputs();
@@ -186,6 +188,8 @@ for (const path of expectedHtml) {
     // The library in a browser: pnpm web:build writes landing/me, after this
     // check has run. Its routes are in staticwebapp.config.json.
     if (target.pathname === "/me/") continue;
+    // The board of the Official Lists: pnpm lists:build writes it later too.
+    if (/^\/tierlists\/assets\/app\.(js|css)$/.test(target.pathname)) continue;
     const targetPage = files.get(target.pathname);
     const targetFile = targetPage ?? target.pathname.slice(1);
     const absolute = resolve(directory, targetFile);
@@ -219,6 +223,18 @@ for (const guide of guides) {
     guide.sections.length,
   );
 }
+// Result links name a list's games and tiers by their place, so a published
+// edition keeps both. A changed selection is a new edition.
+assert.deepEqual(
+  Object.fromEntries(
+    editions.map((entry) => [
+      `${entry.slug}.v${entry.edition}`,
+      fingerprint(entry),
+    ]),
+  ),
+  published,
+  "The games or tiers of a published tier list changed, or an edition is missing in tierlists/published.json (scripts/landing/README.md)",
+);
 const sitemap = readFileSync(resolve(directory, "sitemap.xml"), "utf8");
 const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
   .map((match) => match[1])
@@ -284,6 +300,68 @@ assert.equal(
   config.routes.find((route) => route.route === "/index")?.redirect,
   "/",
 );
+// A player's shared list: what the function in website-api answers.
+{
+  const token = "abcdefghijkmnpqrstuv";
+  const address = `${site.origin}/l/${token}`;
+  const share = {
+    kind: "tier-list",
+    form: "result",
+    list: {
+      title: `</title><script>alert(1)</script> "%%DATA%%" $& 'x'`,
+      tiers: [{ id: "1", name: "</script><b>S", color: "#fda4af" }],
+      games: [{ igdbId: 1, name: "Doom <3", year: 1993 }],
+    },
+    places: [[0]],
+  };
+  const asked = [];
+  const api = (status, body) => async (url) => {
+    asked.push(url);
+    return new Response(JSON.stringify(body), { status });
+  };
+  const page = await sharePage(`${address}?fbclid=1`, api(200, share));
+  assert.equal(page.status, 200);
+  assert.equal(asked.at(-1), `https://api.playcounter.app/api/shares/${token}`);
+  assert.equal(content(page.body, "og:title"), share.list.title.replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
+  assert.match(content(page.body, "og:description"), /with 1 game\./);
+  assert.equal(content(page.body, "og:url"), address);
+  assert(existsSync(resolve(directory, `.${new URL(content(page.body, "og:image")).pathname}`)));
+  assert(!page.body.includes("<script>alert") && !page.body.includes("<b>S"));
+  assert(!page.body.includes("%%TOKEN") && !page.body.includes("%%GAMES"));
+  assert.deepEqual(
+    JSON.parse(page.body.match(/id="tierlist-data">([\s\S]*?)<\/script>/)[1]),
+    share,
+  );
+  assert.match(page.body, /<li>Doom &lt;3 <span>1993<\/span><\/li>/);
+  for (const [name, value] of [
+    ["Cache-Control", "no-store"],
+    ["X-Robots-Tag", "noindex"],
+    ["X-Frame-Options", "DENY"],
+    ["Content-Security-Policy", config.routes.find(({ route }) => route === "/tierlists/*").headers["Content-Security-Policy"]],
+  ])
+    assert.equal(page.headers[name], value, `Shared list without ${name}`);
+
+  // Off, blocked and unknown look the same, and nothing else reaches the API.
+  const gone = await sharePage(address, api(404, {}));
+  assert.equal(gone.status, 404);
+  const before = asked.length;
+  for (const wrong of [`${site.origin}/l/nope`, `${site.origin}/api/share`, `${address}/x`, null, ""])
+    assert.deepEqual(await sharePage(wrong, api(200, share)), gone);
+  assert.equal(asked.length, before);
+  assert(!gone.body.includes(token));
+
+  // The test site asks the test API. Without an answer the page asks itself.
+  const failed = await sharePage(`https://test.playcounter.app/l/${token}`, async (url) => {
+    asked.push(url);
+    throw new TypeError("offline");
+  });
+  assert.match(asked.at(-1), /^https:\/\/app-playcounter-api-test\./);
+  assert.equal(failed.status, 200);
+  assert.match(failed.body, /id="tierlist-data"><\/script>/);
+
+  const route = config.routes.find(({ route }) => route === "/l/*");
+  assert.equal(route.rewrite, "/api/share");
+}
 console.log(
   `Landing checks passed: ${files.size - 1} canonical pages, ${guides.length} sourced guides, ${checkedLinks} local links/assets, ${normalizedRoutes.size} unique Azure routes, metadata, schema, sitemap and retirement rules.`,
 );

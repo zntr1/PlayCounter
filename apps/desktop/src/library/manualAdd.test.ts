@@ -621,7 +621,24 @@ describe("adding and sharing an unknown file", () => {
       exeName: "Hades.exe",
       name: "Hades",
       igdbId: 100,
+      origin: "manual_add",
     });
+  });
+
+  it("includes the declined public match, without the file path", async () => {
+    serve({});
+    await addAndShareGameFile(HADES_FILE, HADES, HADES_II);
+    const sent = fetchMock.mock.calls.find(([url]) =>
+      String(url).endsWith("/api/community/suggestions"),
+    );
+    const body = JSON.parse(String(sent?.[1].body));
+    expect(body.origin).toBe("manual_add");
+    expect(body.previousMatch).toEqual({
+      source: "igdb",
+      gameId: 2,
+      igdbId: 200,
+    });
+    expect(body).not.toHaveProperty("exePath");
   });
 
   it("applies the database game when the server already knows the pair", async () => {

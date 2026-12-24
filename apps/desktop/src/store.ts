@@ -25,6 +25,7 @@ import type {
   ReadExeCache,
 } from "@playcounter/core/gameTypes";
 import { withPcName, type PcNames } from "@playcounter/core/pcNames";
+import type { OwnTierList } from "@playcounter/core/ownTierList";
 import {
   foldSessionsIntoArchive,
   mergePhoneGame,
@@ -93,6 +94,7 @@ import type {
   EmulatorObservation,
   ForegroundApp,
   KnownEmulator,
+  RetroArchState,
 } from "@playcounter/core/emulators/types";
 import { findTour } from "./ui/tour/tourDefinitions";
 import { manualLaunchTargetKey } from "@playcounter/core/gameLaunch";
@@ -209,6 +211,7 @@ export type ProcessSnapshot = {
   openFiles?: string[] | null;
   recentFile?: string | null;
   foregroundApp?: ForegroundApp | null;
+  retroarch?: RetroArchState | null;
 };
 
 const DISCOVERED_TIME: ReadonlySet<string> = new Set<keyof ExeCacheEntry>([
@@ -476,6 +479,13 @@ export type ActiveTour = {
 export type AppState = {
   gameJournals: Record<string, GameJournal>;
   personalShelves: PersonalShelf[];
+  /** The player's own tier lists (core/ownTierList.ts). */
+  tierLists: OwnTierList[];
+  /** Adds the list, or puts it in the place of the one with its id. */
+  saveTierList: (list: OwnTierList) => void;
+  deleteTierList: (id: string) => void;
+  /** The last save did not reach this PC's storage. */
+  saveFailed: boolean;
   archivedPlaythroughSeconds: Record<string, number>;
   journalTarget: JournalTarget | null;
   openGameJournal: (target: JournalTarget | null) => void;
@@ -969,6 +979,8 @@ function sameNumberRecord(
 /** Applies the persisted projection back to useAppStore only when something
  *  actually changed, so no-op saves never trigger a store-wide selector sweep. */
 export function applyPersistedProjection(result: PersistedProjection) {
+  if (useAppStore.getState().saveFailed)
+    useAppStore.setState({ saveFailed: false });
   useAppStore.setState((current) => {
     const recentSessions = sameArrayItems(
       current.recentSessions,
@@ -1087,6 +1099,7 @@ function persistSoon() {
         });
       }
     } else if (result.status === "failed") {
+      useAppStore.setState({ saveFailed: true });
       state.addRuntimeLogEntry("local persistence failed after retry");
       state.addToast({
         tone: "error",
@@ -1124,6 +1137,8 @@ export function setViewLeaveGuard(guard: ((next: ViewId) => boolean) | null) {
 export const useAppStore = create<AppState>((set, get) => ({
   gameJournals: {},
   personalShelves: [],
+  tierLists: [],
+  saveFailed: false,
   archivedPlaythroughSeconds: {},
   archivedCounts: {},
   journalTarget: null,
@@ -1370,6 +1385,21 @@ export const useAppStore = create<AppState>((set, get) => ({
       else delete customCoverArt[key];
       return { customCoverArt };
     });
+    persistSoon();
+  },
+  saveTierList: (list) => {
+    const saved = { ...list, updatedAt: new Date().toISOString() };
+    set(({ tierLists }) => ({
+      tierLists: tierLists.some((entry) => entry.id === list.id)
+        ? tierLists.map((entry) => (entry.id === list.id ? saved : entry))
+        : [...tierLists, saved],
+    }));
+    persistSoon();
+  },
+  deleteTierList: (id) => {
+    set(({ tierLists }) => ({
+      tierLists: tierLists.filter((list) => list.id !== id),
+    }));
     persistSoon();
   },
   setPcName: (computerName, name) => {

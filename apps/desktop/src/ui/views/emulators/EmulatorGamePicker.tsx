@@ -1,4 +1,5 @@
 import type { Game, GameSource } from "@playcounter/shared";
+import { adapterFor } from "@playcounter/core/emulators/registry";
 import clsx from "clsx";
 import { cn } from "../../cn";
 import {
@@ -80,8 +81,6 @@ export function EmulatorGamePicker({
   busy,
   onSelect,
   onSelectAndShare,
-  shareDisabled,
-  shareDisabledReason,
   onSelectCustom,
 }: {
   emulatorId: string;
@@ -94,8 +93,6 @@ export function EmulatorGamePicker({
   busy: boolean;
   onSelect: (game: Game) => void;
   onSelectAndShare?: (game: Game) => void;
-  shareDisabled?: boolean;
-  shareDisabledReason?: string;
   onSelectCustom: (name: string) => void;
 }) {
   const isOffline = useIsOffline();
@@ -104,6 +101,9 @@ export function EmulatorGamePicker({
   const [customName, setCustomName] = useState("");
   const customId = useId();
   const search = useEmulatorGameSearch(emulatorId);
+  // The search takes no console, so it may not promise one.
+  const searchesAllConsoles = Boolean(adapterFor(emulatorId)?.systemLabel);
+  const candidatesPlatform = searchesAllConsoles ? undefined : platformLabel;
 
   const select = (game: Game) => {
     if (
@@ -121,7 +121,6 @@ export function EmulatorGamePicker({
     ? (game: Game) => {
         if (
           busy ||
-          shareDisabled ||
           (currentGame &&
             currentGame.id === game.id &&
             currentGame.source === game.source)
@@ -147,13 +146,11 @@ export function EmulatorGamePicker({
           <GameGrid
             games={suggested}
             contentDisplay={contentDisplay}
-            platformLabel={platformLabel}
+            platformLabel={candidatesPlatform}
             currentGame={currentGame}
             busy={busy}
             onSelect={select}
             onSelectAndShare={selectAndShare}
-            shareDisabled={shareDisabled}
-            shareDisabledReason={shareDisabledReason}
           />
         </section>
       ) : null}
@@ -176,10 +173,13 @@ export function EmulatorGamePicker({
               value={query}
               disabled={isOffline || busy}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={t(
-                "Search {{platformLabel}} games by title or IGDB ID",
-                { platformLabel },
-              )}
+              placeholder={
+                searchesAllConsoles
+                  ? t("Search games by title or IGDB ID")
+                  : t("Search {{platformLabel}} games by title or IGDB ID", {
+                      platformLabel,
+                    })
+              }
               className="w-full px-9"
             />
             {query && !isOffline && !busy ? (
@@ -204,10 +204,12 @@ export function EmulatorGamePicker({
           </Button>
         </form>
         <p className="mt-2 text-xs text-text-faint">
-          {t(
-            "Searches the IGDB game database for {{platformLabel}} games. Up to 50 results.",
-            { platformLabel },
-          )}
+          {searchesAllConsoles
+            ? t("Searches the IGDB game database.")
+            : t(
+                "Searches the IGDB game database for {{platformLabel}} games. Up to 50 results.",
+                { platformLabel },
+              )}
         </p>
       </section>
 
@@ -246,10 +248,14 @@ export function EmulatorGamePicker({
         ) : search.state === "done" && search.results.length === 0 ? (
           <StatePanel>
             <div className="font-medium text-text">
-              {t("No {{platformLabel}} game found for “{{lastQuery}}”.", {
-                platformLabel,
-                lastQuery: search.lastQuery,
-              })}
+              {searchesAllConsoles
+                ? t("No game found for “{{lastQuery}}”.", {
+                    lastQuery: search.lastQuery,
+                  })
+                : t("No {{platformLabel}} game found for “{{lastQuery}}”.", {
+                    platformLabel,
+                    lastQuery: search.lastQuery,
+                  })}
             </div>
             <div className="mt-1">
               {t(
@@ -277,13 +283,11 @@ export function EmulatorGamePicker({
             <GameGrid
               games={search.results}
               contentDisplay={contentDisplay}
-              platformLabel={platformLabel}
+              platformLabel={candidatesPlatform}
               currentGame={currentGame}
               busy={busy}
               onSelect={select}
               onSelectAndShare={selectAndShare}
-              shareDisabled={shareDisabled}
-              shareDisabledReason={shareDisabledReason}
             />
           </section>
         ) : (
@@ -354,24 +358,35 @@ function GameGrid({
   busy,
   onSelect,
   onSelectAndShare,
-  shareDisabled,
-  shareDisabledReason,
 }: {
   games: Game[];
   contentDisplay: string;
-  platformLabel: string;
+  /** For a game that does not say its own. */
+  platformLabel?: string;
   currentGame?: { id: number; source?: GameSource };
   busy: boolean;
   onSelect: (game: Game) => void;
   onSelectAndShare?: (game: Game) => void;
-  shareDisabled?: boolean;
-  shareDisabledReason?: string;
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {games.map((game) => {
         const current =
           currentGame?.id === game.id && currentGame.source === game.source;
+        const canShareCandidate = Boolean(
+          onSelectAndShare && game.id > 0 && game.source !== "custom",
+        );
+        const platformsLabel = game.platforms?.length
+          ? game.platforms.slice(0, 3).join(", ")
+          : platformLabel;
+        const platformsTitle = game.platforms?.length
+          ? game.platforms.join(", ")
+          : undefined;
+        // Two games of one name differ only in these.
+        const details = [game.releaseYear, platformsLabel]
+          .filter(Boolean)
+          .join(" · ");
+        const name = details ? `${game.name} (${details})` : game.name;
         const content = (
           <div className="flex min-w-0 items-center gap-3 p-3">
             {game.coverUrl ? (
@@ -392,14 +407,16 @@ function GameGrid({
               >
                 {game.name}
               </span>
-              <span className="mt-1 block text-xs text-text-faint">
-                {game.releaseYear ? `${game.releaseYear} · ` : ""}
-                {platformLabel}
+              <span
+                className="mt-1 block truncate text-xs text-text-faint"
+                title={platformsTitle}
+              >
+                {details}
               </span>
               <span className="mt-2 block text-xs font-medium text-accent-ink">
                 {current
                   ? t("Currently linked")
-                  : onSelectAndShare
+                  : canShareCandidate
                     ? t("From the database")
                     : t("Select this game")}
               </span>
@@ -416,18 +433,17 @@ function GameGrid({
           <div key={`${game.source}:${game.id}`} className={className}>
             {content}
           </div>
-        ) : onSelectAndShare ? (
+        ) : canShareCandidate && onSelectAndShare ? (
           <div key={`${game.source}:${game.id}`} className={className}>
             {content}
             <div className="border-t border-border bg-surface/40 p-2">
               <Button
                 variant="primary"
                 icon={Send}
-                disabled={busy || shareDisabled}
-                title={shareDisabled ? shareDisabledReason : undefined}
+                disabled={busy}
                 aria-label={t(
                   "Add {{contentDisplay}} as {{name}} and share the match",
-                  { contentDisplay, name: game.name },
+                  { contentDisplay, name },
                 )}
                 className="w-full min-w-0 px-2 text-xs font-semibold"
                 onClick={() => onSelectAndShare(game)}
@@ -443,7 +459,7 @@ function GameGrid({
             disabled={busy}
             aria-label={t("Track {{contentDisplay}} as {{name}}", {
               contentDisplay,
-              name: game.name,
+              name,
             })}
             className={cn(
               className,

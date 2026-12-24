@@ -8,6 +8,7 @@ type Snapshot = {
   openFiles?: string[] | null;
   recentFile?: string | null;
   foregroundApp?: unknown;
+  retroarch?: unknown;
   [key: string]: unknown;
 };
 
@@ -20,6 +21,7 @@ export function toPublicSnapshots<T extends Snapshot>(snapshots: T[]): T[] {
       openFiles: _openFiles,
       recentFile: _recentFile,
       foregroundApp: _foregroundApp,
+      retroarch: _retroarch,
       ...safe
     } = snapshot;
     return safe as T;

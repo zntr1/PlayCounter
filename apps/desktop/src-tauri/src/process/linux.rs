@@ -48,6 +48,7 @@ impl ProcessScanner for LinuxScanner {
                     open_files: None,
                     recent_file: None,
                     foreground_app: None,
+                    retroarch: None,
                 });
         }
 

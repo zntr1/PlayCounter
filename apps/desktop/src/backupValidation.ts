@@ -14,6 +14,7 @@ import {
   SHELF_HIDE_PLACES,
   type PersonalShelf,
 } from "@playcounter/core/personalLibrary";
+import { parseOwnTierList } from "@playcounter/core/ownTierList";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -290,6 +291,13 @@ const contentObservation = object(
     candidates: array(game),
     lastCheckedAt: date,
     runningSince: date,
+    openPlay: object(
+      { startedAt: date, earlierSeconds: nonnegative },
+      { pausedMs: nonnegative, resumedAt: date },
+    ),
+    earlierPlays: array(
+      object({ startedAt: date, endedAt: date, seconds: nonnegative }),
+    ),
     trackedSeconds: nonnegative,
     countedElsewhere: boolean,
     endedAt: date,
@@ -602,6 +610,7 @@ const validateBackupShape: Validator = object(
         },
       ),
     ),
+    tierLists: array(check((value) => parseOwnTierList(value) === value)),
     archivedPlaythroughSeconds: dictionary(nonnegative),
     archivedCounts: dictionary(dictionary(positiveId)),
     exeCache: array(exeEntry),
@@ -700,6 +709,9 @@ export const validateBackupData: Validator = (value, path) => {
       invalid(`${path}.personalShelves (duplicate id)`);
     shelfIds.add(shelf.id);
   }
+  const tierLists = (data.tierLists ?? []) as { id: string }[];
+  if (new Set(tierLists.map((list) => list.id)).size < tierLists.length)
+    invalid(`${path}.tierLists (duplicate id)`);
   const playthroughIds = new Set<string>();
   for (const [key, journal] of Object.entries(journals)) {
     if (journalKey(journal.game) !== key)

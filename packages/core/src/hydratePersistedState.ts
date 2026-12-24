@@ -23,7 +23,7 @@ import {
   type EmulatorLaunchCandidate,
   type EmulatorLaunchTarget,
 } from "./emulatorLaunch";
-import { adapterFor } from "./emulators/registry";
+import { adapterFor, isEmulatorExe } from "./emulators/registry";
 import type {
   EmulatorMapping,
   EmulatorMappingShare,
@@ -79,6 +79,7 @@ import {
 } from "./milestones";
 import type { AppNotification } from "./notificationTypes";
 import { isComputerName, sanitizePcNames } from "./pcNames";
+import { readOwnTierLists } from "./ownTierList";
 import {
   sanitizePlaythroughSeconds,
   type GameJournal,
@@ -109,6 +110,7 @@ function withUsablePc(session: Session): Session {
 export type PersistedState = {
   gameJournals?: Record<string, GameJournal>;
   personalShelves?: PersonalShelf[];
+  tierLists?: unknown;
   archivedPlaythroughSeconds?: Record<string, number>;
   archivedCounts?: unknown;
   installUuid?: string;
@@ -343,6 +345,8 @@ export function backfillLibraryExecutableCache(
     for (const exeName of entry.linkedExeNames) {
       // A generic name (Game.exe) is only ever linked to its folder.
       if (isGenericExeName(exeName)) continue;
+      // An emulator counts through its games. Older imports could link it.
+      if (isEmulatorExe(exeName)) continue;
       const key = exeName.toLowerCase();
       const existing = exeCache.get(key);
       if (existing?.state === "blacklisted") continue;
@@ -1165,6 +1169,7 @@ export function hydratePersistedState(
       recentSessions: hydratedSessions,
       gameJournals: sanitizeJournalCounters(persisted.gameJournals ?? {}),
       personalShelves: persisted.personalShelves ?? [],
+      tierLists: readOwnTierLists(persisted.tierLists),
       archivedPlaythroughSeconds: hydratedArchive.archivedPlaythroughSeconds,
       archivedCounts: hydratedArchive.archivedCounts,
       activeSessions: hydratedActiveSessions,

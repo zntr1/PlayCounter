@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The board sits in a page of the website (scripts/landing/styles.css), so
+   Tailwind's own reset is off (lists.tailwind.ts) and what the board needs of
+   it is here, for the board alone. The colours are the app's dark ones
+   (styles.css), which the website uses too. */
+:root {
+  --color-bg: 13 13 14;
+  --color-surface: 21 21 23;
+  --color-surface-hover: 32 32 35;
+  --color-border: 50 50 55;
+  --color-text: 236 236 236;
+  --color-text-muted: 163 160 154;
+  --color-text-faint: 134 131 125;
+  --color-accent: 239 193 96;
+  --color-accent-tint: rgba(239, 193, 96, 0.13);
+  --color-accent-ink: 239 193 96;
+  --color-danger-solid: 225 29 72;
+}
+
+@layer base {
+  :where(#tierlist) :where(*, ::before, ::after),
+  :where(#tierlist) :where(*)::before,
+  :where(#tierlist) :where(*)::after {
+    border-width: 0;
+    border-style: solid;
+    border-color: rgb(var(--color-border));
+  }
+  :where(#tierlist) :where(*)::after {
+    --tw-content: "";
+  }
+  :where(#tierlist) :where(button, input, textarea) {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  :where(#tierlist) :where(button) {
+    cursor: pointer;
+  }
+  :where(#tierlist) :where(button:disabled) {
+    cursor: default;
+    opacity: 0.45;
+  }
+  :where(#tierlist) :where(ul) {
+    padding: 0;
+  }
+}

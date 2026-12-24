@@ -8,6 +8,10 @@ import type {
   EmulatorReading,
   EmulatorRuntimeState,
 } from "@playcounter/core/emulators/types";
+import {
+  MIN_SESSION_DURATION_SECONDS,
+  isPersistableSession,
+} from "@playcounter/core/sessionPersistence";
 import { getT } from "../i18n";
 
 const t = getT("emulators");
@@ -75,10 +79,7 @@ function migrateDosboxStartupObservation(
     detectionSource: current.content.detectionSource,
     searchHint: current.content.searchHint,
     shareableSearchHint: current.content.shareableSearchHint,
-    state:
-      stale.autoResolve === false || !current.content.shareable
-        ? "unknown"
-        : "resolving",
+    state: current.content.shareable ? "resolving" : "unknown",
     candidates: undefined,
     lastCheckedAt: undefined,
     endedAt: undefined,
@@ -92,6 +93,8 @@ export function reconcileEmulatorReadings(input: {
   runtime: Map<string, EmulatorRuntimeState>;
   now: number;
   lookupEnabled: boolean;
+  /** Emulators the server does not know yet. */
+  unsupportedEmulators?: ReadonlySet<string>;
   retryMs: number;
 }) {
   const observationMap = new Map(
@@ -278,9 +281,7 @@ export function reconcileEmulatorReadings(input: {
         group.item.content.detectionSource ?? previous?.detectionSource,
       searchHint: group.item.content.searchHint,
       shareableSearchHint: group.item.content.shareableSearchHint,
-      state:
-        previous?.state ??
-        (group.item.content.shareable ? "resolving" : "unknown"),
+      state: previous?.state ?? "unknown",
       autoResolve: previous?.autoResolve,
       candidates: previous?.candidates,
       detectedAt: previous?.detectedAt ?? nowIso,
@@ -290,16 +291,21 @@ export function reconcileEmulatorReadings(input: {
       runningSince: previous?.runningSince,
       trackedSeconds: previous?.trackedSeconds,
       countedElsewhere: previous?.countedElsewhere,
+      openPlay: previous?.openPlay,
+      earlierPlays: previous?.earlierPlays,
     };
     const checkedAt = observation.lastCheckedAt
       ? Date.parse(observation.lastCheckedAt)
       : Number.NEGATIVE_INFINITY;
-    if (
+    const canLookUp =
       observation.shareable &&
-      observation.autoResolve !== false &&
       input.lookupEnabled &&
-      input.now - checkedAt >= input.retryMs
-    ) {
+      !input.unsupportedEmulators?.has(observation.emulatorId);
+    // Nothing answers: the player can pick the game by hand.
+    if (!canLookUp && observation.state === "resolving") {
+      observation.state = "unknown";
+    }
+    if (canLookUp && input.now - checkedAt >= input.retryMs) {
       observation.state = "resolving";
       observation.lastCheckedAt = nowIso;
       resolveItems.push({
@@ -372,6 +378,96 @@ export function reconcileEmulatorReadings(input: {
   };
 }
 
+/** Which of the sent items the server's "Bad Request" is about, and which
+ *  emulators it does not know. One bad item fails the whole request. */
+export function rejectedLookups<Item extends { emulatorId: string }>(
+  errorBody: unknown,
+  items: readonly Item[],
+) {
+  const rejected = new Set<Item>();
+  const unsupported = new Set<string>();
+  const issues = (errorBody as { issues?: unknown } | null | undefined)?.issues;
+  for (const issue of Array.isArray(issues) ? issues : []) {
+    const [list, index, field] = String(issue?.path).split(".");
+    const item = list === "items" ? items[Number(index)] : undefined;
+    if (!item) continue;
+    rejected.add(item);
+    if (field === "emulatorId") unsupported.add(item.emulatorId);
+  }
+  return { rejected, unsupported };
+}
+
+/** Whether there is something to pick now. A forgotten game that is closed
+ *  waits until it runs again, unless it has time to save. */
+export function needsPick(observation: EmulatorContentObservation) {
+  return (
+    observation.autoResolve !== false ||
+    !observation.endedAt ||
+    finishedPlays(observation, Date.parse(observation.endedAt)).length > 0
+  );
+}
+
+/** Older plays stay in trackedSeconds, without their own times. */
+const MAX_EARLIER_PLAYS = 100;
+
+/** The observation once its open play is over. */
+export function finishOpenPlay(
+  observation: EmulatorContentObservation,
+  endedAt: string,
+): EmulatorContentObservation {
+  const { runningSince: _runningSince, openPlay, ...rest } = observation;
+  const seconds = openPlay
+    ? (observation.trackedSeconds ?? 0) - openPlay.earlierSeconds
+    : 0;
+  if (!openPlay || !(seconds > 0)) return rest;
+  return {
+    ...rest,
+    earlierPlays: [
+      ...(observation.earlierPlays ?? []),
+      { startedAt: openPlay.startedAt, endedAt, seconds },
+    ].slice(-MAX_EARLIER_PLAYS),
+  };
+}
+
+/** What was played before the open play, as the sessions it makes. Time
+ *  without times of its own ends where the first play that has them starts. */
+export function finishedPlays(
+  observation: EmulatorContentObservation,
+  now: number,
+): { startedAt: string; endedAt: string; seconds: number }[] {
+  const open = observation.endedAt ? undefined : observation.openPlay;
+  const waited = open
+    ? open.earlierSeconds
+    : creditableSeconds(observation, now);
+  if (!observation.endedAt && waited < MIN_SESSION_DURATION_SECONDS) return [];
+  const plays = (observation.earlierPlays ?? []).map((play) => ({
+    ...play,
+    seconds: Math.round(play.seconds),
+  }));
+  const untimed = Math.round(
+    waited -
+      (observation.earlierPlays ?? []).reduce(
+        (sum, play) => sum + play.seconds,
+        0,
+      ),
+  );
+  const untimedEnd =
+    plays[0]?.startedAt ??
+    observation.endedAt ??
+    open?.startedAt ??
+    new Date(now).toISOString();
+  return [
+    {
+      startedAt: new Date(
+        Date.parse(untimedEnd) - untimed * 1000,
+      ).toISOString(),
+      endedAt: untimedEnd,
+      seconds: untimed,
+    },
+    ...plays,
+  ].filter((play) => isPersistableSession({ durationSeconds: play.seconds }));
+}
+
 export function accumulateObservationRuntime(
   observations: readonly EmulatorObservation[],
   runningKeys: ReadonlySet<string>,
@@ -379,9 +475,19 @@ export function accumulateObservationRuntime(
   checkpointMs = 60_000,
 ) {
   const nowIso = new Date(now).toISOString();
-  return observations.map((observation): EmulatorObservation => {
-    if (observation.kind !== "content") return observation;
+  return observations.map((seen): EmulatorObservation => {
+    if (seen.kind !== "content") return seen;
+    let observation = seen;
     if (runningKeys.has(observation.key)) {
+      if (!observation.runningSince || !observation.openPlay) {
+        observation = {
+          ...observation,
+          openPlay: {
+            startedAt: observation.runningSince ?? nowIso,
+            earlierSeconds: observation.trackedSeconds ?? 0,
+          },
+        };
+      }
       if (!observation.runningSince) {
         return { ...observation, runningSince: nowIso, endedAt: undefined };
       }
@@ -402,11 +508,16 @@ export function accumulateObservationRuntime(
     if (!observation.runningSince) return observation;
     const since = Date.parse(observation.runningSince);
     const elapsed = Number.isFinite(since) ? Math.max(0, now - since) : 0;
-    const { runningSince: _runningSince, ...rest } = observation;
+    const endedAt = observation.endedAt ?? nowIso;
     return {
-      ...rest,
-      trackedSeconds: (observation.trackedSeconds ?? 0) + elapsed / 1000,
-      endedAt: observation.endedAt ?? nowIso,
+      ...finishOpenPlay(
+        {
+          ...observation,
+          trackedSeconds: (observation.trackedSeconds ?? 0) + elapsed / 1000,
+        },
+        endedAt,
+      ),
+      endedAt,
     };
   });
 }

@@ -320,11 +320,11 @@ describe("trustedVisitEndpoint", () => {
     ).toBe("https://api.playcounter.app");
 
     expect(
-      trustedVisitEndpoint("https://app-playcounter-api-001.azurewebsites.net", {
-        defaultEndpoint: "https://app-playcounter-api-001.azurewebsites.net",
+      trustedVisitEndpoint("https://app-playcounter-api-test.azurewebsites.net", {
+        defaultEndpoint: "https://app-playcounter-api-test.azurewebsites.net",
         stage: "test",
       }),
-    ).toBe("https://app-playcounter-api-001.azurewebsites.net");
+    ).toBe("https://app-playcounter-api-test.azurewebsites.net");
 
     expect(
       trustedVisitEndpoint("http://127.0.0.1:3003/", {
@@ -343,7 +343,7 @@ describe("trustedVisitEndpoint", () => {
       "https://api.playcounter.app#frag",
       "https://api.playcounter.app:444",
       "http://localhost:3003",
-      "https://app-playcounter-api-001.azurewebsites.net",
+      "https://app-playcounter-api-test.azurewebsites.net",
       "javascript:alert(1)",
       "",
       null,
@@ -482,4 +482,28 @@ it("fails closed when the status cannot be read or the parked directory is missi
   await expect(checkVisitAtStart()).rejects.toThrow();
   expect(isVisiting()).toBe(true);
   expect(relaunchMock).not.toHaveBeenCalled();
+});
+
+it("keeps the owner's Official List draft private and restores it after a visit", async () => {
+  const { officialLists } = await import("../officialLists/bundledLists");
+  const { saveDraft, readDraft } = await import("../officialLists/listPage");
+  const { emptyResult, moveGame } =
+    await import("@playcounter/core/onlineList");
+  const list = officialLists[0];
+  const owner = moveGame(emptyResult(list), 0, 0);
+  expect(saveDraft(list, owner)).toBe(true);
+  await visiting();
+  expect.soft(readDraft(list)).toBeNull();
+  saveDraft(list, moveGame(emptyResult(list), 0, 1));
+  await endVisit();
+  expect(readDraft(list)).toEqual(owner);
+});
+
+it("does the same with what the owner picked last in the quick add box", async () => {
+  const key = "playcounter:quick-add-choice";
+  localStorage.setItem(key, "owner's choice");
+  await visiting();
+  expect(localStorage.getItem(key)).toBeNull();
+  await endVisit();
+  expect(localStorage.getItem(key)).toBe("owner's choice");
 });

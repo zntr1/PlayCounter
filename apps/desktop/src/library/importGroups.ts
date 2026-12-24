@@ -1,4 +1,5 @@
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import type { BuiltinImportProviderId } from "@playcounter/core/library/importProviders";
 import { importProfile } from "@playcounter/core/library/importProfiles";
 import { holdsAccount } from "@playcounter/core/library/accountReadings";
@@ -87,6 +88,7 @@ export function requiresExecutableChoice(
         (item) =>
           item.platform === "windows" &&
           item.kind === "exe" &&
+          !isEmulatorExe(item.value) &&
           !matchesProcessPatternSet(item.value, ignoredProcesses),
       )
       .map((item) => item.value.toLowerCase()),

@@ -1,5 +1,6 @@
 import type { GameSource, LibraryKnownExecutable } from "@playcounter/shared";
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
+import { isEmulatorExe } from "@playcounter/core/emulators/registry";
 import { isRejectedGameFile } from "@playcounter/core/rejectedGameFiles";
 import { useAppStore, type GameMetadata } from "../store";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
@@ -28,6 +29,7 @@ export function knownGameFiles(
       executable.ambiguous ||
       !name.toLowerCase().endsWith(".exe") ||
       isGenericExeName(name) ||
+      isEmulatorExe(name) ||
       matchesProcessPatternSet(name, state.blacklist) ||
       matchesProcessPatternSet(name, state.ignoredProcesses)
     ) {
@@ -115,6 +117,7 @@ export async function checkPlayCounterGameForMatches(input: {
       executable.platform === "windows" &&
       executable.kind === "exe" &&
       name.toLowerCase().endsWith(".exe") &&
+      !isEmulatorExe(name) &&
       !matchesProcessPatternSet(name, state.blacklist) &&
       !matchesProcessPatternSet(name, state.ignoredProcesses) &&
       usable(name)

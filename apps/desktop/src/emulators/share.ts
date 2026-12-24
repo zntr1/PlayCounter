@@ -4,6 +4,14 @@ import { getT } from "../i18n";
 
 const t = getT("emulators");
 
+/** Why an emulator's own .exe can't be a game's file. */
+export function emulatorFileMessage(exeName: string) {
+  return t(
+    "{{exeName}} is an emulator. PlayCounter counts the games you play in it, not the emulator itself.",
+    { exeName },
+  );
+}
+
 export type EmulatorShareContext = {
   privateTokens: readonly string[];
   privacyReady: boolean;

@@ -362,7 +362,25 @@ export interface CommunityMetadataSearchResponse {
   nextOffset?: number;
 }
 
-export interface CommunityGameSuggestionPayload {
+export const COMMUNITY_SUGGESTION_ORIGINS = [
+  "wrong_game",
+  "discovered",
+  "ambiguous_picker",
+  "my_games",
+  "library_import",
+  "manual_add",
+] as const;
+
+/** Review context only. A correction does not file a wrong-game report. */
+export interface CommunitySuggestionContext {
+  origin: (typeof COMMUNITY_SUGGESTION_ORIGINS)[number];
+  /** Only public identities. Never send local ids, custom names or paths. */
+  previousMatch?:
+    | { source: "igdb" | "community"; gameId: number; igdbId?: number }
+    | { source: "custom"; igdbId: number };
+}
+
+export interface CommunityGameSuggestionPayload extends Partial<CommunitySuggestionContext> {
   exeName: string;
   name: string;
   coverUrl?: string;
@@ -624,6 +642,117 @@ export interface GameSortFactsResponse {
   facts: GameSortFacts[];
 }
 
+// Shared content: a link to a copy of something the player has. It never
+// changes; sharing again makes another link.
+/** Games on one shared tier list: what one question to IGDB answers. */
+export const SHARE_MAX_GAMES = 500;
+/** Links of one account that are on. */
+export const SHARE_MAX_LINKS = 100;
+
+/** "result": the list with its places. "template": only what to rank. */
+export type ShareForm = "result" | "template";
+
+export interface CreateSharePayload {
+  /** The same for every try of one request: a repeat gives the same link. */
+  requestId: string;
+  kind: "tier-list";
+  form: ShareForm;
+  /** The account's record of the list and its version: what is shared is
+   *  read there, not sent. */
+  listId: string;
+  version: number;
+  /** The IGDB ids of the games that go along. */
+  games: number[];
+  /** What the app runs in, should a mail about the link be needed. */
+  language?: string;
+}
+
+/** Why no link was made. "games-unknown" comes with `igdbIds`. */
+export type ShareRefusal =
+  | "sharing-off"
+  | "publishing-blocked"
+  | "too-many-links"
+  | "list-changed"
+  | "not-shareable"
+  | "nothing-to-share"
+  | "games-unknown"
+  | "catalog-unavailable";
+
+/** One of the player's own links. */
+export interface OwnShare {
+  id: string;
+  token: string;
+  kind: "tier-list";
+  form: ShareForm;
+  title: string;
+  listId: string;
+  createdAt: string;
+  /** PlayCounter took it down: it opens for nobody. */
+  blocked: boolean;
+}
+
+export interface SharesResponse {
+  /** The newest first. A link that was turned off is gone. */
+  shares: OwnShare[];
+  /** False: no new links at the moment. */
+  open: boolean;
+}
+
+/** What anyone with the link sees. `list` is the desktop's list format
+ *  (packages/core/src/onlineList.ts). */
+export interface SharedTierList {
+  kind: "tier-list";
+  form: ShareForm;
+  sharedAt: string;
+  list: {
+    format: 1;
+    origin: { source: "share"; id: string; edition: 1 };
+    title: string;
+    tiers: { id: string; name: string; color: string }[];
+    games: {
+      igdbId: number;
+      name: string;
+      year?: number;
+      coverUrl?: string;
+    }[];
+  };
+  /** Per tier its games as places in `list.games`, best first. Only for a
+   *  result. */
+  places?: number[][];
+}
+
+/** "illegal" and "child-abuse" are notices of illegal content (section 8 of
+ *  the terms); the others say that a rule is broken. */
+export const CONTENT_REPORT_REASONS = [
+  "illegal",
+  "child-abuse",
+  "offensive",
+  "personal-data",
+  "impersonation",
+  "other",
+] as const;
+export type ContentReportReason = (typeof CONTENT_REPORT_REASONS)[number];
+
+export interface ContentReportPayload {
+  reason: ContentReportReason;
+  /** Needed for a notice of illegal content. */
+  details?: string;
+  /** Needed for "illegal", as is `email`. */
+  name?: string;
+  /** Gets a confirmation and the decision. */
+  email?: string;
+  /** The notice is correct and complete, to the person's best knowledge.
+   *  Needed for a notice of illegal content. */
+  goodFaith?: true;
+  language?: string;
+}
+
+export interface ContentReportResponse {
+  /** Whether a confirmation goes to `email`. Not when the address got a few
+   *  within a day: anybody can type it in. The decision goes there anyway. */
+  confirmation: boolean;
+}
+
 // Memory lane (desktop docs/nostalgia-discover-plan.md).
 /** A game to ask about. `releaseYear` is the year on the asked platform. */
 export interface DiscoverGame extends Game {
@@ -846,7 +975,14 @@ export type EmulatorId =
   | "melonds"
   | "xenia"
   | "shadps4"
-  | "bluestacks";
+  | "bluestacks"
+  | "project64"
+  | "snes9x"
+  | "mesen"
+  | "vita3k"
+  | "xemu"
+  | "flycast"
+  | "retroarch";
 
 export type DesktopViewId =
   | "now"

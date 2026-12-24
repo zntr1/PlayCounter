@@ -150,8 +150,33 @@ pub fn preview_name(path: &str, bytes: u64, modified_ms: i64) -> String {
     format!("{hex}.jpg")
 }
 
-/// Returns true when `candidate` is strictly inside `folder` (directly if
-/// `!recursive`, or at any depth if `recursive`).
+/// Only skip entire directory names below a linked root. Users can still
+/// explicitly link a file or folder inside one of these caches.
+fn is_media_cache_dir(name: &str) -> bool {
+    const CACHE_DIRS: &[&str] = &[
+        // Steam, Medal and common thumbnail folder names.
+        "thumbnails",
+        ".thumbnails",
+        "thumbnail",
+        "thumbs",
+        ".thumbs",
+        "thumb",
+        // Generated previews and temporary recorder output, including Medal's Temp.
+        "cache",
+        "temp",
+        "previews",
+        // AMD ReLive previews and temporary replay segments.
+        "thumb_cache",
+        "replay_cache",
+        // Synology and QNAP thumbnail directories on network shares.
+        "@eaDir",
+        "@__thumb",
+        ".@__thumb",
+    ];
+    CACHE_DIRS.iter().any(|dir| name.eq_ignore_ascii_case(dir))
+}
+
+/// Whether a linked folder covers this file, excluding cache subdirectories.
 pub fn path_inside_folder(folder: &str, candidate: &str, recursive: bool) -> bool {
     let folder_key = normalize_path_key(folder);
     let cand_key = normalize_path_key(candidate);
@@ -166,7 +191,10 @@ pub fn path_inside_folder(folder: &str, candidate: &str, recursive: bool) -> boo
     if rest.is_empty() {
         return false;
     }
-    recursive || !rest.contains('/')
+    match rest.rsplit_once('/') {
+        None => true,
+        Some((dirs, _)) => recursive && !dirs.split('/').any(is_media_cache_dir),
+    }
 }
 
 impl GameMediaStore {
@@ -486,7 +514,10 @@ fn scan_dir_inner(
             if media_kind(&path).is_some() {
                 found.push(path);
             }
-        } else if recursive && metadata.is_dir() {
+        } else if recursive
+            && metadata.is_dir()
+            && !is_media_cache_dir(&entry.file_name().to_string_lossy())
+        {
             scan_dir_inner(&path, recursive, depth + 1, max_items, visited_dirs, found);
         }
     }
@@ -646,6 +677,88 @@ mod tests {
 
         let capped = scan_folder_media(&temp.0, true, 2);
         assert_eq!(capped.len(), 2);
+    }
+
+    #[test]
+    fn steam_screenshots_exclude_thumbnail_copies_unless_explicitly_linked() {
+        let temp = TempFolder::new();
+        let shots = temp.0.join("screenshots");
+        let thumbnails = shots.join("Thumbnails");
+        fs::create_dir_all(&thumbnails).unwrap();
+        let name = "20261224211240_1.jpg";
+        let original = shots.join(name);
+        let preview = thumbnails.join(name);
+        fs::write(&original, b"full").unwrap();
+        fs::write(&preview, b"small").unwrap();
+
+        assert_eq!(scan_folder_media(&shots, true, 10), [original.clone()]);
+        assert_eq!(scan_folder_media(&temp.0, true, 10), [original]);
+        assert_eq!(scan_folder_media(&thumbnails, true, 10), [preview.clone()]);
+
+        let mut store = GameMediaStore::default();
+        let path = clean_path_text(&preview);
+        store.link_folder("game", &clean_path_text(&shots), true);
+        assert!(!store.is_registered_media(&path));
+        store.link_files("game", std::slice::from_ref(&path), 1);
+        assert!(store.is_registered_media(&path));
+        store.unlink_file("game", &path);
+        store.link_folder("game", &clean_path_text(&thumbnails), true);
+        assert!(store.is_registered_media(&path));
+    }
+
+    #[test]
+    fn skips_cache_trees_but_keeps_similarly_named_media() {
+        let temp = TempFolder::new();
+        for dir in [
+            ".thumbnails",
+            "THUMBS",
+            ".thumbs",
+            "thumb_cache",
+            "replay_cache",
+            "@eaDir",
+            "@__thumb",
+            ".@__thumb",
+        ] {
+            let nested = temp.0.join(dir).join("nested");
+            fs::create_dir_all(&nested).unwrap();
+            fs::write(nested.join("preview.jpg"), b"x").unwrap();
+        }
+        let album = temp.0.join("My Thumbnails");
+        fs::create_dir(&album).unwrap();
+        let shot = album.join("thumbnail.jpg");
+        fs::write(&shot, b"x").unwrap();
+
+        assert_eq!(scan_folder_media(&temp.0, true, 100), [shot.clone()]);
+        assert_eq!(scan_folder_media(&temp.0, true, 1), [shot]);
+    }
+
+    #[test]
+    fn keeps_nvidia_clips_and_skips_only_exact_cache_subfolders() {
+        let temp = TempFolder::new();
+        let game = temp.0.join("NVIDIA").join("Elden Ring");
+        let clip = game.join("Elden Ring 2026.11.22 - 21.12.40.05.DVR.mp4");
+        let shot = game.join("My Previews").join("Temple.png");
+        fs::create_dir_all(shot.parent().unwrap()).unwrap();
+        fs::write(&clip, b"clip").unwrap();
+        fs::write(&shot, b"shot").unwrap();
+
+        let mut store = GameMediaStore::default();
+        store.link_folder("game", &clean_path_text(&temp.0), true);
+        for dir in ["Cache", "TEMP", "Previews"] {
+            let folder = game.join(dir);
+            fs::create_dir(&folder).unwrap();
+            let preview = folder.join("generated.mp4");
+            fs::write(&preview, b"temp").unwrap();
+            assert!(!store.is_registered_media(&clean_path_text(&preview)));
+            assert_eq!(scan_folder_media(&folder, true, 10), [preview]);
+        }
+
+        let scanned = scan_folder_media(&temp.0, true, 10);
+        assert_eq!(scanned.len(), 2);
+        for original in [clip, shot] {
+            assert!(scanned.contains(&original));
+            assert!(store.is_registered_media(&clean_path_text(&original)));
+        }
     }
 
     #[test]

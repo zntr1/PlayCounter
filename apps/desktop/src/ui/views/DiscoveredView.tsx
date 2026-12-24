@@ -552,6 +552,7 @@ export function DiscoveredView() {
 
   const correction = useCommunityGameCorrection({
     exeName: suggestionTarget?.exeName ?? "",
+    context: { origin: "discovered" },
     resultInstruction: suggestionTarget?.sharedFile
       ? t("Pick the game in this folder.")
       : t("Pick the exact game to unlock sharing."),
@@ -658,7 +659,9 @@ export function DiscoveredView() {
     });
     void linkServerKnownFiles(game);
     closeCommunitySuggestion();
-    const sent = await sendSharedFileGame(exeName, game);
+    const sent = await sendSharedFileGame(exeName, game, {
+      origin: "discovered",
+    });
     addToast({
       tone: "success",
       title: t("Added to My Games"),

@@ -1,0 +1,9 @@
+{
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-test.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "X-Robots-Tag": "noindex"
+}

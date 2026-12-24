@@ -56,6 +56,69 @@ async function click(text: string) {
   await act(async () => found!.click());
 }
 
+it("shows platform labels and looks up only incomplete matches", async () => {
+  const fetchMock = vi.fn(async (_url: string) =>
+    Response.json({
+      details: [
+        {
+          igdbId: 324894,
+          releaseYear: 2022,
+          platforms: [
+            "Android",
+            "PC (Microsoft Windows)",
+            "iOS",
+            "Mac",
+            "Linux",
+          ],
+        },
+        { igdbId: 42, platforms: ["PlayStation 4", "Nintendo Switch"] },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const game = {
+    name: "Galaxy Life",
+    source: "community" as const,
+    coverUrl: "",
+  };
+  await act(() =>
+    root.render(
+      <AmbiguousMatchCard
+        exeName="Galaxy Life.exe"
+        exePath={null}
+        candidates={[
+          {
+            ...game,
+            id: 1,
+            igdbId: 201559,
+            releaseYear: 2011,
+            platforms: ["Web browser"],
+          },
+          { ...game, id: 2, igdbId: 324894 },
+          { ...game, id: 3, igdbId: 42, releaseYear: 2017, platforms: [] },
+        ]}
+        elapsedSeconds={60}
+        ended={false}
+      />,
+    ),
+  );
+  await act(async () => {
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  });
+  expect(String(fetchMock.mock.calls[0][0])).toMatch(/igdbIds=324894,42$/);
+  expect(button("2011")?.textContent).toContain("Web");
+  expect(button("2022")?.textContent).toContain("PC, Android, iOS, Mac, +1");
+  expect(button("2022")?.getAttribute("aria-label")).toContain(
+    "PC (Microsoft Windows), Android, iOS, Mac, Linux",
+  );
+  expect(button("2017")?.textContent).toContain("PS4, Switch");
+  for (const year of [2011, 2022, 2017]) {
+    expect(button(String(year))?.getAttribute("aria-label")).toContain(
+      `Galaxy Life (${year})`,
+    );
+  }
+});
+
 it("opens the report choices instead of reporting in one click", async () => {
   await renderCard();
   expect(button("Ignore on this PC")).toBeUndefined();

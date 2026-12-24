@@ -497,6 +497,12 @@ describe("values for adding your time", () => {
     expect(emulated("azahar")).toBe("Nintendo 3DS");
     expect(emulated("melonds")).toBe("Nintendo DS");
     expect(emulated("xenia")).toBe("Xbox 360");
+    expect(emulated("project64")).toBe("Nintendo 64");
+    expect(emulated("snes9x")).toBe("Super Nintendo");
+    expect(emulated("mesen")).toBeUndefined();
+    expect(emulated("vita3k")).toBe("PlayStation Vita");
+    expect(emulated("xemu")).toBe("Xbox");
+    expect(emulated("flycast")).toBe("Dreamcast");
     expect(emulated("bluestacks")).toBe("Mobile");
     expect(emulated("dosbox")).toBe("PC");
     // Dolphin runs GameCube and Wii games, mGBA Game Boy, Game Boy Color and
@@ -504,6 +510,24 @@ describe("values for adding your time", () => {
     // player picks on HowLongToBeat.
     expect(emulated("dolphin")).toBeUndefined();
     expect(emulated("mgba")).toBeUndefined();
+    // RetroArch's content keys name the console.
+    const retroArch = (contentValue: string) =>
+      hltbPlatform([
+        session(1, {
+          emulator: {
+            emulatorId: "retroarch",
+            label: "RetroArch",
+            contentKey: `retroarch:rom:${contentValue}`,
+            display: "content",
+            trust: "recognized",
+          },
+        }),
+      ]);
+    expect(retroArch("snes|chrono trigger (usa)")).toBe("Super Nintendo");
+    expect(retroArch("md|sonic")).toBe("Sega Mega Drive/Genesis");
+    expect(retroArch("gb|tetris")).toBeUndefined();
+    expect(retroArch("builtin|2048")).toBeUndefined();
+    expect(retroArch("constructor|a")).toBeUndefined();
     expect(
       hltbPlatform([session(1, { origin: "playstation", console: "PS5" })]),
     ).toBe("PlayStation 5");

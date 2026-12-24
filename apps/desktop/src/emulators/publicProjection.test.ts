@@ -15,6 +15,14 @@ describe("emulator public projection", () => {
         openFiles: [String.raw`C:\Private\Game.rvz`],
         recentFile: String.raw`C:\Private\Game.nds`,
         foregroundApp: { package: "com.kiloo.subwaysurf" },
+        retroarch: {
+          loadedCore: "snes9x_libretro.dll",
+          modulesReadable: true,
+          historyTop: {
+            path: String.raw`C:\Private\Super Mario World (USA).sfc`,
+            label: "Super Mario World (USA)",
+          },
+        },
       },
       {
         exeName: "dosbox.exe",
@@ -32,5 +40,6 @@ describe("emulator public projection", () => {
     expect(result[0]).not.toHaveProperty("openFiles");
     expect(result[0]).not.toHaveProperty("recentFile");
     expect(result[0]).not.toHaveProperty("foregroundApp");
+    expect(result[0]).not.toHaveProperty("retroarch");
   });
 });

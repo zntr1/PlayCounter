@@ -255,6 +255,13 @@ function desktopSave(): Record<string, unknown> {
         state: "unknown",
         detectedAt: "2026-11-05T10:00:00.000Z",
         trackedSeconds: 600,
+        earlierPlays: [
+          {
+            startedAt: "2026-11-05T10:00:00.000Z",
+            endedAt: "2026-11-05T10:10:00.000Z",
+            seconds: 600,
+          },
+        ],
       },
     ],
     notifications: [{ id: "n1", title: "STAYS notification" }],
@@ -390,6 +397,9 @@ describe("what lives in the account", () => {
       gameId: 1033,
     });
     expect(records["emulator dolphin"]).toMatchObject({ label: "Dolphin" });
+    expect(
+      records["emulator-seen dolphin:rom:unknown-game"],
+    ).not.toHaveProperty("earlierPlays");
     expect(records["emulator-seen dolphin:rom:unknown-game"]).toMatchObject({
       display: "unknown-game",
     });

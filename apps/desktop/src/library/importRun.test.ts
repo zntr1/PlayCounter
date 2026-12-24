@@ -97,6 +97,7 @@ describe("bulk import requests", () => {
     ]);
     expect(submit).toHaveBeenCalledExactlyOnceWith(
       { kind: "scoped", key },
+      { origin: "library_import" },
       undefined,
     );
     expect([...useAppStore.getState().scopedExeLinks.values()]).toEqual(

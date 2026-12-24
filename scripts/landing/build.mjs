@@ -6,6 +6,7 @@ import { site, faq, mergedPages, retiredPages } from "./site.mjs";
 import { productGuides } from "./guides-product.mjs";
 import { launcherGuides } from "./guides-launchers.mjs";
 import { gameGuides } from "./guides-games.mjs";
+import { editions, tierLists } from "./tierlists.mjs";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const guides = [...productGuides, ...launcherGuides, ...gameGuides];
@@ -135,12 +136,12 @@ const signIn = "/me/";
 
 function navigation() {
   const links =
-    '<a href="/#features">Features</a><a href="/#imports">Imports</a><a href="/#emulators">Emulators</a><a href="/guides/">Guides</a>';
+    '<a href="/#features">Features</a><a href="/#imports">Imports</a><a href="/#emulators">Emulators</a><a href="/tierlists/">Tier lists</a><a href="/guides/">Guides</a>';
   return `<a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><nav class="desktop-nav" aria-label="Main">${links}</nav><div class="nav-actions"><a class="nav-signin" href="${signIn}">${icon("user")}Sign in</a><a class="nav-download" href="${site.download}">Download <span aria-hidden="true">↓</span></a></div><details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile">${links}<a href="${signIn}">Sign in</a><a href="${site.download}">Download for Windows</a></nav></details></div></header>`;
 }
 
 function footer() {
-  return `<footer class="site-footer"><div class="footer-top"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><p>Every session counts. Automatic playtime tracking for Windows.</p><nav aria-label="Footer"><a href="/guides/">Guides</a><a href="${site.repository}">Source code ${arrow}</a><a href="${site.discord}">Discord ${arrow}</a><a href="${site.releases}">Releases ${arrow}</a></nav></div><div class="footer-bottom"><span>© 2026 PlayCounter</span><div><a href="/is-playcounter-safe/">Downloads &amp; privacy</a><a href="/datenschutz">Privacy policy</a><a href="/nutzungsbedingungen">Terms of use</a><a href="/impressum">Legal notice</a></div></div><p class="trademarks">Screenshots show example data. Third-party game artwork and trademarks belong to their respective owners.</p></footer>`;
+  return `<footer class="site-footer"><div class="footer-top"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><p>Every session counts. Automatic playtime tracking for Windows.</p><nav aria-label="Footer"><a href="/guides/">Guides</a><a href="/tierlists/">Tier lists</a><a href="${site.repository}">Source code ${arrow}</a><a href="${site.discord}">Discord ${arrow}</a><a href="${site.releases}">Releases ${arrow}</a></nav></div><div class="footer-bottom"><span>© 2026 PlayCounter</span><div><a href="/is-playcounter-safe/">Downloads &amp; privacy</a><a href="/datenschutz">Privacy policy</a><a href="/nutzungsbedingungen">Terms of use</a><a href="/impressum">Legal notice</a></div></div><p class="trademarks">Screenshots show example data. Third-party game artwork and trademarks belong to their respective owners.</p></footer>`;
 }
 
 // Window captures ship a 1000px and a 2000px file; crops are 2x captures
@@ -170,8 +171,9 @@ function shell({
   lang = "en",
   noindex = false,
   head = "",
+  social = site.screenshots.social,
 }) {
-  const social = site.screenshots.social;
+  const socialUrl = url(`/images/${social.file}`);
   const website = {
     "@type": "WebSite",
     "@id": url("/#website"),
@@ -214,14 +216,14 @@ ${head}<link rel="stylesheet" href="/styles.css?v=${assetVersion("styles.css")}"
 <meta property="og:url" content="${url(path)}" />
 <meta property="og:site_name" content="PlayCounter" />
 <meta property="og:locale" content="${lang === "de" ? "de_DE" : "en_US"}" />
-<meta property="og:image" content="${url(shotUrl("social"))}" />
+<meta property="og:image" content="${socialUrl}" />
 <meta property="og:image:width" content="${social.width}" />
 <meta property="og:image:height" content="${social.height}" />
 <meta property="og:image:alt" content="${esc(social.alt)}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${esc(title)}" />
 <meta name="twitter:description" content="${esc(description)}" />
-<meta name="twitter:image" content="${url(shotUrl("social"))}" />
+<meta name="twitter:image" content="${socialUrl}" />
 <meta name="twitter:image:alt" content="${esc(social.alt)}" />
 ${noindex ? "" : `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": [website, organization, ...graph] }, null, 2).replaceAll("<", "\\u003c")}</script>`}
 </head>
@@ -356,6 +358,7 @@ function home() {
     "Xenia",
     "shadPS4",
     "BlueStacks",
+    "RetroArch",
   ];
   // Popular games whose own playtime is hard to find; each links to its guide.
   const popularGames = [
@@ -436,7 +439,7 @@ function home() {
 <section class="sources wrap" aria-labelledby="sources-title"><h2 id="sources-title" class="sources-title">Wherever your games come from</h2><ul class="source-list">${sources.map((source) => `<li>${source}</li>`).join("")}</ul><p class="sources-note">No importer or special launch setup needed for tracking. <a href="/supported-games/">Which games are recognized?</a></p><div class="popular"><h2 class="sources-title" id="popular-title">Popular games with hidden playtime</h2><p class="popular-note">These games don’t show one clear total. PlayCounter tracks them on your PC, and each guide shows where the game keeps its own numbers.</p><ul class="game-tiles" aria-labelledby="popular-title">${popularGames.map(([name, icon, hook, href]) => `<li><a href="${href}"><span class="game-icon">${gameGlyph(icon)}</span><span class="game-name">${esc(name)}</span><span class="game-hook">${esc(hook)}</span></a></li>`).join("")}</ul></div></section>
 <section id="features" class="section"><div class="wrap section-heading"><p class="eyebrow">Inside the app</p><h2>Launch. Play. It’s recorded.</h2><p>A live timer, screenshots and counters while you play. A library, a history, achievements and milestones to come back to.</p></div><div class="wrap tour">${tour.map((item, index) => `<article class="tour-row${index % 2 ? " is-flipped" : ""}"><div class="tour-copy"><p class="view-label">${icon(item.icon)}${item.view}</p><h3>${item.title}</h3><p>${item.text}</p></div>${screenshot(item.shot, { sizes: "(min-width: 1260px) 760px, (min-width: 900px) 62vw, calc(100vw - 32px)" })}</article>`).join("")}</div><p class="wrap section-note">Your recorded sessions, notes and history stay on your PC. Game matching and a few other features use online services. <a href="/datenschutz#en">What the app sends online</a>.</p></section>
 <section id="imports" class="section section-tint"><div class="wrap"><div class="section-heading"><p class="eyebrow">Imports</p><h2>Bring your earlier hours along.</h2><p>Tracking works without any import. Steam, Xbox, Epic, GOG, PlayStation and Nintendo imports are worth it: they bring in the hours those launchers recorded, so your totals start with your real playtime. Battle.net shares no playtime, so its import is optional.</p></div><div class="support-grid">${importerCards}</div><div class="import-explainer"><div><h3>Every other launcher works too</h3><p>Battle.net, EA, Ubisoft, Riot, itch.io and standalone games are tracked as you play, no import needed. To include hours from before, set the game’s total yourself. <a href="/adjust-total-playtime/">How to adjust a total</a>.</p></div><div><h3>How totals add up</h3><p>Each launcher counts once. PlayCounter adds up the imported launcher totals, compares that with the time it tracked itself and shows the higher number. PlayStation and Nintendo hours are console play, so they are added on top. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p></div></div>${screenshot("playstation")}<p class="section-note">A game you start on your PS5 or PS4 shows up in Now Playing within about a minute. <a href="/check-playtime-ps5/#live">How live PlayStation sessions work <span aria-hidden="true">→</span></a></p></div></section>
-<section id="emulators" class="section"><div class="wrap"><div class="section-heading"><p class="eyebrow">Emulators</p><h2>The game, not just the emulator.</h2><p>Dedicated detection for fifteen emulators, from DOS to the PlayStation 4, the Nintendo Switch and Android, gives each recognized game its own cover, total and sessions.</p></div><div class="support-grid">${emulatorCards}</div>${screenshot("dosbox")}<p class="section-note">Some matches need your review. <a href="/playtime-tracker-for-emulators/">See supported variants, setup and detection details <span aria-hidden="true">→</span></a></p></div></section>
+<section id="emulators" class="section"><div class="wrap"><div class="section-heading"><p class="eyebrow">Emulators</p><h2>The game, not just the emulator.</h2><p>Dedicated detection for sixteen emulators, from DOS to the PlayStation 4, the Nintendo Switch, Android and the many consoles of RetroArch, gives each recognized game its own cover, total and sessions.</p></div><div class="support-grid">${emulatorCards}</div>${screenshot("dosbox")}<p class="section-note">Some matches need your review. <a href="/playtime-tracker-for-emulators/">See supported variants, setup and detection details <span aria-hidden="true">→</span></a></p></div></section>
 ${account}
 <section id="start" class="section section-tint"><div class="wrap"><div class="section-heading"><p class="eyebrow">Get started</p><h2>Ready in three steps.</h2></div><ol class="steps"><li><span class="step-number">1</span><h3>Install PlayCounter</h3><p>Download the free Windows app and open it. You don’t need an account.</p></li><li><span class="step-number">2</span><h3>Play as usual</h3><p>Leave PlayCounter running, even in the tray. Start your games the way you always do.</p></li><li><span class="step-number">3</span><h3>Check your hours</h3><p>Now Playing shows the live session. My Games and My History keep your totals and sessions.</p></li></ol><p class="section-note">Game not showing up? <a href="/game-not-detected/">Add it in Discovered</a>. Want the details? <a href="/how-automatic-game-detection-works/">How detection works</a>.</p></div></section>
 <section id="guides" class="section wrap"><div class="section-heading heading-row"><div><p class="eyebrow">Step-by-step guides</p><h2>Find your hours. Set them right.</h2></div><a class="text-link" href="/guides/">All guides <span aria-hidden="true">→</span></a></div><div class="guide-grid">${selected
@@ -487,7 +490,7 @@ ${account}
       "Session history and statistics for any dates, with editing, splitting and combining of sessions",
       "Optional tracking of software such as Discord, apart from games",
       "PC ports and recompiled games such as Ship of Harkinian tracked like any other game",
-      "Per-game detection for DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 and BlueStacks",
+      "Per-game detection for DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks and RetroArch",
       `App available in ${site.languages.length} languages`,
       "Achievements, shelves, statuses and light and dark themes",
       "Controller navigation and a full-screen console mode for the TV",
@@ -607,6 +610,127 @@ function guideIndex() {
   });
 }
 
+/* The Official Lists: an overview and a page per list, each with its own
+   title and picture for link previews (Discord runs no script). The board is
+   the script from apps/desktop (pnpm lists:build, into
+   landing/tierlists/assets); these pages hold everything around it. */
+const listPicture = ({ slug, edition, list }) => ({
+  file: `tierlist-${slug}-v${edition}.jpg`,
+  width: 1200,
+  height: 630,
+  alt: `${inEnglish(list.title)}: covers of the games on this list`,
+});
+const inEnglish = (text) => text.en ?? text;
+const gameCount = ({ list }) => `${list.games.length} games`;
+
+// The picture names the list and its question.
+function listCard(entry) {
+  const picture = listPicture(entry);
+  return `<a class="guide-card tierlist-card" href="/tierlists/${entry.slug}/"><img src="/images/${picture.file}" width="${picture.width}" height="${picture.height}" alt="${esc(`${inEnglish(entry.list.title)}: ${inEnglish(entry.list.question)}`)}" loading="lazy" decoding="async" /><span class="tierlist-card-foot"><span>${gameCount(entry)}</span><span class="card-link">Rank them <span aria-hidden="true">→</span></span></span></a>`;
+}
+
+function listIndex() {
+  return shell({
+    title: "Video Game Tier Lists to Fill In and Compare | PlayCounter",
+    description:
+      "Ready-made tier lists for games: rank them on your phone or PC, share the result as a link or a picture, and compare with friends. Free, no account.",
+    path: "/tierlists/",
+    social: listPicture(tierLists[0]),
+    body: `<main id="main" class="wrap guide-index"><header class="section-heading"><p class="eyebrow">Tier lists</p><h1>Rank them.<br />Then compare.</h1><p>Pick a list, sort the games and send your result to your friends. They rank the same games and see where you disagree. No account needed.</p></header><div class="guide-grid">${tierLists.map(listCard).join("")}</div></main>`,
+    graph: [
+      breadcrumbs([
+        ["Home", "/"],
+        ["Tier lists", "/tierlists/"],
+      ]),
+    ],
+  });
+}
+
+const boardFiles =
+  '<link rel="stylesheet" href="/tierlists/assets/app.css" />\n<script type="module" src="/tierlists/assets/app.js"></script>\n';
+
+function listPage(entry) {
+  const { slug, page, list } = entry;
+  const path = `/tierlists/${slug}/`;
+  const title = inEnglish(list.title);
+  const others = tierLists.filter((other) => other.slug !== slug);
+  return shell({
+    title: page.title,
+    description: page.description,
+    path,
+    social: listPicture(entry),
+    head: boardFiles,
+    body: `<main id="main" class="wrap tierlist-page"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><a href="/tierlists/">Tier lists</a></nav><header><h1 data-list-title>${esc(title)}</h1><p class="tierlist-lead" data-list-question>${esc(inEnglish(list.question))}</p></header><div id="tierlist"><p class="tierlist-loading">Loading the board…</p><noscript><p>Ranking the games needs JavaScript. The games are listed below.</p></noscript></div><script type="application/json" id="tierlist-data">${JSON.stringify(list).replaceAll("<", "\\u003c")}</script><section class="tierlist-games" aria-labelledby="tierlist-games"><h2 id="tierlist-games">The games on this list</h2><ul>${list.games.map((game) => `<li>${esc(game.displayName ?? game.name)}${game.year ? ` <span>${game.year}</span>` : ""}</li>`).join("")}</ul></section><section class="related" aria-labelledby="more-tierlists"><h2 id="more-tierlists">More tier lists</h2><div class="guide-grid">${others.map(listCard).join("")}</div></section><aside class="tierlist-app"><p>PlayCounter tracks how long you play, in every launcher, and has a tier list for your own library.</p><a class="text-link" href="/">See what it does <span aria-hidden="true">→</span></a></aside></main>`,
+    graph: [
+      {
+        "@type": "ItemList",
+        "@id": url(`${path}#games`),
+        name: title,
+        description: page.description,
+        itemListOrder: "https://schema.org/ItemListUnordered",
+        numberOfItems: list.games.length,
+        itemListElement: list.games.map((game, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: game.displayName ?? game.name,
+        })),
+      },
+      breadcrumbs([
+        ["Home", "/"],
+        ["Tier lists", "/tierlists/"],
+        [title, path],
+      ]),
+    ],
+  });
+}
+
+/* A player's shared list (/l/<token>). There is no finished file for it: the
+   small function in website-api fills in what the link shows. %%NAMES%% are
+   its placeholders. */
+const sharePath = "/l/%%TOKEN%%";
+
+function sharedListPage() {
+  return shell({
+    title: "%%TITLE%%",
+    description: "%%DESCRIPTION%%",
+    path: sharePath,
+    noindex: true,
+    head: boardFiles,
+    body: `<main id="main" class="wrap tierlist-page"><header class="tierlist-shared"><p class="eyebrow">A player’s tier list</p><h1 data-list-title dir="auto">%%TITLE%%</h1></header><div id="tierlist"><p class="tierlist-loading">Loading the board…</p><noscript><p>Ranking the games needs JavaScript. The games are listed below.</p></noscript></div><script type="application/json" id="tierlist-data">%%DATA%%</script><section class="tierlist-games" aria-labelledby="tierlist-games"><h2 id="tierlist-games">The games on this list</h2><ul>%%GAMES%%</ul></section><section class="related" aria-labelledby="more-tierlists"><h2 id="more-tierlists">Tier lists by PlayCounter</h2><div class="guide-grid">${tierLists.map(listCard).join("")}</div></section><aside class="tierlist-app"><p>Make your own list in PlayCounter, the free app that tracks how long you play. Paste this page’s address there to start with these games.</p><a class="text-link" href="/">See what it does <span aria-hidden="true">→</span></a></aside></main>`,
+  });
+}
+
+function noSharedList() {
+  return shell({
+    title: "Nothing here | PlayCounter",
+    description: "This link opens nothing.",
+    path: "/l/",
+    noindex: true,
+    body: `<main id="main" class="wrap not-found">${animatedMark("", 120)}<p class="eyebrow">Shared tier list</p><h1>This link opens nothing.</h1><p>It was turned off or never existed. Ask whoever sent it for a new one, or rank one of our lists.</p><div class="hero-actions"><a class="button" href="/tierlists/">Tier lists</a><a class="button secondary" href="/">PlayCounter home</a></div></main>`,
+  });
+}
+
+/** What website-api needs, beside landing/. */
+export function sharePages() {
+  const pages = "../website-api/pages";
+  return new Map([
+    [`${pages}/list.html`, sharedListPage()],
+    [`${pages}/nothing.html`, noSharedList()],
+    [
+      `${pages}/headers.json`,
+      `${JSON.stringify(
+        {
+          ...globalHeaders,
+          "Content-Security-Policy": boardPolicy,
+          "X-Robots-Tag": "noindex",
+        },
+        null,
+        2,
+      )}\n`,
+    ],
+  ]);
+}
+
 function legalPage(name) {
   const content = readFileSync(
     resolve(root, `scripts/landing/legal/${name}.html`),
@@ -648,6 +772,16 @@ function notFound() {
   });
 }
 
+const globalHeaders = {
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+  "X-Frame-Options": "DENY",
+};
+const boardPolicy =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-test.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
 export function buildOutputs() {
   const outputs = new Map([
     ["index.html", home()],
@@ -659,11 +793,25 @@ export function buildOutputs() {
   ]);
   for (const guide of guides)
     outputs.set(`${guide.slug}/index.html`, guidePage(guide));
+  outputs.set("tierlists/index.html", listIndex());
+  for (const entry of tierLists)
+    outputs.set(`tierlists/${entry.slug}/index.html`, listPage(entry));
+  // Every edition stays: a result link names the one it was made with.
+  for (const { slug, edition, list } of editions)
+    outputs.set(
+      `tierlists/${slug}/v${edition}.json`,
+      `${JSON.stringify(list)}\n`,
+    );
   // The homepage changes with each release, the guide index with each guide.
   const pages = [
     ["/", latestDate(site.reviewed, site.releaseDate)],
     ["/guides/", latestDate(...guides.map(guideDate))],
     ...guides.map((guide) => [`/${guide.slug}/`, guideDate(guide)]),
+    ["/tierlists/", latestDate(...tierLists.map(({ page }) => page.updated))],
+    ...tierLists.map(({ slug, page }) => [
+      `/tierlists/${slug}/`,
+      page.updated,
+    ]),
     ["/datenschutz", site.reviewed],
     ["/nutzungsbedingungen", site.reviewed],
     ["/impressum", site.reviewed],
@@ -674,7 +822,7 @@ export function buildOutputs() {
   );
   outputs.set(
     "llms.txt",
-    `# PlayCounter\n\n> ${site.description}\n\n- Public Windows release: ${site.version}${site.releaseDate ? `, published ${site.releaseDate}` : ""}. ${site.steamStatus}: ${site.steam}\n- Free desktop app; no PlayCounter account required. Desktop source is MIT-licensed. The current production API is private.\n- Optional PlayCounter account, made in the app (Settings → Account): the library is the same on every PC of the account, it has a profile with a player card to share, signing in as a visit on someone else's PC leaves nothing behind there, and ${url(signIn)} shows it read-only in a browser. Sign-in is by email code. The website cannot create an account.\n- Automatic tracking follows recognized running games, regardless of launcher. Unknown or ambiguous games can be reviewed locally in Discovered.\n- Imports: Steam (local account files, with playtime), Xbox (optional Microsoft sign-in; playtime availability varies by game), Epic Games (optional Epic sign-in with the playtime Epic recorded, or installed games without sign-in and without playtime), GOG (optional GOG sign-in with the playtime GOG recorded, or installed games without sign-in and without playtime), PlayStation (optional PlayStation sign-in with the PS5 and PS4 playtime Sony recorded; while the app runs, games started on the console appear as live sessions), Nintendo (optional Nintendo Account sign-in with the playtime Nintendo recorded for Nintendo Switch and Switch 2 games; while the app runs, the totals are read again about once an hour; no live sessions) and Battle.net (optional: installed games or account sign-in, game list only, no historical playtime; Battle.net games are tracked without it).\n- Imported and adjusted totals do not recreate sessions. For a matched game, the displayed total is the higher of the PlayCounter total (tracked sessions plus any manual adjustment) and the sum of the imported launcher totals, counting each launcher once. PlayStation and Nintendo playtime is console play, so it is added to that total instead.\n- Earlier hours from launchers without a playtime import can be set with Adjust total playtime; a single missed session can be logged with its length and end time. For play away from the PC (a console, another computer), a manual timer on the game counts a session until it is stopped.\n- Game details show achievements from Steam, Xbox, Epic Games and GOG, PlayStation trophies, how long a game takes to beat (times from IGDB players) against the player's own progress, and screenshots: the player's own and pictures from IGDB.\n- While playing: a live timer on the game, pause and resume (optionally by itself when the player steps away), counters per game (deaths, bosses or anything else; counted with a key, a controller combo or in the app) and a screenshot key that saves a picture of the game window to the Pictures folder, shown on the session it was taken in. Pictures can be marked up with arrows, circles, numbers and stickers and get a caption, both saved in the picture file; a second key opens a new picture over the game to mark it up, and a third shows the game's pictures over the game. Screenshots work with HDR on: the HDR picture is converted to a normal JPEG with its highlights compressed instead of cut off. A break reminder can pop up every 30 minutes to 4 hours of play. Pause, counters, screenshots, session notes and Quick add have hotkeys that work inside the game.\n- My History: every session with its date and length; totals for any dates (months, weeks, days or a picked range) compared with the time before; highlights such as the longest session, the best streak and the most played game; charts, a calendar and top games. Sessions can be edited, split and combined, and each session can carry a note.\n- Dedicated per-game emulator detection: DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4 and BlueStacks (Android). Recognition depends on exposed game identifiers, files or titles.\n- PC ports and recompiled games run as normal Windows programs and are tracked like any other game. Recognized automatically: Ship of Harkinian (soh.exe) as The Legend of Zelda: Ocarina of Time, 2 Ship 2 Harkinian (2ship.exe) as The Legend of Zelda: Majora's Mask, and Zelda 64: Recompiled (Zelda64Recompiled.exe). A port that is not recognized yet appears in Discovered and is tracked once the player matches it with its game.\n- Library and backlog: grid, list and covers-only views, search, sorting (most played, last played, recently added, tier, shortest main story, IGDB rating), shelves (also shelves that hide their games), a status per game (In progress, Endless, On hold, Finished, 100% completed, DLC / Updates left, Want to play, Want to replay, Not planned, Dropped), S to F tiers, and custom covers and banners (picked from SteamGridDB, uploaded or pasted). Light and dark themes.\n- Journal and milestones: notes and playthroughs for every game (for example New Game+ or a speedrun, each with its own playtime), and PlayCounter's own trophies for lifetime hours, monthly quests and a ladder per game.\n- Adding and starting games: launcher installs join the library on their own after a first import; watched folders add games outside any launcher; a game can be added by title or IGDB ID, also from a Quick add hotkey. An optional Play button starts games from PlayCounter with mouse, keyboard or controller, through their launcher or from their file, with startup arguments if needed; a running game can be stopped or force-stopped. Console mode is a full-screen view with big covers for a TV and a controller.\n- Memory lane: pick a console or the PC and the years played on it, then go through its best-known games and mark the ones played; they join the library, with hours if the player remembers them.\n- Playtimes can be hidden behind dots (all of them, or all except the running session), for a stream for example; PlayCounter keeps counting.\n- Software: optionally counts how long apps such as Discord or Spotify run, on a Software page apart from games.\n- Backups: automatic weekly or daily backups on the PC or in a chosen folder, plus export and import to move to another PC.\n- Help & guides inside the app: step-by-step guides that use sample games.\n- Recorded sessions and history stay on the PC. Matching, metadata, updates and pseudonymous installation presence use online services; optional imports have additional data flows.\n- App languages: ${site.languages.join(", ")}.\n\n## Official pages\n\n- [Features, imports and download](${url("/")})\n- [Guides](${url("/guides/")})\n- [Playtime totals](${url("/total-playtime-across-all-launchers/")})\n- [Set a game's total playtime](${url("/adjust-total-playtime/")})\n- [Battle.net and World of Warcraft](${url("/check-playtime-battle-net/")})\n- [Tracking World of Warcraft: Forever](${url("/track-playtime-wow-forever/")})\n- [Epic Games import](${url("/check-playtime-epic-games/")})\n- [GOG import](${url("/check-playtime-gog-galaxy/")})\n- [PS5 playtime and PlayStation import](${url("/check-playtime-ps5/")})\n- [Nintendo Switch playtime and Nintendo import](${url("/check-playtime-nintendo-switch/")})\n- [Which games are recognized, including PC ports](${url("/supported-games/")})\n- [Emulator support](${url("/playtime-tracker-for-emulators/")})\n- [Privacy policy](${url("/datenschutz#en")})\n- [Download verification and source](${url("/is-playcounter-safe/")})\n- [Public desktop source](${site.repository})\n- [Current releases](${site.releases})\n`,
+    `# PlayCounter\n\n> ${site.description}\n\n- Public Windows release: ${site.version}${site.releaseDate ? `, published ${site.releaseDate}` : ""}. ${site.steamStatus}: ${site.steam}\n- Free desktop app; no PlayCounter account required. Desktop source is MIT-licensed. The current production API is private.\n- Optional PlayCounter account, made in the app (Settings → Account): the library is the same on every PC of the account, it has a profile with a player card to share, signing in as a visit on someone else's PC leaves nothing behind there, and ${url(signIn)} shows it read-only in a browser. Sign-in is by email code. The website cannot create an account.\n- Automatic tracking follows recognized running games, regardless of launcher. Unknown or ambiguous games can be reviewed locally in Discovered.\n- Imports: Steam (local account files, with playtime), Xbox (optional Microsoft sign-in; playtime availability varies by game), Epic Games (optional Epic sign-in with the playtime Epic recorded, or installed games without sign-in and without playtime), GOG (optional GOG sign-in with the playtime GOG recorded, or installed games without sign-in and without playtime), PlayStation (optional PlayStation sign-in with the PS5 and PS4 playtime Sony recorded; while the app runs, games started on the console appear as live sessions), Nintendo (optional Nintendo Account sign-in with the playtime Nintendo recorded for Nintendo Switch and Switch 2 games; while the app runs, the totals are read again about once an hour; no live sessions) and Battle.net (optional: installed games or account sign-in, game list only, no historical playtime; Battle.net games are tracked without it).\n- Imported and adjusted totals do not recreate sessions. For a matched game, the displayed total is the higher of the PlayCounter total (tracked sessions plus any manual adjustment) and the sum of the imported launcher totals, counting each launcher once. PlayStation and Nintendo playtime is console play, so it is added to that total instead.\n- Earlier hours from launchers without a playtime import can be set with Adjust total playtime; a single missed session can be logged with its length and end time. For play away from the PC (a console, another computer), a manual timer on the game counts a session until it is stopped.\n- Game details show achievements from Steam, Xbox, Epic Games and GOG, PlayStation trophies, how long a game takes to beat (times from IGDB players) against the player's own progress, and screenshots: the player's own and pictures from IGDB.\n- While playing: a live timer on the game, pause and resume (optionally by itself when the player steps away), counters per game (deaths, bosses or anything else; counted with a key, a controller combo or in the app) and a screenshot key that saves a picture of the game window to the Pictures folder, shown on the session it was taken in. Pictures can be marked up with arrows, circles, numbers and stickers and get a caption, both saved in the picture file; a second key opens a new picture over the game to mark it up, and a third shows the game's pictures over the game. Screenshots work with HDR on: the HDR picture is converted to a normal JPEG with its highlights compressed instead of cut off. A break reminder can pop up every 30 minutes to 4 hours of play. Pause, counters, screenshots, session notes and Quick add have hotkeys that work inside the game.\n- My History: every session with its date and length; totals for any dates (months, weeks, days or a picked range) compared with the time before; highlights such as the longest session, the best streak and the most played game; charts, a calendar and top games. Sessions can be edited, split and combined, and each session can carry a note.\n- Dedicated per-game emulator detection: DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks (Android) and RetroArch (many consoles, by its cores). Recognition depends on exposed game identifiers, files or titles.\n- PC ports and recompiled games run as normal Windows programs and are tracked like any other game. Recognized automatically: Ship of Harkinian (soh.exe) as The Legend of Zelda: Ocarina of Time, 2 Ship 2 Harkinian (2ship.exe) as The Legend of Zelda: Majora's Mask, and Zelda 64: Recompiled (Zelda64Recompiled.exe). A port that is not recognized yet appears in Discovered and is tracked once the player matches it with its game.\n- Library and backlog: grid, list and covers-only views, search, sorting (most played, last played, recently added, tier, shortest main story, IGDB rating), shelves (also shelves that hide their games), a status per game (In progress, Endless, On hold, Finished, 100% completed, DLC / Updates left, Want to play, Want to replay, Not planned, Dropped), S to F tiers, and custom covers and banners (picked from SteamGridDB, uploaded or pasted). Light and dark themes.\n- Journal and milestones: notes and playthroughs for every game (for example New Game+ or a speedrun, each with its own playtime), and PlayCounter's own trophies for lifetime hours, monthly quests and a ladder per game.\n- Adding and starting games: launcher installs join the library on their own after a first import; watched folders add games outside any launcher; a game can be added by title or IGDB ID, also from a Quick add hotkey. An optional Play button starts games from PlayCounter with mouse, keyboard or controller, through their launcher or from their file, with startup arguments if needed; a running game can be stopped or force-stopped. Console mode is a full-screen view with big covers for a TV and a controller.\n- Memory lane: pick a console or the PC and the years played on it, then go through its best-known games and mark the ones played; they join the library, with hours if the player remembers them.\n- Playtimes can be hidden behind dots (all of them, or all except the running session), for a stream for example; PlayCounter keeps counting.\n- Software: optionally counts how long apps such as Discord or Spotify run, on a Software page apart from games.\n- Backups: automatic weekly or daily backups on the PC or in a chosen folder, plus export and import to move to another PC.\n- Help & guides inside the app: step-by-step guides that use sample games.\n- Recorded sessions and history stay on the PC. Matching, metadata, updates and pseudonymous installation presence use online services; optional imports have additional data flows.\n- App languages: ${site.languages.join(", ")}.\n\n## Official pages\n\n- [Features, imports and download](${url("/")})\n- [Guides](${url("/guides/")})\n- [Playtime totals](${url("/total-playtime-across-all-launchers/")})\n- [Set a game's total playtime](${url("/adjust-total-playtime/")})\n- [Battle.net and World of Warcraft](${url("/check-playtime-battle-net/")})\n- [Tracking World of Warcraft: Forever](${url("/track-playtime-wow-forever/")})\n- [Epic Games import](${url("/check-playtime-epic-games/")})\n- [GOG import](${url("/check-playtime-gog-galaxy/")})\n- [PS5 playtime and PlayStation import](${url("/check-playtime-ps5/")})\n- [Nintendo Switch playtime and Nintendo import](${url("/check-playtime-nintendo-switch/")})\n- [Tier lists to fill in and compare, without an account](${url("/tierlists/")}): ${tierLists.map(({ list }) => inEnglish(list.title)).join(", ")}\n- [Which games are recognized, including PC ports](${url("/supported-games/")})\n- [Emulator support](${url("/playtime-tracker-for-emulators/")})\n- [Privacy policy](${url("/datenschutz#en")})\n- [Download verification and source](${url("/is-playcounter-safe/")})\n- [Public desktop source](${site.repository})\n- [Current releases](${site.releases})\n`,
   );
   // Azure treats /path and /path/ as duplicate routes. Emit one rule and let
   // trailingSlash: "auto" normalize file and directory URLs.
@@ -689,9 +837,12 @@ export function buildOutputs() {
   // extensionless alias instead, after SWA's built-in HTML normalization.
   const aliases = [
     "index",
-    ...["guides", ...guides.map((guide) => guide.slug)].map(
-      (slug) => `${slug}/index`,
-    ),
+    ...[
+      "guides",
+      ...guides.map((guide) => guide.slug),
+      "tierlists",
+      ...tierLists.map(({ slug }) => `tierlists/${slug}`),
+    ].map((slug) => `${slug}/index`),
   ];
   const config = {
     trailingSlash: "auto",
@@ -742,20 +893,26 @@ export function buildOutputs() {
         route: "/me/*",
         headers: {
           "Content-Security-Policy":
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-test.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
           "X-Robots-Tag": "noindex",
         },
       },
+      // The Official Lists: the board runs only the site's own scripts, reads
+      // covers from IGDB (also as data, for the picture to share) and tells
+      // the API two counts. Its script and stylesheet keep their names, so
+      // they are asked for anew like the pages.
+      {
+        route: "/tierlists/*",
+        headers: {
+          "Content-Security-Policy": boardPolicy,
+        },
+      },
+      { route: "/l/*", rewrite: "/api/share", methods: ["GET", "HEAD"] },
     ],
     responseOverrides: { 404: { rewrite: "/404.html", statusCode: 404 } },
     mimeTypes: { ".mp4": "video/mp4", ".webm": "video/webm" },
-    globalHeaders: {
-      "Cache-Control": "public, max-age=0, must-revalidate",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
-      "X-Frame-Options": "DENY",
-    },
+    globalHeaders,
+    platform: { apiRuntime: "node:22" },
   };
   outputs.set(
     "staticwebapp.config.json",
@@ -777,6 +934,7 @@ export function buildOutputs() {
     "playcounter-mark.svg",
     "playcounter-mark-small.svg",
     "playcounter-wordmark-on-dark.svg",
+    "playcounter-wordmark-on-light.svg",
     "playcounter-loader.svg",
     "playcounter-loader-static.svg",
     "Bricolage-Grotesque-OFL.txt",
@@ -797,7 +955,7 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const outputs = buildOutputs();
+  const outputs = new Map([...buildOutputs(), ...sharePages()]);
   if (process.argv.includes("--check")) {
     const stale = [...outputs].filter(([path, content]) => {
       try {
@@ -822,6 +980,6 @@ if (
       mkdirSync(dirname(destination), { recursive: true });
       writeFileSync(destination, content);
     }
-    console.log(`Built ${outputs.size} static files in landing/.`);
+    console.log(`Built ${outputs.size} static files in landing/ and website-api/.`);
   }
 }

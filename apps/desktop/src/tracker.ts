@@ -47,12 +47,14 @@ import {
 } from "./automaticBackups";
 import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
+import { previousMatchForSuggestion } from "./communitySuggestion";
 import type {
   CommunityGameAlias,
   CommunityGameSuggestionPayload,
   CommunityGameSuggestionResponse,
   CommunitySuggestionCancelPayload,
   CommunitySuggestionCancelResponse,
+  CommunitySuggestionContext,
   Contribution,ContributionStatus,
   ContributionsResponse,
   EmulatorLaunchContext,
@@ -240,6 +242,7 @@ import {
   resetSleepWatch,
   skipSleepInPicker,
   skipSleepInSession,
+  skipSleepInObservation,
   skipSleepInStretch,
 } from "./sleepGap";
 import { milestoneMetricLabel,pickTopMilestone } from "./desktopOverlays";
@@ -248,11 +251,13 @@ import {
   disposeControllerBridge,
   initializeControllerBridge,
 } from "./controllerBridge";
-import { adapterFor } from "@playcounter/core/emulators/registry";
+import { adapterFor, isEmulatorExe } from "@playcounter/core/emulators/registry";
 import {
   accumulateObservationRuntime,
-  creditableSeconds,
+  finishedPlays,
+  finishOpenPlay,
   reconcileEmulatorReadings,
+  rejectedLookups,
 } from "./emulators/resolve";
 import {
   contentKey,
@@ -260,6 +265,7 @@ import {
   isShareableToken,
 } from "@playcounter/core/emulators/signals";
 import {
+  emulatorFileMessage,
   isShareableEmulatorMapping,
   type EmulatorShareContext,
 } from "./emulators/share";
@@ -382,6 +388,9 @@ type ProcessMatch = {
   process: ProcessSnapshot;
   game: Game;
   startedAt?: string;
+  /** Sleep already left out since `startedAt`. */
+  pausedMs?: number;
+  resumedAt?: string;
   emulator?: EmulatorLaunchContext;
 };
 
@@ -482,8 +491,22 @@ let emulatorRuntime = new Map<string, EmulatorRuntimeState>();
 let emulatorPrivacy = { userName: "", homeDirName: "" };
 let emulatorPrivacyReady = false;
 let emulatorLookupUnavailableUntil = 0;
-let emulatorSharingUnavailableUntil = 0;
-let communityCancelUnavailableUntil = 0;
+let emulatorLookupUnavailableEndpoint = "";
+const emulatorLookupUnavailableById = new Map<string, number>();
+/** What a server cannot do yet. Another server is asked right away. */
+type ServerCooldown = { endpoint: string; until: number };
+let emulatorSharingUnavailable: ServerCooldown | null = null;
+let communityCancelUnavailable: ServerCooldown | null = null;
+
+function isUnavailable(cooldown: ServerCooldown | null, endpoint: string) {
+  return cooldown?.endpoint === endpoint && Date.now() < cooldown.until;
+}
+
+export function resetEmulatorLookupCooldownsForTests() {
+  emulatorLookupUnavailableUntil = 0;
+  emulatorLookupUnavailableEndpoint = "";
+  emulatorLookupUnavailableById.clear();
+}
 const communitySuggestionCancelGuard = new Map<
   string,
   { ref: LocalLinkRef; exeName: string; gameId: number }
@@ -898,8 +921,11 @@ export function hydrate(options: {
     emulatorObservations: (persisted.emulatorObservations ?? []).map(
       (observation) => {
         if (running || observation.kind !== "content") return observation;
-        const { runningSince: _runningSince, ...rest } = observation;
-        return rest;
+        // Counted up to the last checkpoint before PlayCounter closed.
+        return finishOpenPlay(
+          observation,
+          observation.runningSince ?? observation.detectedAt,
+        );
       },
     ),
     notifications: persisted.notifications ?? [],
@@ -1614,7 +1640,7 @@ export async function chooseEmulatorLaunchFile(
     directory: false,
     filters: [
       {
-        name: `${adapter.label} content`,
+        name: adapter.launch.filePattern ?? `${adapter.label} content`,
         extensions: [...adapter.launch.fileExtensions],
       },
     ],
@@ -1845,7 +1871,7 @@ export async function startEmulatorGame(
       directory: false,
       filters: [
         {
-          name: `${adapter.label} content`,
+          name: adapter.launch.filePattern ?? `${adapter.label} content`,
           extensions: [...adapter.launch.fileExtensions],
         },
       ],
@@ -1880,6 +1906,39 @@ export async function startEmulatorGame(
   return outcome;
 }
 
+/** Whether the player still wants this emulator watched. The settings can
+ *  change while a scan waits for the server. */
+function isEmulatorWatched(emulatorId: string) {
+  const { emulatorDetection, ignoredEmulatorIds } =
+    useAppStore.getState().settings;
+  return (
+    emulatorDetection !== false &&
+    !(ignoredEmulatorIds ?? []).some(
+      (id) => id.toLowerCase() === emulatorId.toLowerCase(),
+    )
+  );
+}
+
+/** The emulator games of this scan as they are linked now: the player can
+ *  pick, correct, forget or ignore one while the server answers. */
+function currentEmulatorMatches(resolved: readonly ProcessMatch[]) {
+  const { emulatorMappings } = useAppStore.getState();
+  return [...lastEmulatorRunningKeys].flatMap((contentKey) => {
+    const mapping = emulatorMappings.get(contentKey);
+    if (!mapping || !isEmulatorWatched(mapping.emulatorId)) return [];
+    const match = emulatorMappingToMatch(mapping);
+    if (!match) return [];
+    // One the server just named also knows since when it runs.
+    const known = resolved.find(
+      ({ game, emulator }) =>
+        emulator?.contentKey === contentKey &&
+        game.id === match.game.id &&
+        game.source === match.game.source,
+    );
+    return [known ?? match];
+  });
+}
+
 async function handleProcessSnapshot(
   processes: ProcessSnapshot[],
   reason: string,
@@ -1888,18 +1947,9 @@ async function handleProcessSnapshot(
   const normalized = uniqueProcesses(processes);
   const detectionEnabled =
     useAppStore.getState().settings.emulatorDetection !== false;
-  const ignoredEmulatorIds = new Set(
-    (useAppStore.getState().settings.ignoredEmulatorIds ?? []).map((id) =>
-      id.toLowerCase(),
-    ),
+  const hostProcesses = normalized.filter(
+    (process) => process.emulatorId && isEmulatorWatched(process.emulatorId),
   );
-  const hostProcesses = detectionEnabled
-    ? normalized.filter(
-        (process) =>
-          Boolean(process.emulatorId) &&
-          !ignoredEmulatorIds.has(process.emulatorId!.toLowerCase()),
-      )
-    : [];
   const normalProcesses = normalized.filter((process) => !process.emulatorId);
   const emulatorMatches = detectionEnabled
     ? await applyEmulatorReadings(hostProcesses)
@@ -1922,7 +1972,7 @@ async function handleProcessSnapshot(
   verboseRuntime(`scan ignored: ${formatExeSample(ignored)}`);
   const matches = [
     ...(await resolveProcesses(candidates, { reason })),
-    ...emulatorMatches,
+    ...currentEmulatorMatches(emulatorMatches),
   ];
   recordLaunchTargets(matches);
   logRuntime(`scan resolved matches=${matches.length}`);
@@ -2065,6 +2115,8 @@ async function handleProcessSnapshot(
       }
       startSession(match.process, match.game, {
         startedAt: match.startedAt,
+        pausedMs: match.pausedMs,
+        resumedAt: match.resumedAt,
         emulator: match.emulator,
         origin: "automatic",
         targetPids: group.targetPids,
@@ -2217,6 +2269,7 @@ function rawEmulatorSignals(
     openFiles: process.openFiles ?? undefined,
     recentFile: process.recentFile ?? undefined,
     foregroundApp: process.foregroundApp ?? undefined,
+    retroarch: process.retroarch ?? undefined,
   };
 }
 
@@ -2538,6 +2591,14 @@ async function applyEmulatorReadings(
       logRuntime(`emulator binary learned emulator=${host.emulatorId}`);
     }
   }
+  const isOtherServer =
+    emulatorLookupUnavailableEndpoint !== "" &&
+    state.settings.apiEndpoint !== emulatorLookupUnavailableEndpoint;
+  if (isOtherServer) {
+    emulatorLookupUnavailableById.clear();
+    emulatorLookupUnavailableUntil = 0;
+  }
+  emulatorLookupUnavailableEndpoint = state.settings.apiEndpoint;
   const lookupEnabled =
     state.settings.emulatorContentLookup !== false &&
     !isOfflineStatus(state.backendHealth.status) &&
@@ -2551,13 +2612,22 @@ async function applyEmulatorReadings(
   }
   const reconciled = reconcileEmulatorReadings({
     readings: readEmulatorSignals(hosts, associations),
-    observations: state.emulatorObservations.filter(
-      (observation) => !associations.byAlias.get(observation.key),
-    ),
+    observations: state.emulatorObservations
+      .filter((observation) => !associations.byAlias.get(observation.key))
+      .map((observation) =>
+        isOtherServer && observation.kind === "content"
+          ? { ...observation, lastCheckedAt: undefined }
+          : observation,
+      ),
     mappings: state.emulatorMappings,
     runtime: emulatorRuntime,
     now,
     lookupEnabled,
+    unsupportedEmulators: new Set(
+      [...emulatorLookupUnavailableById]
+        .filter(([, until]) => now < until)
+        .map(([emulatorId]) => emulatorId),
+    ),
     retryMs: PENDING_COMMUNITY_RETRY_MS,
   });
   lastEmulatorRunningKeys = reconciled.runningKeys;
@@ -2592,55 +2662,11 @@ async function applyEmulatorReadings(
     return matches;
   }
 
-  try {
-    const response = await requestJsonResponse<EmulatorResolveResponse>(
-      `${state.settings.apiEndpoint}/api/emulator/resolve`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        timeoutMs: API_REQUEST_TIMEOUT_MS,
-        body: JSON.stringify({ items: resolveIntent.items }),
-      },
-    );
-    if (!response.ok) {
-      if (response.status === 404 || response.status === 501) {
-        emulatorLookupUnavailableUntil = Date.now() + 30 * 60_000;
-      }
-      throw responseError(response);
-    }
-    const body = response.data;
-    const results = new Map(body.results.map((result) => [result.key, result]));
-    for (const item of resolveIntent.items) {
-      const result = results.get(item.key);
-      const observation = useAppStore
-        .getState()
-        .emulatorObservations.find(
-          (candidate): candidate is EmulatorContentObservation =>
-            candidate.kind === "content" && candidate.key === item.key,
-        );
-      if (!observation) continue;
-      if (
-        result?.game &&
-        (result.confidence === "curated" || result.confidence === "probable") &&
-        observation.autoResolve !== false
-      ) {
-        const match = applyEmulatorResolution(
-          observation.key,
-          result.game,
-          result.confidence,
-          observation.trust,
-        );
-        if (match) matches.push(match);
-        continue;
-      }
-      useAppStore.getState().setEmulatorObservation({
-        ...observation,
-        state: result?.candidates?.length ? "ambiguous" : "unknown",
-        candidates: result?.candidates,
-      });
-    }
-  } catch (error) {
-    for (const item of resolveIntent.items) {
+  type LookupItems = typeof resolveIntent.items;
+  const endpoint = `${state.settings.apiEndpoint}/api/emulator/resolve`;
+
+  const failLookup = (items: LookupItems, error: unknown) => {
+    for (const item of items) {
       const observation = useAppStore
         .getState()
         .emulatorObservations.find(
@@ -2656,13 +2682,99 @@ async function applyEmulatorReadings(
       }
     }
     state.addApiRequestLogEntry({
-      endpoint: `${state.settings.apiEndpoint}/api/emulator/resolve`,
-      exeName: `Emulator: ${resolveIntent.items.length} content token(s)`,
+      endpoint,
+      exeName: `Emulator: ${items.length} content token(s)`,
       status: "error",
       detail: formatError(error),
     });
     verboseRuntime(`emulator resolve unavailable: ${formatError(error)}`);
-  }
+  };
+
+  const lookUp = async (items: LookupItems, canRetry: boolean) => {
+    try {
+      const response = await requestJsonResponse<EmulatorResolveResponse>(
+        endpoint,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          timeoutMs: API_REQUEST_TIMEOUT_MS,
+          body: JSON.stringify({ items }),
+        },
+      );
+      const { settings } = useAppStore.getState();
+      if (
+        settings.apiEndpoint !== state.settings.apiEndpoint ||
+        settings.emulatorContentLookup === false
+      ) {
+        return;
+      }
+      if (!response.ok) {
+        if (response.status === 400) {
+          const { rejected, unsupported } = rejectedLookups(
+            response.errorBody,
+            items,
+          );
+          for (const emulatorId of unsupported) {
+            emulatorLookupUnavailableById.set(
+              emulatorId,
+              Date.now() + 30 * 60_000,
+            );
+          }
+          const others = items.filter(
+            (item) => !rejected.has(item) && isEmulatorWatched(item.emulatorId),
+          );
+          if (canRetry && rejected.size > 0 && others.length > 0) {
+            failLookup([...rejected], responseError(response));
+            await lookUp(others, false);
+            return;
+          }
+        }
+        if (response.status === 404 || response.status === 501) {
+          emulatorLookupUnavailableUntil = Date.now() + 30 * 60_000;
+        }
+        throw responseError(response);
+      }
+      const results = new Map(
+        response.data.results.map((result) => [result.key, result]),
+      );
+      for (const item of items) {
+        const result = results.get(item.key);
+        const observation = useAppStore
+          .getState()
+          .emulatorObservations.find(
+            (candidate): candidate is EmulatorContentObservation =>
+              candidate.kind === "content" && candidate.key === item.key,
+          );
+        if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
+        if (
+          result?.game &&
+          (result.confidence === "curated" ||
+            result.confidence === "probable") &&
+          observation.autoResolve !== false
+        ) {
+          const match = applyEmulatorResolution(
+            observation.key,
+            result.game,
+            result.confidence,
+            observation.trust,
+          );
+          if (match) matches.push(match);
+          continue;
+        }
+        const candidates =
+          result?.candidates ?? (result?.game ? [result.game] : undefined);
+        useAppStore.getState().setEmulatorObservation({
+          ...observation,
+          state: candidates?.length ? "ambiguous" : "unknown",
+          candidates,
+        });
+      }
+    } catch (error) {
+      failLookup(items, error);
+    }
+  };
+
+  await lookUp(resolveIntent.items, true);
   await learnEmulatorContentTargets(hosts, nowIso);
   return matches;
 }
@@ -2682,13 +2794,35 @@ function applyEmulatorResolution(
 
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const accumulated = creditableSeconds(observation, now);
   const emulator = observationLaunchContext(observation);
-  if (
-    accumulated > 0 &&
-    (observation.endedAt || accumulated >= MIN_BACKFILL_SECONDS)
-  ) {
-    const endedAt = observation.endedAt ?? nowIso;
+  const open = observation.endedAt ? undefined : observation.openPlay;
+  const finished = finishedPlays(observation, now).map((play) => ({
+    ...play,
+    elsewhere: observation.countedElsewhere,
+  }));
+  // The open play becomes the running session. If the game already has one,
+  // that one counts, and only what came before it is added.
+  const playing =
+    open &&
+    state.activeSessions.find(
+      (session) =>
+        sessionIdentityKey(session) ===
+        activeSessionKey(game.id, game.source, game.igdbId),
+    );
+  if (open && playing) {
+    const seconds = playedSeconds(open, Date.parse(playing.startedAt));
+    if (seconds >= MIN_BACKFILL_SECONDS) {
+      finished.push({
+        startedAt: new Date(
+          Date.parse(playing.startedAt) - seconds * 1000,
+        ).toISOString(),
+        endedAt: playing.startedAt,
+        seconds,
+        elsewhere: undefined,
+      });
+    }
+  }
+  for (const { startedAt, endedAt, seconds, elsewhere } of finished) {
     useAppStore.getState().addSession({
       id: createSessionId(),
       gameId: game.id,
@@ -2697,13 +2831,11 @@ function applyEmulatorResolution(
       coverUrl: game.coverUrl,
       source: game.source,
       exeName: "",
-      startedAt: new Date(
-        Date.parse(endedAt) - accumulated * 1000,
-      ).toISOString(),
+      startedAt,
       endedAt,
-      durationSeconds: accumulated,
+      durationSeconds: seconds,
       emulator,
-      ...(observation.countedElsewhere ? {} : playedHere()),
+      ...(elsewhere ? {} : playedHere()),
     });
   }
 
@@ -2733,13 +2865,18 @@ function applyEmulatorResolution(
   logRuntime(
     `emulator mapped ${observation.label} ${observation.display} -> ${game.name}`,
   );
-  return observation.endedAt ? null : emulatorMappingToMatch(mapping, nowIso);
+  const match = observation.endedAt ? null : emulatorMappingToMatch(mapping);
+  return (
+    match && {
+      ...match,
+      startedAt: open?.startedAt ?? nowIso,
+      pausedMs: open?.pausedMs,
+      resumedAt: open?.resumedAt,
+    }
+  );
 }
 
-function emulatorMappingToMatch(
-  mapping: EmulatorMapping,
-  startedAt?: string,
-): ProcessMatch | null {
+function emulatorMappingToMatch(mapping: EmulatorMapping): ProcessMatch | null {
   if (
     mapping.decision !== "game" ||
     mapping.gameId === undefined ||
@@ -2760,7 +2897,6 @@ function emulatorMappingToMatch(
       coverUrl: mapping.coverUrl ?? "",
       source: mapping.source ?? "igdb",
     },
-    startedAt,
     emulator: mappingLaunchContext(mapping),
   };
 }
@@ -2938,6 +3074,7 @@ async function resolveProcesses(
     options.reason === "startup" ||
     options.reason === "enrichment";
   let resultsByExe: MatchResults;
+  const linkedMeanwhile = new Set<ProcessSnapshot>();
   if (automatic) {
     // Network work never holds the local polling loop. A response is
     // consumed only after a fresh scan has checked paths and local links.
@@ -2956,10 +3093,27 @@ async function resolveProcesses(
     // An explicit retry supersedes any automatic lookup in progress.
     if (options.reason) context.background?.abort();
     resultsByExe = await queryProcessMatches(queryProcesses, context);
+    // The player can link, correct or remove a game while the server answers.
+    const { exeCache, scopedExeLinks } = useAppStore.getState();
+    matches.length = 0;
+    for (const process of processes) {
+      if (options.forceQueryKeys?.has(processCacheKey(process))) continue;
+      const linked = resolveCachedProcess(
+        process,
+        exeCache,
+        scopedExeLinks,
+        now,
+        ttlMs,
+      );
+      if (linked.state !== "matched") continue;
+      matches.push({ process, game: linked.game });
+      linkedMeanwhile.add(process);
+    }
     if (!isCurrentMatchContext(context)) return matches;
   }
 
   for (const process of queryProcesses) {
+    if (linkedMeanwhile.has(process)) continue;
     if (automatic && !ready?.instances.has(lookupInstance(process))) continue;
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.
@@ -4266,7 +4420,12 @@ export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
 ): Promise<Game[]> {
-  const value = query.trim();
+  // The server takes 120. Half an emoji at the cut could not be sent.
+  const value = query
+    .trim()
+    .slice(0, 120)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trim();
   if (!value) return [];
   const endpoint = useAppStore
     .getState()
@@ -4275,6 +4434,20 @@ export async function searchEmulatorGames(
     `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}`,
     { timeoutMs: API_REQUEST_TIMEOUT_MS },
   );
+  if (response.status === 400) {
+    // Older backends without this emulator's resolver reject the emulatorId
+    // with HTTP 400. Fall back to general IGDB search so the player still gets
+    // real database game IDs, covers, and platform tags.
+    const fallback = await requestJsonResponse<GameMetadataResponse>(
+      `${endpoint}/api/games/search?query=${encodeURIComponent(value)}&mainGamesAndRemastersOnly=false`,
+      { timeoutMs: API_REQUEST_TIMEOUT_MS },
+    );
+    if (!fallback.ok) throw responseError(fallback);
+    return fallback.data.games.map((game) => ({
+      ...game,
+      source: game.source ?? "igdb",
+    }));
+  }
   if (!response.ok) throw responseError(response);
   return response.data.games.map((game) => ({
     ...game,
@@ -4298,7 +4471,10 @@ export function emulatorShareRuntimeContext(): EmulatorShareContext {
     privacyReady: emulatorPrivacyReady,
     installUuid: state.installUuid,
     offline: isOfflineStatus(state.backendHealth.status),
-    serverUnavailable: Date.now() < emulatorSharingUnavailableUntil,
+    serverUnavailable: isUnavailable(
+      emulatorSharingUnavailable,
+      state.settings.apiEndpoint,
+    ),
   };
 }
 
@@ -4338,7 +4514,10 @@ export async function shareEmulatorMapping(
         }),
       });
     if (response.status === 404 || response.status === 501) {
-      emulatorSharingUnavailableUntil = Date.now() + 30 * 60_000;
+      emulatorSharingUnavailable = {
+        endpoint: state.settings.apiEndpoint,
+        until: Date.now() + 30 * 60_000,
+      };
       return { kind: "unavailable" };
     }
     if (!response.ok) {
@@ -4358,7 +4537,14 @@ export async function shareEmulatorMapping(
       submittedAt: new Date().toISOString(),
       curatedGameName: body.game?.name,
     };
-    useAppStore.getState().setEmulatorMapping({ ...mapping, share });
+    // The player can pick another game, forget or ignore this one while the
+    // server answers: only a link that still names the shared game is marked.
+    const current = useAppStore.getState().emulatorMappings.get(contentKey);
+    const isStillLinked =
+      current?.decision === "game" && current.gameId === mapping.gameId;
+    if (isStillLinked) {
+      useAppStore.getState().setEmulatorMapping({ ...current, share });
+    }
     if (share.status !== "already_curated") {
       const seenStatus: ContributionStatus = share.status;
       const key = emulatorContributionKey({
@@ -4373,7 +4559,7 @@ export async function shareEmulatorMapping(
           [key]: seenStatus,
         },
       }));
-      if (share.status === "rejected") {
+      if (share.status === "rejected" && isStillLinked) {
         const notification = emulatorContributionNotification(
           {
             emulatorId: mapping.emulatorId,
@@ -4492,6 +4678,8 @@ export async function selectEmulatorGame(contentKey: string, game: Game) {
   if (match) {
     startSession(match.process, match.game, {
       startedAt: match.startedAt,
+      pausedMs: match.pausedMs,
+      resumedAt: match.resumedAt,
       emulator: match.emulator,
       origin: "manual",
     });
@@ -4547,9 +4735,7 @@ export async function forgetEmulatorMapping(contentKey: string) {
   if (!mapping) return;
   await endActiveEmulatorRoute(contentKey);
   state.removeEmulatorMapping(contentKey);
-  if (lastEmulatorRunningKeys.has(contentKey)) {
-    state.setEmulatorObservation(observationFromMapping(mapping));
-  }
+  state.setEmulatorObservation(observationFromMapping(mapping));
   persist();
   void requestProcessScan("after emulator mapping forgotten");
 }
@@ -4628,10 +4814,12 @@ async function endActiveEmulatorRoute(contentKey: string) {
   if (active) await endSession(active, undefined, "route-change");
 }
 
+/** Takes the place of a forgotten link, so that the next scan asks. */
 function observationFromMapping(
   mapping: EmulatorMapping,
 ): EmulatorContentObservation {
   const now = new Date().toISOString();
+  const isRunning = lastEmulatorRunningKeys.has(mapping.contentKey);
   return {
     kind: "content",
     key: mapping.contentKey,
@@ -4658,10 +4846,9 @@ function observationFromMapping(
           }),
     searchHint: mapping.display,
     state: "unknown",
+    autoResolve: false,
     detectedAt: now,
-    runningSince: lastEmulatorRunningKeys.has(mapping.contentKey)
-      ? now
-      : undefined,
+    ...(isRunning ? { runningSince: now } : { endedAt: now }),
   };
 }
 
@@ -5184,6 +5371,7 @@ export type MarkAsSoftwareOutcome =
 export async function markExecutableAsSoftware(
   exeName: string,
   input: { name: string; coverUrl?: string; share: boolean },
+  context: CommunitySuggestionContext = { origin: "discovered" },
 ): Promise<MarkAsSoftwareOutcome> {
   const name = input.name.trim();
   if (!name) throw new Error(t("A name is required."));
@@ -5208,6 +5396,8 @@ export async function markExecutableAsSoftware(
       ...(coverUrl ? { coverUrl } : {}),
       installUuid: state.installUuid ?? undefined,
       kind: "tool",
+      origin: context.origin,
+      previousMatch: context.previousMatch,
     };
     const response = await requestJsonResponse<CommunityGameSuggestionResponse>(
       endpoint,
@@ -5291,7 +5481,13 @@ export async function markTrackedExecutableAsSoftware(
       lastCheckedAt: new Date().toISOString(),
     });
   }
-  return markExecutableAsSoftware(exeName, input);
+  return markExecutableAsSoftware(exeName, input, {
+    origin: ambiguous ? "ambiguous_picker" : "wrong_game",
+    previousMatch:
+      existing?.state === "matched"
+        ? previousMatchForSuggestion(existing)
+        : undefined,
+  });
 }
 
 /**
@@ -7112,7 +7308,7 @@ function skipTimeAsleep() {
       ),
       emulatorObservations: state.emulatorObservations.map((observation) =>
         observation.kind === "content"
-          ? skipSleepInStretch(observation, gap)
+          ? skipSleepInObservation(observation, gap)
           : observation,
       ),
       exeCache,
@@ -7175,6 +7371,7 @@ export function persist() {
     }
   } else if (result.status === "failed") {
     logRuntime("local persistence failed after retry");
+    useAppStore.setState({ saveFailed: true });
     state.addToast({
       tone: "error",
       title: t("Changes could not be saved"),
@@ -7953,7 +8150,7 @@ export async function cancelCommunitySuggestion(
   if (!state.installUuid) {
     return { kind: "failed", error: t("No install identity available.") };
   }
-  if (Date.now() < communityCancelUnavailableUntil) {
+  if (isUnavailable(communityCancelUnavailable, state.settings.apiEndpoint)) {
     return { kind: "unavailable" };
   }
 
@@ -7972,7 +8169,10 @@ export async function cancelCommunitySuggestion(
         body: JSON.stringify(payload),
       });
     if (response.status === 404 || response.status === 501) {
-      communityCancelUnavailableUntil = Date.now() + 30 * 60_000;
+      communityCancelUnavailable = {
+        endpoint: state.settings.apiEndpoint,
+        until: Date.now() + 30 * 60_000,
+      };
       return { kind: "unavailable" };
     }
     if (!response.ok) {
@@ -8112,6 +8312,7 @@ export type LocalLinkShareOutcome =
 
 export async function submitLocalLinkToCommunity(
   ref: LocalLinkRef,
+  context: CommunitySuggestionContext = { origin: "my_games" },
   signal?: AbortSignal,
 ): Promise<LocalLinkShareOutcome> {
   signal?.throwIfAborted();
@@ -8127,6 +8328,16 @@ export async function submitLocalLinkToCommunity(
   ) {
     return { kind: "not-applicable" };
   }
+  if (isEmulatorExe(link.exeName)) {
+    return { kind: "failed", error: emulatorFileMessage(link.exeName) };
+  }
+  // The player can pick another game or remove the link while the server
+  // answers: then the answer changes nothing.
+  const isStillLinked = () => {
+    const { exeCache, scopedExeLinks } = useAppStore.getState();
+    const current = findLocalLink(ref, exeCache, scopedExeLinks);
+    return current?.source === "custom" && current.igdbId === link.igdbId;
+  };
   const endpoint = `${state.settings.apiEndpoint.replace(/\/+$/, "")}/api/community/suggestions`;
   try {
     const response = await requestJsonResponse<CommunityGameSuggestionResponse>(
@@ -8142,6 +8353,8 @@ export async function submitLocalLinkToCommunity(
           coverUrl: link.coverUrl,
           igdbId: link.igdbId,
           installUuid: state.installUuid ?? undefined,
+          origin: context.origin,
+          previousMatch: context.previousMatch,
           // Game.exe and co.: review sees that the file is one several games
           // ship, and approving it adds a choice instead of a match.
           ...(isGenericExeName(link.exeName) ? { sharedFile: true } : {}),
@@ -8153,6 +8366,7 @@ export async function submitLocalLinkToCommunity(
     }
     const result = response.data;
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     if (result.igdbGame) {
       applyLocalLinkGameMatch(ref, result.igdbGame);
       return { kind: "already-known" };
@@ -8186,6 +8400,7 @@ export async function submitLocalLinkToCommunity(
     return { kind: "submitted" };
   } catch (error) {
     signal?.throwIfAborted();
+    if (!isStillLinked()) return { kind: "not-applicable" };
     useAppStore.setState((current) =>
       writeLocalLink(current, ref, { shareState: "failed" }),
     );
@@ -8205,6 +8420,7 @@ export async function submitLocalLinkToCommunity(
 export async function sendSharedFileGame(
   exeName: string,
   game: Pick<Game, "id" | "source">,
+  context: CommunitySuggestionContext = { origin: "my_games" },
 ): Promise<boolean> {
   const state = useAppStore.getState();
   if (
@@ -8226,7 +8442,7 @@ export async function sendSharedFileGame(
     .map(([linkKey]): LocalLinkRef => ({ kind: "scoped", key: linkKey }));
   let sent = false;
   for (const ref of refs) {
-    const outcome = await submitLocalLinkToCommunity(ref);
+    const outcome = await submitLocalLinkToCommunity(ref, context);
     if (outcome.kind === "submitted") sent = true;
   }
   return sent;
@@ -9507,6 +9723,7 @@ export function clearLocalLibrary() {
     archivedPhoneGames: {},
     gameJournals: {},
     personalShelves: [],
+    tierLists: [],
     archivedPlaythroughSeconds: {},
     archivedCounts: {},
     journalTarget: null,

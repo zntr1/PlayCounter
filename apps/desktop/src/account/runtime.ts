@@ -5,6 +5,7 @@ import type {
   AccountHolds,
   AccountRecord,
   ContributionsResponse,
+  CreateSharePayload,
   ProfileBadgeId,
   Session,
 } from "@playcounter/shared";
@@ -601,6 +602,25 @@ async function syncInTurn(
   }
   return status;
 }
+
+/** Whether the account has exactly this content of a record, as far as this
+ *  PC knows. Without an account: no. */
+export function accountHas(kind: string, key: string, content: unknown) {
+  return sync?.isInAccount(kind, key, content) ?? false;
+}
+
+/** The account's version of a record with exactly this content; null when it
+ *  has none, or another one. */
+export function accountVersion(kind: string, key: string, content: unknown) {
+  return sync?.versionInAccount(kind, key, content) ?? null;
+}
+
+/** The links to the player's own lists. All three throw AccountApiError. */
+export const shareLinks = {
+  list: () => server.shares(),
+  create: (payload: CreateSharePayload) => server.createShare(payload),
+  turnOff: (id: string) => server.removeShare(id),
+};
 
 /** "Sync now", and coming back to the window: send, and ask for changes. */
 export function syncNow() {

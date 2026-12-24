@@ -127,7 +127,7 @@
   "Emulators": "模拟器",
   "Reads the loaded game file, the window title, and the start-up options of the emulator on this PC to work out which game is running. Full paths and window titles never leave your PC.": "读取这台电脑上模拟器加载的游戏文件、窗口标题和启动选项，以判断正在运行哪个游戏。完整路径和窗口标题永远不会离开你的电脑。",
   "Detect emulator games": "检测模拟器游戏",
-  "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles stay on this PC.": "发送识别出的游戏文件名或光盘 ID，用于在数据库中查找。文件夹路径和不明确的窗口标题保留在这台电脑上。",
+  "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles are not sent.": "发送识别出的游戏文件名或光盘 ID，用于在数据库中查找。文件夹路径和不明确的窗口标题不会被发送。",
   "Look up recognized content": "查找已识别的内容",
   "Enabled": "已启用",
   "Change program": "更改程序",

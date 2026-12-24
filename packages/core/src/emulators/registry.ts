@@ -1,7 +1,9 @@
 import type { EmulatorId } from "@playcounter/shared";
 import { azaharAdapter } from "./azahar";
 import { bluestacksAdapter } from "./bluestacks";
+import { mesenAdapter, project64Adapter, snes9xAdapter } from "./cartridge";
 import { cemuAdapter } from "./cemu";
+import { flycastAdapter, xemuAdapter } from "./disc";
 import { dosboxAdapter } from "./dosbox";
 import { dolphinAdapter } from "./dolphin";
 import { duckstationAdapter } from "./duckstation";
@@ -10,10 +12,12 @@ import { melondsAdapter } from "./melonds";
 import { mgbaAdapter } from "./mgba";
 import { pcsx2Adapter } from "./pcsx2";
 import { ppssppAdapter } from "./ppsspp";
+import { retroarchAdapter } from "./retroarch";
 import { rpcs3Adapter } from "./rpcs3";
 import { ryujinxAdapter } from "./ryujinx";
 import { shadps4Adapter } from "./shadps4";
 import type { EmulatorAdapter } from "./types";
+import { vita3kAdapter } from "./vita3k";
 import { xeniaAdapter } from "./xenia";
 import { suyuAdapter, yuzuAdapter } from "./yuzu";
 import { appLocale } from "../text";
@@ -38,6 +42,13 @@ const adapters = {
   xenia: xeniaAdapter,
   shadps4: shadps4Adapter,
   bluestacks: bluestacksAdapter,
+  project64: project64Adapter,
+  snes9x: snes9xAdapter,
+  mesen: mesenAdapter,
+  vita3k: vita3kAdapter,
+  xemu: xemuAdapter,
+  flycast: flycastAdapter,
+  retroarch: retroarchAdapter,
 } satisfies Record<EmulatorId, EmulatorAdapter>;
 
 export const EMULATORS: readonly EmulatorAdapter[] = Object.values(adapters);

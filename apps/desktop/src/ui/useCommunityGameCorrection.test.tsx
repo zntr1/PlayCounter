@@ -5,6 +5,7 @@ import type { CommunityMetadataCandidate } from "@playcounter/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestJson } from "../requestJson";
 import { linkServerKnownFiles } from "../tracker";
+import { previousMatchForSuggestion } from "../communitySuggestion";
 import { useCommunityGameCorrection } from "./useCommunityGameCorrection";
 
 vi.mock("../requestJson", () => ({ requestJson: vi.fn() }));
@@ -55,6 +56,7 @@ beforeEach(async () => {
   vi.mocked(linkServerKnownFiles).mockReset();
   props = {
     exeName: "Dots.exe",
+    context: { origin: "discovered" },
     onKnownGame: vi.fn(),
     onRejected: vi.fn(),
     onSuggested: vi.fn(),
@@ -72,6 +74,41 @@ afterEach(async () => {
 });
 
 describe("community correction flow", () => {
+  it("sends a correction without exposing local session or custom game data", async () => {
+    const previous = {
+      gameId: 80,
+      source: "community" as const,
+      igdbId: 201559,
+      gameName: "Private name",
+      exePath: "Private path",
+    };
+    await render({
+      context: {
+        origin: "wrong_game",
+        previousMatch: previousMatchForSuggestion(previous),
+      },
+    });
+    requestMock.mockResolvedValueOnce({ id: 7 });
+    await act(() => current.applyCandidate(candidate));
+    await act(() => current.submit());
+    const body = JSON.parse(String(requestMock.mock.calls[0][1]?.body));
+    expect(body.origin).toBe("wrong_game");
+    expect(body.previousMatch).toEqual({
+      source: "community",
+      gameId: 80,
+      igdbId: 201559,
+    });
+    expect(
+      previousMatchForSuggestion({ ...previous, source: "custom", gameId: -7 }),
+    ).toEqual({
+      source: "custom",
+      igdbId: 201559,
+    });
+    expect(
+      previousMatchForSuggestion({ source: "custom", gameId: -7 }),
+    ).toBeUndefined();
+  });
+
   it("keeps the new query results when an older reply arrives last", async () => {
     const oldReply = deferred<unknown>();
     requestMock.mockReturnValueOnce(oldReply.promise);
@@ -228,6 +265,7 @@ describe("community correction flow", () => {
       expect(requestMock).toHaveBeenCalledOnce();
       expect(JSON.parse(requestMock.mock.calls[0][1]!.body as string)).toEqual({
         exeName: "Dots.exe",
+        origin: "discovered",
         name: candidate.name,
         coverUrl: candidate.coverUrl,
         igdbId: candidate.igdbId,

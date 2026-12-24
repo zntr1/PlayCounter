@@ -127,7 +127,7 @@
   "Emulators": "Emulatory",
   "Reads the loaded game file, the window title, and the start-up options of the emulator on this PC to work out which game is running. Full paths and window titles never leave your PC.": "Odczytuje wczytany plik gry, tytuł okna i opcje uruchamiania emulatora na tym PC, aby ustalić, która gra działa. Pełne ścieżki i tytuły okien nigdy nie opuszczają twojego PC.",
   "Detect emulator games": "Wykrywaj gry w emulatorach",
-  "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles stay on this PC.": "Wysyła nazwę rozpoznanego pliku gry lub ID płyty, aby wyszukać je w bazie danych. Ścieżki folderów i niejasne tytuły okien zostają na tym PC.",
+  "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles are not sent.": "Wysyła nazwę rozpoznanego pliku gry lub ID płyty, aby wyszukać je w bazie danych. Ścieżki folderów i niejasne tytuły okien nie są wysyłane.",
   "Look up recognized content": "Wyszukuj rozpoznaną zawartość",
   "Enabled": "Włączony",
   "Change program": "Zmień program",

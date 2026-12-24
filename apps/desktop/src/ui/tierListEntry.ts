@@ -37,10 +37,4 @@ export type TemporaryTierGame = {
 export const useTemporaryTierGames = create<{
   games: TemporaryTierGame[];
   borrowed: string[];
-  /** The free list's places by game key: a list on another basis
-   *  ("Soulslikes, easiest to hardest") that never changes a game's own
-   *  tier and is never saved (Phil, 2026-12-15). Null: nothing placed. */
-  free: Record<string, FreeTierPlace> | null;
-}>(() => ({ games: [], borrowed: [], free: null }));
-
-export type FreeTierPlace = { tier: GameTier; tierPos?: number };
+}>(() => ({ games: [], borrowed: [] }));

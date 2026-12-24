@@ -1689,7 +1689,7 @@ mod csp_policy_tests {
             .as_str()
             .expect("tauri.test.conf.json must set a non-null CSP string");
         assert_strict_csp(test_csp, "tauri.test.conf.json");
-        assert!(test_csp.contains("https://app-playcounter-api-001.azurewebsites.net"));
+        assert!(test_csp.contains("https://app-playcounter-api-test.azurewebsites.net"));
     }
 
     #[test]

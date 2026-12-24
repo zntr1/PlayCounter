@@ -13,10 +13,13 @@ import {
   type AccountSignInFinishResponse,
   type AccountSignInStartPayload,
   type ContributionsResponse,
+  type CreateSharePayload,
   type LiveActionsResponse,
   type LiveStatePayload,
   type LiveStateResponse,
+  type OwnShare,
   type ProfileBadgeId,
+  type SharesResponse,
 } from "@playcounter/shared";
 import { requestWithTimeout } from "../requestJson";
 import {
@@ -83,6 +86,7 @@ export function accountServer(connection: AccountConnection) {
             message?: unknown;
             code?: unknown;
             minAppVersion?: unknown;
+            igdbIds?: unknown;
           };
           throw new AccountApiError(
             response.status,
@@ -95,6 +99,9 @@ export function accountServer(connection: AccountConnection) {
                 typeof details.minAppVersion === "string"
                   ? details.minAppVersion
                   : undefined,
+              igdbIds: Array.isArray(details.igdbIds)
+                ? details.igdbIds
+                : undefined,
             },
           );
         }
@@ -176,6 +183,18 @@ export function accountServer(connection: AccountConnection) {
     /** Ends the sign-in of every PC of the account but this one. */
     signOutOthers: () =>
       call<null>("POST", "/api/account/sign-out-others", { signedIn: true }),
+
+    /** The links to the player's own lists. */
+    shares: () =>
+      call<SharesResponse>("GET", "/api/account/shares", { signedIn: true }),
+    createShare: (payload: CreateSharePayload) =>
+      call<OwnShare>("POST", "/api/account/shares", {
+        body: payload,
+        signedIn: true,
+      }),
+    /** Turns a link off, for good. */
+    removeShare: (id: string) =>
+      call<null>("DELETE", `/api/account/shares/${id}`, { signedIn: true }),
 
     /** Whether an iPhone is there to see what runs (phoneCompanion.ts). */
     liveWanted: () =>
