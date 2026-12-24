@@ -14,7 +14,7 @@ const headers = JSON.parse(file("headers.json"));
 const apiOf = (host) =>
   process.env.VITE_PLAYCOUNTER_API_URL ||
   (host === "test.playcounter.app"
-    ? "https://app-playcounter-api-001.azurewebsites.net"
+    ? "https://app-playcounter-api-test.azurewebsites.net"
     : "https://api.playcounter.app");
 
 const escaped = (value) =>

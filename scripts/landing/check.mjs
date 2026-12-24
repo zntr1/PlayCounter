@@ -355,7 +355,7 @@ assert.equal(
     asked.push(url);
     throw new TypeError("offline");
   });
-  assert.match(asked.at(-1), /^https:\/\/app-playcounter-api-001\./);
+  assert.match(asked.at(-1), /^https:\/\/app-playcounter-api-test\./);
   assert.equal(failed.status, 200);
   assert.match(failed.body, /id="tierlist-data"><\/script>/);
 

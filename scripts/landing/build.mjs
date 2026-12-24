@@ -780,7 +780,7 @@ const globalHeaders = {
   "X-Frame-Options": "DENY",
 };
 const boardPolicy =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://images.igdb.com data: blob:; font-src 'self' data:; connect-src 'self' data: https://images.igdb.com https://api.playcounter.app https://app-playcounter-api-test.azurewebsites.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 export function buildOutputs() {
   const outputs = new Map([
@@ -893,7 +893,7 @@ export function buildOutputs() {
         route: "/me/*",
         headers: {
           "Content-Security-Policy":
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-001.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src https://api.playcounter.app https://app-playcounter-api-test.azurewebsites.net; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
           "X-Robots-Tag": "noindex",
         },
       },
