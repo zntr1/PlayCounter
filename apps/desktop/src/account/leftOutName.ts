@@ -1,5 +1,6 @@
 import type { LeftOut } from "@playcounter/core/account/changes";
 import { parseToolTimeKey } from "@playcounter/core/account/records";
+import { OWN_TIER_LIST_KIND } from "@playcounter/core/ownTierList";
 
 /* What a record the account cannot store (changes.ts, sendable) is called
    for the player: Settings says which entry stays on this PC, in words the
@@ -13,6 +14,7 @@ export type NamesKnown = {
   libraryImports: ReadonlyMap<string, GameOf>;
   playcounterLibrary: ReadonlyMap<string, GameOf>;
   personalShelves: readonly { id: string; name: string }[];
+  tierLists: readonly { id: string; name: string }[];
   emulatorMappings: ReadonlyMap<string, { gameName?: string }>;
 };
 type GameOf = { name: string; source: string; gameId: number };
@@ -51,6 +53,9 @@ export function leftOutName(
     return (
       known.personalShelves.find((shelf) => shelf.id === key)?.name ?? null
     );
+  }
+  if (kind === OWN_TIER_LIST_KIND) {
+    return known.tierLists.find((list) => list.id === key)?.name ?? null;
   }
   if (kind === "emulator-game") {
     return known.emulatorMappings.get(key)?.gameName || null;

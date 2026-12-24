@@ -28,6 +28,12 @@ import {
   savedListRecord,
   savedMapKind,
 } from "./records";
+import {
+  conflictCopy,
+  OWN_TIER_LIST_KIND,
+  readOwnTierLists,
+  sameList,
+} from "../ownTierList";
 
 /* A second library is added to the one that is there
    (docs/account-merge-plan.md, Part A). At a sign-in the account's library
@@ -214,6 +220,27 @@ export function addLibrary(
       list.push(shelf);
     }
     set("personalShelves", list, list.length > shelves.length);
+  }
+
+  // ── The player's own tier lists. ───────────────────────────────────────
+  {
+    const lists = readOwnTierLists(there.tierLists);
+    const byId = new Map(lists.map((list) => [list.id, list]));
+    for (const list of readOwnTierLists(added.tierLists)) {
+      const here = byId.get(list.id);
+      // Another version of a list that is there is kept beside it.
+      const taken =
+        here && !sameList(here, list)
+          ? conflictCopy(list, (id) => (byId.has(id) ? [byId.get(id)] : []))
+          : list;
+      if (byId.has(taken.id)) {
+        count(OWN_TIER_LIST_KIND).same += 1;
+        continue;
+      }
+      if (!takes(OWN_TIER_LIST_KIND, taken.id)) continue;
+      byId.set(taken.id, taken);
+    }
+    if (byId.size > lists.length) saved.tierLists = [...byId.values()];
   }
 
   // ── What was decided per game. ─────────────────────────────────────────

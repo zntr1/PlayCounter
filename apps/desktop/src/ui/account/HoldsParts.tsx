@@ -78,7 +78,7 @@ export function holdText(id: HoldId): HoldText {
 export function alwaysHeld(): string[] {
   return [
     t("Games with their hours"),
-    t("Tiers, status, favorites and shelves"),
+    t("Tiers, tier lists, status, favorites and shelves"),
     t("Milestones, your language and formats"),
     t("Your profile: picture, banner and showcase"),
   ];

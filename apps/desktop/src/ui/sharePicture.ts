@@ -3,6 +3,7 @@ import { useState } from "react";
 import { downloadArtImage } from "../gameArt";
 import { getT } from "../i18n";
 import { nativeText } from "../nativeText";
+import { blobToDataUrl } from "./pictureFile";
 import { useAppStore } from "../store";
 
 /* A picture to share: the player card and the tier list (Phil, 2026-11-30:
@@ -23,19 +24,6 @@ export function isSteamGridDbUrl(raw: string): boolean {
   } catch {
     return false;
   }
-}
-
-export async function blobToDataUrl(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(
-      ...bytes.subarray(offset, offset + chunkSize),
-    );
-  }
-  const mime = blob.type || "image/png";
-  return `data:${mime};base64,${btoa(binary)}`;
 }
 
 const MAX_CACHED_INLINE_ART = 16;
@@ -96,18 +84,8 @@ export function forgetInlinedCardArt() {
   inlinedArtCache.clear();
 }
 
-/** The picture's file name: `name` without what Windows does not allow in
- *  a file name. */
-export function pictureFileName(name: string) {
-  const clean = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  // i18n-exempt: a file name, the player's name and the brand.
-  return `${clean || "PlayCounter"} - PlayCounter.png`;
-}
-
-/** Save and Copy for a picture `make` draws, with their toasts. */
+/** Save and Copy for a picture `make` draws, with their toasts. Both say
+ *  whether it worked. */
 export function usePictureActions(
   make: () => Promise<Blob>,
   fileName: () => string,
@@ -121,7 +99,7 @@ export function usePictureActions(
       detail: t("Try again in a moment."),
     });
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setBusy("save");
     try {
       let blob: Blob;
@@ -129,15 +107,16 @@ export function usePictureActions(
         blob = await make();
       } catch {
         notMade();
-        return;
+        return false;
       }
       const path = await invoke<string | null>("pick_and_write_png_file", {
         defaultName: fileName(),
         filterName: "PNG",
         bytes: [...new Uint8Array(await blob.arrayBuffer())],
       });
-      if (!path) return;
+      if (!path) return false;
       addToast({ tone: "success", title: t("Picture saved"), detail: path });
+      return true;
     } catch (error) {
       addToast({
         tone: "error",
@@ -146,12 +125,13 @@ export function usePictureActions(
           error instanceof Error ? error.message : String(error),
         ),
       });
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
-  async function copy() {
+  async function copy(): Promise<boolean> {
     setBusy("copy");
     try {
       let blob: Blob;
@@ -159,7 +139,7 @@ export function usePictureActions(
         blob = await make();
       } catch {
         notMade();
-        return;
+        return false;
       }
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": blob }),
@@ -169,12 +149,14 @@ export function usePictureActions(
         title: t("Picture copied"),
         detail: t("Paste it into a chat or a post."),
       });
+      return true;
     } catch (error) {
       addToast({
         tone: "error",
         title: t("The picture could not be copied"),
         detail: error instanceof Error ? error.message : String(error),
       });
+      return false;
     } finally {
       setBusy(null);
     }

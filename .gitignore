@@ -20,6 +20,8 @@ node_modules/
 dist/
 # The library in a browser, built by pnpm web:build (docs/web-library-plan.md)
 landing/me/
+# The board of the Official Lists, built by pnpm lists:build
+landing/tierlists/assets/
 .turbo/
 .pnpm-store/
 

@@ -9,8 +9,8 @@ import { appLocale, getT } from "../../i18n";
 import { useAppStore } from "../../store";
 import { formatDuration } from "../components";
 import { Button, Modal } from "../primitives";
+import { pictureFileName } from "../pictureFile";
 import {
-  pictureFileName,
   usePictureActions,
   withInlinedSteamGridDbImages,
 } from "../sharePicture";

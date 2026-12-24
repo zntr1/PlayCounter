@@ -29,6 +29,8 @@
     "web:dev": "pnpm --filter @playcounter/desktop dev:web",
     "web:build": "pnpm --filter @playcounter/desktop build:web",
     "web:build:test": "pnpm --filter @playcounter/desktop build:web:test",
+    "lists:build": "pnpm --filter @playcounter/desktop build:lists",
+    "lists:build:test": "pnpm --filter @playcounter/desktop build:lists:test",
     "desktop:version": "node scripts/ci/sync-desktop-version.mjs",
     "desktop:dev": "scripts\\dev-desktop.cmd",
     "desktop:dev:pc2": "scripts\\dev-desktop.cmd pc2",

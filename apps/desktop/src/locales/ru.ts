@@ -13,8 +13,10 @@ import memoryLane from "./ru/memoryLane.json";
 import myGames from "./ru/myGames.json";
 import native from "./ru/native.json";
 import nowPlaying from "./ru/nowPlaying.json";
+import officialLists from "./ru/officialLists.json";
 import overlays from "./ru/overlays.json";
 import settings from "./ru/settings.json";
+import shareLists from "./ru/shareLists.json";
 import shell from "./ru/shell.json";
 import software from "./ru/software.json";
 import tierList from "./ru/tierList.json";
@@ -38,8 +40,10 @@ export default {
   myGames,
   native,
   nowPlaying,
+  officialLists,
   overlays,
   settings,
+  shareLists,
   shell,
   software,
   tierList,

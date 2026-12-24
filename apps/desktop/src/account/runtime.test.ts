@@ -106,6 +106,10 @@ function accountServerFor(
     liveWanted: async () => ({ wanted: false }),
     liveState: async () => ({ wanted: false }),
     liveActions: async () => ({ actions: [] }),
+    // Links to own lists: ShareListDialog.test.tsx.
+    shares: async () => ({ shares: [], open: false }),
+    createShare: async () => Promise.reject(new Error("not here")),
+    removeShare: async () => null,
     startSignIn: async () => null,
     finishSignIn: async (payload) => {
       if (payload.code !== code) {

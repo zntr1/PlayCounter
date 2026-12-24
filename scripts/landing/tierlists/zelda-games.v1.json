@@ -1,0 +1,179 @@
+{
+  "order": 5,
+  "page": {
+    "title": "The Legend of Zelda Games Tier List | PlayCounter",
+    "description": "Rank 19 Zelda games from the 1986 original to Echoes of Wisdom, then share your tier list as a link or a picture. Free, no account.",
+    "updated": "2026-12-23"
+  },
+  "list": {
+    "format": 1,
+    "origin": {
+      "source": "official",
+      "id": "zelda-games",
+      "edition": 1
+    },
+    "title": {
+      "en": "Zelda games",
+      "de": "Zelda-Spiele",
+      "es": "Juegos de Zelda",
+      "fr": "Jeux Zelda",
+      "pl": "Gry Zelda",
+      "pt-BR": "Jogos de Zelda",
+      "ru": "Игры Zelda",
+      "zh-CN": "塞尔达游戏"
+    },
+    "question": {
+      "en": "Which Zelda is the best?",
+      "de": "Welches Zelda ist das beste?",
+      "es": "¿Qué Zelda es el mejor?",
+      "fr": "Quel est le meilleur Zelda ?",
+      "pl": "Która Zelda jest najlepsza?",
+      "pt-BR": "Qual Zelda é o melhor?",
+      "ru": "Какая Zelda лучшая?",
+      "zh-CN": "哪一部塞尔达最好？"
+    },
+    "tiers": [
+      {
+        "id": "s",
+        "name": "S",
+        "color": "#fda4af"
+      },
+      {
+        "id": "a",
+        "name": "A",
+        "color": "#fdba74"
+      },
+      {
+        "id": "b",
+        "name": "B",
+        "color": "#fde68a"
+      },
+      {
+        "id": "c",
+        "name": "C",
+        "color": "#bef264"
+      },
+      {
+        "id": "d",
+        "name": "D",
+        "color": "#7dd3fc"
+      }
+    ],
+    "games": [
+      {
+        "igdbId": 1022,
+        "name": "The Legend of Zelda",
+        "year": 1986,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1uii.jpg"
+      },
+      {
+        "igdbId": 1025,
+        "name": "Zelda II: The Adventure of Link",
+        "year": 1987,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1uje.jpg"
+      },
+      {
+        "igdbId": 1026,
+        "name": "The Legend of Zelda: A Link to the Past",
+        "year": 1991,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3vzn.jpg"
+      },
+      {
+        "igdbId": 1028,
+        "name": "The Legend of Zelda: Link's Awakening",
+        "year": 1993,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3nnt.jpg"
+      },
+      {
+        "igdbId": 1029,
+        "name": "The Legend of Zelda: Ocarina of Time",
+        "year": 1998,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3nnx.jpg"
+      },
+      {
+        "igdbId": 1030,
+        "name": "The Legend of Zelda: Majora's Mask",
+        "year": 2000,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3pah.jpg"
+      },
+      {
+        "igdbId": 1041,
+        "name": "Zelda: Oracle of Ages / Seasons",
+        "year": 2001,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2tw1.jpg"
+      },
+      {
+        "igdbId": 1033,
+        "name": "The Legend of Zelda: The Wind Waker",
+        "year": 2002,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3ohz.jpg"
+      },
+      {
+        "igdbId": 1034,
+        "name": "The Legend of Zelda: Four Swords Adventures",
+        "year": 2004,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/cob9xf.jpg"
+      },
+      {
+        "igdbId": 1035,
+        "name": "The Legend of Zelda: The Minish Cap",
+        "year": 2004,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3nsk.jpg"
+      },
+      {
+        "igdbId": 134014,
+        "name": "The Legend of Zelda: Twilight Princess",
+        "year": 2006,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3w1h.jpg"
+      },
+      {
+        "igdbId": 1037,
+        "name": "The Legend of Zelda: Phantom Hourglass",
+        "year": 2007,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3ocu.jpg"
+      },
+      {
+        "igdbId": 1038,
+        "name": "The Legend of Zelda: Spirit Tracks",
+        "year": 2009,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3oj6.jpg"
+      },
+      {
+        "igdbId": 534,
+        "name": "The Legend of Zelda: Skyward Sword",
+        "year": 2011,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co5wrj.jpg"
+      },
+      {
+        "igdbId": 2909,
+        "name": "The Legend of Zelda: A Link Between Worlds",
+        "year": 2013,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3p0j.jpg"
+      },
+      {
+        "igdbId": 11194,
+        "name": "The Legend of Zelda: Tri Force Heroes",
+        "year": 2015,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3p1a.jpg"
+      },
+      {
+        "igdbId": 7346,
+        "name": "The Legend of Zelda: Breath of the Wild",
+        "year": 2017,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co3p2d.jpg"
+      },
+      {
+        "igdbId": 119388,
+        "name": "The Legend of Zelda: Tears of the Kingdom",
+        "year": 2023,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co5vmg.jpg"
+      },
+      {
+        "igdbId": 306149,
+        "name": "The Legend of Zelda: Echoes of Wisdom",
+        "year": 2024,
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co8d9b.jpg"
+      }
+    ]
+  }
+}

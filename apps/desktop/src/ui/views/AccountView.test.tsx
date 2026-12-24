@@ -1987,7 +1987,7 @@ describe("the player chooses what the account holds", () => {
     }
     for (const thing of [
       "Games with their hours",
-      "Tiers, status, favorites and shelves",
+      "Tiers, tier lists, status, favorites and shelves",
       "Milestones, your language and formats",
     ]) {
       expect(listUnder("In your account")).toContain(thing);
@@ -2133,7 +2133,7 @@ describe("the player chooses what the account holds", () => {
       expect(text()).toContain("Always in your account");
       for (const always of [
         "Games with their hours",
-        "Tiers, status, favorites and shelves",
+        "Tiers, tier lists, status, favorites and shelves",
         "Milestones, your language and formats",
         "Your profile: picture, banner and showcase",
       ]) {

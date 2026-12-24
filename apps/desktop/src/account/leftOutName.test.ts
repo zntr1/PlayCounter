@@ -17,6 +17,7 @@ const known: NamesKnown = {
     ["igdb#203722", { name: "Dave the Diver", source: "igdb", gameId: 203722 }],
   ]),
   personalShelves: [{ id: "shelf-1", name: "Roguelikes" }],
+  tierLists: [{ id: "list-1", name: "WoW again?" }],
   emulatorMappings: new Map([
     ["gba|title|minish", { gameName: "The Minish Cap" }],
     ["gba|title|unknown", {}],
@@ -25,6 +26,11 @@ const known: NamesKnown = {
 const name = (kind: string, key: string) => leftOutName({ kind, key }, known);
 
 describe("what an entry that does not fit is called", () => {
+  it("calls a tier list by its name", () => {
+    expect(name("tier-list", "list-1")).toBe("WoW again?");
+    expect(name("tier-list", "gone")).toBeNull();
+  });
+
   it("is the game for a session", () => {
     expect(name("session", "7")).toBe("Celeste");
   });

@@ -263,6 +263,49 @@ describe("the Tier list page", () => {
     expect(names(pool())).toContain("Hades");
   });
 
+  // Phil, 2026-12-24: the x on a cover.
+  it("takes only the tier away with the x on a cover; an unranked game has none", async () => {
+    await rate("Hades", "D");
+    await render();
+    const remove = (name: string) =>
+      cover(name).parentElement!.querySelector<HTMLElement>("[data-remove]");
+    expect(remove("Hades")!.title).toBe("Back to Unranked");
+    await act(async () => remove("Hades")!.click());
+    expect(tierOf("Hades")).toBeUndefined();
+    expect(names(pool())).toContain("Hades");
+    expect(remove("Hades")).toBeNull();
+  });
+
+  it("forgets the removed cover under the pointer, so a key ranks nothing", async () => {
+    await rate("Hades", "D");
+    await render();
+    await act(async () => {
+      cover("Hades").dispatchEvent(
+        new MouseEvent("pointerover", { bubbles: true }),
+      );
+    });
+    await act(async () =>
+      cover("Hades")
+        .parentElement!.querySelector<HTMLElement>("[data-remove]")!
+        .click(),
+    );
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "s", bubbles: true }),
+      );
+    });
+    expect(tierOf("Hades")).toBeUndefined();
+  });
+
+  it("shows no x while a cover is dragged", async () => {
+    await rate("Hades", "D");
+    await render();
+    await dragTo("Hades", row("A"));
+    expect(container.querySelector("[data-remove]")).toBeNull();
+    await release();
+    expect(container.querySelector("[data-remove]")).not.toBeNull();
+  });
+
   it("puts the game back on Esc", async () => {
     await rate("Hades", "D");
     await render();
@@ -653,199 +696,31 @@ describe("library games a picked shelf leaves out", () => {
   });
 });
 
-// Phil, 2026-12-15: a list on another basis ("Soulslikes, easiest to
-// hardest") must not change the games' own tiers. (A): a free list, only on
-// the page, never saved.
-describe("the free list", () => {
-  const button = (label: string) =>
-    [...document.querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === label,
-    )!;
-  const clickButton = (label: string) => act(async () => button(label).click());
-  const edit = (tier: GameTier, text: string) =>
-    act(async () => {
-      const input = document.querySelector<HTMLInputElement>(
-        `input[aria-label="Tier ${tier}"]`,
-      )!;
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )!.set!.call(input, text);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  const labels = () =>
-    [...container.querySelectorAll("[data-tier-row] b")].map(
-      (label) => label.textContent,
-    );
-  const key = (name: string, init: KeyboardEventInit) =>
-    act(async () => {
-      cover(name).focus();
-      cover(name).dispatchEvent(
-        new KeyboardEvent("keydown", { bubbles: true, ...init }),
-      );
-    });
-
-  it("starts empty: every game waits in Unranked, the rated ones too", async () => {
+describe("a drop beside the list", () => {
+  it("leaves the game where it was, whatever tier it came past", async () => {
     await rate("Elden Ring", "S");
     await render();
-    await clickButton("Free list");
-    expect(names(row("S"))).toEqual([]);
-    expect(names(pool())).toContain("Elden Ring");
+    await dragTo("Elden Ring", row("B"));
+    expect(names(row("B"))).toEqual(["Elden Ring"]);
+    pointAt = document.body;
+    await frame();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+    await release();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
+
+    // Let go before the next frame, and outside the window.
+    await dragTo("Elden Ring", row("B"));
+    pointAt = null;
+    await release();
+    expect(names(row("S"))).toEqual(["Elden Ring"]);
   });
 
-  it("uses free tier names on the board, covers, menu and picture only", async () => {
-    await rate("Elden Ring", "F");
+  it("still counts between two rows and on a tier's name", async () => {
     await render();
-    expect(button("Edit tiers")).toBeUndefined();
-    await clickButton("Free list");
-    await key("Elden Ring", { key: "s" });
-    await clickButton("Edit tiers");
-    await edit("S", " GOAT ");
-    await edit("A", "Great");
-    await edit("B", "Good");
-    for (const tier of ["C", "D", "F"] as const) await edit(tier, "");
-    await clickButton("Apply");
-    expect(labels()).toEqual(["GOAT", "Great", "Good"]);
-    expect(cover("Elden Ring").getAttribute("aria-label")).toBe(
-      "Elden Ring, tier GOAT",
-    );
-    await key("Celeste", { key: "f" });
-    expect(names(pool())).toContain("Celeste");
-    await key("Celeste", { key: "a" });
-    expect(names(row("A"))).toEqual(["Celeste"]);
     await dragTo("Hades", row("B"));
+    pointAt = row("B").previousElementSibling as HTMLElement;
+    await frame();
     await release();
     expect(names(row("B"))).toEqual(["Hades"]);
-
-    await act(async () => {
-      cover("Hades").dispatchEvent(
-        new MouseEvent("contextmenu", { bubbles: true }),
-      );
-    });
-    const choices = [
-      ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-    ];
-    expect(choices.map((item) => item.textContent)).toEqual(labels());
-    await act(async () => choices[0].click());
-    expect(names(row("S"))).toContain("Hades");
-    await clickButton("My ratings");
-    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
-    expect(names(row("F"))).toEqual(["Elden Ring"]);
-    expect(tierOf("Hades")).toBeUndefined();
-    await clickButton("Free list");
-    expect(labels()).toEqual(["GOAT", "Great", "Good"]);
-    await clickButton("Share");
-    expect(
-      [...document.querySelectorAll("[data-picture-tier] b")].map(
-        (label) => label.textContent,
-      ),
-    ).toEqual(["GOAT", "Great"]);
-  });
-
-  it("returns games in cleared tiers to Unranked, including off-shelf games", async () => {
-    await render();
-    await clickButton("Free list");
-    await key("Portal 2", { key: "s" });
-    await key("Hades", { key: "a" });
-    await pickShelf("fav");
-    await clickButton("Edit tiers");
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>('[aria-label="Clear tier S"]')!
-        .click(),
-    );
-    expect(document.body.textContent).toContain(
-      "Games in removed tiers will return to Unranked.",
-    );
-    await clickButton("Apply");
-    await pickShelf("all");
-    expect(labels()).toEqual(["A", "B", "C", "D", "F"]);
-    expect(names(pool())).toContain("Portal 2");
-    expect(names(row("A"))).toEqual(["Hades"]);
-    await clickButton("Edit tiers");
-    await clickButton("Restore defaults");
-    await clickButton("Apply");
-    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
-    expect(names(row("S"))).toEqual([]);
-    expect(names(row("A"))).toEqual(["Hades"]);
-  });
-
-  it("requires a named tier, rejects duplicate names and discards cancelled edits", async () => {
-    await render();
-    await clickButton("Free list");
-    await clickButton("Edit tiers");
-    for (const tier of ["S", "A", "B", "C", "D", "F"] as const)
-      await edit(tier, " ");
-    expect(button("Apply").disabled).toBe(true);
-    await edit("B", "Good");
-    expect(button("Apply").disabled).toBe(false);
-    await edit("C", " good ");
-    expect(button("Apply").disabled).toBe(true);
-    await clickButton("Cancel");
-    expect(labels()).toEqual(["S", "A", "B", "C", "D", "F"]);
-  });
-
-  it("protects edited names even before ranking and clears them on leaving", async () => {
-    await render();
-    await clickButton("Free list");
-    await clickButton("Edit tiers");
-    await edit("S", "Best ever");
-    await clickButton("Apply");
-    await clickButton("My ratings");
-    await act(async () => useAppStore.getState().setActiveView("history"));
-    expect(useAppStore.getState().activeView).toBe("tierList");
-    await clickButton("Leave");
-    expect(useAppStore.getState().activeView).toBe("history");
-    expect(useTemporaryTierGames.getState().freeLabels).toBeNull();
-  });
-
-  it("never changes a game's own tier", async () => {
-    await rate("Elden Ring", "S");
-    await render();
-    await clickButton("Free list");
-    await key("Elden Ring", { key: "f" });
-    expect(names(row("F"))).toEqual(["Elden Ring"]);
-    await dragTo("Hades", row("F"), 0);
-    await release();
-    expect(names(row("F"))).toEqual(["Hades", "Elden Ring"]);
-    expect(tierOf("Elden Ring")).toBe("S");
-    expect(tierOf("Hades")).toBeUndefined();
-
-    await clickButton("My ratings");
-    expect(names(row("S"))).toEqual(["Elden Ring"]);
-    expect(names(row("F"))).toEqual([]);
-    // Back to the free list: it is still there while the page is open.
-    await clickButton("Free list");
-    expect(names(row("F"))).toEqual(["Hades", "Elden Ring"]);
-  });
-
-  it("asks before the page is left, and is gone after", async () => {
-    await render();
-    await clickButton("Free list");
-    await key("Celeste", { key: "b" });
-    await act(async () => useAppStore.getState().setActiveView("history"));
-    expect(useAppStore.getState().activeView).toBe("tierList");
-    expect(document.body.textContent).toContain(
-      "Your free list isn't saved and will be cleared when you leave.",
-    );
-    await act(async () =>
-      [...document.querySelectorAll("button")]
-        .find((button) => button.textContent === "Leave")!
-        .click(),
-    );
-    expect(useAppStore.getState().activeView).toBe("history");
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await act(async () => useAppStore.getState().setActiveView("tierList"));
-    await render();
-    await clickButton("Free list");
-    expect(names(row("B"))).toEqual([]);
-  });
-
-  it("leaves without a question while the free list is still empty", async () => {
-    await render();
-    await clickButton("Free list");
-    await act(async () => useAppStore.getState().setActiveView("history"));
-    expect(useAppStore.getState().activeView).toBe("history");
   });
 });

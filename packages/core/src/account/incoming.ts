@@ -5,6 +5,12 @@ import { contentHash } from "./hash";
 import { sessionStart } from "./localRecords";
 import { mergeRecord } from "./merge";
 import { isKnownRecord, recordId, type SavedChange } from "./records";
+import {
+  conflictCopy,
+  OWN_TIER_LIST_KIND,
+  sameList,
+  type OwnTierList,
+} from "../ownTierList";
 
 /* What a PC does with records another PC changed (docs/accounts-plan.md,
    "Step 2"). Pure: no storage, no network, no app.
@@ -48,6 +54,18 @@ export function takeIncoming(input: {
         ? [{ key: record.key, session }]
         : [];
     }));
+  const incoming = [...input.incoming];
+  /** What this PC and the account hold under an id, for the copy of a tier
+   *  list: the copy made last time may have been changed on either side. */
+  const listsUnder = (id: string): unknown[] => {
+    const mine = local.get(recordId(OWN_TIER_LIST_KIND, id));
+    return [
+      ...(mine ? [mine.content()] : []),
+      ...incoming
+        .filter(({ kind, key }) => kind === OWN_TIER_LIST_KIND && key === id)
+        .map(({ deleted, content }) => (deleted ? null : content)),
+    ];
+  };
   const taken: Taken = {
     apply: [],
     confirmed: new Map(),
@@ -55,7 +73,7 @@ export function takeIncoming(input: {
     contents: new Map(),
   };
 
-  for (const record of input.incoming) {
+  for (const record of incoming) {
     const { kind, key, version } = record;
     const id = recordId(kind, key);
     const known = confirmed.get(id);
@@ -134,12 +152,28 @@ export function takeIncoming(input: {
     taken.confirmed.set(id, inAccount);
     if (mine?.hash === theirHash) continue;
 
-    if (mine && changedHere) {
-      const merged = mergeRecord(
-        known && !known.gone ? contents.get(id) : undefined,
-        theirs,
-        mine.content(),
-      );
+    const base = known && !known.gone ? contents.get(id) : undefined;
+    if (
+      kind === OWN_TIER_LIST_KIND &&
+      mine &&
+      changedHere &&
+      !(base !== undefined && sameList(theirs, base))
+    ) {
+      // Two PCs changed a tier list: two orders are never mixed. The
+      // account's version keeps the id, this PC's becomes a list of its
+      // own, in the same step.
+      const held = mine.content();
+      if (
+        !sameList(held, theirs) &&
+        !(base !== undefined && sameList(held, base))
+      ) {
+        const copy = conflictCopy(held as OwnTierList, listsUnder);
+        if (!local.has(recordId(kind, copy.id))) {
+          taken.apply.push({ kind, key: copy.id, content: copy });
+        }
+      }
+    } else if (mine && changedHere) {
+      const merged = mergeRecord(base, theirs, mine.content());
       const mergedHash = contentHash(merged);
       if (mergedHash !== theirHash) {
         // Something of this PC's stays. The next push sends it: what this PC
