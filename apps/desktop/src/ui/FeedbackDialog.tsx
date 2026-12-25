@@ -1,3 +1,4 @@
+import { feedbackSent } from "../feedbackReplies";
 import { rateLimitedFetch, responseError } from "../rateLimitedFetch";
 import clsx from "clsx";
 import {
@@ -110,6 +111,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         throw responseError(response);
       }
       (await response.json()) as FeedbackResponse;
+      feedbackSent();
 
       addToast({
         tone: "success",

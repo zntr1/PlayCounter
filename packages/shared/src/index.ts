@@ -895,6 +895,9 @@ export interface FeedbackReply {
 export interface FeedbackRepliesResponse {
   items: FeedbackReply[];
   hasMore: boolean;
+  /** Recent feedback still has no answer, so asking again is worth it. Older
+   *  API versions omit it. */
+  waiting?: boolean;
 }
 
 /** What is coming to the account, for "I want this" (docs/account-coming-plan.md

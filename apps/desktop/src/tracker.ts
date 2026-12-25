@@ -144,6 +144,7 @@ import {
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { reportInstallPresence } from "./installPresence";
 import { formatReportedAppVersion,readInstallSource } from "./installSource";
+import { startBackendHealthChecks } from "./backendHealthChecks";
 import { startFeedbackReplies } from "./feedbackReplies";
 import { startCurrentCoverRefresh } from "./currentCovers";
 import { currentPlatform } from "./platform";
@@ -377,7 +378,6 @@ const MIN_BACKFILL_SECONDS = 60;
 // The database lists up to 10,000 games for a name like Game.exe. Only the
 // first ones are shown (and saved); past them the user searches.
 const MAX_MATCH_CANDIDATES = 30;
-const BACKEND_HEALTH_INTERVAL_MS = 60_000;
 const BACKEND_HEALTH_TIMEOUT_MS = 2_500;
 const API_REQUEST_TIMEOUT_MS = 8_000;
 // The match-processes API accepts at most 200 lookup items per request.
@@ -470,7 +470,7 @@ let startupTimer: number | undefined;
 let startupWork: Promise<void> | undefined;
 let readyTimer: number | undefined;
 let readyWork: Promise<void> | undefined;
-let backendHealthTimer: number | undefined;
+let stopBackendHealthChecks: (() => void) | undefined;
 let contributionsTimer: number | undefined;
 let stopAccountContributions: (() => void) | undefined;
 let stopFeedbackReplies: (() => void) | undefined;
@@ -724,7 +724,12 @@ async function finishTrackerStartup() {
 
   // Recovery is decided by the next process scan, not by session age. A game
   // may have kept running for hours while PlayCounter was closed.
-  scheduleBackendHealthChecks();
+  stopBackendHealthChecks?.();
+  stopBackendHealthChecks = startBackendHealthChecks(
+    checkBackendHealth,
+    () => useAppStore.getState().backendHealth.status === "online",
+  );
+  logRuntime("backend health checks scheduled");
 
   logRuntime("process listener skipped; polling is active");
 
@@ -740,8 +745,8 @@ async function finishTrackerStartup() {
     stopFocusLaunchVerification = undefined;
     stopWatchFolderLinks?.();
     stopWatchFolderLinks = undefined;
-    if (backendHealthTimer) window.clearInterval(backendHealthTimer);
-    backendHealthTimer = undefined;
+    stopBackendHealthChecks?.();
+    stopBackendHealthChecks = undefined;
     if (contributionsTimer) window.clearInterval(contributionsTimer);
     contributionsTimer = undefined;
     stopAccountContributions?.();
@@ -7145,17 +7150,6 @@ function sessionJournalContext(session: ActiveSession) {
         ? journalNote(journal, session.playthroughId ?? null).slice(0, 180)
         : undefined,
   };
-}
-
-function scheduleBackendHealthChecks() {
-  if (backendHealthTimer) window.clearInterval(backendHealthTimer);
-  backendHealthTimer = undefined;
-  window.setTimeout(() => void checkBackendHealth(), 1_000);
-  backendHealthTimer = window.setInterval(
-    () => void checkBackendHealth(),
-    BACKEND_HEALTH_INTERVAL_MS,
-  );
-  logRuntime("backend health checks scheduled");
 }
 
 export async function checkBackendHealth() {

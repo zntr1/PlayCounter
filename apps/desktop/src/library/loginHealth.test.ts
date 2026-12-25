@@ -188,7 +188,8 @@ describe("silent launcher account checks", () => {
     expect(useAppStore.getState().toasts).toHaveLength(1);
   });
 
-  it("checks at startup and every thirty minutes, and stops on cleanup", async () => {
+  it("checks at startup and every six hours, and stops on cleanup", async () => {
+    expect(LOGIN_CHECK_INTERVAL_MS).toBe(6 * 60 * 60_000);
     vi.useFakeTimers();
     stop = startLauncherAccountChecks(endpoint);
     await vi.advanceTimersByTimeAsync(4_999);
@@ -210,6 +211,41 @@ describe("silent launcher account checks", () => {
     expect(
       invokeMock.mock.calls.filter(([command]) => command === "logins_check"),
     ).toHaveLength(2);
+  });
+
+  it("leaves a sign-in that works alone when the window is opened or the connection returns", async () => {
+    vi.useFakeTimers();
+    const checks = () =>
+      invokeMock.mock.calls.filter(([command]) => command === "logins_check")
+        .length;
+    stop = startLauncherAccountChecks(endpoint);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(checks()).toBe(1);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checks()).toBe(1);
+  });
+
+  it("asks a launcher that didn't answer again when the window is opened", async () => {
+    vi.useFakeTimers();
+    const checks = () =>
+      invokeMock.mock.calls.filter(([command]) => command === "logins_check")
+        .length;
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "logins_check" ? "unavailable" : saved,
+    );
+    stop = startLauncherAccountChecks(endpoint);
+    await vi.advanceTimersByTimeAsync(5_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checks()).toBe(1);
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checks()).toBeGreaterThan(1);
   });
 
   it("retries immediately when connectivity returns, but does not poll confirmed expiry", async () => {
