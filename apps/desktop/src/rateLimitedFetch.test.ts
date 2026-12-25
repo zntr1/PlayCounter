@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rateLimitedFetch, rateLimitDelay } from "./rateLimitedFetch";
+import {
+  rateLimitedFetch,
+  rateLimitDelay,
+  subscribeFailedRequests,
+} from "./rateLimitedFetch";
+import { requestWithTimeout } from "./requestJson";
 
 const fetchMock = vi.fn<typeof fetch>();
 let sequence = 0;
@@ -13,6 +18,56 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("requests the server did not answer", () => {
+  const failed = vi.fn();
+  let unsubscribe: () => void;
+  beforeEach(() => {
+    failed.mockReset();
+    unsubscribe = subscribeFailedRequests(failed);
+  });
+  afterEach(() => unsubscribe());
+
+  it("reports no connection, a server error and a timeout", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(rateLimitedFetch(endpoint)).rejects.toThrow("Failed to fetch");
+    expect(failed).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect((await rateLimitedFetch(endpoint)).status).toBe(503);
+    expect(failed).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockImplementationOnce(
+      (_input, init) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    const slow = requestWithTimeout(endpoint, { timeoutMs: 8_000 }, () => 1);
+    const rejected = expect(slow).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(8_000);
+    await rejected;
+    expect(failed).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports nothing for an answer, a refusal or a request the app gave up", async () => {
+    for (const status of [200, 404, 429]) {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status }));
+      await rateLimitedFetch(`${endpoint}/${status}`, undefined, "endpoint");
+    }
+    const controller = new AbortController();
+    fetchMock.mockImplementationOnce(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    });
+    await expect(
+      rateLimitedFetch("https://other.example", { signal: controller.signal }),
+    ).rejects.toThrow();
+    expect(failed).not.toHaveBeenCalled();
+  });
 });
 
 describe("API cooldown", () => {

@@ -36,6 +36,20 @@ export function subscribeRateLimit(listener: () => void): () => void {
   };
 }
 
+const failureListeners = new Set<() => void>();
+
+/** Told when a request got no answer or a server error (5xx). */
+export function subscribeFailedRequests(listener: () => void): () => void {
+  failureListeners.add(listener);
+  return () => {
+    failureListeners.delete(listener);
+  };
+}
+
+function reportFailedRequest() {
+  for (const listener of failureListeners) listener();
+}
+
 function cooldownKey(input: RequestInfo | URL, scope: RateLimitScope): string {
   const url =
     typeof input === "string"
@@ -75,7 +89,16 @@ export async function rateLimitedFetch(
       headers: { "Retry-After": String(Math.ceil(delay / 1000)) },
     });
   }
-  const response = await fetch(input, init);
+  let response: Response;
+  try {
+    response = await fetch(input, init);
+  } catch (error) {
+    // Given up by the app itself, unless it waited too long (requestJson.ts).
+    if (!signal?.aborted || signal.reason?.name === "TimeoutError")
+      reportFailedRequest();
+    throw error;
+  }
+  if (response.status >= 500) reportFailedRequest();
   if (response.status === 429) {
     const value = response.headers.get("Retry-After")?.trim();
     const seconds =
