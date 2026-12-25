@@ -28,6 +28,8 @@ export interface Game {
   kind?: GameKind;
 }
 
+export { stripEmulatorTags } from "./emulatorSearch.js";
+
 export type EmulatorContentKind =
   | "conf"
   | "program"

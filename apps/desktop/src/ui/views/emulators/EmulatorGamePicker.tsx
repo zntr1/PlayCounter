@@ -1,5 +1,10 @@
-import type { Game, GameSource } from "@playcounter/shared";
+import {
+  stripEmulatorTags,
+  type Game,
+  type GameSource,
+} from "@playcounter/shared";
 import { adapterFor } from "@playcounter/core/emulators/registry";
+import { splitContentExtension } from "@playcounter/core/emulators/retroarchSystems";
 import clsx from "clsx";
 import { cn } from "../../cn";
 import {
@@ -96,13 +101,28 @@ export function EmulatorGamePicker({
   onSelectCustom: (name: string) => void;
 }) {
   const isOffline = useIsOffline();
-  const [query, setQuery] = useState(initialQuery);
+  const adapter = adapterFor(emulatorId);
+  // A hint can already be a title. The display fallback can be a file name.
+  // Only clean the initial value so players can search for any spelling.
+  const [query, setQuery] = useState(() => {
+    let name = initialQuery.trim();
+    if (
+      adapter?.id === "retroarch" ||
+      adapter?.launch?.isValidContentFile(name)
+    ) {
+      // The core also knows compound extensions such as .nds.zst and .iso.gz.
+      const { stem, known } = splitContentExtension(name);
+      if (known) name = stem;
+      else if (adapter.id !== "retroarch") name = name.replace(/\.[^.]+$/, "");
+    }
+    return stripEmulatorTags(name) || name;
+  });
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState("");
   const customId = useId();
   const search = useEmulatorGameSearch(emulatorId);
   // The search takes no console, so it may not promise one.
-  const searchesAllConsoles = Boolean(adapterFor(emulatorId)?.systemLabel);
+  const searchesAllConsoles = Boolean(adapter?.systemLabel);
   const candidatesPlatform = searchesAllConsoles ? undefined : platformLabel;
 
   const select = (game: Game) => {

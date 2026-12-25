@@ -324,6 +324,72 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     expect(asked).toEqual(["a".repeat(119), `${"a".repeat(118)}🎮`]);
   });
 
+  it.each([
+    ["dolphin", "Mario Kart Wii (USA) (En, de).rvz", "Mario Kart Wii"],
+    ["melonds", "Mario Kart DS (Europe) [En,De].nds.zst", "Mario Kart DS"],
+    [
+      "pcsx2",
+      "Final Fantasy X (Demo) (USA) (Disc 1).iso.gz",
+      "Final Fantasy X (Demo)",
+    ],
+    ["azahar", "별의 커비（ＫＯＲ）", "별의 커비"],
+    [
+      "retroarch",
+      "Chrono Trigger (USA) (Fan Translation).sfc",
+      "Chrono Trigger (Fan Translation)",
+    ],
+    ["yuzu", "Title (HD) (En, Unknown)", "Title (HD) (En, Unknown)"],
+  ])(
+    "cleans only the initial %s picker query",
+    async (emulatorId, display, expected) => {
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", async (url: RequestInfo | URL) => {
+        asked.push(new URL(String(url)).searchParams.get("query")!);
+        return Response.json({ games: [] });
+      });
+      try {
+        await act(() =>
+          root.render(
+            <EmulatorGamePicker
+              emulatorId={emulatorId}
+              platformLabel="Console"
+              contentDisplay={display}
+              initialQuery={display}
+              variant="dialog"
+              busy={false}
+              onSelect={vi.fn()}
+              onSelectCustom={vi.fn()}
+            />,
+          ),
+        );
+        const input = container.querySelector("input")!;
+        expect(input.value).toBe(expected);
+        expect(container.textContent).toContain(display);
+        expect(asked).toEqual([]);
+        const manual = "My title (USA)";
+        await act(() => {
+          Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+          )!.set!.call(input, manual);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await act(async () => {
+          container
+            .querySelector("form")!
+            .dispatchEvent(
+              new Event("submit", { bubbles: true, cancelable: true }),
+            );
+        });
+        expect(asked).toEqual([manual]);
+      } finally {
+        await act(() => root.unmount());
+      }
+    },
+  );
+
   it("renders game.platforms in EmulatorGamePicker and hides Add & Share for custom candidates", async () => {
     const container = document.createElement("div");
     document.body.append(container);

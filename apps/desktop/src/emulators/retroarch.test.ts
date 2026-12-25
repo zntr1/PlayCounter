@@ -734,6 +734,20 @@ describe("what may leave this PC", () => {
       detectionSource: "launch_arguments",
     });
   });
+
+  it("keeps edition tags in local searches and every tag in the ROM key", () => {
+    expect(
+      content({
+        core: "snes9x",
+        history: "D:/ROMs/Chrono Trigger (Fan Translation) (USA) [!].sfc",
+      }),
+    ).toMatchObject({
+      value: "snes|chrono trigger (fan translation) (usa) [!]",
+      display: "Chrono Trigger (Fan Translation) (USA) [!]",
+      searchHint: "Chrono Trigger (Fan Translation)",
+      shareableSearchHint: false,
+    });
+  });
 });
 
 describe("RetroArch's arguments", () => {
