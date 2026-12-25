@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: getVersionMock,
 }));
 
+import { startFeedbackReplies } from "../feedbackReplies";
 import { useAppStore } from "../store";
 import { FeedbackDialog } from "./FeedbackDialog";
 
@@ -95,6 +96,26 @@ describe("FeedbackDialog", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body.appVersion).toBe("1.8.2-standalone");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the app ask for the answer once the feedback was sent", async () => {
+    invokeMock.mockResolvedValue("direct");
+    const nothingWaits = vi.fn(async () =>
+      Response.json({ items: [], hasMore: false, waiting: false }),
+    );
+    vi.stubGlobal("fetch", nothingWaits);
+    const stop = startFeedbackReplies();
+    try {
+      await vi.waitFor(() => expect(nothingWaits).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const { fetchMock } = await submitFeedback("How do I do this?");
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        `${apiEndpoint}/api/feedback`,
+        `${apiEndpoint}/api/feedback/replies`,
+      ]);
+    } finally {
+      stop();
+    }
   });
 
   it("attaches -steam to appVersion for Steam installs", async () => {

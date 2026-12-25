@@ -7,8 +7,16 @@ import { isFeedbackReplyId } from "./notifications";
 import { requestJsonResponse } from "./requestJson";
 import { useAppStore } from "./store";
 
-export const FEEDBACK_REPLY_POLL_MS = 60_000;
+/** How often the server is asked while feedback waits for its answer. */
+export const FEEDBACK_REPLY_POLL_MS = 10 * 60_000;
 const UNSUPPORTED_RETRY_MS = 60 * 60_000;
+
+let askAgain: (() => void) | undefined;
+
+/** Feedback was sent: from now on its answer is worth asking for. */
+export function feedbackSent() {
+  askAgain?.();
+}
 
 function parseReplyPage(
   value: unknown,
@@ -55,6 +63,9 @@ function parseReplyPage(
 /**
  * One poller per tracker lifecycle. Pending requests cannot update a new owner.
  *
+ * It asks once at the start and for every new owner. The server then says
+ * whether feedback still waits for an answer, and only then it asks again.
+ *
  * A signed-in PC asks its account, which answers for every PC of the player
  * (docs/account-merge-plan.md, Part C): an answer to feedback sent from the
  * desktop shows on the laptop too, and a PC that was given a new install id
@@ -67,6 +78,10 @@ export function startFeedbackReplies(): () => void {
   let active: AbortController | undefined;
   let retryAt = 0;
   let repoll = false;
+  /** The current owner's answers were read to the end. */
+  let asked = false;
+  /** Feedback without an answer: the server is asked again. */
+  let waiting = false;
   /** The server did not know the account's answers: not asked before this. */
   let accountRetryAt = 0;
   const requestedContext = new Set<string>();
@@ -78,6 +93,7 @@ export function startFeedbackReplies(): () => void {
 
   async function poll() {
     if (stopped || active || Date.now() < retryAt) return;
+    if (asked && !waiting) return;
     const state = useAppStore.getState();
     if (
       !state.installUuid ||
@@ -222,6 +238,10 @@ export function startFeedbackReplies(): () => void {
               [],
             );
             repoll = true;
+          } else {
+            asked = true;
+            // An older server doesn't say: keep asking.
+            waiting = page.waiting !== false;
           }
           return;
         }
@@ -238,6 +258,17 @@ export function startFeedbackReplies(): () => void {
     }
   }
 
+  /** Asks now, also when the last answer said that nothing waits. */
+  function askNow() {
+    asked = false;
+    retryAt = 0;
+    if (active) {
+      repoll = true;
+      active.abort();
+    } else void poll();
+  }
+  askAgain = askNow;
+
   const unsubscribe = useAppStore.subscribe((state, previous) => {
     if (
       state.installUuid !== previous.installUuid ||
@@ -249,6 +280,7 @@ export function startFeedbackReplies(): () => void {
         state.settings.apiEndpoint !== previous.settings.apiEndpoint
       ) {
         requestedContext.clear();
+        asked = false;
       }
       retryAt = 0;
       if (active) {
@@ -261,16 +293,13 @@ export function startFeedbackReplies(): () => void {
   const unsubscribeAccount = useAccount.subscribe((state, previous) => {
     if (state.session?.accountId === previous.session?.accountId) return;
     accountRetryAt = 0;
-    retryAt = 0;
-    if (active) {
-      repoll = true;
-      active.abort();
-    } else void poll();
+    askNow();
   });
   const timer = window.setInterval(() => void poll(), FEEDBACK_REPLY_POLL_MS);
   void poll();
   return () => {
     stopped = true;
+    if (askAgain === askNow) askAgain = undefined;
     active?.abort();
     window.clearInterval(timer);
     unsubscribe();
