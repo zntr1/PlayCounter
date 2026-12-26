@@ -196,5 +196,5 @@
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Maintenez {{viewButton}} et {{bumper}} pendant deux secondes pour revenir au jeu en cours",
   "Tier list": "Liste de tiers",
   "Your games from S to F, in your order": "Vos jeux de S à F, dans votre ordre",
-  "Two games with the same .exe? Report it on the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Deux jeux avec le même .exe ? Signalez-le sur le jeu dans Mes jeux : « Signaler une mauvaise association », puis « Plusieurs jeux utilisent ce nom de fichier »."
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Deux jeux avec le même .exe ? Signalez-le depuis le jeu dans Mes jeux : « Signaler une mauvaise association », puis « Plusieurs jeux utilisent ce nom de fichier »."
 }

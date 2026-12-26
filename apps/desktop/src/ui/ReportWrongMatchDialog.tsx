@@ -120,16 +120,16 @@ function sharedFileCopy(exeName: string) {
     title: t("Do several games use {{exeName}}?", { exeName }),
     points: [
       t(
-        "We know this problem: some games share a file name, so PlayCounter takes one for the other.",
+        "We know this problem: some games share a file name, so PlayCounter mixes them up.",
       ),
       t(
-        "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.",
+        "All we need from you is this report. It sends the file name and the game it currently counts as, so we can fix it for everyone.",
       ),
       t(
-        "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.",
+        "On this PC, it takes effect right away: PlayCounter will ask once per folder which game {{exeName}} is.",
         { exeName },
       ),
-      t("Time that is already saved stays with its game."),
+      t("Playtime you already saved stays with its game."),
     ],
     action: t("Report {{exeName}}", { exeName }),
   };
@@ -455,7 +455,7 @@ export function ReportWrongMatchDialog({
           {history ? (
             <div className="mt-4 rounded-xl border border-border bg-bg px-3 py-3">
               <p className="text-sm font-medium text-text">
-                {t("Saved with this file")} ·{" "}
+                {t("Recorded with this file")} ·{" "}
                 {t("{{count}} sessions", { count: history.sessions.length })} ·{" "}
                 {savedSeconds < 60 && !playtimeHidden()
                   ? getT("common")("{{seconds}}s", { seconds: savedSeconds })
@@ -509,7 +509,7 @@ export function ReportWrongMatchDialog({
                   isOffline && !demo
                     ? t("You need to be online to report this.")
                     : t(
-                        "Two of your games start with {{file}}. Report it, and each folder counts as its own game.",
+                        "More than one game uses {{file}}. Report it so each folder counts as its own game.",
                         { file: exeName },
                       )
                 }

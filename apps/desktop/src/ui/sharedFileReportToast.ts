@@ -22,15 +22,15 @@ export function notifySharedFileReported(
   }
   addToast({
     tone: "success",
-    title: t("Thanks, {{exeName}} is reported", { exeName }),
+    title: t("Thanks, {{exeName}} has been reported", { exeName }),
     detail: picking
       ? t("Now pick the game that is running.")
       : outcome.running
         ? t(
-            "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.",
+            "It's tracked per folder now. If the wrong game is shown, choose “Something wrong?” on it.",
           )
         : t(
-            "It counts per folder now. PlayCounter asks which game it is the next time it runs.",
+            "It's tracked per folder now. PlayCounter will ask which game it is the next time it runs.",
           ),
   });
 }

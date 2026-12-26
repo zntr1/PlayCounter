@@ -708,7 +708,7 @@ it.each([false, true])(
 );
 
 it.each([
-  ["recorded", "Thanks, DAOrigin.exe is reported", "the next time it runs"],
+  ["recorded", "Thanks, DAOrigin.exe has been reported", "the next time it runs"],
   ["failed", "The report could not be sent", "Nothing was changed"],
 ] as const)(
   "reports the picked file as shared by several games (%s)",

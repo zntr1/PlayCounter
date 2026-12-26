@@ -847,5 +847,5 @@
   "Mark as mobile game": "Oznacz jako grę mobilną",
   "Remove mobile tag": "Usuń oznaczenie gry mobilnej",
   "New PC sessions won't be tracked yet": "Nowe sesje na PC nie będą jeszcze rejestrowane",
-  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "W twoich własnych grach plik {{file}} zostałby teraz zgłoszony i liczony osobno dla każdego folderu. Nic nie wysłano."
+  "On your own games, {{file}} would now be reported and tracked per folder. Nothing was sent.": "W twoich własnych grach plik {{file}} zostałby teraz zgłoszony i śledzony osobno dla każdego folderu. Nic nie wysłano."
 }

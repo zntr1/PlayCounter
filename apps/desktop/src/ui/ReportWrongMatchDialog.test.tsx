@@ -115,8 +115,8 @@ it("says that the problem is known and the report is all it takes", async () => 
   const text = document.body.textContent ?? "";
   expect(text).toContain("We know this problem");
   expect(text).toContain("All we need from you is this report.");
-  expect(text).toContain("asks once per folder which game eldenring.exe is");
-  expect(text).toContain("Time that is already saved stays with its game.");
+  expect(text).toContain("will ask once per folder which game eldenring.exe is");
+  expect(text).toContain("Playtime you already saved stays with its game.");
 });
 
 it("doesn't offer it for a file that already counts per folder", async () => {

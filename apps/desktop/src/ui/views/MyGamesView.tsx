@@ -6812,7 +6812,7 @@ export function GameLibraryCard({
             setReportOpen(false);
             finishSample(
               t(
-                "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.",
+                "On your own games, {{file}} would now be reported and tracked per folder. Nothing was sent.",
                 { file: exeName },
               ),
             );

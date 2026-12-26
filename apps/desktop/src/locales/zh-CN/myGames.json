@@ -748,5 +748,5 @@
   "Mark as mobile game": "标记为手机游戏",
   "Remove mobile tag": "移除手机游戏标记",
   "New PC sessions won't be tracked yet": "暂时无法记录新的电脑游玩记录",
-  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "在你自己的游戏中，{{file}} 现在会被报告并按文件夹分别计算。没有发送任何内容。"
+  "On your own games, {{file}} would now be reported and tracked per folder. Nothing was sent.": "在你自己的游戏中，{{file}} 现在会被报告并按文件夹分别记录。没有发送任何内容。"
 }

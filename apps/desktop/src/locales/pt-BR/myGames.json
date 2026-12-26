@@ -814,5 +814,5 @@
   "Mark as mobile game": "Marcar como jogo de celular",
   "Remove mobile tag": "Remover marca de celular",
   "New PC sessions won't be tracked yet": "Novas sessões no PC ainda não serão registradas",
-  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "Nos seus próprios jogos, {{file}} seria informado agora e contaria por pasta. Nada foi enviado."
+  "On your own games, {{file}} would now be reported and tracked per folder. Nothing was sent.": "Nos seus próprios jogos, o aviso sobre {{file}} seria enviado agora e o arquivo seria registrado por pasta. Nada foi enviado."
 }

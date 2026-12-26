@@ -212,7 +212,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
 
         <p className="text-xs leading-5 text-text-muted">
           {t(
-            "Two games with the same .exe? Report it on the game in My Games: “Report Wrong Match”, then “Several games use this file name”.",
+            "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.",
           )}
         </p>
 
