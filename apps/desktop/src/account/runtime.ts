@@ -38,6 +38,7 @@ import {
 import { addedSummary, rememberAddedNotice } from "./addedNotice";
 import {
   addPreview,
+  addsNothing,
   leaveOutGames,
   type AddPreview,
 } from "@playcounter/core/account/addPreview";
@@ -1087,6 +1088,9 @@ export async function signInWithCode(
         const cards = { account: signIn.account.card, here: cardHere() };
         if (step.kind === "add") {
           const preview = addPreview(step, here);
+          // Signed out and in again: nothing to ask, and nothing for the
+          // next start's card to say.
+          if (addsNothing(preview)) return true;
           const answer = await confirm({
             ...step,
             cards,

@@ -295,6 +295,17 @@ export function addPreview(
   };
 }
 
+/** The window would have nothing to show: no game brings anything, and the
+ *  numbers on top stay. A PC that signed out and in again. */
+export function addsNothing({ before, after, games }: AddPreview) {
+  return (
+    games.length === 0 &&
+    after.games === before.games &&
+    after.playtimeSeconds === before.playtimeSeconds &&
+    after.sessions === before.sessions
+  );
+}
+
 /** The account's picture (profileArt.tsx, useProfileArt): the one its
  *  player picked, with its part; else the cover of the most played game,
  *  its upper middle. A cover the player picked for the game counts. */

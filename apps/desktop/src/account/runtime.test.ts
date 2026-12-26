@@ -592,6 +592,54 @@ describe("signing in, the account has a library", () => {
     expect(server.content("session", "90")).toBeUndefined();
   });
 
+  // Phil, 2026-12-26: signed out and in again, the window offered to add
+  // "+0" to the account.
+  it("asks nothing when the account already has all of this PC's library: signed out and in again", async () => {
+    const server = await accountWithDesktopLibrary();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    const confirm = vi.fn(async () => false);
+
+    const outcome = await signInWithCode("phil@example.com", "481526", confirm);
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({ kind: "reloading" });
+    expect(pushed(server)).toEqual([]);
+    expect(readPersistedRecord()).toMatchObject({
+      sessions: [session(2, 2), session(1, 1)],
+      installUuid: DESKTOP,
+    });
+    expect(invoked("account_token_save")).toHaveLength(1);
+
+    // The app starts again: signed in, the same library, and no card that
+    // says something was added.
+    await startAgain();
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(useAppStore.getState().recentSessions).toEqual([
+      session(2, 2),
+      session(1, 1),
+    ]);
+    expect(takeAddedNotice()).toBeNull();
+    expect(pushed(server)).toEqual([]);
+  });
+
+  it("asks when this PC tracked something while it was signed out", async () => {
+    const server = await accountWithDesktopLibrary();
+    useAppStore.setState({
+      recentSessions: [session(3, 3), session(2, 2), session(1, 1)],
+    });
+    persistAppState(useAppStore.getState());
+    const confirm = vi.fn(async () => false);
+
+    const outcome = await signInWithCode("phil@example.com", "481526", confirm);
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(outcome).toEqual({ kind: "cancelled" });
+  });
+
   it("changes nothing after a no", async () => {
     const server = await accountWithDesktopLibrary();
     const { signedIn, calls } = accountServerFor(server, "LAPTOP");

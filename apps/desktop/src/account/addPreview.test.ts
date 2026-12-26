@@ -17,6 +17,7 @@ import {
 } from "@playcounter/core/account/addLibrary";
 import {
   addPreview,
+  addsNothing,
   leaveOutGames,
   numbersWithout,
 } from "@playcounter/core/account/addPreview";
@@ -142,6 +143,49 @@ describe("the account before and after", () => {
     expect(shown.after).toEqual(shown.before);
     expect(shown.games).toEqual([]);
     expect(shown.notAdded).toEqual([]);
+  });
+});
+
+// Phil, 2026-12-26: a PC that signs out and in again is not asked to add "+0".
+describe("whether there is anything to ask", () => {
+  it("is nothing when the account has all of the added library", () => {
+    const there = account();
+    expect(addsNothing(preview(there, structuredClone(there)))).toBe(true);
+    expect(addsNothing(preview(there, {}))).toBe(true);
+  });
+
+  it("is something with one session more", () => {
+    const there = account();
+    const added = {
+      ...there,
+      sessions: [
+        ...(there.sessions as unknown[]),
+        session(HADES, 1, october(22)),
+      ],
+    };
+    expect(addsNothing(preview(there, added))).toBe(false);
+  });
+
+  it("is something when only a note, a shelf or a game without time is new", () => {
+    const there = account();
+    const journal = {
+      game: { ...HADES, source: "igdb" },
+      playthroughs: [],
+      shelfIds: [],
+    };
+    const note = { "igdb#200": { ...journal, note: "Try the spear" } };
+    expect(addsNothing(preview(there, { gameJournals: note }))).toBe(false);
+    const shelf = {
+      gameJournals: { "igdb#200": { ...journal, shelfIds: ["s9"] } },
+      personalShelves: [{ id: "s9", name: "Cozy" }],
+    };
+    expect(addsNothing(preview(there, shelf))).toBe(false);
+    const game = {
+      playcounterLibrary: [
+        { gameId: 3, igdbId: 300, source: "igdb", name: "Stardew Valley" },
+      ],
+    };
+    expect(addsNothing(preview(there, game))).toBe(false);
   });
 });
 
