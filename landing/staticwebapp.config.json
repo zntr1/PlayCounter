@@ -104,6 +104,16 @@
       "statusCode": 301
     },
     {
+      "route": "/track-playtime-recompiled-games/index",
+      "redirect": "/track-playtime-recompiled-games/",
+      "statusCode": 301
+    },
+    {
+      "route": "/same-game-console-emulator-pc-port/index",
+      "redirect": "/same-game-console-emulator-pc-port/",
+      "statusCode": 301
+    },
+    {
       "route": "/how-automatic-game-detection-works/index",
       "redirect": "/how-automatic-game-detection-works/",
       "statusCode": 301
