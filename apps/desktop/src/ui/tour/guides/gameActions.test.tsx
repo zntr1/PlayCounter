@@ -251,13 +251,14 @@ describe("the walk through the guide", () => {
     ).toEqual(["Log missed session", "Adjust total playtime", "Start timer"]);
   });
 
-  it("asks what the file really is, with the five answers of the real dialog", async () => {
+  it("asks what the file really is, with the six answers of the real dialog", async () => {
     await start("wrong-match");
     await click(a("demo-menu-matching"));
     await click(a("demo-menu-report-match"));
     const dialog = find(a("demo-report-dialog"))!;
     for (const answer of [
       "It's a different game",
+      "Several games use this file name",
       "It's an app, ignore it",
       "It's an app, count its time",
       "It doesn't belong to Diablo IV",

@@ -12,6 +12,7 @@ import {
   changeCustomGameLocally,
   findGameMatches,
   rejectFileForGame,
+  reportSharedFile,
   removeOwnGameFile,
   reportNegativeMatch,
   submitLocalLinkToCommunity,
@@ -703,6 +704,33 @@ it.each([false, true])(
       [],
       remove ? expect.objectContaining({ sessions: [recorded] }) : undefined,
     );
+  },
+);
+
+it.each([
+  ["recorded", "Thanks, DAOrigin.exe is reported", "the next time it runs"],
+  ["failed", "The report could not be sent", "Nothing was changed"],
+] as const)(
+  "reports the picked file as shared by several games (%s)",
+  async (report, title, detail) => {
+    vi.mocked(reportSharedFile).mockResolvedValue({ report, running: false });
+    useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+    useAppStore.getState().setExeCacheEntry(NEVER_RAN_FILE);
+    await act(() => root.render(<LibraryTestShell />));
+    await reportFromCard();
+    await act(async () => fileChoice(NEVER_RAN_FILE.exeName)!.click());
+    await clickButtonWith("Several games use this file name");
+    expect(reportSharedFile).not.toHaveBeenCalled();
+    await clickButtonWith("Report DAOrigin.exe");
+
+    expect(reportSharedFile).toHaveBeenCalledExactlyOnceWith("DAOrigin.exe", {
+      gameId: DATABASE_FILE.gameId,
+      source: DATABASE_FILE.source,
+    });
+    expect(reportNegativeMatch).not.toHaveBeenCalled();
+    const toast = useAppStore.getState().toasts.at(-1);
+    expect(toast?.title).toBe(title);
+    expect(toast?.detail).toContain(detail);
   },
 );
 

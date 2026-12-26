@@ -79,6 +79,33 @@ describe("the per-folder list", () => {
   });
 });
 
+/* docs/shared-exe-report-plan.md: "Several games use this file name" puts a
+   name on this PC's own list, before review has decided anything. */
+describe("the names the player reported", () => {
+  it("count at once, and still after a restart", async () => {
+    const first = await newStart();
+    first.addReportedFile("SkyrimSE.exe");
+
+    expect(first.isGenericExeName("skyrimse.exe")).toBe(true);
+    expect(first.isReportedFile("SKYRIMSE.EXE")).toBe(true);
+    const next = await newStart();
+    expect(next.isGenericExeName("SkyrimSE.exe")).toBe(true);
+    expect(next.isReportedFile("SkyrimSE.exe")).toBe(true);
+    expect(next.isReportedFile("KingdomCome.exe")).toBe(false);
+  });
+
+  it("stay when the server's list comes without them", async () => {
+    const first = await newStart();
+    first.addReportedFile("SkyrimSE.exe");
+    first.setPerFolderFiles(["kingdomcome.exe"]);
+    first.setPerFolderFiles([]);
+
+    expect(first.isGenericExeName("SkyrimSE.exe")).toBe(true);
+    expect(first.isGenericExeName("KingdomCome.exe")).toBe(false);
+    expect((await newStart()).isGenericExeName("SkyrimSE.exe")).toBe(true);
+  });
+});
+
 describe("picking the Play file of an imported game", () => {
   const file = (fileName: string): ScannedExecutable => ({
     fileName,

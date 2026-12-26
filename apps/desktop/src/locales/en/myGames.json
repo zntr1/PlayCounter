@@ -780,5 +780,6 @@
   "Mobile game": "Mobile game",
   "Mark as mobile game": "Mark as mobile game",
   "Remove mobile tag": "Remove mobile tag",
-  "New PC sessions won't be tracked yet": "New PC sessions won't be tracked yet"
+  "New PC sessions won't be tracked yet": "New PC sessions won't be tracked yet",
+  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "On your own games, {{file}} would now be reported and count per folder. Nothing was sent."
 }

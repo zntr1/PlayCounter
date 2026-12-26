@@ -780,5 +780,6 @@
   "Mobile game": "Handyspiel",
   "Mark as mobile game": "Als Handyspiel markieren",
   "Remove mobile tag": "Handy-Markierung entfernen",
-  "New PC sessions won't be tracked yet": "Neue PC-Sitzungen werden noch nicht erfasst"
+  "New PC sessions won't be tracked yet": "Neue PC-Sitzungen werden noch nicht erfasst",
+  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "Bei deinen eigenen Spielen würde {{file}} jetzt gemeldet und pro Ordner zählen. Es wurde nichts gesendet."
 }

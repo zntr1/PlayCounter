@@ -195,5 +195,6 @@
   "Hold 2 sec · Return to game": "按住 2 秒 · 返回游戏",
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "按住 {{viewButton}} 和 {{bumper}} 两秒，返回正在游玩的游戏",
   "Tier list": "评级榜",
-  "Your games from S to F, in your order": "按你的顺序，从 S 到 F 排列你的游戏"
+  "Your games from S to F, in your order": "按你的顺序，从 S 到 F 排列你的游戏",
+  "Two games with the same .exe? Report it on the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "两个游戏的 .exe 相同？请在“我的游戏”中的该游戏上报告：“报告错误匹配”，然后选择“多个游戏使用此文件名”。"
 }

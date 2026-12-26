@@ -262,5 +262,20 @@
   "Break · {{weeks}} wk": "Pause de {{weeks}} sem.",
   "Show more sessions": "Afficher plus de sessions",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "Une session est en cours sur cette partie. Fermez le jeu ou déplacez la session vers une autre partie d'abord.",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "Aucune session dans cette partie pour le moment. Lancez le jeu ou ajoutez d'abord une session."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "Aucune session dans cette partie pour le moment. Lancez le jeu ou ajoutez d'abord une session.",
+  "Do several games use {{exeName}}?": "Plusieurs jeux utilisent-ils {{exeName}} ?",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "Nous connaissons ce problème : certains jeux ont le même nom de fichier, donc PlayCounter prend l'un pour l'autre.",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "Il nous faut seulement ce signalement. Il envoie le nom du fichier et le jeu pour lequel il compte actuellement, et nous le configurons pour tout le monde.",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "Sur ce PC, l'effet est immédiat : PlayCounter demande une fois par dossier quel jeu est {{exeName}}.",
+  "Time that is already saved stays with its game.": "Le temps déjà enregistré reste avec son jeu.",
+  "Report {{exeName}}": "Signaler {{exeName}}",
+  "Several games use this file name": "Plusieurs jeux utilisent ce nom de fichier",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "Deux de vos jeux se lancent avec {{file}}. Signalez-le, et chaque dossier comptera comme son propre jeu.",
+  "You need to be online to report this.": "Une connexion est nécessaire pour le signaler.",
+  "The report could not be sent": "Le signalement n'a pas pu être envoyé",
+  "Nothing was changed. Try again in a moment.": "Rien n'a été modifié. Réessayez dans un instant.",
+  "Thanks, {{exeName}} is reported": "Merci, {{exeName}} est signalé",
+  "Now pick the game that is running.": "Choisissez maintenant le jeu en cours d'exécution.",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "Il compte maintenant par dossier. Si le mauvais jeu est en cours, choisissez « Un problème ? » sur celui-ci.",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "Il compte maintenant par dossier. Au prochain lancement, PlayCounter demandera de quel jeu il s'agit."
 }

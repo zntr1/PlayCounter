@@ -261,5 +261,20 @@
   "Break · {{weeks}} wk": "{{weeks}} Wochen Pause",
   "Show more sessions": "Weitere Sitzungen anzeigen",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "Für diesen Durchgang läuft gerade eine Sitzung. Beende zuerst das Spiel oder verschiebe die Sitzung in einen anderen Durchgang.",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "In diesem Durchgang gibt es noch keine Sitzungen. Spiel erst eine Runde oder trag eine Sitzung nach."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "In diesem Durchgang gibt es noch keine Sitzungen. Spiel erst eine Runde oder trag eine Sitzung nach.",
+  "Do several games use {{exeName}}?": "Nutzen mehrere Spiele {{exeName}}?",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "Wir kennen das Problem: Manche Spiele haben denselben Dateinamen, deshalb hält PlayCounter das eine für das andere.",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "Wir brauchen von dir nur diese Meldung. Sie enthält den Dateinamen und das Spiel, für das die Datei jetzt zählt. Wir richten es dann für alle ein.",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "Auf diesem PC wirkt es sofort: PlayCounter fragt einmal pro Ordner, welches Spiel {{exeName}} ist.",
+  "Time that is already saved stays with its game.": "Bereits gespeicherte Zeit bleibt bei ihrem Spiel.",
+  "Report {{exeName}}": "{{exeName}} melden",
+  "Several games use this file name": "Mehrere Spiele nutzen diesen Dateinamen",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "Zwei deiner Spiele starten mit {{file}}. Melde es, dann zählt jeder Ordner als eigenes Spiel.",
+  "You need to be online to report this.": "Zum Melden musst du online sein.",
+  "The report could not be sent": "Die Meldung konnte nicht gesendet werden",
+  "Nothing was changed. Try again in a moment.": "Es wurde nichts geändert. Versuche es gleich noch einmal.",
+  "Thanks, {{exeName}} is reported": "Danke, {{exeName}} ist gemeldet",
+  "Now pick the game that is running.": "Wähle jetzt das Spiel, das gerade läuft.",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "Die Datei zählt jetzt pro Ordner. Läuft gerade das falsche Spiel, klick bei ihm auf „Stimmt etwas nicht?“.",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "Die Datei zählt jetzt pro Ordner. Beim nächsten Start fragt PlayCounter, welches Spiel es ist."
 }

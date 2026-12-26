@@ -132,6 +132,7 @@ import {
   verifyLaunchTargetsThrottled,
   type GameAliasRef,
   rejectFileForGame,
+  reportSharedFile,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
 import {
@@ -236,6 +237,7 @@ import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
 import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
+import { notifySharedFileReported } from "../sharedFileReportToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { GameDetailsDialog, type DetailsTab } from "./games/GameDetailsDialog";
 import type { PlaythroughTargetOptions } from "./games/GamePlaythroughsTab";
@@ -4529,6 +4531,16 @@ export function GameLibraryCard({
     notifyFileRemovedFromGame(exeName, game.name, outcome, addToast);
   }
 
+  async function handleSharedFile(exeName: string) {
+    setReportOpen(false);
+    if (!exeName) return;
+    const outcome = await reportSharedFile(exeName, {
+      gameId: flowFileGame.gameId,
+      source: flowFileGame.source,
+    });
+    notifySharedFileReported(exeName, outcome, addToast);
+  }
+
   function handleIgnoreApp(exeName: string) {
     setReportOpen(false);
     if (!exeName) return;
@@ -6791,6 +6803,16 @@ export function GameLibraryCard({
             finishSample(
               t(
                 "{{file}} no longer counts for the sample. Nothing was reported or saved.",
+                { file: exeName },
+              ),
+            );
+          }}
+          onSharedFile={(exeName) => {
+            if (!demo) return void handleSharedFile(exeName);
+            setReportOpen(false);
+            finishSample(
+              t(
+                "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.",
                 { file: exeName },
               ),
             );

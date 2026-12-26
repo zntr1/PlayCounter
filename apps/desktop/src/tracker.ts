@@ -284,7 +284,11 @@ import {
   runtimeSeconds,
 } from "./library/folderRuntime";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
-import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
+import {
+  addReportedFile,
+  isReportedFile,
+  setPerFolderFiles,
+} from "@playcounter/core/library/perFolderFiles";
 import {
   reverseResolveLibraryGame,
   searchLibraryGames,
@@ -3142,7 +3146,7 @@ async function resolveProcesses(
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.
     if (!found) continue;
-    const result = withoutRejectedGames(found, process.exeName);
+    const result = serverResult(found, process.exeName);
     if (result.game?.kind === "tool") {
       if (result.collidingGames?.length) {
         const match = await resolveCollision(
@@ -3413,7 +3417,7 @@ async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
 
       const body = response.data;
       for (const found of body.matches) {
-        const result = withoutRejectedGames(found, found.key);
+        const result = serverResult(found, found.key);
         const aliases = result.communityGameAliases;
         if (result.game?.kind === "tool") {
           await applyToolReclassification(
@@ -4159,7 +4163,7 @@ export async function lookupFolderExecutables(
     for (const result of response.data.matches) {
       results.set(
         result.key.toLowerCase(),
-        withoutRejectedGames(result, result.key),
+        serverResult(result, result.key),
       );
     }
   }
@@ -5836,6 +5840,23 @@ function backfillTrackedRuntime(exeName: string, game: Game, exePath?: string) {
   );
 }
 
+/** What the server says about a file, after the player's own word on it. */
+function serverResult(
+  found: MatchProcessesResponse["matches"][number],
+  exeName: string,
+): MatchProcessesResponse["matches"][number] {
+  const result = withoutRejectedGames(found, exeName);
+  // The player reported that several games use this name. Until review says
+  // so too, the server still answers with the one game it knows: a choice.
+  if (!result.game || result.game.kind === "tool" || !isReportedFile(exeName))
+    return result;
+  return {
+    ...result,
+    game: null,
+    ambiguousGames: [result.game, ...(result.ambiguousGames ?? [])],
+  };
+}
+
 // A game the user said a file doesn't belong to never comes back for that
 // file from the server: not as its match, not in a picker, not as a pending
 // or colliding game. Local filtering cannot turn a picker into a trusted match.
@@ -5983,6 +6004,70 @@ export async function rejectFileForGame(
         )
       : "skipped";
   return { report };
+}
+
+export type SharedFileReportOutcome = {
+  report: NegativeReportOutcome["report"];
+  /** A copy runs now. Its folder keeps the game it counts as, with the
+   *  running session, until the player picks another one. */
+  running: boolean;
+};
+
+/**
+ * "Several games use this file name" in the report picker: SkyrimSE.exe
+ * starts Skyrim and Enderal (docs/shared-exe-report-plan.md). Review hears it
+ * and can link the file per folder for everyone; on this PC that counts at
+ * once. A report that did not arrive changes nothing, so it can be sent again.
+ */
+export async function reportSharedFile(
+  exeName: string,
+  game: { gameId: number; source: GameSource | null },
+): Promise<SharedFileReportOutcome> {
+  const report = await submitIdentifierReport(
+    exeName,
+    game.source === "igdb" || game.source === "community"
+      ? { gameId: game.gameId, gameSource: game.source }
+      : undefined,
+    "shared_name",
+  );
+  if (report === "failed" || report === "skipped")
+    return { report, running: false };
+
+  addReportedFile(exeName);
+  const key = exeName.toLowerCase();
+  const state = useAppStore.getState();
+  const session = state.activeSessions.find(
+    (active) =>
+      active.exeName.toLowerCase() === key &&
+      !active.timer &&
+      !active.console &&
+      !active.emulator,
+  );
+  const running = session && runningGenericCopy(session);
+  if (
+    session &&
+    running &&
+    !resolveScopedLink(running, state.scopedExeLinks)
+  ) {
+    linkExecutableGame(running, {
+      id: session.gameId,
+      igdbId: session.igdbId,
+      name: session.gameName,
+      coverUrl: session.coverUrl,
+      source: session.source ?? "igdb",
+    });
+  }
+  // The name link is dropped, not moved to the remembered Play file: that is
+  // the last copy that ran, so often the other game's. A running game whose
+  // folder is unknown keeps it until the next start.
+  if (state.exeCache.get(key)?.state === "matched" && (!session || running)) {
+    state.removeExeCacheEntry(exeName);
+  }
+  state.removeLaunchTarget(exeName);
+  persist();
+  void requestProcessScan("after shared file reported");
+  logRuntime(`shared file reported ${exeName}`);
+  return { report, running: Boolean(running) };
 }
 
 function cacheMatchResult(

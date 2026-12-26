@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CircleHelp,
   EyeOff,
+  Files,
   Flag,
   ArrowLeftRight,
   Unlink,
@@ -33,12 +34,17 @@ import { getT } from "../i18n";
 const t = getT("dialogs");
 const myGamesT = getT("myGames");
 
-type Choice = "not-a-game" | "not-playing" | "app" | "not-this-game";
+type Choice =
+  | "not-a-game"
+  | "not-playing"
+  | "app"
+  | "not-this-game"
+  | "shared-file";
 
 // What each ignoring choice does, shown before it runs. Both are undone
 // from Discovered, where ignored files can be restored.
 function confirmCopy(): Record<
-  Exclude<Choice, "app" | "not-this-game">,
+  Exclude<Choice, "app" | "not-this-game" | "shared-file">,
   { title: string; points: string[]; action: string }
 > {
   return {
@@ -107,6 +113,28 @@ function notThisGameCopy(gameName: string, exeName: string, reported: boolean) {
   };
 }
 
+// "Several games use this file name": reported, and linked per folder on this
+// PC at once.
+function sharedFileCopy(exeName: string) {
+  return {
+    title: t("Do several games use {{exeName}}?", { exeName }),
+    points: [
+      t(
+        "We know this problem: some games share a file name, so PlayCounter takes one for the other.",
+      ),
+      t(
+        "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.",
+      ),
+      t(
+        "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.",
+        { exeName },
+      ),
+      t("Time that is already saved stays with its game."),
+    ],
+    action: t("Report {{exeName}}", { exeName }),
+  };
+}
+
 // Game.exe and co.: only this file in its folder is ignored, and nothing is
 // ever reported. The words name the file: "Ignore this folder" read as the
 // whole folder, every game in it included.
@@ -151,6 +179,7 @@ export function ReportWrongMatchDialog({
   onSoftware,
   onIgnoreApp,
   onNotThisGame,
+  onSharedFile,
   unidentified = false,
   folder,
   demo = false,
@@ -180,6 +209,9 @@ export function ReportWrongMatchDialog({
   onIgnoreApp?: (exeName: string) => void;
   /** "It doesn't belong to <game>": the file leaves this game, reported. */
   onNotThisGame?: (exeName: string) => void;
+  /** "Several games use this file name": reported, linked per folder. Not
+   *  shown for a file that already is. */
+  onSharedFile?: (exeName: string) => void;
   /** A file with no game yet (Now Playing's unidentified card): only what
    *  the file is, with the same choices and confirm steps. */
   unidentified?: boolean;
@@ -229,11 +261,13 @@ export function ReportWrongMatchDialog({
       ? null
       : confirming === "not-this-game"
         ? notThisGameCopy(game, exeName, reportsNotThisGame)
-        : isGenericExeName(exeName)
-          ? genericFolderCopy(exeName, folder)
-          : confirming === "app"
-            ? ignoreAppCopy()
-            : confirmCopy()[confirming];
+        : confirming === "shared-file"
+          ? sharedFileCopy(exeName)
+          : isGenericExeName(exeName)
+            ? genericFolderCopy(exeName, folder)
+            : confirming === "app"
+              ? ignoreAppCopy()
+              : confirmCopy()[confirming];
   const confirmAction =
     confirming === "not-a-game"
       ? onNotAGame
@@ -241,7 +275,9 @@ export function ReportWrongMatchDialog({
         ? onIgnoreApp
         : confirming === "not-this-game"
           ? onNotThisGame
-          : onNotPlaying;
+          : confirming === "shared-file"
+            ? onSharedFile
+            : onNotPlaying;
 
   function setConfirming(choice: Choice) {
     const history =
@@ -465,6 +501,23 @@ export function ReportWrongMatchDialog({
                 onClick={() => onDifferentGame(exeName)}
               />
             ) : null}
+            {onSharedFile && exeName && !generic ? (
+              <ChoiceCard
+                icon={Files}
+                title={t("Several games use this file name")}
+                description={
+                  isOffline && !demo
+                    ? t("You need to be online to report this.")
+                    : t(
+                        "Two of your games start with {{file}}. Report it, and each folder counts as its own game.",
+                        { file: exeName },
+                      )
+                }
+                autoFocus={lastChoice === "shared-file"}
+                disabled={isOffline && !demo}
+                onClick={() => setConfirming("shared-file")}
+              />
+            ) : null}
             {appCards}
           </div>
           <h3 className="mt-5 text-sm font-semibold text-text">
@@ -509,22 +562,25 @@ function ChoiceCard({
   title,
   description,
   autoFocus,
+  disabled,
   onClick,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
   autoFocus?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       autoFocus={autoFocus}
+      disabled={disabled}
       onClick={onClick}
-      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left transition hover:border-accent/60 hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left transition enabled:hover:border-accent/60 enabled:hover:bg-accent-tint disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-hover text-text-muted transition group-hover:text-accent-ink">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-hover text-text-muted transition group-enabled:group-hover:text-accent-ink">
         <Icon size={18} />
       </span>
       <span className="min-w-0 flex-1">
@@ -533,7 +589,7 @@ function ChoiceCard({
       </span>
       <ChevronRight
         size={16}
-        className="shrink-0 text-text-faint transition group-hover:text-accent-ink"
+        className="shrink-0 text-text-faint transition group-enabled:group-hover:text-accent-ink"
       />
     </button>
   );

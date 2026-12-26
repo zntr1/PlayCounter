@@ -263,5 +263,20 @@
   "Break · {{weeks}} wk": "Перерыв · {{weeks}} нед.",
   "Show more sessions": "Показать ещё сессии",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "В этом прохождении сейчас идёт сессия. Сначала закройте игру или перенесите сессию в другое прохождение.",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "В этом прохождении пока нет сессий. Сначала поиграйте или внесите сессию вручную."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "В этом прохождении пока нет сессий. Сначала поиграйте или внесите сессию вручную.",
+  "Do several games use {{exeName}}?": "{{exeName}} используют несколько игр?",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "Мы знаем об этой проблеме: у некоторых игр одинаковое имя файла, и PlayCounter принимает одну за другую.",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "Нам нужна только эта жалоба. В ней имя файла и игра, к которой он сейчас относится, а мы настроим это для всех.",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "На этом ПК это работает сразу: PlayCounter один раз для каждой папки спросит, к какой игре относится {{exeName}}.",
+  "Time that is already saved stays with its game.": "Уже сохранённое время останется у своей игры.",
+  "Report {{exeName}}": "Сообщить о {{exeName}}",
+  "Several games use this file name": "Это имя файла используют несколько игр",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "Две ваши игры запускаются через {{file}}. Сообщите об этом, и каждая папка будет считаться отдельной игрой.",
+  "You need to be online to report this.": "Чтобы сообщить об этом, нужно подключение к сети.",
+  "The report could not be sent": "Не удалось отправить жалобу",
+  "Nothing was changed. Try again in a moment.": "Ничего не изменилось. Попробуйте ещё раз чуть позже.",
+  "Thanks, {{exeName}} is reported": "Спасибо, жалоба на {{exeName}} отправлена",
+  "Now pick the game that is running.": "Теперь выберите игру, которая запущена.",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "Теперь файл учитывается отдельно для каждой папки. Если показана не та игра, нажмите у неё «Что-то не так?».",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "Теперь файл учитывается отдельно для каждой папки. При следующем запуске PlayCounter спросит, какая это игра."
 }

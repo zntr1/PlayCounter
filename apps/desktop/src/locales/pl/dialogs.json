@@ -263,5 +263,20 @@
   "Break · {{weeks}} wk": "Przerwa · {{weeks}} tyg.",
   "Show more sessions": "Pokaż więcej sesji",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "W tym przejściu trwa obecnie sesja. Najpierw zamknij grę lub przenieś sesję do innego przejścia.",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "W tym przejściu nie ma jeszcze żadnych sesji. Najpierw zagraj albo dodaj sesję ręcznie."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "W tym przejściu nie ma jeszcze żadnych sesji. Najpierw zagraj albo dodaj sesję ręcznie.",
+  "Do several games use {{exeName}}?": "Czy kilka gier używa {{exeName}}?",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "Znamy ten problem: niektóre gry mają tę samą nazwę pliku, więc PlayCounter bierze jedną za drugą.",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "Potrzebujemy tylko tego zgłoszenia. Zawiera nazwę pliku i grę, do której jest teraz liczony, a my ustawimy to dla wszystkich.",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "Na tym PC działa to od razu: PlayCounter pyta raz dla każdego folderu, jaką grą jest {{exeName}}.",
+  "Time that is already saved stays with its game.": "Zapisany już czas zostaje przy swojej grze.",
+  "Report {{exeName}}": "Zgłoś {{exeName}}",
+  "Several games use this file name": "Kilka gier używa tej nazwy pliku",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "Dwie z twoich gier uruchamiają się przez {{file}}. Zgłoś to, a każdy folder będzie liczony jako osobna gra.",
+  "You need to be online to report this.": "Aby to zgłosić, musisz być online.",
+  "The report could not be sent": "Nie udało się wysłać zgłoszenia",
+  "Nothing was changed. Try again in a moment.": "Nic nie zmieniono. Spróbuj ponownie za chwilę.",
+  "Thanks, {{exeName}} is reported": "Dziękujemy, zgłoszono {{exeName}}",
+  "Now pick the game that is running.": "Teraz wybierz uruchomioną grę.",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "Plik jest teraz liczony osobno dla każdego folderu. Jeśli działa niewłaściwa gra, wybierz przy niej „Coś nie tak?”.",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "Plik jest teraz liczony osobno dla każdego folderu. Przy następnym uruchomieniu PlayCounter zapyta, jaka to gra."
 }

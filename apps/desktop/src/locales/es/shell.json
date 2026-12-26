@@ -195,5 +195,6 @@
   "Hold 2 sec · Return to game": "Mantén 2 s · Volver al juego",
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Mantén {{viewButton}} y {{bumper}} durante dos segundos para volver al juego en ejecución",
   "Tier list": "Lista de tiers",
-  "Your games from S to F, in your order": "Tus juegos de S a F, en tu orden"
+  "Your games from S to F, in your order": "Tus juegos de S a F, en tu orden",
+  "Two games with the same .exe? Report it on the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "¿Dos juegos con el mismo .exe? Infórmalo en el juego, en Mis juegos: “Informar asociación incorrecta” y luego “Varios juegos usan este nombre de archivo”."
 }

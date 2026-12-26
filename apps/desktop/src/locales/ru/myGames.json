@@ -846,5 +846,6 @@
   "Mobile game": "Мобильная игра",
   "Mark as mobile game": "Отметить как мобильную игру",
   "Remove mobile tag": "Снять отметку мобильной игры",
-  "New PC sessions won't be tracked yet": "Новые сессии на ПК пока не учитываются"
+  "New PC sessions won't be tracked yet": "Новые сессии на ПК пока не учитываются",
+  "On your own games, {{file}} would now be reported and count per folder. Nothing was sent.": "В ваших играх {{file}} сейчас попал бы в жалобу и учитывался бы отдельно для каждой папки. Ничего не отправлено."
 }

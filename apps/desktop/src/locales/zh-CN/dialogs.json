@@ -260,5 +260,20 @@
   "Break · {{weeks}} wk": "间隔 {{weeks}} 周",
   "Show more sessions": "显示更多游玩记录",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "当前周目有一条正在进行的游玩记录。请先关闭游戏，或将该游玩记录移至其他周目。",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "此周目还没有游玩记录。请先游玩或补记一条游玩记录。"
+  "No sessions in this playthrough yet. Play the game or log a session first.": "此周目还没有游玩记录。请先游玩或补记一条游玩记录。",
+  "Do several games use {{exeName}}?": "有多个游戏使用 {{exeName}} 吗？",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "我们知道这个问题：有些游戏的文件名相同，因此 PlayCounter 会把它们弄混。",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "我们只需要你的这份报告。它会发送文件名和该文件目前计入的游戏，之后由我们为所有人设置好。",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "在这台电脑上立即生效：PlayCounter 会对每个文件夹询问一次 {{exeName}} 是哪个游戏。",
+  "Time that is already saved stays with its game.": "已保存的时间仍归原来的游戏。",
+  "Report {{exeName}}": "报告 {{exeName}}",
+  "Several games use this file name": "多个游戏使用此文件名",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "你有两个游戏都通过 {{file}} 启动。报告后，每个文件夹都会算作单独的游戏。",
+  "You need to be online to report this.": "需要联网才能报告。",
+  "The report could not be sent": "无法发送报告",
+  "Nothing was changed. Try again in a moment.": "没有任何更改。请稍后重试。",
+  "Thanks, {{exeName}} is reported": "谢谢，已报告 {{exeName}}",
+  "Now pick the game that is running.": "现在选择正在运行的游戏。",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "现在按文件夹分别计算。如果正在运行的游戏不对，请在该游戏上选择“识别有误？”。",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "现在按文件夹分别计算。下次运行时，PlayCounter 会询问是哪个游戏。"
 }

@@ -15,6 +15,7 @@ const handlers = {
   onSoftware: vi.fn(),
   onIgnoreApp: vi.fn(),
   onNotThisGame: vi.fn(),
+  onSharedFile: vi.fn(),
 };
 
 beforeEach(() => {
@@ -75,6 +76,11 @@ it.each([
   ["Not sure, just ignore it", "Ignore on this PC", "onNotPlaying"],
   ["an app, ignore it", "Ignore app", "onIgnoreApp"],
   ["doesn't belong to Elden Ring", "Remove from game", "onNotThisGame"],
+  [
+    "Several games use this file name",
+    "Report eldenring.exe",
+    "onSharedFile",
+  ],
 ] as const)(
   "asks before ignoring: %s",
   async (choice, confirmLabel, handler) => {
@@ -101,6 +107,39 @@ it("shows both directions: the wrong game, and the wrong file", async () => {
   const text = document.body.textContent ?? "";
   expect(text).toContain("Elden Ring is the wrong match for eldenring.exe");
   expect(text).toContain("eldenring.exe isn't Elden Ring's game file");
+});
+
+it("says that the problem is known and the report is all it takes", async () => {
+  await render(true);
+  await click("Several games use this file name");
+  const text = document.body.textContent ?? "";
+  expect(text).toContain("We know this problem");
+  expect(text).toContain("All we need from you is this report.");
+  expect(text).toContain("asks once per folder which game eldenring.exe is");
+  expect(text).toContain("Time that is already saved stays with its game.");
+});
+
+it("doesn't offer it for a file that already counts per folder", async () => {
+  await act(() =>
+    root.render(
+      createElement(ReportWrongMatchDialog, {
+        exeName: "Game.exe",
+        gameName: "Dead Plate",
+        ...handlers,
+      }),
+    ),
+  );
+  expect(button("Several games use this file name")).toBeUndefined();
+});
+
+it("can't be picked offline, and says why", async () => {
+  useAppStore.setState({
+    backendHealth: { status: "offline", checkedAt: null, detail: null },
+  });
+  await render(true);
+  const card = button("Several games use this file name");
+  expect(card?.disabled).toBe(true);
+  expect(card?.textContent).toContain("You need to be online");
 });
 
 it("removes the file from the game and reports it, saying so first", async () => {

@@ -27,6 +27,7 @@ import {
   sendSharedFileGame,
   suggestTrackedGameToCommunity,
   rejectFileForGame,
+  reportSharedFile,
   stopGameTimer,
   startNextPlaythrough,
   restartSession,
@@ -40,6 +41,7 @@ import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
 import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
+import { notifySharedFileReported } from "../sharedFileReportToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { TOUR_DEMO_GAME } from "../tour/tourDemoGame";
 import { findTour, type TourStep } from "../tour/tourDefinitions";
@@ -274,6 +276,22 @@ export function NowPlayingView() {
     );
   }
 
+  // "Several games use this file name": this folder's game is asked right away.
+  async function handleSharedFile(session: ActiveSession) {
+    setReportTarget(null);
+    const outcome = await reportSharedFile(session.exeName, {
+      gameId: session.gameId,
+      source: session.source ?? null,
+    });
+    notifySharedFileReported(
+      session.exeName,
+      outcome,
+      addToast,
+      outcome.running,
+    );
+    if (outcome.running) setCorrectionTarget(session);
+  }
+
   async function handleNotPlaying(
     session: ActiveSession,
     deleteHistory?: FileIgnoreHistory,
@@ -433,6 +451,7 @@ export function NowPlayingView() {
             void handleNotPlaying(reportTarget, history)
           }
           onNotThisGame={() => void handleNotThisGame(reportTarget)}
+          onSharedFile={() => void handleSharedFile(reportTarget)}
           onSoftware={() => {
             setSoftwareTarget(reportTarget);
             setReportTarget(null);

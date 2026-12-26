@@ -195,5 +195,6 @@
   "Hold 2 sec · Return to game": "Удерживайте 2 с · Вернуться в игру",
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Удерживайте {{viewButton}} и {{bumper}} две секунды, чтобы вернуться в запущенную игру",
   "Tier list": "Тир-лист",
-  "Your games from S to F, in your order": "Ваши игры от S до F в вашем порядке"
+  "Your games from S to F, in your order": "Ваши игры от S до F в вашем порядке",
+  "Two games with the same .exe? Report it on the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Две игры с одним и тем же .exe? Сообщите об этом у игры в «Моих играх»: «Пожаловаться на неверную привязку», затем «Это имя файла используют несколько игр»."
 }

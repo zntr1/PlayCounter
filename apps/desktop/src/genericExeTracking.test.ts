@@ -40,6 +40,7 @@ import {
   markExecutableAsSoftware,
   refreshPerFolderFiles,
   reportNegativeMatch,
+  reportSharedFile,
   restoreDismissedWatchFolder,
   restoreIgnoredExeFolder,
   runningExePath,
@@ -52,7 +53,10 @@ import {
   untrackGame,
 } from "./tracker";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
-import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
+import {
+  forgetReportedFiles,
+  setPerFolderFiles,
+} from "@playcounter/core/library/perFolderFiles";
 import {
   readWatchFolders,
   writeWatchFolders,
@@ -223,6 +227,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setPerFolderFiles([]);
+  forgetReportedFiles();
 });
 
 function importFolder(id: number, installPath: string) {
@@ -1825,5 +1830,202 @@ describe("SkyrimSE.exe once the admin panel marks it per folder", () => {
       expect(perFolderRequests()).toEqual([]);
       expect(isGenericExeName("SkyrimSE.exe")).toBe(true);
     });
+  });
+});
+
+/* "Several games use this file name" (docs/shared-exe-report-plan.md): the
+   player reports SkyrimSE.exe, and it counts per folder on this PC at once.
+   The server still knows Skyrim alone for the file. */
+describe("SkyrimSE.exe once the player reports that several games use it", () => {
+  const SKYRIM = String.raw`D:\Steam\Skyrim Special Edition\SkyrimSE.exe`;
+  const ENDERAL = String.raw`D:\Steam\Enderal Special Edition\SkyrimSE.exe`;
+  const SKYRIM_GAME = igdbGame(1, "Skyrim Special Edition");
+  const ENDERAL_PICK = {
+    igdbId: 2,
+    name: "Enderal Special Edition",
+    coverUrl: "cover",
+  };
+  const FILE_OF_SKYRIM = { gameId: 1, source: "igdb" as const };
+  let reportAnswer: () => Response;
+
+  beforeEach(() => {
+    serverGame = SKYRIM_GAME;
+    reportAnswer = () => Response.json({ status: "recorded", flagged: false });
+    const answer = fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) =>
+        String(url).endsWith("/api/community/identifier-reports")
+          ? reportAnswer()
+          : answer(url, init),
+      ),
+    );
+    useAppStore.setState({
+      installUuid: "550e8400-e29b-41d4-a716-446655440000",
+    });
+  });
+
+  function reports() {
+    return vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) =>
+        String(url).endsWith("/api/community/identifier-reports"),
+      )
+      .map(([, init]) => JSON.parse(String(init?.body)));
+  }
+
+  function nameLink() {
+    return useAppStore.getState().exeCache.get("skyrimse.exe");
+  }
+
+  async function run(...exePaths: string[]) {
+    running = exePaths.map((path, index) => process(path, index + 1));
+    await scanProcessesNow();
+  }
+
+  it("sends the file with the game it counts as, and never a folder", async () => {
+    await run(ENDERAL);
+    await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM);
+
+    expect(reports()).toEqual([
+      {
+        exeName: "SkyrimSE.exe",
+        reason: "shared_name",
+        gameId: 1,
+        gameSource: "igdb",
+        installUuid: "550e8400-e29b-41d4-a716-446655440000",
+      },
+    ]);
+  });
+
+  it("asks for both games after Enderal ran as Skyrim, instead of keeping Skyrim on Enderal's folder", async () => {
+    await run(ENDERAL);
+    expect(activeGameNames()).toEqual([SKYRIM_GAME.name]);
+    // What the app remembers as Skyrim's Play file is Enderal's.
+    expect(useAppStore.getState().launchTargets.get("skyrimse.exe")).toEqual(
+      expect.objectContaining({ path: ENDERAL }),
+    );
+    await run();
+
+    expect(await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM)).toEqual({
+      report: "recorded",
+      running: false,
+    });
+
+    expect(nameLink()?.state).not.toBe("matched");
+    expect(folderLinks()).toEqual([]);
+    for (const path of [ENDERAL, SKYRIM]) {
+      await run(path);
+      expect(activeGameNames()).toEqual([]);
+      expect(useAppStore.getState().ambiguousMatches).toEqual([
+        expect.objectContaining({
+          exePath: path,
+          // Enderal's folder comes first; its pick is offered for the next one.
+          candidates: (path === ENDERAL
+            ? [SKYRIM_GAME.name]
+            : [ENDERAL_PICK.name, SKYRIM_GAME.name]
+          ).map((name) => expect.objectContaining({ name })),
+        }),
+      ]);
+      selectAmbiguousMatch(
+        "SkyrimSE.exe",
+        path === SKYRIM
+          ? SKYRIM_GAME
+          : localDatabaseGame("SkyrimSE.exe", path, ENDERAL_PICK),
+      );
+      await run();
+    }
+    expect(linkFor(ENDERAL)?.gameName).toBe(ENDERAL_PICK.name);
+    expect(linkFor(SKYRIM)?.gameName).toBe(SKYRIM_GAME.name);
+  });
+
+  it("asks although nothing on this PC but the server names a game", async () => {
+    await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM);
+
+    await run(ENDERAL);
+
+    expect(activeGameNames()).toEqual([]);
+    expect(useAppStore.getState().ambiguousMatches[0]).toMatchObject({
+      exePath: ENDERAL,
+      candidates: [{ id: 1 }],
+    });
+  });
+
+  it("keeps the running session with its note, and moves it to the game picked next", async () => {
+    await run(ENDERAL);
+    const [before] = useAppStore.getState().activeSessions;
+    useAppStore.setState({
+      activeSessions: [{ ...before, note: "At the bridge" }],
+    });
+
+    expect(await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM)).toEqual({
+      report: "recorded",
+      running: true,
+    });
+    await run(ENDERAL);
+
+    // Until the player says otherwise, only this folder counts as Skyrim.
+    expect(useAppStore.getState().activeSessions).toEqual([
+      expect.objectContaining({ id: before.id, gameId: 1 }),
+    ]);
+    expect(nameLink()?.state).not.toBe("matched");
+    correctRunningGenericExe(
+      useAppStore.getState().activeSessions[0],
+      ENDERAL_PICK,
+    );
+    expect(useAppStore.getState().activeSessions).toEqual([
+      expect.objectContaining({
+        id: before.id,
+        gameName: ENDERAL_PICK.name,
+        startedAt: before.startedAt,
+        note: "At the bridge",
+      }),
+    ]);
+    expect(linkFor(ENDERAL)?.gameName).toBe(ENDERAL_PICK.name);
+    await run();
+    await run(SKYRIM);
+    expect(useAppStore.getState().ambiguousMatches[0]?.exePath).toBe(SKYRIM);
+  });
+
+  it.each([
+    ["the server refuses it", () => new Response("", { status: 500 })],
+    [
+      "the connection breaks",
+      () => {
+        throw new Error("offline");
+      },
+    ],
+  ])("changes nothing when %s, so it can be sent again", async (_, answer) => {
+    await run(ENDERAL);
+    await run();
+    reportAnswer = answer as () => Response;
+
+    const outcome = await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM);
+
+    expect(outcome.report).toBe("failed");
+    expect(isGenericExeName("SkyrimSE.exe")).toBe(false);
+    expect(nameLink()).toMatchObject({ state: "matched", gameId: 1 });
+  });
+
+  it("deletes no saved time", async () => {
+    await run(ENDERAL);
+    const session = {
+      id: 77,
+      gameId: 1,
+      igdbId: 1,
+      gameName: SKYRIM_GAME.name,
+      coverUrl: "cover",
+      source: "igdb" as const,
+      exeName: "SkyrimSE.exe",
+      startedAt: "2026-11-01T10:00:00.000Z",
+      endedAt: "2026-11-01T11:00:00.000Z",
+      durationSeconds: 3600,
+    };
+    useAppStore.setState({ recentSessions: [session] });
+
+    await reportSharedFile("SkyrimSE.exe", FILE_OF_SKYRIM);
+
+    expect(useAppStore.getState().recentSessions).toEqual([session]);
+    expect(useAppStore.getState().blacklist.size).toBe(0);
   });
 });

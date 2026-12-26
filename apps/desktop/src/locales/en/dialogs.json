@@ -261,5 +261,20 @@
   "Break · {{weeks}} wk": "Break · {{weeks}} wk",
   "Show more sessions": "Show more sessions",
   "A session is running on this playthrough. Stop the game or move the session to another playthrough first.": "A session is running on this playthrough. Stop the game or move the session to another playthrough first.",
-  "No sessions in this playthrough yet. Play the game or log a session first.": "No sessions in this playthrough yet. Play the game or log a session first."
+  "No sessions in this playthrough yet. Play the game or log a session first.": "No sessions in this playthrough yet. Play the game or log a session first.",
+  "Do several games use {{exeName}}?": "Do several games use {{exeName}}?",
+  "We know this problem: some games share a file name, so PlayCounter takes one for the other.": "We know this problem: some games share a file name, so PlayCounter takes one for the other.",
+  "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.": "All we need from you is this report. It sends the file name and the game it counts as now, and we set it up for everyone.",
+  "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.": "On this PC it works right away: PlayCounter asks once per folder which game {{exeName}} is.",
+  "Time that is already saved stays with its game.": "Time that is already saved stays with its game.",
+  "Report {{exeName}}": "Report {{exeName}}",
+  "Several games use this file name": "Several games use this file name",
+  "Two of your games start with {{file}}. Report it, and each folder counts as its own game.": "Two of your games start with {{file}}. Report it, and each folder counts as its own game.",
+  "You need to be online to report this.": "You need to be online to report this.",
+  "The report could not be sent": "The report could not be sent",
+  "Nothing was changed. Try again in a moment.": "Nothing was changed. Try again in a moment.",
+  "Thanks, {{exeName}} is reported": "Thanks, {{exeName}} is reported",
+  "Now pick the game that is running.": "Now pick the game that is running.",
+  "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.": "It counts per folder now. If the wrong game is running, choose “Something wrong?” on it.",
+  "It counts per folder now. PlayCounter asks which game it is the next time it runs.": "It counts per folder now. PlayCounter asks which game it is the next time it runs."
 }
