@@ -409,6 +409,7 @@ describe("a click next to the sign-in window does not close it", () => {
           before: numbers,
           after: numbers,
           picture: null,
+          also: { lists: [], shelves: [], decided: [], details: [] },
           games: [],
           notAdded: [],
         },

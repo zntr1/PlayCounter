@@ -33,6 +33,7 @@ const preview: AddPreview = {
   before: { games: 246, playtimeSeconds: 1_204 * H, sessions: 512 },
   after: { games: 248, playtimeSeconds: 1_219 * H, sessions: 530 },
   picture: null,
+  also: { lists: [], shelves: [], decided: [], details: [] },
   games: [
     {
       key: "hades",
@@ -53,6 +54,7 @@ const nothingNew: AddPreview = {
   before: preview.before,
   after: preview.before,
   picture: null,
+  also: { lists: [], shelves: [], decided: [], details: [] },
   games: [],
   notAdded: [],
 };
@@ -256,6 +258,22 @@ describe("Import data on a signed-in PC", () => {
     expect(text()).toContain("Synced 1 of 4 items");
     await act(async () => finish());
     useAccount.setState({ upload: null });
+  });
+
+  // Phil, 2026-12-26: the file could not be imported at all then.
+  it("offers a file that only brings a tier list", async () => {
+    signIn();
+    const answers = fileBrings({
+      ...nothingNew,
+      also: { ...nothingNew.also, lists: ["Soulslikes"] },
+    });
+    await show();
+    await click("Import");
+    await click("Choose file");
+    expect(text()).not.toContain("already in your library");
+    expect(text()).toContain("1 tier list: Soulslikes");
+    await click("Add to my library");
+    expect(answers).toEqual([true]);
   });
 
   it("says so when the file has nothing the library lacks, and offers nothing to add", async () => {

@@ -21,6 +21,7 @@ import {
   leaveOutGames,
   numbersWithout,
 } from "@playcounter/core/account/addPreview";
+import { newOwnList } from "@playcounter/core/ownTierList";
 
 // What the window shows before a library is added (docs/account-merge-plan.md,
 // "What the player sees", as Phil cut it down on 2026-12-01): the account's
@@ -186,6 +187,73 @@ describe("whether there is anything to ask", () => {
       ],
     };
     expect(addsNothing(preview(there, game))).toBe(false);
+  });
+});
+
+// Phil, 2026-12-26: what changes the account is said, also when no number
+// moves.
+describe("what else comes along", () => {
+  const nothing = { lists: [], shelves: [], decided: [], details: [] };
+  const hades = (more: Saved) => ({
+    gameJournals: {
+      "igdb#200": {
+        game: { ...HADES, source: "igdb" },
+        playthroughs: [],
+        shelfIds: [],
+        ...more,
+      },
+    },
+  });
+  const list = newOwnList("l1", "Soulslikes", october(1));
+
+  it.each<[string, Saved, object]>([
+    ["a tier list", { tierLists: [list] }, { lists: ["Soulslikes"] }],
+    [
+      "a shelf without a game",
+      { personalShelves: [{ id: "s9", name: "Cozy" }] },
+      { shelves: ["Cozy"] },
+    ],
+    ["a tier", hades({ tier: "S" }), { decided: ["igdb#200"] }],
+    ["a status", hades({ status: "finished" }), { decided: ["igdb#200"] }],
+    ["the heart", hades({ favorite: true }), { decided: ["igdb#200"] }],
+    [
+      "a counter",
+      hades({ counters: [{ id: "c1", name: "Deaths" }] }),
+      { details: ["igdb#200"] },
+    ],
+    [
+      "a playthrough",
+      hades({ playthroughs: [{ id: "p1", name: "New Game+" }] }),
+      { details: ["igdb#200"] },
+    ],
+    [
+      "a cover",
+      { customCoverArt: { "igdb#200": "https://covers.test/own.jpg" } },
+      { details: ["igdb#200"] },
+    ],
+  ])("says %s", (_what, added, also) => {
+    const shown = preview(account(), added);
+    expect(shown.games).toEqual([]);
+    expect(shown.also).toEqual({ ...nothing, ...also });
+    expect(addsNothing(shown)).toBe(false);
+  });
+
+  it("does not say what the account has, or decided later", () => {
+    const there = {
+      ...account(),
+      ...hades({ tier: "S", tierAt: october(9), counters: [{ id: "c1" }] }),
+      tierLists: [list],
+    };
+    const same = preview(there, structuredClone(there));
+    expect(same.also).toEqual(nothing);
+    expect(addsNothing(same)).toBe(true);
+    const older = preview(there, hades({ tier: "F", tierAt: october(2) }));
+    expect(older.also).toEqual(nothing);
+  });
+
+  it("leaves a shelf with a game to the game's row", () => {
+    const shown = preview(account(), laptop());
+    expect(shown.also.shelves).toEqual([]);
   });
 });
 

@@ -45,6 +45,7 @@ const preview: AddPreview = {
   before: { games: 246, playtimeSeconds: 1_204 * H, sessions: 512 },
   after: { games: 291, playtimeSeconds: 1_330 * H, sessions: 840 },
   picture: null,
+  also: { lists: [], shelves: [], decided: [], details: [] },
   games: [
     game({
       name: "Stardew Valley",
@@ -130,7 +131,7 @@ async function toggle(name: string) {
 }
 
 /** Signs in on a PC with a library; the account has one too. */
-async function askToAdd() {
+async function askToAdd(also: AddPreview["also"] = preview.also) {
   runtime.signInWithCode.mockImplementation(
     async (
       _email: string,
@@ -144,7 +145,7 @@ async function askToAdd() {
         there: {},
         joined: {},
         report: {} as never,
-        preview,
+        preview: { ...preview, also },
         cards: { account: null, here: null },
         holds: { notes: true, softwareTime: true },
       });
@@ -202,6 +203,31 @@ describe("the window before this PC's library is added", () => {
     expect(delta("Games")).toEqual(["+45", "246 → 291"]);
     expect(delta("Playtime")).toEqual(["+126h 0m", "1204h 0m → 1330h 0m"]);
     expect(delta("Sessions")).toEqual(["+328", "512 → 840"]);
+  });
+
+  it("says nothing under the numbers when nothing else comes", async () => {
+    await askToAdd();
+    expect(text()).not.toContain("Also added");
+  });
+
+  it("names what else comes, without the games left out", async () => {
+    await askToAdd({
+      lists: ["Soulslikes", "Best JRPGs"],
+      shelves: ["Cozy"],
+      decided: ["Hades", "Portal"],
+      details: ["Hades"],
+    });
+    expect(text()).toContain("Also added");
+    expect(text()).toContain("2 tier lists: Soulslikes");
+    expect(text()).toContain("Best JRPGs");
+    expect(text()).toContain("1 empty shelf: Cozy");
+    expect(text()).toContain("Ratings, status or favorites for 2 games");
+    expect(text()).toContain("Playthroughs, counters or covers for 1 game");
+    await toggle("Hades");
+    expect(text()).toContain("Ratings, status or favorites for 1 game");
+    expect(text()).not.toContain("Playthroughs, counters or covers");
+    await click("Use only the account's library");
+    expect(text()).not.toContain("Also added");
   });
 
   it("lists the 6 games with the most hours first, and all of them after Show all", async () => {

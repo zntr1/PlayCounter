@@ -7,7 +7,10 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
-import type { AddPreview } from "@playcounter/core/account/addPreview";
+import {
+  addsNothing,
+  type AddPreview,
+} from "@playcounter/core/account/addPreview";
 import {
   addBackupToLibrary,
   type LeaveOutAnswer,
@@ -239,12 +242,7 @@ function AddBackupDialog({
   working: boolean;
 }) {
   const email = useAccount((state) => state.session?.email ?? "");
-  const nothing =
-    preview.games.length === 0 &&
-    preview.after.games === preview.before.games &&
-    preview.after.sessions === preview.before.sessions &&
-    preview.after.playtimeSeconds === preview.before.playtimeSeconds;
-  if (nothing) {
+  if (addsNothing(preview)) {
     return (
       <Modal
         size="sm"

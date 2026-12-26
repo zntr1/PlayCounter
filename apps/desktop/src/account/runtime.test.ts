@@ -657,22 +657,35 @@ describe("signing in, the account has a library", () => {
     expect(pushed(server)).toEqual([]);
   });
 
-  // Phil, 2026-12-26: the numbers don't show tier lists, so another account's
-  // went into this one without a question.
+  // Phil, 2026-12-26: only a sign-in that changes nothing in the account is
+  // silent. A tier list, a rating or a cover is a change.
+  const HADES = { gameId: 7, igdbId: 7, source: "igdb" as const };
+  const rated = (tier: "S" | "F") => ({
+    "igdb#7": {
+      game: { ...HADES, gameName: "Hades" },
+      playthroughs: [{ id: "p1", name: "First run", startedAt: "2026-12-01" }],
+      shelfIds: [],
+      counters: [{ id: "c1", name: "Deaths" }],
+      tier,
+      tierAt: tier === "S" ? "2026-12-01T10:00:00Z" : "2026-12-05T10:00:00Z",
+    },
+  });
+  const theirList = () =>
+    newOwnList("theirs", "Soulslikes", "2026-12-01T10:00:00Z");
+
   it.each([
-    ["another account's", "previous"],
-    ["never in an account", null],
+    ["the same account", "account-1"],
+    ["another account", "previous"],
+    ["no account", null],
   ])(
-    "asks although nothing in the numbers changes when the library is %s",
+    "asks when a tier list is new, on a PC that was last in %s",
     async (_what, owner) => {
       const server = await accountWithDesktopLibrary();
       if (owner) localStorage.setItem("playcounter:software-owner", owner);
       else localStorage.removeItem("playcounter:software-owner");
-      useAppStore.setState({
-        tierLists: [newOwnList("theirs", "Soulslikes", "2026-12-01T10:00:00Z")],
-      });
+      useAppStore.setState({ tierLists: [theirList()] });
       persistAppState(useAppStore.getState());
-      const confirm = vi.fn(async () => false);
+      const confirm = vi.fn(async (_question: JoinQuestionData) => false);
 
       const outcome = await signInWithCode(
         "phil@example.com",
@@ -681,10 +694,44 @@ describe("signing in, the account has a library", () => {
       );
 
       expect(confirm).toHaveBeenCalledOnce();
+      expect(confirm.mock.calls[0][0]).toMatchObject({
+        kind: "add",
+        preview: { also: { lists: ["Soulslikes"], decided: [], details: [] } },
+      });
       expect(outcome).toEqual({ kind: "cancelled" });
       expect(pushed(server)).toEqual([]);
     },
   );
+
+  it("asks nothing when lists, ratings, counters and covers are in the account already, and asks once one changed", async () => {
+    const server = fakeAccountServer();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    useAppStore.setState({
+      tierLists: [theirList()],
+      gameJournals: rated("S") as never,
+      customCoverArt: { "igdb#7": "https://images.example/7.jpg" },
+    });
+    persistAppState(useAppStore.getState());
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await signOutOfAccount();
+
+    const confirm = vi.fn(async (_question: JoinQuestionData) => false);
+    await signInWithCode("phil@example.com", "481526", confirm);
+    expect(confirm).not.toHaveBeenCalled();
+    await signOutOfAccount();
+
+    useAppStore.setState({ gameJournals: rated("F") as never });
+    persistAppState(useAppStore.getState());
+    await signInWithCode("phil@example.com", "481526", confirm);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0][0]).toMatchObject({
+      preview: { also: { lists: [], decided: ["igdb#7"], details: [] } },
+    });
+  });
 
   it("asks when this PC tracked something while it was signed out", async () => {
     const server = await accountWithDesktopLibrary();

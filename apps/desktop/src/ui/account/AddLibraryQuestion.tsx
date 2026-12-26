@@ -421,6 +421,62 @@ function Delta({
   );
 }
 
+/** What else comes along: nothing of it changes the numbers above. */
+function AlsoAdded({
+  also,
+  leftOut,
+}: {
+  also: AddPreview["also"];
+  leftOut: ReadonlySet<string>;
+}) {
+  const names = (list: string[]) =>
+    new Intl.ListFormat(appLocale()).format(list);
+  const kept = (keys: string[]) =>
+    keys.filter((key) => !leftOut.has(key)).length;
+  const { lists, shelves } = also;
+  const decided = kept(also.decided);
+  const details = kept(also.details);
+  const lines = [
+    lists.length
+      ? t("{{count, number}} tier lists: {{names}}", {
+          count: lists.length,
+          names: names(lists),
+        })
+      : null,
+    shelves.length
+      ? t("{{count, number}} empty shelves: {{names}}", {
+          count: shelves.length,
+          names: names(shelves),
+        })
+      : null,
+    decided
+      ? t("Ratings, status or favorites for {{count, number}} games", {
+          count: decided,
+        })
+      : null,
+    details
+      ? t("Playthroughs, counters or covers for {{count, number}} games", {
+          count: details,
+        })
+      : null,
+  ].filter((line) => line !== null);
+  if (!lines.length) return null;
+  return (
+    <section className="mx-8 mb-5 rounded-2xl px-5 py-3 ring-1 ring-inset ring-border/70">
+      <h3 className="text-sm font-semibold text-text">{t("Also added")}</h3>
+      {lines.map((line) => (
+        <p
+          key={line}
+          className="mt-1 line-clamp-2 text-[13.5px] text-text-muted [overflow-wrap:anywhere]"
+          title={line}
+        >
+          {line}
+        </p>
+      ))}
+    </section>
+  );
+}
+
 // ── The games ────────────────────────────────────────────────────────────
 
 function Cover({
@@ -929,6 +985,8 @@ export function AddLibraryWindow({
           same={only}
         />
       </div>
+
+      {only ? null : <AlsoAdded also={preview.also} leftOut={leftOut} />}
 
       {only || games.length + preview.notAdded.length === 0 ? null : (
         <>

@@ -69,6 +69,19 @@ export type AddPreview = {
   picture: { coverUrl: string; crop: PictureCrop } | null;
   /** Most hours first. */
   games: AddPreviewGame[];
+  /** What else is added and neither the numbers nor a row's sessions, hours,
+   *  note and shelves say. */
+  also: {
+    /** Names of the player's own tier lists. */
+    lists: string[];
+    /** Names of shelves without a game: a shelf with one stands in its row. */
+    shelves: string[];
+    /** Keys of the games that get a tier, a status or the heart. */
+    decided: string[];
+    /** Keys of the games that get playthroughs, counters, a cover or a
+     *  banner. */
+    details: string[];
+  };
   /** Sessions that are not added: deleted in the library that is there. */
   notAdded: {
     key: string;
@@ -243,6 +256,9 @@ export function addPreview(
       text(shelf.name),
     ]),
   );
+  const decided = new Set<string>();
+  const details = new Set<string>();
+  const shelvesInUse = new Set<unknown>();
   const journalsThere = mapOf(step.there.gameJournals);
   const journalsAdded = mapOf(added.gameJournals);
   for (const [journalKey, value] of Object.entries(
@@ -256,24 +272,63 @@ export function addPreview(
         ? text(theirs.note)
         : null;
     const held = new Set(Array.isArray(was.shelfIds) ? was.shelfIds : []);
-    const shelves = (Array.isArray(value.shelfIds) ? value.shelfIds : [])
+    const shelfIds = Array.isArray(value.shelfIds) ? value.shelfIds : [];
+    for (const id of shelfIds) shelvesInUse.add(id);
+    const shelves = shelfIds
       .filter((id) => !held.has(id))
       .flatMap((id) => shelfNames.get(id) ?? []);
-    if (note === null && shelves.length === 0) continue;
     const game = mapOf(value.game);
     const key =
       typeof game.gameId === "number"
         ? after.keyOf(game as Parameters<typeof after.keyOf>[0])
         : gameOf(journalKey);
+    if (
+      ["tier", "tierPos", "status", "favorite"].some(
+        (field) => (value[field] || null) !== (was[field] || null),
+      )
+    ) {
+      decided.add(key);
+    }
+    // What nothing was added to is still the very list that is there.
+    if (
+      ["playthroughs", "counters"].some(
+        (field) => value[field] !== was[field] && list(value[field]).length > 0,
+      )
+    ) {
+      details.add(key);
+    }
+    if (note === null && shelves.length === 0) continue;
     const found = row(key, text(game.gameName));
     found.note = note;
     found.shelves = shelves;
   }
 
+  for (const field of ["customCoverArt", "customHeroArt"]) {
+    const had = mapOf(step.there[field]);
+    for (const key of Object.keys(mapOf(step.joined[field]))) {
+      if (Object.hasOwn(had, key)) continue;
+      details.add(after.games.has(key) ? key : gameOf(key));
+    }
+  }
+
+  /** The names of what the joined library has and the other does not. */
+  const newNames = (field: string, test = (_id: unknown) => true) => {
+    const had = new Set(list<Entry>(step.there[field]).map(({ id }) => id));
+    return list<Entry>(step.joined[field])
+      .filter(({ id }) => !had.has(id) && test(id))
+      .map(({ name }) => text(name) ?? "");
+  };
+
   return {
     before: before.numbers,
     after: after.numbers,
     picture: pictureOf(step.there, before),
+    also: {
+      lists: newNames("tierLists"),
+      shelves: newNames("personalShelves", (id) => !shelvesInUse.has(id)),
+      decided: [...decided],
+      details: [...details],
+    },
     games: [...rows.values()]
       // Without a name there is nothing to show: time nobody can place.
       .filter((game) => game.name !== "")
@@ -299,11 +354,13 @@ export function addPreview(
   };
 }
 
-/** The window would have nothing to show: no game brings anything, and the
- *  numbers on top stay. A PC that signed out and in again. */
-export function addsNothing({ before, after, games }: AddPreview) {
+/** The window would have nothing to show: no game brings anything, the
+ *  numbers on top stay, and nothing else comes. A PC that signed out and in
+ *  again. */
+export function addsNothing({ before, after, games, also }: AddPreview) {
   return (
     games.length === 0 &&
+    Object.values(also).every((entries) => entries.length === 0) &&
     after.games === before.games &&
     after.playtimeSeconds === before.playtimeSeconds &&
     after.sessions === before.sessions
