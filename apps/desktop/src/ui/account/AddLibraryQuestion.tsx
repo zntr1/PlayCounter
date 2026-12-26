@@ -679,6 +679,7 @@ export function AddLibraryWindow({
   onAdd,
   onReplace,
   working = null,
+  closeOnBackdrop,
 }: {
   labelId: string;
   preview: AddPreview;
@@ -695,6 +696,7 @@ export function AddLibraryWindow({
   onAdd: (leaveOut: string[]) => void;
   onReplace?: () => void;
   working?: AddWorking | null;
+  closeOnBackdrop?: boolean;
 }) {
   const showDays = useAppStore((state) => state.settings.showDurationDays);
   const upload = useAccount((state) => state.upload);
@@ -870,6 +872,7 @@ export function AddLibraryWindow({
       title={title}
       header={<span hidden />}
       onClose={close}
+      closeOnBackdrop={closeOnBackdrop}
       bodyClassName="p-0 sm:p-0"
       className="rounded-[20px]"
       footer={footer}

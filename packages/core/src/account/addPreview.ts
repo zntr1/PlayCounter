@@ -176,6 +176,10 @@ function gamesOf(saved: Saved) {
   };
 }
 
+/** Saved data's numbers, as the screens count them. */
+export const libraryNumbers = (saved: Saved): LibraryNumbers =>
+  gamesOf(saved).numbers;
+
 export function addPreview(
   step: { there: Saved; joined: Saved; report: AddReport },
   /** The library that is added: for the words of its notes. */
@@ -293,6 +297,17 @@ export function addPreview(
       };
     }),
   };
+}
+
+/** The window would have nothing to show: no game brings anything, and the
+ *  numbers on top stay. A PC that signed out and in again. */
+export function addsNothing({ before, after, games }: AddPreview) {
+  return (
+    games.length === 0 &&
+    after.games === before.games &&
+    after.playtimeSeconds === before.playtimeSeconds &&
+    after.sessions === before.sessions
+  );
 }
 
 /** The account's picture (profileArt.tsx, useProfileArt): the one its

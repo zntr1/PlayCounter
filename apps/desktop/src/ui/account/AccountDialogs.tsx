@@ -10,7 +10,8 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { hasNotes } from "@playcounter/core/account/records";
 import {
   deleteCodePendingFor,
   forgetDeleteCodeSent,
@@ -32,7 +33,9 @@ import { useAccount } from "../../account/session";
 import { getT } from "../../i18n";
 import { RateLimitError, rateLimitMessage } from "../../rateLimitedFetch";
 import { resetLocalData } from "../../resetLocalData";
-import { useAppStore } from "../../store";
+import { persistableState, useAppStore, useToolUsage } from "../../store";
+import { createPersistedPayload } from "../../persistence";
+import { hasToolTime } from "../../toolUsage";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { holdText, type HoldId } from "./HoldsParts";
@@ -109,6 +112,17 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const visiting = useVisiting();
   // Before a reset: what waits is sent, and the window says how that went.
   const check = useSyncBeforeReset(confirming);
+  // What only this PC has and the reset erases: said when there is any.
+  const onlyHere = useMemo(() => {
+    if (!confirming || !holds) return { notes: false, softwareTime: false };
+    return {
+      notes:
+        !holds.notes &&
+        hasNotes({ ...createPersistedPayload(persistableState()) }),
+      softwareTime:
+        !holds.softwareTime && hasToolTime(useToolUsage.getState().toolUsage),
+    };
+  }, [confirming, holds]);
 
   async function signOut() {
     setBusy(true);
@@ -183,12 +197,12 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
               "Your account keeps your games and hours, tiers, shelves and milestones. Sign in again and they come back.",
             )}
           </p>
-          {holds && !holds.notes ? (
+          {onlyHere.notes ? (
             <p className="font-medium text-danger">
               {t("Your notes are only on this PC and are erased with it.")}
             </p>
           ) : null}
-          {holds && !holds.softwareTime ? (
+          {onlyHere.softwareTime ? (
             <p className="font-medium text-danger">
               {t("Your software time is only on this PC and is erased with it.")}
             </p>

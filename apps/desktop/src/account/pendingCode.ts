@@ -1,7 +1,7 @@
 /* A sign-in code that was sent and still works.
 
-   The sign-in window closes on a click next to it, and the server sends the
-   same address no new code within a minute. So the window comes back to the
+   The sign-in window can be closed while the code is on its way, and the
+   server sends the same address no new code within a minute. So the window comes back to the
    code it was waiting for, instead of asking for the address again while the
    code lies in the mailbox.
 

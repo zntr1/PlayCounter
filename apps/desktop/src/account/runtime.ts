@@ -29,7 +29,8 @@ import {
   writePersistedRecord,
   type PersistedPayload,
 } from "../persistence";
-import { persistableState, useAppStore } from "../store";
+import { persistableState, useAppStore, useToolUsage } from "../store";
+import { hasToolTime } from "../toolUsage";
 import { appLanguage, getT } from "../i18n";
 import {
   addLibrary,
@@ -38,7 +39,9 @@ import {
 import { addedSummary, rememberAddedNotice } from "./addedNotice";
 import {
   addPreview,
+  addsNothing,
   leaveOutGames,
+  libraryNumbers,
   type AddPreview,
 } from "@playcounter/core/account/addPreview";
 import { AccountApiError } from "@playcounter/core/account/api";
@@ -249,6 +252,9 @@ export type JoinQuestionData = (
   /** What the account holds. "move": a new account, this is what it is set
    *  to until the player says otherwise. Otherwise what its player chose. */
   holds: AccountHolds;
+  /** "move": this PC has no library, so none moves. Only what the account
+   *  holds is asked. */
+  nothingHere?: boolean;
 };
 
 /** Yes or no. For a new account a yes can say what it holds; a plain yes
@@ -1074,6 +1080,11 @@ export async function signInWithCode(
   let ticked = null as Ticked | null;
   try {
     const here = visit ? visitBase() : thisPcNow();
+    /** My Games shows no game, and nothing was played. */
+    const nothingHere = () => {
+      const { games, playtimeSeconds, sessions } = libraryNumbers(here);
+      return games + playtimeSeconds + sessions === 0;
+    };
     joined = await joining.join(here, {
       foundHere,
       visit,
@@ -1087,6 +1098,9 @@ export async function signInWithCode(
         const cards = { account: signIn.account.card, here: cardHere() };
         if (step.kind === "add") {
           const preview = addPreview(step, here);
+          // Signed out and in again: nothing to ask, and nothing for the
+          // next start's card to say.
+          if (addsNothing(preview)) return true;
           const answer = await confirm({
             ...step,
             cards,
@@ -1100,12 +1114,26 @@ export async function signInWithCode(
           return leftOut.size > 0 ? { leaveOut: leftOut } : true;
         }
         if (step.kind === "replace") {
+          // A new PC, or one that was reset: nothing here is replaced, so
+          // there is nothing to ask. Software time goes with an account it
+          // was not counted for.
+          if (
+            nothingHere() &&
+            (sameAccount || !hasToolTime(useToolUsage.getState().toolUsage))
+          ) {
+            return true;
+          }
           return Boolean(
             await confirm({ ...step, cards, holds: accountHolds() }),
           );
         }
         const shown = signIn.account.holds ?? NEW_ACCOUNT_HOLDS;
-        const answer = await confirm({ ...step, cards, holds: shown });
+        const answer = await confirm({
+          ...step,
+          cards,
+          holds: shown,
+          ...(nothingHere() ? { nothingHere: true } : {}),
+        });
         if (!answer) return false;
         // A new account normally needs no backup. On a switch the previous
         // owner's local counters are about to leave this PC's active data.

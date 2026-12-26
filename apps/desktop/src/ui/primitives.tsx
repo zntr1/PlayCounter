@@ -380,6 +380,7 @@ export function Modal({
   bodyClassName,
   dataTour,
   backdropDataTour,
+  closeOnBackdrop = true,
   anchor = "center",
   children,
 }: {
@@ -404,6 +405,9 @@ export function Modal({
   bodyClassName?: string;
   dataTour?: string;
   backdropDataTour?: string;
+  /** false: a click next to the dialog does nothing, for one where a
+   *  misclick would lose what the player did. Escape and X still close. */
+  closeOnBackdrop?: boolean;
   /** "top": the dialog keeps its top edge where it is and grows or shrinks
    *  downward, so a tabbed dialog whose tabs differ in height (or load in
    *  steps) never moves its header. Centered by default. */
@@ -425,7 +429,7 @@ export function Modal({
           : "place-items-center",
       )}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (closeOnBackdrop && event.target === event.currentTarget) onClose();
       }}
       // React portals bubble events through the React tree: keep right-clicks
       // inside a modal from opening an underlying card's context menu.
