@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 import { appLocale, getT } from "../i18n";
 import { cn } from "./cn";
 
@@ -477,9 +477,10 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
         style={row ? undefined : { width: size * 0.75, height: size }}
         className={cn(
           row
-            ? "flex w-full items-center gap-3 rounded-lg border border-border px-2.5 py-2 text-left hover:bg-surface-hover"
+            ? "flex w-full items-center gap-3 rounded-lg px-1.5 py-1.5 text-left hover:bg-surface-hover"
             : "rounded-md",
-          "relative shrink-0 cursor-grab bg-surface-hover outline-none",
+          "group/row relative shrink-0 cursor-grab outline-none",
+          !row && "bg-surface-hover",
           touchDrag && "touch-none",
           "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:shadow-[inset_0_0_0_2px_rgb(var(--color-accent))]",
           row
@@ -499,6 +500,13 @@ export function useTierBoard<T extends string, G extends BoardGame<T>>({
           ),
         )}
         {row ? text : null}
+        {row ? (
+          <Plus
+            size={16}
+            aria-hidden="true"
+            className="mr-1 shrink-0 text-text-muted group-hover/row:text-accent-ink"
+          />
+        ) : null}
         {badge}
       </button>
     );
@@ -550,12 +558,15 @@ export function TierRows<T extends string, G extends BoardGame<T>>({
   label,
   className,
   hint,
+  edit,
 }: {
   board: ReturnType<typeof useTierBoard<T, G>>;
   label: string;
   className?: string;
   /** In the first row while nothing is ranked. */
   hint?: string | null;
+  /** A click on a tier's name edits the tiers. */
+  edit?: { label: string; run: () => void };
 }) {
   const { tiers, rows, labelWidth, cover, target } = board;
   return (
@@ -584,7 +595,7 @@ export function TierRows<T extends string, G extends BoardGame<T>>({
           <div
             style={toneStyle(tier.tone)}
             title={tier.title}
-            className="status-on-dark flex flex-col items-center justify-center bg-[rgb(var(--t))] p-1.5 text-center text-black"
+            className="status-on-dark group/label relative flex flex-col items-center justify-center bg-[rgb(var(--t))] p-1.5 text-center text-black"
           >
             <b
               dir="auto"
@@ -606,6 +617,21 @@ export function TierRows<T extends string, G extends BoardGame<T>>({
               <span className="mt-1 text-xs font-semibold tabular-nums opacity-60">
                 {number(rows[tier.id].length)}
               </span>
+            ) : null}
+            {edit ? (
+              <button
+                type="button"
+                // The list's menu has it for the keyboard.
+                tabIndex={-1}
+                aria-label={edit.label}
+                title={edit.label}
+                onClick={edit.run}
+                className="absolute inset-0"
+              >
+                <span className="absolute right-1 top-1 hidden h-6 w-6 place-items-center rounded-md bg-black/15 group-hover/label:grid">
+                  <Pencil size={13} aria-hidden="true" />
+                </span>
+              </button>
             ) : null}
           </div>
           <div

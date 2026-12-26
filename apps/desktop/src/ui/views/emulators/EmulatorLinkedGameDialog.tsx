@@ -9,7 +9,10 @@ import { addCustomEmulatorGame, selectEmulatorGame } from "../../../tracker";
 import { SourceBadge } from "../../components";
 import { Button, Modal } from "../../primitives";
 import { EmulatorGamePicker } from "./EmulatorGamePicker";
-import { guestPlatformLabel } from "./emulatorPickerModel";
+import {
+  guestPlatformLabel,
+  initialEmulatorPlatform,
+} from "./emulatorPickerModel";
 import { getT } from "../../../i18n";
 
 const t = getT("emulators");
@@ -129,6 +132,7 @@ export function EmulatorLinkedGameDialog({
       </div>
       <EmulatorGamePicker
         emulatorId={mapping.emulatorId}
+        initialPlatform={initialEmulatorPlatform(mapping)}
         platformLabel={platformLabel}
         contentDisplay={mapping.display}
         initialQuery={mapping.display}

@@ -44,7 +44,6 @@
   "The picture couldn't be made.": "Не удалось создать картинку.",
   "Try again": "Попробовать снова",
   "Official Lists": "Официальные списки",
-  "Which Official List": "Какой официальный список",
   "Paste a friend's link to compare": "Вставьте ссылку друга для сравнения",
   "This isn't a link to a finished Official List.": "Это не ссылка на заполненный официальный список.",
   "Your list is saved on this PC, so you can continue later.": "Ваш список сохранён на этом компьютере, так что можно продолжить позже.",
@@ -80,5 +79,9 @@
   "Both lists agree on {{same}} of {{count, number}} games._one": "Списки совпадают в {{same}} из {{count, number}} игры.",
   "Both lists agree on {{same}} of {{count, number}} games._few": "Списки совпадают в {{same}} из {{count, number}} игр.",
   "Both lists agree on {{same}} of {{count, number}} games._many": "Списки совпадают в {{same}} из {{count, number}} игр.",
-  "Both lists agree on {{same}} of {{count, number}} games._other": "Списки совпадают в {{same}} из {{count, number}} игры."
+  "Both lists agree on {{same}} of {{count, number}} games._other": "Списки совпадают в {{same}} из {{count, number}} игры.",
+  "Series": "Серии",
+  "Genres": "Жанры",
+  "Years": "Годы",
+  "Compare with a friend's link": "Сравнить по ссылке друга"
 }

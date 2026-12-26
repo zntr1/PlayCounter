@@ -7,25 +7,9 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ClipboardPaste,
-  Clock3,
-  Info,
-  Link2,
-  Pin,
-  Plus,
-  Search,
-  Share2,
-  X,
-} from "lucide-react";
+import { Clock3, Info, Pin, Search, X } from "lucide-react";
 import type { CardGame } from "@playcounter/core/account/playerCard";
-import {
-  listText,
-  type ListResult,
-  type OnlineList,
-} from "@playcounter/core/onlineList";
+import type { ListResult, OnlineList } from "@playcounter/core/onlineList";
 import { DEFAULT_TIERS, sameList } from "@playcounter/core/ownTierList";
 import { GAME_TIERS, type GameTier } from "@playcounter/core/personalLibrary";
 import {
@@ -36,9 +20,7 @@ import {
   type UnrankedSort,
 } from "@playcounter/core/tierList";
 import { usePlayerCard } from "../../account/playerCardStore";
-import { useAccount } from "../../account/session";
-import { appLanguage, appLocale, getT } from "../../i18n";
-import { officialLists } from "../../officialLists/bundledLists";
+import { appLocale, getT } from "../../i18n";
 import { toneOf as fixedTone } from "../../officialLists/tones";
 import { useCoverLookup } from "../../pickedCovers";
 import {
@@ -51,10 +33,10 @@ import {
 import { cn } from "../cn";
 import {
   ContextMenu,
+  ContextMenuHeading,
   ContextMenuItem,
   ContextMenuSeparator,
   hasOpenContextMenu,
-  useAnchoredMenu,
 } from "../ContextMenu";
 import { GameCover } from "../GameCover";
 import { TierRows, useTierBoard, type BoardPlace } from "../TierBoard";
@@ -64,9 +46,11 @@ import {
   useLibraryExeCache,
   usePersonalLibraryState,
 } from "../PersonalLibraryContext";
-import { Button, Input, Modal, Select, Switch } from "../primitives";
+import { Button, Input, Modal } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
 import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
+import { ListHeader, QuietMenu, type MenuItems } from "./ListHeader";
+import { ListSwitcher } from "./ListSwitcher";
 import { NewListDialog } from "./NewListDialog";
 import { OfficialListsPane } from "./OfficialListsPane";
 import { OwnListPane } from "./OwnListPane";
@@ -81,7 +65,6 @@ import {
 
 const t = getT("tierList");
 const lists = getT("officialLists");
-const links = getT("shareLists");
 
 /* The Tier list page (docs/tier-list-plan.md): the tiers as rows of
    covers, the unranked games on the right. A drop, a key or the menu sets the
@@ -95,6 +78,13 @@ const ref = (game: CardGame): GameIdentityRef => ({
 });
 
 const toneOf = (tier: GameTier) => `var(--color-tier-${tier.toLowerCase()})`;
+
+const sortName = (sort: UnrankedSort) =>
+  sort === "played"
+    ? t("Most played")
+    : sort === "recent"
+      ? t("Last played")
+      : t("Name");
 
 const number = (value: number) => value.toLocaleString(appLocale());
 
@@ -180,7 +170,6 @@ export function TierListView() {
   const saveFailed = useAppStore((state) => state.saveFailed);
   const temporary = useTemporaryTierGames((state) => state.games);
   const borrowed = useTemporaryTierGames((state) => state.borrowed);
-  const fromProfile = useTierListEntry((state) => state.fromProfile);
   const entryTier = useTierListEntry((state) => state.tier);
 
   const [shelf, setShelf] = useState("all");
@@ -198,15 +187,12 @@ export function TierListView() {
     list: OnlineList;
     shared: ListResult | null;
   } | null>(null);
-  const officialMenu = useAnchoredMenu();
   // One of the player's saved lists; the same goes for it.
   const [ownId, setOwnId] = useState<string | null>(null);
   const own = tierLists.find((list) => list.id === ownId) ?? null;
-  const ownMenu = useAnchoredMenu();
   const elsewhere = !!official || !!own;
   const [creating, setCreating] = useState(false);
   const [linkDialog, setLinkDialog] = useState<"paste" | "mine" | null>(null);
-  const signedIn = useAccount((state) => state.session !== null);
   const show = (next: {
     own?: string | null;
     official?: { list: OnlineList; shared: ListResult | null };
@@ -610,199 +596,95 @@ export function TierListView() {
     useTierListEntry.setState({ tier: null });
   }, [entryTier]);
 
+  const switcher: MenuItems = (close) => {
+    const then =
+      <T extends unknown[]>(act: (...args: T) => void) =>
+      (...args: T) => {
+        close();
+        act(...args);
+      };
+    return (
+      <ListSwitcher
+        ownId={own?.id ?? null}
+        officialId={official?.list.origin.id ?? null}
+        ratings={games.length}
+        onRatings={then(() => show({}))}
+        onOwn={then((id) => show({ own: id }))}
+        onOfficial={then((list) => show({ official: { list, shared: null } }))}
+        onNew={then(() => setCreating(true))}
+        onPaste={then(() => setLinkDialog("paste"))}
+        onLinks={then(() => setLinkDialog("mine"))}
+      />
+    );
+  };
+
   return (
     <div
       ref={rootRef}
       data-tour="tier-list"
-      className="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-3"
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)] gap-3",
+        // The other lists bring their own header.
+        elsewhere
+          ? "grid-rows-[minmax(0,1fr)]"
+          : "grid-rows-[auto_minmax(0,1fr)]",
+      )}
       style={height ? { height } : undefined}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div
-          role="group"
-          aria-label={t("Which list")}
-          className="inline-flex overflow-hidden rounded-lg border border-border"
-        >
-          <button
-            type="button"
-            aria-pressed={!elsewhere}
-            onClick={() => show({})}
-            className={cn(
-              "border-r border-border px-3 py-1.5 text-[13px] font-semibold transition-colors",
-              !elsewhere
-                ? "bg-accent-tint text-accent-ink"
-                : "text-text-muted hover:bg-surface-hover hover:text-text",
-            )}
-          >
-            {t("My ratings")}
-          </button>
-          <button
-            type="button"
-            ref={ownMenu.anchorRef}
-            aria-haspopup="menu"
-            aria-expanded={ownMenu.open}
-            onClick={ownMenu.toggle}
-            className={cn(
-              "inline-flex items-center gap-1.5 border-r border-border px-3 py-1.5 text-[13px] font-semibold transition-colors",
-              own
-                ? "bg-accent-tint text-accent-ink"
-                : "text-text-muted hover:bg-surface-hover hover:text-text",
-            )}
-          >
-            {t("Own lists")}
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          <ContextMenu
-            open={ownMenu.open}
-            position={ownMenu.position}
-            anchorRef={ownMenu.anchorRef}
-            onClose={ownMenu.close}
-            ariaLabel={t("Which of your lists")}
-            maxHeight={420}
-          >
-            {[...tierLists]
-              .sort((left, right) =>
-                right.updatedAt.localeCompare(left.updatedAt),
-              )
-              .map((list) => (
-                <ContextMenuItem
-                  key={list.id}
-                  title={list.name}
-                  selected={own?.id === list.id}
-                  onClick={() => {
-                    ownMenu.close();
-                    show({ own: list.id });
-                  }}
-                >
-                  {list.copyOf &&
-                  tierLists.some((entry) => entry.id === list.copyOf)
-                    ? t("{{name}} (second version)", { name: list.name })
-                    : list.name}
-                </ContextMenuItem>
-              ))}
-            {tierLists.length ? <ContextMenuSeparator /> : null}
-            <ContextMenuItem
-              icon={Plus}
-              onClick={() => {
-                ownMenu.close();
-                setCreating(true);
+      {elsewhere ? null : (
+        <ListHeader
+          title={t("My ratings")}
+          lists={switcher}
+          facts={[
+            <span key="ranked">
+              {t("{{ranked}} of {{count, number}} ranked", {
+                ranked: number(ranked),
+                count: shown.length,
+              })}
+            </span>,
+            <QuietMenu
+              key="shelf"
+              label={t("Games to show")}
+              text={
+                shelfName
+                  ? t("Shelf: {{shelf}}", { shelf: shelfName })
+                  : t("All games")
+              }
+              items={(close) => {
+                const item = (id: string, name: string) => (
+                  <ContextMenuItem
+                    key={id}
+                    selected={shelf === id}
+                    onClick={() => {
+                      close();
+                      if (shelf === id) return;
+                      setShelf(id);
+                      useTemporaryTierGames.setState({ borrowed: [] });
+                    }}
+                  >
+                    {name}
+                  </ContextMenuItem>
+                );
+                return (
+                  <>
+                    {item("all", t("All games"))}
+                    {shelves.length ? (
+                      <ContextMenuHeading>{t("Shelves")}</ContextMenuHeading>
+                    ) : null}
+                    {shelves.map((entry) => item(entry.id, entry.name))}
+                  </>
+                );
               }}
-            >
-              {t("New list")}
-            </ContextMenuItem>
-            <ContextMenuItem
-              icon={ClipboardPaste}
-              onClick={() => {
-                ownMenu.close();
-                setLinkDialog("paste");
-              }}
-            >
-              {links("Paste a link")}
-            </ContextMenuItem>
-            {signedIn ? (
-              <ContextMenuItem
-                icon={Link2}
-                onClick={() => {
-                  ownMenu.close();
-                  setLinkDialog("mine");
-                }}
-              >
-                {links("My links")}
-              </ContextMenuItem>
-            ) : null}
-          </ContextMenu>
-          <button
-            type="button"
-            ref={officialMenu.anchorRef}
-            aria-haspopup="menu"
-            aria-expanded={officialMenu.open}
-            onClick={officialMenu.toggle}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold transition-colors",
-              official
-                ? "bg-accent-tint text-accent-ink"
-                : "text-text-muted hover:bg-surface-hover hover:text-text",
-            )}
-          >
-            {lists("Official Lists")}
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          <ContextMenu
-            open={officialMenu.open}
-            position={officialMenu.position}
-            anchorRef={officialMenu.anchorRef}
-            onClose={officialMenu.close}
-            ariaLabel={lists("Which Official List")}
-          >
-            {officialLists.map((list) => (
-              <ContextMenuItem
-                key={list.origin.id}
-                selected={official?.list.origin.id === list.origin.id}
-                onClick={() => {
-                  officialMenu.close();
-                  show({ official: { list, shared: null } });
-                }}
-              >
-                {listText(list.title, appLanguage())}
-              </ContextMenuItem>
-            ))}
-          </ContextMenu>
-        </div>
-        {fromProfile ? (
-          <Button
-            icon={ArrowLeft}
-            data-controller-item="view-link"
-            onClick={() => useAppStore.getState().setActiveView("profile")}
-          >
-            {t("Back to Profile")}
-          </Button>
-        ) : null}
-        <span
-          className={cn(
-            "rounded-full border border-border bg-surface/70 px-3 py-1 text-[13px] text-text-muted",
-            elsewhere && "hidden",
-          )}
-        >
-          {t("{{ranked}} of {{count, number}} ranked", {
-            ranked: number(ranked),
-            count: shown.length,
-          })}
-        </span>
-        <div
-          className={cn(
-            "ml-auto flex min-w-0 items-center gap-2.5",
-            elsewhere && "hidden",
-          )}
-        >
-          <Select
-            aria-label={t("Games to show")}
-            value={shelf}
-            onChange={(event) => {
-              setShelf(event.target.value);
-              useTemporaryTierGames.setState({ borrowed: [] });
-            }}
-          >
-            <option value="all">{t("All games")}</option>
-            {shelves.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </Select>
-          <Button
-            variant="primary"
-            icon={Share2}
-            disabled={ranked === 0}
-            onClick={() => setSharing(true)}
-          >
-            {t("Share")}
-          </Button>
-        </div>
-      </div>
+            />,
+          ]}
+          share={{ disabled: ranked === 0, onClick: () => setSharing(true) }}
+        />
+      )}
 
       {official ? (
         <OfficialListsPane
           {...official}
+          lists={switcher}
           onOpenLink={(list, shared) => show({ official: { list, shared } })}
           onCopied={(id) => show({ own: id })}
         />
@@ -811,6 +693,7 @@ export function TierListView() {
         <OwnListPane
           key={own.id}
           list={own}
+          lists={switcher}
           library={games}
           onOpenList={(id) => show({ own: id })}
           onOpenDetails={showDetails}
@@ -856,42 +739,55 @@ export function TierListView() {
                 </span>
               ) : null}
             </h2>
-            {never ? (
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-text-muted">
-                <Switch
-                  checked={neverPlayed}
-                  onChange={(event) => setNeverPlayed(event.target.checked)}
-                />
-                {t("Show {{count, number}} never played", { count: never })}
-              </label>
-            ) : null}
-            <div className="flex w-full gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Search
-                  size={15}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-faint"
-                />
-                <Input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t("Find a game")}
-                  aria-label={t("Find an unranked game")}
-                  className="h-8 w-full py-1 pl-8 text-[13px]"
-                />
-              </div>
-              <Select
-                aria-label={t("Sort unranked games")}
-                value={sort}
-                onChange={(event) =>
-                  setSort(event.target.value as UnrankedSort)
-                }
-                className="h-8 py-1 text-[13px]"
-              >
-                <option value="played">{t("Most played")}</option>
-                <option value="recent">{t("Last played")}</option>
-                <option value="name">{t("Name")}</option>
-              </Select>
+            <QuietMenu
+              label={t("Sort unranked games")}
+              text={sortName(sort)}
+              items={(close) => (
+                <>
+                  {(["played", "recent", "name"] as const).map((id) => (
+                    <ContextMenuItem
+                      key={id}
+                      selected={sort === id}
+                      onClick={() => {
+                        close();
+                        setSort(id);
+                      }}
+                    >
+                      {sortName(id)}
+                    </ContextMenuItem>
+                  ))}
+                  {never ? (
+                    <>
+                      <ContextMenuSeparator />
+                      <ContextMenuItem
+                        selected={neverPlayed}
+                        onClick={() => {
+                          close();
+                          setNeverPlayed(!neverPlayed);
+                        }}
+                      >
+                        {t("Show {{count, number}} never played", {
+                          count: never,
+                        })}
+                      </ContextMenuItem>
+                    </>
+                  ) : null}
+                </>
+              )}
+            />
+            <div className="relative w-full">
+              <Search
+                size={15}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-faint"
+              />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("Find a game")}
+                aria-label={t("Find an unranked game")}
+                className="h-8 w-full py-1 pl-8 text-[13px]"
+              />
             </div>
           </div>
           <div

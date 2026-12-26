@@ -133,14 +133,27 @@ const rate = (name: string, tier: GameTier) =>
   act(async () => useAppStore.getState().setGameTier(ref(byName(name)), tier));
 const row = (tier: GameTier) =>
   container.querySelector<HTMLElement>(`[data-drop="${tier}"]`)!;
+/** Opens the menu behind a text and picks from it. */
+const pickFrom = async (menu: string, item: string) => {
+  await act(async () =>
+    container
+      .querySelector<HTMLElement>(`button[aria-label^="${menu}"]`)!
+      .click(),
+  );
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>("[data-context-menu-item]")]
+      .find((element) => element.textContent === item)!
+      .click(),
+  );
+};
 const pickShelf = (id: string) =>
-  act(async () => {
-    const select = container.querySelector<HTMLSelectElement>(
-      'select[aria-label="Games to show"]',
-    )!;
-    select.value = id;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  pickFrom(
+    "Games to show",
+    id === "all"
+      ? "All games"
+      : useAppStore.getState().personalShelves.find((shelf) => shelf.id === id)!
+          .name,
+  );
 const pool = () => container.querySelector<HTMLElement>('[data-drop=""]')!;
 /** The games' names: their labels say the name first. */
 const names = (box: HTMLElement) =>
@@ -193,13 +206,10 @@ describe("the Tier list page", () => {
     expect(container.textContent).toContain("1 of 5 ranked");
   });
 
-  it("hides never played games from Unranked until the switch is on", async () => {
+  it("hides never played games from Unranked until they are asked for", async () => {
     await render();
-    const toggle = [...container.querySelectorAll("label")].find((label) =>
-      label.textContent?.includes("never played"),
-    )!;
-    expect(toggle.textContent).toBe("Show 1 never played");
-    await act(async () => toggle.querySelector("input")!.click());
+    expect(names(pool())).not.toContain("Never Played");
+    await pickFrom("Sort unranked games", "Show 1 never played");
     expect(names(pool())).toContain("Never Played");
   });
 
@@ -326,23 +336,11 @@ describe("the Tier list page", () => {
     for (const name of ["Elden Ring", "Portal 2", "Hades"])
       await rate(name, "B");
     await render();
-    await act(async () => {
-      const select = container.querySelector<HTMLSelectElement>(
-        'select[aria-label="Games to show"]',
-      )!;
-      select.value = "fav";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await pickShelf("fav");
     expect(names(row("B"))).toEqual(["Elden Ring", "Hades"]);
     await dragTo("Hades", row("B"), 0);
     await release();
-    await act(async () => {
-      const select = container.querySelector<HTMLSelectElement>(
-        'select[aria-label="Games to show"]',
-      )!;
-      select.value = "all";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await pickShelf("all");
     expect(names(row("B"))).toEqual(["Hades", "Elden Ring", "Portal 2"]);
   });
 
@@ -412,17 +410,26 @@ describe("the Tier list page", () => {
     expect(share().disabled).toBe(true);
     await rate("Elden Ring", "S");
     expect(share().disabled).toBe(false);
-    await act(async () => {
-      const select = container.querySelector<HTMLSelectElement>(
-        'select[aria-label="Games to show"]',
-      )!;
-      select.value = "fav";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await pickShelf("fav");
     await act(async () => share().click());
     expect(
       document.querySelector<HTMLInputElement>('input[maxlength="60"]')?.value,
     ).toBe("My Favorites of mine tier list");
+  });
+
+  // Phil, 2026-12-26: a shelf's bare name didn't say what it was.
+  it("says that a shelf is picked, not only its name", async () => {
+    await render();
+    const picker = () =>
+      container.querySelector('button[aria-label^="Games to show"]')!;
+    expect(picker().textContent).toBe("All games");
+    await act(async () => (picker() as HTMLElement).click());
+    expect(document.querySelector('[role="menu"]')!.textContent).toMatch(
+      /^All gamesShelvesFavorites of mine/,
+    );
+    await act(async () => (picker() as HTMLElement).click());
+    await pickShelf("fav");
+    expect(picker().textContent).toBe("Shelf: Favorites of mine");
   });
 
   it("offers the way back to the Profile when the Profile opened it", async () => {

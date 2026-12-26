@@ -2,7 +2,11 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { officialLists, openListLink } from "../../officialLists/bundledLists";
+import {
+  officialCategories,
+  officialLists,
+  openListLink,
+} from "../../officialLists/bundledLists";
 import { listLink } from "../../officialLists/listPage";
 import { useAppStore } from "../../store";
 import { useTemporaryTierGames } from "../tierListEntry";
@@ -49,14 +53,17 @@ const button = (text: string) =>
   )!;
 const click = (element: Element) =>
   act(async () => (element as HTMLElement).click());
-/** The lists are in the button's menu. */
-const pick = async (title: string) => {
+const title = () => container.querySelector("h1 button")!;
+/** The lists are in the title's menu, under their category. */
+const pick = async (category: string, name: string) => {
+  await click(title());
   await click(button("Official Lists"));
-  await click(button(title));
+  await click(button(category));
+  await click(button(name));
 };
 const paste = (text: string) =>
   act(async () => {
-    const input = container.querySelector<HTMLInputElement>(
+    const input = document.querySelector<HTMLInputElement>(
       '[aria-label="Paste a friend\'s link to compare"]',
     )!;
     Object.getOwnPropertyDescriptor(
@@ -84,46 +91,55 @@ const row = (tier: string) =>
 
 describe("the Official Lists on the Tier list page", () => {
   it("offers all of them and keeps what the player ranked", async () => {
+    await click(title());
     await click(button("Official Lists"));
-    for (const title of [
-      "Game of the Year 2026",
-      "Soulslikes",
-      "Pokémon games",
-      "World of Warcraft",
-    ])
-      expect(button(title)).toBeDefined();
+    for (const [category, ...names] of [
+      ["Series", "Pokémon games", "World of Warcraft", "Zelda games"],
+      ["Years", "Game of the Year 2026"],
+      ["Genres", "Soulslikes"],
+    ]) {
+      await click(button(category));
+      for (const name of names) expect(button(name)).toBeDefined();
+    }
     await click(button("Soulslikes"));
     expect(button("Zelda games")).toBeUndefined();
-    expect(container.querySelector("h2")!.textContent).toContain("Soulslikes");
+    expect(title().textContent).toBe("Soulslikes");
     await place(0, "hard");
     expect(row("hard")).toEqual(["0"]);
 
-    await pick("World of Warcraft");
+    await pick("Series", "World of Warcraft");
     expect(row("hard")).toEqual([]);
-    await click(button("My ratings"));
+    await click(title());
+    await click(
+      [...document.querySelectorAll("[data-context-menu-item]")].find((item) =>
+        item.textContent!.startsWith("My ratings"),
+      )!,
+    );
     expect(container.textContent).not.toContain("Skip, don't know it");
-    await pick("Soulslikes");
+    await pick("Genres", "Soulslikes");
     expect(row("hard")).toEqual(["0"]);
     // The library's own tiers are another thing.
     expect(useAppStore.getState().gameJournals).toEqual({});
   });
 
   it("opens a friend's link to compare, and says when it is none", async () => {
-    await pick("Zelda games");
+    await pick("Series", "Zelda games");
+    await click(container.querySelector('[aria-label="More for this list"]')!);
+    await click(button("Compare with a friend's link"));
     await paste("https://playcounter.app/tierlists/soulslikes/");
-    expect(container.querySelector("[role=alert]")).not.toBeNull();
+    expect(document.querySelector("[role=alert]")).not.toBeNull();
     await paste(
       "https://playcounter.app/tierlists/soulslikes/?v=1#r=1-02-01-03--00-3",
     );
-    expect(container.querySelector("[role=alert]")).toBeNull();
-    expect(container.querySelector("h2")!.textContent).toContain("Soulslikes");
+    expect(document.querySelector("[role=alert]")).toBeNull();
+    expect(title().textContent).toBe("Soulslikes");
     expect(container.querySelectorAll("[data-result-tier] li")).toHaveLength(3);
     await click(button("Compare"));
     expect(container.textContent).toContain("nothing to compare");
   });
 
   it("counts a picture as shared only once it is saved", async () => {
-    await pick("Soulslikes");
+    await pick("Genres", "Soulslikes");
     await place(0, "hard");
     await click(
       [...container.querySelectorAll("button")].filter(
@@ -156,6 +172,12 @@ describe("the Official Lists on the Tier list page", () => {
       await click(button("Save picture"));
       expect(shared()).toBe(1);
     });
+  });
+
+  it("has every list in exactly one category", () => {
+    const inMenu = officialCategories.flatMap(({ lists }) => lists);
+    expect(inMenu).toHaveLength(officialLists.length);
+    expect(new Set(inMenu)).toEqual(new Set(officialLists));
   });
 
   it("makes links to the website that the app reads again", () => {

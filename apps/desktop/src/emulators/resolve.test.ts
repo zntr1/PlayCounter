@@ -46,6 +46,47 @@ describe("emulator reconciliation", () => {
     expect(JSON.stringify(result.intents)).not.toContain("searchHint");
   });
 
+  it("drops stale candidates and looks up a changed platform even inside the retry window", () => {
+    const reading = {
+      ...contentReading,
+      emulatorId: "mgba",
+      reading: {
+        state: "content" as const,
+        content: {
+          ...contentReading.reading.content,
+          kind: "rom" as const,
+          display: "Rayman",
+          value: "rayman",
+          platformHint: "gbc",
+        },
+      },
+    };
+    const input = {
+      readings: [reading],
+      mappings: new Map(),
+      runtime: new Map<string, EmulatorRuntimeState>(),
+      lookupEnabled: true,
+      retryMs: 60_000,
+    };
+    const first = reconcileEmulatorReadings({ ...input, now: 1_000, observations: [] });
+    const previous = first.observations[0];
+    if (previous.kind !== "content") throw new Error("Expected content");
+    reading.reading.content.platformHint = "gba";
+    const result = reconcileEmulatorReadings({
+      ...input,
+      now: 2_000,
+      observations: [{
+        ...previous,
+        state: "ambiguous",
+        candidates: [{ id: 1, igdbId: 1, name: "Rayman", coverUrl: "", source: "igdb" }],
+      }],
+    });
+    expect(result.observations[0]).toMatchObject({ state: "resolving", candidates: undefined });
+    expect(result.intents.find((intent) => intent.type === "resolve")).toMatchObject({
+      items: [{ key: previous.key, platformHint: "gba" }],
+    });
+  });
+
   it("sends only an explicitly shareable normalized search hint", () => {
     const result = reconcileEmulatorReadings({
       readings: [

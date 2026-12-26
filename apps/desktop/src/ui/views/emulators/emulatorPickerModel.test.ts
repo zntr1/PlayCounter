@@ -7,6 +7,7 @@ import {
   canShareEmulatorObservation,
   emulatorShareBadgeStatus,
   guestPlatformLabel,
+  initialEmulatorPlatform,
 } from "./emulatorPickerModel";
 
 function observation(
@@ -30,6 +31,50 @@ function observation(
 }
 
 describe("emulator picker model", () => {
+  it.each<
+    [
+      string,
+      string,
+      string | undefined,
+      EmulatorContentObservation["contentKind"]?,
+    ]
+  >([
+    ["dolphin", "rmce01", "wii", "title_id"],
+    ["dolphin", "SMNE01", "wii", "title_id"],
+    ["dolphin", "G4OP69", "gamecube", "title_id"],
+    ["dolphin", "0001000148414241", "wii", "title_id"],
+    ["bluestacks", "com.kiloo.subwaysurf", "android", "title_id"],
+    ["dolphin", "tetris", undefined],
+    ["dolphin", "Metroid Prime.wbfs", "wii"],
+    ["dolphin", "Metroid Prime.gcm", "gamecube"],
+    ["dolphin", "Metroid Prime.rvz", undefined],
+    ["dolphin", "Metroid Prime.iso", undefined],
+    ["retroarch", "snes|aladdin", "snes"],
+    ["retroarch", "gcwii|metroid prime", "gcwii"],
+    ["retroarch", "doom|doom2", "desktop"],
+    ["retroarch", "unknown|aladdin", undefined],
+    ["mesen", "Aladdin.sfc", "snes"],
+    ["mgba", "Aladdin.GBA", "gba"],
+    ["mgba", "Aladdin.sfc", undefined],
+    ["melonds", "Mario.nds.zst", undefined],
+    ["melonds", "Mario.dsi", "dsi"],
+    ["pcsx2", "Metroid Prime.wbfs", undefined],
+  ])(
+    "preselects only a supported platform for %s / %s",
+    (emulatorId, value, expected, contentKind = "rom") => {
+      expect(
+        initialEmulatorPlatform(
+          observation({
+            emulatorId,
+            contentKind,
+            contentValue: value,
+            display: value,
+          }),
+        ),
+      ).toBe(expected);
+    },
+  );
+
   it("labels the actual emulator detection source", () => {
     expect(emulatorDetectionSourceLabel("window_title")).toBe("window title");
     expect(emulatorDetectionSourceLabel("launch_arguments")).toBe(

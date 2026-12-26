@@ -40,9 +40,15 @@ async function pictureCover(url: string): Promise<string | null> {
 /** What the desktop app brings: its toolbar's parts, its own dialog and its
  *  way to save a picture. */
 export type ListApp = {
-  heading: ReactNode;
-  /** With the list as it is on screen. */
-  extra: (mine: ListResult) => ReactNode;
+  /** The page's top, with the list as it is on screen. While somebody else's
+   *  list shows there is no progress and nothing to share or reset. */
+  header: (state: {
+    mine: ListResult;
+    progress: ReactNode;
+    share: { disabled: boolean; onClick: () => void } | null;
+    /** Takes every game back to Unranked; null: none is anywhere else. */
+    reset: (() => void) | null;
+  }) => ReactNode;
   Dialog: ComponentType<{
     title: string;
     onClose: () => void;

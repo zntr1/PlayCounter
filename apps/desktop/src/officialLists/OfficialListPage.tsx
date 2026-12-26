@@ -113,6 +113,14 @@ export function OfficialListPage({
     setKept(saveDraft(list, next));
   };
 
+  const reset = () => {
+    const before = mine;
+    change(emptyResult(list));
+    // The app asked before.
+    if (!app) setDeleted(before);
+    setSelected(null);
+  };
+
   const language = appLanguage();
   const tierName = (tier: number) => listText(list.tiers[tier].name, language);
   const entries = useMemo(
@@ -294,7 +302,6 @@ export function OfficialListPage({
       disabled={!ranked}
       onClick={() => setSharing(true)}
       className="list-button list-button-primary"
-      style={app ? { minHeight: 36 } : undefined}
     >
       <Share2 size={18} aria-hidden="true" />
       {board("Share")}
@@ -311,16 +318,15 @@ export function OfficialListPage({
       }
       style={{ paddingBottom: sheetHeight || undefined }}
     >
-      {app ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {app.heading}
-          {view === "mine" ? progress : null}
-          <div className="ml-auto flex items-center gap-2.5">
-            {app.extra(mine)}
-            {view === "mine" ? share : null}
-          </div>
-        </div>
-      ) : null}
+      {app?.header({
+        mine,
+        progress: view === "mine" ? progress : null,
+        share:
+          view === "mine"
+            ? { disabled: !ranked, onClick: () => setSharing(true) }
+            : null,
+        reset: view === "mine" && (ranked || skipped.length > 0) ? reset : null,
+      })}
       {newerEdition ? (
         <Notice>
           <span className="flex-1">
@@ -512,18 +518,12 @@ export function OfficialListPage({
                         "This browser doesn't save anything here. Your list is gone when you close the page.",
                       )}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const before = mine;
-                    change(emptyResult(list));
-                    setDeleted(before);
-                    setSelected(null);
-                  }}
-                  className="list-link"
-                >
-                  {t("Delete draft")}
-                </button>
+                {/* In the app it is "Reset" in the menu of the list. */}
+                {app ? null : (
+                  <button type="button" onClick={reset} className="list-link">
+                    {t("Delete draft")}
+                  </button>
+                )}
               </>
             ) : null}
           </div>
