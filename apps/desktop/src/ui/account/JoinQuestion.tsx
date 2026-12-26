@@ -225,12 +225,14 @@ function Frame({
   labelId,
   title,
   onClose,
+  closeOnBackdrop,
   footer,
   children,
 }: {
   labelId: string;
   title: string;
   onClose: () => void;
+  closeOnBackdrop?: boolean;
   footer: ReactNode;
   children: ReactNode;
 }) {
@@ -241,6 +243,7 @@ function Frame({
       title={title}
       header={<span hidden />}
       onClose={onClose}
+      closeOnBackdrop={closeOnBackdrop}
       bodyClassName="p-0 sm:p-0"
       className="rounded-[20px]"
       footer={
@@ -429,6 +432,7 @@ export function NewAccountWindow({
       title={title}
       header={<span hidden />}
       onClose={working ? () => {} : onCancel}
+      closeOnBackdrop={false}
       bodyClassName="p-0 sm:p-0"
       className="max-w-[600px] rounded-[20px]"
       footer={
@@ -583,6 +587,8 @@ export function MoveLibraryWindow({
       labelId={labelId}
       title={title}
       onClose={moving ? () => {} : done ? onDone : onCancel}
+      // Before that, a click next to it would sign the player out.
+      closeOnBackdrop={done}
       footer={footer}
     >
       <JoinPicture
@@ -697,6 +703,7 @@ export function AccountLibraryWindow({
   onCancel,
   onUse,
   working,
+  closeOnBackdrop,
 }: {
   labelId: string;
   question: Extract<JoinQuestionData, { kind: "replace" }>;
@@ -706,6 +713,7 @@ export function AccountLibraryWindow({
   onCancel: () => void;
   onUse: () => void;
   working: boolean;
+  closeOnBackdrop?: boolean;
 }) {
   const covers = useLibraryCovers();
   const { count, time } = useFormats();
@@ -718,6 +726,7 @@ export function AccountLibraryWindow({
       labelId={labelId}
       title={title}
       onClose={working ? () => {} : onCancel}
+      closeOnBackdrop={closeOnBackdrop}
       footer={
         working ? (
           <WindowProgress

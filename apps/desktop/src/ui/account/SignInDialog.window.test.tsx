@@ -19,9 +19,9 @@ import { CODE_VALID_MS, forgetCodeSent } from "../../account/pendingCode";
 import { SignInDialog } from "./SignInDialog";
 import { applyLanguage } from "../../i18n";
 
-// docs/accounts-plan.md, "The sign-in window comes back to the code": a click
-// next to the window closes it, and the server sends the same address no new
-// code within a minute. Without this the player is locked out with a working
+// docs/accounts-plan.md, "The sign-in window comes back to the code": the
+// window can be closed, and the server sends the same address no new code
+// within a minute. Without this the player is locked out with a working
 // code in the mailbox.
 
 const START = Date.parse("2026-11-28T15:00:00.000Z");
@@ -36,7 +36,7 @@ async function open() {
   root = createRoot(container);
   await act(() => root!.render(createElement(SignInDialog, { onClose })));
 }
-/** ...and takes it away again, as a click next to it does. */
+/** ...and takes it away again, as its X does. */
 async function close() {
   await act(() => root?.unmount());
   root = null;
@@ -326,5 +326,118 @@ describe("the sign-in window asks whose PC this is", () => {
       expect.any(Function),
       { visit: true },
     );
+  });
+});
+
+// Phil, 2026-12-26: a misclick must not cost the sign-in. At the question a
+// closed window means a no: signed out, with the code used up.
+describe("a click next to the sign-in window does not close it", () => {
+  async function clickNextToIt() {
+    const backdrop = document.querySelector("[data-modal-backdrop]");
+    expect(backdrop).not.toBeNull();
+    await act(async () => {
+      backdrop!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+  }
+
+  it("keeps the address and the answer", async () => {
+    await open();
+    await type("phil@example.com");
+    await choose("My PC");
+    await clickNextToIt();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input().value).toBe("phil@example.com");
+    expect(sendButton().disabled).toBe(false);
+  });
+
+  it("keeps the digits typed so far", async () => {
+    await sendCodeTo("phil@example.com");
+    await type("482");
+    await clickNextToIt();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input().value).toBe("482");
+  });
+
+  it("still closes with Cancel, X and Escape", async () => {
+    await open();
+    await click("Cancel");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="Close"]')!
+        .click(),
+    );
+    expect(onClose).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", cancelable: true }),
+      );
+    });
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  const cards = { account: null, here: null };
+  const holds = { notes: true, softwareTime: false };
+  const some = { sessions: 5, trackedSeconds: 7200 };
+  const numbers = { games: 1, playtimeSeconds: 7200, sessions: 5 };
+  it.each([
+    [
+      "Move my library",
+      "Not now, sign out",
+      { kind: "move", here: some, cards, holds },
+    ],
+    [
+      "Your account is ready",
+      "Not now, sign out",
+      { kind: "move", here: some, cards, holds, nothingHere: true },
+    ],
+    [
+      "This account already has a library",
+      "Cancel and sign out",
+      { kind: "replace", account: some, here: some, cards, holds },
+    ],
+    [
+      "Add this PC's library to your account",
+      "Not now, sign out",
+      {
+        kind: "add",
+        account: some,
+        here: some,
+        cards,
+        holds,
+        preview: {
+          before: numbers,
+          after: numbers,
+          picture: null,
+          games: [],
+          notAdded: [],
+        },
+      },
+    ],
+  ])("keeps the question open: %s", async (shown, no, question) => {
+    const answered = vi.fn();
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (asked: unknown) => Promise<unknown>,
+      ) => {
+        answered(await confirm(question));
+        return { kind: "cancelled" };
+      },
+    );
+    await sendCodeTo("phil@example.com");
+    await type("482910");
+    await click("Sign in");
+    expect(text()).toContain(shown);
+
+    await clickNextToIt();
+    expect(answered).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(text()).toContain(shown);
+
+    await click(no);
+    expect(answered).toHaveBeenCalledWith(false);
+    expect(onClose).toHaveBeenCalled();
   });
 });
