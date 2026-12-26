@@ -4,10 +4,10 @@ use serde::{
     Deserialize, Deserializer,
 };
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
-    path::{Component, Path, PathBuf},
+    path::{Component, Path, PathBuf, Prefix},
     sync::{LazyLock, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -16,6 +16,7 @@ use windows_sys::Win32::{
         CloseHandle, GetLastError, ERROR_BAD_LENGTH, ERROR_NO_MORE_FILES, ERROR_PARTIAL_COPY,
         HANDLE, INVALID_HANDLE_VALUE,
     },
+    Storage::FileSystem::GetDriveTypeW,
     System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Module32FirstW, Module32NextW, MODULEENTRY32W, TH32CS_SNAPMODULE,
         TH32CS_SNAPMODULE32,
@@ -159,6 +160,9 @@ struct Reader {
     configs: FileCache<CfgSettings>,
     histories: FileCache<Option<RetroArchHistoryEntry>>,
     zips: FileCache<Vec<String>>,
+    /// Zips on the network that gave no names, and for which start of
+    /// RetroArch or which history (its time).
+    failed_zips: HashSet<(PathBuf, u64)>,
     #[cfg(test)]
     cfg_reads: usize,
     #[cfg(test)]
@@ -409,6 +413,7 @@ pub fn inspect_process(
             },
             appdata_dir.as_deref(),
             command_line.unwrap_or(&[]),
+            started_at_unix,
         );
     state.history_top = signals.top;
     state.history_disabled = signals.disabled;
@@ -438,6 +443,7 @@ impl Reader {
         bases: Bases<'_>,
         appdata_dir: Option<&Path>,
         args: &[String],
+        started_at_unix: u64,
     ) -> HistorySignals {
         let (explicit_config, append_configs) = parse_config_args(args);
         let base_config = resolve_base_config_path(bases, appdata_dir, explicit_config.as_deref());
@@ -458,7 +464,7 @@ impl Reader {
 
         let mut signals = HistorySignals {
             disabled: settings.history_disabled(),
-            launch_zips: self.launch_zips(args, bases),
+            launch_zips: self.launch_zips(args, bases, started_at_unix),
             internal_dirs: InternalDirs::from_roots(
                 bases.exe_dir,
                 config_dir,
@@ -476,8 +482,9 @@ impl Reader {
             .modified
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map(|duration| duration.as_secs());
+        let written = signals.mtime_unix.unwrap_or(0);
         signals.top = self.read_history_cached(&path, stamp).map(|mut top| {
-            top.inner_names = self.zip_names(expand_retroarch_path(&top.path, bases));
+            top.inner_names = self.zip_names(expand_retroarch_path(&top.path, bases), written);
             top
         });
         signals.history = Some((path, stamp));
@@ -516,11 +523,15 @@ impl Reader {
     }
 
     /// The files in the zip `path` names. A zip that is gone while its game
-    /// runs keeps the names it had.
-    fn zip_names(&mut self, path: Option<PathBuf>) -> Vec<String> {
+    /// runs keeps the names it had. `occasion`: when RetroArch started, or
+    /// wrote the history that names it.
+    fn zip_names(&mut self, path: Option<PathBuf>, occasion: u64) -> Vec<String> {
         let Some(path) = path.filter(|path| is_zip(&path.to_string_lossy())) else {
             return Vec::new();
         };
+        if is_on_network(&path) {
+            return self.network_zip_names(path, occasion);
+        }
         match FileStamp::of(&path) {
             Some(stamp) => self
                 .zips
@@ -530,15 +541,46 @@ impl Reader {
         .unwrap_or_default()
     }
 
+    /// Read once: a question about a file on a server that is gone can take
+    /// 20 seconds, and tracking every other game waits for it. A zip that
+    /// gave no names is tried again when its game is opened again.
+    fn network_zip_names(&mut self, path: PathBuf, occasion: u64) -> Vec<String> {
+        if let Some(names) = self.zips.last_read(&path) {
+            return names;
+        }
+        let attempt = (path, occasion);
+        if self.failed_zips.contains(&attempt) {
+            return Vec::new();
+        }
+        let path = &attempt.0;
+        let names = FileStamp::of(path).and_then(|stamp| {
+            self.zips.get_or_read(path, stamp, || {
+                Some(read_zip_names(path)).filter(|names| !names.is_empty())
+            })
+        });
+        if names.is_none() {
+            if self.failed_zips.len() >= MAX_CACHE_ENTRIES {
+                self.failed_zips.clear();
+            }
+            self.failed_zips.insert(attempt);
+        }
+        names.unwrap_or_default()
+    }
+
     /// With these the game has its name before RetroArch writes the history,
     /// and without one. The adapter knows which argument is the game.
-    fn launch_zips(&mut self, args: &[String], bases: Bases<'_>) -> BTreeMap<String, Vec<String>> {
+    fn launch_zips(
+        &mut self,
+        args: &[String],
+        bases: Bases<'_>,
+        started_at_unix: u64,
+    ) -> BTreeMap<String, Vec<String>> {
         args.iter()
             .map(|arg| strip_quotes(arg))
             .filter(|arg| is_zip(arg))
             .map(|arg| {
                 let path = bases.working_dir.unwrap_or(Path::new("")).join(arg);
-                (arg.to_string(), self.zip_names(Some(path)))
+                (arg.to_string(), self.zip_names(Some(path), started_at_unix))
             })
             .filter(|(_, names)| !names.is_empty())
             .collect()
@@ -547,6 +589,27 @@ impl Reader {
 
 fn is_zip(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".zip")
+}
+
+/// Whether `path` is on another computer. Asks about the drive letter only,
+/// never the server.
+fn is_on_network(path: &Path) -> bool {
+    const DRIVE_NO_ROOT_DIR: u32 = 1;
+    const DRIVE_REMOTE: u32 = 4;
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return false;
+    };
+    match prefix.kind() {
+        Prefix::UNC(..) | Prefix::VerbatimUNC(..) => true,
+        Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => {
+            let root = [letter, b':', b'\\', 0].map(u16::from);
+            // SAFETY: `root` is a null-terminated UTF-16 string.
+            let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
+            // A network drive that lost its server can have no root.
+            matches!(kind, DRIVE_REMOTE | DRIVE_NO_ROOT_DIR)
+        }
+        _ => false,
+    }
 }
 
 /// Reads a whole file, or nothing when it is larger than `max`. It can have
@@ -1122,7 +1185,7 @@ mod tests {
 
     fn top_path(exe_dir: &Path, args: &[String]) -> Option<String> {
         Reader::default()
-            .read_signals(in_exe_dir(exe_dir), None, args)
+            .read_signals(in_exe_dir(exe_dir), None, args, 0)
             .top
             .map(|top| top.path)
     }
@@ -1332,7 +1395,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
             let exe_dir = temp_dir("disabled");
             fs::write(exe_dir.join("retroarch.cfg"), cfg).unwrap();
             write_aged(&exe_dir.join(HISTORY_FILE), playlist("old.sfc"), 0);
-            let signals = Reader::default().read_signals(in_exe_dir(&exe_dir), None, &[]);
+            let signals = Reader::default().read_signals(in_exe_dir(&exe_dir), None, &[], 0);
             assert!(signals.disabled, "{cfg}");
             assert_eq!(signals.top, None, "{cfg}");
             fs::remove_dir_all(exe_dir).unwrap();
@@ -1361,7 +1424,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         let args = vec![format!("--appendconfig={}", append.display())];
         let mut reader = Reader::default();
         let mut read = |args: &[String]| {
-            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, args);
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, args, 0);
             (
                 signals.top.unwrap().path,
                 reader.cfg_reads,
@@ -1553,7 +1616,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
                     .set_len(len)
                     .unwrap();
             }
-            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[]);
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[], 0);
             assert_eq!(signals.top, None);
             (reader.cfg_reads, reader.history_reads)
         };
@@ -1568,7 +1631,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         let history = exe_dir.join(HISTORY_FILE);
         let mut reader = Reader::default();
         let mut read = || {
-            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[]);
+            let signals = reader.read_signals(in_exe_dir(&exe_dir), None, &[], 0);
             signals.top.map(|top| top.path)
         };
         fs::write(&history, "{\"items\":[{\"path\":\"D").unwrap();
@@ -1653,7 +1716,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
         let mut inner = |path: &str| {
             fs::write(exe_dir.join(HISTORY_FILE), playlist(path)).unwrap();
             reader
-                .read_signals(in_exe_dir(&exe_dir), None, &[])
+                .read_signals(in_exe_dir(&exe_dir), None, &[], 0)
                 .top
                 .unwrap()
                 .inner_names
@@ -1670,6 +1733,59 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
     }
 
     #[test]
+    fn a_zip_on_the_network_is_read_once() {
+        let dir = temp_dir("network-zip");
+        let path = dir.join("Tetris.zip");
+        let mut reader = Reader::default();
+        let mut names = |occasion| reader.network_zip_names(path.clone(), occasion);
+        // The server is away: not asked again for the same start.
+        assert!(names(1).is_empty());
+        fs::write(&path, zip(&[b"Tetris (World).gb"])).unwrap();
+        assert!(names(1).is_empty());
+        // The game is opened again.
+        assert_eq!(names(2), ["Tetris (World).gb"]);
+        // From then on the file is not looked at any more.
+        fs::write(&path, zip(&[b"Other.gb", b"More.gb"])).unwrap();
+        assert_eq!(names(2), ["Tetris (World).gb"]);
+        fs::remove_file(&path).unwrap();
+        assert_eq!(names(3), ["Tetris (World).gb"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn knows_which_paths_are_on_the_network() {
+        for path in [
+            r"\\nas\roms\Tetris.zip",
+            r"\\?\UNC\nas\roms\Tetris.zip",
+            "//nas/roms/Tetris.zip",
+        ] {
+            assert!(is_on_network(Path::new(path)), "{path}");
+        }
+        assert!(!is_on_network(&std::env::temp_dir().join("Tetris.zip")));
+        assert!(!is_on_network(Path::new("Tetris.zip")));
+    }
+
+    /// Takes 20 seconds: `cargo test --lib -- --ignored server_that_is_away`.
+    #[test]
+    #[ignore = "waits for a server that does not exist"]
+    fn a_server_that_is_away_holds_up_one_scan_only() {
+        // 192.0.2.0/24 is reserved: there is never a server.
+        let rom = PathBuf::from(r"\\192.0.2.10\roms\Tetris.zip");
+        let mut reader = Reader::default();
+        let mut scan = || {
+            let start = std::time::Instant::now();
+            assert!(reader.zip_names(Some(rom.clone()), 7).is_empty());
+            start.elapsed()
+        };
+        println!("first scan: {:?}", scan());
+        // Windows itself forgets after 50 seconds that the server is away.
+        for _ in 0..30 {
+            assert!(scan() < Duration::from_millis(100));
+            std::thread::sleep(Duration::from_secs(2));
+        }
+    }
+
+    #[test]
     fn a_zip_in_the_start_arguments_has_its_names_without_a_history() {
         let dir = temp_dir("launch-zip");
         fs::write(dir.join("Tetris.zip"), zip(&[b"Tetris (World).gb"])).unwrap();
@@ -1681,7 +1797,7 @@ system_directory = "D:\RetroArch\my_bios" # custom bios dir
                 ..in_exe_dir(&dir)
             };
             Reader::default()
-                .read_signals(bases, None, &args)
+                .read_signals(bases, None, &args, 0)
                 .launch_zips
         };
         let core = "mgba_libretro.dll";
