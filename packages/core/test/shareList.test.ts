@@ -59,6 +59,18 @@ describe("what a link shows, before it is made", () => {
     expect(ranked(preview).flat()).toEqual([]);
   });
 
+  it("never holds the category, the player's own word", () => {
+    for (const form of ["result", "template"] as const)
+      expect(
+        JSON.stringify(
+          sharePreview(
+            { ...own, category: "Private word" },
+            { form, unranked: true },
+          ),
+        ),
+      ).not.toContain("Private word");
+  });
+
   it("names what the catalog doesn't have, only as far as it would be shown", () => {
     expect(
       sharePreview(own, { form: "result", unranked: false }).leftOut,

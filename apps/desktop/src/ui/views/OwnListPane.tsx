@@ -3,13 +3,12 @@ import {
   Cloud,
   CloudUpload,
   Copy,
+  FolderOpen,
   HardDrive,
   Info,
-  ListPlus,
-  MoreHorizontal,
   Pencil,
   Search,
-  Share2,
+  TextCursorInput,
   Trash2,
   X,
 } from "lucide-react";
@@ -25,6 +24,7 @@ import {
   placeGame,
   rankedOf,
   removeGame,
+  setCategory,
   setTiers,
   tierSlots,
   unrankedOf,
@@ -42,21 +42,21 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   hasOpenContextMenu,
-  useAnchoredMenu,
 } from "../ContextMenu";
-import { Button, IconButton, Input, Modal } from "../primitives";
+import { Button, Input, Modal } from "../primitives";
 import { TierRows, useTierBoard } from "../TierBoard";
-import { AddListGamesDialog } from "./AddListGamesDialog";
 import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
 import { EditTiersDialog } from "./EditTiersDialog";
+import { ListHeader, type MenuItems } from "./ListHeader";
 import { ListNameDialog } from "./ListNameDialog";
+import { ownListName } from "./ListSwitcher";
 import { OwnListCover, useOwnListCovers } from "./OwnListCover";
 import { ShareListDialog } from "./ShareListDialog";
 import { useShares } from "./ShareLinks";
 import { TierListShareDialog } from "./TierListShareDialog";
 
 const t = getT("tierList");
-const lists = getT("officialLists");
+const official = getT("officialLists");
 const links = getT("shareLists");
 
 /* One of the player's own tier lists (docs/online-konten/umsetzungsplan.md,
@@ -131,17 +131,21 @@ function LinksOfDeleted({ listId }: { listId: string }) {
 
 export function OwnListPane({
   list,
+  lists,
   library,
   onOpenList,
   onOpenDetails,
 }: {
   list: OwnTierList;
+  /** The menu with every list. */
+  lists: MenuItems;
   /** The library without its hidden games. */
   library: readonly CardGame[];
   /** Another list to show; null: none, this one is gone. */
   onOpenList: (id: string | null) => void;
   onOpenDetails: (game: CardGame) => void;
 }) {
+  const tierLists = useAppStore((state) => state.tierLists);
   const saveTierList = useAppStore((state) => state.saveTierList);
   const deleteTierList = useAppStore((state) => state.deleteTierList);
   const addToast = useAppStore((state) => state.addToast);
@@ -155,17 +159,16 @@ export function OwnListPane({
   const [search, setSearch] = useState("");
   const catalog = useCatalogSearch(search);
   const [dialog, setDialog] = useState<
-    | "add"
     | "tiers"
     | "share"
     | "picture"
     | "rename"
+    | "category"
     | "duplicate"
     | "delete"
     | null
   >(null);
   const close = () => setDialog(null);
-  const more = useAnchoredMenu();
   const [menu, setMenu] = useState<{
     entry: Entry;
     position: { x: number; y: number };
@@ -316,7 +319,7 @@ export function OwnListPane({
     removal: (entry) =>
       entry.tier
         ? {
-            label: lists("Back to Unranked"),
+            label: official("Back to Unranked"),
             run: () => setTier(entry, null),
           }
         : {
@@ -335,77 +338,58 @@ export function OwnListPane({
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="min-w-0 truncate text-lg font-bold">{list.name}</h2>
-        <span className="text-[13px] text-text-muted">
-          {t("{{ranked}} of {{count, number}} ranked", {
-            ranked: number(ranked),
-            count: list.games.length,
-          })}
-        </span>
-        <SaveState list={list} />
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">
-          <Button icon={ListPlus} onClick={() => setDialog("add")}>
-            {t("Add games")}
-          </Button>
-          <Button icon={Pencil} onClick={() => setDialog("tiers")}>
-            {t("Edit tiers")}
-          </Button>
-          <Button
-            variant="primary"
-            icon={Share2}
-            disabled={list.games.length === 0}
-            onClick={() => setDialog("share")}
-          >
-            {t("Share")}
-          </Button>
-          <IconButton
-            ref={more.anchorRef}
-            icon={MoreHorizontal}
-            aria-label={t("More for this list")}
-            title={t("More for this list")}
-            aria-haspopup="menu"
-            aria-expanded={more.open}
-            onClick={more.toggle}
-          />
-          <ContextMenu
-            open={more.open}
-            position={more.position}
-            anchorRef={more.anchorRef}
-            onClose={more.close}
-            ariaLabel={list.name}
-          >
-            {(
-              [
-                ["rename", Pencil, t("Rename")],
-                ["duplicate", Copy, t("Duplicate")],
-              ] as const
-            ).map(([id, icon, label]) => (
-              <ContextMenuItem
-                key={id}
-                icon={icon}
-                onClick={() => {
-                  more.close();
-                  setDialog(id);
-                }}
-              >
-                {label}
-              </ContextMenuItem>
-            ))}
-            <ContextMenuSeparator />
+      <ListHeader
+        title={ownListName(list, tierLists)}
+        lists={lists}
+        facts={[
+          <span key="ranked">
+            {list.games.length
+              ? t("{{ranked}} of {{count, number}} ranked", {
+                  ranked: number(ranked),
+                  count: list.games.length,
+                })
+              : t("No games yet")}
+          </span>,
+          <SaveState key="saved" list={list} />,
+        ]}
+        more={(closeMenu) =>
+          (
+            [
+              ["tiers", Pencil, t("Edit tiers")],
+              ["rename", TextCursorInput, t("Rename")],
+              ["category", FolderOpen, t("Change category")],
+              ["duplicate", Copy, t("Duplicate")],
+            ] as const
+          ).map(([id, icon, label]) => (
             <ContextMenuItem
-              icon={Trash2}
-              danger
+              key={id}
+              icon={icon}
               onClick={() => {
-                more.close();
-                setDialog("delete");
+                closeMenu();
+                setDialog(id);
               }}
             >
-              {t("Delete list")}
+              {label}
             </ContextMenuItem>
-          </ContextMenu>
-        </div>
-      </div>
+          ))
+        }
+        danger={(closeMenu) => (
+          <ContextMenuItem
+            icon={Trash2}
+            danger
+            onClick={() => {
+              closeMenu();
+              setDialog("delete");
+            }}
+          >
+            {t("Delete list")}
+          </ContextMenuItem>
+        )}
+        share={{
+          disabled: list.games.length === 0,
+          onClick: () => setDialog("share"),
+        }}
+      />
 
       {original ? (
         <div
@@ -439,11 +423,12 @@ export function OwnListPane({
           hint={
             ranked
               ? null
-              : lists(
+              : official(
                   "Drag a game here, or hover over it and press 1 to {{last}}.",
                   { last: list.tiers.length },
                 )
           }
+          edit={{ label: t("Edit tiers"), run: () => setDialog("tiers") }}
         />
         <section
           aria-label={t("Unranked games")}
@@ -471,8 +456,8 @@ export function OwnListPane({
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={t("Find a game to add")}
-                aria-label={t("Find a game to add")}
+                placeholder={t("Search for a game to add")}
+                aria-label={t("Search for a game to add")}
                 className="h-8 w-full py-1 pl-8 text-[13px]"
               />
             </div>
@@ -481,8 +466,16 @@ export function OwnListPane({
             data-drop=""
             className="flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-y-auto px-3.5 pb-3 pt-1 [scrollbar-width:thin]"
           >
+            {needle && pool.length ? (
+              <h3 className="w-full text-[13px] font-semibold text-text-muted">
+                {t("Already on this list")}
+              </h3>
+            ) : null}
             {rowOf(null).map((entry) => coverButton(entry, 112))}
-            {rowOf(null).length === 0 ? (
+            {/* What the search finds elsewhere speaks for itself. */}
+            {rowOf(null).length === 0 &&
+            !fromLibrary.length &&
+            catalog.state === "idle" ? (
               <p className="m-auto px-3 text-center text-sm text-text-muted">
                 {needle
                   ? t("No unranked game matches “{{search}}”.", {
@@ -490,9 +483,7 @@ export function OwnListPane({
                     })
                   : list.games.length
                     ? t("Every game is ranked! Drag one here to unrank it.")
-                    : t(
-                        "Search for a game, or add many at once with “Add games”.",
-                      )}
+                    : t("Search for a game to put it on this list.")}
               </p>
             ) : null}
             {fromLibrary.length ? (
@@ -578,14 +569,6 @@ export function OwnListPane({
         </ContextMenu>
       ) : null}
 
-      {dialog === "add" ? (
-        <AddListGamesDialog
-          list={list}
-          library={library}
-          onAdd={change}
-          onClose={close}
-        />
-      ) : null}
       {dialog === "tiers" ? (
         <EditTiersDialog
           slots={slots.map(({ tier, used }) => ({
@@ -634,6 +617,18 @@ export function OwnListPane({
           initial={list.name}
           onSave={(name) => {
             if (name !== list.name) saveTierList({ ...list, name });
+          }}
+          onClose={close}
+        />
+      ) : null}
+      {dialog === "category" ? (
+        <ListNameDialog
+          title={t("Change category")}
+          category
+          initial={list.category}
+          onSave={(name) => {
+            const next = setCategory(list, name, tierLists);
+            if (next !== list) saveTierList(next);
           }}
           onClose={close}
         />

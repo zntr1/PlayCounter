@@ -294,7 +294,6 @@ export function OfficialListPage({
       disabled={!ranked}
       onClick={() => setSharing(true)}
       className="list-button list-button-primary"
-      style={app ? { minHeight: 36 } : undefined}
     >
       <Share2 size={18} aria-hidden="true" />
       {board("Share")}
@@ -311,16 +310,14 @@ export function OfficialListPage({
       }
       style={{ paddingBottom: sheetHeight || undefined }}
     >
-      {app ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {app.heading}
-          {view === "mine" ? progress : null}
-          <div className="ml-auto flex items-center gap-2.5">
-            {app.extra(mine)}
-            {view === "mine" ? share : null}
-          </div>
-        </div>
-      ) : null}
+      {app?.header({
+        mine,
+        progress: view === "mine" ? progress : null,
+        share:
+          view === "mine"
+            ? { disabled: !ranked, onClick: () => setSharing(true) }
+            : null,
+      })}
       {newerEdition ? (
         <Notice>
           <span className="flex-1">

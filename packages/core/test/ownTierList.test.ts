@@ -5,12 +5,14 @@ import {
   copyOfficialList,
   duplicateList,
   fitsAccount,
+  groupLists,
   newOwnList,
   ownListGame,
   parseOwnTierList,
   placeGame,
   removeGame,
   sameList,
+  setCategory,
   setTiers,
   tierSlots,
   unrankedOf,
@@ -138,6 +140,53 @@ describe("the tiers a list can have", () => {
     expect(slots).toHaveLength(6);
     expect(new Set(slots.map(({ tier }) => tier.id)).size).toBe(6);
     expect(new Set(slots.map(({ tier }) => tier.color)).size).toBe(6);
+  });
+});
+
+// Phil, 2026-12-26: the player's own lists fold out under categories.
+describe("categories", () => {
+  const named = (id: string, category?: string, updatedAt = NOW) => ({
+    ...list(),
+    id,
+    updatedAt,
+    ...(category ? { category } : {}),
+  });
+
+  it("sets one, trimmed and spelled like the one there is, and takes it away", () => {
+    const others = [named("a", "Music")];
+    expect(setCategory(list(), " MUSIC ", others).category).toBe("Music");
+    expect(setCategory(list(), "New", others).category).toBe("New");
+    expect("category" in setCategory(named("b", "Music"), " ", others)).toBe(
+      false,
+    );
+    const same = named("b", "Music");
+    expect(setCategory(same, "Music", others)).toBe(same);
+  });
+
+  it("groups by category, by name, the last changed list first", () => {
+    const { categories, loose } = groupLists([
+      named("old", "Music", "2026-01-01"),
+      named("free"),
+      named("jrpg", "JRPGs"),
+      // Another PC spelled it differently.
+      named("new", "music", "2026-02-01"),
+    ]);
+    expect(
+      categories.map(({ name, lists }) => [name, lists.map(({ id }) => id)]),
+    ).toEqual([
+      ["JRPGs", ["jrpg"]],
+      ["music", ["new", "old"]],
+    ]);
+    expect(loose.map(({ id }) => id)).toEqual(["free"]);
+  });
+
+  it("is a difference between two versions, and stays with the list when read", () => {
+    expect(sameList(list(), { ...list(), category: "Music" })).toBe(false);
+    const saved = named("a", "Music");
+    expect(parseOwnTierList(saved)).toBe(saved);
+    const read = parseOwnTierList({ ...list(), category: 7 });
+    expect(read).toEqual(list());
+    expect("category" in read!).toBe(false);
   });
 });
 

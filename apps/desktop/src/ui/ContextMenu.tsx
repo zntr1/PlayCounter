@@ -521,6 +521,7 @@ export function ContextMenuSubmenu({
   dataTour,
   menuDataTour,
   defaultOpen = false,
+  current = false,
 }: {
   label: string;
   icon?: LucideIcon;
@@ -529,6 +530,8 @@ export function ContextMenuSubmenu({
   dataTour?: string;
   menuDataTour?: string;
   defaultOpen?: boolean;
+  /** It holds what is picked. */
+  current?: boolean;
 }) {
   const level = useContext(MenuLevel)!;
   const id = useId();
@@ -559,7 +562,7 @@ export function ContextMenuSubmenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
-        className={open ? "bg-surface-hover" : undefined}
+        className={cn(open && "bg-surface-hover", current && "text-accent-ink")}
         suffix={
           <ChevronRight
             size={14}

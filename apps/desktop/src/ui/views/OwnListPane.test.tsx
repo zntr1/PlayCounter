@@ -162,8 +162,21 @@ const saved = (name = "WoW again?"): OwnTierList => {
     "s",
   );
 };
+/** The page's title: it opens the menu with every list. */
+const title = () => container.querySelector<HTMLElement>("h1 button")!;
+const openLists = () => act(async () => title().click());
+/** Something from the open list's "…" menu. */
+const more = async (item: string) => {
+  await act(async () =>
+    container
+      .querySelector<HTMLElement>('[aria-label="More for this list"]')!
+      .click(),
+  );
+  await click(item);
+};
 const openSaved = async (list = saved()) => {
   await act(async () => useAppStore.setState({ tierLists: [list] }));
+  await openLists();
   await click("Own lists");
   await click(list.name);
 };
@@ -185,7 +198,7 @@ const offered = () =>
 // choose from, then it is saved.
 describe("a new list", () => {
   const start = async (name = "Best runs") => {
-    await click("Own lists");
+    await openLists();
     await click("New list");
     if (name) await type("Name of the list", name);
   };
@@ -217,7 +230,7 @@ describe("a new list", () => {
       "D",
     ]);
     // The page shows it, with the games ready to be ranked.
-    expect(container.querySelector("h2")!.textContent).toBe("Best runs");
+    expect(title().textContent).toBe("Best runs");
     expect(names('[data-drop=""]')).toEqual(["Hades", "Sekiro"]);
     // From now on every change is saved, and leaving asks nothing.
     await press("Hades", "1");
@@ -243,6 +256,32 @@ describe("a new list", () => {
       "Sekiro",
       "Bloodborne",
     ]);
+  });
+
+  it("takes over the games of My ratings with their tiers, and of an Official List", async () => {
+    await start();
+    await click("Next");
+    await click("Next");
+    await pickSource("ratings");
+    await click("Select all");
+    await pickSource("official:soulslikes");
+    await tick("Bloodborne");
+    await click("Create list");
+    expect(lists()[0].places).toEqual({ s: ["igdb:1"], a: ["igdb:3"] });
+    expect(lists()[0].games).toHaveLength(3);
+  });
+
+  it("stays as it is when the shelf changes later", async () => {
+    await start();
+    await click("Next");
+    await click("Next");
+    await pickSource("shelf:souls");
+    await click("Select all");
+    await click("Create list");
+    const before = lists()[0];
+    expect(before.games).toHaveLength(2);
+    await act(async () => useAppStore.setState({ personalShelves: [] }));
+    expect(lists()[0]).toBe(before);
   });
 
   it("offers hidden games nowhere by itself", async () => {
@@ -348,9 +387,7 @@ describe("a saved list", () => {
   it("changes no rating, no shelf and not the library", async () => {
     await openSaved();
     const before = useAppStore.getState();
-    await click("Add games");
-    await tick("Hades");
-    await click("Add 1 game");
+    await type("Search for a game to add", "hades");
     await press("Hades", "f");
     const after = useAppStore.getState();
     expect(lists()[0].places.f).toEqual(["igdb:3"]);
@@ -361,43 +398,6 @@ describe("a saved list", () => {
       "gameMetadata",
     ] as const)
       expect(after[field]).toBe(before[field]);
-  });
-
-  it("adds games of My ratings with their tiers, of a shelf and of an Official List", async () => {
-    await openSaved();
-    await click("Add games");
-    await pickSource("ratings");
-    await click("Select all");
-    await click("Add 2 games");
-    expect(lists()[0].places).toEqual({
-      s: ["igdb:960", "igdb:1"],
-      a: ["igdb:3"],
-    });
-
-    await click("Add games");
-    await pickSource("shelf:souls");
-    // Elden Ring is on it already; the hidden game is never offered.
-    await click("Select all");
-    await click("Add 1 game");
-    expect(lists()[0].games.at(-1)!.name).toBe("Sekiro");
-
-    await click("Add games");
-    await pickSource("official:soulslikes");
-    await tick("Bloodborne");
-    const before = lists()[0].games.length;
-    await click("Add 1 game");
-    expect(lists()[0].games).toHaveLength(before + 1);
-  });
-
-  it("stays as it is when the shelf changes later", async () => {
-    await openSaved();
-    await click("Add games");
-    await pickSource("shelf:souls");
-    await click("Select all");
-    await click("Add 2 games");
-    const before = lists()[0];
-    await act(async () => useAppStore.setState({ personalShelves: [] }));
-    expect(lists()[0]).toBe(before);
   });
 
   it("finds expansions only with the switch on, and adds what is clicked", async () => {
@@ -416,7 +416,7 @@ describe("a saved list", () => {
           ],
     );
     await openSaved();
-    await type("Find a game to add", "legion");
+    await type("Search for a game to add", "legion");
     await wait();
     expect(text()).toContain("No other games found on IGDB.");
     await act(async () =>
@@ -439,7 +439,7 @@ describe("a saved list", () => {
 
   it("puts the games of a removed tier back to Unranked", async () => {
     await openSaved();
-    await click("Edit tiers");
+    await more("Edit tiers");
     await type("Tier S", "");
     expect(text()).toContain("Games in removed tiers will return to Unranked.");
     await click("Apply");
@@ -455,7 +455,7 @@ describe("a saved list", () => {
 
   it("needs a tier with a name, and a different name for each", async () => {
     await openSaved();
-    await click("Edit tiers");
+    await more("Edit tiers");
     for (const tier of ["S", "A", "B", "C", "D", "F"])
       await type(`Tier ${tier}`, " ");
     expect(button("Apply").disabled).toBe(true);
@@ -469,20 +469,12 @@ describe("a saved list", () => {
 
   it("is renamed, duplicated into a list of its own, and deleted after a question", async () => {
     await openSaved();
-    const more = () =>
-      act(async () =>
-        container
-          .querySelector<HTMLElement>('[aria-label="More for this list"]')!
-          .click(),
-      );
-    await more();
-    await click("Rename");
+    await more("Rename");
     await type("Name of the list", "Classics");
     await click("Save");
     expect(lists()[0].name).toBe("Classics");
 
-    await more();
-    await click("Duplicate");
+    await more("Duplicate");
     await click("Save");
     expect(lists().map((list) => list.name)).toEqual([
       "Classics",
@@ -491,8 +483,7 @@ describe("a saved list", () => {
     await press("Homemade", "s");
     expect(lists()[0].places).toEqual({ s: ["igdb:960"] });
 
-    await more();
-    await click("Delete list");
+    await more("Delete list");
     expect(lists()).toHaveLength(2);
     await act(async () =>
       [...document.querySelectorAll<HTMLElement>("[role=dialog] button")]
@@ -514,19 +505,23 @@ describe("a saved list", () => {
       })),
     );
     await openSaved(full);
-    await click("Add games");
-    await tick("Hades");
-    expect(text()).toContain("That's too many games for one list. Pick fewer.");
-    expect(button("Add 1 game").disabled).toBe(true);
+    await type("Search for a game to add", "hades");
+    await press("Hades", "Enter");
+    expect(lists()[0].games).toHaveLength(full.games.length);
+    expect(useAppStore.getState().toasts.at(-1)?.title).toBe(
+      "This list is full",
+    );
   });
 });
 
 describe("the Official Lists", () => {
   it("can be copied with the player's places", async () => {
+    await openLists();
     await click("Official Lists");
+    await click("Genres");
     await click("Soulslikes");
     await press("Elden Ring", "1");
-    await click("Copy to own lists");
+    await more("Copy to own lists");
     await click("Save");
     expect(lists()[0]).toMatchObject({
       name: "Soulslikes",
@@ -534,6 +529,121 @@ describe("the Official Lists", () => {
     });
     expect(Object.values(lists()[0].places).flat()).toHaveLength(1);
     expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
+  });
+});
+
+// Phil, 2026-12-26: the title opens the lists; the player's own and the
+// Official ones fold out under categories. Games come from the search.
+describe("the top of the page", () => {
+  const menu = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-context-menu-item]")].map(
+      (item) => item.textContent,
+    );
+  const named = (id: string, name: string, category?: string) => ({
+    ...newOwnList(id, name, "2026-12-23T20:00:00.000Z"),
+    ...(category ? { category } : {}),
+  });
+
+  it("is titled after the open list", async () => {
+    expect(title().textContent).toBe("My ratings");
+    await openSaved();
+    expect(title().textContent).toBe("WoW again?");
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  it("folds the lists away until they are asked for", async () => {
+    await act(async () =>
+      useAppStore.setState({ tierLists: [named("a", "Replay")] }),
+    );
+    await openLists();
+    expect(menu()).toEqual([
+      "My ratings3",
+      "Own lists",
+      "Official Lists",
+      "New list",
+      "Paste a link",
+    ]);
+  });
+
+  it("shows own lists under their category, the ones without below", async () => {
+    await act(async () =>
+      useAppStore.setState({
+        tierLists: [
+          named("a", "Replay"),
+          named("b", "Soundtracks", "Music"),
+          named("c", "Best JRPGs", "Genres of mine"),
+        ],
+      }),
+    );
+    await openLists();
+    await click("Own lists");
+    expect(menu().slice(5)).toEqual(["Genres of mine", "Music", "Replay"]);
+    await click("Music");
+    await click("Soundtracks");
+    expect(title().textContent).toBe("Soundtracks");
+    expect(menu()).toEqual([]);
+  });
+
+  it("has no Own lists while there are none", async () => {
+    await openLists();
+    expect(menu()).not.toContain("Own lists");
+  });
+
+  it("puts a list into a category, spelled as the player has it, and takes it out", async () => {
+    const mine = saved();
+    await openSaved(mine);
+    await act(async () =>
+      useAppStore.setState({ tierLists: [mine, named("b", "OST", "Music")] }),
+    );
+    await more("Change category");
+    await type("Category (optional)", " music ");
+    await click("Save");
+    expect(lists()[0].category).toBe("Music");
+    await more("Change category");
+    await type("Category (optional)", "");
+    await click("Save");
+    expect("category" in lists()[0]).toBe(false);
+  });
+
+  it("asks a new list for a category, which can stay empty", async () => {
+    await openLists();
+    await click("New list");
+    await type("Name of the list", "Best runs");
+    await type("Category (optional)", "Roguelikes");
+    for (const step of ["Next", "Next", "Create list"]) await click(step);
+    expect(lists()[0]).toMatchObject({
+      name: "Best runs",
+      category: "Roguelikes",
+    });
+  });
+
+  it("adds games only through the search", async () => {
+    await openSaved({ ...saved(), games: [], places: {} });
+    expect(button("Add games")).toBeUndefined();
+    expect(text()).toContain("No games yet");
+    expect(text()).toContain("Search for a game to put it on this list.");
+    await type("Search for a game to add", "hades");
+    await press("Hades", "Enter");
+    expect(lists()[0].games.map((game) => game.name)).toEqual(["Hades"]);
+  });
+
+  it("edits the tiers with a click on a tier's name", async () => {
+    await openSaved();
+    await act(async () =>
+      container
+        .querySelector<HTMLElement>(
+          '[data-tier-row="s"] [aria-label="Edit tiers"]',
+        )!
+        .click(),
+    );
+    expect(text()).toContain("Restore defaults");
+  });
+
+  it("switches the page's banner", async () => {
+    await more("Show banner");
+    expect(useAppStore.getState().settings.viewShowHero?.tierList).toBe(true);
+    await more("Hide banner");
+    expect(useAppStore.getState().settings.viewShowHero?.tierList).toBe(false);
   });
 });
 
@@ -590,6 +700,7 @@ describe("another PC changed the open list too", () => {
 
     await click("Show the first one");
     expect(names('[data-tier-row="f"]')).toEqual(["WotLK"]);
+    await openLists();
     await click("Own lists");
     await click("WoW again? (second version)");
     await click("Keep both");
@@ -612,7 +723,7 @@ it("keeps the open original when only the other PC made a conflict copy", async 
 it("does not undo a change received while editing a different tier", async () => {
   const mine = saved();
   await openSaved(mine);
-  await click("Edit tiers");
+  await more("Edit tiers");
   await type("Tier S", "Excellent");
   const other = {
     ...mine,
@@ -628,7 +739,9 @@ it("does not undo a change received while editing a different tier", async () =>
 });
 
 it("copies the visible Official List even when the draft could not be written", async () => {
+  await openLists();
   await click("Official Lists");
+  await click("Genres");
   await click("Soulslikes");
   const real = window.localStorage;
   vi.stubGlobal("localStorage", {
@@ -641,7 +754,7 @@ it("copies the visible Official List even when the draft could not be written", 
   });
   await press("Elden Ring", "1");
   expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
-  await click("Copy to own lists");
+  await more("Copy to own lists");
   await click("Save");
   expect(Object.values(lists()[0].places).flat()).toHaveLength(1);
 });
@@ -652,7 +765,7 @@ it("keeps a tier the other PC added, with its games, while the tiers are edited"
     tiers: saved().tiers.filter((tier) => tier.id !== "f"),
   };
   await openSaved(mine);
-  await click("Edit tiers");
+  await more("Edit tiers");
   await type("Tier S", "Excellent");
   const other = { ...saved(), places: { f: ["igdb:960"] } };
   await act(async () => useAppStore.setState({ tierLists: [other] }));
@@ -680,10 +793,10 @@ it("names no key that puts a game somewhere else once a tier of a pasted list is
     places: {},
   };
   await openSaved(pasted);
-  await click("Edit tiers");
+  await more("Edit tiers");
   await type("Tier Tier no. 1", "");
   await click("Apply");
-  await click("Edit tiers");
+  await more("Edit tiers");
   expect(
     [...document.querySelectorAll("[role=dialog] kbd")].map(
       (element) => element.textContent,

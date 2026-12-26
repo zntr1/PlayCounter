@@ -22,6 +22,7 @@ export const OWN_TIER_LIST_KIND = "tier-list";
 /** What the page offers; the format itself has no limit. */
 export const MAX_TIERS = 6;
 export const LIST_NAME_LIMIT = 60;
+export const CATEGORY_LIMIT = 40;
 
 export type OwnListTier = ListTier & { name: string };
 
@@ -39,6 +40,9 @@ export type OwnTierList = {
   format: typeof LIST_FORMAT;
   id: string;
   name: string;
+  /** The player's own word for a group of lists, only for the page's menu;
+   *  a link never holds it. */
+  category?: string;
   createdAt: string;
   updatedAt: string;
   tiers: OwnListTier[];
@@ -219,6 +223,48 @@ export function tierSlots(
   ];
 }
 
+/* Categories ─────────────────────────────────────────────────────────────── */
+
+const sameWord = (left: string, right: string) =>
+  left.toLocaleLowerCase() === right.toLocaleLowerCase();
+
+/** The list in a category; an empty name takes it out. `lists` are the
+ *  player's: a category they have already keeps its spelling. */
+export function setCategory(
+  list: OwnTierList,
+  name: string,
+  lists: readonly OwnTierList[],
+): OwnTierList {
+  const typed = name.trim();
+  const category =
+    lists.find((entry) => entry.category && sameWord(entry.category, typed))
+      ?.category ?? typed;
+  if (category === (list.category ?? "")) return list;
+  const { category: _category, ...rest } = list;
+  return category ? { ...rest, category } : rest;
+}
+
+/** The lists by category, the categories by name; `loose` have none. The
+ *  one changed last comes first. */
+export function groupLists(lists: readonly OwnTierList[], locale?: string) {
+  const categories: { name: string; lists: OwnTierList[] }[] = [];
+  const loose: OwnTierList[] = [];
+  for (const list of [...lists].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt),
+  )) {
+    const { category } = list;
+    if (!category) {
+      loose.push(list);
+      continue;
+    }
+    const known = categories.find(({ name }) => sameWord(name, category));
+    if (known) known.lists.push(list);
+    else categories.push({ name: category, lists: [list] });
+  }
+  categories.sort((left, right) => left.name.localeCompare(right.name, locale));
+  return { categories, loose };
+}
+
 /* Copies ────────────────────────────────────────────────────────────────── */
 
 export function duplicateList(
@@ -387,6 +433,9 @@ export function parseOwnTierList(value: unknown): OwnTierList | null {
     });
   }
 
+  const { category, ...others } = value;
+  if (category !== undefined && !isFilled(category)) clean = false;
+
   if (
     clean &&
     typeof value.createdAt === "string" &&
@@ -396,7 +445,8 @@ export function parseOwnTierList(value: unknown): OwnTierList | null {
   const since = (time: unknown) =>
     typeof time === "string" ? time : new Date(0).toISOString();
   return {
-    ...(value as OwnTierList),
+    ...(others as OwnTierList),
+    ...(isFilled(category) ? { category } : {}),
     createdAt: since(value.createdAt),
     updatedAt: since(value.updatedAt),
     tiers,

@@ -1,4 +1,4 @@
-import { Copy, Download, ListPlus, Share2 } from "lucide-react";
+import { Copy, Download, Link2, ListPlus, Share2 } from "lucide-react";
 import { useState } from "react";
 import {
   encodeResult,
@@ -12,8 +12,10 @@ import { openListLink } from "../../officialLists/bundledLists";
 import { OfficialListPage } from "../../officialLists/OfficialListPage";
 import type { ListApp } from "../../officialLists/ShareDialog";
 import { useAppStore } from "../../store";
+import { ContextMenuItem } from "../ContextMenu";
 import { Button, Input, Modal } from "../primitives";
 import { usePictureActions } from "../sharePicture";
+import { ListHeader, type MenuItems } from "./ListHeader";
 import { ListNameDialog } from "./ListNameDialog";
 
 const t = getT("officialLists");
@@ -67,23 +69,75 @@ const app: Pick<ListApp, "Dialog" | "PictureActions"> = {
   },
 };
 
+/** A friend's link, opened as soon as it is a whole one. */
+function CompareDialog({
+  onOpenLink,
+  onClose,
+}: {
+  onOpenLink: (list: OnlineList, result: ListResult) => void;
+  onClose: () => void;
+}) {
+  const [link, setLink] = useState("");
+  const wrong = link.trim() !== "";
+  return (
+    <Modal
+      size="sm"
+      labelId="compare-list-title"
+      title={t("Compare with a friend's link")}
+      icon={Link2}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end">
+          <Button onClick={onClose}>{own("Cancel")}</Button>
+        </div>
+      }
+    >
+      <div className="grid gap-2">
+        <Input
+          data-autofocus
+          data-controller-item="dialog-action"
+          value={link}
+          onChange={(event) => {
+            const found = openListLink(event.target.value);
+            setLink(event.target.value);
+            if (!found) return;
+            onClose();
+            onOpenLink(found.list, found.result);
+          }}
+          placeholder={t("Paste a friend's link to compare")}
+          aria-label={t("Paste a friend's link to compare")}
+          aria-invalid={wrong}
+          className="h-11 w-full"
+        />
+        {wrong ? (
+          <p role="alert" className="text-sm text-danger">
+            {t("This isn't a link to a finished Official List.")}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
 export function OfficialListsPane({
   list,
+  lists,
   shared,
   onOpenLink,
   onCopied,
 }: {
   list: OnlineList;
+  /** The menu with every list. */
+  lists: MenuItems;
   /** Somebody else's result, from a pasted link. */
   shared: ListResult | null;
   onOpenLink: (list: OnlineList, result: ListResult) => void;
   /** It is one of the player's own lists now, with this id. */
   onCopied: (id: string) => void;
 }) {
-  const [link, setLink] = useState("");
+  const [comparing, setComparing] = useState(false);
   const [copying, setCopying] = useState<ListResult | null>(null);
   const language = appLanguage();
-  const wrong = link.trim() !== "";
 
   return (
     <>
@@ -93,45 +147,47 @@ export function OfficialListsPane({
         shared={shared}
         app={{
           ...app,
-          heading: (
-            <h2 className="text-lg font-bold">
-              {listText(list.title, language)}
-              <span className="ml-3 text-sm font-normal text-text-muted">
-                {list.question ? listText(list.question, language) : null}
-              </span>
-            </h2>
-          ),
-          extra: (mine) => (
-            <>
-              <Button icon={ListPlus} onClick={() => setCopying(mine)}>
-                {own("Copy to own lists")}
-              </Button>
-              <div className="relative">
-                <Input
-                  value={link}
-                  onChange={(event) => {
-                    const found = openListLink(event.target.value);
-                    setLink(found ? "" : event.target.value);
-                    if (found) onOpenLink(found.list, found.result);
-                  }}
-                  placeholder={t("Paste a friend's link to compare")}
-                  aria-label={t("Paste a friend's link to compare")}
-                  aria-invalid={wrong}
-                  className="h-9 w-[230px] text-[13px]"
-                />
-                {wrong ? (
-                  <p
-                    role="alert"
-                    className="absolute right-0 top-full z-10 mt-1 w-max max-w-[300px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text"
+          header: ({ mine, progress, share }) => (
+            <ListHeader
+              title={listText(list.title, language)}
+              lists={lists}
+              facts={[
+                progress,
+                list.question ? listText(list.question, language) : null,
+              ]}
+              more={(close) => (
+                <>
+                  <ContextMenuItem
+                    icon={ListPlus}
+                    onClick={() => {
+                      close();
+                      setCopying(mine);
+                    }}
                   >
-                    {t("This isn't a link to a finished Official List.")}
-                  </p>
-                ) : null}
-              </div>
-            </>
+                    {own("Copy to own lists")}
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    icon={Link2}
+                    onClick={() => {
+                      close();
+                      setComparing(true);
+                    }}
+                  >
+                    {t("Compare with a friend's link")}
+                  </ContextMenuItem>
+                </>
+              )}
+              share={share}
+            />
           ),
         }}
       />
+      {comparing ? (
+        <CompareDialog
+          onOpenLink={onOpenLink}
+          onClose={() => setComparing(false)}
+        />
+      ) : null}
       {copying ? (
         <ListNameDialog
           title={own("Copy to own lists")}
