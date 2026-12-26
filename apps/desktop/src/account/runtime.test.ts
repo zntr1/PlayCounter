@@ -63,6 +63,7 @@ import {
 } from "./session";
 import { useSoftwareTimeElsewhere } from "./softwareTime";
 import { memorySyncState } from "@playcounter/core/account/syncState";
+import { newOwnList } from "@playcounter/core/ownTierList";
 import {
   listenToSaves,
   persistAppState,
@@ -655,6 +656,35 @@ describe("signing in, the account has a library", () => {
     expect(takeAddedNotice()).toBeNull();
     expect(pushed(server)).toEqual([]);
   });
+
+  // Phil, 2026-12-26: the numbers don't show tier lists, so another account's
+  // went into this one without a question.
+  it.each([
+    ["another account's", "previous"],
+    ["never in an account", null],
+  ])(
+    "asks although nothing in the numbers changes when the library is %s",
+    async (_what, owner) => {
+      const server = await accountWithDesktopLibrary();
+      if (owner) localStorage.setItem("playcounter:software-owner", owner);
+      else localStorage.removeItem("playcounter:software-owner");
+      useAppStore.setState({
+        tierLists: [newOwnList("theirs", "Soulslikes", "2026-12-01T10:00:00Z")],
+      });
+      persistAppState(useAppStore.getState());
+      const confirm = vi.fn(async () => false);
+
+      const outcome = await signInWithCode(
+        "phil@example.com",
+        "481526",
+        confirm,
+      );
+
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(outcome).toEqual({ kind: "cancelled" });
+      expect(pushed(server)).toEqual([]);
+    },
+  );
 
   it("asks when this PC tracked something while it was signed out", async () => {
     const server = await accountWithDesktopLibrary();

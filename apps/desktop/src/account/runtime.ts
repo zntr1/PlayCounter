@@ -1099,8 +1099,9 @@ export async function signInWithCode(
         if (step.kind === "add") {
           const preview = addPreview(step, here);
           // Signed out and in again: nothing to ask, and nothing for the
-          // next start's card to say.
-          if (addsNothing(preview)) return true;
+          // next start's card to say. Only with the same account: the
+          // preview doesn't show everything, such as tier lists.
+          if (sameAccount && addsNothing(preview)) return true;
           const answer = await confirm({
             ...step,
             cards,
