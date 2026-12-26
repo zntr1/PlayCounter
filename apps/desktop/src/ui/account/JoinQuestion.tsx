@@ -10,6 +10,7 @@ import {
   Monitor,
   ShieldCheck,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -384,6 +385,103 @@ function ChoiceCard({
   );
 }
 
+function YouDecide() {
+  return (
+    <div className="mx-8 mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <h3 className="text-[15px] font-semibold text-text">{t("You decide")}</h3>
+      <span className="text-[13px] text-text-faint">
+        {t("You can change this later in Settings, under Account.")}
+      </span>
+    </div>
+  );
+}
+
+/** What a new account on a PC without a library is for. */
+export const newAccountLead = () =>
+  t("What you play from now on is kept in your account and on your other PCs.");
+
+/**
+ * A new account on a PC without a library (variant A of
+ * docs/account-new-empty-mockup.html): nothing moves, so there are no
+ * numbers and no "done", only what the account holds.
+ */
+export function NewAccountWindow({
+  labelId,
+  email,
+  holds,
+  onHolds,
+  working,
+  onCancel,
+  onContinue,
+}: {
+  labelId: string;
+  email: string;
+  holds: AccountHolds;
+  onHolds: (holds: AccountHolds) => void;
+  working: boolean;
+  onCancel: () => void;
+  onContinue: () => void;
+}) {
+  const title = t("Your account is ready");
+  return (
+    <Modal
+      labelId={labelId}
+      title={title}
+      header={<span hidden />}
+      onClose={working ? () => {} : onCancel}
+      bodyClassName="p-0 sm:p-0"
+      className="max-w-[600px] rounded-[20px]"
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="ghost" disabled={working} onClick={onCancel}>
+            {t("Not now, sign out")}
+          </Button>
+          <Button
+            variant="primary"
+            data-autofocus
+            className="merge-glow"
+            loading={working}
+            onClick={onContinue}
+          >
+            {t("Continue")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="relative grid justify-items-center gap-3 bg-[radial-gradient(60%_100%_at_50%_0%,rgb(var(--color-accent)/0.12),transparent)] pb-4 pt-8">
+        {working ? null : (
+          <button
+            type="button"
+            aria-label={commonT("Close")}
+            title={commonT("Close")}
+            onClick={onCancel}
+            className="absolute right-3.5 top-3.5 grid h-8 w-8 place-items-center rounded-lg text-text-muted transition hover:bg-white/10 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            <X size={17} aria-hidden />
+          </button>
+        )}
+        <NewAccountFace email={email} fill={0} done={false} />
+        <SideLabel title={t("Your new account")} small={email} />
+      </div>
+      <Head labelId={labelId} title={title} lead={newAccountLead()} />
+      <div className="mt-6">
+        <YouDecide />
+      </div>
+      <div className="mx-8 mb-6 grid gap-2.5">
+        {HOLD_IDS.map((id) => (
+          <ChoiceCard
+            key={id}
+            id={id}
+            inAccount={holds[id]}
+            locked={working}
+            onChange={(inAccount) => onHolds({ ...holds, [id]: inAccount })}
+          />
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 /** Where the window of a new account is: asked, sending, or done (`offline`:
  *  not everything could be sent yet). */
 export type MoveMoment =
@@ -559,14 +657,7 @@ export function MoveLibraryWindow({
       </Numbers>
       {done ? null : (
         <>
-          <div className="mx-8 mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h3 className="text-[15px] font-semibold text-text">
-              {t("You decide")}
-            </h3>
-            <span className="text-[13px] text-text-faint">
-              {t("You can change this later in Settings, under Account.")}
-            </span>
-          </div>
+          <YouDecide />
           <div className="mx-8 grid gap-3.5 sm:grid-cols-2">
             {HOLD_IDS.map((id) => (
               <ChoiceCard
