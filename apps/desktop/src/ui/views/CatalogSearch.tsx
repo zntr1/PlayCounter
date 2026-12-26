@@ -4,9 +4,11 @@ import { getT } from "../../i18n";
 import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { searchLibraryGames } from "../../library/gameLookup";
 import { useAppStore } from "../../store";
-import { Switch } from "../primitives";
+import { cn } from "../cn";
+import { Button, Switch } from "../primitives";
 
 const t = getT("tierList");
+const myGames = getT("myGames");
 
 /* The Tier list page's search looks in the catalog too: for "My ratings", a
    new list and the player's saved lists. */
@@ -73,6 +75,45 @@ export function useCatalogSearch(search: string) {
     };
   }, [query, apiEndpoint, everything]);
   return { ...found, everything, setEverything };
+}
+
+/** Library games the search shows at first, and with each click more. */
+const LIBRARY_STEP = 50;
+
+/** What the search finds in the library. A library can have a thousand
+ *  games, and one letter finds most of them: drawing every row made typing
+ *  stutter. `key` it by the search, so a new one starts short again. */
+export function LibraryResults<G>({
+  games,
+  note,
+  children,
+}: {
+  games: readonly G[];
+  note?: string;
+  /** One row. */
+  children: (game: G) => ReactNode;
+}) {
+  const [shown, setShown] = useState(LIBRARY_STEP);
+  if (!games.length) return null;
+  const more = games.length - shown;
+  return (
+    <div className="mt-2 w-full border-t border-border/70 pt-2.5">
+      <h3 className={cn("text-[13px] font-bold", !note && "mb-2")}>
+        {t("From your library")}
+      </h3>
+      {note ? <p className="mb-2 text-xs text-text-faint">{note}</p> : null}
+      <div className="grid gap-1.5">{games.slice(0, shown).map(children)}</div>
+      {more > 0 ? (
+        <Button
+          variant="ghost"
+          className="mt-1.5 w-full"
+          onClick={() => setShown(shown + LIBRARY_STEP)}
+        >
+          {myGames("+{{count}} more", { count: more })}
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 export function CatalogResults({

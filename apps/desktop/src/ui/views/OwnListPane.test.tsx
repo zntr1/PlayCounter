@@ -676,6 +676,42 @@ describe("the top of the page", () => {
     });
   });
 
+  // Phil, 2026-12-26: one letter in a library of 1,000 games drew them all,
+  // and typing stuttered.
+  it("shows 50 games of the library at first, and 50 more with each click", async () => {
+    await act(async () =>
+      publishPlayerCard(
+        buildPlayerCard(
+          Array.from({ length: 120 }, (_, index) => ({
+            gameId: index + 101,
+            igdbId: index + 101,
+            source: "igdb" as const,
+            name: `Quest ${index + 1}`,
+            coverUrl: IGDB(index + 101),
+            totalSeconds: 3600 * (120 - index),
+            sessionCount: 1,
+          })),
+          () => ({ shelfIds: [] }),
+        ),
+      ),
+    );
+    await openSaved();
+    const found = () =>
+      covers("").filter((element) => element.title.startsWith("Quest"));
+    await type("Search for a game to add", "quest");
+    expect(found()).toHaveLength(50);
+    // The most played first.
+    expect(found()[0].title).toMatch(/^Quest 1:/);
+    await click("+70 more");
+    expect(found()).toHaveLength(100);
+    await click("+20 more");
+    expect(found()).toHaveLength(120);
+    expect(text()).not.toMatch(/\+\d+ more/);
+    // Another search starts short again.
+    await type("Search for a game to add", "ques");
+    expect(found()).toHaveLength(50);
+  });
+
   it("adds games only through the search", async () => {
     await openSaved({ ...saved(), games: [], places: {} });
     expect(button("Add games")).toBeUndefined();

@@ -47,7 +47,11 @@ import {
 } from "../ContextMenu";
 import { Button, Input, Modal } from "../primitives";
 import { TierRows, useTierBoard } from "../TierBoard";
-import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
+import {
+  CatalogResults,
+  LibraryResults,
+  useCatalogSearch,
+} from "./CatalogSearch";
 import { EditTiersDialog } from "./EditTiersDialog";
 import { ListHeader, type MenuItems } from "./ListHeader";
 import { ListNameDialog } from "./ListNameDialog";
@@ -502,16 +506,9 @@ export function OwnListPane({
                     : t("Search for a game to put it on this list.")}
               </p>
             ) : null}
-            {fromLibrary.length ? (
-              <div className="mt-2 w-full border-t border-border/70 pt-2.5">
-                <h3 className="mb-2 text-[13px] font-bold">
-                  {t("From your library")}
-                </h3>
-                <div className="grid gap-1.5">
-                  {fromLibrary.map((entry) => coverButton(entry, 112, true))}
-                </div>
-              </div>
-            ) : null}
+            <LibraryResults key={needle} games={fromLibrary}>
+              {(entry) => coverButton(entry, 112, true)}
+            </LibraryResults>
             <CatalogResults
               search={catalog}
               note={t(
