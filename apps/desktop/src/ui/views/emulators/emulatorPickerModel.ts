@@ -39,6 +39,9 @@ export function initialEmulatorPlatform(
     "emulatorId" | "contentKind" | "contentValue" | "display" | "platformHint"
   >,
 ) {
+  // Only for the player's own search. The automatic one also needs iOS, for
+  // games IGDB does not list on Android.
+  if (item.emulatorId === "bluestacks") return "android";
   return (
     detectedEmulatorPlatform(
       item.emulatorId,

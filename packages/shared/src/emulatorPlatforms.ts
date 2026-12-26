@@ -177,7 +177,6 @@ export function detectedEmulatorPlatform(
     if (Object.hasOwn(retroArchEngines, system)) return "desktop";
     return Object.hasOwn(retroArchConsoles, system) ? system : undefined;
   }
-  if (emulatorId === "bluestacks") return "android";
   // Dolphin uses both ISO and RVZ on either console. Do not guess from the title.
   if (emulatorId !== "dolphin") return undefined;
   if (kind === "title_id") {
@@ -191,7 +190,8 @@ export function detectedEmulatorPlatform(
 }
 
 // These emulators drop the extension from the mapping key. Send only the
-// platform for this lookup, never the filename or a path.
+// platform for this lookup, never the filename or a path. ".nds" is missing on
+// purpose: DSi games use it too.
 const filePlatforms: Readonly<Record<string, string>> = {
   gba: "gba",
   gb: "gameboy",
@@ -215,7 +215,6 @@ const filePlatforms: Readonly<Record<string, string>> = {
   wsc: "ws",
   dsi: "dsi",
   ids: "dsi",
-  nds: "ds",
 };
 
 export function supportsEmulatorFileHint(emulatorId: string) {

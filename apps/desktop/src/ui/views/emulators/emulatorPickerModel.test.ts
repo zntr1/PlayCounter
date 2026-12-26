@@ -56,7 +56,8 @@ describe("emulator picker model", () => {
     ["mesen", "Aladdin.sfc", "snes"],
     ["mgba", "Aladdin.GBA", "gba"],
     ["mgba", "Aladdin.sfc", undefined],
-    ["melonds", "Mario.nds.zst", "ds"],
+    ["melonds", "Mario.nds.zst", undefined],
+    ["melonds", "Mario.dsi", "dsi"],
     ["pcsx2", "Metroid Prime.wbfs", undefined],
   ])(
     "preselects only a supported platform for %s / %s",

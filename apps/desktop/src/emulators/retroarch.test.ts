@@ -735,6 +735,16 @@ describe("what may leave this PC", () => {
     });
   });
 
+  it("leaves hardware tags out of local searches", () => {
+    expect(
+      content({
+        core: "gambatte",
+        history:
+          "D:/ROMs/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc",
+      }),
+    ).toMatchObject({ searchHint: "Pokemon - Gold Version" });
+  });
+
   it("keeps edition tags in local searches and every tag in the ROM key", () => {
     expect(
       content({

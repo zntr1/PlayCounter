@@ -383,7 +383,12 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       "Chrono Trigger (USA) (Fan Translation).sfc",
       "Chrono Trigger (Fan Translation)",
     ],
-    ["yuzu", "Title (HD) (En, Unknown)", "Title (HD) (En, Unknown)"],
+    ["yuzu", "Title (HD) (En, Unknown)", "Title (HD)"],
+    [
+      "retroarch",
+      "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc",
+      "Pokemon - Gold Version",
+    ],
   ])(
     "cleans only the initial %s picker query",
     async (emulatorId, display, expected) => {
