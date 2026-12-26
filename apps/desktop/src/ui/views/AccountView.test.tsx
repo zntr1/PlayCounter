@@ -73,7 +73,7 @@ import {
 import type { JoinAnswer, JoinQuestionData } from "../../account/runtime";
 import { invoke } from "@tauri-apps/api/core";
 import { clearGameDetailsCache } from "../../gameDetails";
-import { customHeroArtKey, useAppStore } from "../../store";
+import { customHeroArtKey, useAppStore, useToolUsage } from "../../store";
 import { loadThisPc } from "../../thisPc";
 import { AccountButton } from "../account/AccountButton";
 import { forgetCoverWall } from "../account/profileArt";
@@ -202,6 +202,7 @@ beforeEach(() => {
   vi.mocked(invoke).mockClear();
   useProfileStageArt.setState(useProfileStageArt.getInitialState(), true);
   useAppStore.setState(useAppStore.getInitialState(), true);
+  useToolUsage.setState({ toolUsage: {} });
   setAccountSession(null);
   setEndedSignIn(null);
   // A code a test before asked for is not this test's.
@@ -352,6 +353,80 @@ describe("without an account", () => {
     expect(useAppStore.getState().toasts).toEqual([]);
     await click("Done");
     expect(text()).not.toContain("Your library is in your account");
+  });
+
+  // Phil, 2026-12-26: a new account on a PC without a library. Variant A of
+  // docs/account-new-empty-mockup.html: only the choices, no move.
+  it("asks only what a new account holds when this PC has no library, then closes with a short message", async () => {
+    withoutAnimations();
+    runtime.requestSignInCode.mockResolvedValue(null);
+    let finish!: (outcome: unknown) => void;
+    let given: JoinAnswer | undefined;
+    runtime.signInWithCode.mockImplementation(
+      async (
+        _email: string,
+        _code: string,
+        confirm: (question: JoinQuestionData) => Promise<JoinAnswer>,
+      ) => {
+        given = await confirm({
+          kind: "move",
+          nothingHere: true,
+          here: { sessions: 0, trackedSeconds: 0 },
+          cards: {
+            account: null,
+            here: { games: 0, playtimeSeconds: 0, sessions: 0 },
+          },
+          holds: { notes: true, softwareTime: false },
+        });
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    await render(createElement(AccountView));
+    await click("Sign in with email");
+    await type(
+      document.querySelector<HTMLInputElement>('input[type="email"]')!,
+      "phil@example.com",
+    );
+    await act(async () => answerOption("My PC").click());
+    await click("Send code");
+    await type(
+      document.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!,
+      "481526",
+    );
+    await click("Sign in");
+
+    const dialog = () =>
+      document.querySelector('[role="dialog"]')?.textContent ?? "";
+    expect(dialog()).toContain("Your account is ready");
+    expect(dialog()).toContain("phil@example.com");
+    expect(dialog()).not.toContain("moves into your account");
+    expect(dialog()).not.toContain("Playtime");
+    expect(buttons("Move my library")).toEqual([]);
+
+    await act(async () =>
+      (listAnswer("Notes", "Only on this PC") as HTMLButtonElement).click(),
+    );
+    await click("Continue");
+    expect(given).toEqual({ holds: { notes: false, softwareTime: false } });
+    // Nothing can be changed while the account is told.
+    expect(
+      (listAnswer("Notes", "In my account") as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    await act(async () =>
+      finish({ kind: "signed-in", status: { state: "synced", at: 0 } }),
+    );
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(useAppStore.getState().toasts).toMatchObject([
+      {
+        tone: "success",
+        title: "You are signed in",
+        detail:
+          "What you play from now on is kept in your account and on your other PCs.",
+      },
+    ]);
   });
 
   // docs/account-merge-plan.md, Step 8, 8: the window stays while the
@@ -1500,6 +1575,24 @@ describe("with an account", () => {
 
     it("says that notes and software time kept only on this PC are erased too", async () => {
       setAccountSession({ ...phil, holds: { notes: false, softwareTime: false } });
+      useAppStore.setState({
+        recentSessions: [
+          {
+            id: 1,
+            gameId: 119171,
+            source: "igdb",
+            gameName: "Hades",
+            exeName: "Hades.exe",
+            startedAt: "2026-11-01T18:00:00.000Z",
+            endedAt: "2026-11-01T18:30:00.000Z",
+            durationSeconds: 1800,
+            note: "Bow build",
+          },
+        ],
+      });
+      useToolUsage.setState({
+        toolUsage: { "spotify.exe": { days: { "2026-11-01": 600 } } },
+      });
       await upToTheConfirmation();
       expect(text()).toContain(
         "Your notes are only on this PC and are erased with it.",
@@ -1507,6 +1600,14 @@ describe("with an account", () => {
       expect(text()).toContain(
         "Your software time is only on this PC and is erased with it.",
       );
+    });
+
+    // Phil, 2026-12-26: no warning about something this PC does not have.
+    it("says nothing of notes and software time when this PC has none", async () => {
+      setAccountSession({ ...phil, holds: { notes: false, softwareTime: false } });
+      await upToTheConfirmation();
+      expect(text()).toContain("Reset this PC?");
+      expect(text()).not.toContain("only on this PC");
     });
 
     it("goes back to the choice without signing out", async () => {

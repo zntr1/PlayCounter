@@ -53,6 +53,7 @@ import {
   signOutOfAccount,
   startAccount,
   syncNow,
+  type JoinQuestionData,
 } from "./runtime";
 import {
   endedSignIn,
@@ -378,6 +379,35 @@ describe("signing in, the account is empty", () => {
   });
 });
 
+// Phil, 2026-12-26: "Your library moves" with 0 games, 0 hours, 0 sessions.
+describe("signing in to a new account on a PC without a library", () => {
+  async function askedOn(sessions: Session[]) {
+    configureAccountRuntime({
+      server: accountServerFor(fakeAccountServer(), "DESKTOP").signedIn,
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, sessions);
+    const asked: JoinQuestionData[] = [];
+    await signInWithCode("phil@example.com", "481526", async (question) => {
+      asked.push(question);
+      return false;
+    });
+    return asked;
+  }
+
+  it("still asks what the account holds, and says that nothing moves", async () => {
+    expect(await askedOn([])).toMatchObject([
+      { kind: "move", nothingHere: true },
+    ]);
+  });
+
+  it("says that the library moves when there is one", async () => {
+    const [question] = await askedOn([session(1, 1)]);
+    expect(question.kind).toBe("move");
+    expect(question.nothingHere).toBeFalsy();
+  });
+});
+
 describe("signing in, the account has a library", () => {
   async function accountWithDesktopLibrary() {
     const server = fakeAccountServer();
@@ -638,6 +668,92 @@ describe("signing in, the account has a library", () => {
 
     expect(confirm).toHaveBeenCalledOnce();
     expect(outcome).toEqual({ kind: "cancelled" });
+  });
+
+  // Phil, 2026-12-26: a new PC, or one that was reset, has nothing the
+  // account's library could replace.
+  describe("on a PC without a library", () => {
+    async function emptyPcSignsIn(prepare: () => void = () => {}) {
+      const server = await accountWithDesktopLibrary();
+      const store = memorySyncState();
+      configureAccountRuntime({
+        server: accountServerFor(server, "LAPTOP").signedIn,
+        stateStore: () => store,
+      });
+      thisPc(LAPTOP, []);
+      prepare();
+      persistAppState(persistableState());
+      const asked: string[] = [];
+      const outcome = await signInWithCode(
+        "phil@example.com",
+        "481526",
+        async (step) => {
+          asked.push(step.kind);
+          return false;
+        },
+      );
+      return { server, asked, outcome };
+    }
+    const spotify = { "spotify.exe": { days: { "2026-12-26": 600 } } };
+
+    it("loads the account's library without asking", async () => {
+      const { server, asked, outcome } = await emptyPcSignsIn();
+      expect(asked).toEqual([]);
+      expect(outcome).toMatchObject({ kind: "reloading" });
+      expect(readPersistedRecord()).toMatchObject({
+        sessions: [session(2, 2), session(1, 1)],
+        installUuid: LAPTOP,
+      });
+      await startAgain();
+      expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+      expect(pushed(server)).toEqual([]);
+    });
+
+    it("asks when My Games shows a game whose file was found here", async () => {
+      const { asked, outcome } = await emptyPcSignsIn(() =>
+        useAppStore.setState({
+          exeCache: new Map([
+            [
+              "celeste.exe",
+              {
+                exeName: "celeste.exe",
+                state: "matched",
+                gameId: 26226,
+                source: "igdb",
+                gameName: "Celeste",
+                lastCheckedAt: "2026-12-26T10:00:00.000Z",
+              },
+            ],
+          ]),
+        }),
+      );
+      expect(asked).toEqual(["replace"]);
+      expect(outcome).toEqual({ kind: "cancelled" });
+    });
+
+    it("asks when this PC counted software time of its own, which would go", async () => {
+      const { asked } = await emptyPcSignsIn(() =>
+        useToolUsage.setState({ toolUsage: spotify }),
+      );
+      expect(asked).toEqual(["replace"]);
+    });
+
+    it("asks when the software time here is another account's", async () => {
+      const { asked } = await emptyPcSignsIn(() => {
+        useToolUsage.setState({ toolUsage: spotify });
+        localStorage.setItem("playcounter:software-owner", "previous");
+      });
+      expect(asked).toEqual(["replace"]);
+    });
+
+    it("does not ask when the software time is the same account's: it stays", async () => {
+      const { asked } = await emptyPcSignsIn(() => {
+        useToolUsage.setState({ toolUsage: spotify });
+        localStorage.setItem("playcounter:software-owner", "account-1");
+      });
+      expect(asked).toEqual([]);
+      expect(readPersistedRecord().toolUsage).toEqual(spotify);
+    });
   });
 
   it("changes nothing after a no", async () => {

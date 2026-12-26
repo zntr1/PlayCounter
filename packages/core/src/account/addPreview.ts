@@ -176,6 +176,10 @@ function gamesOf(saved: Saved) {
   };
 }
 
+/** Saved data's numbers, as the screens count them. */
+export const libraryNumbers = (saved: Saved): LibraryNumbers =>
+  gamesOf(saved).numbers;
+
 export function addPreview(
   step: { there: Saved; joined: Saved; report: AddReport },
   /** The library that is added: for the words of its notes. */

@@ -15,6 +15,7 @@ import {
   applyRecordsToSaved,
   eachSavedRecord,
   isKnownRecord,
+  hasNotes,
   recordsFromSaved,
   savedFieldHome,
   savedFromRecords,
@@ -1887,5 +1888,30 @@ describe("software time of a PC that was given a new install id", () => {
       ),
     ).toBe(mine);
     expect(withoutCopiedToolTime(undefined, [], DESKTOP)).toBeUndefined();
+  });
+});
+
+describe("whether saved data has notes of the player", () => {
+  it("finds one on a session, a game or a playthrough", () => {
+    expect(hasNotes({ sessions: [{ id: 1, note: "Bow build" }] })).toBe(true);
+    expect(hasNotes({ gameJournals: { "igdb#1": { note: "Bow" } } })).toBe(
+      true,
+    );
+    const playthroughs = [{ id: "p1", note: "No hits" }];
+    expect(hasNotes({ gameJournals: { "igdb#1": { playthroughs } } })).toBe(
+      true,
+    );
+  });
+
+  it("finds none where nothing was written", () => {
+    expect(hasNotes({})).toBe(false);
+    expect(
+      hasNotes({
+        sessions: [{ id: 1, note: "" }, { id: 2 }],
+        gameJournals: {
+          "igdb#1": { tier: "S", playthroughs: [{ id: "p1" }] },
+        },
+      }),
+    ).toBe(false);
   });
 });

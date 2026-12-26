@@ -482,6 +482,14 @@ export function recordWithoutNotes(
   return noted ? withoutNotes(content, notes) : undefined;
 }
 
+/** Whether saved data has any note of the player. */
+export function hasNotes(saved: Record<string, unknown>) {
+  for (const { kind, content } of recordsFromSaved(saved).values()) {
+    if (recordWithoutNotes(kind, content)) return true;
+  }
+  return false;
+}
+
 /** `taken` with the notes this PC has in `here`: its own stay its own. */
 function withOwnNotes(
   taken: Entry,

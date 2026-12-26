@@ -200,6 +200,10 @@ export function summarizeToolUsage(
   return summary;
 }
 
+/** Whether any time was counted: a record can hold only art. */
+export const hasToolTime = (usage: ToolUsage) =>
+  summarizeToolUsage(Object.values(usage), Date.now()).totalSeconds > 0;
+
 export type ToolUsageDetails = {
   /** First and last local day with counted time (YYYY-MM-DD). */
   firstDay: string | null;
