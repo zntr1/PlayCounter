@@ -326,6 +326,9 @@ function desktopSave(): Record<string, unknown> {
     languageNoticeSeen: true,
     closedScanWarnings: ["STAYS-warning"],
     discordInviteDone: true,
+    closedPlayerMessages: {
+      "STAYS-message": { at: "2026-12-26T10:00:00.000Z", done: true },
+    },
   };
 }
 

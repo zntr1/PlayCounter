@@ -29,6 +29,7 @@ import type {
 } from "@playcounter/core/emulators/types";
 import { defaultTourProgress, type TourProgress } from "./ui/tour/tourState";
 import type { ToolUsage } from "./toolUsage";
+import type { ClosedPlayerMessages } from "./playerMessages";
 import type { PlayerProfile } from "@playcounter/core/account/profile";
 import type { PcNames } from "@playcounter/core/pcNames";
 import type { OwnTierList } from "@playcounter/core/ownTierList";
@@ -122,6 +123,7 @@ export type PersistableAppState = {
   closedScanWarnings?: string[];
   discordInviteSnoozedAt?: string | null;
   discordInviteDone?: boolean;
+  closedPlayerMessages?: ClosedPlayerMessages;
 };
 
 export type PersistedPayload = {
@@ -193,6 +195,7 @@ export type PersistedPayload = {
   closedScanWarnings?: string[];
   discordInviteSnoozedAt?: string;
   discordInviteDone?: boolean;
+  closedPlayerMessages?: ClosedPlayerMessages;
 };
 
 export type PersistedProjection = Pick<
@@ -279,6 +282,7 @@ const PERSISTABLE_STATE_KEYS = Object.keys({
   closedScanWarnings: true,
   discordInviteSnoozedAt: true,
   discordInviteDone: true,
+  closedPlayerMessages: true,
 } satisfies Record<keyof PersistableAppState, true>) as Array<
   keyof PersistableAppState
 >;
@@ -451,6 +455,10 @@ function buildPersistedPayload(
       : undefined,
     discordInviteSnoozedAt: state.discordInviteSnoozedAt ?? undefined,
     discordInviteDone: state.discordInviteDone || undefined,
+    closedPlayerMessages:
+      Object.keys(state.closedPlayerMessages ?? {}).length > 0
+        ? state.closedPlayerMessages
+        : undefined,
   };
   if (state.recentSessions.length > MAX_STORED_SESSIONS) {
     const kept = new Set(sessions);

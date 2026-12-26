@@ -204,5 +204,8 @@
   "Check your internet connection and try again, or download it yourself.": "Проверьте подключение к интернету и попробуйте ещё раз или скачайте обновление сами.",
   "Try again": "Повторить",
   "Download it yourself": "Скачать самому",
-  "Continue for now": "Пока продолжить"
+  "Continue for now": "Пока продолжить",
+  "Open this link?": "Открыть эту ссылку?",
+  "This opens <b>{{site}}</b> in your browser.": "В браузере откроется <b>{{site}}</b>.",
+  "Open": "Открыть"
 }

@@ -930,6 +930,41 @@ export interface FeedbackRepliesResponse {
   waiting?: boolean;
 }
 
+/** One language's texts of a message. Links in `text`: [words](https://…). */
+export interface PlayerMessageText {
+  title: string;
+  text: string;
+  /** On the button that opens `link`. */
+  button?: string;
+  /** On the closing button; absent: the app's own word. */
+  close?: string;
+}
+
+/** A message from Phil that is no release news: greetings, a heads-up
+ *  (docs/player-messages-plan.md in the desktop repo). */
+export interface PlayerMessage {
+  id: string;
+  look: "window" | "card";
+  tone: "accent" | "info" | "danger";
+  /** `path` on this API. `position`: the visible part, 0 top to 100 bottom. */
+  banner: { path: string; position: number } | null;
+  link: string | null;
+  /** Shows once more, 14 days after it was closed. */
+  askAgain: boolean;
+  /** "2027-12-24", in the player's own time zone. The last day counts. */
+  firstDay: string;
+  lastDay: string;
+  /** Only for players with at least this many hours in PlayCounter. */
+  minHours: number;
+  /** By language, e.g. "de" or "pt-BR". */
+  texts: Record<string, PlayerMessageText>;
+}
+
+/** GET /api/messages */
+export interface PlayerMessagesResponse {
+  messages: PlayerMessage[];
+}
+
 /** What is coming to the account, for "I want this" (docs/account-coming-plan.md
  *  in the desktop repo). The ids never show; the app has the texts. */
 export const ACCOUNT_WISHES = [

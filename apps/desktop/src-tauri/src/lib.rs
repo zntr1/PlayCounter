@@ -703,6 +703,33 @@ fn open_external_url(window: tauri::Window, url: String) -> Result<(), String> {
     open_url(url)
 }
 
+/// A link in a message to players (docs/player-messages-plan.md). Any site,
+/// so no release is needed for a new one: the app shows the player where a
+/// link goes before it calls this for a page that isn't PlayCounter's.
+#[tauri::command]
+fn open_message_link(window: tauri::Window, url: String) -> Result<(), String> {
+    main_window_only(&window)?;
+    if !is_allowed_message_link(&url) {
+        return Err("Unsupported external URL.".to_string());
+    }
+    open_url(&url)
+}
+
+/// Only a web page: https, a host with a dot, and nothing in front of the
+/// host that could pass for another one.
+fn is_allowed_message_link(url: &str) -> bool {
+    if !is_safe_url_under(url, "https://") || url.contains(['"', '\\']) {
+        return false;
+    }
+    let Ok(parsed) = tauri::Url::parse(url) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host_str().is_some_and(|host| host.contains('.'))
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+}
+
 /// True only for an `https://www.igdb.com/...` URL safe to hand to the shell.
 fn is_allowed_igdb_url(url: &str) -> bool {
     is_safe_url_under(url, "https://www.igdb.com/")
@@ -1081,6 +1108,7 @@ pub fn run() {
             automatic_backups::open_backup_directory,
             open_user_ignored_processes_folder,
             open_external_url,
+            open_message_link,
             open_microsoft_signin_url,
             open_xbox_app,
             update_tray_now_playing,
@@ -1794,7 +1822,8 @@ mod banner_tests {
 mod tests {
     use super::{
         is_allowed_commons_file_url, is_allowed_hltb_url, is_allowed_igdb_url,
-        is_allowed_microsoft_signin_url, is_allowed_youtube_video_url, validate_local_exe_path,
+        is_allowed_message_link, is_allowed_microsoft_signin_url, is_allowed_youtube_video_url,
+        validate_local_exe_path,
     };
 
     #[test]
@@ -1871,6 +1900,34 @@ mod tests {
 b",
         ] {
             assert!(!is_allowed_youtube_video_url(url), "should reject {url}");
+        }
+    }
+
+    #[test]
+    fn a_message_link_is_a_plain_web_page() {
+        for url in [
+            "https://ko-fi.com/playcounter",
+            "https://www.youtube.com/watch?v=abc&t=10",
+            "https://playcounter.app/tierlists#top",
+        ] {
+            assert!(is_allowed_message_link(url), "should accept {url}");
+        }
+        for url in [
+            "",
+            "http://playcounter.app/",
+            "file:///C:/Windows/System32/calc.exe",
+            "steam://run/1",
+            "javascript:alert(1)",
+            "https://playcounter.app@evil.test/",
+            "https://user:pass@evil.test/",
+            "https://localhost/",
+            "https:///",
+            "https://evil.test/a b",
+            "https://evil.test/a\nb",
+            "https://evil.test/\"calc",
+            " https://evil.test/",
+        ] {
+            assert!(!is_allowed_message_link(url), "should reject {url}");
         }
     }
 

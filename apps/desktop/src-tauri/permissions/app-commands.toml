@@ -40,6 +40,7 @@ commands.allow = [
   "open_backup_directory",
   "open_user_ignored_processes_folder",
   "open_external_url",
+  "open_message_link",
   "open_microsoft_signin_url",
   "open_xbox_app",
   "update_tray_now_playing",

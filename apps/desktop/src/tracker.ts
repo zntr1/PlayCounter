@@ -148,6 +148,7 @@ import { reportInstallPresence } from "./installPresence";
 import { formatReportedAppVersion,readInstallSource } from "./installSource";
 import { startBackendHealthChecks } from "./backendHealthChecks";
 import { startFeedbackReplies } from "./feedbackReplies";
+import { readClosedMessages, startPlayerMessages } from "./playerMessages";
 import { startCurrentCoverRefresh } from "./currentCovers";
 import { currentPlatform } from "./platform";
 import {
@@ -484,6 +485,7 @@ let stopBackendHealthChecks: (() => void) | undefined;
 let contributionsTimer: number | undefined;
 let stopAccountContributions: (() => void) | undefined;
 let stopFeedbackReplies: (() => void) | undefined;
+let stopPlayerMessages: (() => void) | undefined;
 let stopCurrentCoverRefresh: (() => void) | undefined;
 
 let processTimer: number | undefined;
@@ -763,6 +765,8 @@ async function finishTrackerStartup() {
     stopAccountContributions = undefined;
     stopFeedbackReplies?.();
     stopFeedbackReplies = undefined;
+    stopPlayerMessages?.();
+    stopPlayerMessages = undefined;
     stopCurrentCoverRefresh?.();
     stopCurrentCoverRefresh = undefined;
     if (processTimer) window.clearInterval(processTimer);
@@ -840,6 +844,7 @@ async function finishTrackerStartup() {
       stopLibraryImportMatchChecks = startLibraryImportMatchChecks();
     })();
   }, 1_500);
+  stopPlayerMessages = startPlayerMessages();
   if (identityResolved) {
     stopFeedbackReplies = startFeedbackReplies();
     contributionsTimer = window.setInterval(
@@ -994,6 +999,7 @@ export function hydrate(options: {
         ? persisted.discordInviteSnoozedAt
         : null,
     discordInviteDone: persisted.discordInviteDone === true,
+    closedPlayerMessages: readClosedMessages(persisted.closedPlayerMessages),
   });
   useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
   if (!options.webCopy && (needsSave || seededSeenContributionStatus)) persist();

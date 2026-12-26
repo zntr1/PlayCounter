@@ -33,6 +33,7 @@ const NOTIFICATION_STATE_KEYS = [
   "closedScanWarnings",
   "discordInviteSnoozedAt",
   "discordInviteDone",
+  "closedPlayerMessages",
 ];
 
 /**

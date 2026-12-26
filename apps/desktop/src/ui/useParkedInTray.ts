@@ -11,10 +11,13 @@ const PARK_DELAY_MS = 60_000;
 
 // A dialog can hold unsaved input and a guide points at view elements: while
 // either is open the views stay, and parking is tried again a minute later.
+// A message to players has neither, and can open while the window is hidden.
 function viewsInUse() {
   return (
     useAppStore.getState().activeTour !== null ||
-    document.querySelector('[role="dialog"][aria-modal="true"]') !== null
+    [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(
+      (dialog) => !dialog.querySelector("[data-player-message]"),
+    )
   );
 }
 

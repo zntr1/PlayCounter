@@ -1,4 +1,8 @@
-import { LIBRARY_PROVIDER_LABELS, type EmulatorId } from "@playcounter/shared";
+import {
+  LIBRARY_PROVIDER_LABELS,
+  type EmulatorId,
+  type PlayerMessage,
+} from "@playcounter/shared";
 import { findTour } from "./tour/tourDefinitions";
 import {
   AlertTriangle,
@@ -83,6 +87,11 @@ import { SidebarButton } from "./SidebarButton";
 import { AddedNotice } from "./AddedNotice";
 import { LanguageNotice } from "./LanguageNotice";
 import { DiscordInviteDialog, discordInviteDue } from "./DiscordInviteDialog";
+import {
+  PlayerMessageCard,
+  PlayerMessageWindow,
+  useDueMessage,
+} from "./PlayerMessages";
 import { ScreenshotViewer } from "./ScreenshotViewer";
 import { GlobalSearch } from "./shell/GlobalSearch";
 import { GlobalTooltip } from "./shell/GlobalTooltip";
@@ -91,6 +100,7 @@ import { MyGamesImportMenu } from "./shell/MyGamesImportMenu";
 import { SidebarSources } from "./shell/SidebarSources";
 import { WindowControls } from "./shell/WindowControls";
 import { useConsoleModeOpen } from "../consoleMode/consoleModeState";
+import { usePlayerMessages } from "../playerMessages";
 import { useLibrarySources } from "./librarySources";
 import { ViewBanner } from "./ViewBanner";
 import { ArtImage } from "./ArtImage";
@@ -498,6 +508,8 @@ const STORAGE_KEY = "playcounter:v1";
 
 let startupPreferenceSynced = false;
 
+const POPUP_PAUSE_MS = 24 * 60 * 60_000;
+
 export function App() {
   const contentRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLElement>(null);
@@ -656,7 +668,8 @@ export function App() {
       state.recentSessions.some((session) => session.endedAt !== null),
   );
   const [discordInviteOpen, setDiscordInviteOpen] = useState(false);
-  const popupThisStart = useRef(false);
+  const [openMessage, setOpenMessage] = useState<PlayerMessage | null>(null);
+  const lastPopupAt = useRef<number | null>(null);
   const setActiveView = useAppStore((state) => state.setActiveView);
   const setHistoryQuery = useAppStore((state) => state.setHistoryQuery);
   const setHistoryGameKey = useAppStore((state) => state.setHistoryGameKey);
@@ -1041,43 +1054,6 @@ export function App() {
     tourProgress,
   ]);
 
-  // One pop-up per start: the Discord invite waits for a start where neither
-  // the welcome nor the release notes opened, and never covers a guide or
-  // another dialog. Runs after the release notes decision above, so the store
-  // already says whether they just opened.
-  useEffect(() => {
-    if (!appVersion) return;
-    if (
-      shouldShowWelcome(tourProgress) ||
-      useAppStore.getState().currentNotesOpen
-    ) {
-      popupThisStart.current = true;
-      return;
-    }
-    if (popupThisStart.current || activeTourId !== null || isOffline) return;
-    if (
-      !discordInviteDue({
-        done: discordInviteDone,
-        snoozedAt: discordInviteSnoozedAt,
-        hasFinishedSession,
-      })
-    ) {
-      return;
-    }
-    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-    popupThisStart.current = true;
-    setDiscordInviteOpen(true);
-  }, [
-    activeTourId,
-    appVersion,
-    currentNotesOpen,
-    discordInviteDone,
-    discordInviteSnoozedAt,
-    hasFinishedSession,
-    isOffline,
-    tourProgress,
-  ]);
-
   // docs/release-notes.md, "Required": the window waits for a running game,
   // the welcome, a guide, What's new and an install started in Settings.
   const gameRunning = useAppStore((state) => state.activeSessions.length > 0);
@@ -1099,6 +1075,63 @@ export function App() {
     void invoke("show_main_window_for_update").catch(() => undefined);
     // Only when the window opens or a check found the update again.
   }, [requiredUpdateOpen, startupUpdate]);
+
+  // One pop-up per start, in this order: a required update, the welcome or the
+  // release notes, a message to players, the Discord invite. None covers a guide or another
+  // dialog. Runs after the release notes decision above, so the store already
+  // says whether they just opened. PlayCounter can stay in the tray for weeks:
+  // a message may then open without a new start, a day after the last pop-up.
+  const { message: dueMessage, minute: messageMinute } =
+    useDueMessage("window");
+  const messagesAsked = usePlayerMessages((state) => state.asked);
+  const messageMayShow =
+    !gameRunning && !consoleOpen && !visiting && !requiredUpdateOpen;
+  useEffect(() => {
+    if (!appVersion) return;
+    if (
+      requiredUpdateOpen ||
+      shouldShowWelcome(tourProgress) ||
+      useAppStore.getState().currentNotesOpen
+    ) {
+      lastPopupAt.current = Date.now();
+      return;
+    }
+    if (activeTourId !== null || isOffline || openMessage || !messagesAsked)
+      return;
+    const last = lastPopupAt.current;
+    if (dueMessage) {
+      if (!messageMayShow) return;
+      if (last !== null && Date.now() - last < POPUP_PAUSE_MS) return;
+    } else if (
+      last !== null ||
+      !discordInviteDue({
+        done: discordInviteDone,
+        snoozedAt: discordInviteSnoozedAt,
+        hasFinishedSession,
+      })
+    ) {
+      return;
+    }
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    lastPopupAt.current = Date.now();
+    if (dueMessage) setOpenMessage(dueMessage);
+    else setDiscordInviteOpen(true);
+  }, [
+    activeTourId,
+    appVersion,
+    currentNotesOpen,
+    discordInviteDone,
+    discordInviteSnoozedAt,
+    dueMessage,
+    hasFinishedSession,
+    isOffline,
+    messageMayShow,
+    messageMinute,
+    messagesAsked,
+    openMessage,
+    requiredUpdateOpen,
+    tourProgress,
+  ]);
 
   async function handleInstallStartupUpdate() {
     setStartupNotesOpen(false);
@@ -1561,6 +1594,9 @@ export function App() {
             ) : null}
             <AddedNotice />
             <LanguageNotice />
+            {messageMayShow && activeTourId === null ? (
+              <PlayerMessageCard />
+            ) : null}
           </div>
         </div>
         <div data-tour-viewport className="relative min-h-0 flex-1">
@@ -1770,6 +1806,12 @@ export function App() {
       ) : null}
       {discordInviteOpen ? (
         <DiscordInviteDialog onClose={() => setDiscordInviteOpen(false)} />
+      ) : null}
+      {openMessage && messageMayShow ? (
+        <PlayerMessageWindow
+          message={openMessage}
+          onClose={() => setOpenMessage(null)}
+        />
       ) : null}
       <ScreenshotViewer />
       {startupNotesOpen && startupUpdate?.status === "available" ? (

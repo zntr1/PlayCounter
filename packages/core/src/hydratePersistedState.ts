@@ -172,6 +172,7 @@ export type PersistedState = {
   closedScanWarnings?: unknown;
   discordInviteSnoozedAt?: unknown;
   discordInviteDone?: boolean;
+  closedPlayerMessages?: unknown;
 };
 
 export type HydrateOptions = {

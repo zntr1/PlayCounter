@@ -204,5 +204,8 @@
   "Check your internet connection and try again, or download it yourself.": "Verifique sua conexão com a internet e tente de novo, ou baixe manualmente.",
   "Try again": "Tentar novamente",
   "Download it yourself": "Baixar manualmente",
-  "Continue for now": "Continuar por enquanto"
+  "Continue for now": "Continuar por enquanto",
+  "Open this link?": "Abrir este link?",
+  "This opens <b>{{site}}</b> in your browser.": "Isso abre <b>{{site}}</b> no seu navegador.",
+  "Open": "Abrir"
 }

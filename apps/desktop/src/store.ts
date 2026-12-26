@@ -113,6 +113,7 @@ import {
   type SettingsGroupId,
 } from "./ui/views/settings/settingsGroups";
 import type { InstallSource } from "./installSource";
+import type { ClosedPlayerMessages } from "./playerMessages";
 import type { UpdateCheckResult } from "./updater";
 import type {
   LibraryImportEntry,
@@ -677,6 +678,8 @@ export type AppState = {
   discordInviteSnoozedAt: string | null;
   /** The Discord invite was joined or put off twice; it never opens again. */
   discordInviteDone: boolean;
+  /** Messages to players closed on this PC, by id (playerMessages.ts). */
+  closedPlayerMessages: ClosedPlayerMessages;
   activeTour: ActiveTour | null;
   demoResetToken: number;
   helpMenuOpen: boolean;
@@ -713,6 +716,8 @@ export type AppState = {
   closeScanWarnings: (warnings: readonly string[]) => void;
   snoozeDiscordInvite: () => void;
   finishDiscordInvite: () => void;
+  /** The second time always ends it. */
+  closePlayerMessage: (id: string, done: boolean) => void;
   openCurrentReleaseNotes: () => void;
   closeCurrentReleaseNotes: (version: string) => void;
   setHistoryQuery: (query: string) => void;
@@ -1218,6 +1223,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   closedScanWarnings: [],
   discordInviteSnoozedAt: null,
   discordInviteDone: false,
+  closedPlayerMessages: {},
   activeTour: null,
   demoResetToken: 0,
   helpMenuOpen: false,
@@ -1355,6 +1361,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   finishDiscordInvite: () => {
     set({ discordInviteDone: true });
+    persistSoon();
+  },
+  closePlayerMessage: (id, done) => {
+    const closed = get().closedPlayerMessages;
+    set({
+      closedPlayerMessages: {
+        ...closed,
+        [id]: {
+          at: new Date().toISOString(),
+          done: done || closed[id] !== undefined,
+        },
+      },
+    });
     persistSoon();
   },
   openCurrentReleaseNotes: () => set({ currentNotesOpen: true }),
