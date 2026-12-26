@@ -493,6 +493,29 @@ describe("a saved list", () => {
     expect(lists().map((list) => list.name)).toEqual(["Classics"]);
   });
 
+  // Phil, 2026-12-26: "reset" puts everything back to Unranked, in the lists
+  // and not in My ratings.
+  it("is reset after a question: every game is unranked, and stays on it", async () => {
+    await openSaved();
+    await more("Reset");
+    await click("Cancel");
+    expect(lists()[0].places).toEqual({ s: ["igdb:960"] });
+
+    const before = lists()[0];
+    await more("Reset");
+    await click("Reset");
+    expect(lists()[0]).toMatchObject({
+      name: before.name,
+      tiers: before.tiers,
+      games: before.games,
+      places: {},
+    });
+    expect(names('[data-drop=""]')).toEqual(["WotLK", "Homemade"]);
+    // Nothing is left to reset.
+    await more("Reset");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+  });
+
   it("never takes more games than an account can hold", async () => {
     const full = addGames(
       saved(),
@@ -529,6 +552,42 @@ describe("the Official Lists", () => {
     });
     expect(Object.values(lists()[0].places).flat()).toHaveLength(1);
     expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
+  });
+
+  it("can be reset too, skipped games included", async () => {
+    await openLists();
+    await click("Official Lists");
+    await click("Genres");
+    await click("Soulslikes");
+    const all = names("").sort();
+    await press("Elden Ring", "1");
+    await act(async () =>
+      covers("")
+        .find((element) => element.title === "Bloodborne")!
+        .parentElement!.querySelector<HTMLElement>(
+          '[aria-label*="Skip, don\'t know it"]',
+        )!
+        .click(),
+    );
+    expect(text()).toContain("Skipped");
+    await more("Reset");
+    expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
+    await click("Reset");
+    expect(names("[data-tier-row]")).toEqual([]);
+    expect(names('[data-drop=""]').sort()).toEqual(all);
+    expect(text()).not.toContain("Skipped");
+  });
+});
+
+describe("My ratings", () => {
+  it("has no reset", async () => {
+    await act(async () =>
+      container
+        .querySelector<HTMLElement>('[aria-label="More for this list"]')!
+        .click(),
+    );
+    expect(button("Show banner") ?? button("Hide banner")).toBeDefined();
+    expect(button("Reset")).toBeUndefined();
   });
 });
 

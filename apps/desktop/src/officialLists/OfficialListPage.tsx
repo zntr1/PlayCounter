@@ -113,6 +113,14 @@ export function OfficialListPage({
     setKept(saveDraft(list, next));
   };
 
+  const reset = () => {
+    const before = mine;
+    change(emptyResult(list));
+    // The app asked before.
+    if (!app) setDeleted(before);
+    setSelected(null);
+  };
+
   const language = appLanguage();
   const tierName = (tier: number) => listText(list.tiers[tier].name, language);
   const entries = useMemo(
@@ -317,6 +325,7 @@ export function OfficialListPage({
           view === "mine"
             ? { disabled: !ranked, onClick: () => setSharing(true) }
             : null,
+        reset: view === "mine" && (ranked || skipped.length > 0) ? reset : null,
       })}
       {newerEdition ? (
         <Notice>
@@ -509,18 +518,12 @@ export function OfficialListPage({
                         "This browser doesn't save anything here. Your list is gone when you close the page.",
                       )}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const before = mine;
-                    change(emptyResult(list));
-                    setDeleted(before);
-                    setSelected(null);
-                  }}
-                  className="list-link"
-                >
-                  {t("Delete draft")}
-                </button>
+                {/* In the app it is "Reset" in the menu of the list. */}
+                {app ? null : (
+                  <button type="button" onClick={reset} className="list-link">
+                    {t("Delete draft")}
+                  </button>
+                )}
               </>
             ) : null}
           </div>

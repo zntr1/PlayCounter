@@ -125,5 +125,8 @@
   "No games yet": "Noch keine Spiele",
   "Change category": "Kategorie ändern",
   "Category (optional)": "Kategorie (optional)",
-  "Shelf: {{shelf}}": "Regal: {{shelf}}"
+  "Shelf: {{shelf}}": "Regal: {{shelf}}",
+  "Reset": "Zurücksetzen",
+  "Reset “{{name}}”?": "„{{name}}“ zurücksetzen?",
+  "Every game goes back to Unranked.": "Alle Spiele kommen zurück zu „Ohne Tier“."
 }

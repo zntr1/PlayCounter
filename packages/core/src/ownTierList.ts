@@ -181,6 +181,10 @@ export function removeGame(list: OwnTierList, key: string): OwnTierList {
     : { ...next, games: next.games.filter((game) => game.key !== key) };
 }
 
+/** Every game waits without a tier again. */
+export const resetList = (list: OwnTierList): OwnTierList =>
+  rankedOf(list) ? { ...list, places: {} } : list;
+
 /** Other tiers. The games of one that is gone wait without a tier again. */
 export function setTiers(
   list: OwnTierList,

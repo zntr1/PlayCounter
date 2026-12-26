@@ -131,5 +131,8 @@
   "No games yet": "Ainda sem jogos",
   "Change category": "Mudar categoria",
   "Category (optional)": "Categoria (opcional)",
-  "Shelf: {{shelf}}": "Prateleira: {{shelf}}"
+  "Shelf: {{shelf}}": "Prateleira: {{shelf}}",
+  "Reset": "Redefinir",
+  "Reset “{{name}}”?": "Redefinir “{{name}}”?",
+  "Every game goes back to Unranked.": "Todos os jogos voltam para “Sem tier”."
 }

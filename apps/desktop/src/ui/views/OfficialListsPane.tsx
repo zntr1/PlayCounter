@@ -1,4 +1,11 @@
-import { Copy, Download, Link2, ListPlus, Share2 } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Link2,
+  ListPlus,
+  RotateCcw,
+  Share2,
+} from "lucide-react";
 import { useState } from "react";
 import {
   encodeResult,
@@ -17,6 +24,7 @@ import { Button, Input, Modal } from "../primitives";
 import { usePictureActions } from "../sharePicture";
 import { ListHeader, type MenuItems } from "./ListHeader";
 import { ListNameDialog } from "./ListNameDialog";
+import { ResetListDialog } from "./ResetListDialog";
 
 const t = getT("officialLists");
 const accounts = getT("accounts");
@@ -137,6 +145,7 @@ export function OfficialListsPane({
 }) {
   const [comparing, setComparing] = useState(false);
   const [copying, setCopying] = useState<ListResult | null>(null);
+  const [resetting, setResetting] = useState<(() => void) | null>(null);
   const language = appLanguage();
 
   return (
@@ -147,7 +156,7 @@ export function OfficialListsPane({
         shared={shared}
         app={{
           ...app,
-          header: ({ mine, progress, share }) => (
+          header: ({ mine, progress, share, reset }) => (
             <ListHeader
               title={listText(list.title, language)}
               lists={lists}
@@ -177,6 +186,18 @@ export function OfficialListsPane({
                   </ContextMenuItem>
                 </>
               )}
+              danger={(close) => (
+                <ContextMenuItem
+                  icon={RotateCcw}
+                  disabled={!reset}
+                  onClick={() => {
+                    close();
+                    setResetting(() => reset);
+                  }}
+                >
+                  {own("Reset")}
+                </ContextMenuItem>
+              )}
               share={share}
             />
           ),
@@ -186,6 +207,13 @@ export function OfficialListsPane({
         <CompareDialog
           onOpenLink={onOpenLink}
           onClose={() => setComparing(false)}
+        />
+      ) : null}
+      {resetting ? (
+        <ResetListDialog
+          name={listText(list.title, language)}
+          onReset={resetting}
+          onClose={() => setResetting(null)}
         />
       ) : null}
       {copying ? (

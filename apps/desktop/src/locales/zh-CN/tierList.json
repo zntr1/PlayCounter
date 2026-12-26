@@ -119,5 +119,8 @@
   "No games yet": "还没有游戏",
   "Change category": "更改分类",
   "Category (optional)": "分类（可选）",
-  "Shelf: {{shelf}}": "分类架：{{shelf}}"
+  "Shelf: {{shelf}}": "分类架：{{shelf}}",
+  "Reset": "重置",
+  "Reset “{{name}}”?": "重置“{{name}}”？",
+  "Every game goes back to Unranked.": "所有游戏都会移回“未评级”。"
 }

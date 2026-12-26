@@ -7,6 +7,7 @@ import {
   HardDrive,
   Info,
   Pencil,
+  RotateCcw,
   Search,
   TextCursorInput,
   Trash2,
@@ -24,6 +25,7 @@ import {
   placeGame,
   rankedOf,
   removeGame,
+  resetList,
   setCategory,
   setTiers,
   tierSlots,
@@ -51,6 +53,7 @@ import { ListHeader, type MenuItems } from "./ListHeader";
 import { ListNameDialog } from "./ListNameDialog";
 import { ownListName } from "./ListSwitcher";
 import { OwnListCover, useOwnListCovers } from "./OwnListCover";
+import { ResetListDialog } from "./ResetListDialog";
 import { ShareListDialog } from "./ShareListDialog";
 import { useShares } from "./ShareLinks";
 import { TierListShareDialog } from "./TierListShareDialog";
@@ -165,6 +168,7 @@ export function OwnListPane({
     | "rename"
     | "category"
     | "duplicate"
+    | "reset"
     | "delete"
     | null
   >(null);
@@ -374,16 +378,28 @@ export function OwnListPane({
           ))
         }
         danger={(closeMenu) => (
-          <ContextMenuItem
-            icon={Trash2}
-            danger
-            onClick={() => {
-              closeMenu();
-              setDialog("delete");
-            }}
-          >
-            {t("Delete list")}
-          </ContextMenuItem>
+          <>
+            <ContextMenuItem
+              icon={RotateCcw}
+              disabled={!ranked}
+              onClick={() => {
+                closeMenu();
+                setDialog("reset");
+              }}
+            >
+              {t("Reset")}
+            </ContextMenuItem>
+            <ContextMenuItem
+              icon={Trash2}
+              danger
+              onClick={() => {
+                closeMenu();
+                setDialog("delete");
+              }}
+            >
+              {t("Delete list")}
+            </ContextMenuItem>
+          </>
         )}
         share={{
           disabled: list.games.length === 0,
@@ -644,6 +660,13 @@ export function OwnListPane({
             );
             onOpenList(id);
           }}
+          onClose={close}
+        />
+      ) : null}
+      {dialog === "reset" ? (
+        <ResetListDialog
+          name={list.name}
+          onReset={() => change(resetList(list))}
           onClose={close}
         />
       ) : null}

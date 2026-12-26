@@ -137,5 +137,8 @@
   "No games yet": "Пока нет игр",
   "Change category": "Изменить категорию",
   "Category (optional)": "Категория (необязательно)",
-  "Shelf: {{shelf}}": "Полка: {{shelf}}"
+  "Shelf: {{shelf}}": "Полка: {{shelf}}",
+  "Reset": "Сбросить",
+  "Reset “{{name}}”?": "Сбросить «{{name}}»?",
+  "Every game goes back to Unranked.": "Все игры вернутся в «Без тира»."
 }

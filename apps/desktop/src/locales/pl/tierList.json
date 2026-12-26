@@ -137,5 +137,8 @@
   "No games yet": "Jeszcze brak gier",
   "Change category": "Zmień kategorię",
   "Category (optional)": "Kategoria (opcjonalnie)",
-  "Shelf: {{shelf}}": "Półka: {{shelf}}"
+  "Shelf: {{shelf}}": "Półka: {{shelf}}",
+  "Reset": "Resetuj",
+  "Reset “{{name}}”?": "Zresetować „{{name}}”?",
+  "Every game goes back to Unranked.": "Wszystkie gry wrócą do „Bez tieru”."
 }

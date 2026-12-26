@@ -125,5 +125,8 @@
   "No games yet": "No games yet",
   "Change category": "Change category",
   "Category (optional)": "Category (optional)",
-  "Shelf: {{shelf}}": "Shelf: {{shelf}}"
+  "Shelf: {{shelf}}": "Shelf: {{shelf}}",
+  "Reset": "Reset",
+  "Reset “{{name}}”?": "Reset “{{name}}”?",
+  "Every game goes back to Unranked.": "Every game goes back to Unranked."
 }
