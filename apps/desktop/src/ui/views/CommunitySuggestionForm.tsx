@@ -169,7 +169,7 @@ export function CommunitySuggestionForm({
                 disabled={isOffline}
                 maxLength={120}
                 data-autofocus
-                placeholder={t("Search by game title or IGDB ID...")}
+                placeholder={t("Search by game title or IGDB ID…")}
                 className="h-10 w-full pl-10 text-base"
               />
             </div>
@@ -237,7 +237,7 @@ export function CommunitySuggestionForm({
                 disabled={busy || isOffline}
                 className="h-9 !py-0"
               >
-                <option value="relevance">{t("IGDB relevance")}</option>
+                <option value="relevance">{t("Best match")}</option>
                 <option value="release-desc">{t("Newest release")}</option>
                 <option value="release-asc">{t("Oldest release")}</option>
               </Select>
@@ -257,7 +257,7 @@ export function CommunitySuggestionForm({
                 <span className="animate-spin text-text-faint">
                   <Search size={24} />
                 </span>
-                {t("Searching database...")}
+                {t("Searching database…")}
               </div>
             </div>
           ) : candidates.length > 0 ? (
@@ -364,7 +364,7 @@ export function CommunitySuggestionForm({
                 </h3>
                 <p className="text-sm">
                   {t(
-                    "Search the database using the field above to find and select the correct game metadata for this executable.",
+                    "Search above to find and pick the right game for this file.",
                   )}
                 </p>
               </div>

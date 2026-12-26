@@ -1,5 +1,438 @@
 [
   {
+    "version": "1.10.0",
+    "announce": true,
+    "headline": "Your own saved tier lists, Official Lists to compare with friends, sharing by link, and RetroArch plus six more emulators.",
+    "highlights": [
+      {
+        "title": "Save your own tier lists",
+        "text": "Create as many lists as you like, with your own names, tiers and games, even games you don't own. Every change saves right away, and your lists are part of your backups and your account. They replace Free list.",
+        "hint": "Discover → Tier list, click the title → New list",
+        "image": "own-tier-lists"
+      },
+      {
+        "title": "Official Lists to rank and compare",
+        "text": "Rank ready-made lists like Game of the Year 2026, Soulslikes or Zelda games, and skip what you don't know. Share your result as a link or a picture and see where you and a friend disagree.",
+        "hint": "Also in your browser, no account needed: playcounter.app/tierlists",
+        "image": "official-lists"
+      },
+      {
+        "title": "Share your lists by link",
+        "text": "Send a list with your ranking, or just the games so friends can rank them. They open it in the browser without an account and can compare. You can turn off a link at any time.",
+        "hint": "Open one of your lists → Share. Creating a link needs an account.",
+        "image": "share-lists"
+      },
+      {
+        "title": "RetroArch, game by game",
+        "text": "PlayCounter now recognizes the games you play in RetroArch and detects the console. Every game gets its own cover, playtime and sessions.",
+        "hint": "In RetroArch, Settings > Playlists > History must be on.",
+        "image": "retroarch"
+      },
+      {
+        "title": "Find the right emulator game faster",
+        "text": "When PlayCounter asks which game you are playing, it searches the console it detected first. Results show the year and platforms, so you can tell games with the same name apart.",
+        "image": "emulator-picker"
+      },
+      {
+        "title": "Six more emulators",
+        "text": "PlayCounter now tracks and starts games in Project64, Snes9x, Mesen, Vita3K, xemu and Flycast. How Long to Beat gets the right console for them and for RetroArch."
+      },
+      {
+        "title": "A tidier Tier list page",
+        "text": "The title switches between all your lists, and everything else is in the … menu. Click the × on a cover to take the game out of its tier. The search can also show expansions and editions."
+      },
+      {
+        "title": "Clearer game matches",
+        "text": "When several games could match a file, the choices now show their release year and platforms."
+      },
+      {
+        "title": "Signing in asks less",
+        "text": "A PC with an empty library uses your account's library without asking. A click next to the sign-in window no longer closes it. When you add a library, you also see which tier lists and ratings come along."
+      },
+      {
+        "title": "Quieter in the background",
+        "text": "PlayCounter contacts its server and checks your launcher sign-ins much less often."
+      },
+      {
+        "title": "Fixes",
+        "text": "Playtime recorded before you pick an emulator game keeps its own start and end time. Forget game now properly asks again, linked media folders skip thumbnails, and late server answers no longer undo your changes."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Eigene gespeicherte Tierlisten, offizielle Listen zum Vergleichen mit Freunden, Teilen per Link und RetroArch plus sechs weitere Emulatoren.",
+        "highlights": [
+          {
+            "title": "Speicher deine eigenen Tierlisten",
+            "text": "Erstell beliebig viele Listen mit eigenen Namen, Tiers und Spielen, auch solchen, die du nicht besitzt. Alles wird sofort gespeichert, auch in Sicherungen und deinem Konto. Sie ersetzen die „Freie Liste“.",
+            "hint": "„Entdecken“ → „Tierliste“, Klick auf den Titel → „Neue Liste“"
+          },
+          {
+            "title": "Offizielle Listen zum Einordnen",
+            "text": "Ordne fertige Listen ein, zum Beispiel Spiel des Jahres 2026, Soulslikes oder Zelda-Spiele, und überspring, was du nicht kennst. Teil dein Ergebnis als Link oder Bild und sieh, wo du und ein Freund euch uneinig seid.",
+            "hint": "Auch im Browser und ohne Konto: playcounter.app/tierlists"
+          },
+          {
+            "title": "Teil deine Listen per Link",
+            "text": "Verschick eine Liste mit deiner Einordnung oder nur die Spiele, damit Freunde sie selbst einordnen. Sie öffnen sie ohne Konto im Browser und können vergleichen. Du kannst einen Link jederzeit deaktivieren.",
+            "hint": "Eigene Liste öffnen → „Teilen“. Zum Erstellen eines Links brauchst du ein Konto."
+          },
+          {
+            "title": "RetroArch, Spiel für Spiel",
+            "text": "PlayCounter erkennt jetzt die Spiele, die du in RetroArch spielst, samt Konsole. Jedes Spiel bekommt sein eigenes Cover, seine Spielzeit und seine Sitzungen.",
+            "hint": "In RetroArch muss Einstellungen > Wiedergabelisten > Verlauf aktiviert sein."
+          },
+          {
+            "title": "Das richtige Emulator-Spiel schneller finden",
+            "text": "Wenn PlayCounter fragt, welches Spiel du spielst, sucht es zuerst auf der erkannten Konsole. Die Treffer zeigen Jahr und Plattformen, damit du gleichnamige Spiele unterscheiden kannst."
+          },
+          {
+            "title": "Sechs weitere Emulatoren",
+            "text": "PlayCounter erfasst und startet jetzt Spiele in Project64, Snes9x, Mesen, Vita3K, xemu und Flycast. Für sie und für RetroArch ist bei How Long to Beat gleich die richtige Konsole gewählt."
+          },
+          {
+            "title": "Aufgeräumte Tierliste",
+            "text": "Über den Titel wechselst du zwischen all deinen Listen, alles andere steckt im Menü „…“. Ein Klick auf das × eines Covers nimmt das Spiel aus seinem Tier. Die Suche kann auch Erweiterungen und Editionen zeigen."
+          },
+          {
+            "title": "Klarere Spielvorschläge",
+            "text": "Wenn mehrere Spiele zu einer Datei passen könnten, zeigt die Auswahl jetzt Erscheinungsjahr und Plattformen."
+          },
+          {
+            "title": "Weniger Fragen beim Anmelden",
+            "text": "Ein PC mit leerer Bibliothek übernimmt die aus deinem Konto ohne Nachfrage. Ein Klick neben das Anmeldefenster schließt es nicht mehr. Fügst du eine Bibliothek hinzu, siehst du auch, welche Tierlisten und Bewertungen mitkommen."
+          },
+          {
+            "title": "Ruhiger im Hintergrund",
+            "text": "PlayCounter fragt seinen Server und deine Launcher-Anmeldungen viel seltener ab."
+          },
+          {
+            "title": "Fehlerbehebungen",
+            "text": "Spielzeit vor der Auswahl eines Emulator-Spiels behält ihre eigene Start- und Endzeit. „Spiel vergessen“ fragt wirklich neu, verknüpfte Medienordner überspringen Vorschaubilder, und späte Serverantworten machen deine Änderungen nicht mehr rückgängig."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Tus propias listas de tiers guardadas, listas oficiales para comparar con amigos, enlaces para compartir y RetroArch con seis emuladores más.",
+        "highlights": [
+          {
+            "title": "Guarda tus propias listas de tiers",
+            "text": "Crea todas las listas que quieras, con tus nombres, tiers y juegos, incluso juegos que no tienes. Cada cambio se guarda al momento, y las listas van en tus copias de seguridad y en tu cuenta. Sustituyen a la “Lista libre”.",
+            "hint": "Descubrir → Lista de tiers, clic en el título → “Nueva lista”"
+          },
+          {
+            "title": "Listas oficiales para clasificar y comparar",
+            "text": "Clasifica listas ya preparadas, como Juego del año 2026, soulslikes o juegos de Zelda, y omite lo que no conozcas. Comparte tu resultado como enlace o imagen y mira en qué no coincides con un amigo.",
+            "hint": "También en el navegador y sin cuenta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Comparte tus listas con un enlace",
+            "text": "Envía una lista con tu clasificación, o solo los juegos para que los clasifiquen tus amigos. La abren en el navegador sin cuenta y pueden comparar. Puedes desactivar un enlace cuando quieras.",
+            "hint": "Abre una de tus listas → “Compartir”. Para crear un enlace necesitas una cuenta."
+          },
+          {
+            "title": "RetroArch, juego a juego",
+            "text": "PlayCounter ya reconoce los juegos que juegas en RetroArch y detecta la consola. Cada juego tiene su propia portada, su tiempo de juego y sus sesiones.",
+            "hint": "En RetroArch, Ajustes > Listas de reproducción > Historial debe estar activado."
+          },
+          {
+            "title": "Encuentra antes el juego del emulador",
+            "text": "Cuando PlayCounter pregunta a qué juego estás jugando, busca primero en la consola detectada. Los resultados muestran el año y las plataformas para distinguir juegos con el mismo nombre."
+          },
+          {
+            "title": "Seis emuladores más",
+            "text": "PlayCounter ya registra e inicia juegos en Project64, Snes9x, Mesen, Vita3K, xemu y Flycast. How Long to Beat recibe la consola correcta para ellos y para RetroArch."
+          },
+          {
+            "title": "Una página de tiers más ordenada",
+            "text": "El título cambia entre todas tus listas y lo demás está en el menú “…”. Haz clic en la × de una portada para sacar el juego de su tier. La búsqueda también puede mostrar expansiones y ediciones."
+          },
+          {
+            "title": "Coincidencias más claras",
+            "text": "Cuando varios juegos pueden corresponder a un archivo, las opciones muestran ahora el año de lanzamiento y las plataformas."
+          },
+          {
+            "title": "Menos preguntas al iniciar sesión",
+            "text": "Un PC con la biblioteca vacía recibe la de tu cuenta sin preguntar. Un clic junto a la ventana de inicio de sesión ya no la cierra. Al añadir una biblioteca, también ves qué listas de tiers y valoraciones se añaden."
+          },
+          {
+            "title": "Más tranquilo en segundo plano",
+            "text": "PlayCounter contacta con su servidor y comprueba tus sesiones en los lanzadores con mucha menos frecuencia."
+          },
+          {
+            "title": "Correcciones",
+            "text": "El tiempo que juegas antes de elegir un juego de emulador conserva su propio inicio y final. “Olvidar juego” vuelve a preguntar de verdad, las carpetas multimedia vinculadas omiten las miniaturas y las respuestas tardías del servidor ya no deshacen tus cambios."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Vos propres listes de tiers enregistrées, des listes officielles à comparer entre amis, le partage par lien et RetroArch avec six autres émulateurs.",
+        "highlights": [
+          {
+            "title": "Enregistrez vos propres listes de tiers",
+            "text": "Créez autant de listes que vous voulez, avec vos noms, tiers et jeux, même ceux que vous ne possédez pas. Tout est enregistré aussitôt, aussi dans vos sauvegardes et votre compte. Elles remplacent la « Liste libre ».",
+            "hint": "Découvrir → Liste de tiers, clic sur le titre → « Nouvelle liste »"
+          },
+          {
+            "title": "Des listes officielles à classer et comparer",
+            "text": "Classez des listes toutes prêtes, comme Jeu de l'année 2026, les soulslikes ou les jeux Zelda, et passez ce que vous ne connaissez pas. Partagez votre résultat par lien ou en image et voyez vos désaccords avec un ami.",
+            "hint": "Aussi dans le navigateur, sans compte : playcounter.app/tierlists"
+          },
+          {
+            "title": "Partagez vos listes par lien",
+            "text": "Envoyez une liste avec votre classement, ou seulement les jeux pour que vos amis les classent. Ils l'ouvrent dans le navigateur sans compte et peuvent comparer. Vous pouvez désactiver un lien à tout moment.",
+            "hint": "Ouvrez une de vos listes → « Partager ». Il faut un compte pour créer un lien."
+          },
+          {
+            "title": "RetroArch, jeu par jeu",
+            "text": "PlayCounter reconnaît maintenant les jeux lancés dans RetroArch et détecte la console. Chaque jeu a sa jaquette, son temps de jeu et ses sessions.",
+            "hint": "Dans RetroArch, Réglages > Listes de lecture > Historique doit être activé."
+          },
+          {
+            "title": "Trouvez plus vite le bon jeu d'émulateur",
+            "text": "Quand PlayCounter demande à quel jeu vous jouez, il cherche d'abord sur la console détectée. Les résultats affichent l'année et les plateformes pour distinguer les jeux du même nom."
+          },
+          {
+            "title": "Six émulateurs de plus",
+            "text": "PlayCounter suit et lance maintenant les jeux dans Project64, Snes9x, Mesen, Vita3K, xemu et Flycast. How Long to Beat reçoit la bonne console pour eux et pour RetroArch."
+          },
+          {
+            "title": "Une page Liste de tiers plus claire",
+            "text": "Le titre permet de passer d'une liste à l'autre, et tout le reste se trouve dans le menu « … ». Cliquez sur le × d'une jaquette pour retirer le jeu de son tier. La recherche peut aussi afficher les extensions et éditions."
+          },
+          {
+            "title": "Des correspondances plus claires",
+            "text": "Quand plusieurs jeux peuvent correspondre à un fichier, les choix affichent maintenant l'année de sortie et les plateformes."
+          },
+          {
+            "title": "Moins de questions à la connexion",
+            "text": "Un PC dont la bibliothèque est vide reprend celle de votre compte sans rien demander. Un clic à côté de la fenêtre de connexion ne la ferme plus. Quand vous ajoutez une bibliothèque, vous voyez aussi quelles listes de tiers et notes sont ajoutées."
+          },
+          {
+            "title": "Plus discret en arrière-plan",
+            "text": "PlayCounter contacte son serveur et vérifie vos connexions aux launchers beaucoup moins souvent."
+          },
+          {
+            "title": "Corrections",
+            "text": "Le temps joué avant le choix d'un jeu d'émulateur garde son propre début et sa propre fin. « Oublier le jeu » repose vraiment la question, les dossiers de médias liés ignorent les miniatures, et les réponses tardives du serveur n'annulent plus vos changements."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Własne zapisane listy tierów, oficjalne listy do porównania ze znajomymi, udostępnianie linkiem oraz RetroArch i sześć innych emulatorów.",
+        "highlights": [
+          {
+            "title": "Zapisuj własne listy tierów",
+            "text": "Twórz dowolnie wiele list z własnymi nazwami, tierami i grami, także takimi, których nie masz. Każda zmiana zapisuje się od razu, a listy trafiają do kopii zapasowych i na twoje konto. Zastępują „Wolną listę”.",
+            "hint": "Odkrywaj → Lista tierów, kliknij tytuł → „Nowa lista”"
+          },
+          {
+            "title": "Oficjalne listy do oceny i porównania",
+            "text": "Układaj gotowe listy, takie jak Gra roku 2026, soulslike'i czy gry z serii Zelda, i pomijaj to, czego nie znasz. Udostępnij wynik jako link lub obraz i sprawdź, w czym nie zgadzasz się ze znajomym.",
+            "hint": "Także w przeglądarce, bez konta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Udostępniaj swoje listy linkiem",
+            "text": "Wyślij listę ze swoim rankingiem albo same gry, żeby znajomi ułożyli je po swojemu. Otworzą ją w przeglądarce bez konta i mogą porównać wyniki. Link możesz wyłączyć w każdej chwili.",
+            "hint": "Otwórz jedną ze swoich list → „Udostępnij”. Do utworzenia linku potrzebne jest konto."
+          },
+          {
+            "title": "RetroArch, gra po grze",
+            "text": "PlayCounter rozpoznaje teraz gry uruchamiane w RetroArch i wykrywa konsolę. Każda gra ma własną okładkę, czas gry i sesje.",
+            "hint": "W RetroArch opcja Ustawienia > Playlisty > Historia musi być włączona."
+          },
+          {
+            "title": "Szybciej znajdziesz grę z emulatora",
+            "text": "Gdy PlayCounter pyta, w co grasz, najpierw szuka na wykrytej konsoli. Wyniki pokazują rok i platformy, więc łatwo odróżnić gry o tej samej nazwie."
+          },
+          {
+            "title": "Sześć kolejnych emulatorów",
+            "text": "PlayCounter śledzi i uruchamia teraz gry w Project64, Snes9x, Mesen, Vita3K, xemu i Flycast. How Long to Beat dostaje dla nich i dla RetroArch właściwą konsolę."
+          },
+          {
+            "title": "Czytelniejsza strona z listą tierów",
+            "text": "Tytuł przełącza między wszystkimi listami, a cała reszta jest w menu „…”. Kliknij × na okładce, aby usunąć grę z tieru. Wyszukiwanie może też pokazywać dodatki i edycje."
+          },
+          {
+            "title": "Czytelniejszy wybór gry",
+            "text": "Gdy do pliku może pasować kilka gier, lista wyboru pokazuje teraz rok wydania i platformy."
+          },
+          {
+            "title": "Mniej pytań przy logowaniu",
+            "text": "Komputer z pustą biblioteką przejmuje tę z twojego konta bez pytania. Kliknięcie obok okna logowania już go nie zamyka. Gdy dodajesz bibliotekę, widzisz też, które listy tierów i oceny zostaną dodane."
+          },
+          {
+            "title": "Spokojniej w tle",
+            "text": "PlayCounter znacznie rzadziej łączy się ze swoim serwerem i sprawdza logowania do launcherów."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Czas gry sprzed wybrania gry z emulatora zachowuje własny początek i koniec. „Zapomnij grę” naprawdę pyta ponownie, połączone foldery z mediami pomijają miniatury, a spóźnione odpowiedzi serwera nie cofają już twoich zmian."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Suas próprias listas de tiers salvas, listas oficiais para comparar com amigos, compartilhamento por link e RetroArch com mais seis emuladores.",
+        "highlights": [
+          {
+            "title": "Salve suas próprias listas de tiers",
+            "text": "Crie quantas listas quiser, com seus nomes, tiers e jogos, até jogos que você não tem. Cada mudança é salva na hora, e as listas fazem parte dos seus backups e da sua conta. Elas substituem a “Lista livre”.",
+            "hint": "Descobrir → Lista de tiers, clique no título → “Nova lista”"
+          },
+          {
+            "title": "Listas oficiais para classificar e comparar",
+            "text": "Classifique listas prontas, como Jogo do Ano 2026, soulslikes ou jogos de Zelda, e pule o que você não conhece. Compartilhe o resultado como link ou imagem e veja em que você e um amigo discordam.",
+            "hint": "Também no navegador, sem conta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Compartilhe suas listas por link",
+            "text": "Envie uma lista com a sua classificação, ou só os jogos para os amigos classificarem. Eles abrem no navegador sem conta e podem comparar. Você pode desativar um link quando quiser.",
+            "hint": "Abra uma das suas listas → “Compartilhar”. Para criar um link, você precisa de uma conta."
+          },
+          {
+            "title": "RetroArch, jogo a jogo",
+            "text": "O PlayCounter agora reconhece os jogos que você joga no RetroArch e detecta o console. Cada jogo tem sua própria capa, seu tempo de jogo e suas sessões.",
+            "hint": "No RetroArch, Configurações > Listas de reprodução > Histórico deve estar ativado."
+          },
+          {
+            "title": "Ache mais rápido o jogo do emulador",
+            "text": "Quando o PlayCounter pergunta qual jogo você está jogando, ele busca primeiro no console detectado. Os resultados mostram o ano e as plataformas para diferenciar jogos de mesmo nome."
+          },
+          {
+            "title": "Mais seis emuladores",
+            "text": "O PlayCounter agora registra e inicia jogos no Project64, Snes9x, Mesen, Vita3K, xemu e Flycast. O How Long to Beat recebe o console certo para eles e para o RetroArch."
+          },
+          {
+            "title": "Página de tiers mais organizada",
+            "text": "O título alterna entre todas as suas listas, e o resto fica no menu “…”. Clique no × de uma capa para tirar o jogo do tier. A busca também pode mostrar expansões e edições."
+          },
+          {
+            "title": "Opções de jogo mais claras",
+            "text": "Quando vários jogos podem corresponder a um arquivo, as opções agora mostram o ano de lançamento e as plataformas."
+          },
+          {
+            "title": "Menos perguntas ao entrar",
+            "text": "Um PC com a biblioteca vazia recebe a da sua conta sem perguntar. Um clique ao lado da janela de login não a fecha mais. Ao adicionar uma biblioteca, você também vê quais listas de tiers e avaliações serão adicionadas."
+          },
+          {
+            "title": "Mais discreto em segundo plano",
+            "text": "O PlayCounter acessa o servidor e verifica seus logins nos launchers com muito menos frequência."
+          },
+          {
+            "title": "Correções",
+            "text": "O tempo jogado antes de você escolher um jogo de emulador mantém seu próprio início e fim. “Esquecer jogo” pergunta de novo de verdade, as pastas de mídia vinculadas ignoram miniaturas, e respostas atrasadas do servidor não desfazem mais suas mudanças."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Свои сохранённые тир-листы, официальные списки для сравнения с друзьями, ссылки на списки, RetroArch и ещё шесть эмуляторов.",
+        "highlights": [
+          {
+            "title": "Сохраняйте свои тир-листы",
+            "text": "Создавайте сколько угодно списков со своими названиями, тирами и играми, даже если этих игр у вас нет. Всё сохраняется сразу, а списки попадают в резервные копии и ваш аккаунт. Они заменяют «Свободный список».",
+            "hint": "«Обзор» → «Тир-лист», нажмите на заголовок → «Новый список»"
+          },
+          {
+            "title": "Официальные списки для сравнения",
+            "text": "Расставляйте игры в готовых списках, например «Игра года 2026», соулслайки или игры Zelda, и пропускайте незнакомые. Поделитесь ссылкой или картинкой и сравните результат с другом.",
+            "hint": "Можно и в браузере, без аккаунта: playcounter.app/tierlists"
+          },
+          {
+            "title": "Делитесь своими списками по ссылке",
+            "text": "Отправьте список со своими оценками или только игры, чтобы друзья расставили их сами. Они откроют его в браузере без аккаунта и смогут сравнить. Ссылку можно отключить в любой момент.",
+            "hint": "Откройте свой список → «Поделиться». Чтобы создать ссылку, нужен аккаунт."
+          },
+          {
+            "title": "RetroArch: каждая игра отдельно",
+            "text": "PlayCounter теперь узнаёт игры, в которые вы играете в RetroArch, и определяет консоль. У каждой игры своя обложка, своё время в игре и свои сессии.",
+            "hint": "В RetroArch должна быть включена опция Настройки > Плейлисты > История запуска."
+          },
+          {
+            "title": "Нужная игра эмулятора находится быстрее",
+            "text": "Когда PlayCounter спрашивает, во что вы играете, он сначала ищет на обнаруженной консоли. В результатах видны год и платформы, поэтому игры с одинаковым названием легко различить."
+          },
+          {
+            "title": "Ещё шесть эмуляторов",
+            "text": "PlayCounter теперь учитывает и запускает игры в Project64, Snes9x, Mesen, Vita3K, xemu и Flycast. Для них и для RetroArch в How Long to Beat сразу выбрана нужная консоль."
+          },
+          {
+            "title": "Более удобная страница тир-листа",
+            "text": "Заголовок переключает между всеми списками, а остальное находится в меню «…». Нажмите × на обложке, чтобы убрать игру из тира. Поиск может показывать и дополнения с изданиями."
+          },
+          {
+            "title": "Понятнее выбор игры",
+            "text": "Если файлу могут соответствовать несколько игр, в вариантах теперь видны год выхода и платформы."
+          },
+          {
+            "title": "Меньше вопросов при входе",
+            "text": "ПК с пустой библиотекой получает библиотеку вашего аккаунта без вопросов. Щелчок рядом с окном входа больше его не закрывает. При добавлении библиотеки теперь видно, какие тир-листы и оценки добавятся."
+          },
+          {
+            "title": "Тише в фоне",
+            "text": "PlayCounter гораздо реже обращается к своему серверу и проверяет входы в лаунчеры."
+          },
+          {
+            "title": "Исправления",
+            "text": "Время, сыгранное до выбора игры эмулятора, сохраняет своё начало и свой конец. «Забыть игру» действительно спрашивает заново, связанные папки с медиа пропускают миниатюры, а запоздалые ответы сервера больше не отменяют ваши изменения."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "可保存的自建评级榜、可与好友对比的官方榜单、链接分享，以及 RetroArch 和另外六款模拟器。",
+        "highlights": [
+          {
+            "title": "保存你自己的评级榜",
+            "text": "想建多少榜单都可以，名称、评级和游戏都由你决定，没有的游戏也能加入。每次修改都会立即保存，榜单也包含在备份和你的账户中。它们取代了“自由榜单”。",
+            "hint": "“发现” → “评级榜”，点击标题 → “新建榜单”"
+          },
+          {
+            "title": "可排名、可对比的官方榜单",
+            "text": "为现成的榜单排名，例如 2026 年度游戏、类魂游戏或塞尔达系列，不熟悉的可以跳过。用链接或图片分享结果，看看你和好友的分歧在哪里。",
+            "hint": "也可在浏览器中使用，无需账户：playcounter.app/tierlists"
+          },
+          {
+            "title": "用链接分享你的榜单",
+            "text": "可以发送包含你排名的榜单，也可以只发送游戏，让好友自己排名。他们无需账户即可在浏览器中打开并对比。你可以随时关闭链接。",
+            "hint": "打开“我的榜单”中的榜单 → “分享”。创建链接需要账户。"
+          },
+          {
+            "title": "RetroArch：逐个游戏记录",
+            "text": "PlayCounter 现在能识别你在 RetroArch 中玩的游戏，并检测对应主机。每款游戏都有自己的封面、游戏时长和游玩记录。",
+            "hint": "需要在 RetroArch 中开启“设置 > 播放列表 > 历史记录”。"
+          },
+          {
+            "title": "更快找到正确的模拟器游戏",
+            "text": "当 PlayCounter 询问你在玩哪款游戏时，会先在检测到的主机中搜索。结果会显示年份和平台，方便区分同名游戏。"
+          },
+          {
+            "title": "新增六款模拟器",
+            "text": "PlayCounter 现在可以记录并启动 Project64、Snes9x、Mesen、Vita3K、xemu 和 Flycast 中的游戏。对于它们和 RetroArch，How Long to Beat 会自动选好正确的主机。"
+          },
+          {
+            "title": "更整洁的评级榜页面",
+            "text": "点击标题可在所有榜单之间切换，其他功能都在“…”菜单中。点击封面上的 × 可将游戏移出评级。搜索也可以显示扩展包和不同版本。"
+          },
+          {
+            "title": "更清晰的游戏匹配",
+            "text": "当一个文件可能对应多款游戏时，选项现在会显示发行年份和平台。"
+          },
+          {
+            "title": "登录时更少提问",
+            "text": "游戏库为空的电脑会直接使用你账户中的游戏库，不再询问。点击登录窗口旁边也不会再关闭它。添加游戏库时，还会显示哪些评级榜和评级会一并添加。"
+          },
+          {
+            "title": "后台更安静",
+            "text": "PlayCounter 连接服务器和检查启动器登录状态的频率大大降低。"
+          },
+          {
+            "title": "修复",
+            "text": "选择模拟器游戏之前的游玩时间会保留自己的开始和结束时间。“清除游戏关联”现在会真正重新询问，已关联的媒体文件夹会跳过缩略图，服务器的延迟响应也不会再撤销你的修改。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.9.0",
     "announce": true,
     "headline": "A Tier list page, screenshots and video clips linked to your games, playthrough timelines inside Game details, and a much lighter app.",
@@ -71,7 +504,7 @@
         "highlights": [
           {
             "title": "Deine eigene Tierliste",
-            "text": "Ordne deine Spiele von S bis F und zieh sie innerhalb jedes Tiers in deine eigene Reihenfolge. Filtre nach Regal, hol zusätzliche Spiele aus IGDB für eine einmalige Liste dazu, probier Ideen in der „Freien Liste“ ohne deine Wertungen zu ändern, und teil das Ergebnis als PNG.",
+            "text": "Ordne deine Spiele von S bis F und zieh sie innerhalb jedes Tiers in deine eigene Reihenfolge. Filter nach Regal, hol zusätzliche Spiele aus IGDB für eine einmalige Liste dazu, probier Ideen in einer eigenen Liste aus, ohne deine Wertungen zu ändern, und teil das Ergebnis als PNG.",
             "hint": "„Entdecken“ → „Tierliste“"
           },
           {
@@ -117,7 +550,7 @@
           },
           {
             "title": "Kontosicherheit und klarere Texte",
-            "text": "Das Löschen eines Kontos verlangt jetzt einen Bestätigungscode per E-Mail, und „Einstellungen“ → „Konto“ zeigt einen größeren Avatar samt Anzeigenamen. Texte und Übersetzungen wurden in allen 8 Sprachen überarbeitet, und aus dem Besuchsmodus wurde der Gastmodus."
+            "text": "Das Löschen eines Kontos verlangt jetzt einen Bestätigungscode per E-Mail, und „Einstellungen“ → „Konto“ zeigt einen größeren Avatar samt Anzeigenamen. Texte und Übersetzungen wurden in allen 8 Sprachen überarbeitet, und aus dem Besuchsmodus wurde der Gastmodus, und „Memory lane“ ist jetzt lokalisiert."
           },
           {
             "title": "Behoben",
@@ -140,7 +573,7 @@
           },
           {
             "title": "Partidas en línea de tiempo dentro de Detalles del juego",
-            "text": "Partidas vive ahora dentro de Detalles del juego en una sola ventana, con cada partida organizada como una línea de tiempo de sesiones, notas y archivos multimedia. Marca una partida como Terminada o Completado al 100 % para compararla con How Long to Beat, y empieza una nueva sesión o partida mientras juegas.",
+            "text": "Partidas ahora está dentro de Detalles del juego en una sola ventana, con cada partida organizada como una línea de tiempo de sesiones, notas y archivos multimedia. Marca una partida como Terminada o Completado al 100 % para compararla con How Long to Beat, y empieza una nueva sesión o partida mientras juegas.",
             "hint": "Detalles del juego → Partidas"
           },
           {
@@ -149,8 +582,8 @@
             "hint": "Mi historial → ⋯ → Tiempo y contadores"
           },
           {
-            "title": "Pon nombre a tus PCs y velos en Mi historial",
-            "text": "Da a cada uno de tus PCs su propio nombre en Configuración → Cuenta. Cuando tu biblioteca tenga sesiones de más de un dispositivo, Mi historial muestra en qué PC jugaste cada sesión.",
+            "title": "Pon nombre a tus PC y míralos en Mi historial",
+            "text": "Da a cada uno de tus PC su propio nombre en Configuración → Cuenta. Cuando tu biblioteca tenga sesiones de más de un dispositivo, Mi historial muestra en qué PC jugaste cada sesión.",
             "hint": "Configuración → Cuenta"
           },
           {
@@ -168,7 +601,7 @@
           },
           {
             "title": "Mejoras en Mis juegos y Jugando ahora",
-            "text": "Portadas es ahora la vista predeterminada en Mis juegos, que además recuerda tu último estante, lanzador y filtros (configurable en Personalizar). En Jugando ahora puedes pulsar la portada para abrir Detalles o el menú del juego, ver una tira multimedia más grande y descripciones más largas, y ver pistas de atajos al pasar por el temporizador o los contadores. Las tiras horizontales se desplazan con la rueda del ratón."
+            "text": "Portadas es ahora la vista predeterminada en Mis juegos, que además recuerda tu último estante, lanzador y filtros (configurable en Personalizar). En Jugando ahora puedes pulsar la portada para abrir Detalles o el menú del juego, ver una tira multimedia más grande y descripciones más largas, y ver pistas de atajos al pasar el cursor sobre el cronómetro o los contadores. Las tiras horizontales se desplazan con la rueda del ratón."
           },
           {
             "title": "Emuladores: yuzu, suyu y arrastrar y soltar",
@@ -180,7 +613,7 @@
           },
           {
             "title": "Correcciones",
-            "text": "Mejor aislamiento y fiabilidad en la sincronización de cuentas (los envíos demasiado grandes se reintentan en lotes más pequeños), el tiempo sin asociar se registra por carpeta y el uso de software se conserva al cambiar la biblioteca. También se corrigieron etiquetas largas en Configuración, los chips de búsqueda al abrir el historial, las insignias de mejorar en la fila de juegos nuevos y el arranque con almacenamiento lleno."
+            "text": "Mejor aislamiento y fiabilidad en la sincronización de cuentas (los envíos demasiado grandes se reintentan en lotes más pequeños), el tiempo sin asociar se registra por carpeta y el uso de software se conserva al cambiar la biblioteca. También se corrigieron etiquetas largas en Configuración, los chips de búsqueda al abrir el historial, las insignias de Subir de nivel en la fila de juegos nuevos y el arranque con almacenamiento lleno."
           }
         ]
       },
@@ -199,7 +632,7 @@
           },
           {
             "title": "Chronologies de parties dans Détails du jeu",
-            "text": "Parties rejoint Détails du jeu dans une seule fenêtre, chaque partie s'affichant comme une chronologie de sessions, notes et médias. Marquez une partie comme Terminée ou Terminé à 100\u00a0% pour la comparer à How Long to Beat, et lancez une nouvelle session ou partie pendant que vous jouez.",
+            "text": "Parties rejoint Détails du jeu dans une seule fenêtre, chaque partie s'affichant comme une chronologie de sessions, notes et médias. Marquez une partie comme Terminée ou Terminée à 100 % pour la comparer à Durée de vie, et lancez une nouvelle session ou partie pendant que vous jouez.",
             "hint": "Détails du jeu → Parties"
           },
           {
@@ -223,14 +656,14 @@
           },
           {
             "title": "Mémoire et GPU nettement allégés",
-            "text": "Les jaquettes et bannières apparaissent sans calques GPU supplémentaires, les vignettes hors écran libèrent leur mémoire, les caches restent bornés et les aperçus de la galerie travaillent moins. Les imports sont plus rapides et la détection des processus reste réactive."
+            "text": "Les jaquettes et bannières apparaissent sans calques GPU supplémentaires, les vignettes hors écran libèrent leur mémoire, les caches restent bornés et les aperçus de la galerie consomment moins de ressources. Les imports sont plus rapides et la détection des processus reste réactive."
           },
           {
-            "title": "Soins apportés à Mes jeux et En jeu",
-            "text": "Jaquettes devient la vue par défaut dans Mes jeux, qui mémorise aussi vos derniers étagère, launcher et filtres (réglable dans Personnaliser). Dans En jeu, cliquez sur la jaquette pour les Détails ou le menu du jeu, profitez d'une bande médias plus grande, de descriptions plus longues et d'indices de raccourcis au survol du chrono et des compteurs. Les bandes horizontales défilent à la molette."
+            "title": "Améliorations dans Mes jeux et En jeu",
+            "text": "Jaquettes devient la vue par défaut dans Mes jeux, qui mémorise aussi votre dernière étagère, votre dernier launcher et vos derniers filtres (réglable dans Personnaliser). Dans En jeu, cliquez sur la jaquette pour les Détails ou le menu du jeu, profitez d'une bande médias plus grande, de descriptions plus longues et d'indices de raccourcis au survol du chrono et des compteurs. Les bandes horizontales défilent à la molette."
           },
           {
-            "title": "Émulateurs\u00a0: yuzu, suyu et glisser-déposer",
+            "title": "Émulateurs : yuzu, suyu et glisser-déposer",
             "text": "PlayCounter reconnaît désormais yuzu et suyu pour Nintendo Switch. Déposez un fichier de jeu directement sur la page d'un émulateur pour le lancer, et les titres localisés ou non latins sont reconnus de manière fiable."
           },
           {
@@ -239,7 +672,7 @@
           },
           {
             "title": "Corrections",
-            "text": "Meilleure isolation et fiabilité de la synchronisation de compte (les envois trop volumineux réessaient en lots plus petits), le temps non associé est suivi par dossier et l'usage des logiciels est préservé lors des changements de bibliothèque. Également corrigés\u00a0: libellés longs dans Paramètres, filtres de recherche vers l'historique, badges d'amélioration sur la ligne des nouveaux jeux et démarrage avec stockage plein."
+            "text": "Meilleure isolation et fiabilité de la synchronisation de compte (les envois trop volumineux sont renvoyés par lots plus petits), le temps non associé est suivi par dossier et l'usage des logiciels est préservé lors des changements de bibliothèque. Également corrigés : libellés longs dans Paramètres, filtres de recherche vers l'historique, badges d'amélioration sur la ligne des nouveaux jeux et démarrage avec stockage plein."
           }
         ]
       },
@@ -298,7 +731,7 @@
           },
           {
             "title": "Poprawki",
-            "text": "Poprawiono izolację i niezawodność synchronizacji konta (zbyt duże pakiety ponawiają się w mniejszych częściach), niedopasowany czas gry jest liczony według folderu, a użycie oprogramowania nie ginie przy zmianach w bibliotece. Poprawiono też długie nazwy w menu Ustawień, chip wyszukiwania historii, odznaki „Ulepsz” w wierszu nowych gier oraz start przy pełnej pamięci."
+            "text": "Poprawiono izolację i niezawodność synchronizacji konta (zbyt duże pakiety ponawiają się w mniejszych częściach), niedopasowany czas gry jest liczony według folderu, a użycie oprogramowania nie ginie przy zmianach w bibliotece. Poprawiono też długie nazwy w menu Ustawień, etykiety wyszukiwania historii, odznaki „Ulepsz” w wierszu nowych gier oraz start przy pełnej pamięci."
           }
         ]
       },
@@ -341,7 +774,7 @@
           },
           {
             "title": "Muito menos uso de memória e GPU",
-            "text": "Capas e banners surgem sem camadas extras de GPU, cards fora da tela em Meus jogos liberam memória, caches ficam limitados e miniaturas da galeria exigem menos trabalho. As importações estão mais rápidas e a detecção de processos continua ágil."
+            "text": "Capas e banners surgem sem camadas extras de GPU, cartões fora da tela em Meus jogos liberam memória, caches ficam limitados e miniaturas da galeria exigem menos trabalho. As importações estão mais rápidas e a detecção de processos continua ágil."
           },
           {
             "title": "Melhorias em Meus jogos e Jogando agora",
@@ -357,7 +790,7 @@
           },
           {
             "title": "Correções",
-            "text": "Mais isolamento e confiabilidade na sincronização de conta (envios grandes são refeitos em lotes menores), tempo sem associação agora é acompanhado por pasta e o uso de software é preservado ao mudar a biblioteca. Também corrigimos nomes longos no menu de Configurações, o filtro de busca ao ver histórico, selos de melhoria na fileira de jogos novos e a inicialização com armazenamento cheio."
+            "text": "Mais isolamento e confiabilidade na sincronização de conta (envios grandes são refeitos em lotes menores), tempo sem associação agora é acompanhado por pasta e o uso de software é preservado ao mudar a biblioteca. Também corrigimos nomes longos no menu de Configurações, o filtro de busca ao ver histórico, selos de Subir de nível na fileira de jogos novos e a inicialização com armazenamento cheio."
           }
         ]
       },
@@ -416,7 +849,7 @@
           },
           {
             "title": "Исправления",
-            "text": "Улучшены изоляция и надёжность синхронизации аккаунта (крупные отправки повторяются меньшими пакетами), нераспознанное время учитывается по папкам, а статистика программ сохраняется при изменениях библиотеки. Также исправлены длинные названия в меню настроек, чипы поиска при переходе в историю, значки улучшения в ряду новых игр и запуск при заполненном хранилище."
+            "text": "Улучшены изоляция и надёжность синхронизации аккаунта (крупные отправки повторяются меньшими пакетами), нераспознанное время учитывается по папкам, а статистика программ сохраняется при изменениях библиотеки. Также исправлены длинные названия в меню настроек, теги поиска при переходе в историю, значки улучшения в ряду новых игр и запуск при заполненном хранилище."
           }
         ]
       },
@@ -425,7 +858,7 @@
         "highlights": [
           {
             "title": "专属评级榜",
-            "text": "将游戏从 S 到 F 分级，并在每个评级内拖动自定义排序。支持按分类架筛选、临时从 IGDB 加入游戏进行单次排行、在“自由榜单”中随心尝试而不改动原有评级，并将结果导出为 PNG 分享。",
+            "text": "将游戏从 S 到 F 评级，并在每个评级内拖动自定义排序。支持按分类架筛选、临时从 IGDB 加入游戏进行单次排行、在“自建榜单”中随心尝试而不改动原有评级，并将结果导出为 PNG 分享。",
             "hint": "发现 → 评级榜"
           },
           {
@@ -552,7 +985,7 @@
           },
           {
             "title": "Spielzeiten in Memory lane",
-            "text": "Am Ende einer Runde setzt du deine Stunden mit einem Klick: „Hauptstory“, „Hauptstory + Extras“ oder „Komplettist“, die üblichen Zeiten von IGDB."
+            "text": "Am Ende einer Runde setzt du deine Stunden mit einem Klick: „Hauptstory“, „Hauptstory + Extras“ oder „100 %“, die üblichen Zeiten von IGDB."
           },
           {
             "title": "Zurück in dein Spiel",
@@ -595,7 +1028,7 @@
             "hint": "Mis juegos → Añadir juego"
           },
           {
-            "title": "Tiempos de juego en Memory lane",
+            "title": "Tiempos de juego en Recuerdos",
             "text": "Al final de una ronda, pon tus horas con un clic: Historia principal, Principal + extras o Completista, los tiempos habituales de IGDB."
           },
           {
@@ -639,7 +1072,7 @@
             "hint": "Mes jeux → Ajouter un jeu"
           },
           {
-            "title": "Durées de jeu dans Memory lane",
+            "title": "Durées de jeu dans Souvenirs",
             "text": "À la fin d’un tour, indiquez vos heures en un clic : Histoire principale, Principale + extras ou Complétionniste, les durées habituelles d’IGDB."
           },
           {
@@ -675,7 +1108,7 @@
           {
             "title": "Ignoruj wiele aplikacji naraz",
             "text": "W Wykrytych zaznacz kilka aplikacji i zignoruj je razem. Jeśli któraś wygląda na grę, PlayCounter najpierw o tym powie, a „Cofnij” przywraca je wszystkie.",
-            "hint": "Wykryte → „Wybierz”"
+            "hint": "Wykryte → „Zaznacz”"
           },
           {
             "title": "Właściwa wersja w wyszukiwaniu",
@@ -683,7 +1116,7 @@
             "hint": "Moje gry → „Dodaj grę”"
           },
           {
-            "title": "Czasy gry w Memory lane",
+            "title": "Czasy gry w Wspomnienia",
             "text": "Na końcu rundy godziny ustawia się jednym kliknięciem: „Główna fabuła”, „Fabuła + dodatki” albo „Na 100%”, czyli typowe czasy z IGDB."
           },
           {
@@ -727,16 +1160,16 @@
             "hint": "Meus jogos → Adicionar jogo"
           },
           {
-            "title": "Tempos de jogo no Memory lane",
+            "title": "Tempos de jogo no Memórias",
             "text": "No fim de uma rodada, defina suas horas com um clique: História principal, Principal + extras ou Completista, os tempos típicos do IGDB."
           },
           {
             "title": "Volte para o seu jogo",
-            "text": "Clique em Em execução no card do jogo aberto, ou aperte A no modo console, e o jogo volta para a frente. Com um controle, segure View + RB por dois segundos enquanto o PlayCounter está na frente (Create + R1 no PlayStation)."
+            "text": "Clique em Em execução no cartão do jogo aberto, ou aperte A no modo console, e o jogo volta para a frente. Com um controle, segure View + RB por dois segundos enquanto o PlayCounter está na frente (Create + R1 no PlayStation)."
           },
           {
             "title": "Steam ou independente",
-            "text": "Configurações → Sobre mostra se o seu PlayCounter vem da Steam ou é o app independente."
+            "text": "Configurações → Sobre mostra se o seu PlayCounter vem do Steam ou é o app independente."
           },
           {
             "title": "Controle e teclado",
@@ -771,12 +1204,12 @@
             "hint": "Мои игры → Добавить игру"
           },
           {
-            "title": "Время прохождения в Memory lane",
+            "title": "Время прохождения в Воспоминания",
             "text": "В конце раунда укажите часы одним кликом: «Основной сюжет», «Сюжет + доп. задания» или «На 100%», типичное время из IGDB."
           },
           {
             "title": "Назад в игру",
-            "text": "Нажмите «Запущено» на карточке запущенной игры или A в режиме консоли, и игра снова окажется на переднем плане. На контроллере удерживайте View + RB две секунды, пока PlayCounter на переднем плане (Create + R1 на PlayStation)."
+            "text": "Нажмите «Запущена» на карточке запущенной игры или A в режиме консоли, и игра снова окажется на переднем плане. На геймпаде удерживайте View + RB две секунды, пока PlayCounter на переднем плане (Create + R1 на PlayStation)."
           },
           {
             "title": "Steam или автономная версия",
@@ -815,7 +1248,7 @@
             "hint": "我的游戏 → 添加游戏"
           },
           {
-            "title": "Memory lane 里的通关时长",
+            "title": "回忆之旅 里的通关时长",
             "text": "一轮结束时，一键填好你的时长：主线剧情、主线 + 支线或全收集，都是 IGDB 上的常见时长。"
           },
           {
@@ -832,7 +1265,7 @@
           },
           {
             "title": "更快、更安全",
-            "text": "PlayCounter 启动更快，记录游戏时占用的处理器更少。它的小窗口只能做自己的事，“开始游戏”也不再启动 Windows 系统程序或网络共享上的文件。"
+            "text": "PlayCounter 启动更快，记录游戏时的 CPU 占用更低。悬浮小窗口的权限已做隔离限制，“开始游戏”也不再启动 Windows 系统程序或网络共享中的文件。"
           },
           {
             "title": "修复",
@@ -915,7 +1348,7 @@
           },
           {
             "title": "Correcciones",
-            "text": "Mis juegos vuelve a empezar arriba tras una nueva búsqueda, filtro u orden, y en Memory lane las flechas ya no saltan a la barra lateral."
+            "text": "Mis juegos vuelve a empezar arriba tras una nueva búsqueda, filtro u orden, y en Recuerdos las flechas ya no saltan a la barra lateral."
           }
         ]
       },
@@ -932,7 +1365,7 @@
           },
           {
             "title": "Étagères en mode console",
-            "text": "Choisissez pour chaque étagère si elle apparaît comme onglet en mode console : clic droit sur l’étagère, puis Afficher en mode console."
+            "text": "Choisissez pour chaque étagère si elle apparaît comme onglet en mode console : clic droit sur l’étagère, puis Afficher en mode console."
           },
           {
             "title": "Défilement plus fluide",
@@ -940,7 +1373,7 @@
           },
           {
             "title": "Corrections",
-            "text": "Mes jeux repart du haut après une nouvelle recherche, un filtre ou un tri, et dans Memory lane les flèches ne passent plus dans la barre latérale."
+            "text": "Mes jeux repart du haut après une nouvelle recherche, un filtre ou un tri, et dans Souvenirs les flèches ne passent plus dans la barre latérale."
           }
         ]
       },
@@ -953,7 +1386,7 @@
           },
           {
             "title": "Zrzut ekranu kontrolerem",
-            "text": "Wciśnij jednocześnie prawą gałkę i krzyżak w prawo, aby zapisać obraz uruchomionej gry. Włączysz to w Ustawienia → Podczas gry."
+            "text": "Wciśnij jednocześnie prawą gałkę i krzyżak w prawo, aby zapisać obraz uruchomionej gry. Włączysz to w Ustawieniach → Podczas gry."
           },
           {
             "title": "Półki w trybie konsoli",
@@ -965,7 +1398,7 @@
           },
           {
             "title": "Poprawki",
-            "text": "Moje gry po nowym wyszukiwaniu, filtrze lub sortowaniu znów zaczynają się od góry, a w Memory lane strzałki nie przeskakują już na pasek boczny."
+            "text": "Moje gry po nowym wyszukiwaniu, filtrze lub sortowaniu znów zaczynają się od góry, a w Wspomnienia strzałki nie przeskakują już na pasek boczny."
           }
         ]
       },
@@ -990,7 +1423,7 @@
           },
           {
             "title": "Correções",
-            "text": "Meus jogos volta a começar do topo depois de uma nova busca, filtro ou ordenação, e no Memory lane as setas não pulam mais para a barra lateral."
+            "text": "Meus jogos volta a começar do topo depois de uma nova busca, filtro ou ordenação, e no Memórias as setas não pulam mais para a barra lateral."
           }
         ]
       },
@@ -1015,7 +1448,7 @@
           },
           {
             "title": "Исправления",
-            "text": "«Мои игры» после нового поиска, фильтра или сортировки снова начинаются сверху, а в Memory lane стрелки больше не уходят на боковую панель."
+            "text": "«Мои игры» после нового поиска, фильтра или сортировки снова начинаются сверху, а в Воспоминания стрелки больше не уходят на боковую панель."
           }
         ]
       },
@@ -1040,7 +1473,7 @@
           },
           {
             "title": "修复",
-            "text": "重新搜索、筛选或排序后，“我的游戏”会回到列表顶部；在 Memory lane 中，方向键不再跳到侧边栏。"
+            "text": "重新搜索、筛选或排序后，“我的游戏”会回到列表顶部；在 回忆之旅 中，方向键不再跳到侧边栏。"
           }
         ]
       }
@@ -1133,27 +1566,27 @@
           },
           {
             "title": "Behoben",
-            "text": "Die schnelle Sitzungsnotiz zeigt eine pausierte Sitzung als pausiert, und eine geschlossene Karte „Kein Spiel erkannt“ eines Emulators kommt beim nächsten Start wieder."
+            "text": "Die schnelle Sitzungsnotiz zeigt eine pausierte Sitzung als pausiert, und eine geschlossene Kachel „Kein Spiel erkannt“ eines Emulators kommt beim nächsten Start wieder."
           }
         ]
       },
       "es": {
-        "headline": "Un modo consola para tu tele, Memory lane para los juegos que jugaste hace años, y cada juego se inicia como tú quieras.",
+        "headline": "Un modo consola para tu TV, Recuerdos para los juegos que jugaste hace años, y cada juego se inicia como tú quieras.",
         "highlights": [
           {
-            "title": "Modo consola para tu tele",
+            "title": "Modo consola para tu TV",
             "text": "PlayCounter pasa a pantalla completa con portadas grandes, pensado para el sofá: cambia de estante con LB y RB e inicia un juego con A. Muestra todos los juegos que PlayCounter puede iniciar.",
             "hint": "El botón de TV arriba a la derecha"
           },
           {
-            "title": "Memory lane",
+            "title": "Recuerdos",
             "text": "Elige una consola o el PC y los años en que jugaste en ella, y repasa sus juegos más conocidos: ✓ jugado, ✗ no. Lo que jugaste va a Mis juegos, con tus horas si las recuerdas.",
-            "hint": "Memory lane en la barra lateral, en Descubrir"
+            "hint": "Recuerdos en la barra lateral, en Descubrir"
           },
           {
             "title": "Añadir rápido con estado y estante",
             "text": "La tecla para añadir rápido ahora le da a un juego un estado y estantes al añadirlo, y recuerda tu última elección. Un juego que ya está en Mis juegos también los recibe.",
-            "hint": "Ajustes → Atajos de teclado → Añadir juego rápido"
+            "hint": "Configuración → Atajos de teclado → Añadir juego rápido"
           },
           {
             "title": "Cada juego, a tu manera",
@@ -1163,7 +1596,7 @@
           {
             "title": "Oculta tu tiempo de juego",
             "text": "El tiempo de juego puede mostrar puntos en vez de números, para un directo o solo para ti. PlayCounter sigue contando, y el reloj del juego en curso puede seguir visible.",
-            "hint": "Ajustes → General → Tiempo de juego"
+            "hint": "Configuración → General → Tiempo de juego"
           },
           {
             "title": "Pegatinas a tu medida",
@@ -1175,54 +1608,54 @@
           },
           {
             "title": "Correcciones",
-            "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, y una tarjeta «Ningún juego detectado» cerrada de un emulador vuelve en su siguiente inicio."
+            "text": "La nota rápida de la sesión muestra una sesión en pausa como en pausa, y una tarjeta “Ningún juego detectado” cerrada de un emulador vuelve en su siguiente inicio."
           }
         ]
       },
       "fr": {
-        "headline": "Un mode console pour ta télé, Memory lane pour les jeux auxquels tu as joué il y a des années, et chaque jeu se lance comme tu veux.",
+        "headline": "Un mode console pour votre TV, Souvenirs pour les jeux auxquels vous avez joué il y a des années, et chaque jeu se lance comme vous voulez.",
         "highlights": [
           {
-            "title": "Le mode console pour ta télé",
-            "text": "PlayCounter passe en plein écran avec de grandes jaquettes, pensé pour le canapé : change d’étagère avec LB et RB, lance un jeu avec A. Il montre tous les jeux que PlayCounter peut lancer.",
+            "title": "Le mode console pour votre TV",
+            "text": "PlayCounter passe en plein écran avec de grandes jaquettes, pensé pour le canapé : changez d'étagère avec LB et RB, lancez un jeu avec A. Il montre tous les jeux que PlayCounter peut lancer.",
             "hint": "Le bouton TV en haut à droite"
           },
           {
-            "title": "Memory lane",
-            "text": "Choisis une console ou le PC et les années où tu y as joué, puis passe ses jeux les plus connus en revue : ✓ joué, ✗ non. Ce que tu as joué arrive dans Mes jeux, avec tes heures si tu t’en souviens.",
-            "hint": "Memory lane dans la barre latérale, sous Découvrir"
+            "title": "Souvenirs",
+            "text": "Choisissez une console ou le PC et les années où vous y avez joué, puis passez ses jeux les plus connus en revue : ✓ joué, ✗ non. Les jeux auxquels vous avez joué arrivent dans Mes jeux, avec vos heures si vous vous en souvenez.",
+            "hint": "Souvenirs dans la barre latérale, sous Découvrir"
           },
           {
             "title": "Ajout rapide avec statut et étagère",
-            "text": "La touche d’ajout rapide donne maintenant un statut et des étagères au jeu qu’elle ajoute, et retient ton dernier choix. Un jeu déjà dans Mes jeux les reçoit aussi.",
+            "text": "La touche d'ajout rapide donne maintenant un statut et des étagères au jeu qu'elle ajoute, et retient votre dernier choix. Un jeu déjà dans Mes jeux les reçoit aussi.",
             "hint": "Paramètres → Raccourcis clavier → Ajout rapide de jeu"
           },
           {
-            "title": "Chaque jeu se lance à ta façon",
-            "text": "Choisis si Jouer lance un jeu via Steam, Epic Games, Xbox ou depuis son fichier, et donne-lui des arguments de lancement. En Automatique, les jeux Steam et Epic Games installés se lancent maintenant via leur launcher.",
+            "title": "Chaque jeu se lance à votre façon",
+            "text": "Choisissez si Jouer lance un jeu via Steam, Epic Games, Xbox ou depuis son fichier, et donnez-lui des arguments de lancement. En Automatique, les jeux Steam et Epic Games installés se lancent maintenant via leur launcher.",
             "hint": "Clic droit sur un jeu → Options de lancement → Lancer avec"
           },
           {
-            "title": "Masque ton temps de jeu",
-            "text": "Les temps de jeu peuvent afficher des points au lieu des chiffres, pour un stream ou juste pour toi. PlayCounter continue de compter, et l’horloge du jeu en cours peut rester visible.",
+            "title": "Masquez votre temps de jeu",
+            "text": "Les temps de jeu peuvent afficher des points au lieu des chiffres, pour un stream ou juste pour vous. PlayCounter continue de compter, et l'horloge du jeu en cours peut rester visible.",
             "hint": "Paramètres → Général → Temps de jeu"
           },
           {
-            "title": "Des autocollants à ta taille",
-            "text": "Quand tu annotes une capture d’écran, fais tourner la molette sur un autocollant ou un numéro pour l’agrandir ou le réduire."
+            "title": "Des autocollants à votre taille",
+            "text": "Quand vous annotez une capture d'écran, faites tourner la molette sur un autocollant ou un numéro pour l'agrandir ou le réduire."
           },
           {
             "title": "Soutenir PlayCounter",
-            "text": "Le cœur en haut ouvre la page de PlayCounter sur Ko-fi, si tu veux soutenir l’app."
+            "text": "Le cœur en haut ouvre la page de PlayCounter sur Ko-fi, si vous souhaitez soutenir l'application."
           },
           {
             "title": "Corrections",
-            "text": "La note de session rapide montre une session en pause comme en pause, et une carte « Aucun jeu détecté » fermée d’un émulateur revient à son prochain lancement."
+            "text": "La note de session rapide montre une session en pause comme en pause, et une vignette « Aucun jeu détecté » fermée d'un émulateur revient à son prochain lancement."
           }
         ]
       },
       "pl": {
-        "headline": "Tryb konsoli na telewizor, Memory lane do gier sprzed lat i każda gra uruchamia się tak, jak chcesz.",
+        "headline": "Tryb konsoli na telewizor, Wspomnienia do gier sprzed lat i każda gra uruchamia się tak, jak chcesz.",
         "highlights": [
           {
             "title": "Tryb konsoli na telewizor",
@@ -1230,9 +1663,9 @@
             "hint": "Przycisk TV w prawym górnym rogu"
           },
           {
-            "title": "Memory lane",
-            "text": "Wybierz konsolę albo PC i lata, w których na nich grałeś, a potem przejrzyj ich najbardziej znane gry: ✓ grana, ✗ nie. To, w co grałeś, trafia do Moich gier, razem z godzinami, jeśli je pamiętasz.",
-            "hint": "Memory lane na pasku bocznym, w sekcji Odkrywaj"
+            "title": "Wspomnienia",
+            "text": "Wybierz konsolę albo PC i lata, z których pamiętasz gry, a potem przejrzyj ich najbardziej znane gry: ✓ grana, ✗ nie. Zaznaczone gry trafiają do Moich gier, razem z godzinami, jeśli je pamiętasz.",
+            "hint": "Wspomnienia na pasku bocznym, w sekcji Odkrywaj"
           },
           {
             "title": "Szybkie dodawanie ze statusem i półką",
@@ -1259,12 +1692,12 @@
           },
           {
             "title": "Poprawki",
-            "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, a zamknięta karta „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu."
+            "text": "Szybka notatka do sesji pokazuje wstrzymaną sesję jako wstrzymaną, a zamknięty kafelek „Nie wykryto gry” emulatora wraca przy jego następnym uruchomieniu."
           }
         ]
       },
       "pt-BR": {
-        "headline": "Um modo console para a sua TV, Memory lane para os jogos que você jogou anos atrás, e cada jogo iniciando do jeito que você quer.",
+        "headline": "Um modo console para a sua TV, Memórias para os jogos que você jogou anos atrás, e cada jogo iniciando do jeito que você quer.",
         "highlights": [
           {
             "title": "Modo console para a sua TV",
@@ -1272,9 +1705,9 @@
             "hint": "O botão de TV no canto superior direito"
           },
           {
-            "title": "Memory lane",
+            "title": "Memórias",
             "text": "Escolha um console ou o PC e os anos em que você jogou nele, depois passe pelos jogos mais conhecidos: ✓ joguei, ✗ não. O que você jogou vai para Meus jogos, com as suas horas se você lembrar.",
-            "hint": "Memory lane na barra lateral, em Descobrir"
+            "hint": "Memórias na barra lateral, em Descobrir"
           },
           {
             "title": "Adicionar rápido com status e prateleira",
@@ -1283,7 +1716,7 @@
           },
           {
             "title": "Cada jogo do seu jeito",
-            "text": "Escolha se Jogar inicia um jogo pela Steam, Epic Games, Xbox ou pelo arquivo dele, e dê argumentos de inicialização. No Automático, jogos instalados da Steam e da Epic Games agora iniciam pelo launcher deles.",
+            "text": "Escolha se Jogar inicia um jogo pelo Steam, Epic Games, Xbox ou pelo arquivo dele, e dê argumentos de inicialização. No Automático, jogos instalados do Steam e da Epic Games agora iniciam pelo launcher deles.",
             "hint": "Clique com o botão direito em um jogo → Opções de inicialização → Iniciar com"
           },
           {
@@ -1306,7 +1739,7 @@
         ]
       },
       "ru": {
-        "headline": "Режим консоли для телевизора, Memory lane для игр, в которые вы играли много лет назад, и каждая игра запускается так, как вы хотите.",
+        "headline": "Режим консоли для телевизора, Воспоминания для игр, в которые вы играли много лет назад, и каждая игра запускается так, как вы хотите.",
         "highlights": [
           {
             "title": "Режим консоли для телевизора",
@@ -1314,9 +1747,9 @@
             "hint": "Кнопка с телевизором справа вверху"
           },
           {
-            "title": "Memory lane",
+            "title": "Воспоминания",
             "text": "Выберите консоль или ПК и годы, когда вы на них играли, и пройдитесь по самым известным играм: ✓ играли, ✗ нет. То, во что вы играли, попадает в «Мои игры», вместе с часами, если вы их помните.",
-            "hint": "Memory lane на боковой панели, в разделе «Обзор»"
+            "hint": "Воспоминания на боковой панели, в разделе «Обзор»"
           },
           {
             "title": "Быстрое добавление со статусом и полкой",
@@ -1348,7 +1781,7 @@
         ]
       },
       "zh-CN": {
-        "headline": "为电视打造的主机模式，帮你找回多年前玩过的游戏的 Memory lane，还有按你的方式启动每款游戏。",
+        "headline": "为电视打造的主机模式，帮你找回多年前玩过的游戏的 回忆之旅，还有按你的方式启动每款游戏。",
         "highlights": [
           {
             "title": "为电视打造的主机模式",
@@ -1356,13 +1789,13 @@
             "hint": "右上角的电视按钮"
           },
           {
-            "title": "Memory lane",
+            "title": "回忆之旅",
             "text": "选一台主机或 PC，再选你玩它的那些年份，然后过一遍它最知名的游戏：✓ 玩过，✗ 没玩过。玩过的游戏会直接进入“我的游戏”，记得时长的话也可以一并填上。",
-            "hint": "侧边栏“发现”下的 Memory lane"
+            "hint": "侧边栏“发现”下的 回忆之旅"
           },
           {
             "title": "快速添加时设好状态和分类架",
-            "text": "快速添加的按键现在会在添加游戏时一并设好状态和分类架，并记住你上次的选择。已经在“我的游戏”里的游戏也会得到它们。",
+            "text": "快速添加的按键现在会在添加游戏时一并设好状态和分类架，并记住你上次的选择。已经在“我的游戏”里的游戏同样会应用这些状态和分类架。",
             "hint": "设置 → 键盘快捷键 → 快速添加游戏"
           },
           {
@@ -1381,11 +1814,11 @@
           },
           {
             "title": "支持 PlayCounter",
-            "text": "顶部的爱心会打开 PlayCounter 在 Ko-fi 上的页面，如果你想支持这个应用的话。"
+            "text": "如果你想支持这款应用，点击顶部的爱心图标即可打开 PlayCounter 的 Ko-fi 页面。"
           },
           {
             "title": "修复",
-            "text": "快速游玩记录笔记会把已暂停的会话显示为已暂停；模拟器的“未检测到游戏”卡片被关闭后，下次启动时会再次出现。"
+            "text": "快速游玩记录笔记会把已暂停的游玩记录显示为已暂停；模拟器的“未检测到游戏”卡片被关闭后，下次启动时会再次出现。"
           }
         ]
       }
@@ -1502,7 +1935,7 @@
           },
           {
             "title": "Leisere kleine Updates",
-            "text": "Kleine Updates warten jetzt unter „Einstellungen“ → „Über PlayCounter“ und im Menü im Infobereich, statt auf jeder Seite eine Karte zu zeigen. Große sagen dir weiter Bescheid."
+            "text": "Kleine Updates warten jetzt unter „Einstellungen“ → „Über PlayCounter“ und im Menü im Infobereich, statt auf jeder Seite eine Kachel zu zeigen. Große sagen dir weiter Bescheid."
           },
           {
             "title": "Behoben",
@@ -1567,32 +2000,32 @@
         ]
       },
       "fr": {
-        "headline": "Un compte facultatif : votre bibliothèque sur chaque PC, sur votre téléphone et chez un ami, avec un profil qui est le vôtre.",
+        "headline": "Un compte facultatif : votre bibliothèque sur chaque PC, sur votre téléphone et chez un ami, avec un profil qui est le vôtre.",
         "highlights": [
           {
             "title": "Votre bibliothèque sur chaque PC",
-            "text": "Connectez-vous avec votre e-mail, sans mot de passe : vos jeux, heures, tiers, notes et étagères sont les mêmes sur chaque PC. La bibliothèque du PC s'ajoute, rien n'est remplacé. Sans compte, rien ne change.",
+            "text": "Connectez-vous avec votre e-mail, sans mot de passe : vos jeux, heures, tiers, notes et étagères sont les mêmes sur chaque PC. La bibliothèque du PC s'ajoute, rien n'est remplacé. Sans compte, rien ne change.",
             "hint": "L'icône de personne en haut à droite, ou Paramètres → Compte"
           },
           {
             "title": "Un profil à vous",
             "text": "Une image et une bannière tirées de vos jeux, une vitrine avec votre jeu préféré, votre liste de tiers et Où vous jouez, et des badges comme Pionnier et Contributeur. Partagez votre carte de joueur en image.",
-            "hint": "Cliquez sur votre image en haut à droite ; Partager se trouve sur votre profil"
+            "hint": "Cliquez sur votre image en haut à droite ; Partager se trouve sur votre profil"
           },
           {
             "title": "Votre bibliothèque sur votre téléphone",
-            "text": "Ouvrez playcounter.app/me dans n'importe quel navigateur et connectez-vous avec le même e-mail : vos jeux, votre profil et votre historique sont là. On ne fait que regarder, rien ne change.",
+            "text": "Ouvrez playcounter.app/me dans n'importe quel navigateur et connectez-vous avec le même e-mail : vos jeux, votre profil et votre historique sont là. On ne fait que regarder, rien ne change.",
             "hint": "Paramètres → Compte → Votre bibliothèque sur votre téléphone"
           },
           {
             "title": "Jouer sur le PC d'un ami",
-            "text": "Connectez-vous sur le PC de quelqu'un d'autre en visite : ce que vous y jouez compte pour votre compte. Si vous vous déconnectez ou quittez PlayCounter, rien de vous ne reste, et la bibliothèque du propriétaire revient.",
-            "hint": "À la connexion : À qui est ce PC ? → Le PC de quelqu’un d’autre"
+            "text": "Connectez-vous sur le PC de quelqu'un d'autre en visite : le temps que vous y jouez compte pour votre compte. Si vous vous déconnectez ou quittez PlayCounter, rien de vous ne reste, et la bibliothèque du propriétaire revient.",
+            "hint": "À la connexion : À qui est ce PC ? → Le PC de quelqu’un d’autre"
           },
           {
             "title": "Annotez vos captures d'écran",
             "text": "Dessinez des flèches, des cercles et des numéros sur une capture, ou collez des autocollants comme Par ici, Boss ou À revoir. La touche Capture d'écran et annotation prend l'image et l'ouvre juste au-dessus de votre jeu.",
-            "hint": "Ouvrez une capture → Annoter ; les touches sont dans Paramètres → Raccourcis clavier"
+            "hint": "Ouvrez une capture → Annoter ; les touches sont dans Paramètres → Raccourcis clavier"
           },
           {
             "title": "Des captures pendant que vous jouez",
@@ -1606,7 +2039,7 @@
           },
           {
             "title": "Une vignette en cours plus claire",
-            "text": "La vignette d'un jeu en cours affiche En cours avec le temps de cette session, et un bouton Stop carré sur le bord."
+            "text": "La vignette d'un jeu en cours affiche En cours avec le temps de cette session, et un bouton Arrêter carré sur le bord."
           },
           {
             "title": "Plus de choses sur chaque session",
@@ -1614,7 +2047,7 @@
           },
           {
             "title": "Des petites mises à jour plus discrètes",
-            "text": "Les petites mises à jour attendent désormais dans Paramètres → À propos et dans le menu de la zone de notification, au lieu d'afficher une carte sur chaque page. Les grandes vous préviennent toujours."
+            "text": "Les petites mises à jour attendent désormais dans Paramètres → À propos et dans le menu de la zone de notification, au lieu d'afficher une vignette sur chaque page. Les grandes vous préviennent toujours."
           },
           {
             "title": "Corrections",
@@ -1642,7 +2075,7 @@
           },
           {
             "title": "Gra na komputerze znajomego",
-            "text": "Zaloguj się na cudzym komputerze jako gość: to, w co tam grasz, liczy się na twoim koncie. Gdy się wylogujesz albo zamkniesz PlayCounter, nic z ciebie tam nie zostaje, a biblioteka właściciela wraca.",
+            "text": "Zaloguj się na cudzym komputerze jako gość: to, w co tam grasz, liczy się na twoim koncie. Gdy się wylogujesz albo zamkniesz PlayCounter, nie zostają tam żadne twoje dane, a biblioteka właściciela wraca.",
             "hint": "Przy logowaniu: Czyj to komputer? → Komputer kogoś innego"
           },
           {
@@ -1662,15 +2095,15 @@
           },
           {
             "title": "Wyraźniejszy kafelek uruchomionej gry",
-            "text": "Kafelek uruchomionej gry pokazuje Działa wraz z czasem tej sesji oraz kwadratowy przycisk Stop przy krawędzi."
+            "text": "Kafelek uruchomionej gry pokazuje Działa wraz z czasem tej sesji oraz kwadratowy przycisk Zatrzymaj przy krawędzi."
           },
           {
             "title": "Więcej przy każdej sesji",
-            "text": "W Moja historia przycisk … przy każdej sesji otwiera Podziel, Połącz i wszystko inne, do czego wcześniej trzeba było kliknąć prawym przyciskiem."
+            "text": "W Mojej historii przycisk … przy każdej sesji otwiera Podziel, Połącz i wszystko inne, do czego wcześniej trzeba było kliknąć prawym przyciskiem."
           },
           {
             "title": "Cichsze małe aktualizacje",
-            "text": "Małe aktualizacje czekają teraz w Ustawienia → O aplikacji i w menu zasobnika systemowego, zamiast pokazywać kartę na każdej stronie. Duże nadal dają ci znać."
+            "text": "Małe aktualizacje czekają teraz w Ustawienia → O aplikacji i w menu zasobnika systemowego, zamiast pokazywać kafelek na każdej stronie. Duże nadal dają ci znać."
           },
           {
             "title": "Poprawki",
@@ -1774,7 +2207,7 @@
           },
           {
             "title": "Понятнее карточка запущенной игры",
-            "text": "Карточка запущенной игры показывает «Запущена» со временем этой сессии и квадратную кнопку «Стоп» у края."
+            "text": "Карточка запущенной игры показывает «Запущена» со временем этой сессии и квадратную кнопку «Остановить» у края."
           },
           {
             "title": "Больше возможностей у каждой сессии",
@@ -1800,7 +2233,7 @@
           },
           {
             "title": "属于你的个人资料",
-            "text": "从你的游戏里挑选头像和横幅，展示柜里放上你最爱的游戏、评级榜和“你在哪里玩”，还有“先驱者”和“贡献者”这样的徽章。把你的玩家卡片作为图片分享出去。",
+            "text": "从你的游戏里挑选头像和横幅，展示柜里放上你最爱的游戏、评级榜和“你在哪里玩”，还有“先驱者”和“贡献者”这样的徽章。把你的玩家名片作为图片分享出去。",
             "hint": "点击右上角的头像；“分享”在你的个人资料里"
           },
           {
@@ -2122,7 +2555,7 @@
         "highlights": [
           {
             "title": "Вид «Обложки»",
-            "text": "Раздел «Мои игры» может показывать только обложки — крупно и спокойно. Задайте расстояние между ними, пусть остальные обложки отходят на второй план, пока вы наводите на одну, а щелчок по обложке открывает её сведения.",
+            "text": "Раздел «Мои игры» может показывать только обложки, крупно и спокойно. Задайте расстояние между ними, пусть остальные обложки отходят на второй план, пока вы наводите на одну, а щелчок по обложке открывает её сведения.",
             "hint": "«Мои игры» → «Обложки» рядом с другими видами; расстояние и подсветка в «Настроить» → «Макет»"
           },
           {
@@ -2132,7 +2565,7 @@
           },
           {
             "title": "Больше возможностей для геймпада",
-            "text": "Y (Треугольник) открывает сведения об игре, LB/RB переключают вкладки и страницы настроек, а View/Create переключает «Обычные карточки», «Большие карточки» и «Обложки». «Настройки», диалоги, скриншоты и «Моя история» теперь тоже управляются с дивана: A — войти, B — назад, правый стик прокручивает."
+            "text": "Y (Треугольник) открывает сведения об игре, LB/RB переключают вкладки и страницы настроек, а View/Create переключает «Обычные карточки», «Большие карточки» и «Обложки». «Настройки», диалоги, скриншоты и «Моя история» теперь тоже управляются с дивана: A (войти), B (назад), правый стик прокручивает."
           },
           {
             "title": "Сортировка по длительности или оценке",
@@ -2144,7 +2577,7 @@
             "text": "Если компьютер уходит в спящий режим, пока игра открыта, это время больше не считается временем в игре."
           },
           {
-            "title": "Новая буква диска — те же игры",
+            "title": "Новая буква диска, те же игры",
             "text": "Когда диск получает новую букву, PlayCounter снова находит на нём ваши игры, эмуляторы и отслеживаемые папки, в том числе при нажатии «Играть»."
           },
           {
@@ -2166,7 +2599,7 @@
         "highlights": [
           {
             "title": "封面视图",
-            "text": "“我的游戏”可以只显示你的封面，大而安静。你可以调整封面间距，让你指向某个封面时其他封面退到后面，点击封面即可打开它的详情。",
+            "text": "“我的游戏”现在可以仅展示大图封面，简洁清爽。支持调整封面间距，鼠标悬停在某张封面上时可让其他封面自动变暗，点击封面即可打开详情。",
             "hint": "“我的游戏” → 其他视图旁的“封面”；间距和聚焦在“自定义” → “布局”"
           },
           {
@@ -2265,7 +2698,7 @@
           {
             "title": "Ventanas emergentes donde quieras",
             "text": "Elige la esquina de la pantalla donde aparecen las ventanas emergentes de escritorio.",
-            "hint": "Configuración → Ventanas emergentes de escritorio → Posición de las ventanas emergentes"
+            "hint": "Configuración → Ventanas emergentes de escritorio → Posición de avisos"
           },
           {
             "title": "Nombres de archivo compartidos",
@@ -2278,12 +2711,12 @@
         ]
       },
       "fr": {
-        "headline": "Le chronomètre peut se mettre en pause tout seul quand vous êtes absent, et les fenêtres contextuelles s'affichent dans le coin de votre choix.",
+        "headline": "Le chronomètre peut se mettre en pause tout seul en cas d'absence, et les fenêtres contextuelles s'affichent dans le coin de votre choix.",
         "highlights": [
           {
-            "title": "Mettre en pause quand vous êtes absent",
+            "title": "Mettre en pause en cas d'absence",
             "text": "Activez-le et le chronomètre se met en pause tout seul quand le jeu reste une minute derrière une autre application ou réduit, ou quand rien n'est pressé pendant 5 minutes. Le temps d'absence ne compte pas, et il reprend dès que vous rejouez.",
-            "hint": "Paramètres → Pendant que vous jouez → Mettre en pause quand vous êtes absent"
+            "hint": "Paramètres → Pendant que vous jouez → Mettre en pause en cas d'absence"
           },
           {
             "title": "Les fenêtres où vous voulez",
@@ -2351,7 +2784,7 @@
         "highlights": [
           {
             "title": "Пауза, когда вы отошли",
-            "text": "Включите — и таймер сам встанет на паузу, если игра минуту находится за другим приложением или свёрнута или если 5 минут ничего не нажато. Время, пока вас нет, не считается, и отсчёт продолжится, когда вы снова начнёте играть.",
+            "text": "Включите эту настройку, и таймер сам встанет на паузу, если игра минуту находится за другим приложением или свёрнута или если 5 минут ничего не нажато. Время, пока вас нет, не считается, и отсчёт продолжится, когда вы снова начнёте играть.",
             "hint": "«Настройки» → «Во время игры» → «Пауза, когда вы отошли»"
           },
           {
@@ -2595,7 +3028,7 @@
           {
             "title": "Des guides neufs et à jour",
             "text": "Aide et guides propose 10 nouveaux guides, dont Captures d'écran, Compteurs et Comptes des launchers, et tous les autres montrent l'application telle qu'elle est aujourd'hui. Une étape se termine dès qu'elle est faite, et « Me montrer » lance un guide à l'endroit même de sa fonction.",
-            "hint": "Le ? de la barre de titre → Aide et guides"
+            "hint": "Le ? de la barre de titre → Aide et guides"
           },
           {
             "title": "Des paramètres plus faciles à trouver",
@@ -2810,7 +3243,7 @@
         "headline": "为你的游戏截图，统计死亡次数和 Boss，暂停一次游玩记录，并通过新指南了解每项功能。",
         "highlights": [
           {
-            "title": "截图挂在游玩记录上",
+            "title": "游玩记录中的截图",
             "text": "按下截图键即可保存游戏画面，无需 Steam 或 Game Bar。可以马上添加说明，并在“我的历史”中对应的游玩记录里找到每张截图。",
             "hint": "“设置” → “游戏时” → “截图”"
           },
@@ -2947,7 +3380,7 @@
           },
           {
             "title": "Neue Spielzeit zuerst",
-            "text": "Beim nächsten Import beginnt Schon in „Meine Spiele“ mit den Spielen, die neue Spielzeit haben, bereit zum Aktualisieren. „Importieren“ bleibt immer an derselben Stelle, und jeder Tab importiert nur seine eigenen Spiele."
+            "text": "Beim nächsten Import beginnt der Tab „Schon in ‚Meine Spiele‘“ mit den Spielen, die neue Spielzeit haben, bereit zum Aktualisieren. „Importieren“ bleibt immer an derselben Stelle, und jeder Tab importiert nur seine eigenen Spiele."
           },
           {
             "title": "Status und Regale im Menü",
@@ -2955,7 +3388,7 @@
           },
           {
             "title": "Erfolge sortieren",
-            "text": "Sortier die Erfolge eines Spiels nach Freischaltdatum, Seltenheit oder Name."
+            "text": "Sortier die Erfolge eines Spiels nach Freischaltdatum, Seltenheit oder Namen."
           },
           {
             "title": "Weniger Speicher beim Spielen",
@@ -3043,7 +3476,7 @@
           },
           {
             "title": "Le nouveau temps de jeu d'abord",
-            "text": "Lors d'un nouvel import, Déjà dans « Mes jeux » commence par les jeux qui ont du nouveau temps de jeu, prêts à être mis à jour. Importer reste toujours au même endroit, et chaque onglet n'importe que ses propres jeux."
+            "text": "Lors d'un nouvel import, Déjà dans « Mes jeux » commence par les jeux qui ont du nouveau temps de jeu, prêts à être mis à jour. Importer reste toujours au même endroit, et chaque onglet n'importe que ses propres jeux."
           },
           {
             "title": "Statut et étagères depuis le menu",
@@ -3169,7 +3602,7 @@
           },
           {
             "title": "Время прохождения",
-            "text": "Узнайте, сколько длится игра, где вы сейчас и сколько осталось. Отметьте её завершённой и добавьте своё время на HowLongToBeat — значения уже готовы для копирования.",
+            "text": "Узнайте, сколько длится игра, где вы сейчас и сколько осталось. Отметьте её завершённой и добавьте своё время на HowLongToBeat: значения уже готовы для копирования.",
             "hint": "«Об игре» → «Время прохождения»"
           },
           {
@@ -3187,7 +3620,7 @@
           },
           {
             "title": "Сначала новое время в игре",
-            "text": "При повторном импорте вкладка «Уже в разделе „Мои игры“» начинается с игр, у которых есть новое время в игре, — их можно сразу обновить. «Импорт» всегда на одном месте, а каждая вкладка импортирует только свои игры."
+            "text": "При повторном импорте вкладка «Уже в разделе „Мои игры“» начинается с игр, у которых есть новое время в игре: их можно сразу обновить. «Импорт» всегда на одном месте, а каждая вкладка импортирует только свои игры."
           },
           {
             "title": "Статус и полки из меню",
@@ -3443,7 +3876,7 @@
           },
           {
             "title": "Importer depuis GOG",
-            "text": "Importez vos jeux GOG avec le temps de jeu enregistré par GOG, lancez les jeux installés avec « Jouer » et voyez leurs succès."
+            "text": "Importez vos jeux GOG avec le temps de jeu enregistré par GOG, lancez les jeux installés avec « Jouer » et voyez leurs succès."
           },
           {
             "title": "Le plein écran pour votre télé",
@@ -3469,7 +3902,7 @@
           {
             "title": "Twoje osiągnięcia, gra po grze",
             "text": "Zobacz, co jest odblokowane w Steam, Xbox, Epic Games i GOG, kiedy, i czego jeszcze brakuje.",
-            "hint": "Kliknij prawym przyciskiem grę w Moje gry → „Osiągnięcia”"
+            "hint": "Kliknij prawym przyciskiem grę w Moich grach → „Osiągnięcia”"
           },
           {
             "title": "Zaloguj się tylko raz",
@@ -3477,7 +3910,7 @@
             "hint": "Pasek boczny → System → Konta launcherów"
           },
           {
-            "title": "Zatrzymaj grę prosto z Moje gry",
+            "title": "Zatrzymaj grę prosto z Moich gier",
             "text": "Uruchomiona gra pokazuje czerwony przycisk „Zatrzymaj” tam, gdzie był „Graj”. „Wymuś zatrzymanie” kończy grę, która się nie zamyka.",
             "hint": "Na kontrolerze: X (Xbox) lub Kwadrat (PlayStation)"
           },
@@ -3489,7 +3922,7 @@
           {
             "title": "Jeden import dla wszystkich launcherów",
             "text": "Steam, Xbox, Epic Games, GOG i Battle.net importują się teraz tak samo. Gry przychodzą uporządkowane, a „Nie ta gra?” poprawia błędne powiązanie.",
-            "hint": "Kliknij prawym przyciskiem launcher pod Moje gry → „Importuj gry”"
+            "hint": "Kliknij prawym przyciskiem launcher pod Moimi grami → „Importuj gry”"
           },
           {
             "title": "Importuj z GOG",
@@ -3518,12 +3951,12 @@
         "highlights": [
           {
             "title": "Suas conquistas, jogo a jogo",
-            "text": "Veja o que você desbloqueou no Steam, no Xbox, na Epic Games e na GOG, quando, e o que ainda falta.",
+            "text": "Veja o que você desbloqueou no Steam, no Xbox, na Epic Games e no GOG, quando, e o que ainda falta.",
             "hint": "Clique com o botão direito em um jogo de Meus jogos → “Conquistas”"
           },
           {
             "title": "Entre uma vez só",
-            "text": "O PlayCounter guarda seus logins do Xbox, da Epic Games, da GOG e do Battle.net neste PC, criptografados pelo Windows, e mostra todos os seus launchers em uma só página.",
+            "text": "O PlayCounter guarda seus logins do Xbox, da Epic Games, do GOG e do Battle.net neste PC, criptografados pelo Windows, e mostra todos os seus launchers em uma só página.",
             "hint": "Barra lateral → Sistema → Contas dos launchers"
           },
           {
@@ -3538,12 +3971,12 @@
           },
           {
             "title": "Uma importação para todos os launchers",
-            "text": "O Steam, o Xbox, a Epic Games, a GOG e o Battle.net agora importam do mesmo jeito. Seus jogos chegam organizados, e “Jogo errado?” corrige uma associação errada.",
+            "text": "O Steam, o Xbox, a Epic Games, o GOG e o Battle.net agora importam do mesmo jeito. Seus jogos chegam organizados, e “Jogo errado?” corrige uma associação errada.",
             "hint": "Clique com o botão direito em um launcher em Meus jogos → “Importar jogos”"
           },
           {
-            "title": "Importar da GOG",
-            "text": "Traga seus jogos da GOG com o tempo de jogo que a GOG registrou, inicie os instalados com “Jogar” e veja as conquistas deles."
+            "title": "Importar do GOG",
+            "text": "Traga seus jogos do GOG com o tempo de jogo que o GOG registrou, inicie os instalados com “Jogar” e veja as conquistas deles."
           },
           {
             "title": "Tela cheia para a sua TV",
@@ -3578,7 +4011,7 @@
           },
           {
             "title": "Остановка игры прямо в «Мои игры»",
-            "text": "Вместо «Играть» у запущенной игры появляется красная кнопка «Остановить». «Остановить принудительно» завершает игру, которая не закрывается.",
+            "text": "Вместо «Играть» у запущенной игры появляется красная кнопка «Остановить». «Принудительно закрыть» завершает игру, которая не закрывается.",
             "hint": "На геймпаде: X (Xbox) или «Квадрат» (PlayStation)"
           },
           {
@@ -3588,7 +4021,7 @@
           },
           {
             "title": "Один импорт для всех лаунчеров",
-            "text": "Steam, Xbox, Epic Games, GOG и Battle.net теперь импортируются одинаково. Игры приходят уже разложенными, а «Не та игра?» исправляет неверную привязку.",
+            "text": "Steam, Xbox, Epic Games, GOG и Battle.net теперь импортируются одинаково. Игры уже рассортированы по категориям, а «Не та игра?» исправляет неверную привязку.",
             "hint": "Правый клик по лаунчеру под «Мои игры» → «Импортировать игры»"
           },
           {
@@ -3643,7 +4076,7 @@
           },
           {
             "title": "从 GOG 导入",
-            "text": "导入你的 GOG 游戏及 GOG 记录的游玩时间，用“开始游戏”启动已安装的游戏，并查看它们的成就。"
+            "text": "导入你的 GOG 游戏及 GOG 记录的游戏时长，用“开始游戏”启动已安装的游戏，并查看它们的成就。"
           },
           {
             "title": "电视全屏",
@@ -3651,7 +4084,7 @@
           },
           {
             "title": "更低的 CPU 占用",
-            "text": "PlayCounter 检测游戏时的 CPU 占用降到原来的约六分之一，导入审核界面的响应也更快。"
+            "text": "PlayCounter 检测游戏时的 CPU 占用降到原来的约六分之一，导入确认界面的响应也更快。"
           },
           {
             "title": "消息不再堆满",
@@ -3733,7 +4166,7 @@
           "Новое: играете на консоли или не за этим ПК? Нажмите правой кнопкой на игру в «Мои игры» и выберите «Время в игре» → «Запустить таймер». Остановите его в том же меню или в «Сейчас в игре», чтобы сохранить ручную сессию. Он считает время до остановки, даже после перезапуска приложения.",
           "Новое: редактируйте, разделяйте и объединяйте сохранённые сессии в «Моя история». Исправляйте начало, конец или длительность, делите сессию на две с удалением перерыва или объединяйте две сессии одной игры. При объединении время между ними учитывается; результат виден до сохранения.",
           "Новое: учитывайте игры ещё в трёх эмуляторах: Azahar (Nintendo 3DS), melonDS (Nintendo DS) и Xenia (Xbox 360). У каждой игры своё время в игре.",
-          "Улучшение: при редактировании сессий доступны прокручиваемые поля времени, наглядный просмотр разделения и объяснения, когда время нельзя сдвинуть дальше. Задайте любые два значения из начала, конца и длительности — третье заполнится автоматически."
+          "Улучшение: при редактировании сессий доступны прокручиваемые поля времени, наглядный просмотр разделения и объяснения, когда время нельзя сдвинуть дальше. Задайте любые два значения из начала, конца и длительности, и третье заполнится автоматически."
         ]
       },
       "zh-CN": {
@@ -4096,7 +4529,7 @@
           "Жалобы: «Не относится к <игре>» убирает один файл из игры на вашем ПК и отправляет жалобу. Его сессии остаются в «Моей истории».",
           "Жалобы: игры с несколькими .exe спрашивают «Какой файл?», так что жалобы, проверка совпадений и «Сделать своей игрой» действуют на нужный. В «Об игре» → «Файлы» у каждого файла есть кнопка жалобы.",
           "Жалобы: неизвестная программа получает одну кнопку «Не игра…» с теми же вариантами.",
-          "Дизайн: боковая панель: эмуляторы перенесены в «Библиотеку», «Программы» — в «Обзор».",
+          "Дизайн: боковая панель: эмуляторы перенесены в «Библиотеку», а «Программы» в «Обзор».",
           "Исправления: .exe игры больше не показывается дважды, когда отличается только регистр (cs2.exe и CS2.exe), выбор другой игры для файла больше не сохраняет сведения и изображения старой игры, а жалобы на игры с двумя файлами теперь относятся к нужному файлу."
         ]
       },
@@ -4413,7 +4846,7 @@
         "highlights": [
           "Для игроков Epic Games: импортируйте библиотеку Epic из «Моих игр». Войдите, чтобы перенести игры вместе со временем, которое записал Epic, или найдите установленные игры без входа. Вход происходит напрямую у Epic в приватном окне, которое потом очищается. PlayCounter никогда не видит ваш пароль, а время из Epic остаётся на вашем ПК. Игры, в которые вы ни разу не играли, не отмечены, так что бесплатные раздачи не заполонят библиотеку.",
           "Ваша библиотека теперь успевает за лаунчерами. После первого импорта из Steam, Battle.net или Epic Games игры, которые вы там устанавливаете, сами появляются в «Моих играх», ещё до первого запуска. Удалённые вами игры никогда не добавляются снова. Выключить это можно через «Добавлять новые игры автоматически» в «Настройки» → «Импорт библиотеки». Для игр Xbox по-прежнему нужен импорт из Xbox.",
-          "Кнопки «Играть» остаются точными. Когда вы удаляете игру в Steam, Xbox или Battle.net, её кнопка «Играть» исчезает сама, и Steam больше не открывает окно переустановки при нажатии «Играть». Переустановите игру — и «Играть» вернётся без повторного импорта. Неподключённая флешка или сетевая папка больше не стирает сохранённые пути запуска.",
+          "Кнопки «Играть» остаются точными. Когда вы удаляете игру в Steam, Xbox или Battle.net, её кнопка «Играть» исчезает сама, и Steam больше не открывает окно переустановки при нажатии «Играть». Переустановите игру, и «Играть» вернётся без повторного импорта. Неподключённая флешка или сетевая папка больше не стирает сохранённые пути запуска.",
           "Отслеживаемые папки для игр вне лаунчеров: добавьте папку вроде C:\\Games в «Настройки» → «Импорт библиотеки». Каждая папка внутри считается одной игрой. Когда PlayCounter уверен, что это за игра, она добавляется, и «Играть» работает сразу, ещё до первой сессии. Всё неясное ждёт в «Обнаруженных» с указанием папки, где было найдено. Для отслеживаемых папок нужно «Запоминать пути запуска», и они остаются на этом ПК.",
           "Играйте с клавиатуры: стрелки перемещают по карточкам «Моих игр» и в боковую панель, а Enter или пробел запускает выбранную игру. Это работает, когда включён запуск игр, геймпад не нужен. Escape снимает выделение.",
           "Новое руководство в «Помощь и отзывы»: «Отслеживание папок с играми». Руководства по импорту и запуску теперь охватывают Epic Games, новые установки и удалённые игры. Запускайте их прямо из этих примечаний к выпуску.",
@@ -4554,7 +4987,7 @@
           "Для любителей статистики: «Моя история» переделана. Она открывается одним большим числом за выбранный период и главным: самой долгой сессией, лучшей серией и игрой, в которую играли больше всего. Ниже три вкладки: дневник сессий по дням, «Статистика» с графиками, календарём и игровыми привычками и «Игры» с вашими топ-играми.",
           "Для охотников за достижениями: «Достижения» теперь показывают общий прогресс, что дальше и последнее полученное вверху. Рубежи и уровни игр показаны строками. Наведите на шаг, чтобы увидеть, когда вы его получили или сколько осталось.",
           "Для коллекционеров: выбирайте свои изображения из SteamGridDB. Выберите баннер для любой игры и обложку для своих записей и программ. Щёлкните игру правой кнопкой и выберите «Обложка и баннер» или используйте кнопку с картинкой на её карточке.",
-          "Сведения об игре и дневник игры получили новый макет. Сведения открываются с большой шапкой-изображением, вкладкой «Общее» с описанием, временем в игре и быстрыми действиями и вкладкой «Файлы» с учитываемыми файлами игры. В дневнике прохождения — карточки; дважды щёлкните, чтобы сделать прохождение активным.",
+          "Сведения об игре и дневник игры получили новый макет. Сведения открываются с большой шапкой-изображением, вкладкой «Общее» с описанием, временем в игре и быстрыми действиями и вкладкой «Файлы» с учитываемыми файлами игры. В дневнике прохождения отображаются карточками; дважды щёлкните, чтобы сделать прохождение активным.",
           "Подгоните под свой экран: задайте «Размер содержимого» и «Размер меню» отдельно в «Настройки» → «Внешний вид». Баннер переключается между кратким и полным видом, «Настроить» в «Моих играх» разделено на понятные разделы, а группы лаунчеров на боковой панели можно выключить.",
           "Нажмите Ctrl+F в любом разделе, чтобы искать по всей библиотеке. В «Моей истории» тот же поиск фильтрует ваши сессии.",
           "Для игроков в эмуляторах: у раздела эмуляторов новая шапка с вашим временем в игре и карточки привязанных игр.",
@@ -4664,7 +5097,7 @@
           "Подтверждения импорта теперь сообщают, когда применена существующая привязка файла игры, когда файл отправлен на проверку сообществу и когда проверку нужно повторить.",
           "Названия прохождений в окнах запуска игры и сохранения сессии теперь по умолчанию выключены. Включите «Названия прохождений в окнах» в настройках, чтобы их показывать. У текста заметки своя отдельная настройка.",
           "Если сервер временно перегружен, PlayCounter показывает обратный отсчёт и повторяет фоновые запросы игр. Импорт может приостанавливаться и продолжаться автоматически, и его по-прежнему можно отменить во время ожидания.",
-          "Значки привязок эмуляторов теперь правильно отражают привязки сообщества, ваш собственный выбор и ожидающие проверки — в «Моих играх», активных сессиях, истории и сведениях об игре.",
+          "Значки привязок эмуляторов теперь правильно отражают привязки сообщества, ваш собственный выбор и ожидающие проверки в «Моих играх», активных сессиях, истории и сведениях об игре.",
           "Пустой экран «Моих игр» теперь объясняет автоматическое обнаружение игр и предлагает импорт из Steam и Xbox как необязательный способ перенести игры и прошлое время в игре."
         ]
       },
@@ -4797,7 +5230,7 @@
           "Ответы на ваши отзывы приходят в «Уведомления» вместе с цитатой вашего сообщения.",
           "В «Настроить» в «Моих играх» выберите, сколько карточек помещается в ряд, и показывайте или скрывайте значки статуса, значки заметок и ряд полок. Ваш выбор запоминается.",
           "«Сейчас в игре» показывает заметку активного прохождения игры. При желании добавьте её в окна запуска игры и обновляйте прямо из окна сохранения сессии.",
-          "«Мои игры» быстрее открываются и переключают виды в больших библиотеках, сохраняют поиск и выбранную полку при возвращении, а перетаскивание стало плавнее и меню правой кнопки — единообразнее.",
+          "«Мои игры» быстрее открываются и переключают виды в больших библиотеках, сохраняют поиск и выбранную полку при возвращении, а перетаскивание стало плавнее и меню правой кнопки единообразнее.",
           "Исправлены даты последнего запуска для игр с импортированной историей, неверные статусы предложений и повторные уведомления об одобрении после объединения игр сообщества, импорт резервных копий, отклонявший корректные сессии эмуляторов или ручные сессии, и индикатор запуска для игр с длинными названиями.",
           "Обновлён сайт: свежие скриншоты и понятные руководства по обнаружению игр, импорту из Steam и Xbox, учёту эмуляторов и суммам времени в игре.",
           "Освойте новые функции с короткими руководствами в «Помощь и отзывы» или запустите их из этих примечаний к выпуску. Они используют игры-примеры, так что ничего из попробованного не меняет вашу библиотеку."
@@ -4952,7 +5385,7 @@
         "headline": "У каждой игры теперь есть страница сведений.",
         "highlights": [
           "«Открыть сведения» у любой игры показывает, когда вы впервые и последний раз в неё играли, и всё, что PlayCounter знает о ней из IGDB.",
-          "«Сейчас в игре» обновился: обложка служит фоном, а выбор правильной игры, когда PlayCounter не уверен, теперь — один щелчок по обложке.",
+          "Раздел «Сейчас в игре» обновился: обложка служит фоном, а выбор правильной игры, когда PlayCounter не уверен, теперь делается одним щелчком по обложке.",
           "Две новые настройки в «Настроить» в «Моих играх»: «Чёткие обложки» загружает обложки в более высоком качестве, а «Скрывать пустые вкладки библиотеки» убирает вкладки Steam и Xbox, в которые вы ничего не импортировали."
         ]
       },
@@ -5072,7 +5505,9 @@
       },
       "zh-CN": {
         "headline": "v1.1.12 的热修复。",
-        "highlights": ["Xbox 历史现在改用另一种工具读取，以解决误报问题。"]
+        "highlights": [
+          "Xbox 历史现在改用另一种工具读取，以解决误报问题。"
+        ]
       }
     }
   },
@@ -5262,7 +5697,7 @@
           "Далее снова список изменений для 1.1.10:",
           "Импортируйте локальную библиотеку Steam и прошлое время в игре прямо с вкладки Steam в «Моих играх».",
           "Импорт помогает выбрать аккаунт Steam и игры, которые вы хотите добавить.",
-          "Щёлкните в любом месте строки игры, чтобы выбрать её, — так большие импорты идут гораздо быстрее.",
+          "Щёлкните в любом месте строки игры, чтобы выбрать её: так большие импорты идут гораздо быстрее.",
           "Сканирование Steam теперь наглядно показывает загрузку, пока ищутся игры и привязки исполняемых файлов.",
           "Проверяйте привязки исполняемых файлов для импортированных из Steam игр, у которых ещё нет известного исполняемого файла.",
           "Улучшены поиск путей библиотеки Steam, отображение импортированных игр и открытие неустановленных игр в Steam."
@@ -5357,7 +5792,7 @@
         "highlights": [
           "Импортируйте локальную библиотеку Steam и прошлое время в игре прямо с вкладки Steam в «Моих играх».",
           "Импорт помогает выбрать аккаунт Steam и игры, которые вы хотите добавить.",
-          "Щёлкните в любом месте строки игры, чтобы выбрать её, — так большие импорты идут гораздо быстрее.",
+          "Щёлкните в любом месте строки игры, чтобы выбрать её: так большие импорты идут гораздо быстрее.",
           "Сканирование Steam теперь наглядно показывает загрузку, пока ищутся игры и привязки исполняемых файлов.",
           "Проверяйте привязки исполняемых файлов для импортированных из Steam игр, у которых ещё нет известного исполняемого файла.",
           "Улучшены поиск путей библиотеки Steam, отображение импортированных игр и открытие неустановленных игр в Steam."

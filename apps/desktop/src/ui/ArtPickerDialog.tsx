@@ -165,7 +165,7 @@ export function ArtPickerDialog({
         addToast({
           tone: "success",
           title: t("Banner set"),
-          detail: t("{{name}} now uses the picked banner.", {
+          detail: t("{{name}} now uses your chosen banner.", {
             name: game.name,
           }),
         });
@@ -182,7 +182,7 @@ export function ArtPickerDialog({
         addToast({
           tone: "success",
           title: t("Cover set"),
-          detail: t("{{name}} now uses the picked cover.", { name: game.name }),
+          detail: t("{{name}} now uses your chosen cover.", { name: game.name }),
         });
       }
       onClose();
@@ -241,7 +241,7 @@ export function ArtPickerDialog({
                   onClose();
                 }}
               >
-                {t("Restore Banner")}
+                {t("Restore banner")}
               </Button>
             ) : null}
             {tab === "cover" && currentCover ? (

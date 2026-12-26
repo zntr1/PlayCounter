@@ -67,7 +67,7 @@ function Shell() {
 it("takes Ctrl+F for its own search field and clears it with Escape", async () => {
   await act(() => root.render(<Shell />));
   const pageSearch = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search apps..."]',
+    '[placeholder="Search apps…"]',
   )!;
   const titleSearch = container.querySelector<HTMLInputElement>(
     '[role="search"] input',
@@ -107,7 +107,7 @@ it("clears its own search first, then the title bar's", async () => {
   useAppStore.setState({ libraryQuery: "zelda" });
   await act(() => root.render(<Shell />));
   const pageSearch = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search apps..."]',
+    '[placeholder="Search apps…"]',
   )!;
   const titleSearch = container.querySelector<HTMLInputElement>(
     '[role="search"] input',

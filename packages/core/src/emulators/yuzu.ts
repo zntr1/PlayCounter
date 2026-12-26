@@ -132,7 +132,7 @@ function yuzuFamilyAdapter(brand: YuzuBrand): EmulatorAdapter {
     platformLabel: "Nintendo Switch",
     // A getter, so the text follows the current language.
     get subtitle() {
-      return t("Nintendo Switch games, mappings, and emulator playtime");
+      return t("Nintendo Switch games, matches, and emulator playtime");
     },
     exeNames: [`${brand}.exe`],
     launch: {

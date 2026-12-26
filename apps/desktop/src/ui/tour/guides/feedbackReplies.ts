@@ -56,7 +56,7 @@ export function feedbackRepliesGuide(): TourDefinition {
         positionAnchor: panel,
         title: t("The answer comes to this PC"),
         body: t(
-          "Replies arrive on the same PC you sent the feedback from, so check the bell icon here — not on another device.",
+          "Replies arrive on the same PC you sent the feedback from, so check the bell icon here, not on another device.",
         ),
       },
     ],

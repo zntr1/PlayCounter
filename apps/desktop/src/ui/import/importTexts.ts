@@ -29,7 +29,7 @@ export function launcherIdLabel(id: BuiltinImportProviderId) {
     case "gog":
       return t("GOG ID");
     case "playstation":
-      return t("Concept ID");
+      return t("PlayStation ID");
     case "nintendo":
       return t("Title ID");
   }
@@ -50,7 +50,7 @@ export function launcherNote(id: BuiltinImportProviderId) {
             "Opens in your browser. PlayCounter never sees your password and keeps you signed in on this PC for future imports.",
           )
         : t(
-            "Microsoft sign-in opens in your browser. PlayCounter never sees your password, and your sign-in is thrown away as soon as the import is done.",
+            "Microsoft sign-in opens in your browser. PlayCounter never sees your password and signs out as soon as the import finishes.",
           );
     case "battlenet":
     case "epic":
@@ -82,7 +82,7 @@ export function launcherMissingText(id: BuiltinImportProviderId) {
   switch (id) {
     case "steam":
       return t(
-        "PlayCounter looks for Steam in the Windows registry and in the usual install folders. You never have to sign in to Steam.",
+        "PlayCounter finds Steam automatically on your PC. You never have to sign in to Steam.",
       );
     case "xbox":
       return t(

@@ -80,7 +80,7 @@ export function ReportList({ token }: { token: string }) {
     setState("form");
     setError(
       status === 404
-        ? t("This list isn't online any more.")
+        ? t("This list isn't online anymore.")
         : status === 429
           ? t("You have sent many reports today. Try again tomorrow.")
           : status === 400

@@ -42,7 +42,7 @@ export function screenshotsGuide(): TourDefinition {
         optional: true,
         title: t("Pick your screenshot keys"),
         body: t(
-          "<b>Take a screenshot</b> saves right away; <b>Screenshot and mark up</b> opens it over your game to draw or add a caption. No key is set until you pick one — click a field and press keys to bind it.",
+          "<b>Take a screenshot</b> saves right away; <b>Screenshot and mark up</b> opens it over your game to draw or add a caption. No key is set until you pick one: click a field and press keys to bind it.",
         ),
       },
       {

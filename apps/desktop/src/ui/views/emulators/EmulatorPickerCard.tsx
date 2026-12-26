@@ -62,7 +62,7 @@ export function EmulatorPickerCard({
             </h2>
             <p className="mt-1 text-sm text-text-muted">
               {t(
-                "PlayCounter cannot tell which game is loaded. Start a game in the emulator - it shows up here as soon as PlayCounter recognizes it.",
+                "PlayCounter cannot tell which game is loaded. Start a game in the emulator, and it shows up here as soon as PlayCounter recognizes it.",
               )}
             </p>
             {unidentifiedHint ? (
@@ -118,7 +118,7 @@ export function EmulatorPickerCard({
             ? t("Already in the Community database.")
             : shareOutcome.share.status === "rejected"
               ? t(
-                  "This match was reviewed before. The reason is in Notifications - your own link still works.",
+                  "This match was reviewed before. The reason is in Notifications, and your own link still works.",
                 )
               : t(
                   "Sent for review. You'll get a notification once it's reviewed.",

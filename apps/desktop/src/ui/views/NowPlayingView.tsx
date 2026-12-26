@@ -27,6 +27,7 @@ import {
   sendSharedFileGame,
   suggestTrackedGameToCommunity,
   rejectFileForGame,
+  reportSharedFile,
   stopGameTimer,
   startNextPlaythrough,
   restartSession,
@@ -37,8 +38,10 @@ import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
 import { Panel } from "../components";
 import { Button } from "../primitives";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
+import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
+import { notifySharedFileReported } from "../sharedFileReportToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { TOUR_DEMO_GAME } from "../tour/tourDemoGame";
 import { findTour, type TourStep } from "../tour/tourDefinitions";
@@ -243,11 +246,16 @@ export function NowPlayingView() {
     );
   }
 
-  async function handleNegativeReport(session: ActiveSession) {
+  async function handleNegativeReport(
+    session: ActiveSession,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     setReportTarget(null);
-    const outcome = await reportNegativeMatch(session.exeName, [
-      runningExePath(session),
-    ]);
+    const outcome = await reportNegativeMatch(
+      session.exeName,
+      [runningExePath(session)],
+      deleteHistory,
+    );
     notifyNegativeReportOutcome(session.exeName, outcome, addToast);
   }
 
@@ -268,11 +276,31 @@ export function NowPlayingView() {
     );
   }
 
-  async function handleNotPlaying(session: ActiveSession) {
+  // "Several games use this file name": this folder's game is asked right away.
+  async function handleSharedFile(session: ActiveSession) {
+    setReportTarget(null);
+    const outcome = await reportSharedFile(session.exeName, {
+      gameId: session.gameId,
+      source: session.source ?? null,
+    });
+    notifySharedFileReported(
+      session.exeName,
+      outcome,
+      addToast,
+      outcome.running,
+    );
+    if (outcome.running) setCorrectionTarget(session);
+  }
+
+  async function handleNotPlaying(
+    session: ActiveSession,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     setReportTarget(null);
     const outcome = await ignoreTrackedProcessLocally(
       session.exeName,
       runningExePath(session),
+      deleteHistory,
     );
     notifyDismissOutcome(session.exeName, outcome, addToast);
   }
@@ -299,7 +327,7 @@ export function NowPlayingView() {
               onClick={() => setActiveView("discovered")}
               className="mt-5"
             >
-              {t("Game not showing up? Review unmatched processes")}
+              {t("Game not showing up? Review unrecognized apps")}
             </Button>
           </div>
         </Panel>
@@ -409,15 +437,21 @@ export function NowPlayingView() {
         <ReportWrongMatchDialog
           exeName={reportTarget.exeName}
           gameName={reportTarget.gameName}
+          historyGame={reportTarget}
           coverUrl={reportCover}
           onCancel={() => setReportTarget(null)}
           onDifferentGame={() => {
             setCorrectionTarget(reportTarget);
             setReportTarget(null);
           }}
-          onNotAGame={() => void handleNegativeReport(reportTarget)}
-          onNotPlaying={() => void handleNotPlaying(reportTarget)}
+          onNotAGame={(_, history) =>
+            void handleNegativeReport(reportTarget, history)
+          }
+          onNotPlaying={(_, history) =>
+            void handleNotPlaying(reportTarget, history)
+          }
           onNotThisGame={() => void handleNotThisGame(reportTarget)}
+          onSharedFile={() => void handleSharedFile(reportTarget)}
           onSoftware={() => {
             setSoftwareTarget(reportTarget);
             setReportTarget(null);

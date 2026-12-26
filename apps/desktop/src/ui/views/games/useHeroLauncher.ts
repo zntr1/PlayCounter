@@ -334,7 +334,7 @@ export function useHeroLauncher(game: GameSummary, lock: LaunchLock) {
                 label: emulatorMapping.label,
               }),
               detail: t(
-                "Stop the current emulated game first. PlayCounter only replaces {{label}} automatically when it is safely idle.",
+                "Close the current game in {{label}} before starting another one.",
                 { label: emulatorMapping.label },
               ),
             });

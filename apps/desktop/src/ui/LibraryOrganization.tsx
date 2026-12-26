@@ -948,7 +948,7 @@ export function LibraryOrganizationToolbar({
             <Pill
               selected={filters.installed === true}
               title={t(
-                "Games PlayCounter can launch directly — installed via Steam, Xbox, Epic, or GOG, or linked to a game file on this PC.",
+                "Games PlayCounter can launch directly: installed via Steam, Xbox, Epic, or GOG, or linked to a game file on this PC.",
               )}
               onClick={() =>
                 setFilter("installed", filters.installed ? undefined : true)

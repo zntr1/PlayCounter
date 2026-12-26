@@ -60,7 +60,7 @@ export function sameGame(left: Game, right: Game) {
 /** Adds a searched game without a file. False when it is already there. */
 export function addGameWithoutFile(game: GameMetadata, mobile = false) {
   if (!game.igdbId)
-    throw new Error(t("{{game}} has no IGDB id.", { game: game.name }));
+    throw new Error(t("Couldn't find {{game}} in the game database.", { game: game.name }));
   const state = useAppStore.getState();
   const key = personalGameIdentity(state)({
     gameId: game.id,

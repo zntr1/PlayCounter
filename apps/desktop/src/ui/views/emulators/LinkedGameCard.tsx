@@ -36,7 +36,7 @@ import { Trans } from "react-i18next";
 const t = getT("emulators");
 
 export function demoActionReason() {
-  return t("Sample card - actions are switched off during the guide.");
+  return t("Sample card: actions are switched off during the guide.");
 }
 
 export type LinkedGameStats = {
@@ -347,7 +347,7 @@ function communityStatus(
       label: t("Approved"),
       tone: "text-success",
       tip: t(
-        "This match is in the Community database. Other PlayCounter installs recognize it too.",
+        "This match is in the Community database, so PlayCounter recognizes it for other players too.",
       ),
     };
   }
@@ -365,7 +365,7 @@ function communityStatus(
       label: t("Not accepted"),
       tone: "text-warning",
       tip: t(
-        "The review declined this match. The reason is in Notifications - your own link still works.",
+        "The review declined this match. The reason is in Notifications, and your own link still works.",
       ),
     };
   }

@@ -95,7 +95,7 @@ export function usePictureActions(
   const notMade = () =>
     addToast({
       tone: "error",
-      title: t("The picture could not be made"),
+      title: t("Couldn't create the picture"),
       detail: t("Try again in a moment."),
     });
 

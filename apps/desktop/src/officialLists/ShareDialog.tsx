@@ -219,10 +219,10 @@ export function ShareDialog({
         <p className="mb-2.5 mt-1 text-sm">
           {list.origin.source === "share"
             ? t(
-                "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.",
+                "Anyone who opens it sees how you ranked the games, can rank them too, and can compare. Your ranking lives in the link itself; we don't store it.",
               )
             : t(
-                "Whoever opens it sees your list, can rank the games too and compare. The list is in the link itself, we don't store it.",
+                "Anyone who opens it sees your list, can rank the games too, and can compare. The list lives in the link itself; we don't store it.",
               )}
         </p>
         <div className="flex flex-wrap gap-2">

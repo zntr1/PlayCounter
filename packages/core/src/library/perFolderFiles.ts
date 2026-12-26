@@ -12,6 +12,11 @@ import { hostStorage } from "../hostStorage";
  */
 const STORAGE_KEY = "playcounter.perFolderFiles";
 
+/** The names the player reported on this PC ("Several games use this file
+ *  name"). They count here at once, whatever review decides, and the server's
+ *  list never replaces them. */
+const REPORTED_KEY = "playcounter.reportedPerFolderFiles";
+
 /** A file name the way the shared-name lists compare it: no ".exe", lower
  *  case, letters and digits only. */
 export function exeBasename(exeName: string) {
@@ -26,14 +31,14 @@ export function comparableFileTitle(value: string) {
 }
 
 /** The server's file names, lower case with ".exe". */
-let files: readonly string[] = readSaved();
+let files: readonly string[] = readSaved(STORAGE_KEY);
 let basenames = new Set(files.map(exeBasename));
+let reported: readonly string[] = readSaved(REPORTED_KEY);
+let reportedBasenames = new Set(reported.map(exeBasename));
 
-function readSaved(): string[] {
+function readSaved(key: string): string[] {
   try {
-    const parsed: unknown = JSON.parse(
-      hostStorage()?.getItem(STORAGE_KEY) ?? "[]",
-    );
+    const parsed: unknown = JSON.parse(hostStorage()?.getItem(key) ?? "[]");
     return Array.isArray(parsed) ? validFiles(parsed) : [];
   } catch {
     return [];
@@ -53,7 +58,32 @@ function validFiles(values: readonly unknown[]) {
 }
 
 export function isPerFolderBasename(basename: string) {
-  return basenames.has(basename);
+  return basenames.has(basename) || reportedBasenames.has(basename);
+}
+
+/** Whether the player reported this name here. The server may still know one
+ *  game for it, so its answer is a choice and never a match. */
+export function isReportedFile(exeName: string) {
+  return reportedBasenames.has(exeBasename(exeName));
+}
+
+export function addReportedFile(exeName: string) {
+  saveReported(validFiles([...reported, exeName]));
+}
+
+/** For tests: "Reset local data" clears the whole storage. */
+export function forgetReportedFiles() {
+  saveReported([]);
+}
+
+function saveReported(next: readonly string[]) {
+  reported = next;
+  reportedBasenames = new Set(next.map(exeBasename));
+  try {
+    hostStorage()?.setItem(REPORTED_KEY, JSON.stringify(next));
+  } catch {
+    // The name still counts until the app closes.
+  }
 }
 
 /**

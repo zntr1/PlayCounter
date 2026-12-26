@@ -251,7 +251,7 @@ describe("Correct your history: the practice", () => {
     expect(target().textContent).toContain("Combined session");
     expect(target().textContent).toContain("2h 10m");
     expect(dialog.textContent).toContain(
-      "The 15m between them count as playtime.",
+      "The 15m gap between them will count as playtime.",
     );
     await click(control("Combine"));
     expect(rows()).toHaveLength(5);

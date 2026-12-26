@@ -101,7 +101,7 @@ export function WelcomePrompt() {
                   </span>
                   <span className="mt-1 block text-sm leading-5 text-text-muted">
                     {t(
-                      "Show Play buttons for games PlayCounter can start directly. This is optional, and you can turn it off anytime in Settings if you don't need it or find it annoying.",
+                      "Show Play buttons for games PlayCounter can start directly. This is optional, and you can turn it off anytime in Settings if you don't need it.",
                     )}
                   </span>
                 </span>

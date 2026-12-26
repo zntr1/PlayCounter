@@ -331,7 +331,7 @@ it("confirms before sharing an unknown file, then shares it", async () => {
   await pickFile(HADES_EXE);
   await click("Add game");
 
-  expect(text()).toContain("PlayCounter does not know Hades.exe yet.");
+  expect(text()).toContain("PlayCounter doesn't recognize Hades.exe yet.");
   expect(
     fetchMock.mock.calls.some(([url]) =>
       String(url).endsWith("/api/community/suggestions"),

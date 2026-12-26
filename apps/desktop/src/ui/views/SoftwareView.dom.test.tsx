@@ -73,7 +73,7 @@ it("opens the stats on click, but not from the card's menu", async () => {
     );
   });
   const copy = [...document.querySelectorAll<HTMLElement>("button")].find(
-    (button) => button.textContent?.includes("Copy File Name"),
+    (button) => button.textContent?.includes("Copy file name"),
   )!;
   await act(async () => copy.click());
   expect(detailsOpen()).toBe(false);

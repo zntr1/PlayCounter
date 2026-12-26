@@ -232,7 +232,7 @@ export const pcsx2Adapter: EmulatorAdapter = {
   platformLabel: "PlayStation 2",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("PlayStation 2 games, mappings, and emulator playtime");
+    return t("PlayStation 2 games, matches, and emulator playtime");
   },
   exeNames: PCSX2_EXE_NAMES,
   launch: {

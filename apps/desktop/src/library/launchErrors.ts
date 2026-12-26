@@ -32,7 +32,7 @@ export function libraryLaunchErrorMessage(
       return {
         title: t("Could not start {{gameName}}", { gameName }),
         detail: t(
-          "PlayCounter could not read this {{providerLabel}} entry. Import your {{providerLabel}} library again.",
+          "PlayCounter couldn't read this {{providerLabel}} game. Import your {{providerLabel}} library again.",
           { providerLabel },
         ),
       };

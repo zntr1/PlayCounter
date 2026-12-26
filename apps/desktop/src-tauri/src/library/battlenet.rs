@@ -238,11 +238,11 @@ fn find_executables(
             .filter(|candidate| game_executable(&candidate.file_name))
             .collect();
         if capped {
-            return Err(format!("The executable scan for {id} was incomplete. Try again after Battle.net finishes updating."));
+            return Err(format!("The file scan for {id} was incomplete. Try again after Battle.net finishes updating."));
         }
     }
     if executables.is_empty() {
-        return Err(format!("{id} has no installed game executable yet. Finish installing it in Battle.net, then scan again."));
+        return Err(format!("{id} has no game file yet. Finish installing it in Battle.net, then scan again."));
     }
     Ok(executables)
 }
@@ -280,7 +280,7 @@ fn inspect_install(
     let product = catalog.iter().find(|product| product.id == install.id);
     if product.is_none() && install.id.starts_with("wow") {
         return Err(format!(
-            "{} needs a supported variant folder before it can be imported.",
+            "{} couldn't be imported because PlayCounter couldn't find its game folder.",
             install.id
         ));
     }

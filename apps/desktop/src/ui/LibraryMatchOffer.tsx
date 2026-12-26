@@ -39,7 +39,7 @@ export function LibraryMatchOffer({
         aria-label={t("Review tracking match for {{gameName}}", { gameName })}
         aria-description={
           sourceLabel
-            ? t("Executable match from {{sourceLabel}}", { sourceLabel })
+            ? t("Game file match from {{sourceLabel}}", { sourceLabel })
             : undefined
         }
         className="group/match flex min-w-0 flex-1 items-center gap-2 py-2 pl-2.5 pr-1.5 text-left transition-colors hover:bg-success-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-success"
@@ -72,7 +72,7 @@ export function LibraryMatchOffer({
           "Dismiss tracking match for {{gameName}} until next startup",
           { gameName },
         )}
-        title={t("Not now — remind me next startup")}
+        title={t("Not now, remind me next startup")}
         className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-text-faint transition-colors hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-success"
       >
         <X size={14} />

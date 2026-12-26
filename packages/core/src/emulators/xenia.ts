@@ -85,7 +85,7 @@ export const xeniaAdapter: EmulatorAdapter = {
   platformLabel: "Xbox 360",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("Xbox 360 games, mappings, and emulator playtime");
+    return t("Xbox 360 games, matches, and emulator playtime");
   },
   exeNames: ["xenia_canary.exe", "xenia.exe"],
   launch: {

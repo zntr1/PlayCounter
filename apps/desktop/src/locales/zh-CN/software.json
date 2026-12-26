@@ -8,11 +8,11 @@
   "Running": "运行中",
   "{{format}} today": "今天 {{format}}",
   "(running)": "（运行中）",
-  "Change Art": "更改图片",
-  "Use Default Art": "使用默认图片",
-  "Copy File Name": "复制文件名",
+  "Change art": "更改图片",
+  "Use default art": "使用默认图片",
+  "Copy file name": "复制文件名",
   "Not Software": "不是软件",
-  "Ignore This App": "忽略此应用",
+  "Ignore this app": "忽略此应用",
   "Cards": "卡片",
   "List": "列表",
   "{{label}} view": "{{label}} 视图",
@@ -25,7 +25,7 @@
   "First tracked": "首次记录",
   "Last used": "上次使用",
   "Average day": "日均",
-  "Longest day": "最长的一天",
+  "Longest day": "单日最长",
   "Software": "软件",
   "{{name}}, details": "{{name}}，详情",
   "{{name}} · this week {{format}}\n{{join}}": "{{name}} · 本周 {{format}}\n{{join}}",
@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} 已回到“已发现”",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "你分享的建议已撤回。可以在那里将它添加为游戏，或者忽略它。",
   "Add it as a game there, or ignore it.": "可以在那里将它添加为游戏，或者忽略它。",
-  "Software tracks daily time instead of sessions — that's what each app's stats show.": "软件按天统计时长，而非单次游玩记录——这正是各应用统计所展示的数据。"
+  "Software tracks daily time instead of sessions, so that's what each app's stats show.": "软件按天统计时长，而非按单次游玩记录计算，各应用的统计数据也以此为准。"
 }

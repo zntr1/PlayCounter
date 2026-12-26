@@ -19,7 +19,7 @@
   "Bring an existing game library into PlayCounter": "Bring an existing game library into PlayCounter",
   "Loading importer…": "Loading importer…",
   "Discovered": "Discovered",
-  "Apps found on your system, ready to match": "Apps found on your system, ready to match",
+  "Apps found on this PC, ready to match": "Apps found on this PC, ready to match",
   "My History": "My History",
   "Your past play sessions": "Your past play sessions",
   "Achievements": "Achievements",
@@ -59,7 +59,7 @@
   "Startup setting failed": "Startup setting failed",
   "Notifications": "Notifications",
   "Dismiss notification": "Dismiss notification",
-  "Checking backend health - {{apiEndpoint}}": "Checking backend health - {{apiEndpoint}}",
+  "Checking connection to PlayCounter ({{apiEndpoint}})": "Checking connection to PlayCounter ({{apiEndpoint}})",
   "Online": "Online",
   "Offline": "Offline",
   "Reconnecting": "Reconnecting",
@@ -70,8 +70,8 @@
   "preparing update": "preparing update",
   "downloading {{downloaded}} of {{bytes}}": "downloading {{downloaded}} of {{bytes}}",
   "Ctrl F": "Ctrl F",
-  "Search games...": "Search games...",
-  "Search history...": "Search history...",
+  "Search games…": "Search games…",
+  "Search history…": "Search history…",
   "Search your history": "Search your history",
   "Search your games": "Search your games",
   "Search your games (opens My Games)": "Search your games (opens My Games)",
@@ -195,5 +195,6 @@
   "Hold 2 sec · Return to game": "Hold 2 sec · Return to game",
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game",
   "Tier list": "Tier list",
-  "Your games from S to F, in your order": "Your games from S to F, in your order"
+  "Your games from S to F, in your order": "Your games from S to F, in your order",
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”."
 }

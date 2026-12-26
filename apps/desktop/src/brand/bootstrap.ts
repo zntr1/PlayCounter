@@ -51,7 +51,7 @@ void startApp().catch((error: unknown) => {
   const label = document.querySelector<HTMLElement>(".pc-boot-status");
   if (label)
     label.textContent = checkingVisit
-      ? bootTexts["Couldn't finish leaving guest mode. Check access to the owner's data and try again."]
+      ? bootTexts["Couldn't switch back to the owner's library. Close any other PlayCounter windows and try again."]
       : bootTexts["PlayCounter couldn't start. Please try again."];
   const retry = document.querySelector<HTMLButtonElement>("#pc-boot-retry");
   if (retry) {
@@ -78,7 +78,7 @@ function showBootTexts() {
   // Also picks the right font, e.g. for Chinese.
   document.documentElement.lang = bootLanguage;
   const status = document.querySelector<HTMLElement>(".pc-boot-status");
-  if (status) status.textContent = bootTexts["Loading your games.."];
+  if (status) status.textContent = bootTexts["Loading your games…"];
   const retry = document.getElementById("pc-boot-retry");
   if (retry) retry.textContent = bootTexts["Try again"];
   document

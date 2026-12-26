@@ -80,7 +80,7 @@ it("waits for pending work, keeps only paused backup preferences, and blocks lat
   expect(relaunchMock).toHaveBeenCalledOnce();
   expect(() =>
     persistence.writePersistedRecord({ sessions: ["late"] }),
-  ).toThrow("being reset");
+  ).toThrow("is resetting");
   await backups.runAutomaticBackup(true);
   expect(invokeMock).toHaveBeenCalledTimes(1);
 });

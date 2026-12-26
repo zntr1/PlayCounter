@@ -336,7 +336,7 @@ it("says in Customize that Covers keeps its own badge choices", async () => {
   await render();
   await openCustomize();
   const note =
-    "Covers view has its own settings here — all start off by default.";
+    "Covers view has its own settings here. All start off by default.";
   expect(document.body.textContent).toContain(note);
   // Tracking warnings are one switch for every view.
   expect(box("#library-show-tracking-warnings").disabled).toBe(false);

@@ -19,7 +19,7 @@
   "Bring an existing game library into PlayCounter": "Traga para o PlayCounter uma biblioteca de jogos que você já tem",
   "Loading importer…": "Carregando importador…",
   "Discovered": "Descobertos",
-  "Apps found on your system, ready to match": "Apps encontrados no seu sistema, prontos para associar",
+  "Apps found on this PC, ready to match": "Apps encontrados neste PC, prontos para associar",
   "My History": "Meu histórico",
   "Your past play sessions": "Suas sessões de jogo anteriores",
   "Achievements": "Conquistas",
@@ -59,7 +59,7 @@
   "Startup setting failed": "Falha ao alterar a configuração de inicialização",
   "Notifications": "Notificações",
   "Dismiss notification": "Dispensar notificação",
-  "Checking backend health - {{apiEndpoint}}": "Verificando o back-end: {{apiEndpoint}}",
+  "Checking connection to PlayCounter ({{apiEndpoint}})": "Verificando conexão com o PlayCounter ({{apiEndpoint}})",
   "Online": "Online",
   "Offline": "Offline",
   "Reconnecting": "Reconectando",
@@ -70,8 +70,8 @@
   "preparing update": "preparando atualização",
   "downloading {{downloaded}} of {{bytes}}": "baixando {{downloaded}} de {{bytes}}",
   "Ctrl F": "Ctrl F",
-  "Search games...": "Buscar jogos…",
-  "Search history...": "Buscar no histórico…",
+  "Search games…": "Buscar jogos…",
+  "Search history…": "Buscar no histórico…",
   "Search your history": "Buscar no seu histórico",
   "Search your games": "Buscar nos seus jogos",
   "Search your games (opens My Games)": "Buscar nos seus jogos (abre Meus jogos)",
@@ -195,5 +195,6 @@
   "Hold 2 sec · Return to game": "Segure 2 s · Voltar ao jogo",
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Segure {{viewButton}} e {{bumper}} por dois segundos para voltar ao jogo em execução",
   "Tier list": "Lista de tiers",
-  "Your games from S to F, in your order": "Seus jogos de S a F, na sua ordem"
+  "Your games from S to F, in your order": "Seus jogos de S a F, na sua ordem",
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Dois jogos com o mesmo .exe? Informe isso no jogo em Meus jogos: “Informar associação incorreta” e depois “Vários jogos usam este nome de arquivo”."
 }

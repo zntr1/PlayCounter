@@ -12,6 +12,7 @@ import {
   changeCustomGameLocally,
   findGameMatches,
   rejectFileForGame,
+  reportSharedFile,
   removeOwnGameFile,
   reportNegativeMatch,
   submitLocalLinkToCommunity,
@@ -656,8 +657,82 @@ it("asks which file is wrong and reports only that file", async () => {
   await act(async () => dialogButton("Ignore and report")!.click());
 
   expect(reportNegativeMatch).toHaveBeenCalledOnce();
-  expect(reportNegativeMatch).toHaveBeenCalledWith(NEVER_RAN_FILE.exeName, []);
+  expect(reportNegativeMatch).toHaveBeenCalledWith(
+    NEVER_RAN_FILE.exeName,
+    [],
+    undefined,
+  );
 });
+
+it.each([false, true])(
+  "offers to keep or delete only the picked file's recorded playtime (delete=%s)",
+  async (remove) => {
+    vi.mocked(reportNegativeMatch).mockResolvedValue({
+      localBlockApplied: true,
+      ignoreFileUpdated: true,
+      report: "recorded",
+    });
+    const main = DATABASE_FILE.exeName;
+    const helper = "DAHelper.exe";
+    const recorded = ranAs(2, helper.toLowerCase(), { durationSeconds: 5260 });
+    useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+    useAppStore
+      .getState()
+      .setExeCacheEntry({ ...DATABASE_FILE, exeName: helper });
+    useAppStore.setState({
+      recentSessions: [
+        ranAs(1, main),
+        recorded,
+        ranAs(3, helper, { origin: "manual" }),
+      ],
+    });
+    await act(() => root.render(<LibraryTestShell />));
+    await reportFromCard();
+    await act(async () => fileChoice(helper)!.click());
+    await clickButtonWith("part of the game");
+    expect(menuText()).toContain("1 session");
+    expect(menuText()).toContain("1h 27m");
+    expect(menuText()).toContain("synced devices");
+    await act(async () => dialogButton("Back")!.click());
+    expect(reportNegativeMatch).not.toHaveBeenCalled();
+    await clickButtonWith("part of the game");
+    await clickButtonWith(
+      remove ? "Ignore + delete 1 session" : "Ignore and keep playtime",
+    );
+    expect(reportNegativeMatch).toHaveBeenCalledWith(
+      helper,
+      [],
+      remove ? expect.objectContaining({ sessions: [recorded] }) : undefined,
+    );
+  },
+);
+
+it.each([
+  ["recorded", "Thanks, DAOrigin.exe has been reported", "the next time it runs"],
+  ["failed", "The report could not be sent", "Nothing was changed"],
+] as const)(
+  "reports the picked file as shared by several games (%s)",
+  async (report, title, detail) => {
+    vi.mocked(reportSharedFile).mockResolvedValue({ report, running: false });
+    useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+    useAppStore.getState().setExeCacheEntry(NEVER_RAN_FILE);
+    await act(() => root.render(<LibraryTestShell />));
+    await reportFromCard();
+    await act(async () => fileChoice(NEVER_RAN_FILE.exeName)!.click());
+    await clickButtonWith("Several games use this file name");
+    expect(reportSharedFile).not.toHaveBeenCalled();
+    await clickButtonWith("Report DAOrigin.exe");
+
+    expect(reportSharedFile).toHaveBeenCalledExactlyOnceWith("DAOrigin.exe", {
+      gameId: DATABASE_FILE.gameId,
+      source: DATABASE_FILE.source,
+    });
+    expect(reportNegativeMatch).not.toHaveBeenCalled();
+    const toast = useAppStore.getState().toasts.at(-1);
+    expect(toast?.title).toBe(title);
+    expect(toast?.detail).toContain(detail);
+  },
+);
 
 it("shows how each file ran in Details and reports the file picked there", async () => {
   useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
@@ -706,7 +781,7 @@ it("sends a different game for the reported file, not the user's own file on the
   await reportFromCard();
   await clickButtonWith("a different game");
   const input = document.querySelector<HTMLInputElement>(
-    'input[placeholder="Search by game title or IGDB ID..."]',
+    'input[placeholder="Search by game title or IGDB ID…"]',
   )!;
   await act(() => {
     Object.getOwnPropertyDescriptor(

@@ -208,7 +208,7 @@ const counterBoxKey = hotkey(
 );
 const counterUndoKey = hotkey(
   "counterUndoHotkey",
-  () => t("Undo last count"),
+  () => t("Take one back"),
   () =>
     t(
       "Undoes the last count if you hit a key by mistake. You can set a key for each counter in the counter box or Game Details.",
@@ -403,7 +403,7 @@ const GROUPS: SettingsGroupDef[] = [
     title: () => t("Keyboard shortcuts"),
     description: () =>
       t(
-        "Global hotkeys work while PlayCounter is running, including in the system tray.",
+        "These shortcuts work anytime PlayCounter is running, even when it's minimized to the tray.",
       ),
     dataTour: "settings-shortcuts",
     guide: "while-you-play",
@@ -733,7 +733,7 @@ const GROUPS: SettingsGroupDef[] = [
     title: () => t("Game launching"),
     description: () =>
       t(
-        "Decide whether PlayCounter may remember game files on this PC, start games for you, and be steered with a controller.",
+        "Choose whether PlayCounter remembers game locations, starts games for you, and works with a controller.",
       ),
     dataTour: "settings-launcher",
     foot: () =>
@@ -906,7 +906,7 @@ const GROUPS: SettingsGroupDef[] = [
             children: [
               {
                 id: "emulatorContentLookup",
-                title: () => t("Look up recognized content"),
+                title: () => t("Look up emulator games"),
                 description: () =>
                   t(
                     "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles are not sent.",
@@ -925,7 +925,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Detected emulators"),
             description: () =>
               t(
-                "Ignored emulators are hidden and no games inside them are tracked. Existing games, mappings, and history are preserved.",
+                "Ignored emulators are hidden and won't be tracked. Your existing games and play history are kept.",
               ),
             keywords: () => [
               t("Change program"),
@@ -1118,7 +1118,7 @@ const GROUPS: SettingsGroupDef[] = [
     title: () => t("Backup & transfer"),
     description: () =>
       t(
-        "Protect your play history, notes, playthroughs, and shelves, or move them to another PC. Backups are plain JSON files.",
+        "Protect your play history, notes, playthroughs, and shelves, or move them to another PC. Backups are simple files you can save or copy anywhere.",
       ),
     dataTour: "settings-backup",
     guide: "backup-data",
@@ -1155,7 +1155,7 @@ const GROUPS: SettingsGroupDef[] = [
             title: () => t("Export data"),
             description: () =>
               t(
-                "Save your history, notes, playthroughs, shelves, game cache, and settings to a JSON file you can copy to another PC.",
+                "Save your games, play history, notes, playthroughs, shelves, and settings to a backup file you can copy to another PC.",
               ),
             Row: ExportDataRow,
           },

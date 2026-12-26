@@ -8,7 +8,7 @@ export type RateLimitScope = "origin" | "endpoint";
 
 export function rateLimitMessage() {
   return t(
-    "The server is temporarily busy. Please try this action again after the pause.",
+    "PlayCounter is busy right now. Please wait a moment and try again.",
   );
 }
 

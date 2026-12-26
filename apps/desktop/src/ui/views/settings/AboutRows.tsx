@@ -98,9 +98,9 @@ export function AppUpdatesRow({ disabled }: SettingsRowProps) {
         ? t("Downloading and installing {{progressLabel}}", {
             progressLabel: formatBytesProgress(progress),
           })
-        : t("Preparing update...")
+        : t("Preparing update…")
       : state === "checking"
-        ? t("Checking for updates...")
+        ? t("Checking for updates…")
         : isOffline
           ? t("Update checks unavailable offline.")
           : available

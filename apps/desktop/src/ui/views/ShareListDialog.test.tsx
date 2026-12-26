@@ -138,7 +138,7 @@ const openLists = () =>
 async function openList() {
   await act(async () => root.render(createElement(TierListView)));
   await openLists();
-  await click("Own lists");
+  await click("My lists");
   await click("Soulslikes");
 }
 async function openShare() {
@@ -190,7 +190,7 @@ describe("creating a link", () => {
     expect(
       dialog().querySelector("[data-share-unranked]")!.textContent,
     ).toContain("Bloodborne");
-    expect(text()).toContain("doesn't have them: My mod");
+    expect(text()).toContain("Left out (not in the game database): My mod");
     await click("Create link");
     expect(created()[0].games).toEqual([1, 2]);
   });
@@ -279,8 +279,8 @@ describe("creating a link", () => {
       new AccountApiError(422, "", { code: "games-unknown", igdbIds: [1] }),
     );
     await click("Create link");
-    expect(alert()).toContain("left out now");
-    expect(text()).toContain("doesn't have them: Bloodborne, My mod");
+    expect(alert()).toContain("were left out");
+    expect(text()).toContain("Left out (not in the game database): Bloodborne, My mod");
     await click("Create link");
     expect(created()[1].games).toEqual([2]);
   });
@@ -303,7 +303,7 @@ describe("creating a link", () => {
       new AccountApiError(403, "", { code: "publishing-blocked" }),
     );
     await click("Create link");
-    expect(alert()).toContain("can't create links any more");
+    expect(alert()).toContain("can't create links anymore");
   });
 });
 
@@ -509,7 +509,7 @@ describe("pasting a link", () => {
     expect(alert()).toContain("isn't a link to a shared tier list");
     expect(asked.filter((url) => url.includes("/api/shares/"))).toEqual([]);
     await type("Link to the tier list", `playcounter.app/l/${TOKEN}`);
-    expect(alert()).toContain("opens nothing");
+    expect(alert()).toContain("doesn't work anymore");
     expect(
       find("Create list").every(
         (element) => (element as HTMLButtonElement).disabled,

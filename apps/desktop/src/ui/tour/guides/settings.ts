@@ -143,7 +143,7 @@ export function settingsGuide(): TourDefinition {
         allow: [row("trackTools"), a("settings-sharing")],
         title: t("Software and what you share"),
         body: t(
-          "<b>Track software</b> times apps like Discord separately from games. <b>Share apps you ignore</b> sends only the filename, platform, and an anonymous ID — never your playtime.",
+          "<b>Track software</b> times apps like Discord separately from games. <b>Share apps you ignore</b> sends only the filename, platform, and an anonymous ID, never your playtime.",
         ),
       },
       {

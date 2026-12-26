@@ -661,7 +661,7 @@ function HabitFacts({
   const facts: Array<{ label: string; value: string; detail: string }> = [];
   if (habits.favoriteWeekday) {
     facts.push({
-      label: t("Favourite day"),
+      label: t("Favorite day"),
       value: weekdayNames("long")[habits.favoriteWeekday.index],
       detail: t("{{percent}} of playtime", {
         percent: formatPercent(habits.favoriteWeekday.share),
@@ -690,7 +690,7 @@ function HabitFacts({
   facts.push({
     label: t("Night owl"),
     value: formatPercent(habits.lateNightShare),
-    detail: t("played between midnight and 5"),
+    detail: t("played between midnight and 5 AM"),
   });
   facts.push({
     label: t("Games played"),

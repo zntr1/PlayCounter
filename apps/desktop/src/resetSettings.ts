@@ -9,7 +9,7 @@ const t = getT("settings");
 /** Restore app preferences without touching library data or backup preferences. */
 export async function resetSettings() {
   if (isPersistenceSuspended())
-    throw new Error(t("PlayCounter is being reset."));
+    throw new Error(t("PlayCounter is resetting. Please wait a moment."));
   const defaults = createDefaultSettings();
   // A dev build never writes its Run value by itself (see App.tsx).
   if (!import.meta.env.DEV) {

@@ -78,7 +78,7 @@ export function emulatorShareControl(
     return {
       ...base,
       disabled: true,
-      reason: t("This server does not accept emulator matches yet."),
+      reason: t("Sharing emulator matches isn't available right now."),
     };
   }
   return { ...base, disabled: false };

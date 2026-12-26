@@ -223,7 +223,11 @@ import {
   playthroughName
 } from "@playcounter/core/personalLibrary";
 import { applyTheme } from "./theme";
-import { loadThisPc, playedHere } from "./thisPc";
+import { loadThisPc, playedHere, thisPcName } from "./thisPc";
+import {
+  fileIgnoreHistory,
+  type FileIgnoreHistory,
+} from "./library/fileIgnoreHistory";
 import { prepareLap, type LapKind } from "./playthroughLap";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
@@ -280,7 +284,11 @@ import {
   runtimeSeconds,
 } from "./library/folderRuntime";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
-import { setPerFolderFiles } from "@playcounter/core/library/perFolderFiles";
+import {
+  addReportedFile,
+  isReportedFile,
+  setPerFolderFiles,
+} from "@playcounter/core/library/perFolderFiles";
 import {
   reverseResolveLibraryGame,
   searchLibraryGames,
@@ -715,7 +723,7 @@ async function finishTrackerStartup() {
     useAppStore
       .getState()
       .setRuntimeError(
-        t("Tauri command failed: {{error}}", { error: formatError(error) }),
+        t("PlayCounter couldn't finish that action: {{error}}", { error: formatError(error) }),
       );
   }
 
@@ -1122,7 +1130,7 @@ async function loadIgnoredProcesses() {
     useAppStore.getState().setIgnoredProcesses(launcherBlacklist, null);
     logRuntime(`ignored process list failed: ${formatError(error)}`);
     useAppStore.getState().setRuntimeError(
-      t("Ignored process list failed: {{error}}", {
+      t("Couldn't load your ignored apps list: {{error}}", {
         error: formatError(error),
       }),
     );
@@ -1579,7 +1587,7 @@ export async function chooseLaunchTarget(
   });
   if (typeof selected !== "string") return null;
   if (!isWindowsExecutablePath(selected)) {
-    throw new Error(t("Pick an .exe file with a full Windows path."));
+    throw new Error(t("Pick an .exe file saved on this PC."));
   }
   const baseName = launchFileBaseName(selected);
   const exeName =
@@ -1616,7 +1624,7 @@ export async function chooseEmulatorBinary(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorBinaryPath(emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} program with a full Windows path.", {
+      t("Pick a supported {{label}} program saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -1655,7 +1663,7 @@ export async function chooseEmulatorLaunchFile(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(mapping.emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} game file with a full Windows path.", {
+      t("Pick a supported {{label}} game file saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -1886,7 +1894,7 @@ export async function startEmulatorGame(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} game file with a full Windows path.", {
+      t("Pick a supported {{label}} game file saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -3138,7 +3146,7 @@ async function resolveProcesses(
     const found = resultsByExe.get(processCacheKey(process));
     // Failed batches stay uncached so a later scan can retry them.
     if (!found) continue;
-    const result = withoutRejectedGames(found, process.exeName);
+    const result = serverResult(found, process.exeName);
     if (result.game?.kind === "tool") {
       if (result.collidingGames?.length) {
         const match = await resolveCollision(
@@ -3365,7 +3373,7 @@ async function queryProcessMatches(
           "match API unavailable; leaving uncached executables pending",
         );
       } else {
-        matchLookupError = t("Match API failed: {{error}}", {
+        matchLookupError = t("Couldn't look up this game right now: {{error}}", {
           error: formatError(error),
         });
         state.setRuntimeError(matchLookupError);
@@ -3409,7 +3417,7 @@ async function checkCommunityUpgrades(processes: ProcessSnapshot[]) {
 
       const body = response.data;
       for (const found of body.matches) {
-        const result = withoutRejectedGames(found, found.key);
+        const result = serverResult(found, found.key);
         const aliases = result.communityGameAliases;
         if (result.game?.kind === "tool") {
           await applyToolReclassification(
@@ -4155,7 +4163,7 @@ export async function lookupFolderExecutables(
     for (const result of response.data.matches) {
       results.set(
         result.key.toLowerCase(),
-        withoutRejectedGames(result, result.key),
+        serverResult(result, result.key),
       );
     }
   }
@@ -4462,7 +4470,7 @@ export async function searchEmulatorGames(
     platform &&
     (response.ok ? response.data.platform !== platform : response.status === 400)
   ) {
-    throw new Error(getT("emulators")("This server cannot filter by platform."));
+    throw new Error(getT("emulators")("Platform filtering isn't available right now."));
   }
   if (response.status === 400) {
     // Older backends without this emulator's resolver reject the emulatorId
@@ -4559,7 +4567,7 @@ export async function shareEmulatorMapping(
       body.status !== "rejected" &&
       body.status !== "already_curated"
     ) {
-      throw new Error(t("Invalid emulator suggestion response."));
+      throw new Error(t("PlayCounter couldn't finish sharing that emulator match. Try again in a moment."));
     }
     const share: EmulatorMappingShare = {
       status: body.status,
@@ -5440,7 +5448,7 @@ export async function markExecutableAsSoftware(
     );
     if (!response.ok) throw responseError(response);
     const result = response.data;
-    if (result.id === undefined) throw new Error(t("Unexpected response"));
+    if (result.id === undefined) throw new Error(t("Something went wrong. Please try again."));
     const entry = useAppStore.getState().exeCache.get(exeName.toLowerCase());
     if (entry?.state !== "tool") return { kind: "submitted" };
     if (result.verified) {
@@ -5832,6 +5840,23 @@ function backfillTrackedRuntime(exeName: string, game: Game, exePath?: string) {
   );
 }
 
+/** What the server says about a file, after the player's own word on it. */
+function serverResult(
+  found: MatchProcessesResponse["matches"][number],
+  exeName: string,
+): MatchProcessesResponse["matches"][number] {
+  const result = withoutRejectedGames(found, exeName);
+  // The player reported that several games use this name. Until review says
+  // so too, the server still answers with the one game it knows: a choice.
+  if (!result.game || result.game.kind === "tool" || !isReportedFile(exeName))
+    return result;
+  return {
+    ...result,
+    game: null,
+    ambiguousGames: [result.game, ...(result.ambiguousGames ?? [])],
+  };
+}
+
 // A game the user said a file doesn't belong to never comes back for that
 // file from the server: not as its match, not in a picker, not as a pending
 // or colliding game. Local filtering cannot turn a picker into a trusted match.
@@ -5979,6 +6004,70 @@ export async function rejectFileForGame(
         )
       : "skipped";
   return { report };
+}
+
+export type SharedFileReportOutcome = {
+  report: NegativeReportOutcome["report"];
+  /** A copy runs now. Its folder keeps the game it counts as, with the
+   *  running session, until the player picks another one. */
+  running: boolean;
+};
+
+/**
+ * "Several games use this file name" in the report picker: SkyrimSE.exe
+ * starts Skyrim and Enderal (docs/shared-exe-report-plan.md). Review hears it
+ * and can link the file per folder for everyone; on this PC that counts at
+ * once. A report that did not arrive changes nothing, so it can be sent again.
+ */
+export async function reportSharedFile(
+  exeName: string,
+  game: { gameId: number; source: GameSource | null },
+): Promise<SharedFileReportOutcome> {
+  const report = await submitIdentifierReport(
+    exeName,
+    game.source === "igdb" || game.source === "community"
+      ? { gameId: game.gameId, gameSource: game.source }
+      : undefined,
+    "shared_name",
+  );
+  if (report === "failed" || report === "skipped")
+    return { report, running: false };
+
+  addReportedFile(exeName);
+  const key = exeName.toLowerCase();
+  const state = useAppStore.getState();
+  const session = state.activeSessions.find(
+    (active) =>
+      active.exeName.toLowerCase() === key &&
+      !active.timer &&
+      !active.console &&
+      !active.emulator,
+  );
+  const running = session && runningGenericCopy(session);
+  if (
+    session &&
+    running &&
+    !resolveScopedLink(running, state.scopedExeLinks)
+  ) {
+    linkExecutableGame(running, {
+      id: session.gameId,
+      igdbId: session.igdbId,
+      name: session.gameName,
+      coverUrl: session.coverUrl,
+      source: session.source ?? "igdb",
+    });
+  }
+  // The name link is dropped, not moved to the remembered Play file: that is
+  // the last copy that ran, so often the other game's. A running game whose
+  // folder is unknown keeps it until the next start.
+  if (state.exeCache.get(key)?.state === "matched" && (!session || running)) {
+    state.removeExeCacheEntry(exeName);
+  }
+  state.removeLaunchTarget(exeName);
+  persist();
+  void requestProcessScan("after shared file reported");
+  logRuntime(`shared file reported ${exeName}`);
+  return { report, running: Boolean(running) };
 }
 
 function cacheMatchResult(
@@ -6560,6 +6649,7 @@ export async function reportNegativeMatch(
   exeName: string,
   /** Where the reported copies run from; Game.exe is ignored per folder. */
   exePaths: readonly (string | null | undefined)[] = [],
+  deleteHistory?: FileIgnoreHistory,
 ): Promise<NegativeReportOutcome> {
   const key = exeName.toLowerCase();
   const state = useAppStore.getState();
@@ -6573,7 +6663,11 @@ export async function reportNegativeMatch(
       ? { gameId: existing.gameId, gameSource: existingSource }
       : undefined;
 
-  const localOutcome = await ignoreProcessLocally(exeName, exePaths);
+  const localOutcome = await ignoreProcessLocally(
+    exeName,
+    exePaths,
+    deleteHistory,
+  );
   // Game.exe names no game for anyone else: it is never reported.
   const report = isGenericExeName(exeName)
     ? "skipped"
@@ -6607,10 +6701,13 @@ function applyLocalNameIgnore(exeName: string) {
 async function ignoreProcessLocally(
   exeName: string,
   exePaths: readonly (string | null | undefined)[] = [],
+  deleteHistory?: FileIgnoreHistory,
 ): Promise<LocalProcessIgnoreOutcome> {
   const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
   if (folderOutcome) return folderOutcome;
   const key = exeName.toLowerCase();
+  // Check the match before removing its cache entry.
+  if (deleteHistory) removeConfirmedFileSessions(exeName, deleteHistory);
   applyLocalNameIgnore(exeName);
   persist();
 
@@ -6627,6 +6724,21 @@ async function ignoreProcessLocally(
     localBlockApplied: useAppStore.getState().blacklist.has(key),
     ignoreFileUpdated,
   };
+}
+
+function removeConfirmedFileSessions(exeName: string, history: FileIgnoreHistory) {
+  const state = useAppStore.getState();
+  const current = fileIgnoreHistory(state, history.game, exeName, thisPcName());
+  if (!current) return;
+  // A session that arrived or changed while the dialog was open was never
+  // confirmed for deletion, even if it has the same ID as an earlier one.
+  const confirmed = new Set(history.sessions);
+  const remove = new Set(current.sessions.filter((s) => confirmed.has(s)));
+  if (!remove.size) return;
+  useAppStore.setState({
+    recentSessions: state.recentSessions.filter((s) => !remove.has(s)),
+  });
+  evaluateAndStoreMilestones();
 }
 
 /**
@@ -7030,8 +7142,9 @@ export async function dismissAmbiguousMatch(exeName: string) {
 export async function ignoreTrackedProcessLocally(
   exeName: string,
   exePath?: string | null,
+  deleteHistory?: FileIgnoreHistory,
 ) {
-  const outcome = await ignoreProcessLocally(exeName, [exePath]);
+  const outcome = await ignoreProcessLocally(exeName, [exePath], deleteHistory);
   void requestProcessScan("after tracked process ignored");
   logRuntime(`tracked process ignored locally ${exeName}`);
   return outcome;
@@ -7216,7 +7329,7 @@ export async function checkBackendHealth() {
     const detail =
       error instanceof DOMException &&
       (error.name === "AbortError" || error.name === "TimeoutError")
-        ? t("Health check timed out")
+        ? t("PlayCounter couldn't reach its server in time.")
         : formatError(error);
     setBackendHealth("offline", detail);
   }
@@ -7395,7 +7508,7 @@ export function persist() {
       tone: "error",
       title: t("Changes could not be saved"),
       detail: t(
-        "Local storage is unavailable or full. Your in-memory history was kept.",
+        "PlayCounter couldn't save to this PC because storage is full or unavailable. Your sessions are still loaded for now, so free up space or export a backup before closing.",
       ),
     });
   }
@@ -8167,7 +8280,7 @@ export async function cancelCommunitySuggestion(
     return { kind: "offline" };
   }
   if (!state.installUuid) {
-    return { kind: "failed", error: t("No install identity available.") };
+    return { kind: "failed", error: t("PlayCounter couldn't verify this installation. Restart the app and try again.") };
   }
   if (isUnavailable(communityCancelUnavailable, state.settings.apiEndpoint)) {
     return { kind: "unavailable" };
@@ -8390,7 +8503,7 @@ export async function submitLocalLinkToCommunity(
       applyLocalLinkGameMatch(ref, result.igdbGame);
       return { kind: "already-known" };
     }
-    if (result.id === undefined) throw new Error(t("Unexpected response"));
+    if (result.id === undefined) throw new Error(t("Something went wrong. Please try again."));
     if (result.verified) {
       // This match was approved before the import. Apply it as database truth
       // instead of making the imported link look like a freshly approved
@@ -9377,7 +9490,7 @@ export function setGamePlaytime(params: {
   aliases?: GameAliasRef[];
 }) {
   if (!Number.isFinite(params.targetSeconds)) {
-    throw new Error(t("Playtime must be a finite number"));
+    throw new Error(t("Enter a valid playtime."));
   }
   const targetSeconds = Math.max(0, Math.round(params.targetSeconds));
   if (targetSeconds > 0 && targetSeconds < 60) {
@@ -10070,7 +10183,7 @@ async function runProcessScan(reason: string) {
     useAppStore
       .getState()
       .setRuntimeError(
-        t("Process scan failed: {{error}}", { error: formatError(error) }),
+        t("Couldn't check running games: {{error}}", { error: formatError(error) }),
       );
   }
 }

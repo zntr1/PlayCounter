@@ -48,7 +48,11 @@ import {
 } from "../PersonalLibraryContext";
 import { Button, Input, Modal } from "../primitives";
 import { useHiddenGameKeys } from "../useHiddenGameKeys";
-import { CatalogResults, useCatalogSearch } from "./CatalogSearch";
+import {
+  CatalogResults,
+  LibraryResults,
+  useCatalogSearch,
+} from "./CatalogSearch";
 import { ListHeader, QuietMenu, type MenuItems } from "./ListHeader";
 import { ListSwitcher } from "./ListSwitcher";
 import { NewListDialog } from "./NewListDialog";
@@ -808,26 +812,22 @@ export function TierListView() {
                       )}
               </p>
             ) : null}
-            {libraryResults.length && shelfName ? (
-              <div className="mt-2 w-full border-t border-border/70 pt-2.5">
-                <h3 className="text-[13px] font-bold">
-                  {t("From your library")}
-                </h3>
-                <p className="mb-2 text-xs text-text-faint">
-                  {t(
-                    "Not in {{shelf}}. Your shelf won't change — games added here stay on this list only until you leave.",
-                    { shelf: shelfName },
-                  )}
-                </p>
-                <div className="grid gap-1.5">
-                  {libraryResults.map((game) => coverButton(game, 112, true))}
-                </div>
-              </div>
+            {shelfName ? (
+              <LibraryResults
+                key={search}
+                games={libraryResults}
+                note={t(
+                  "Not in {{shelf}}. Your shelf won't change, and games added here stay on this list only until you leave.",
+                  { shelf: shelfName },
+                )}
+              >
+                {(game) => coverButton(game, 112, true)}
+              </LibraryResults>
             ) : null}
             <CatalogResults
               search={catalog}
               note={t(
-                "Click or drag a game to add it here temporarily — it won't be saved when you leave.",
+                "Click or drag a game to add it here temporarily. It won't be saved when you leave.",
               )}
             >
               {catalogGames.map((game) => coverButton(game, 112, true))}
@@ -952,7 +952,7 @@ export function TierListView() {
             {listNotStored ? (
               <p>
                 {t(
-                  "Your last changes couldn't be saved on this PC. They're lost when PlayCounter closes.",
+                  "Couldn't save your latest changes on this PC. They won't be kept if you close PlayCounter, so try again or free up some disk space.",
                 )}
               </p>
             ) : null}

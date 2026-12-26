@@ -967,7 +967,7 @@ it("defers hidden library session updates and refreshes on return while keeping 
   expect(shelfChip("Weekend").getAttribute("aria-selected")).toBe("true");
   expect(
     container.querySelector<HTMLInputElement>(
-      '[placeholder="Search games..."]',
+      '[placeholder="Search games…"]',
     )!.value,
   ).toBe("favorite");
 });
@@ -1016,7 +1016,7 @@ it.each(["All games", "Favorites", "Weekend", "Saved search"])(
     );
     expect(
       container.querySelector<HTMLInputElement>(
-        '[placeholder="Search games..."]',
+        '[placeholder="Search games…"]',
       )!.value,
     ).toBe("");
     expect(container.textContent).not.toContain("New shelf");
@@ -1272,7 +1272,7 @@ it("counts status and saved filters independently of their selected source, incl
   expect(counts()).toEqual({ all: 2, unimported: 1, steam: 1 });
 
   const search = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search games..."]',
+    '[placeholder="Search games…"]',
   )!;
   await act(() => {
     Object.getOwnPropertyDescriptor(
@@ -1335,7 +1335,7 @@ function selectionCheckboxes() {
 
 async function inputSearch(value: string) {
   const input = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search games..."]',
+    '[placeholder="Search games…"]',
   )!;
   await act(() => {
     Object.getOwnPropertyDescriptor(
@@ -1403,8 +1403,8 @@ it("uses the current source, search, shelf, and status filters for bulk assignme
   await setStatusFilter("Not planned");
   await inputSearch("favorite");
   await enterSelection();
-  expect(button("Select all 1 result")).toBeDefined();
-  await act(() => button("Select all 1 result").click());
+  expect(button("Select 1 result")).toBeDefined();
+  await act(() => button("Select 1 result").click());
   await applyBulkStatus("Finished");
   expect(container.querySelectorAll(".game-library-card")).toHaveLength(0);
   expect(useAppStore.getState().toasts[0]).toMatchObject({
@@ -1420,7 +1420,7 @@ it("uses the current source, search, shelf, and status filters for bulk assignme
       ?.getAttribute("aria-pressed"),
   ).toBe("false");
   expect(document.activeElement).toBe(
-    container.querySelector('[placeholder="Search games..."]'),
+    container.querySelector('[placeholder="Search games…"]'),
   );
   expect(getGameJournal(useAppStore.getState(), steam).status).toBe("finished");
   expect(getGameJournal(useAppStore.getState(), local).status).toBe(
@@ -1559,7 +1559,7 @@ it("supports scoped Ctrl+A, keyboard menu navigation, and Escape without interce
   await act(() => root.render(<LibraryTestShell />));
   await enterSelection();
   const search = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search games..."]',
+    '[placeholder="Search games…"]',
   )!;
   const editing = new KeyboardEvent("keydown", {
     key: "a",
@@ -1633,7 +1633,7 @@ it.each(["select button", "game", "search", "empty space"])(
           ? selectionCheckboxes()[0]
           : focus === "search"
             ? container.querySelector<HTMLInputElement>(
-                '[placeholder="Search games..."]',
+                '[placeholder="Search games…"]',
               )!
             : document.body;
     await act(() =>
@@ -1815,7 +1815,7 @@ it.each(["search", "source"] as const)(
     expect(container.querySelectorAll(".game-library-card")).toHaveLength(2);
     expect(
       container.querySelector<HTMLInputElement>(
-        '[placeholder="Search games..."]',
+        '[placeholder="Search games…"]',
       )!.value,
     ).toBe(rule === "search" ? "other" : "");
     expect(
@@ -1985,7 +1985,7 @@ it("clears source and search with the other filters and offers shelf saving only
   expect(container.querySelectorAll(".game-library-card")).toHaveLength(4);
   expect(
     container.querySelector<HTMLInputElement>(
-      '[placeholder="Search games..."]',
+      '[placeholder="Search games…"]',
     )!.value,
   ).toBe("");
   expect(button("Clear filters").disabled).toBe(true);

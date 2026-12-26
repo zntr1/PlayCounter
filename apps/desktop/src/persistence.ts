@@ -893,7 +893,7 @@ export function restorePersistedText(text: string | null) {
 }
 
 export function writePersistedRecord(data: Record<string, unknown>) {
-  if (persistenceSuspended) throw new Error(t("PlayCounter is being reset."));
+  if (persistenceSuspended) throw new Error(t("PlayCounter is resetting. Please wait a moment."));
   persistenceCaches.delete(localStorage);
   const { [SAVE_ID_FIELD]: _saveId, ...record } = data;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(record));

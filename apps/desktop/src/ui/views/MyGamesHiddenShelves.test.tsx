@@ -230,7 +230,7 @@ function counts() {
 }
 
 const searchField = () =>
-  container.querySelector<HTMLInputElement>('[placeholder="Search games..."]')!;
+  container.querySelector<HTMLInputElement>('[placeholder="Search games…"]')!;
 
 async function inputSearch(value: string) {
   const input = searchField();

@@ -323,6 +323,7 @@ native-speaker review (Weblate).
 | sticker              | наклейка                          | naklejka                      | autocollant                       |
 | counter              | счётчик                           | licznik                       | compteur                          |
 | counter box          | окно счётчиков                    | okienko liczników             | boîte des compteurs               |
+| Live timer           | Таймер в игре                     | Stoper na ekranie             | Chronomètre en jeu                |
 | Deaths (counter)     | Смерти                            | Śmierci                       | Morts                             |
 | own key (counter)    | своя клавиша                      | własny klawisz                | touche dédiée                     |
 | tray                 | трей                              | zasobnik systemowy            | zone de notification              |

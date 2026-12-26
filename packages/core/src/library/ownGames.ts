@@ -2,6 +2,7 @@ import type {
   ContributionStatus,
   GameSource,
   LibraryProviderId,
+  Session,
 } from "@playcounter/shared";
 import { adapterFor } from "../emulators/registry";
 import {
@@ -375,8 +376,7 @@ export function buildOwnGames({
     providerFloorSeconds: 0,
   });
 
-  for (const session of sessions) {
-    if (isIgnored(session.exeName)) continue;
+  const addSavedSession = (session: Session, historyOnly: boolean) => {
     // Sony's id of the copy (PPSA04609_00) stands where the file would: a
     // console session adds no file name and no file badge.
     // Nor does play on the iPhone, which has no file at all.
@@ -410,13 +410,14 @@ export function buildOwnGames({
       gameName: session.gameName,
       coverUrl: session.coverUrl,
     });
+    let existing = summaries.get(summaryKey);
+    if (historyOnly && !existing) return;
     const gameEntries = metadata.get(summaryKey) ?? [];
     const gameMeta =
       gameEntries.find(
         (entry) =>
           entry.exeName.toLowerCase() === session.exeName.toLowerCase(),
       ) ?? gameEntries[0];
-    let existing = summaries.get(summaryKey);
     const endedOrStartedAt = session.endedAt ?? session.startedAt;
 
     if (!existing) {
@@ -440,24 +441,25 @@ export function buildOwnGames({
       });
       summaries.set(summaryKey, existing);
     }
-    addAlias(
-      existing,
-      session.gameId,
-      session.source,
-      session.emulator || consoleSession ? null : undefined,
-    );
+    const badge =
+      historyOnly || session.emulator || consoleSession ? null : undefined;
+    addAlias(existing, session.gameId, session.source, badge);
     if (session.source !== resolvedSource) {
-      addAlias(
-        existing,
-        session.gameId,
-        resolvedSource,
-        session.emulator || consoleSession ? null : undefined,
-      );
+      addAlias(existing, session.gameId, resolvedSource, badge);
     }
-    for (const entry of gameEntries) mergeEntry(existing, entry);
     existing.addedAt = earliestAddedAt(existing.addedAt, session.startedAt);
     existing.sessionSeconds += session.durationSeconds ?? 0;
     existing.sessionCount += 1;
+    existing.historyGameKey = summaryKey;
+    existing.lastPlayedAt = mergeLastPlayedEvidence(
+      existing.lastPlayedAt,
+      endedOrStartedAt,
+      summariesWithPlayEvidence.has(summaryKey),
+    );
+    summariesWithPlayEvidence.add(summaryKey);
+    if (historyOnly) return;
+
+    for (const entry of gameEntries) mergeEntry(existing, entry);
     if (session.origin === "iphone") {
       existing.mobile = true;
       existing.phoneSeconds =
@@ -476,7 +478,6 @@ export function buildOwnGames({
         existing.exeLastRanAt[exeKey] = endedOrStartedAt;
       }
     }
-    existing.historyGameKey = summaryKey;
     existing.communitySuggestionId ??=
       session.communitySuggestionId ?? gameMeta?.communitySuggestionId;
     existing.communitySuggestionVerified ??=
@@ -498,10 +499,6 @@ export function buildOwnGames({
     ) {
       existing.communitySuggestionExeName ??= session.exeName;
     }
-    if (Date.parse(endedOrStartedAt) > Date.parse(existing.lastPlayedAt)) {
-      existing.lastPlayedAt = endedOrStartedAt;
-    }
-    summariesWithPlayEvidence.add(summaryKey);
     if (!consoleSession && !hasExeName(existing.exeNames, session.exeName)) {
       existing.exeNames.push(session.exeName);
     }
@@ -521,6 +518,14 @@ export function buildOwnGames({
         existing.emulatorIds.push(session.emulator.emulatorId);
       }
     }
+  };
+
+  // An ignored file cannot put a game in My Games. Count its saved sessions
+  // once the other files, imports and library entries have established visibility.
+  const ignoredHistory: Session[] = [];
+  for (const session of sessions) {
+    if (isIgnored(session.exeName)) ignoredHistory.push(session);
+    else addSavedSession(session, false);
   }
 
   const activeSecondsBySummary = new Map<GameSummary, number>();
@@ -866,11 +871,13 @@ export function buildOwnGames({
       Math.min(phone.seconds, archivedGameSeconds[key]);
   }
 
+  for (const session of ignoredHistory) addSavedSession(session, true);
+
   const consumedKeys = new Set<string>();
   for (const summary of summaries.values()) {
-    if (rejectedGameFiles.length > 0) {
+    if (rejectedGameFiles.length > 0 || ignoredExeNames.size > 0) {
       summary.exeNames = summary.exeNames.filter(
-        (exeName) => !isRejectedFor(summary, exeName),
+        (exeName) => !isIgnored(exeName) && !isRejectedFor(summary, exeName),
       );
     }
     // Native/imported evidence can coexist with an emulator route for the

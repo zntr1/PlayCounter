@@ -118,7 +118,7 @@ export function useLibrarySelection(
           "[data-library-select]:not(:disabled)",
         ) ??
         document.querySelector<HTMLElement>(
-          '[role="search"] [placeholder="Search games..."]',
+          '[role="search"] [placeholder="Search games…"]',
         );
       target?.focus({ preventScroll: true });
     }

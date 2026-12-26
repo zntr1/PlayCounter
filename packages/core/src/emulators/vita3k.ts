@@ -21,7 +21,7 @@ export const vita3kAdapter: EmulatorAdapter = {
   label: "Vita3K",
   platformLabel: "PlayStation Vita",
   get subtitle() {
-    return t("PlayStation Vita games, mappings, and emulator playtime");
+    return t("PlayStation Vita games, matches, and emulator playtime");
   },
   exeNames: ["vita3k.exe"],
   launch: {

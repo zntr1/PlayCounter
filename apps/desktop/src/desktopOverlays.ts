@@ -396,14 +396,14 @@ function overlayCopy(
       ? {
           kicker: t("NEW APP FOUND"),
           title: t("PlayCounter doesn't know this one"),
-          body: t("Open Discovered and tell it what this is."),
+          body: t("Open Discovered to tell PlayCounter what this is."),
           action: "open-discovered",
           actionLabel: t("Open Discovered"),
         }
       : {
           kicker: t("NEW APPS FOUND"),
           title: t("{{exeCount}} new apps found", { exeCount: event.exeCount }),
-          body: t("Open Discovered and tell it what they are."),
+          body: t("Open Discovered to tell PlayCounter what they are."),
           action: "open-discovered",
           actionLabel: t("Open Discovered"),
         };

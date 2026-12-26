@@ -35,7 +35,7 @@ export function VisitNotice() {
         icon={<MapPin size={18} />}
         title={t("You're signed in as a guest")}
         text={t(
-          "Your playtime counts toward your account. Sign out when you're done to leave no trace — closing PlayCounter also ends guest mode.",
+          "Your playtime counts toward your account. Sign out when you're done to leave no trace. Closing PlayCounter also ends guest mode.",
         )}
         actions={
           <Button
@@ -121,7 +121,7 @@ export function EndVisitDialog({ onClose }: { onClose: () => void }) {
           )}
           {unsent ? (
             <li role="alert" className="font-medium text-danger">
-              {t("Upload unconfirmed. Recent play and edits may still be on this PC only. Retry before leaving. Discarding or quitting deletes unsent changes.")}
+              {t("Your latest playtime and changes haven't finished syncing yet. Try uploading again before leaving, or they will be lost when you sign out or quit.")}
             </li>
           ) : line(
             ShieldCheck,

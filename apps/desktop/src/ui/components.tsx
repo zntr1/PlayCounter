@@ -163,7 +163,7 @@ function sourceMeta(): Record<GameSource, SourceMeta> {
       label: t("Community"),
       icon: Users,
       tip: t(
-        "Another user linked this file name to the game, and it was approved.",
+        "Another player linked this file name to the game, and it was approved.",
       ),
       tone: "text-success",
       labelTone: "border-success-border bg-success-tint text-success",

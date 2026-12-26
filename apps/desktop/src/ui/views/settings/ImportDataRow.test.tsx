@@ -33,6 +33,7 @@ const preview: AddPreview = {
   before: { games: 246, playtimeSeconds: 1_204 * H, sessions: 512 },
   after: { games: 248, playtimeSeconds: 1_219 * H, sessions: 530 },
   picture: null,
+  also: { lists: [], shelves: [], decided: [], details: [] },
   games: [
     {
       key: "hades",
@@ -53,6 +54,7 @@ const nothingNew: AddPreview = {
   before: preview.before,
   after: preview.before,
   picture: null,
+  also: { lists: [], shelves: [], decided: [], details: [] },
   games: [],
   notAdded: [],
 };
@@ -131,7 +133,7 @@ describe("Import data on a PC without an account", () => {
     await show();
     expect(text()).toContain("Replace all local data with a backup file.");
     await click("Import");
-    expect(text()).toContain("This replaces your current play history");
+    expect(text()).toContain("This replaces your current games, play history");
     await click("Choose file");
     expect(mocks.importLocalData).toHaveBeenCalledOnce();
   });
@@ -146,7 +148,7 @@ describe("Import data on a signed-in PC", () => {
     expect(text()).not.toContain("Replace all local data");
     await click("Import");
     expect(text()).toContain("Nothing is overwritten or deleted");
-    expect(text()).not.toContain("This replaces your current play history");
+    expect(text()).not.toContain("This replaces your current games, play history");
   });
 
   it("shows what the file adds, with what comes back, and adds it on the yes", async () => {
@@ -253,9 +255,25 @@ describe("Import data on a signed-in PC", () => {
     );
     expect(text()).toContain("Add this backup to your library");
     expect(text()).toContain("Adding the backup to your library");
-    expect(text()).toContain("Entries sent: 1 of 4");
+    expect(text()).toContain("Synced 1 of 4 items");
     await act(async () => finish());
     useAccount.setState({ upload: null });
+  });
+
+  // Phil, 2026-12-26: the file could not be imported at all then.
+  it("offers a file that only brings a tier list", async () => {
+    signIn();
+    const answers = fileBrings({
+      ...nothingNew,
+      also: { ...nothingNew.also, lists: ["Soulslikes"] },
+    });
+    await show();
+    await click("Import");
+    await click("Choose file");
+    expect(text()).not.toContain("already in your library");
+    expect(text()).toContain("1 tier list: Soulslikes");
+    await click("Add to my library");
+    expect(answers).toEqual([true]);
   });
 
   it("says so when the file has nothing the library lacks, and offers nothing to add", async () => {

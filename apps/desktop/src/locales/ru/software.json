@@ -8,11 +8,11 @@
   "Running": "Запущено",
   "{{format}} today": "{{format}} сегодня",
   "(running)": "(запущено)",
-  "Change Art": "Изменить картинку",
-  "Use Default Art": "Картинка по умолчанию",
-  "Copy File Name": "Копировать имя файла",
+  "Change art": "Изменить картинку",
+  "Use default art": "Картинка по умолчанию",
+  "Copy file name": "Копировать имя файла",
   "Not Software": "Не программа",
-  "Ignore This App": "Игнорировать приложение",
+  "Ignore this app": "Игнорировать приложение",
   "Cards": "Карточки",
   "List": "Список",
   "{{label}} view": "Вид: {{label}}",
@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} снова в «Обнаруженных»",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Ваше предложение отозвано. Добавьте приложение там как игру или игнорируйте его.",
   "Add it as a game there, or ignore it.": "Добавьте приложение там как игру или игнорируйте его.",
-  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Для программ учитывается время по дням, а не отдельные сессии — именно это показано в статистике каждой программы."
+  "Software tracks daily time instead of sessions, so that's what each app's stats show.": "Для программ учитывается время по дням, а не отдельные сессии: именно это показано в статистике каждой программы."
 }

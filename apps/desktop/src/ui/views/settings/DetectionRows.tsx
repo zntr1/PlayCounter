@@ -60,13 +60,13 @@ export function ContentLookupRow({ level, disabled }: SettingsRowProps) {
       id="emulatorContentLookup"
       level={level}
       disabled={disabled}
-      title={t("Look up recognized content")}
+      title={t("Look up emulator games")}
       description={t(
         "Sends the recognized game file name or disc ID to look it up in the database. Folder paths and unclear window titles are not sent.",
       )}
       control={
         <Switch
-          aria-label={t("Look up recognized content")}
+          aria-label={t("Look up emulator games")}
           checked={checked}
           disabled={disabled}
           onChange={(event) =>
@@ -165,7 +165,7 @@ export function DetectedEmulatorsRow({ level, disabled }: SettingsRowProps) {
       disabled={disabled}
       title={t("Detected emulators")}
       description={t(
-        "Ignored emulators are hidden and no games inside them are tracked. Existing games, mappings, and history are preserved.",
+        "Ignored emulators are hidden and won't be tracked. Your existing games and play history are kept.",
       )}
       below={
         emulators.size === 0 ? (
@@ -389,7 +389,7 @@ export function IgnoredAppsRow({ level, disabled }: SettingsRowProps) {
       below={
         <div className="grid gap-1.5">
           <div className="mx-0.5 text-[13px] text-text-muted">
-            {t("Loaded entries:")}{" "}
+            {t("Apps in list:")}{" "}
             <b className="font-mono font-semibold text-text">{count}</b>
           </div>
           <div className="flex items-center gap-2.5 rounded-lg border border-border bg-bg/35 py-1.5 pl-3 pr-1.5">

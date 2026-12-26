@@ -126,7 +126,7 @@ export const azaharAdapter: EmulatorAdapter = {
   platformLabel: "Nintendo 3DS",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("Nintendo 3DS games, mappings, and emulator playtime");
+    return t("Nintendo 3DS games, matches, and emulator playtime");
   },
   exeNames: ["azahar.exe"],
   launch: {

@@ -26,7 +26,7 @@ export function backupDataGuide(): TourDefinition {
         settingsGroup: "backup",
         title: t("What a backup holds"),
         body: t(
-          "A backup is one JSON file with your play history, games, notes, playthroughs, shelves and settings.",
+          "A backup is a single file with your games, play history, notes, playthroughs, shelves, and settings.",
         ),
       },
       {
@@ -67,7 +67,7 @@ export function backupDataGuide(): TourDefinition {
         anchor: a("settings-section-transfer"),
         title: t("What stays on this PC"),
         body: t(
-          "When using <b>Move to another PC</b>, launch paths, ignored apps, watched folders, and launcher sign-ins aren't included — they stay on this PC.",
+          "When using <b>Move to another PC</b>, launch paths, ignored apps, watched folders, and launcher sign-ins aren't included. They stay on this PC.",
         ),
       },
       {

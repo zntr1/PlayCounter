@@ -220,7 +220,7 @@ export function useDiscoveredSample(): DiscoveredSample | null {
           report(
             action,
             t(
-              "Sample added as {{name}}. Custom games appear in My Games; no global filename match is created.",
+              "Sample added as {{name}}. Custom games show up in My Games and stay private on this PC.",
               { name },
             ),
           );

@@ -350,7 +350,7 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       vi.stubGlobal("fetch", mock);
       await expect(
         searchEmulatorGames("dolphin", "Mario", "wii"),
-      ).rejects.toThrow("cannot filter by platform");
+      ).rejects.toThrow("Platform filtering isn't available right now.");
       expect(mock).toHaveBeenCalledTimes(1);
     },
   );

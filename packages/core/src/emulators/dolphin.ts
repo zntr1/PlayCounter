@@ -232,7 +232,7 @@ export const dolphinAdapter: EmulatorAdapter = {
   platformLabel: "GameCube / Wii",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("GameCube and Wii games, mappings, and emulator playtime");
+    return t("GameCube and Wii games, matches, and emulator playtime");
   },
   exeNames: ["dolphin.exe"],
   launch: {

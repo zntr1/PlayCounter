@@ -243,7 +243,7 @@ export function HowLongToBeatTab({
     } catch {
       addToast({
         tone: "error",
-        title: t("PlayCounter cannot reach the clipboard right now."),
+        title: t("Couldn't copy right now. Please try again."),
       });
     }
   }
@@ -493,7 +493,7 @@ function RunPicker({
               </span>
               {run.active ? (
                 <span
-                  title={t("New sessions count towards this playthrough")}
+                  title={t("New sessions count toward this playthrough")}
                   className="shrink-0 rounded-full bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink"
                 >
                   {t("Active")}

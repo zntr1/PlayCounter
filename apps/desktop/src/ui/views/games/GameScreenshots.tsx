@@ -460,7 +460,7 @@ export function GameScreenshotsTab({
       addToast({
         tone: "success",
         title: t("Folder unlinked"),
-        detail: t("Your files on disk were not touched."),
+        detail: t("Your files weren't moved or deleted."),
       });
     } catch (error) {
       console.error("unlink media folder failed", error);
@@ -474,7 +474,7 @@ export function GameScreenshotsTab({
       addToast({
         tone: "success",
         title: t("Unlinked from game"),
-        detail: t("Your file on disk was not touched."),
+        detail: t("Your file wasn't moved or deleted."),
       });
     } catch (error) {
       console.error("unlink media file failed", error);
@@ -488,7 +488,7 @@ export function GameScreenshotsTab({
       addToast({
         tone: "success",
         title: t("Hidden from this game"),
-        detail: t("Your file on disk was not touched."),
+        detail: t("Your file wasn't moved or deleted."),
       });
     } catch (error) {
       console.error("hide media file failed", error);
@@ -553,7 +553,7 @@ export function GameScreenshotsTab({
             <Video size={16} className="mt-0.5 shrink-0 text-accent-ink" />
             <span>
               <span className="block text-xs font-semibold text-text">
-                {t("Link files from Explorer…")}
+                {t("Choose files from your PC…")}
               </span>
               <span className="mt-0.5 block text-[11px] leading-snug text-text-muted">
                 {t(
@@ -575,7 +575,7 @@ export function GameScreenshotsTab({
               </span>
               <span className="mt-0.5 block text-[11px] leading-snug text-text-muted">
                 {t(
-                  "Link a GeForce, OBS, or clips folder for this game — new clips appear automatically",
+                  "Link a GeForce, OBS, or clips folder for this game so new clips appear automatically",
                 )}
               </span>
             </span>
@@ -964,7 +964,7 @@ export function GameScreenshotsTab({
                 <p className="text-xs text-text-muted">
                   {canLink
                     ? t(
-                        "Link screenshots, clips, or a GeForce/OBS folder — or just drop files here. Nothing gets copied.",
+                        "Link screenshots, clips, or a GeForce/OBS folder, or just drop files here. Nothing gets copied.",
                       )
                     : hotkey
                       ? t(
@@ -985,7 +985,7 @@ export function GameScreenshotsTab({
                     onClick={() => void handleLinkFiles()}
                     className="h-9 px-3.5 text-xs"
                   >
-                    {t("Link files from Explorer…")}
+                    {t("Choose files from your PC…")}
                   </Button>
                   <Button
                     icon={FolderPlus}
@@ -1067,7 +1067,7 @@ export function MediaDropOverlay({
           </h3>
           <p className="text-sm text-text-muted">
             {t(
-              "Files and folders stay where they are — nothing is copied.",
+              "Files and folders stay where they are. Nothing is copied.",
             )}
           </p>
           {paths.length > 0 ? (

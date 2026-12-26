@@ -51,7 +51,7 @@ export function emulatorsGuide(): TourDefinition {
         anchorTargets: ['[data-row="emulatorDetection"]'],
         title: t("Detection is on by default"),
         body: t(
-          "<b>Detect emulator games</b> is on by default (turn it off if you don't emulate). Matching only sends the title or disc ID — never local paths or window titles.",
+          "<b>Detect emulator games</b> is on by default (turn it off if you don't emulate). Matching only sends the title or disc ID, never local paths or window titles.",
         ),
       },
       {

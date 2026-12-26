@@ -146,7 +146,7 @@ function syncDetail(status: SyncStatus | null): {
     case "offline":
       return {
         text: t(
-          "Can't reach PlayCounter right now. Tracking continues — your changes will sync once you're back online.",
+          "Can't reach PlayCounter right now. Tracking continues, and your changes will sync once you're back online.",
         ),
         action: "retry",
       };
@@ -168,7 +168,7 @@ function syncDetail(status: SyncStatus | null): {
       if (status.reason === "data-missing") {
         return {
           text: t(
-            "Most of your synced library is missing on this PC. Don't worry — nothing was deleted from your account.",
+            "Most of your synced library is missing on this PC. Don't worry, nothing was deleted from your account.",
           ),
           action: "take",
         };

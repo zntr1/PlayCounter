@@ -235,7 +235,7 @@ describe("reporting a shared list", () => {
     for (const [status, text] of [
       [500, "couldn't be sent"],
       [429, "tomorrow"],
-      [404, "isn't online any more"],
+      [404, "isn't online anymore"],
     ] as const) {
       respond = () => new Response(null, { status });
       await submit();

@@ -27,8 +27,8 @@ function SignedOut() {
     },
     {
       icon: RefreshCw,
-      title: t("Desktop and laptop show the same."),
-      text: t("What changes on one PC goes to the other."),
+      title: t("Your desktop and laptop show the same library."),
+      text: t("Changes on one PC show up on the others."),
     },
     {
       icon: BadgeCheck,
@@ -57,7 +57,7 @@ function SignedOut() {
           {ended ? (
             <p className="rounded-lg border border-border/60 bg-surface-hover/40 px-3 py-2.5 text-sm leading-6 text-text-muted">
               {t(
-                "This PC was signed out of {{email}}. Sign in again to pick up where you left off — anything tracked since then will sync to your account.",
+                "This PC was signed out of {{email}}. Sign in again to pick up where you left off. Anything tracked since then will sync to your account.",
                 { email: ended.email },
               )}
             </p>

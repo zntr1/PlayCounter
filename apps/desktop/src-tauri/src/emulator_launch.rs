@@ -617,15 +617,15 @@ fn verify_file(path: &Path, label: &str) -> Result<(), LaunchError> {
         Ok(metadata) if metadata.is_file() => Ok(()),
         Ok(_) => Err(LaunchError::new(
             LaunchErrorKind::NotAFile,
-            format!("The configured {label} is not a file."),
+            format!("The saved {label} is not a file."),
         )),
         Err(error) if is_missing_at(path, &error) => Err(LaunchError::new(
             LaunchErrorKind::NotFound,
-            format!("PlayCounter no longer finds the configured {label}."),
+            format!("PlayCounter no longer finds the saved {label}."),
         )),
         Err(error) => Err(LaunchError::new(
             LaunchErrorKind::Unreadable,
-            format!("Could not read the configured {label}: {error}"),
+            format!("Could not read the saved {label}: {error}"),
         )),
     }
 }
@@ -656,7 +656,7 @@ fn plan_emulator_launch(
     let host = process::emulator::host_for(exe_name).ok_or_else(|| {
         LaunchError::new(
             LaunchErrorKind::InvalidPath,
-            "The selected program is not a supported emulator binary.",
+            "That file isn't a supported emulator program.",
         )
     })?;
     if host.id != request.emulator_id {
@@ -677,7 +677,7 @@ fn plan_emulator_launch(
             ),
         ));
     }
-    verify_file(&content_path, "emulator content")?;
+    verify_file(&content_path, "emulator game file")?;
     let working_directory = exe_path
         .parent()
         .filter(|path| !path.as_os_str().is_empty())

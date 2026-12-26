@@ -132,6 +132,7 @@ import {
   verifyLaunchTargetsThrottled,
   type GameAliasRef,
   rejectFileForGame,
+  reportSharedFile,
 } from "../../tracker";
 import { sentForReviewDetail } from "../sharedFileReview";
 import {
@@ -233,8 +234,10 @@ import {
 } from "./matchCheckModel";
 import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
+import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
+import { notifySharedFileReported } from "../sharedFileReportToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
 import { GameDetailsDialog, type DetailsTab } from "./games/GameDetailsDialog";
 import type { PlaythroughTargetOptions } from "./games/GamePlaythroughsTab";
@@ -1857,7 +1860,7 @@ export function MyGamesView({
       addToast({
         tone: "info",
         title: t("Tutorial game"),
-        detail: t("The sample exists only for this guide - nothing was saved."),
+        detail: t("This sample exists only for this guide, so nothing was saved."),
       }),
     [addToast],
   );
@@ -4303,7 +4306,7 @@ export function GameLibraryCard({
     addToast({
       tone: "info",
       title: t("Tutorial game"),
-      detail: t("The sample exists only for this guide - nothing was saved."),
+      detail: t("This sample exists only for this guide, so nothing was saved."),
     });
 
   function submitRename() {
@@ -4446,7 +4449,10 @@ export function GameLibraryCard({
     setShowMatchCheck(false);
   };
 
-  async function handleNegativeReport(exeName: string) {
+  async function handleNegativeReport(
+    exeName: string,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     if (!exeName) return;
     setReportOpen(false);
     setShowMatchCheck(false);
@@ -4461,7 +4467,11 @@ export function GameLibraryCard({
           ),
       )
       .map((link) => link.exePath ?? `${link.pathPrefix}\\${link.exeName}`);
-    const outcome = await reportNegativeMatch(exeName, folderFiles);
+    const outcome = await reportNegativeMatch(
+      exeName,
+      folderFiles,
+      deleteHistory,
+    );
     if (outcome.folder) {
       notifyFolderIgnored(exeName, outcome.folder, addToast);
       return;
@@ -4479,7 +4489,7 @@ export function GameLibraryCard({
         tone: "error",
         title: t("{{exeName}} ignored", { exeName }),
         detail: t(
-          "It comes back when you restart PlayCounter - the ignore file could not be saved.",
+          "It will come back when you restart PlayCounter because the ignore list couldn't be saved.",
         ),
       });
       return;
@@ -4519,6 +4529,16 @@ export function GameLibraryCard({
       aliases: game.aliases,
     });
     notifyFileRemovedFromGame(exeName, game.name, outcome, addToast);
+  }
+
+  async function handleSharedFile(exeName: string) {
+    setReportOpen(false);
+    if (!exeName) return;
+    const outcome = await reportSharedFile(exeName, {
+      gameId: flowFileGame.gameId,
+      source: flowFileGame.source,
+    });
+    notifySharedFileReported(exeName, outcome, addToast);
   }
 
   function handleIgnoreApp(exeName: string) {
@@ -4706,7 +4726,7 @@ export function GameLibraryCard({
     if (outcome.kind === "failed") {
       addToast({
         tone: "error",
-        title: t("Could not share executable"),
+        title: t("Could not share game file"),
         detail: outcome.error,
       });
       return;
@@ -5016,7 +5036,7 @@ export function GameLibraryCard({
       addToast({
         tone: "error",
         title: t("Clipboard unavailable"),
-        detail: t("This system does not expose image clipboard access."),
+        detail: t("PlayCounter can't read images from your clipboard on this PC. Try Upload cover instead."),
       });
       return;
     }
@@ -5253,7 +5273,7 @@ export function GameLibraryCard({
           tone: "info",
           title: t("{{label}} is still busy", { label: mapping.label }),
           detail: t(
-            "Stop the current emulated game first. PlayCounter only replaces {{label}} automatically when it is safely idle.",
+            "Close the current game in {{label}} before starting another one.",
             { label: mapping.label },
           ),
         });
@@ -6209,7 +6229,7 @@ export function GameLibraryCard({
                 setShowRename(true);
               }}
             >
-              {t("Rename Game")}
+              {t("Rename game")}
             </ContextMenuItem>
           ) : null}
           {/* Artwork of a sample is bundled: each entry answers with a
@@ -6288,11 +6308,11 @@ export function GameLibraryCard({
               icon={Trash2}
               onClick={() =>
                 demo
-                  ? sampleOnly("delete-cover", t("Delete Cover"))
+                  ? sampleOnly("delete-cover", t("Delete cover"))
                   : handleClearCover()
               }
             >
-              {t("Delete Cover")}
+              {t("Delete cover")}
             </ContextMenuItem>
           ) : !canEditCover &&
             (coverPicked || (demo && demoArt.cover !== null)) ? (
@@ -6738,6 +6758,7 @@ export function GameLibraryCard({
           demo={demo}
           exeName={demo ? (game.exeNames[0] ?? "") : (matchFile ?? "")}
           gameName={game.name}
+          historyGame={game}
           coverUrl={shownCover}
           files={demo ? undefined : databaseFiles}
           onPickFile={setMatchFile}
@@ -6750,12 +6771,12 @@ export function GameLibraryCard({
               openSearch();
             }
           }}
-          onNotAGame={(exeName) => {
+          onNotAGame={(exeName, deleteHistory) => {
             if (demo) {
               setReportOpen(false);
               setDemoRemoved(true);
               finishSample(t("Sample ignored. No anonymous report was sent."));
-            } else void handleNegativeReport(exeName);
+            } else void handleNegativeReport(exeName, deleteHistory);
           }}
           // A sample offers every answer the real dialog has; each one ends
           // with a sample result and changes nothing.
@@ -6782,6 +6803,16 @@ export function GameLibraryCard({
             finishSample(
               t(
                 "{{file}} no longer counts for the sample. Nothing was reported or saved.",
+                { file: exeName },
+              ),
+            );
+          }}
+          onSharedFile={(exeName) => {
+            if (!demo) return void handleSharedFile(exeName);
+            setReportOpen(false);
+            finishSample(
+              t(
+                "On your own games, {{file}} would now be reported and tracked per folder. Nothing was sent.",
                 { file: exeName },
               ),
             );
@@ -7170,7 +7201,7 @@ export function GameLibraryCard({
             <Button
               variant="primary"
               title={t(
-                "Track this exe as {{communityUpgradeGameName}} from now on",
+                "Track this game file as {{communityUpgradeGameName}} from now on",
                 { communityUpgradeGameName: game.communityUpgradeGameName },
               )}
               onClick={() => {
@@ -7894,7 +7925,7 @@ export function GameLibraryCard({
               <Button
                 variant="secondary"
                 title={t(
-                  "Track this exe as {{communityUpgradeGameName}} from now on",
+                  "Track this game file as {{communityUpgradeGameName}} from now on",
                   { communityUpgradeGameName: game.communityUpgradeGameName },
                 )}
                 onClick={() => {
@@ -8320,10 +8351,10 @@ function StopTrackingDialog({
       <p className="text-sm leading-6 text-text-muted">
         {game.emulatorLabels.length > 0
           ? t(
-              "PlayCounter will ignore this local emulator-content mapping from now on. The emulator itself remains detectable.",
+              "PlayCounter will ignore this game in the emulator from now on. Other games in the same emulator will still be tracked.",
             )
           : t(
-              "PlayCounter ignores this game's file from now on - it will never be tracked again. You can undo this anytime under Discovered → Ignored.",
+              "PlayCounter ignores this game's file from now on and won't track it again. You can undo this anytime under Discovered → Ignored.",
             )}
       </p>
       {game.sessionCount > 0 ? (
@@ -8385,7 +8416,7 @@ function RemoveGameDialog({
     >
       <p className="text-sm leading-6 text-text-muted">
         {t(
-          "The game and its file match are removed, and a running session stops. PlayCounter will detect it again the next time you play, use Ignore game if you want it gone for good.",
+          "The game and its file match are removed, and a running session stops. PlayCounter will detect it again the next time you play. Use Ignore game if you want it gone for good.",
         )}
       </p>
       <p className="mt-2 text-sm leading-6 text-text-muted">
@@ -8930,7 +8961,7 @@ function LibraryImportMatchCheckDialog({
     <Modal
       size="md"
       labelId="library-match-check-title"
-      eyebrow={t("{{providerLabel}} executable", { providerLabel })}
+      eyebrow={t("{{providerLabel}} game file", { providerLabel })}
       title={t("Check matches for {{name}}", { name: gameName })}
       subtitle={
         !entry
@@ -8966,7 +8997,7 @@ function LibraryImportMatchCheckDialog({
     >
       <p className="text-sm leading-6 text-text-muted">
         {t(
-          "Checks whether IGDB or the approved Community database now knows an executable for this {{providerLabel}} game.",
+          "Checks whether IGDB or the Community database now knows the game file for this {{providerLabel}} game.",
           { providerLabel },
         )}
       </p>
@@ -9005,8 +9036,8 @@ function LibraryImportMatchCheckDialog({
             <div className="flex items-center gap-2 font-semibold">
               <Check size={18} className="shrink-0" />{" "}
               {executableMatches.length === 1
-                ? t("Executable match found")
-                : t("Executable matches found")}
+                ? t("Game file match found")
+                : t("Game file matches found")}
             </div>
             <ul className="mt-1.5 space-y-1.5">
               {executableMatches.map((match) => (
@@ -9039,7 +9070,7 @@ function LibraryImportMatchCheckDialog({
             </div>
             <p className="mt-1 leading-5 text-text-muted">
               {t(
-                "The database knows {{join}}, but the filename can't be linked globally. Install the game and run a {{providerLabel}} scan so PlayCounter can safely scope it to that folder.",
+                "The database knows {{join}}, but many games use that file name. Install the game and scan {{providerLabel}} again so PlayCounter can link it to this game's folder only.",
                 { join: result.executableNames.join(", "), providerLabel },
               )}
             </p>
@@ -9059,7 +9090,7 @@ function LibraryImportMatchCheckDialog({
         ) : result.kind === "unsupported" ? (
           <>
             {t(
-              "This PlayCounter backend does not support {{providerLabel}} executable checks yet.",
+              "Automatic game file checks for {{providerLabel}} aren't available yet. Try again after updating PlayCounter.",
               { providerLabel },
             )}
           </>
@@ -9070,7 +9101,7 @@ function LibraryImportMatchCheckDialog({
             </div>
             <p className="mt-1 leading-5">
               {t(
-                "There is still no approved executable for this {{providerLabel}} game. You can check again after a Community suggestion has been approved.",
+                "No game file is listed for this {{providerLabel}} game yet. Check again later, or run the game once so PlayCounter can spot it.",
                 { providerLabel },
               )}
             </p>
@@ -9490,7 +9521,7 @@ function LaunchArgumentsDialog({
       <p className="mt-2 text-sm text-text-muted">
         {throughSteam
           ? t(
-              "Passed to {{name}} when you click “Play” — from its launch file or through Steam.",
+              "Passed to {{name}} when you click “Play” (from its launch file or through Steam).",
               { name: gameName },
             )
           : t("Passed to {{name}} when PlayCounter starts it from its launch file.", {

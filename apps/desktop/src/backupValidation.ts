@@ -24,7 +24,7 @@ type Validator = (value: unknown, path: string) => void;
 function invalid(path: string): never {
   throw new Error(
     t(
-      "The backup contains invalid data at {{path}}. No local data was changed.",
+      "This backup file has invalid data at {{path}} and couldn't be imported. Nothing in your library was changed.",
       { path },
     ),
   );

@@ -347,7 +347,7 @@ describe("other games' Details are unchanged", () => {
       "Files",
       "Counters",
     ]);
-    expect(dialog().textContent).toContain("This is your own entry");
+    expect(dialog().textContent).toContain("You added this game yourself");
   });
 
   it("the second sample card has no bundled details", async () => {

@@ -43,11 +43,11 @@ function refusal(error: unknown) {
       return t("New links can't be created at the moment. Try again later.");
     case "publishing-blocked":
       return t(
-        "This account can't create links any more. The email we sent you says why.",
+        "This account can't create links anymore. The email we sent you says why.",
       );
     case "too-many-links":
       return t(
-        "Your account has as many links as it can hold. Turn one off first.",
+        "You've reached the maximum number of shared links. Turn one off first.",
       );
     case "list-changed":
       return t(
@@ -55,7 +55,7 @@ function refusal(error: unknown) {
       );
     case "games-unknown":
       return t(
-        "The game catalog doesn't know all of these games. They are left out now. Look at the list again, then create the link.",
+        "Some of these games aren't in the game database and were left out. Check the list, then create the link.",
       );
     case "catalog-unavailable":
       return t("The games couldn't be looked up. Try again in a moment.");
@@ -398,7 +398,7 @@ function ShareWindow({
             <CopyLink token={created.token} />
             <p className="text-text-muted">
               {t(
-                "Anyone with this link can pass it on. It always shows the list as it is now, later changes need a new link.",
+                "Anyone with this link can pass it on. It shows the list as it is right now; later changes need a new link.",
               )}
             </p>
           </section>
@@ -445,7 +445,7 @@ function ShareWindow({
             ) : null}
             <p className="text-text-muted">
               {t(
-                "Anyone with the link can pass it on. Your name isn't shown. Game names and covers come from the game catalog.",
+                "Anyone with the link can pass it on. Your name isn't shown. Game names and covers come from the game database.",
               )}
             </p>
             {asking ? <NewTerms onError={setError} /> : null}
@@ -453,14 +453,14 @@ function ShareWindow({
             {preview.list ? null : (
               <p role="alert">
                 {t(
-                  "There is nothing to share: the game catalog knows none of these games.",
+                  "None of these games are in the game database, so there's nothing to share yet.",
                 )}
               </p>
             )}
             {preview.leftOut.length ? (
               <p>
                 {t(
-                  "Not in the link, because the game catalog doesn't have them: {{games}}",
+                  "Left out (not in the game database): {{games}}",
                   { games: preview.leftOut.join(", ") },
                 )}
               </p>

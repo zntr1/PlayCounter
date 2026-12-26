@@ -52,7 +52,7 @@ export function watchFoldersGuide(): TourDefinition {
         optional: true,
         title: t("When PlayCounter looks"),
         body: t(
-          "PlayCounter scans automatically when you add a folder, launch the app, or switch back to its window — no manual refresh needed.",
+          "PlayCounter scans automatically when you add a folder, launch the app, or switch back to its window. No manual refresh needed.",
         ),
       },
       {

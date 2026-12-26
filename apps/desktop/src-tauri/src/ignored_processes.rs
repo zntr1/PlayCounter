@@ -147,10 +147,10 @@ fn normalize_process_name(exe_name: &str) -> Result<String, String> {
         .trim_start_matches('\u{feff}')
         .to_lowercase();
     if exe_name.is_empty() {
-        return Err("Executable name cannot be empty.".to_string());
+        return Err("Game file name can't be empty.".to_string());
     }
     if exe_name.contains('\n') || exe_name.contains('\r') {
-        return Err("Executable name cannot contain line breaks.".to_string());
+        return Err("Game file name can't contain line breaks.".to_string());
     }
 
     Ok(exe_name)

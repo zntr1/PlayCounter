@@ -87,7 +87,7 @@ export function emulatorPickerCopy(
         : phase === "candidates"
           ? t("Pick the game that is inside this file.")
           : t(
-              "PlayCounter does not recognize this one. Search for the game once - your choice is remembered on this PC.",
+              "PlayCounter does not recognize this one. Search for the game once, and your choice is remembered on this PC.",
             ),
     tone: "accent" as const,
   };

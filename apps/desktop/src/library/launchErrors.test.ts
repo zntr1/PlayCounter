@@ -24,7 +24,7 @@ describe("library launch errors", () => {
   it("explains a missing installation and forgets the stored install", () => {
     const error = {
       kind: "notFound",
-      message: "The local Xbox game registration could not be found.",
+      message: "Windows doesn't list this Xbox game as installed anymore.",
     };
 
     expect(libraryLaunchErrorMessage(error, "Yakuza 0", "Xbox")).toEqual({

@@ -451,7 +451,12 @@ export interface CommunitySuggestionCancelResponse {
 
 // not_a_game: the file is no game at all. wrong_game: the file isn't this
 // game's file (it may still be another game's); it always names the game.
-export type IdentifierReportReason = "not_a_game" | "wrong_game";
+// shared_name: several games ship a file with this name (SkyrimSE.exe), so it
+// should be linked per folder; it names the game the file counts as, if known.
+export type IdentifierReportReason =
+  | "not_a_game"
+  | "wrong_game"
+  | "shared_name";
 
 export interface IdentifierReportPayload {
   exeName: string;

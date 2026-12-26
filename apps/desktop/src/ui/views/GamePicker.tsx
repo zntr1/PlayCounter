@@ -237,7 +237,7 @@ export function GamePicker({
               ? t("No game here matches “{{search}}”.", {
                   search: search.trim(),
                 })
-              : t("There are no games here that aren't on the list already.")}
+              : t("All of these games are already on the list.")}
           </p>
         )}
         <CatalogResults
