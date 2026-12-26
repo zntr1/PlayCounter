@@ -1,4 +1,8 @@
 {
+  "The running session will stop without being saved.": "A sessão atual será encerrada sem ser salva.",
+  "Ignore and keep playtime": "Ignorar e manter o tempo de jogo",
+  "Saved with this file": "Registrado com este arquivo",
+  "Deleting sessions is permanent and also removes them from synced devices.": "A exclusão das sessões é permanente e também as remove dos dispositivos sincronizados.",
   "Remove": "Remover",
   "Pick game file…": "Escolher arquivo do jogo…",
   "Without a file, the game is matched the first time you run it.": "Sem um arquivo, o jogo é associado na primeira vez que você o abrir.",

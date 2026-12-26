@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ReportWrongMatchDialog } from "./ReportWrongMatchDialog";
+import { useAppStore } from "../store";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -18,6 +19,7 @@ const handlers = {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  useAppStore.setState(useAppStore.getInitialState(), true);
   Object.values(handlers).forEach((handler) => handler.mockReset());
   container = document.createElement("div");
   document.body.append(container);
@@ -182,6 +184,56 @@ it("reports nothing when the user is only unsure", async () => {
   await click("Ignore on this PC");
   expect(handlers.onNotAGame).not.toHaveBeenCalled();
 });
+
+it.each(["eldenring.exe", "Game.exe"])(
+  "offers to clear saved sessions only for an identifiable running file (%s)",
+  async (exeName) => {
+    const game = {
+      exeName,
+      gameName: "Elden Ring",
+      gameId: 7,
+      source: "igdb" as const,
+      coverUrl: "",
+      startedAt: "2026-12-10T10:00:00Z",
+    };
+    const saved = {
+      ...game,
+      id: 1,
+      endedAt: "2026-12-10T11:00:00Z",
+      durationSeconds: 3600,
+    };
+    useAppStore.setState({
+      recentSessions: [saved],
+      activeSessions: [
+        { ...game, id: 2, checkpointedAt: "2026-12-10T10:05:00Z" },
+      ],
+    });
+    await act(() =>
+      root.render(
+        <ReportWrongMatchDialog
+          exeName={exeName}
+          gameName={game.gameName}
+          historyGame={game}
+          {...handlers}
+        />,
+      ),
+    );
+    await click("Not sure, just ignore it");
+    if (exeName === "Game.exe") {
+      expect(button("Ignore + delete")).toBeUndefined();
+      await click("Ignore only Game.exe");
+      expect(handlers.onNotPlaying).toHaveBeenCalledWith(exeName);
+    } else {
+      expect(document.body.textContent).toContain("without being saved");
+      await click("Ignore + delete 1 session");
+      expect(handlers.onNotPlaying).toHaveBeenCalledWith(exeName, {
+        game,
+        sessions: [saved],
+      });
+    }
+    expect(handlers.onNotAGame).not.toHaveBeenCalled();
+  },
+);
 
 it("promises no report when taking the user's own file off the game", async () => {
   await act(() =>

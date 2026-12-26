@@ -12,7 +12,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { isGenericExeName } from "@playcounter/core/library/exeCandidates";
-import { useIsOffline } from "../store";
+import { type GameIdentityRef, useAppStore, useIsOffline } from "../store";
+import {
+  fileIgnoreHistory,
+  type FileIgnoreHistory,
+} from "../library/fileIgnoreHistory";
+import { thisPcName } from "../thisPc";
+import { playtimeHidden } from "../playtimeVisibility";
+import { formatDuration } from "./components";
 import { GameCover } from "./GameCover";
 import { Button, Modal } from "./primitives";
 import { GameFileList } from "./views/games/GameFileList";
@@ -24,6 +31,7 @@ import {
 import { getT } from "../i18n";
 
 const t = getT("dialogs");
+const myGamesT = getT("myGames");
 
 type Choice = "not-a-game" | "not-playing" | "app" | "not-this-game";
 
@@ -132,6 +140,7 @@ function genericFolderCopy(exeName: string, folder?: string) {
 export function ReportWrongMatchDialog({
   exeName,
   gameName,
+  historyGame,
   coverUrl,
   files,
   onPickFile,
@@ -149,6 +158,8 @@ export function ReportWrongMatchDialog({
   /** The file to report. Empty: the user picks one of `files` first. */
   exeName: string;
   gameName: string;
+  /** Only a known game can offer to delete this file's saved sessions. */
+  historyGame?: GameIdentityRef;
   coverUrl?: string;
   /** The card's database files and how they ran here. With two or more that
    *  can be reported, the user says which one is wrong. */
@@ -159,9 +170,9 @@ export function ReportWrongMatchDialog({
   onCancel: () => void;
   /** Every choice names the one file it is about. */
   onDifferentGame?: (exeName: string) => void;
-  onNotAGame: (exeName: string) => void;
+  onNotAGame: (exeName: string, deleteHistory?: FileIgnoreHistory) => void;
   /** Only offered while the file is running, e.g. in Now Playing. */
-  onNotPlaying?: (exeName: string) => void;
+  onNotPlaying?: (exeName: string, deleteHistory?: FileIgnoreHistory) => void;
   /** "It's an app, count its time": counted on the Software page, time
    *  included. */
   onSoftware?: (exeName: string) => void;
@@ -179,7 +190,27 @@ export function ReportWrongMatchDialog({
   const reportable = files?.filter(canReportFile) ?? [];
   const canPickOther = reportable.length > 1 && onPickFile !== undefined;
   const [picking, setPicking] = useState(() => !exeName && canPickOther);
-  const [confirming, setConfirming] = useState<Choice | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    choice: Choice;
+    history?: FileIgnoreHistory;
+  } | null>(null);
+  const confirming = confirmation?.choice;
+  const history = confirmation?.history;
+  const savedSeconds =
+    history?.sessions.reduce(
+      (sum, session) => sum + (session.durationSeconds ?? 0),
+      0,
+    ) ?? 0;
+  const stopsSession = useAppStore(
+    (state) =>
+      !!history &&
+      state.activeSessions.some(
+        (session) =>
+          !session.timer &&
+          !session.console &&
+          session.exeName.toLowerCase() === exeName.toLowerCase(),
+      ),
+  );
   const [lastChoice, setLastChoice] = useState<Choice | null>(null);
   const isOffline = useIsOffline();
   const exeFacts = files?.find((item) => item.exeName === exeName);
@@ -212,10 +243,32 @@ export function ReportWrongMatchDialog({
           ? onNotThisGame
           : onNotPlaying;
 
-  function back() {
-    setLastChoice(confirming);
-    setConfirming(null);
+  function setConfirming(choice: Choice) {
+    const history =
+      !demo &&
+      !unidentified &&
+      historyGame &&
+      (choice === "not-a-game" || choice === "not-playing")
+        ? fileIgnoreHistory(
+            useAppStore.getState(),
+            historyGame,
+            exeName,
+            thisPcName(),
+          )
+        : undefined;
+    setConfirmation({ choice, history });
   }
+
+  function back() {
+    setLastChoice(confirming ?? null);
+    setConfirmation(null);
+  }
+
+  const backButton = (
+    <Button variant="ghost" icon={ArrowLeft} onClick={back} autoFocus>
+      {t("Back")}
+    </Button>
+  );
 
   // Software is counted per file name; Game.exe would turn every game in its
   // folders into software.
@@ -292,13 +345,24 @@ export function ReportWrongMatchDialog({
       onClose={onCancel}
       footer={
         copy ? (
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" icon={ArrowLeft} onClick={back} autoFocus>
-              {t("Back")}
-            </Button>
+          <div className={history ? "grid gap-2" : "flex justify-end gap-2"}>
+            {!history && backButton}
             <Button variant="primary" onClick={() => confirmAction?.(exeName)}>
-              {copy.action}
+              {history ? t("Ignore and keep playtime") : copy.action}
             </Button>
+            {history ? (
+              <>
+                <Button
+                  variant="danger"
+                  onClick={() => confirmAction?.(exeName, history)}
+                >
+                  {myGamesT("Ignore + delete {{count}} sessions", {
+                    count: history.sessions.length,
+                  })}
+                </Button>
+                {backButton}
+              </>
+            ) : null}
           </div>
         ) : !picking && canPickOther ? (
           <div className="flex justify-start">
@@ -345,7 +409,29 @@ export function ReportWrongMatchDialog({
                 {point}
               </li>
             ))}
+            {stopsSession ? (
+              <li className="flex items-start gap-2.5 text-warning">
+                <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
+                {t("The running session will stop without being saved.")}
+              </li>
+            ) : null}
           </ul>
+          {history ? (
+            <div className="mt-4 rounded-xl border border-border bg-bg px-3 py-3">
+              <p className="text-sm font-medium text-text">
+                {t("Saved with this file")} ·{" "}
+                {t("{{count}} sessions", { count: history.sessions.length })} ·{" "}
+                {savedSeconds < 60 && !playtimeHidden()
+                  ? getT("common")("{{seconds}}s", { seconds: savedSeconds })
+                  : formatDuration(savedSeconds)}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-text-muted">
+                {t(
+                  "Deleting sessions is permanent and also removes them from synced devices.",
+                )}
+              </p>
+            </div>
+          ) : null}
         </div>
       ) : unidentified ? (
         <div>

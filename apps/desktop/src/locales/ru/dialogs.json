@@ -1,4 +1,8 @@
 {
+  "The running session will stop without being saved.": "Текущая сессия завершится без сохранения.",
+  "Ignore and keep playtime": "Игнорировать и сохранить время игры",
+  "Saved with this file": "Записано с этим файлом",
+  "Deleting sessions is permanent and also removes them from synced devices.": "Сессии будут удалены безвозвратно, в том числе с синхронизированных устройств.",
   "Remove": "Удалить",
   "Pick game file…": "Выбрать файл игры…",
   "Without a file, the game is matched the first time you run it.": "Без файла игра будет привязана при первом запуске.",

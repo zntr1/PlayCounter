@@ -1,4 +1,8 @@
 {
+  "The running session will stop without being saved.": "The running session will stop without being saved.",
+  "Ignore and keep playtime": "Ignore and keep playtime",
+  "Saved with this file": "Saved with this file",
+  "Deleting sessions is permanent and also removes them from synced devices.": "Deleting sessions is permanent and also removes them from synced devices.",
   "Remove": "Remove",
   "Pick game file…": "Pick game file…",
   "Without a file, the game is matched the first time you run it.": "Without a file, the game is matched the first time you run it.",

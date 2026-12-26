@@ -656,8 +656,55 @@ it("asks which file is wrong and reports only that file", async () => {
   await act(async () => dialogButton("Ignore and report")!.click());
 
   expect(reportNegativeMatch).toHaveBeenCalledOnce();
-  expect(reportNegativeMatch).toHaveBeenCalledWith(NEVER_RAN_FILE.exeName, []);
+  expect(reportNegativeMatch).toHaveBeenCalledWith(
+    NEVER_RAN_FILE.exeName,
+    [],
+    undefined,
+  );
 });
+
+it.each([false, true])(
+  "offers to keep or delete only the picked file's recorded playtime (delete=%s)",
+  async (remove) => {
+    vi.mocked(reportNegativeMatch).mockResolvedValue({
+      localBlockApplied: true,
+      ignoreFileUpdated: true,
+      report: "recorded",
+    });
+    const main = DATABASE_FILE.exeName;
+    const helper = "DAHelper.exe";
+    const recorded = ranAs(2, helper.toLowerCase(), { durationSeconds: 5260 });
+    useAppStore.getState().setExeCacheEntry(DATABASE_FILE);
+    useAppStore
+      .getState()
+      .setExeCacheEntry({ ...DATABASE_FILE, exeName: helper });
+    useAppStore.setState({
+      recentSessions: [
+        ranAs(1, main),
+        recorded,
+        ranAs(3, helper, { origin: "manual" }),
+      ],
+    });
+    await act(() => root.render(<LibraryTestShell />));
+    await reportFromCard();
+    await act(async () => fileChoice(helper)!.click());
+    await clickButtonWith("part of the game");
+    expect(menuText()).toContain("1 session");
+    expect(menuText()).toContain("1h 27m");
+    expect(menuText()).toContain("synced devices");
+    await act(async () => dialogButton("Back")!.click());
+    expect(reportNegativeMatch).not.toHaveBeenCalled();
+    await clickButtonWith("part of the game");
+    await clickButtonWith(
+      remove ? "Ignore + delete 1 session" : "Ignore and keep playtime",
+    );
+    expect(reportNegativeMatch).toHaveBeenCalledWith(
+      helper,
+      [],
+      remove ? expect.objectContaining({ sessions: [recorded] }) : undefined,
+    );
+  },
+);
 
 it("shows how each file ran in Details and reports the file picked there", async () => {
   useAppStore.getState().setExeCacheEntry(DATABASE_FILE);

@@ -37,6 +37,7 @@ import { pausedForSeconds, playedSeconds } from "@playcounter/core/sessionTime";
 import { Panel } from "../components";
 import { Button } from "../primitives";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
+import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
@@ -243,11 +244,16 @@ export function NowPlayingView() {
     );
   }
 
-  async function handleNegativeReport(session: ActiveSession) {
+  async function handleNegativeReport(
+    session: ActiveSession,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     setReportTarget(null);
-    const outcome = await reportNegativeMatch(session.exeName, [
-      runningExePath(session),
-    ]);
+    const outcome = await reportNegativeMatch(
+      session.exeName,
+      [runningExePath(session)],
+      deleteHistory,
+    );
     notifyNegativeReportOutcome(session.exeName, outcome, addToast);
   }
 
@@ -268,11 +274,15 @@ export function NowPlayingView() {
     );
   }
 
-  async function handleNotPlaying(session: ActiveSession) {
+  async function handleNotPlaying(
+    session: ActiveSession,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     setReportTarget(null);
     const outcome = await ignoreTrackedProcessLocally(
       session.exeName,
       runningExePath(session),
+      deleteHistory,
     );
     notifyDismissOutcome(session.exeName, outcome, addToast);
   }
@@ -409,14 +419,19 @@ export function NowPlayingView() {
         <ReportWrongMatchDialog
           exeName={reportTarget.exeName}
           gameName={reportTarget.gameName}
+          historyGame={reportTarget}
           coverUrl={reportCover}
           onCancel={() => setReportTarget(null)}
           onDifferentGame={() => {
             setCorrectionTarget(reportTarget);
             setReportTarget(null);
           }}
-          onNotAGame={() => void handleNegativeReport(reportTarget)}
-          onNotPlaying={() => void handleNotPlaying(reportTarget)}
+          onNotAGame={(_, history) =>
+            void handleNegativeReport(reportTarget, history)
+          }
+          onNotPlaying={(_, history) =>
+            void handleNotPlaying(reportTarget, history)
+          }
           onNotThisGame={() => void handleNotThisGame(reportTarget)}
           onSoftware={() => {
             setSoftwareTarget(reportTarget);

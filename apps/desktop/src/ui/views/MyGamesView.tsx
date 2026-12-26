@@ -233,6 +233,7 @@ import {
 } from "./matchCheckModel";
 import { formatLocalizedSearchPlatforms } from "../../igdbTerms";
 import { ReportWrongMatchDialog } from "../ReportWrongMatchDialog";
+import type { FileIgnoreHistory } from "../../library/fileIgnoreHistory";
 import { ignoreAppAsSoftware, SoftwareDialog } from "../SoftwareDialog";
 import { notifyFileRemovedFromGame } from "../fileRemovedFromGameToast";
 import { exeProductName, peekExeDetails } from "../exeDetails";
@@ -4446,7 +4447,10 @@ export function GameLibraryCard({
     setShowMatchCheck(false);
   };
 
-  async function handleNegativeReport(exeName: string) {
+  async function handleNegativeReport(
+    exeName: string,
+    deleteHistory?: FileIgnoreHistory,
+  ) {
     if (!exeName) return;
     setReportOpen(false);
     setShowMatchCheck(false);
@@ -4461,7 +4465,11 @@ export function GameLibraryCard({
           ),
       )
       .map((link) => link.exePath ?? `${link.pathPrefix}\\${link.exeName}`);
-    const outcome = await reportNegativeMatch(exeName, folderFiles);
+    const outcome = await reportNegativeMatch(
+      exeName,
+      folderFiles,
+      deleteHistory,
+    );
     if (outcome.folder) {
       notifyFolderIgnored(exeName, outcome.folder, addToast);
       return;
@@ -6738,6 +6746,7 @@ export function GameLibraryCard({
           demo={demo}
           exeName={demo ? (game.exeNames[0] ?? "") : (matchFile ?? "")}
           gameName={game.name}
+          historyGame={game}
           coverUrl={shownCover}
           files={demo ? undefined : databaseFiles}
           onPickFile={setMatchFile}
@@ -6750,12 +6759,12 @@ export function GameLibraryCard({
               openSearch();
             }
           }}
-          onNotAGame={(exeName) => {
+          onNotAGame={(exeName, deleteHistory) => {
             if (demo) {
               setReportOpen(false);
               setDemoRemoved(true);
               finishSample(t("Sample ignored. No anonymous report was sent."));
-            } else void handleNegativeReport(exeName);
+            } else void handleNegativeReport(exeName, deleteHistory);
           }}
           // A sample offers every answer the real dialog has; each one ends
           // with a sample result and changes nothing.

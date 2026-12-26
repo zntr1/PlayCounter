@@ -1,4 +1,8 @@
 {
+  "The running session will stop without being saved.": "正在进行的游玩将结束，且不会保存本次记录。",
+  "Ignore and keep playtime": "忽略并保留游玩时长",
+  "Saved with this file": "使用此文件的游玩记录",
+  "Deleting sessions is permanent and also removes them from synced devices.": "删除游玩记录后将无法恢复，同步设备上的相应记录也会一并删除。",
   "Remove": "移除",
   "Pick game file…": "选择游戏文件…",
   "Without a file, the game is matched the first time you run it.": "如果没有文件，游戏将在你第一次运行时进行匹配。",

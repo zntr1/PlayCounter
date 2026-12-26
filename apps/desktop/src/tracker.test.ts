@@ -22,6 +22,8 @@ import {
   manualLaunchTargetKey,
 } from "@playcounter/core/gameLaunch";
 import { buildLibraryImportCommit } from "./library/importPlan";
+import { fileIgnoreHistory } from "./library/fileIgnoreHistory";
+import * as thisPc from "./thisPc";
 import {
   INSTALL_PRESENCE_RETRY_COOLDOWN_MS,
   INSTALL_PRESENCE_SUCCESS_COOLDOWN_MS,
@@ -56,6 +58,7 @@ import {
   hydrateGameMetadata,
   findGameMatches,
   ignoreDiscoveredProcess,
+  ignoreTrackedProcessLocally,
   launchGame,
   launchEmulatorGame,
   resetEmulatorLaunchGuardForTests,
@@ -4113,6 +4116,59 @@ describe("negative match reports", () => {
       gameSource: "igdb",
     });
   });
+
+  it.each([true, false])(
+    "deletes only confirmed runs of this game's file and persists the rest (report=%s)",
+    async (report) => {
+      seedMatchedGame();
+      const pc = vi.spyOn(thisPc, "thisPcName").mockReturnValue("DESKTOP");
+      try {
+        const selected = { ...historySession, id: 12, pc: "desktop" };
+        const changed = { ...historySession, id: 13 };
+        const keep: Session[] = [
+          { ...historySession, id: 14, exeName: "ActualGame.exe" },
+          { ...historySession, id: 15, gameId: 55 },
+          { ...historySession, id: 16, pc: "Laptop" },
+          { ...historySession, id: 17, origin: "manual" },
+          { ...historySession, id: 18, origin: "playstation" },
+          { ...historySession, id: 19, origin: "iphone" },
+        ];
+        useAppStore.setState({
+          installUuid: null,
+          recentSessions: [historySession, selected, changed, ...keep],
+          archivedGameSeconds: { "igdb:42": 120 },
+        });
+        const exe = "WrongGame.exe";
+        const history = fileIgnoreHistory(
+          useAppStore.getState(),
+          activeSession,
+          exe,
+          thisPc.thisPcName(),
+        );
+        expect(history?.sessions).toEqual([historySession, selected, changed]);
+        keep.push(
+          { ...changed, note: "Edited" },
+          { ...historySession, id: 20 },
+        );
+        useAppStore.setState({
+          recentSessions: [historySession, selected, ...keep],
+        });
+        if (report) await reportNegativeMatch(exe, [], history);
+        else await ignoreTrackedProcessLocally(exe, null, history);
+
+        const state = useAppStore.getState();
+        expect(state.blacklist.has("wronggame.exe")).toBe(true);
+        expect(state.activeSessions).toEqual([]);
+        expect(state.recentSessions).toEqual(keep);
+        expect(state.archivedGameSeconds).toEqual({ "igdb:42": 120 });
+        expect(readSavedState()).toMatchObject({
+          sessions: keep.map(({ id }) => ({ id })),
+        });
+      } finally {
+        pc.mockRestore();
+      }
+    },
+  );
 
   it("keeps the local block and report when the ignore-file write fails", async () => {
     seedMatchedGame();

@@ -223,7 +223,11 @@ import {
   playthroughName
 } from "@playcounter/core/personalLibrary";
 import { applyTheme } from "./theme";
-import { loadThisPc, playedHere } from "./thisPc";
+import { loadThisPc, playedHere, thisPcName } from "./thisPc";
+import {
+  fileIgnoreHistory,
+  type FileIgnoreHistory,
+} from "./library/fileIgnoreHistory";
 import { prepareLap, type LapKind } from "./playthroughLap";
 import { tours } from "./ui/tour/tourDefinitions";
 import { normalizeTourProgress } from "./ui/tour/tourState";
@@ -6560,6 +6564,7 @@ export async function reportNegativeMatch(
   exeName: string,
   /** Where the reported copies run from; Game.exe is ignored per folder. */
   exePaths: readonly (string | null | undefined)[] = [],
+  deleteHistory?: FileIgnoreHistory,
 ): Promise<NegativeReportOutcome> {
   const key = exeName.toLowerCase();
   const state = useAppStore.getState();
@@ -6573,7 +6578,11 @@ export async function reportNegativeMatch(
       ? { gameId: existing.gameId, gameSource: existingSource }
       : undefined;
 
-  const localOutcome = await ignoreProcessLocally(exeName, exePaths);
+  const localOutcome = await ignoreProcessLocally(
+    exeName,
+    exePaths,
+    deleteHistory,
+  );
   // Game.exe names no game for anyone else: it is never reported.
   const report = isGenericExeName(exeName)
     ? "skipped"
@@ -6607,10 +6616,13 @@ function applyLocalNameIgnore(exeName: string) {
 async function ignoreProcessLocally(
   exeName: string,
   exePaths: readonly (string | null | undefined)[] = [],
+  deleteHistory?: FileIgnoreHistory,
 ): Promise<LocalProcessIgnoreOutcome> {
   const folderOutcome = ignoreExeFoldersLocally(exeName, exePaths);
   if (folderOutcome) return folderOutcome;
   const key = exeName.toLowerCase();
+  // Check the match before removing its cache entry.
+  if (deleteHistory) removeConfirmedFileSessions(exeName, deleteHistory);
   applyLocalNameIgnore(exeName);
   persist();
 
@@ -6627,6 +6639,21 @@ async function ignoreProcessLocally(
     localBlockApplied: useAppStore.getState().blacklist.has(key),
     ignoreFileUpdated,
   };
+}
+
+function removeConfirmedFileSessions(exeName: string, history: FileIgnoreHistory) {
+  const state = useAppStore.getState();
+  const current = fileIgnoreHistory(state, history.game, exeName, thisPcName());
+  if (!current) return;
+  // A session that arrived or changed while the dialog was open was never
+  // confirmed for deletion, even if it has the same ID as an earlier one.
+  const confirmed = new Set(history.sessions);
+  const remove = new Set(current.sessions.filter((s) => confirmed.has(s)));
+  if (!remove.size) return;
+  useAppStore.setState({
+    recentSessions: state.recentSessions.filter((s) => !remove.has(s)),
+  });
+  evaluateAndStoreMilestones();
 }
 
 /**
@@ -7030,8 +7057,9 @@ export async function dismissAmbiguousMatch(exeName: string) {
 export async function ignoreTrackedProcessLocally(
   exeName: string,
   exePath?: string | null,
+  deleteHistory?: FileIgnoreHistory,
 ) {
-  const outcome = await ignoreProcessLocally(exeName, [exePath]);
+  const outcome = await ignoreProcessLocally(exeName, [exePath], deleteHistory);
   void requestProcessScan("after tracked process ignored");
   logRuntime(`tracked process ignored locally ${exeName}`);
   return outcome;
