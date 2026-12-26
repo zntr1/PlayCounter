@@ -1,3 +1,4 @@
+import { stripEmulatorTags } from "@playcounter/shared";
 import {
   GENERIC_FOLDER_DENYLIST,
   GENERIC_IDENTITY_DENYLIST,
@@ -214,7 +215,7 @@ function identify(
       }),
     volatile: true,
     detectionSource,
-    searchHint: display.replace(/\s*[([][^()[\]]*[)\]]/g, "").trim() || display,
+    searchHint: stripEmulatorTags(display) || display,
     shareableSearchHint: false,
   };
 }

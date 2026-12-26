@@ -28,6 +28,18 @@ export interface Game {
   kind?: GameKind;
 }
 
+export { stripEmulatorTags } from "./emulatorSearch.js";
+export {
+  detectedEmulatorPlatform,
+  emulatorFilePlatform,
+  emulatorSearchPlatform,
+  emulatorSearchPlatforms,
+  retroArchEngines,
+  retroArchSystems,
+  supportsEmulatorFileHint,
+  type EmulatorPlatform,
+} from "./emulatorPlatforms.js";
+
 export type EmulatorContentKind =
   | "conf"
   | "program"
@@ -51,7 +63,20 @@ export interface EmulatorContentRef {
 }
 
 export interface EmulatorResolveRequest {
-  items: Array<{ key: string; searchHint?: string } & EmulatorContentRef>;
+  items: Array<
+    EmulatorContentRef & {
+      key: string;
+      searchHint?: string;
+      /** File-derived platform only. Never part of a shared content identity. */
+      platformHint?: string;
+    }
+  >;
+}
+
+export interface EmulatorGameSearchResponse {
+  games: Game[];
+  /** Echo the applied filter so older servers cannot silently broaden it. */
+  platform?: string;
 }
 
 export type EmulatorResolveConfidence =
@@ -895,6 +920,9 @@ export interface FeedbackReply {
 export interface FeedbackRepliesResponse {
   items: FeedbackReply[];
   hasMore: boolean;
+  /** Recent feedback still has no answer, so asking again is worth it. Older
+   *  API versions omit it. */
+  waiting?: boolean;
 }
 
 /** What is coming to the account, for "I want this" (docs/account-coming-plan.md

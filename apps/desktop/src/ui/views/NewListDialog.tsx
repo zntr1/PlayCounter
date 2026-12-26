@@ -5,6 +5,7 @@ import {
   DEFAULT_TIERS,
   LIST_NAME_LIMIT,
   newOwnList,
+  setCategory,
   setTiers,
 } from "@playcounter/core/ownTierList";
 import { getT } from "../../i18n";
@@ -18,6 +19,7 @@ import {
   type TierSlot,
 } from "./EditTiersDialog";
 import { GamePicker, useGamePicks } from "./GamePicker";
+import { CategoryInput } from "./ListNameDialog";
 
 const t = getT("tierList");
 
@@ -44,6 +46,7 @@ export function NewListDialog({
 }) {
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
+  const [category, setCategoryText] = useState("");
   const [typed, setTyped] = useState(() => slotNames(SLOTS));
   const [discarding, setDiscarding] = useState(false);
   const { names, error } = readTierNames(typed);
@@ -79,7 +82,8 @@ export function NewListDialog({
       setStep(step + 1);
       return;
     }
-    useAppStore.getState().saveTierList(picker.next);
+    const { saveTierList, tierLists } = useAppStore.getState();
+    saveTierList(setCategory(picker.next, category, tierLists));
     onCreated(picker.next.id);
     onClose();
   };
@@ -155,16 +159,19 @@ export function NewListDialog({
         }}
       >
         {step === 1 ? (
-          <Input
-            data-autofocus
-            data-controller-item="dialog-action"
-            aria-label={t("Name of the list")}
-            placeholder={t("For example: Soulslikes, easiest to hardest")}
-            maxLength={LIST_NAME_LIMIT}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="h-11 w-full text-[15px]"
-          />
+          <div className="grid gap-3">
+            <Input
+              data-autofocus
+              data-controller-item="dialog-action"
+              aria-label={t("Name of the list")}
+              placeholder={t("For example: Soulslikes, easiest to hardest")}
+              maxLength={LIST_NAME_LIMIT}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="h-11 w-full text-[15px]"
+            />
+            <CategoryInput value={category} onChange={setCategoryText} />
+          </div>
         ) : step === 2 ? (
           <TierFields slots={SLOTS} typed={typed} onType={setTyped} />
         ) : (

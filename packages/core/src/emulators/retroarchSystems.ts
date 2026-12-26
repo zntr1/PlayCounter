@@ -5,102 +5,13 @@
  *
  * Never rename a system or move a core to another one: links players made carry
  * the old name. `retroarchCores.test.ts` checks this table against the official
- * core list. The backend maps the same names to IGDB platforms
- * (`retroarchPlatforms.ts` in PlayCounter-backend).
+ * core list. The picker and backend share the same console groups.
  */
+import { retroArchEngines, retroArchSystems } from "@playcounter/shared";
 
 const words = (text: string) => text.split(" ");
 
-const SYSTEM_LABELS = {
-  nes: "NES",
-  snes: "Super Nintendo",
-  n64: "Nintendo 64",
-  gb: "Game Boy / Color",
-  gba: "Game Boy Advance",
-  nds: "Nintendo DS",
-  "3ds": "Nintendo 3DS",
-  gcwii: "GameCube / Wii",
-  wiiu: "Wii U",
-  vb: "Virtual Boy",
-  pokemini: "Pokémon mini",
-  gamewatch: "Game & Watch",
-  ps1: "PlayStation",
-  ps2: "PlayStation 2",
-  ps3: "PlayStation 3",
-  ps4: "PlayStation 4",
-  psp: "PlayStation Portable",
-  vita: "PlayStation Vita",
-  xbox: "Xbox",
-  xbox360: "Xbox 360",
-  md: "Mega Drive / Genesis",
-  sms: "Master System",
-  gg: "Game Gear",
-  sg1000: "SG-1000",
-  segacd: "Sega CD",
-  "32x": "Sega 32X",
-  saturn: "Sega Saturn",
-  dc: "Dreamcast",
-  pce: "PC Engine / TurboGrafx-16",
-  pcfx: "PC-FX",
-  ngp: "Neo Geo Pocket",
-  neogeocd: "Neo Geo CD",
-  ws: "WonderSwan",
-  atari2600: "Atari 2600",
-  atari5200: "Atari 5200",
-  atari7800: "Atari 7800",
-  atari8bit: "Atari 8-bit",
-  atarist: "Atari ST",
-  lynx: "Atari Lynx",
-  jaguar: "Atari Jaguar",
-  "3do": "3DO",
-  coleco: "ColecoVision",
-  intellivision: "Intellivision",
-  odyssey2: "Odyssey 2 / Videopac",
-  vectrex: "Vectrex",
-  channelf: "Channel F",
-  supervision: "Supervision",
-  megaduck: "Mega Duck",
-  arcadia: "Arcadia 2001",
-  scv: "Super Cassette Vision",
-  playdia: "Playdia",
-  hyperscan: "HyperScan",
-  cdi: "CD-i",
-  arcade: "Arcade",
-  dos: "DOS",
-  scummvm: "ScummVM",
-  amiga: "Amiga",
-  c64: "Commodore 64",
-  vic20: "VIC-20",
-  pet: "Commodore PET",
-  plus4: "Commodore Plus/4",
-  msx: "MSX",
-  zx81: "ZX81",
-  spectrum: "ZX Spectrum",
-  cpc: "Amstrad CPC",
-  apple2: "Apple II",
-  bbcmicro: "BBC Micro",
-  mac: "Mac",
-  pc88: "PC-88",
-  pc98: "PC-98",
-  x1: "Sharp X1",
-  x68000: "X68000",
-  fmtowns: "FM Towns",
-  palm: "Palm OS",
-  symbian: "Symbian / N-Gage",
-  arduboy: "Arduboy",
-  uzebox: "Uzebox",
-  doom: "Doom",
-  doom3: "Doom 3",
-  quake: "Quake",
-  quake2: "Quake II",
-  quake3: "Quake III",
-  wolf3d: "Wolfenstein 3D",
-  duke3d: "Duke Nukem 3D",
-  cavestory: "Cave Story",
-  easyrpg: "RPG Maker",
-} as const;
-
-export type RetroArchSystem = keyof typeof SYSTEM_LABELS;
+export type RetroArchSystem = keyof typeof retroArchSystems;
 
 /** Cores for one console each. */
 const SINGLE_SYSTEM_CORES: Partial<Record<RetroArchSystem, string>> = {
@@ -410,26 +321,18 @@ const WHOLE_ARCHIVE_SYSTEMS: ReadonlySet<string> = new Set<RetroArchSystem>([
 ]);
 
 /** One game engine each, not a console. */
-const ENGINE_SYSTEMS: ReadonlySet<string> = new Set<RetroArchSystem>([
-  "doom",
-  "doom3",
-  "quake",
-  "quake2",
-  "quake3",
-  "wolf3d",
-  "duke3d",
-  "cavestory",
-  "easyrpg",
-]);
+const ENGINE_SYSTEMS: ReadonlySet<string> = new Set(
+  Object.keys(retroArchEngines),
+);
 
 const comparable = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Folders named after a console hold many games. */
 const CONSOLE_NAMES: ReadonlySet<string> = new Set(
-  Object.entries(SYSTEM_LABELS)
+  Object.entries(retroArchSystems)
     .filter(([system]) => !ENGINE_SYSTEMS.has(system))
-    .flatMap(([system, label]) => [system, label, ...label.split(" / ")])
+    .flatMap(([system, { label }]) => [system, label, ...label.split(" / ")])
     .map(comparable),
 );
 
@@ -587,7 +490,7 @@ export function coreFromTitle(text: string): string | null {
 /** "Super Nintendo" for `snes|…`; undefined when the console is not known. */
 export function retroArchSystemLabel(contentValue: string): string | undefined {
   const system = contentValue.split("|", 1)[0];
-  return Object.hasOwn(SYSTEM_LABELS, system)
-    ? SYSTEM_LABELS[system as RetroArchSystem]
+  return Object.hasOwn(retroArchSystems, system)
+    ? retroArchSystems[system as RetroArchSystem].label
     : undefined;
 }

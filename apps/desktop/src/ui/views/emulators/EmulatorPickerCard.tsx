@@ -20,6 +20,7 @@ import {
   emulatorPickerPhase,
   canShareEmulatorObservation,
   guestPlatformLabel,
+  initialEmulatorPlatform,
 } from "./emulatorPickerModel";
 import { getT } from "../../../i18n";
 
@@ -233,6 +234,7 @@ export function EmulatorPickerCard({
       <div className="p-5">
         <EmulatorGamePicker
           emulatorId={observation.emulatorId}
+          initialPlatform={initialEmulatorPlatform(observation)}
           platformLabel={platformLabel}
           contentDisplay={observation.display}
           initialQuery={observation.searchHint ?? observation.display}

@@ -1,9 +1,9 @@
-import { site } from "./site.mjs";
+import { emulatorCount, emulatorNames, site } from "./site.mjs";
 
 export const productGuides = [
   {
     slug: "total-playtime-across-all-launchers",
-    updated: "2026-11-25",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "See your game playtime across launchers",
     description:
@@ -26,7 +26,7 @@ export const productGuides = [
       {
         id: "totals",
         title: "How playtime totals work",
-        html: '<p>Each launcher’s total counts once, and different launchers are added together: hours on Steam and hours on Xbox are separate play. PlayCounter compares that sum with its own total, meaning the sessions it recorded plus any adjustment you made, and shows the higher number.</p><div class="total-example" role="img" aria-label="Example: Steam 100 hours plus Xbox 70 hours makes 170 hours of launcher time. PlayCounter tracked 20 hours. The game shows 170 hours."><div><span>Steam</span><strong>100 h</strong></div><div class="op">+</div><div><span>Xbox</span><strong>70 h</strong></div><div class="op">=</div><div><span>Launchers</span><strong>170 h</strong></div><div class="op">vs</div><div><span>PlayCounter</span><strong>20 h</strong></div><div class="op">→</div><div class="result"><span>Shown</span><strong>170 h</strong></div></div><p>For example, a game with 100 hours reported by Steam, 70 by Xbox and 20 recorded by PlayCounter shows <strong>170 hours</strong>. New sessions still appear in history, but the displayed total stays at 170 until PlayCounter’s own total or an updated import exceeds it.</p><p>Run an import again to refresh the launcher totals. Games matched to the same game identity share a total; review unmatched or ambiguous entries so the correct titles are linked.</p><p>PlayStation is different: Sony’s total counts play on your PS5 or PS4, which never overlaps the sessions PlayCounter records on your PC, so it is added instead of compared. 10 hours on PS5 and 2 hours tracked on your PC show 12 hours, and Sony’s total refreshes by itself. Nintendo’s total for your Switch games is added the same way. <a href="/check-playtime-ps5/#history">PS5 playtime</a> · <a href="/check-playtime-nintendo-switch/#history">Switch playtime</a>.</p>',
+        html: '<p>Each launcher’s total counts once, and different launchers are added together: hours on Steam and hours on Xbox are separate play. At the import, PlayCounter compares that sum with the sessions it recorded and starts from the higher number. Every session you play after that is added on top.</p><div class="total-example" role="img" aria-label="Example: Steam 100 hours plus Xbox 70 hours makes 170 hours of launcher time. PlayCounter had tracked 20 hours. The game shows 170 hours."><div><span>Steam</span><strong>100 h</strong></div><div class="op">+</div><div><span>Xbox</span><strong>70 h</strong></div><div class="op">=</div><div><span>Launchers</span><strong>170 h</strong></div><div class="op">vs</div><div><span>PlayCounter</span><strong>20 h</strong></div><div class="op">→</div><div class="result"><span>Shown</span><strong>170 h</strong></div></div><p>For example, a game with 100 hours reported by Steam, 70 by Xbox and 20 recorded by PlayCounter before the import shows <strong>170 hours</strong>. Play 5 more hours, and it shows 175.</p><p>Run an import again to refresh the launcher totals; hours that PlayCounter already counted are not added twice. Games matched to the same game identity share a total; review unmatched or ambiguous entries so the correct titles are linked.</p><p>PlayStation is different: Sony’s total counts play on your PS5 or PS4, which never overlaps the sessions PlayCounter records on your PC, so it is added instead of compared. 10 hours on PS5 and 2 hours tracked on your PC show 12 hours, and Sony’s total refreshes by itself. Nintendo’s total for your Switch games is added the same way. <a href="/check-playtime-ps5/#history">PS5 playtime</a> · <a href="/check-playtime-nintendo-switch/#history">Switch playtime</a>.</p>',
       },
       {
         id: "history",
@@ -38,18 +38,18 @@ export const productGuides = [
     sources: [
       {
         label: "PlayCounter: playtime calculation",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/playtimeAdjustments.ts`,
+        url: `${site.repository}/blob/main/packages/core/src/playtimeAdjustments.ts`,
       },
       {
         label: "PlayCounter: imported playtime totals",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/playtimeFloor.ts`,
+        url: `${site.repository}/blob/main/packages/core/src/library/playtimeFloor.ts`,
       },
     ],
     related: ["check-playtime-on-steam", "check-playtime-xbox-game-pass"],
   },
   {
     slug: "adjust-total-playtime",
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "Add hours you played before PlayCounter",
     description:
@@ -116,17 +116,17 @@ export const productGuides = [
       {
         id: "imports",
         title: "How this works with Steam, Xbox, Epic and GOG hours",
-        html: '<p>Imported Steam, Xbox, Epic and GOG hours are kept per launcher and added together. PlayCounter shows the higher of that sum and its own total, which includes your adjustment. For an imported game, an adjusted total therefore only changes the number when it is higher than the imported hours. <a href="/total-playtime-across-all-launchers/#totals">Totals explained with an example</a>.</p>',
+        html: '<p>Imported Steam, Xbox, Epic and GOG hours are kept per launcher and added together, and new sessions count on top. A total you set for an imported game applies exactly as you entered it, also when it is lower than the imported hours. If you set a total before a game’s first import, the higher of the two numbers is kept, so the same hours are not counted twice. <a href="/total-playtime-across-all-launchers/#totals">Totals explained with an example</a>.</p>',
       },
     ],
     sources: [
       {
         label: "PlayCounter: playtime adjustments",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/playtimeAdjustments.ts`,
+        url: `${site.repository}/blob/main/packages/core/src/playtimeAdjustments.ts`,
       },
       {
         label: "PlayCounter: imported playtime totals",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/playtimeFloor.ts`,
+        url: `${site.repository}/blob/main/packages/core/src/library/playtimeFloor.ts`,
       },
     ],
     related: [
@@ -136,7 +136,7 @@ export const productGuides = [
   },
   {
     slug: "game-not-detected",
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "Game not detected? Add it in Discovered",
     description:
@@ -183,7 +183,7 @@ export const productGuides = [
         steps: [
           {
             title: "Select Add as Custom, type a name and Save",
-            html: "<p>Use this for mods, private builds or anything you don’t want to share. The game joins My Games under the name you choose and stays on this PC.</p>",
+            html: "<p>Use this for mods, private builds, a version you want to keep apart from the original or anything you don’t want to share. The game joins My Games under the name you choose and stays on this PC.</p>",
             image: "discovered-custom",
           },
         ],
@@ -191,7 +191,7 @@ export const productGuides = [
       {
         id: "tips",
         title: "If the game still doesn’t show up",
-        html: "<ul><li>Pick the game’s own file, not a launcher or updater that stays open.</li><li>Generic names like <code>game.exe</code> can belong to many games. PlayCounter asks once for each folder which game it is; in Discovered, the button then says <strong>Search &amp; Add</strong>. If yours isn’t offered and you search for it, the match can also go to review, so other players can pick it too. A custom game stays on your PC.</li><li>Just started the game? Select <strong>Scan</strong> at the top of Discovered.</li><li>Browser and cloud-streamed games run inside another app and can’t be told apart automatically. Log those sessions yourself.</li><li>Not a game at all? Choose <strong>Ignore</strong> and it won’t be asked about again.</li></ul>",
+        html: '<ul><li>Pick the game’s own file, not a launcher or updater that stays open.</li><li>Generic names like <code>game.exe</code> can belong to many games. PlayCounter asks once for each folder which game it is; in Discovered, the button then says <strong>Search &amp; Add</strong>. If yours isn’t offered and you search for it, the match can also go to review, so other players can pick it too. A custom game stays on your PC.</li><li>Just started the game? Select <strong>Scan</strong> at the top of Discovered.</li><li>A recompiled game or PC port? <a href="/track-playtime-recompiled-games/">These steps</a> cover what is different.</li><li>Browser and cloud-streamed games run inside another app and can’t be told apart automatically. Log those sessions yourself.</li><li>Not a game at all? Choose <strong>Ignore</strong> and it won’t be asked about again.</li></ul>',
       },
     ],
     sources: [
@@ -237,28 +237,29 @@ export const productGuides = [
   },
   {
     slug: "playtime-tracker-for-emulators",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "Track emulator game playtime with PlayCounter",
     description:
-      "Track individual games in DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks and RetroArch on Windows. See supported emulators, setup steps and how to review uncertain game matches.",
+      `Track individual games in ${emulatorCount} emulators on Windows, such as Dolphin, PCSX2, RPCS3, Project64, Snes9x, Ryujinx and RetroArch. See setup steps and how to review uncertain matches.`,
     answer:
-      "PlayCounter has dedicated per-game detection for DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks and RetroArch on Windows. When the emulator exposes recognizable game information, PlayCounter records the game itself with its own cover, total and sessions.",
+      `PlayCounter has dedicated per-game detection for ${emulatorCount} emulators on Windows: ${emulatorNames()}. When the emulator exposes recognizable game information, PlayCounter records the game itself with its own cover, total and sessions.`,
     thumb: "dosbox",
     sections: [
       {
         id: "supported",
         title: "Supported emulators",
-        html: '<div class="table-wrap"><table><thead><tr><th>Emulator</th><th>Games</th><th>Detection</th></tr></thead><tbody><tr><td>DOSBox</td><td>DOS</td><td>Supported DOSBox variants, including DOSBox-X and DOSBox Staging; game information comes from the running emulator.</td></tr><tr><td>Dolphin</td><td>GameCube and Wii</td><td>Game identifiers or recognizable window titles exposed by Dolphin.</td></tr><tr><td>PCSX2</td><td>PlayStation 2</td><td>The disc image PCSX2 has open or was started with, including the game serial in its file name.</td></tr><tr><td>mGBA</td><td>Game Boy, Game Boy Color and Game Boy Advance</td><td>The game name mGBA shows in its window title. Keep mGBA’s <strong>Dynamically update window title</strong> setting on, as it is by default.</td></tr><tr><td>Cemu</td><td>Wii U</td><td>The title ID and game name Cemu shows in its window title while a game runs.</td></tr><tr><td>RPCS3</td><td>PlayStation 3</td><td>The game serial and name RPCS3 shows in its game window title. A custom <strong>Window Title Format</strong> without the serial cannot be read.</td></tr><tr><td>PPSSPP</td><td>PSP</td><td>The disc ID and game name PPSSPP shows in its window title.</td></tr><tr><td>DuckStation</td><td>PlayStation</td><td>The disc image DuckStation has open or the file it was started with.</td></tr><tr><td>Ryujinx</td><td>Nintendo Switch</td><td>The title ID and game name Ryujinx shows in its window title.</td></tr><tr><td>Eden</td><td>Nintendo Switch</td><td>The game name Eden shows in its window title.</td></tr><tr><td>Azahar</td><td>Nintendo 3DS</td><td>The game name Azahar shows in its window title.</td></tr><tr><td>melonDS</td><td>Nintendo DS</td><td>The ROM at the top of melonDS’s recent list, read from <code>melonDS.toml</code> next to <code>melonDS.exe</code> while a game runs. A paused game counts as stopped.</td></tr><tr><td>Xenia</td><td>Xbox 360</td><td>The title ID and game name Xenia (or Xenia Canary) shows in its window title.</td></tr><tr><td>shadPS4</td><td>PlayStation 4</td><td>The game’s serial and name shadPS4 shows in its game window’s title.</td></tr><tr><td>BlueStacks</td><td>Android</td><td>The app BlueStacks has in front, read from its own log. The home screen, the Play Store and apps that are not games don’t count as a game.</td></tr><tr><td>RetroArch</td><td>All consoles of its cores, such as NES, SNES, Mega Drive, Game Boy and PlayStation</td><td>The loaded core tells the console, and the newest entry in RetroArch’s history the game. If the history is off, turn it on in RetroArch under Settings &gt; Playlists &gt; History. A game in a <code>.7z</code> archive may need your choice.</td></tr></tbody></table></div><p>This is the current dedicated per-game support list. Other emulator processes can be assigned a local entry, but that alone does not identify each game inside them.</p>',
+        html: '<div class="table-wrap"><table><thead><tr><th>Emulator</th><th>Games</th><th>Detection</th></tr></thead><tbody><tr><td>DOSBox</td><td>DOS</td><td>Supported DOSBox variants, including DOSBox-X and DOSBox Staging; game information comes from the running emulator.</td></tr><tr><td>Dolphin</td><td>GameCube and Wii</td><td>Game identifiers or recognizable window titles exposed by Dolphin.</td></tr><tr><td>PCSX2</td><td>PlayStation 2</td><td>The disc image PCSX2 has open or was started with, including the game serial in its file name.</td></tr><tr><td>mGBA</td><td>Game Boy, Game Boy Color and Game Boy Advance</td><td>The game name mGBA shows in its window title. Keep mGBA’s <strong>Dynamically update window title</strong> setting on, as it is by default.</td></tr><tr><td>Cemu</td><td>Wii U</td><td>The title ID and game name Cemu shows in its window title while a game runs.</td></tr><tr><td>RPCS3</td><td>PlayStation 3</td><td>The game serial and name RPCS3 shows in its game window title. A custom <strong>Window Title Format</strong> without the serial cannot be read.</td></tr><tr><td>PPSSPP</td><td>PSP</td><td>The disc ID and game name PPSSPP shows in its window title.</td></tr><tr><td>DuckStation</td><td>PlayStation</td><td>The disc image DuckStation has open or the file it was started with.</td></tr><tr><td>Ryujinx</td><td>Nintendo Switch</td><td>The title ID and game name Ryujinx shows in its window title.</td></tr><tr><td>Eden</td><td>Nintendo Switch</td><td>The game name Eden shows in its window title.</td></tr><tr><td>Azahar</td><td>Nintendo 3DS</td><td>The game name Azahar shows in its window title.</td></tr><tr><td>melonDS</td><td>Nintendo DS</td><td>The ROM at the top of melonDS’s recent list, read from <code>melonDS.toml</code> next to <code>melonDS.exe</code> while a game runs. A paused game counts as stopped.</td></tr><tr><td>Xenia</td><td>Xbox 360</td><td>The title ID and game name Xenia (or Xenia Canary) shows in its window title.</td></tr><tr><td>shadPS4</td><td>PlayStation 4</td><td>The game’s serial and name shadPS4 shows in its game window’s title.</td></tr><tr><td>BlueStacks</td><td>Android</td><td>The app BlueStacks has in front, read from its own log. The home screen, the Play Store and apps that are not games don’t count as a game.</td></tr><tr><td>Project64</td><td>Nintendo 64</td><td>The game name Project64 shows in its window title. Keep Project64’s ROM browser enabled, so PlayCounter can tell when you stop the game.</td></tr><tr><td>Snes9x</td><td>SNES</td><td>The ROM name the Windows version of Snes9x shows in its title bar.</td></tr><tr><td>Mesen</td><td>NES, SNES, Game Boy, Game Boy Advance, PC Engine, Master System and more</td><td>The ROM’s file name, shown in Mesen’s window title. Give different games different file names, even on different systems.</td></tr><tr><td>yuzu and suyu</td><td>Nintendo Switch</td><td>The game name yuzu or suyu shows in its window title.</td></tr><tr><td>Vita3K</td><td>PlayStation Vita</td><td>The game name and title ID Vita3K shows in its window title. Install the game in Vita3K first.</td></tr><tr><td>xemu</td><td>Xbox</td><td>The one disc image (ISO or XISO) xemu has mounted, until you eject it or close xemu. Games installed only on the virtual hard drive are not detected.</td></tr><tr><td>Flycast</td><td>Dreamcast</td><td>The disc image Flycast has open or the file it was started with. If only the window title is there, PlayCounter asks you.</td></tr><tr><td>RetroArch</td><td>All consoles of its cores, such as NES, SNES, Mega Drive, Game Boy and PlayStation</td><td>The loaded core tells the console, and the newest entry in RetroArch’s history the game. If the history is off, turn it on in RetroArch under Settings &gt; Playlists &gt; History. A game in a <code>.7z</code> archive may need your choice.</td></tr></tbody></table></div><p>This is the current dedicated per-game support list. Other emulator processes can be assigned a local entry, but that alone does not identify each game inside them.</p>',
       },
       {
         id: "setup",
         title: "Start tracking an emulated game",
-        html: "<ol><li>Open PlayCounter and keep emulator detection enabled in <strong>Settings</strong>.</li><li>Launch a game in DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks or RetroArch normally.</li><li>Check the emulator’s page, which appears in the PlayCounter sidebar under <strong>Library</strong>. Recognized content is matched to its game; review any choice the app asks you to confirm.</li><li>Play and close the game as usual. Its recorded time is available in your library and history.</li></ol><p>For DOS games bundled with their own DOSBox copy, launch the game through its normal shortcut. The emulator does not need to have been installed separately.</p>",
+        html: "<ol><li>Open PlayCounter and keep emulator detection enabled in <strong>Settings</strong>.</li><li>Launch a game in one of the supported emulators normally.</li><li>Check the emulator’s page, which appears in the PlayCounter sidebar under <strong>Library</strong>. Recognized content is matched to its game; review any choice the app asks you to confirm.</li><li>Play and close the game as usual. Its recorded time is available in your library and history.</li></ol><p>You can also drop a game file onto the emulator’s page in PlayCounter to start it.</p><p>For DOS games bundled with their own DOSBox copy, launch the game through its normal shortcut. The emulator does not need to have been installed separately.</p>",
       },
       {
         id: "matches",
         title: "Review uncertain matches",
-        html: "<p>Detection depends on what the emulator exposes. An empty window title, generic executable or missing game identifier may require a local choice. Use the detected content on the emulator’s page to pick the correct game instead of assigning every game to the emulator executable.</p><p>Support for these sixteen emulators does not imply support for every emulator or every game configuration. Check <strong>Now Playing</strong> on your first session to confirm the title being recorded.</p>",
+        html: "<p>Detection depends on what the emulator exposes. An empty window title, generic executable or missing game identifier may require a local choice. Use the detected content on the emulator’s page to pick the correct game instead of assigning every game to the emulator executable.</p><p>Support for these emulators does not imply support for every emulator or every game configuration. Check <strong>Now Playing</strong> on your first session to confirm the title being recorded.</p>",
         screenshot: "dosbox",
       },
       {
@@ -270,21 +271,134 @@ export const productGuides = [
     sources: [
       {
         label: "PlayCounter: supported emulator adapters",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/emulators/registry.ts`,
+        url: `${site.repository}/blob/main/packages/core/src/emulators/registry.ts`,
       },
       {
         label: "PlayCounter: emulator process detection",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src-tauri/src/process/emulator.rs`,
+        url: `${site.repository}/blob/main/apps/desktop/src-tauri/src/process/emulator.rs`,
       },
     ],
     related: [
+      "same-game-console-emulator-pc-port",
       "how-automatic-game-detection-works",
-      "total-playtime-across-all-launchers",
+    ],
+  },
+  {
+    slug: "track-playtime-recompiled-games",
+    updated: "2026-12-26",
+    category: "Using PlayCounter",
+    title: "Track playtime in recompiled games",
+    description:
+      "Recompiled games and fan-made PC ports have no launcher that counts your hours. Track them with PlayCounter: match the .exe once, then play. With screenshots.",
+    answer:
+      "Start the recompiled game while PlayCounter runs. If it is recognized, its timer starts by itself. If not, open Discovered, choose Add & Share and pick the game. From then on, every session is recorded.",
+    thumb: "recompiled",
+    glance: [
+      ["Start the game", "#start"],
+      ["Match it once", "#start"],
+      ["Every session counts", "#names"],
+    ],
+    sections: [
+      {
+        id: "what",
+        title: "Why recompiled games don’t show your hours",
+        html: "<p>A recompiled game is a console game whose program code was translated so that it runs directly on a PC, without an emulator. Decompilations and other fan-made PC ports end up the same way: as a normal Windows program with its own <code>.exe</code>.</p><p>You usually start them from a folder, so there is no store or launcher that counts the time. PlayCounter only needs the running program: it tracks a recompiled game the same way as any other PC game.</p>",
+      },
+      {
+        id: "start",
+        title: "Match the game once",
+        steps: [
+          {
+            title: "Start the game, then open Discovered",
+            html: "<p>Keep the game running. If <strong>Now Playing</strong> already shows it, you are done. Otherwise open <strong>Discovered</strong> in the sidebar, find the game’s <code>.exe</code> and select <strong>Add &amp; Share</strong>.</p>",
+            image: "recomp-queue",
+          },
+          {
+            title: "Pick the game, then Add and share",
+            html: "<p>Search for the original game. Some recompiled versions also have an entry of their own; pick the one you want your hours on. Your match goes to community review, so it can help other players too.</p>",
+            image: "recomp-share",
+          },
+          {
+            title: "Play",
+            html: "<p><strong>Now Playing</strong> shows the live session. When you close the game, the session is in <strong>My History</strong> and the total in <strong>My Games</strong>.</p>",
+            image: "recompiled",
+          },
+        ],
+      },
+      {
+        id: "apart",
+        title: "Keep it apart from the original",
+        html: '<p>If you don’t want the recompiled version to share a total with the original, select <strong>Add as Custom</strong> instead and type a name of your own. That game stays on your PC and is not shared. If you do want one number for all versions, see <a href="/same-game-console-emulator-pc-port/">one total for console, emulator and PC port</a>.</p>',
+      },
+      {
+        id: "names",
+        title: "Updates, launchers and shared file names",
+        html: '<ul><li><strong>New version, same file name:</strong> nothing to do. If an update renames the <code>.exe</code>, match the new name once.</li><li><strong>A separate launcher or mod manager:</strong> match the game’s own file, not the launcher. A launcher that stays open would keep counting.</li><li><strong>A name like <code>game.exe</code>:</strong> many games use it, so PlayCounter remembers it for that folder only. Keep each game in its own folder.</li><li><strong>Hours from before:</strong> <a href="/adjust-total-playtime/">set the total yourself</a>, and new sessions count on top.</li></ul>',
+      },
+      {
+        id: "files",
+        title: "What PlayCounter does not do",
+        html: "<p>PlayCounter counts time. It does not contain, download or link games, ROMs or recompiled versions, and it does not change game files. Many of these projects need files from your own copy of the game; check the project’s own instructions. PlayCounter is not connected to these projects or to the makers of the original games.</p>",
+      },
+    ],
+    sources: [
+      {
+        label: "Wikipedia: how static recompilation works",
+        url: "https://en.wikipedia.org/wiki/Binary_recompiler",
+      },
+      {
+        label: "PlayCounter desktop source and matching behavior",
+        url: site.repository,
+      },
+    ],
+    related: ["same-game-console-emulator-pc-port", "game-not-detected"],
+  },
+  {
+    slug: "same-game-console-emulator-pc-port",
+    updated: "2026-12-26",
+    category: "Using PlayCounter",
+    title: "One total for console, emulator and PC port",
+    description:
+      "Played the same game on a console, in an emulator and as a recompiled PC port? See how PlayCounter puts those hours into one total, or keeps them apart.",
+    answer:
+      "Match every version with the same game. PlayCounter keeps one total per game, so sessions in an emulator and in a PC port add up. PlayStation and Nintendo hours from an import are added on top.",
+    thumb: "dosbox",
+    sections: [
+      {
+        id: "how",
+        title: "How the hours come together",
+        html: '<div class="total-example" role="img" aria-label="Example: 12 hours in an emulator plus 8 hours in the PC port plus 20 hours on the console makes 40 hours."><div><span>Emulator</span><strong>12 h</strong></div><div class="op">+</div><div><span>PC port</span><strong>8 h</strong></div><div class="op">+</div><div><span>Console</span><strong>20 h</strong></div><div class="op">→</div><div class="result"><span>Shown</span><strong>40 h</strong></div></div><p>PlayCounter counts by game, not by file. An emulator session and a session of the recompiled version belong together when both are matched with the same entry in the game database.</p>',
+      },
+      {
+        id: "setup",
+        title: "Set it up",
+        html: '<ol><li><strong>Emulator:</strong> start the game in a <a href="/playtime-tracker-for-emulators/">supported emulator</a>. Check on the emulator’s page that it is matched with the right game.</li><li><strong>PC port or recompiled version:</strong> start it, and in <strong>Discovered</strong> pick the same game. <a href="/track-playtime-recompiled-games/">Step by step</a>.</li><li><strong>PlayStation and Nintendo Switch:</strong> the <a href="/check-playtime-ps5/#import">PlayStation</a> and <a href="/check-playtime-nintendo-switch/#import">Nintendo</a> imports bring in the hours Sony and Nintendo recorded.</li><li><strong>Older consoles:</strong> they have no hours to import. <a href="/adjust-total-playtime/">Set the total yourself</a>, or log single sessions.</li></ol>',
+      },
+      {
+        id: "split",
+        title: "If you see two games instead of one",
+        html: "<p>A remake, a collection or a recompiled version can have its own entry in the game database. Hours on different entries stay apart. To bring them together, match both with the same entry.</p><p>To keep them apart on purpose, use different entries, or add one of them as a custom game. For two runs of the same game, use playthroughs: each has its own playtime, and the game keeps its one total.</p>",
+        screenshot: "playthroughs",
+      },
+    ],
+    sources: [
+      {
+        label: "PlayCounter: how games are told apart",
+        url: `${site.repository}/blob/main/packages/core/src/gameIdentity.ts`,
+      },
+      {
+        label: "PlayCounter: playtime calculation",
+        url: `${site.repository}/blob/main/packages/core/src/playtimeAdjustments.ts`,
+      },
+    ],
+    related: [
+      "track-playtime-recompiled-games",
+      "playtime-tracker-for-emulators",
     ],
   },
   {
     slug: "how-automatic-game-detection-works",
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "How PlayCounter detects games automatically",
     description:
@@ -295,7 +409,7 @@ export const productGuides = [
       {
         id: "matching",
         title: "From a running process to a game",
-        html: "<p>On Windows, normal game matching uses the executable filename, such as <code>Hades2.exe</code>. PlayCounter uses cached matches and online lookups to find the game name and artwork. It does not upload the full Windows executable path for that lookup.</p><p>Recognition covers games launched through stores, launchers and direct shortcuts. Dedicated adapters for sixteen emulators, from DOSBox to BlueStacks, also look for the game running inside the emulator.</p>",
+        html: `<p>On Windows, normal game matching uses the executable filename, such as <code>Hades2.exe</code>. PlayCounter uses cached matches and online lookups to find the game name and artwork. It does not upload the full Windows executable path for that lookup.</p><p>Recognition covers games launched through stores, launchers and direct shortcuts. Dedicated adapters for ${emulatorCount} emulators also look for the game running inside the emulator.</p>`,
       },
       {
         id: "review",
@@ -319,11 +433,11 @@ export const productGuides = [
   },
   {
     slug: "supported-games",
-    updated: "2026-11-25",
+    updated: "2026-12-26",
     category: "Using PlayCounter",
     title: "Which games does PlayCounter support?",
     description:
-      "Understand PlayCounter game detection across Windows launchers, PC ports and recompiled games, launcher and console imports, sixteen emulators from DOSBox to RetroArch, and local matches for unknown games.",
+      `Understand PlayCounter game detection across Windows launchers, recompiled games and PC ports, launcher and console imports, ${emulatorCount} emulators, and local matches for unknown games.`,
     answer:
       "PlayCounter detects games from their running processes on Windows. There is no required launcher: recognized games from Steam, Epic, Xbox, GOG, EA, Ubisoft, Battle.net and standalone installations can all appear in one library.",
     sections: [
@@ -340,13 +454,13 @@ export const productGuides = [
       },
       {
         id: "ports",
-        title: "PC ports and recompiled games",
-        html: '<p>Fan-made PC ports and recompilations of console games run as normal Windows programs, without an emulator. PlayCounter tracks them like any other game: start the port and its timer runs.</p><p>Recognized today: <strong>Ship of Harkinian</strong> counts as The Legend of Zelda: Ocarina of Time, <strong>2 Ship 2 Harkinian</strong> as The Legend of Zelda: Majora’s Mask, and <strong>Zelda 64: Recompiled</strong> has its own entry. A port PlayCounter doesn’t know yet waits in <strong>Discovered</strong>: choose <strong>Add &amp; Share</strong>, pick the game it belongs to, and it is tracked from then on. Your match goes to community review, so it can be recognized for other players too. <a href="/game-not-detected/">How to add a game</a>.</p>',
+        title: "Recompiled games and PC ports",
+        html: '<p>Recompiled console games and fan-made PC ports run as normal Windows programs, without an emulator. PlayCounter tracks them like any other game: start the port and its timer runs.</p><p>Some are recognized right away. One that PlayCounter doesn’t know yet waits in <strong>Discovered</strong>: match it with its game once, and it is tracked from then on. <a href="/track-playtime-recompiled-games/">How to track recompiled games</a>.</p>',
       },
       {
         id: "emulators",
-        title: "Emulated games: sixteen supported emulators",
-        html: '<p>DOSBox, Dolphin, PCSX2, mGBA, Cemu, RPCS3, PPSSPP, DuckStation, Ryujinx, Eden, Azahar, melonDS, Xenia, shadPS4, BlueStacks and RetroArch have dedicated adapters for identifying the game inside the emulator. A recognizable identifier, file or title is needed, and some matches require your review. <a href="/playtime-tracker-for-emulators/">See the emulator guide</a>.</p>',
+        title: `Emulated games: ${emulatorCount} supported emulators`,
+        html: `<p>${emulatorNames()} have dedicated adapters for identifying the game inside the emulator. A recognizable identifier, file or title is needed, and some matches require your review. <a href="/playtime-tracker-for-emulators/">See the emulator guide</a>.</p>`,
       },
       {
         id: "guides",
@@ -388,12 +502,12 @@ export const productGuides = [
       {
         id: "source",
         title: "What is open source?",
-        html: `<p>The <a href="${site.repository}">public desktop repository</a> includes the app, process scanner and shared data contracts. The current production API, database migrations and deployment code are maintained privately. The <a href="${site.repository}/blob/v${site.version}/BACKEND.md">repository boundary</a> explains that split.</p><p>Open source gives you code to inspect. It is not a substitute for checking the installer you download.</p>`,
+        html: `<p>The <a href="${site.repository}">public desktop repository</a> includes the app, process scanner and shared data contracts. The current production API, database migrations and deployment code are maintained privately. The <a href="${site.repository}/blob/main/BACKEND.md">repository boundary</a> explains that split.</p><p>Open source gives you code to inspect. It is not a substitute for checking the installer you download.</p>`,
       },
       {
         id: "data",
         title: "What the app sends online",
-        html: '<p>PlayCounter keeps recorded sessions and history locally. If you make an optional PlayCounter account, your library is also stored on our server, so your other PCs and your browser can show it; the <a href="/datenschutz#account-en">privacy policy</a> lists what that includes. Normal Windows matching sends executable filenames rather than full paths. Emulator matching can send extracted content identifiers or titles. The app automatically sends a pseudonymous installation ID at startup and roughly hourly, including while in the tray; these presence reports do not contain game names or history.</p><p>Steam import reads local files and resolves game IDs online. Optional Xbox import temporarily processes Microsoft authorization and Xbox account game data through the API. Epic import reads installed games on this PC; its optional sign-in runs in a private window and reads your Epic library and playtime. GOG import reads installed games on this PC; its optional sign-in runs in a private window and reads your GOG library and playtime. PlayStation and Nintendo imports sign in directly with Sony or Nintendo and read your games and playtime from there, for PlayStation also your trophies and the game running on the console. Battle.net import reads installed games on this PC; its optional sign-in runs in a window whose browser profile only Battle.net uses, and only the game list leaves it. On Windows, PlayCounter keeps these sign-ins and the Xbox one on your PC, encrypted for your Windows account, until you sign out on the Launcher accounts page. Feedback and match submissions are sent when you choose those actions. The <a href="/datenschutz#en">privacy policy</a> covers these flows and retention.</p>',
+        html: '<p>PlayCounter keeps recorded sessions and history locally. If you make an optional PlayCounter account, your library is also stored on our server, so your other PCs can show it; the <a href="/datenschutz#account-en">privacy policy</a> lists what that includes. Normal Windows matching sends executable filenames rather than full paths. Emulator matching can send extracted content identifiers or titles. The app automatically sends a pseudonymous installation ID at startup and roughly hourly, including while in the tray; these presence reports do not contain game names or history.</p><p>Steam import reads local files and resolves game IDs online. Optional Xbox import temporarily processes Microsoft authorization and Xbox account game data through the API. Epic import reads installed games on this PC; its optional sign-in runs in a private window and reads your Epic library and playtime. GOG import reads installed games on this PC; its optional sign-in runs in a private window and reads your GOG library and playtime. PlayStation and Nintendo imports sign in directly with Sony or Nintendo and read your games and playtime from there, for PlayStation also your trophies and the game running on the console. Battle.net import reads installed games on this PC; its optional sign-in runs in a window whose browser profile only Battle.net uses, and only the game list leaves it. On Windows, PlayCounter keeps these sign-ins and the Xbox one on your PC, encrypted for your Windows account, until you sign out on the Launcher accounts page. Feedback and match submissions are sent when you choose those actions. The <a href="/datenschutz#en">privacy policy</a> covers these flows and retention.</p>',
       },
     ],
     sources: [

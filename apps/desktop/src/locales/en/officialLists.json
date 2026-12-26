@@ -42,7 +42,6 @@
   "The picture couldn't be made.": "The picture couldn't be made.",
   "Try again": "Try again",
   "Official Lists": "Official Lists",
-  "Which Official List": "Which Official List",
   "Paste a friend's link to compare": "Paste a friend's link to compare",
   "This isn't a link to a finished Official List.": "This isn't a link to a finished Official List.",
   "Your list is saved on this PC, so you can continue later.": "Your list is saved on this PC, so you can continue later.",
@@ -76,5 +75,9 @@
   "Original list": "Original list",
   "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.": "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.",
   "Both lists agree on {{same}} of {{count, number}} games._one": "Both lists agree on {{same}} of {{count, number}} game.",
-  "Both lists agree on {{same}} of {{count, number}} games._other": "Both lists agree on {{same}} of {{count, number}} games."
+  "Both lists agree on {{same}} of {{count, number}} games._other": "Both lists agree on {{same}} of {{count, number}} games.",
+  "Series": "Series",
+  "Genres": "Genres",
+  "Years": "Years",
+  "Compare with a friend's link": "Compare with a friend's link"
 }

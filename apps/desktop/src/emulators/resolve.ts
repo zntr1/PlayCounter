@@ -1,4 +1,4 @@
-import type { EmulatorContentRef } from "@playcounter/shared";
+import type { EmulatorResolveRequest } from "@playcounter/shared";
 import { contentKey } from "@playcounter/core/emulators/signals";
 import type {
   EmulatorContentObservation,
@@ -18,7 +18,7 @@ const t = getT("emulators");
 
 export type EmulatorIntent =
   | { type: "match"; mapping: EmulatorMapping }
-  | { type: "resolve"; items: Array<{ key: string } & EmulatorContentRef> }
+  | { type: "resolve"; items: EmulatorResolveRequest["items"] }
   | { type: "observe"; observation: EmulatorObservation }
   | { type: "drop-observation"; key: string };
 
@@ -228,9 +228,7 @@ export function reconcileEmulatorReadings(input: {
       }
     }
   }
-  const resolveItems: Array<
-    { key: string; searchHint?: string } & EmulatorContentRef
-  > = [];
+  const resolveItems: EmulatorResolveRequest["items"] = [];
   const nowIso = new Date(input.now).toISOString();
 
   for (const [key, group] of groups) {
@@ -266,6 +264,8 @@ export function reconcileEmulatorReadings(input: {
       (!previous?.shareableSearchHint ||
         previous.searchHint !== group.item.content.searchHint),
     );
+    const platformHint = group.item.content.platformHint;
+    const platformChanged = previous?.platformHint !== platformHint;
     const observation: EmulatorContentObservation = {
       kind: "content",
       key,
@@ -281,13 +281,15 @@ export function reconcileEmulatorReadings(input: {
         group.item.content.detectionSource ?? previous?.detectionSource,
       searchHint: group.item.content.searchHint,
       shareableSearchHint: group.item.content.shareableSearchHint,
-      state: previous?.state ?? "unknown",
+      platformHint,
+      state: platformChanged ? "unknown" : (previous?.state ?? "unknown"),
       autoResolve: previous?.autoResolve,
-      candidates: previous?.candidates,
+      candidates: platformChanged ? undefined : previous?.candidates,
       detectedAt: previous?.detectedAt ?? nowIso,
-      lastCheckedAt: searchHintBecameShareable
-        ? undefined
-        : previous?.lastCheckedAt,
+      lastCheckedAt:
+        searchHintBecameShareable || platformChanged
+          ? undefined
+          : previous?.lastCheckedAt,
       runningSince: previous?.runningSince,
       trackedSeconds: previous?.trackedSeconds,
       countedElsewhere: previous?.countedElsewhere,
@@ -313,6 +315,7 @@ export function reconcileEmulatorReadings(input: {
         emulatorId: observation.emulatorId,
         contentKind: observation.contentKind,
         contentValue: observation.contentValue,
+        platformHint,
         searchHint: observation.shareableSearchHint
           ? observation.searchHint
           : undefined,
@@ -548,5 +551,6 @@ function observationToSignal(
     detectionSource: observation.detectionSource,
     searchHint: observation.searchHint,
     shareableSearchHint: observation.shareableSearchHint,
+    platformHint: observation.platformHint,
   };
 }

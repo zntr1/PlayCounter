@@ -48,6 +48,7 @@ import {
 import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
 import { previousMatchForSuggestion } from "./communitySuggestion";
+import { emulatorFilePlatform } from "@playcounter/shared";
 import type {
   CommunityGameAlias,
   CommunityGameSuggestionPayload,
@@ -57,6 +58,7 @@ import type {
   CommunitySuggestionContext,
   Contribution,ContributionStatus,
   ContributionsResponse,
+  EmulatorGameSearchResponse,
   EmulatorLaunchContext,
   EmulatorContentSuggestionResponse,
   EmulatorResolveResponse,
@@ -144,6 +146,7 @@ import {
 import { matchesProcessPatternSet } from "@playcounter/core/ignoredProcessPatterns";
 import { reportInstallPresence } from "./installPresence";
 import { formatReportedAppVersion,readInstallSource } from "./installSource";
+import { startBackendHealthChecks } from "./backendHealthChecks";
 import { startFeedbackReplies } from "./feedbackReplies";
 import { startCurrentCoverRefresh } from "./currentCovers";
 import { currentPlatform } from "./platform";
@@ -377,7 +380,6 @@ const MIN_BACKFILL_SECONDS = 60;
 // The database lists up to 10,000 games for a name like Game.exe. Only the
 // first ones are shown (and saved); past them the user searches.
 const MAX_MATCH_CANDIDATES = 30;
-const BACKEND_HEALTH_INTERVAL_MS = 60_000;
 const BACKEND_HEALTH_TIMEOUT_MS = 2_500;
 const API_REQUEST_TIMEOUT_MS = 8_000;
 // The match-processes API accepts at most 200 lookup items per request.
@@ -470,7 +472,7 @@ let startupTimer: number | undefined;
 let startupWork: Promise<void> | undefined;
 let readyTimer: number | undefined;
 let readyWork: Promise<void> | undefined;
-let backendHealthTimer: number | undefined;
+let stopBackendHealthChecks: (() => void) | undefined;
 let contributionsTimer: number | undefined;
 let stopAccountContributions: (() => void) | undefined;
 let stopFeedbackReplies: (() => void) | undefined;
@@ -724,7 +726,12 @@ async function finishTrackerStartup() {
 
   // Recovery is decided by the next process scan, not by session age. A game
   // may have kept running for hours while PlayCounter was closed.
-  scheduleBackendHealthChecks();
+  stopBackendHealthChecks?.();
+  stopBackendHealthChecks = startBackendHealthChecks(
+    checkBackendHealth,
+    () => useAppStore.getState().backendHealth.status === "online",
+  );
+  logRuntime("backend health checks scheduled");
 
   logRuntime("process listener skipped; polling is active");
 
@@ -740,8 +747,8 @@ async function finishTrackerStartup() {
     stopFocusLaunchVerification = undefined;
     stopWatchFolderLinks?.();
     stopWatchFolderLinks = undefined;
-    if (backendHealthTimer) window.clearInterval(backendHealthTimer);
-    backendHealthTimer = undefined;
+    stopBackendHealthChecks?.();
+    stopBackendHealthChecks = undefined;
     if (contributionsTimer) window.clearInterval(contributionsTimer);
     contributionsTimer = undefined;
     stopAccountContributions?.();
@@ -2360,6 +2367,15 @@ function readEmulatorSignals(
       privateTokens,
     });
     const discovery = adapter.launch?.discoverTarget(signals);
+    if (rawReading.state === "content" && rawReading.content.kind === "rom") {
+      // Only a current file identified by this adapter can supply a platform.
+      // A stale start-up argument can belong to a different game.
+      rawReading.content.platformHint =
+        emulatorFilePlatform(adapter.id, rawReading.content.display) ??
+        (discovery
+          ? emulatorFilePlatform(adapter.id, discovery.target.filePath)
+          : undefined);
+    }
     const mapping = discovery
       ? associations.byPath.get(
           `${signals.emulatorId}:${discovery.target.filePath.toLowerCase()}`,
@@ -2673,7 +2689,7 @@ async function applyEmulatorReadings(
           (candidate): candidate is EmulatorContentObservation =>
             candidate.kind === "content" && candidate.key === item.key,
         );
-      if (observation) {
+      if (observation && observation.platformHint === item.platformHint) {
         useAppStore.getState().setEmulatorObservation({
           ...observation,
           state: "unknown",
@@ -2745,7 +2761,11 @@ async function applyEmulatorReadings(
             (candidate): candidate is EmulatorContentObservation =>
               candidate.kind === "content" && candidate.key === item.key,
           );
-        if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
+        if (
+          !observation ||
+          observation.platformHint !== item.platformHint ||
+          !isEmulatorWatched(item.emulatorId)
+        ) continue;
         if (
           result?.game &&
           (result.confidence === "curated" ||
@@ -4419,6 +4439,7 @@ export async function findGameMatches(
 export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
+  platform?: string,
 ): Promise<Game[]> {
   // The server takes 120. Half an emoji at the cut could not be sent.
   const value = query
@@ -4430,10 +4451,19 @@ export async function searchEmulatorGames(
   const endpoint = useAppStore
     .getState()
     .settings.apiEndpoint.replace(/\/+$/, "");
-  const response = await requestJsonResponse<GameMetadataResponse>(
-    `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}`,
+  const filter = platform ? `&platform=${encodeURIComponent(platform)}` : "";
+  const response = await requestJsonResponse<EmulatorGameSearchResponse>(
+    `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}${filter}`,
     { timeoutMs: API_REQUEST_TIMEOUT_MS },
   );
+  // Older servers ignore unknown query fields. Never label a broad result
+  // as belonging to a selected console.
+  if (
+    platform &&
+    (response.ok ? response.data.platform !== platform : response.status === 400)
+  ) {
+    throw new Error(getT("emulators")("This server cannot filter by platform."));
+  }
   if (response.status === 400) {
     // Older backends without this emulator's resolver reject the emulatorId
     // with HTTP 400. Fall back to general IGDB search so the player still gets
@@ -7145,17 +7175,6 @@ function sessionJournalContext(session: ActiveSession) {
         ? journalNote(journal, session.playthroughId ?? null).slice(0, 180)
         : undefined,
   };
-}
-
-function scheduleBackendHealthChecks() {
-  if (backendHealthTimer) window.clearInterval(backendHealthTimer);
-  backendHealthTimer = undefined;
-  window.setTimeout(() => void checkBackendHealth(), 1_000);
-  backendHealthTimer = window.setInterval(
-    () => void checkBackendHealth(),
-    BACKEND_HEALTH_INTERVAL_MS,
-  );
-  logRuntime("backend health checks scheduled");
 }
 
 export async function checkBackendHealth() {

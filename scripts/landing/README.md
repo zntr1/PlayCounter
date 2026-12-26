@@ -47,7 +47,8 @@ before the deployment action runs.
   reads its `Player.log` and the instance's `AppCache.json`); the next adds the
   Nintendo import and the Switch playtime guide; the next adds shadPS4; the next
   adds RetroArch (which reads `retroarch.cfg`, the newest entry of
-  `content_history.lpl`, the loaded core and a zipped game's file list).
+  `content_history.lpl`, the loaded core and a zipped game's file list); the
+  next adds yuzu, suyu, Project64, Snes9x, Mesen, Vita3K, xemu and Flycast.
 
 `site.reviewed` is the explicit date of the full September 2026 content review;
 it is not the build date. Do not bump it on every build or ordinary release.
@@ -60,7 +61,15 @@ The milestone under the hero is the owner's own count of active users, from
 December 2026. It is not a count of online installations or installer downloads.
 Update it only with a new confirmed milestone.
 
-Screenshots in `landing/images/` (`*-v1-8-3`) show the real 1.8.3 React interface
+The emulators are one list, `site.emulatorGroups`: the homepage, the FAQ, the
+guides, `llms.txt` and every "24 emulators" read it. A new emulator needs an
+entry there, its logo in `landing/brands/`, a row in the emulator guide's table
+and its disclosure in the privacy policy.
+
+The recompiled-games guides name no games, projects or downloads on purpose. The
+game in their pictures, Tiny Lantern Keeper, is made up.
+
+Screenshots in `landing/images/` (`*-v1-10-0`) show the real 1.10.0 React interface
 with an example library, labeled on the page. App windows ship as 2000px WebP
 with a `-1000` variant; guide steps are 2x crops with the control to click ringed
 in amber, and `site.mjs` holds their display size. They were captured from the
@@ -71,22 +80,19 @@ for a year. Game art comes from the existing landing covers and Steam's public
 store CDN; the launcher and emulator marks come from the repository's `assets/`.
 The older `*-v1-1-16` files stay because the repository README still uses them.
 My History, game achievements, How long to beat, PlayStation in Now Playing,
-Now Playing with counters and the Counters tab come from the What's new fixture
+Now Playing with counters, the Counters, Media and Playthroughs tabs, the Tier
+list, the profile, Memory lane and Console mode come from the What's new fixture
 in `docs/whats-new/capture.cjs`; Cyberpunk 2077's time-to-beat numbers in them
 are samples, not IGDB's. The older versioned files (`*-v1-2-0`, `*-v1-6-0`,
-`*-v1-7-0`) are no longer used by the site, except `playcounter-social-v1-2-0`.
+`*-v1-7-0`, `*-v1-8-3`) are no longer used by the site, except `playcounter-social-v1-2-0`.
 
-The header's Sign in button and the homepage's account section link to `/me/`,
-the library in a browser. That page is built from `apps/desktop` into
-`landing/me` by `pnpm web:build` (the deploy workflow runs it after the checks),
-so it is not one of this site's pages and `landing:check` does not look for its
-file. The website makes no account: the section's note says so, as the sign-in
-page does. Remove the note when the website can create one.
-`playcounter-web-library-2026-11` is the real page at phone width (390x844 at
-2x) with the example library, captured with
-`docs/landing-screenshots/capture-web.cjs` (local only): a fake account API,
-no real account. It is named by month because the page is not tied to an
-installer version.
+The library in a browser (`/me/`) is online, but the site does not link to it or
+mention it until it is ready: the header's Sign in button, the phone picture and
+the texts about it were taken out for 1.10.0. The page is built from
+`apps/desktop` into `landing/me` by `pnpm web:build` (the deploy workflow runs it
+after the checks), so it is not one of this site's pages. Its picture
+`playcounter-web-library-2026-11.webp` stays for later; it was captured with
+`docs/landing-screenshots/capture-web.cjs` (local only).
 
 The homepage hero is a video frame (`site.trailer` in `site.mjs`, files in
 `landing/videos/`): `site.js` plays a silent preview loop while it is on screen

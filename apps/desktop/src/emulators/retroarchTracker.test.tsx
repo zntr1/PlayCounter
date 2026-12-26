@@ -146,6 +146,39 @@ describe("retroarch pre-backend resilience and picker UX", () => {
       settings: { ...useAppStore.getState().settings, apiEndpoint },
     });
 
+  it("uses the current ROM extension without sending the path or relying on stale arguments", async () => {
+    const items: Item[] = [];
+    setUp(
+      ["Aladdin", "Rayman"].map((game, i) => ({
+        ...dolphin,
+        exeName: "mGBA.exe",
+        exePath: String.raw`C:\mGBA\mGBA.exe`,
+        emulatorId: "mgba",
+        pid: 200 + i,
+        commandLine: [String.raw`D:\Private\Aladdin.gba`],
+        windowTitle: `mGBA - ${game} (59.7275 fps) - 0.10.5`,
+      })),
+      (item) => {
+        items.push(item);
+        return null;
+      },
+    );
+    await scanProcessesNow();
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        key: "mgba:rom:aladdin",
+        platformHint: "gba",
+      }),
+    );
+    expect(items.find((item) => item.key === "mgba:rom:rayman")).toEqual({
+      key: "mgba:rom:rayman",
+      emulatorId: "mgba",
+      contentKind: "rom",
+      contentValue: "rayman",
+    });
+    expect(JSON.stringify(items)).not.toContain("Private");
+  });
+
   it("asks once for a zipped game, before and after its history entry", async () => {
     const path = String.raw`D:\ROMs\Bundle.zip`;
     const started = {
@@ -310,6 +343,18 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     ).toBe(true);
   });
 
+  it.each([200, 400])(
+    "never presents a legacy server's unfiltered response (%d) as filtered",
+    async (status) => {
+      const mock = vi.fn(async () => Response.json({ games: [] }, { status }));
+      vi.stubGlobal("fetch", mock);
+      await expect(
+        searchEmulatorGames("dolphin", "Mario", "wii"),
+      ).rejects.toThrow("cannot filter by platform");
+      expect(mock).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("searches a long name without cutting a character in half", async () => {
     const asked: string[] = [];
     vi.stubGlobal(
@@ -322,6 +367,216 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     await searchEmulatorGames("retroarch", `${"a".repeat(119)}🎮`);
     await searchEmulatorGames("retroarch", `${"a".repeat(118)}🎮 more`);
     expect(asked).toEqual(["a".repeat(119), `${"a".repeat(118)}🎮`]);
+  });
+
+  it.each([
+    ["dolphin", "Mario Kart Wii (USA) (En, de).rvz", "Mario Kart Wii"],
+    ["melonds", "Mario Kart DS (Europe) [En,De].nds.zst", "Mario Kart DS"],
+    [
+      "pcsx2",
+      "Final Fantasy X (Demo) (USA) (Disc 1).iso.gz",
+      "Final Fantasy X (Demo)",
+    ],
+    ["azahar", "별의 커비（ＫＯＲ）", "별의 커비"],
+    [
+      "retroarch",
+      "Chrono Trigger (USA) (Fan Translation).sfc",
+      "Chrono Trigger (Fan Translation)",
+    ],
+    ["yuzu", "Title (HD) (En, Unknown)", "Title (HD)"],
+    [
+      "retroarch",
+      "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc",
+      "Pokemon - Gold Version",
+    ],
+  ])(
+    "cleans only the initial %s picker query",
+    async (emulatorId, display, expected) => {
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", async (url: RequestInfo | URL) => {
+        asked.push(new URL(String(url)).searchParams.get("query")!);
+        return Response.json({ games: [] });
+      });
+      try {
+        await act(() =>
+          root.render(
+            <EmulatorGamePicker
+              emulatorId={emulatorId}
+              platformLabel="Console"
+              contentDisplay={display}
+              initialQuery={display}
+              variant="dialog"
+              busy={false}
+              onSelect={vi.fn()}
+              onSelectCustom={vi.fn()}
+            />,
+          ),
+        );
+        const input = container.querySelector("input")!;
+        expect(input.value).toBe(expected);
+        expect(container.textContent).toContain(display);
+        expect(asked).toEqual([]);
+        const manual = "My title (USA)";
+        await act(() => {
+          Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+          )!.set!.call(input, manual);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await act(async () => {
+          container
+            .querySelector("form")!
+            .dispatchEvent(
+              new Event("submit", { bubbles: true, cancelable: true }),
+            );
+        });
+        expect(asked).toEqual([manual]);
+      } finally {
+        await act(() => root.unmount());
+      }
+    },
+  );
+
+  it("starts on Wii, repeats a submitted search on GameCube and can broaden it", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const queries: Array<[string | null, string | null]> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const params = new URL(String(input)).searchParams;
+      const platform = params.get("platform");
+      queries.push([params.get("query"), platform]);
+      return Response.json({ games: [], platform });
+    });
+    try {
+      await act(() =>
+        root.render(
+          <EmulatorPickerCard
+            observation={{
+              kind: "content",
+              key: "dolphin:title_id:rmce01",
+              emulatorId: "dolphin",
+              label: "Dolphin",
+              hostExeName: "Dolphin.exe",
+              contentKind: "title_id",
+              contentValue: "rmce01",
+              display: "Mario Kart Wii",
+              trust: "recognized",
+              shareable: true,
+              state: "ambiguous",
+              candidates: [
+                {
+                  id: 1,
+                  igdbId: 1,
+                  name: "First guess",
+                  source: "igdb",
+                  coverUrl: "",
+                },
+              ],
+              detectedAt: new Date().toISOString(),
+            }}
+          />,
+        ),
+      );
+      const dropdown = container.querySelector("select")!;
+      expect(dropdown.value).toBe("wii");
+      expect(container.textContent).toContain("First guess");
+      expect(queries).toEqual([]);
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('button[type="submit"]')!
+          .click(),
+      );
+      expect(container.textContent).not.toContain("First guess");
+      await act(async () => {
+        dropdown.value = "gamecube";
+        dropdown.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((button) => button.textContent === "Search all platforms")!
+          .click(),
+      );
+      expect(dropdown.value).toBe("");
+      expect(queries).toEqual([
+        ["Mario Kart Wii", "wii"],
+        ["Mario Kart Wii", "gamecube"],
+        ["Mario Kart Wii", null],
+      ]);
+    } finally {
+      await act(() => root.unmount());
+      container.remove();
+    }
+  });
+
+  it("filters the RetroArch menu by shorthand without submitting the player's playlist label", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const mock = vi.fn(async () =>
+      Response.json({ games: [], platform: "snes" }),
+    );
+    vi.stubGlobal("fetch", mock);
+    try {
+      await act(() =>
+        root.render(
+          <EmulatorGamePicker
+            emulatorId="retroarch"
+            platformLabel="Mega Drive"
+            contentDisplay="Aladdin"
+            initialQuery="My favourite"
+            initialPlatform="md"
+            variant="dialog"
+            busy={false}
+            onSelect={vi.fn()}
+            onSelectCustom={vi.fn()}
+          />,
+        ),
+      );
+      const trigger = container.querySelector<HTMLButtonElement>(
+        '[aria-haspopup="dialog"]',
+      )!;
+      await act(() => trigger.click());
+      const input = document.querySelector<HTMLInputElement>(
+        '[aria-label="Search platforms"]',
+      )!;
+      await act(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(input, "SNES");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(
+        document.querySelectorAll("[data-context-menu-item]"),
+      ).toHaveLength(1);
+      await act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      expect(trigger.textContent).toContain("Super Nintendo");
+      expect(mock).not.toHaveBeenCalled();
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('button[type="submit"]')!
+          .click(),
+      );
+      expect(mock).toHaveBeenCalledWith(
+        expect.stringContaining("platform=snes"),
+        expect.anything(),
+      );
+    } finally {
+      await act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it("renders game.platforms in EmulatorGamePicker and hides Add & Share for custom candidates", async () => {
@@ -520,7 +775,7 @@ describe("retroarch pre-backend resilience and picker UX", () => {
         "Add Aladdin.md as Aladdin (1993 · Super Nintendo, Game Boy Advance) and share the match",
       );
       // An emulator of one console is searched for that console only.
-      expect(names("dolphin", false)[2]).toBe(
+      expect(names("pcsx2", false)[2]).toBe(
         "Track Aladdin.md as Aladdin (Mega Drive)",
       );
     } finally {
@@ -558,6 +813,7 @@ describe("retroarch pre-backend resilience and picker UX", () => {
     });
     const online = await renderCard(observation);
     expect(online.text).toContain("Super Nintendo");
+    expect(online.buttons).toContain("Platform, Super Nintendo");
     expect(online.placeholder).toBe("Search games by title or IGDB ID");
     expect(online.buttons).toContain(
       "Add Aladdin (USA) as Aladdin and share the match",

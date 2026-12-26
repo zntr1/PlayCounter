@@ -15,6 +15,7 @@ import { VISIT_STORAGE_KEY } from "@playcounter/core/account/visitFlag";
 import { createBackupContents, createTransferData } from "./backup";
 import {
   FEEDBACK_REPLY_POLL_MS,
+  feedbackSent,
   startFeedbackReplies,
 } from "./feedbackReplies";
 import {
@@ -353,7 +354,8 @@ describe("feedback reply inbox", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
     stop = startFeedbackReplies();
     await settle();
-    await vi.advanceTimersByTimeAsync(FEEDBACK_REPLY_POLL_MS * 10);
+    // Not asked again within the hour.
+    await vi.advanceTimersByTimeAsync(60 * 60_000 - 1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(useAppStore.getState().notifications).toEqual([]);
   });
@@ -424,6 +426,146 @@ describe("feedback reply inbox", () => {
         afterId: "bad",
       }),
     ).toBeNull();
+  });
+});
+
+// Nobody asks the server for answers that can't come: only feedback without
+// an answer is worth asking again for.
+describe("how often the server is asked for answers", () => {
+  const says = (waiting: boolean, items: FeedbackReply[] = []) =>
+    Response.json({ items, hasMore: false, waiting });
+  const HOURS = 60 * 60_000;
+  const status = (value: "online" | "offline") =>
+    useAppStore.setState({
+      backendHealth: {
+        ...useAppStore.getState().backendHealth,
+        status: value,
+      },
+    });
+
+  it("asks once at the start and never again while no feedback waits", async () => {
+    fetchMock.mockImplementation(async () => says(false));
+    stop = startFeedbackReplies();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(24 * HOURS);
+    status("offline");
+    status("online");
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks every ten minutes while feedback waits, and stops with its answer", async () => {
+    fetchMock.mockImplementation(async () => says(true));
+    stop = startFeedbackReplies();
+    await settle();
+    await vi.advanceTimersByTimeAsync(10 * 60_000 - 1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockImplementation(async () => says(false, [reply()]));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(useAppStore.getState().notifications).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(24 * HOURS);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("starts asking when feedback is sent", async () => {
+    fetchMock.mockImplementation(async () => says(false));
+    stop = startFeedbackReplies();
+    await settle();
+    await vi.advanceTimersByTimeAsync(HOURS);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockImplementation(async () => says(true));
+    feedbackSent();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(HOURS);
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+  });
+
+  it("does not miss feedback sent while the server is being asked", async () => {
+    let answer!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    fetchMock.mockImplementation(async () => says(true));
+    stop = startFeedbackReplies();
+    await settle();
+    feedbackSent();
+    // Written by the server before it had the feedback.
+    answer(says(false));
+    await settle();
+    const calls = fetchMock.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(HOURS);
+    expect(fetchMock.mock.calls.length).toBe(calls + 6);
+  });
+
+  it("asks again until the start's question got its answer", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    fetchMock.mockImplementation(async () => says(false));
+    stop = startFeedbackReplies();
+    await settle();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(24 * HOURS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks anew for another install", async () => {
+    fetchMock.mockImplementation(async () => says(false));
+    stop = startFeedbackReplies();
+    await settle();
+    useAppStore.getState().adoptInstallIdentity(secondUuid);
+    await settle();
+    expect(
+      JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body)).installUuid,
+    ).toBe(secondUuid);
+  });
+
+  it("asks the account once after signing in, and again while its feedback waits", async () => {
+    fetchMock.mockImplementation(async () => says(false));
+    accountReplies.mockResolvedValue({
+      items: [],
+      hasMore: false,
+      waiting: false,
+    });
+    stop = startFeedbackReplies();
+    await settle();
+    setAccountSession({
+      accountId: "account-1",
+      email: "phil@example.com",
+      displayName: "Phil",
+      since: "2026-11-22T10:00:00.000Z",
+      deviceId: "device-laptop",
+      deviceName: "LAPTOP",
+    });
+    await settle();
+    expect(accountReplies).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(24 * HOURS);
+    expect(accountReplies).toHaveBeenCalledTimes(1);
+
+    accountReplies.mockResolvedValue({
+      items: [],
+      hasMore: false,
+      waiting: true,
+    });
+    feedbackSent();
+    await settle();
+    await vi.advanceTimersByTimeAsync(HOURS);
+    expect(accountReplies).toHaveBeenCalledTimes(8);
+    setAccountSession(null);
+  });
+
+  it("keeps asking every ten minutes on a server that doesn't say whether feedback waits", async () => {
+    fetchMock.mockImplementation(async () => page([]));
+    stop = startFeedbackReplies();
+    await settle();
+    await vi.advanceTimersByTimeAsync(HOURS);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });
 

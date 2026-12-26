@@ -1591,9 +1591,11 @@ export function App() {
                     onArtworkChange={setViewBannerArt}
                   />
                 ) : null}
-                {/* The Profile's stage carries the player's name instead. */}
+                {/* The Profile's stage carries the player's name instead, the
+                    Tier list page the open list's. */}
                 {activeView !== "games" &&
                 activeView !== "profile" &&
+                activeView !== "tierList" &&
                 !focusMode ? (
                   <ViewHeading
                     label={activeViewLabel}

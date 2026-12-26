@@ -31,7 +31,12 @@ import { useAppStore } from "../../store";
 import { cn } from "../cn";
 import { Button, Input, Modal } from "../primitives";
 import { AddLibraryWindow } from "./AddLibraryQuestion";
-import { AccountLibraryWindow, MoveLibraryWindow } from "./JoinQuestion";
+import {
+  AccountLibraryWindow,
+  MoveLibraryWindow,
+  NewAccountWindow,
+  newAccountLead,
+} from "./JoinQuestion";
 
 const t = getT("accounts");
 const shellT = getT("shell");
@@ -100,10 +105,12 @@ export function signInError(error: unknown) {
   return t("Could not reach PlayCounter. Check your connection and try again.");
 }
 
-/** Email, code, and the question before anything moves. */
+/** Email, code, and the question before anything moves. A click next to the
+ *  window does not close it: the address would be gone, and at the question
+ *  the player would be signed out with the code used up. */
 export function SignInDialog({ onClose }: { onClose: () => void }) {
   // A code that is on its way and still works: back to it, with its address
-  // (pendingCode.ts). The window may have been closed by a click next to it.
+  // (pendingCode.ts). The window may have been closed in between.
   const [waitingFor] = useState(() => codeSentTo());
   const [step, setStep] = useState<Step>(
     waitingFor ? { kind: "code" } : { kind: "email" },
@@ -168,7 +175,10 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     setError(null);
     setNotice(null);
     // The question a new account asked and the player said yes to.
-    const asked: { moved: JoinQuestionData | null } = { moved: null };
+    const asked: { moved: JoinQuestionData | null; fresh: boolean } = {
+      moved: null,
+      fresh: false,
+    };
     const outcome = await signInWithCode(
       address,
       code,
@@ -179,7 +189,8 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
             question,
             answer: (given) => {
               if (given) {
-                if (question.kind === "move") asked.moved = question;
+                if (question.nothingHere) asked.fresh = true;
+                else if (question.kind === "move") asked.moved = question;
                 setStep({
                   kind: "working",
                   replacing: question.kind === "replace" || given === "replace",
@@ -211,7 +222,13 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         }
         addToast(
           outcome.status.state === "synced"
-            ? { tone: "success", title: t("Your library is in your account") }
+            ? asked.fresh
+              ? {
+                  tone: "success",
+                  title: t("You are signed in"),
+                  detail: newAccountLead(),
+                }
+              : { tone: "success", title: t("Your library is in your account") }
             : {
                 tone: "info",
                 title: t("You are signed in"),
@@ -300,6 +317,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         onAdd={(leaveOut) => answer(leaveOut.length > 0 ? { leaveOut } : true)}
         onReplace={() => answer("replace")}
         working={working}
+        closeOnBackdrop={false}
       />
     );
   }
@@ -312,6 +330,19 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
     const question = step.question;
     const holds = picked ?? question.holds;
     const answer = step.kind === "ask" ? step.answer : () => {};
+    if (question.nothingHere) {
+      return (
+        <NewAccountWindow
+          labelId="account-join-title"
+          email={address}
+          holds={holds}
+          onHolds={setPicked}
+          working={step.kind !== "ask"}
+          onCancel={() => answer(false)}
+          onContinue={() => answer({ holds })}
+        />
+      );
+    }
     return (
       <MoveLibraryWindow
         labelId="account-join-title"
@@ -350,6 +381,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
         onCancel={() => answer(false)}
         onUse={() => answer(true)}
         working={step.kind === "working"}
+        closeOnBackdrop={false}
       />
     );
   }
@@ -362,6 +394,7 @@ export function SignInDialog({ onClose }: { onClose: () => void }) {
       title={onEmail ? t("Sign in to PlayCounter") : t("Enter the code")}
       icon={onEmail ? CircleUserRound : KeyRound}
       onClose={onClose}
+      closeOnBackdrop={false}
       footer={
         onEmail ? (
           <div className="flex justify-end gap-2">

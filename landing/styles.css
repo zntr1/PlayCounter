@@ -233,30 +233,6 @@ main[id] {
   align-items: center;
   gap: 10px;
 }
-.nav-signin {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  color: var(--ivory);
-  font-size: 0.9rem;
-  font-weight: 650;
-  text-decoration: none;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-.nav-signin:hover {
-  border-color: var(--soft);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--ivory);
-}
-.nav-signin .icon {
-  width: 16px;
-  height: 16px;
-}
 .nav-download {
   display: inline-flex;
   gap: 8px;
@@ -443,11 +419,16 @@ main[id] {
   color: var(--faint);
   font-size: 0.86rem;
 }
+.coming-soon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
 .steam-soon {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  margin-top: 16px;
   padding: 6px 14px 6px 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -456,7 +437,8 @@ main[id] {
   font-size: 0.86rem;
   font-weight: 600;
 }
-.steam-soon img {
+.steam-soon img,
+.steam-soon svg {
   width: 18px;
   height: 18px;
 }
@@ -793,6 +775,14 @@ main[id] {
   justify-content: space-between;
   gap: 24px;
 }
+.heading-row p:not(.eyebrow) {
+  max-width: 640px;
+  margin-top: 18px;
+  font-size: 1.1rem;
+}
+.heading-row > .text-link {
+  flex: 0 0 auto;
+}
 .section-note {
   margin-top: 36px;
   font-size: 0.92rem;
@@ -839,6 +829,13 @@ main[id] {
   font-size: 1.04rem;
 }
 
+.tour-copy h2 {
+  margin-top: 16px;
+}
+.tour-copy h2 ~ p {
+  margin-top: 16px;
+}
+
 /* Screenshots */
 .screenshot a {
   display: block;
@@ -869,15 +866,15 @@ main[id] {
   margin-top: 40px;
 }
 
-/* Account: the optional account and the library in a browser */
+/* Account: the optional account */
 .account-section {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 .account-row {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
   align-items: center;
-  gap: 72px;
+  gap: 64px;
 }
 .account-copy h2 {
   margin-top: 14px;
@@ -908,51 +905,6 @@ main[id] {
   color: var(--soft);
   font-size: 0.96rem;
 }
-.account-note {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  max-width: 520px;
-  margin-top: 16px;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--soft);
-  font-size: 0.88rem;
-  line-height: 1.5;
-}
-.account-note .icon {
-  width: 16px;
-  height: 16px;
-  margin-top: 3px;
-  color: var(--amber);
-}
-.phone-shot {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-}
-.phone {
-  position: relative;
-  width: min(300px, 100%);
-  padding: 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: 38px;
-  background: #0a0a0b;
-  box-shadow:
-    0 34px 90px -34px rgba(0, 0, 0, 0.95),
-    0 0 120px -30px rgba(239, 193, 96, 0.22);
-}
-.phone img {
-  width: 100%;
-  border-radius: 29px;
-}
-.phone-shot figcaption {
-  color: var(--faint);
-  font-size: 0.78rem;
-}
-
 /* Imports and emulators */
 .support-grid {
   display: grid;
@@ -984,6 +936,45 @@ main[id] {
       transparent 55%
     ),
     var(--surface);
+}
+/* Emulators, grouped by the consoles they play */
+.emulator-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.emulator-group {
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.emulator-group:first-child {
+  grid-column: 1 / -1;
+}
+.emulator-group h3 {
+  font-size: 1.15rem;
+}
+.emulator-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 18px 20px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.emulator-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.emulator-name {
+  display: grid;
+  min-width: 0;
+}
+.emulator-name > span {
+  color: var(--faint);
+  font-size: 0.86rem;
 }
 .support-heading {
   display: flex;
@@ -1734,6 +1725,7 @@ td {
 }
 .article-body .sources {
   padding-top: 26px;
+  text-align: left;
   border-top: 1px solid var(--line);
 }
 .sources h2 {
@@ -1995,6 +1987,7 @@ td {
   }
   .support-grid,
   .support-grid.three,
+  .emulator-groups,
   .steps,
   .guide-grid,
   .related .guide-grid,

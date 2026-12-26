@@ -3,7 +3,7 @@ import { site } from "./site.mjs";
 export const launcherGuides = [
   {
     slug: "check-playtime-on-steam",
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     category: "Launcher guides",
     title: "Check and import your Steam playtime",
     description:
@@ -40,7 +40,7 @@ export const launcherGuides = [
       {
         id: "missing-time",
         title: "If a game or its hours are missing",
-        html: '<p>Check that you selected the right local Steam account. Open Steam online and let it refresh, then run the import again. The importer can only use data Steam has made available locally; an absent value is not proof that you never played the game.</p><p>Imported hours do not create old sessions in <strong>My History</strong>. For a matched game, PlayCounter compares the imported launcher hours with the time it tracked itself and shows the higher number, so overlapping hours are not counted twice. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p>',
+        html: '<p>Check that you selected the right local Steam account. Open Steam online and let it refresh, then run the import again. The importer can only use data Steam has made available locally; an absent value is not proof that you never played the game.</p><p>Imported hours do not create old sessions in <strong>My History</strong>. For a matched game, PlayCounter compares the imported launcher hours with the time it tracked itself and starts from the higher number, so overlapping hours are not counted twice. Sessions you play after the import are added on top. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p>',
       },
       {
         id: "new-sessions",
@@ -55,7 +55,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: local Steam importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/steam.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/steam.ts`,
       },
     ],
     thumb: "steam-import",
@@ -119,7 +119,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: Xbox importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/xbox.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/xbox.ts`,
       },
     ],
     thumb: "xbox-import",
@@ -127,7 +127,7 @@ export const launcherGuides = [
   },
   {
     slug: "check-playtime-epic-games",
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     category: "Launcher guides",
     title: "How to check and import your Epic Games playtime",
     description:
@@ -174,7 +174,7 @@ export const launcherGuides = [
       {
         id: "previous",
         title: "How imported Epic hours add up",
-        html: '<p>Imported hours do not create old sessions in <strong>My History</strong>. Epic’s total counts once, next to any Steam or Xbox total for the same game. PlayCounter compares that sum with the time it tracked itself and shows the higher number, so overlapping hours are not counted twice. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p><p>Run the import again to refresh Epic’s totals. If a game has no Epic hours, for example because you only scanned installed games, <a href="/adjust-total-playtime/">set its earlier total yourself</a>.</p>',
+        html: '<p>Imported hours do not create old sessions in <strong>My History</strong>. Epic’s total counts once, next to any Steam or Xbox total for the same game. PlayCounter compares that sum with the time it tracked itself and starts from the higher number, so overlapping hours are not counted twice. Sessions you play after the import are added on top. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p><p>Run the import again to refresh Epic’s totals. If a game has no Epic hours, for example because you only scanned installed games, <a href="/adjust-total-playtime/">set its earlier total yourself</a>.</p>',
       },
     ],
     sources: [
@@ -188,13 +188,14 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: Epic Games importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/epic.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/epic.ts`,
       },
     ],
     related: ["check-playtime-fortnite", "total-playtime-across-all-launchers"],
   },
   {
     slug: "check-playtime-gog-galaxy",
+    updated: "2026-12-26",
     category: "Launcher guides",
     title: "Check and import your GOG playtime",
     description:
@@ -246,7 +247,7 @@ export const launcherGuides = [
       {
         id: "history",
         title: "How imported GOG hours add up",
-        html: '<p>Imported hours do not create old sessions in <strong>My History</strong>. GOG’s total counts once, next to any Steam, Xbox or Epic total for the same game. PlayCounter compares that sum with the time it tracked itself and shows the higher number, so overlapping hours are not counted twice. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p><p>Run the import again to refresh GOG’s totals. If a game has no GOG hours, for example because you only scanned installed games or it is not in the GOG account you signed in with, <a href="/adjust-total-playtime/">set its earlier total yourself</a>. GALAXY’s own statistics remain available in GALAXY.</p>',
+        html: '<p>Imported hours do not create old sessions in <strong>My History</strong>. GOG’s total counts once, next to any Steam, Xbox or Epic total for the same game. PlayCounter compares that sum with the time it tracked itself and starts from the higher number, so overlapping hours are not counted twice. Sessions you play after the import are added on top. <a href="/total-playtime-across-all-launchers/#totals">See an example</a>.</p><p>Run the import again to refresh GOG’s totals. If a game has no GOG hours, for example because you only scanned installed games or it is not in the GOG account you signed in with, <a href="/adjust-total-playtime/">set its earlier total yourself</a>. GALAXY’s own statistics remain available in GALAXY.</p>',
       },
     ],
     sources: [
@@ -256,7 +257,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: GOG importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/gog.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/gog.ts`,
       },
     ],
     related: ["playtime-tracker-for-emulators", "track-playtime-outside-steam"],
@@ -326,7 +327,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: PlayStation importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/playstation.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/playstation.ts`,
       },
     ],
     related: ["check-playtime-nintendo-switch", "total-playtime-across-all-launchers"],
@@ -399,7 +400,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: Nintendo importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/nintendo.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/nintendo.ts`,
       },
     ],
     related: ["check-playtime-ps5", "total-playtime-across-all-launchers"],
@@ -557,7 +558,7 @@ export const launcherGuides = [
       },
       {
         label: "PlayCounter: Battle.net importer",
-        url: `${site.repository}/blob/v${site.version}/apps/desktop/src/library/providers/battlenet.ts`,
+        url: `${site.repository}/blob/main/apps/desktop/src/library/providers/battlenet.ts`,
       },
     ],
     related: ["check-playtime-world-of-warcraft", "adjust-total-playtime"],

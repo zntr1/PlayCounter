@@ -43,7 +43,6 @@
   "The picture couldn't be made.": "L'image n'a pas pu être créée.",
   "Try again": "Réessayer",
   "Official Lists": "Listes officielles",
-  "Which Official List": "Quelle liste officielle",
   "Paste a friend's link to compare": "Collez le lien d’un ami pour comparer",
   "This isn't a link to a finished Official List.": "Ce n’est pas un lien vers une liste officielle remplie.",
   "Your list is saved on this PC, so you can continue later.": "Votre liste est enregistrée sur ce PC, vous pourrez donc continuer plus tard.",
@@ -78,5 +77,9 @@
   "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.": "Toute personne qui l'ouvre voit votre classement, peut classer les jeux à son tour et comparer. Votre classement est dans le lien lui-même, nous ne l'enregistrons pas.",
   "Both lists agree on {{same}} of {{count, number}} games._one": "Les deux listes sont d'accord sur {{same}} jeu sur {{count, number}}.",
   "Both lists agree on {{same}} of {{count, number}} games._many": "Les deux listes sont d'accord sur {{same}} jeux sur {{count, number}}.",
-  "Both lists agree on {{same}} of {{count, number}} games._other": "Les deux listes sont d'accord sur {{same}} jeux sur {{count, number}}."
+  "Both lists agree on {{same}} of {{count, number}} games._other": "Les deux listes sont d'accord sur {{same}} jeux sur {{count, number}}.",
+  "Series": "Séries",
+  "Genres": "Genres",
+  "Years": "Années",
+  "Compare with a friend's link": "Comparer avec le lien d’un ami"
 }

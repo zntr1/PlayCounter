@@ -132,8 +132,12 @@ const created = () =>
     ([payload]) => payload as CreateSharePayload,
   );
 
+/** The page's title opens the menu with every list. */
+const openLists = () =>
+  act(async () => document.querySelector<HTMLElement>("h1 button")!.click());
 async function openList() {
   await act(async () => root.render(createElement(TierListView)));
+  await openLists();
   await click("Own lists");
   await click("Soulslikes");
 }
@@ -397,7 +401,7 @@ describe("the links there are", () => {
     ];
     signIn();
     await act(async () => root.render(createElement(TierListView)));
-    await click("Own lists");
+    await openLists();
     await click("My links");
     expect(text()).toContain("Other list");
     const blocked = dialog().querySelector('[data-share="share-1"]')!;
@@ -471,7 +475,7 @@ describe("pasting a link", () => {
   };
   const openPaste = async () => {
     await act(async () => root.render(createElement(TierListView)));
-    await click("Own lists");
+    await openLists();
     await click("Paste a link");
   };
 

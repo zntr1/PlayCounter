@@ -41,7 +41,6 @@
   "The picture couldn't be made.": "无法生成图片。",
   "Try again": "重试",
   "Official Lists": "官方榜单",
-  "Which Official List": "选择官方榜单",
   "Paste a friend's link to compare": "粘贴好友的链接进行对比",
   "This isn't a link to a finished Official List.": "这不是已填写的官方榜单链接。",
   "Your list is saved on this PC, so you can continue later.": "你的榜单保存在这台电脑上，可以稍后继续。",
@@ -74,5 +73,9 @@
   "The list couldn't be loaded.": "榜单无法加载。",
   "Original list": "原始榜单",
   "Whoever opens it sees how you ranked the games, can rank them too and compare. Your ranking is in the link itself, we don't store it.": "打开链接的人能看到你的排名，也可以自己排名并比较。你的排名就在链接里，我们不会保存。",
-  "Both lists agree on {{same}} of {{count, number}} games._other": "两份榜单在 {{count, number}} 款游戏中有 {{same}} 款评级一致。"
+  "Both lists agree on {{same}} of {{count, number}} games._other": "两份榜单在 {{count, number}} 款游戏中有 {{same}} 款评级一致。",
+  "Series": "系列",
+  "Genres": "类型",
+  "Years": "年份",
+  "Compare with a friend's link": "用好友的链接对比"
 }

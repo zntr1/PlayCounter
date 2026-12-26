@@ -7,7 +7,7 @@ import { useAppStore } from "../store";
 import { refreshKeptLogins, useKeptLogins } from "./keptLogins";
 import type { KeptLoginService } from "@playcounter/core/library/importProfiles";
 
-export const LOGIN_CHECK_INTERVAL_MS = 30 * 60_000;
+export const LOGIN_CHECK_INTERVAL_MS = 6 * 60 * 60_000;
 const RETRY_INTERVAL_MS = 5 * 60_000;
 const t = getT("accounts");
 const services: KeptLoginService[] = [
@@ -223,7 +223,9 @@ export function startLauncherAccountChecks(apiEndpoint: string) {
   if (currentPlatform() !== "windows") return () => {};
   let disposed = false;
   let running = false;
-  const run = async (minimumAgeMs?: number) => {
+  // A sign-in that works is left alone for the whole interval, whatever starts
+  // a run. Only one that couldn't be checked is tried again earlier.
+  const run = async (retryAfterMs = RETRY_INTERVAL_MS) => {
     if (disposed || running) return;
     running = true;
     try {
@@ -235,10 +237,9 @@ export function startLauncherAccountChecks(apiEndpoint: string) {
         await checkLauncherLogin(
           service,
           apiEndpoint,
-          minimumAgeMs ??
-            (health?.status === "unavailable"
-              ? RETRY_INTERVAL_MS
-              : LOGIN_CHECK_INTERVAL_MS),
+          health?.status === "unavailable"
+            ? retryAfterMs
+            : LOGIN_CHECK_INTERVAL_MS,
         );
       }
     } finally {
@@ -252,7 +253,7 @@ export function startLauncherAccountChecks(apiEndpoint: string) {
     void run();
   }, 60_000);
   const onResume = () => {
-    void run(RETRY_INTERVAL_MS);
+    void run();
   };
   const onOnline = () => {
     void run(0);
