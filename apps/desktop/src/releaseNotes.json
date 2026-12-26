@@ -1,5 +1,438 @@
 [
   {
+    "version": "1.10.0",
+    "announce": true,
+    "headline": "Your own saved tier lists, Official Lists to compare with friends, sharing by link, and RetroArch plus six more emulators.",
+    "highlights": [
+      {
+        "title": "Save your own tier lists",
+        "text": "Create as many lists as you like, with your own names, tiers and games, even games you don't own. Every change is saved at once, and the lists are part of your backups and your account. They replace Free list.",
+        "hint": "Discover → Tier list, click the title → New list",
+        "image": "own-tier-lists"
+      },
+      {
+        "title": "Official Lists to rank and compare",
+        "text": "Rank ready-made lists like Game of the Year 2026, Soulslikes or Zelda games, and skip what you don't know. Share your result as a link or a picture and see where you and a friend disagree.",
+        "hint": "Also in the browser, without an account: playcounter.app/tierlists",
+        "image": "official-lists"
+      },
+      {
+        "title": "Share your lists by link",
+        "text": "Send a list with your ranking, or only the games so friends can rank them. They open it in the browser without an account and can compare. You can turn off a link at any time.",
+        "hint": "Open one of your lists → Share. Creating a link needs an account.",
+        "image": "share-lists"
+      },
+      {
+        "title": "RetroArch, game by game",
+        "text": "PlayCounter now recognizes the games you play in RetroArch and names the console. Every game gets its own cover, playtime and sessions.",
+        "hint": "In RetroArch, Settings > Playlists > History must be on.",
+        "image": "retroarch"
+      },
+      {
+        "title": "Find the right emulator game faster",
+        "text": "When PlayCounter asks which game you are playing, it searches the console it detected first. Results show the year and platforms, so you can tell games with the same name apart.",
+        "image": "emulator-picker"
+      },
+      {
+        "title": "Six more emulators",
+        "text": "PlayCounter now tracks and starts games in Project64, Snes9x, Mesen, Vita3K, xemu and Flycast. How Long to Beat gets the right console for them and for RetroArch."
+      },
+      {
+        "title": "A tidier Tier list page",
+        "text": "The title switches between all your lists, and everything else is in the … menu. Click the x on a cover to take the game out of its tier. The search can also show expansions and editions."
+      },
+      {
+        "title": "Clearer game matches",
+        "text": "When several games could match a file, the choices now show their release year and platforms."
+      },
+      {
+        "title": "Signing in asks less",
+        "text": "A PC with an empty library takes over the one from your account without asking. A click next to the sign-in window no longer closes it. When you add a library, you also see which tier lists and ratings come along."
+      },
+      {
+        "title": "Quieter in the background",
+        "text": "PlayCounter contacts its server and checks your launcher sign-ins much less often."
+      },
+      {
+        "title": "Fixes",
+        "text": "Time you play before picking an emulator game keeps its own start and end. Forget game really asks again, linked media folders skip thumbnails, and late server answers no longer undo your changes."
+      }
+    ],
+    "translations": {
+      "de": {
+        "headline": "Eigene gespeicherte Tierlisten, offizielle Listen zum Vergleichen mit Freunden, Teilen per Link und RetroArch plus sechs weitere Emulatoren.",
+        "highlights": [
+          {
+            "title": "Speicher deine eigenen Tierlisten",
+            "text": "Erstell beliebig viele Listen mit eigenen Namen, Tiers und Spielen, auch solchen, die du nicht besitzt. Alles wird sofort gespeichert, auch in Backups und deinem Konto. Sie ersetzen die „Freie Liste“.",
+            "hint": "„Entdecken“ → „Tierliste“, Klick auf den Titel → „Neue Liste“"
+          },
+          {
+            "title": "Offizielle Listen zum Einordnen",
+            "text": "Ordne fertige Listen ein, zum Beispiel Spiel des Jahres 2026, Soulslikes oder Zelda-Spiele, und überspring, was du nicht kennst. Teil dein Ergebnis als Link oder Bild und sieh, wo du und ein Freund euch uneinig seid.",
+            "hint": "Auch im Browser und ohne Konto: playcounter.app/tierlists"
+          },
+          {
+            "title": "Teil deine Listen per Link",
+            "text": "Verschick eine Liste mit deiner Einordnung oder nur die Spiele, damit Freunde sie selbst einordnen. Sie öffnen sie ohne Konto im Browser und können vergleichen. Du kannst einen Link jederzeit deaktivieren.",
+            "hint": "Eigene Liste öffnen → „Teilen“. Zum Erstellen eines Links brauchst du ein Konto."
+          },
+          {
+            "title": "RetroArch, Spiel für Spiel",
+            "text": "PlayCounter erkennt jetzt die Spiele, die du in RetroArch spielst, und nennt die Konsole. Jedes Spiel bekommt sein eigenes Cover, seine Spielzeit und seine Sitzungen.",
+            "hint": "In RetroArch muss Einstellungen > Wiedergabelisten > Verlauf an sein."
+          },
+          {
+            "title": "Das richtige Emulator-Spiel schneller finden",
+            "text": "Wenn PlayCounter fragt, welches Spiel du spielst, sucht es zuerst auf der erkannten Konsole. Die Treffer zeigen Jahr und Plattformen, damit du gleichnamige Spiele unterscheiden kannst."
+          },
+          {
+            "title": "Sechs weitere Emulatoren",
+            "text": "PlayCounter erfasst und startet jetzt Spiele in Project64, Snes9x, Mesen, Vita3K, xemu und Flycast. Für sie und für RetroArch ist bei How Long to Beat gleich die richtige Konsole gewählt."
+          },
+          {
+            "title": "Aufgeräumte Tierliste",
+            "text": "Über den Titel wechselst du zwischen all deinen Listen, alles andere steckt im Menü „…“. Ein Klick auf das x eines Covers nimmt das Spiel aus seinem Tier. Die Suche kann auch Erweiterungen und Editionen zeigen."
+          },
+          {
+            "title": "Klarere Spielvorschläge",
+            "text": "Wenn mehrere Spiele zu einer Datei passen könnten, zeigt die Auswahl jetzt Erscheinungsjahr und Plattformen."
+          },
+          {
+            "title": "Weniger Fragen beim Anmelden",
+            "text": "Ein PC mit leerer Bibliothek übernimmt die aus deinem Konto ohne Nachfrage. Ein Klick neben das Anmeldefenster schließt es nicht mehr. Fügst du eine Bibliothek hinzu, siehst du auch, welche Tierlisten und Bewertungen mitkommen."
+          },
+          {
+            "title": "Ruhiger im Hintergrund",
+            "text": "PlayCounter fragt seinen Server und deine Launcher-Anmeldungen viel seltener ab."
+          },
+          {
+            "title": "Fehlerbehebungen",
+            "text": "Zeit, die du spielst, bevor du ein Emulator-Spiel auswählst, behält ihren eigenen Anfang und ihr eigenes Ende. „Spiel vergessen“ fragt wirklich neu, verknüpfte Medienordner überspringen Vorschaubilder, und späte Serverantworten machen deine Änderungen nicht mehr rückgängig."
+          }
+        ]
+      },
+      "es": {
+        "headline": "Tus propias listas de tiers guardadas, listas oficiales para comparar con amigos, enlaces para compartir y RetroArch con seis emuladores más.",
+        "highlights": [
+          {
+            "title": "Guarda tus propias listas de tiers",
+            "text": "Crea todas las listas que quieras, con tus nombres, tiers y juegos, incluso juegos que no tienes. Cada cambio se guarda al momento, y las listas van en tus copias de seguridad y en tu cuenta. Sustituyen a la “Lista libre”.",
+            "hint": "“Descubrir” → “Lista de tiers”, clic en el título → “Nueva lista”"
+          },
+          {
+            "title": "Listas oficiales para clasificar y comparar",
+            "text": "Clasifica listas ya preparadas, como Juego del año 2026, soulslikes o juegos de Zelda, y salta lo que no conozcas. Comparte tu resultado como enlace o imagen y mira en qué no coincides con un amigo.",
+            "hint": "También en el navegador y sin cuenta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Comparte tus listas con un enlace",
+            "text": "Envía una lista con tu clasificación, o solo los juegos para que los clasifiquen tus amigos. La abren en el navegador sin cuenta y pueden comparar. Puedes desactivar un enlace cuando quieras.",
+            "hint": "Abre una de tus listas → “Compartir”. Para crear un enlace necesitas una cuenta."
+          },
+          {
+            "title": "RetroArch, juego a juego",
+            "text": "PlayCounter ya reconoce los juegos que juegas en RetroArch e indica la consola. Cada juego tiene su propia portada, su tiempo de juego y sus sesiones.",
+            "hint": "En RetroArch, Ajustes > Listas de reproducción > Historial debe estar activado."
+          },
+          {
+            "title": "Encuentra antes el juego del emulador",
+            "text": "Cuando PlayCounter pregunta a qué juego estás jugando, busca primero en la consola detectada. Los resultados muestran el año y las plataformas para distinguir juegos con el mismo nombre."
+          },
+          {
+            "title": "Seis emuladores más",
+            "text": "PlayCounter ya registra e inicia juegos en Project64, Snes9x, Mesen, Vita3K, xemu y Flycast. How Long to Beat recibe la consola correcta para ellos y para RetroArch."
+          },
+          {
+            "title": "Una página de tiers más ordenada",
+            "text": "El título cambia entre todas tus listas y lo demás está en el menú “…”. Haz clic en la x de una portada para sacar el juego de su tier. La búsqueda también puede mostrar expansiones y ediciones."
+          },
+          {
+            "title": "Coincidencias más claras",
+            "text": "Cuando varios juegos pueden corresponder a un archivo, las opciones muestran ahora el año de lanzamiento y las plataformas."
+          },
+          {
+            "title": "Menos preguntas al iniciar sesión",
+            "text": "Un PC con la biblioteca vacía recibe la de tu cuenta sin preguntar. Un clic junto a la ventana de inicio de sesión ya no la cierra. Al añadir una biblioteca, también ves qué listas de tiers y valoraciones se añaden."
+          },
+          {
+            "title": "Más tranquilo en segundo plano",
+            "text": "PlayCounter contacta con su servidor y comprueba tus sesiones de los launchers con mucha menos frecuencia."
+          },
+          {
+            "title": "Correcciones",
+            "text": "El tiempo que juegas antes de elegir un juego de emulador conserva su propio inicio y final. “Olvidar juego” vuelve a preguntar de verdad, las carpetas multimedia vinculadas omiten las miniaturas y las respuestas tardías del servidor ya no deshacen tus cambios."
+          }
+        ]
+      },
+      "fr": {
+        "headline": "Vos propres listes de tiers enregistrées, des listes officielles à comparer entre amis, le partage par lien et RetroArch avec six autres émulateurs.",
+        "highlights": [
+          {
+            "title": "Enregistrez vos propres listes de tiers",
+            "text": "Créez autant de listes que vous voulez, avec vos noms, tiers et jeux, même ceux que vous ne possédez pas. Tout est enregistré aussitôt, aussi dans vos sauvegardes et votre compte. Elles remplacent la « Liste libre ».",
+            "hint": "« Découvrir » → « Liste de tiers », clic sur le titre → « Nouvelle liste »"
+          },
+          {
+            "title": "Des listes officielles à classer et comparer",
+            "text": "Classez des listes toutes prêtes, comme Jeu de l'année 2026, les soulslikes ou les jeux Zelda, et passez ce que vous ne connaissez pas. Partagez votre résultat par lien ou en image et voyez vos désaccords avec un ami.",
+            "hint": "Aussi dans le navigateur, sans compte : playcounter.app/tierlists"
+          },
+          {
+            "title": "Partagez vos listes par lien",
+            "text": "Envoyez une liste avec votre classement, ou seulement les jeux pour que vos amis les classent. Ils l'ouvrent dans le navigateur sans compte et peuvent comparer. Vous pouvez désactiver un lien à tout moment.",
+            "hint": "Ouvrez une de vos listes → « Partager ». Il faut un compte pour créer un lien."
+          },
+          {
+            "title": "RetroArch, jeu par jeu",
+            "text": "PlayCounter reconnaît maintenant les jeux lancés dans RetroArch et indique la console. Chaque jeu a sa jaquette, son temps de jeu et ses sessions.",
+            "hint": "Dans RetroArch, Réglages > Listes de lecture > Historique doit être activé."
+          },
+          {
+            "title": "Trouvez plus vite le bon jeu d'émulateur",
+            "text": "Quand PlayCounter demande à quel jeu vous jouez, il cherche d'abord sur la console détectée. Les résultats affichent l'année et les plateformes pour distinguer les jeux du même nom."
+          },
+          {
+            "title": "Six émulateurs de plus",
+            "text": "PlayCounter suit et lance maintenant les jeux dans Project64, Snes9x, Mesen, Vita3K, xemu et Flycast. How Long to Beat reçoit la bonne console pour eux et pour RetroArch."
+          },
+          {
+            "title": "Une page Liste de tiers plus claire",
+            "text": "Le titre permet de passer d'une liste à l'autre, et tout le reste se trouve dans le menu « … ». Cliquez sur le x d'une jaquette pour retirer le jeu de son tier. La recherche peut aussi afficher les extensions et éditions."
+          },
+          {
+            "title": "Des correspondances plus claires",
+            "text": "Quand plusieurs jeux peuvent correspondre à un fichier, les choix affichent maintenant l'année de sortie et les plateformes."
+          },
+          {
+            "title": "Moins de questions à la connexion",
+            "text": "Un PC dont la bibliothèque est vide reprend celle de votre compte sans rien demander. Un clic à côté de la fenêtre de connexion ne la ferme plus. Quand vous ajoutez une bibliothèque, vous voyez aussi quelles listes de tiers et notes sont ajoutées."
+          },
+          {
+            "title": "Plus discret en arrière-plan",
+            "text": "PlayCounter contacte son serveur et vérifie vos connexions aux launchers beaucoup moins souvent."
+          },
+          {
+            "title": "Corrections",
+            "text": "Le temps joué avant le choix d'un jeu d'émulateur garde son propre début et sa propre fin. « Oublier le jeu » repose vraiment la question, les dossiers de médias liés ignorent les miniatures, et les réponses tardives du serveur n'annulent plus vos changements."
+          }
+        ]
+      },
+      "pl": {
+        "headline": "Własne zapisane listy tierów, oficjalne listy do porównania ze znajomymi, udostępnianie linkiem oraz RetroArch i sześć innych emulatorów.",
+        "highlights": [
+          {
+            "title": "Zapisuj własne listy tierów",
+            "text": "Twórz dowolnie wiele list z własnymi nazwami, tierami i grami, także takimi, których nie masz. Każda zmiana zapisuje się od razu, a listy trafiają do kopii zapasowych i na twoje konto. Zastępują „Wolną listę”.",
+            "hint": "„Odkrywaj” → „Lista tierów”, kliknij tytuł → „Nowa lista”"
+          },
+          {
+            "title": "Oficjalne listy do oceny i porównania",
+            "text": "Układaj gotowe listy, takie jak Gra roku 2026, soulslike'i czy gry z serii Zelda, i pomijaj to, czego nie znasz. Udostępnij wynik jako link lub obraz i sprawdź, w czym nie zgadzasz się ze znajomym.",
+            "hint": "Także w przeglądarce, bez konta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Udostępniaj swoje listy linkiem",
+            "text": "Wyślij listę ze swoim rankingiem albo same gry, żeby znajomi ułożyli je po swojemu. Otworzą ją w przeglądarce bez konta i mogą porównać wyniki. Link możesz wyłączyć w każdej chwili.",
+            "hint": "Otwórz jedną ze swoich list → „Udostępnij”. Do utworzenia linku potrzebne jest konto."
+          },
+          {
+            "title": "RetroArch, gra po grze",
+            "text": "PlayCounter rozpoznaje teraz gry uruchamiane w RetroArch i podaje konsolę. Każda gra ma własną okładkę, czas gry i sesje.",
+            "hint": "W RetroArch opcja Ustawienia > Playlisty > Historia musi być włączona."
+          },
+          {
+            "title": "Szybciej znajdziesz grę z emulatora",
+            "text": "Gdy PlayCounter pyta, w co grasz, najpierw szuka na wykrytej konsoli. Wyniki pokazują rok i platformy, więc łatwo odróżnić gry o tej samej nazwie."
+          },
+          {
+            "title": "Sześć kolejnych emulatorów",
+            "text": "PlayCounter śledzi i uruchamia teraz gry w Project64, Snes9x, Mesen, Vita3K, xemu i Flycast. How Long to Beat dostaje dla nich i dla RetroArch właściwą konsolę."
+          },
+          {
+            "title": "Czytelniejsza strona z listą tierów",
+            "text": "Tytuł przełącza między wszystkimi listami, a cała reszta jest w menu „…”. Kliknij x na okładce, aby usunąć grę z tieru. Wyszukiwanie może też pokazywać dodatki i edycje."
+          },
+          {
+            "title": "Czytelniejszy wybór gry",
+            "text": "Gdy do pliku może pasować kilka gier, lista wyboru pokazuje teraz rok wydania i platformy."
+          },
+          {
+            "title": "Mniej pytań przy logowaniu",
+            "text": "Komputer z pustą biblioteką przejmuje tę z twojego konta bez pytania. Kliknięcie obok okna logowania już go nie zamyka. Gdy dodajesz bibliotekę, widzisz też, które listy tierów i oceny zostaną dodane."
+          },
+          {
+            "title": "Spokojniej w tle",
+            "text": "PlayCounter znacznie rzadziej łączy się ze swoim serwerem i sprawdza logowania do launcherów."
+          },
+          {
+            "title": "Poprawki",
+            "text": "Czas gry sprzed wybrania gry z emulatora zachowuje własny początek i koniec. „Zapomnij grę” naprawdę pyta ponownie, połączone foldery z mediami pomijają miniatury, a spóźnione odpowiedzi serwera nie cofają już twoich zmian."
+          }
+        ]
+      },
+      "pt-BR": {
+        "headline": "Suas próprias listas de tiers salvas, listas oficiais para comparar com amigos, compartilhamento por link e RetroArch com mais seis emuladores.",
+        "highlights": [
+          {
+            "title": "Salve suas próprias listas de tiers",
+            "text": "Crie quantas listas quiser, com seus nomes, tiers e jogos, até jogos que você não tem. Cada mudança é salva na hora, e as listas fazem parte dos seus backups e da sua conta. Elas substituem a “Lista livre”.",
+            "hint": "“Descobrir” → “Lista de tiers”, clique no título → “Nova lista”"
+          },
+          {
+            "title": "Listas oficiais para classificar e comparar",
+            "text": "Classifique listas prontas, como Jogo do Ano 2026, soulslikes ou jogos de Zelda, e pule o que você não conhece. Compartilhe o resultado como link ou imagem e veja em que você e um amigo discordam.",
+            "hint": "Também no navegador, sem conta: playcounter.app/tierlists"
+          },
+          {
+            "title": "Compartilhe suas listas por link",
+            "text": "Envie uma lista com a sua classificação, ou só os jogos para os amigos classificarem. Eles abrem no navegador sem conta e podem comparar. Você pode desativar um link quando quiser.",
+            "hint": "Abra uma das suas listas → “Compartilhar”. Para criar um link, você precisa de uma conta."
+          },
+          {
+            "title": "RetroArch, jogo a jogo",
+            "text": "O PlayCounter agora reconhece os jogos que você joga no RetroArch e mostra o console. Cada jogo tem sua própria capa, seu tempo de jogo e suas sessões.",
+            "hint": "No RetroArch, Configurações > Listas de reprodução > Histórico deve estar ativado."
+          },
+          {
+            "title": "Ache mais rápido o jogo do emulador",
+            "text": "Quando o PlayCounter pergunta qual jogo você está jogando, ele busca primeiro no console detectado. Os resultados mostram o ano e as plataformas para diferenciar jogos de mesmo nome."
+          },
+          {
+            "title": "Mais seis emuladores",
+            "text": "O PlayCounter agora registra e inicia jogos no Project64, Snes9x, Mesen, Vita3K, xemu e Flycast. O How Long to Beat recebe o console certo para eles e para o RetroArch."
+          },
+          {
+            "title": "Página de tiers mais organizada",
+            "text": "O título alterna entre todas as suas listas, e o resto fica no menu “…”. Clique no x de uma capa para tirar o jogo do tier. A busca também pode mostrar expansões e edições."
+          },
+          {
+            "title": "Opções de jogo mais claras",
+            "text": "Quando vários jogos podem corresponder a um arquivo, as opções agora mostram o ano de lançamento e as plataformas."
+          },
+          {
+            "title": "Menos perguntas ao entrar",
+            "text": "Um PC com a biblioteca vazia recebe a da sua conta sem perguntar. Um clique ao lado da janela de login não a fecha mais. Ao adicionar uma biblioteca, você também vê quais listas de tiers e avaliações serão adicionadas."
+          },
+          {
+            "title": "Mais discreto em segundo plano",
+            "text": "O PlayCounter acessa o servidor e verifica seus logins nos launchers com muito menos frequência."
+          },
+          {
+            "title": "Correções",
+            "text": "O tempo jogado antes de você escolher um jogo de emulador mantém o próprio início e fim. “Esquecer jogo” pergunta de novo de verdade, as pastas de mídia vinculadas ignoram miniaturas, e respostas atrasadas do servidor não desfazem mais suas mudanças."
+          }
+        ]
+      },
+      "ru": {
+        "headline": "Свои сохранённые тир-листы, официальные списки для сравнения с друзьями, ссылки на списки, RetroArch и ещё шесть эмуляторов.",
+        "highlights": [
+          {
+            "title": "Сохраняйте свои тир-листы",
+            "text": "Создавайте сколько угодно списков со своими названиями, тирами и играми, даже если этих игр у вас нет. Всё сохраняется сразу, в том числе в аккаунте. Они заменяют «Свободный список».",
+            "hint": "«Обзор» → «Тир-лист», нажмите на заголовок → «Новый список»"
+          },
+          {
+            "title": "Официальные списки для сравнения",
+            "text": "Расставляйте игры в готовых списках, например «Игра года 2026» или соулслайки, и пропускайте незнакомые. Поделитесь ссылкой или картинкой и сравните результат с другом.",
+            "hint": "Можно и в браузере, без аккаунта: playcounter.app/tierlists"
+          },
+          {
+            "title": "Делитесь своими списками по ссылке",
+            "text": "Отправьте список со своими оценками или только игры, чтобы друзья расставили их сами. Они откроют его в браузере без аккаунта и смогут сравнить. Ссылку можно отключить в любой момент.",
+            "hint": "Откройте свой список → «Поделиться». Чтобы создать ссылку, нужен аккаунт."
+          },
+          {
+            "title": "RetroArch: каждая игра отдельно",
+            "text": "PlayCounter теперь узнаёт игры, в которые вы играете в RetroArch, и показывает консоль. У каждой игры своя обложка, своё время и свои сессии.",
+            "hint": "В RetroArch должна быть включена опция Настройки > Плейлисты > История запуска."
+          },
+          {
+            "title": "Нужная игра эмулятора находится быстрее",
+            "text": "Когда PlayCounter спрашивает, во что вы играете, он сначала ищет на обнаруженной консоли. В результатах видны год и платформы, поэтому игры с одинаковым названием легко различить."
+          },
+          {
+            "title": "Ещё шесть эмуляторов",
+            "text": "PlayCounter теперь отслеживает и запускает игры в Project64, Snes9x, Mesen, Vita3K, xemu и Flycast. Для них и для RetroArch в How Long to Beat сразу выбрана нужная консоль."
+          },
+          {
+            "title": "Более удобная страница тир-листа",
+            "text": "Заголовок переключает между всеми списками, а остальное находится в меню «…». Нажмите x на обложке, чтобы убрать игру из тира. Поиск может показывать и дополнения с изданиями."
+          },
+          {
+            "title": "Понятнее выбор игры",
+            "text": "Если файлу могут соответствовать несколько игр, в вариантах теперь видны год выхода и платформы."
+          },
+          {
+            "title": "Меньше вопросов при входе",
+            "text": "ПК с пустой библиотекой получает библиотеку вашего аккаунта без вопросов. Щелчок рядом с окном входа больше его не закрывает. При добавлении библиотеки теперь видно, какие тир-листы и оценки добавятся."
+          },
+          {
+            "title": "Тише в фоне",
+            "text": "PlayCounter гораздо реже обращается к своему серверу и проверяет входы в лаунчеры."
+          },
+          {
+            "title": "Исправления",
+            "text": "Время, сыгранное до выбора игры эмулятора, сохраняет своё начало и свой конец. «Забыть игру» действительно спрашивает заново, связанные папки с медиа пропускают миниатюры, а запоздалые ответы сервера больше не отменяют ваши изменения."
+          }
+        ]
+      },
+      "zh-CN": {
+        "headline": "可保存的自建评级榜、可与好友对比的官方榜单、链接分享，以及 RetroArch 和另外六款模拟器。",
+        "highlights": [
+          {
+            "title": "保存你自己的评级榜",
+            "text": "想建多少榜单都可以，名称、评级和游戏都由你决定，没有的游戏也能加入。每次修改都会立即保存，榜单也包含在备份和你的账户中。它们取代了“自由榜单”。",
+            "hint": "“发现” → “评级榜”，点击标题 → “新建榜单”"
+          },
+          {
+            "title": "可排名、可对比的官方榜单",
+            "text": "为现成的榜单排名，例如 2026 年度游戏、类魂游戏或塞尔达系列，不熟悉的可以跳过。用链接或图片分享结果，看看你和好友的分歧在哪里。",
+            "hint": "也可在浏览器中使用，无需账户：playcounter.app/tierlists"
+          },
+          {
+            "title": "用链接分享你的榜单",
+            "text": "可以发送包含你排名的榜单，也可以只发送游戏，让好友自己排名。他们无需账户即可在浏览器中打开并对比。你可以随时关闭链接。",
+            "hint": "打开“我的榜单”中的榜单 → “分享”。创建链接需要账户。"
+          },
+          {
+            "title": "RetroArch：逐个游戏记录",
+            "text": "PlayCounter 现在能识别你在 RetroArch 中玩的游戏，并显示对应主机。每款游戏都有自己的封面、游戏时间和会话。",
+            "hint": "需要在 RetroArch 中开启“设置 > 播放列表 > 历史记录”。"
+          },
+          {
+            "title": "更快找到正确的模拟器游戏",
+            "text": "当 PlayCounter 询问你在玩哪款游戏时，会先在检测到的主机中搜索。结果会显示年份和平台，方便区分同名游戏。"
+          },
+          {
+            "title": "新增六款模拟器",
+            "text": "PlayCounter 现在可以记录并启动 Project64、Snes9x、Mesen、Vita3K、xemu 和 Flycast 中的游戏。对于它们和 RetroArch，How Long to Beat 会自动选好正确的主机。"
+          },
+          {
+            "title": "更整洁的评级榜页面",
+            "text": "点击标题可在所有榜单之间切换，其他功能都在“…”菜单中。点击封面上的 x 可将游戏移出评级。搜索也可以显示扩展包和不同版本。"
+          },
+          {
+            "title": "更清晰的游戏匹配",
+            "text": "当一个文件可能对应多款游戏时，选项现在会显示发行年份和平台。"
+          },
+          {
+            "title": "登录时更少提问",
+            "text": "游戏库为空的电脑会直接使用你账户中的游戏库，不再询问。点击登录窗口旁边也不会再关闭它。添加游戏库时，还会显示哪些评级榜和评级会一并添加。"
+          },
+          {
+            "title": "后台更安静",
+            "text": "PlayCounter 连接服务器和检查启动器登录状态的频率大大降低。"
+          },
+          {
+            "title": "修复",
+            "text": "选择模拟器游戏之前的游玩时间会保留自己的开始和结束时间。“清除游戏关联”现在会真正重新询问，已关联的媒体文件夹会跳过缩略图，服务器的延迟响应也不会再撤销你的修改。"
+          }
+        ]
+      }
+    }
+  },
+  {
     "version": "1.9.0",
     "announce": true,
     "headline": "A Tier list page, screenshots and video clips linked to your games, playthrough timelines inside Game details, and a much lighter app.",
