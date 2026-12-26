@@ -48,6 +48,7 @@ import {
 import { hideMainWindowToTray } from "./hideToTrayOnLaunch";
 import { coverOverride } from "./pickedCovers";
 import { previousMatchForSuggestion } from "./communitySuggestion";
+import { emulatorFilePlatform } from "@playcounter/shared";
 import type {
   CommunityGameAlias,
   CommunityGameSuggestionPayload,
@@ -57,6 +58,7 @@ import type {
   CommunitySuggestionContext,
   Contribution,ContributionStatus,
   ContributionsResponse,
+  EmulatorGameSearchResponse,
   EmulatorLaunchContext,
   EmulatorContentSuggestionResponse,
   EmulatorResolveResponse,
@@ -2365,6 +2367,15 @@ function readEmulatorSignals(
       privateTokens,
     });
     const discovery = adapter.launch?.discoverTarget(signals);
+    if (rawReading.state === "content" && rawReading.content.kind === "rom") {
+      // Only a current file identified by this adapter can supply a platform.
+      // A stale start-up argument can belong to a different game.
+      rawReading.content.platformHint =
+        emulatorFilePlatform(adapter.id, rawReading.content.display) ??
+        (discovery
+          ? emulatorFilePlatform(adapter.id, discovery.target.filePath)
+          : undefined);
+    }
     const mapping = discovery
       ? associations.byPath.get(
           `${signals.emulatorId}:${discovery.target.filePath.toLowerCase()}`,
@@ -2678,7 +2689,7 @@ async function applyEmulatorReadings(
           (candidate): candidate is EmulatorContentObservation =>
             candidate.kind === "content" && candidate.key === item.key,
         );
-      if (observation) {
+      if (observation && observation.platformHint === item.platformHint) {
         useAppStore.getState().setEmulatorObservation({
           ...observation,
           state: "unknown",
@@ -2750,7 +2761,11 @@ async function applyEmulatorReadings(
             (candidate): candidate is EmulatorContentObservation =>
               candidate.kind === "content" && candidate.key === item.key,
           );
-        if (!observation || !isEmulatorWatched(item.emulatorId)) continue;
+        if (
+          !observation ||
+          observation.platformHint !== item.platformHint ||
+          !isEmulatorWatched(item.emulatorId)
+        ) continue;
         if (
           result?.game &&
           (result.confidence === "curated" ||
@@ -4424,6 +4439,7 @@ export async function findGameMatches(
 export async function searchEmulatorGames(
   emulatorId: string,
   query: string,
+  platform?: string,
 ): Promise<Game[]> {
   // The server takes 120. Half an emoji at the cut could not be sent.
   const value = query
@@ -4435,10 +4451,19 @@ export async function searchEmulatorGames(
   const endpoint = useAppStore
     .getState()
     .settings.apiEndpoint.replace(/\/+$/, "");
-  const response = await requestJsonResponse<GameMetadataResponse>(
-    `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}`,
+  const filter = platform ? `&platform=${encodeURIComponent(platform)}` : "";
+  const response = await requestJsonResponse<EmulatorGameSearchResponse>(
+    `${endpoint}/api/emulator/games/search?emulatorId=${encodeURIComponent(emulatorId)}&query=${encodeURIComponent(value)}${filter}`,
     { timeoutMs: API_REQUEST_TIMEOUT_MS },
   );
+  // Older servers ignore unknown query fields. Never label a broad result
+  // as belonging to a selected console.
+  if (
+    platform &&
+    (response.ok ? response.data.platform !== platform : response.status === 400)
+  ) {
+    throw new Error(getT("emulators")("This server cannot filter by platform."));
+  }
   if (response.status === 400) {
     // Older backends without this emulator's resolver reject the emulatorId
     // with HTTP 400. Fall back to general IGDB search so the player still gets

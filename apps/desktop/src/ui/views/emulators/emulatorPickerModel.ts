@@ -1,4 +1,8 @@
-import type { ContributionStatus } from "@playcounter/shared";
+import {
+  detectedEmulatorPlatform,
+  emulatorFilePlatform,
+  type ContributionStatus,
+} from "@playcounter/shared";
 import type {
   EmulatorContentObservation,
   EmulatorDetectionSource,
@@ -28,6 +32,23 @@ export function guestPlatformLabel(emulatorId: string, contentValue?: string) {
 }
 
 export type EmulatorPickerPhase = "resolving" | "candidates" | "search";
+
+export function initialEmulatorPlatform(
+  item: Pick<
+    EmulatorContentObservation,
+    "emulatorId" | "contentKind" | "contentValue" | "display" | "platformHint"
+  >,
+) {
+  return (
+    detectedEmulatorPlatform(
+      item.emulatorId,
+      item.contentValue,
+      item.contentKind,
+    ) ??
+    item.platformHint ??
+    emulatorFilePlatform(item.emulatorId, item.display)
+  );
+}
 
 export function emulatorPickerPhase(
   observation: EmulatorContentObservation,

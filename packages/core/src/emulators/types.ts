@@ -79,6 +79,7 @@ export type EmulatorContentSignal = {
   detectionSource?: EmulatorDetectionSource;
   searchHint?: string;
   shareableSearchHint?: boolean;
+  platformHint?: string;
 };
 
 export type EmulatorReading =
@@ -159,6 +160,7 @@ export type EmulatorContentObservation = {
   detectionSource?: EmulatorDetectionSource;
   searchHint?: string;
   shareableSearchHint?: boolean;
+  platformHint?: string;
   state: "resolving" | "ambiguous" | "unknown";
   /** False once the player forgot which game it is: what the server knows is
    *  then only a suggestion. */

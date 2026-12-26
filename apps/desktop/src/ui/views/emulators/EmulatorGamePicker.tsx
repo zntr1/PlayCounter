@@ -1,4 +1,6 @@
 import {
+  emulatorSearchPlatform,
+  emulatorSearchPlatforms,
   stripEmulatorTags,
   type Game,
   type GameSource,
@@ -21,6 +23,7 @@ import { searchEmulatorGames } from "../../../tracker";
 import { Button, IconButton, Input } from "../../primitives";
 import { Trans } from "react-i18next";
 import { getT } from "../../../i18n";
+import { EmulatorPlatformSelect } from "./EmulatorPlatformSelect";
 
 const t = getT("emulators");
 
@@ -42,7 +45,7 @@ function useEmulatorGameSearch(emulatorId: string) {
   }, []);
 
   const run = useCallback(
-    async (rawQuery: string) => {
+    async (rawQuery: string, platform: string) => {
       const value = rawQuery.trim();
       if (!value) return;
       const id = ++requestId.current;
@@ -50,7 +53,11 @@ function useEmulatorGameSearch(emulatorId: string) {
       setLastQuery(value);
       setMessage("");
       try {
-        const games = await searchEmulatorGames(emulatorId, value);
+        const games = await searchEmulatorGames(
+          emulatorId,
+          value,
+          platform || undefined,
+        );
         if (!mounted.current || id !== requestId.current) return;
         setResults(games);
         setState("done");
@@ -80,6 +87,7 @@ export function EmulatorGamePicker({
   platformLabel,
   contentDisplay,
   initialQuery,
+  initialPlatform,
   suggested,
   currentGame,
   variant,
@@ -92,6 +100,7 @@ export function EmulatorGamePicker({
   platformLabel: string;
   contentDisplay: string;
   initialQuery: string;
+  initialPlatform?: string;
   suggested?: Game[];
   currentGame?: { id: number; source?: GameSource; name: string };
   variant: "card" | "dialog";
@@ -121,9 +130,42 @@ export function EmulatorGamePicker({
   const [customName, setCustomName] = useState("");
   const customId = useId();
   const search = useEmulatorGameSearch(emulatorId);
-  // The search takes no console, so it may not promise one.
-  const searchesAllConsoles = Boolean(adapter?.systemLabel);
-  const candidatesPlatform = searchesAllConsoles ? undefined : platformLabel;
+  const [chosenPlatform, setChosenPlatform] = useState<string>();
+  const detected =
+    initialPlatform && emulatorSearchPlatform(emulatorId, initialPlatform)
+      ? initialPlatform
+      : "";
+  const platform = chosenPlatform ?? detected;
+  const multiple = Object.keys(emulatorSearchPlatforms(emulatorId)).length > 0;
+  const searchLabel = multiple
+    ? emulatorSearchPlatform(emulatorId, platform)?.label
+    : platformLabel;
+  const showSuggested =
+    platform === detected &&
+    search.state === "idle" &&
+    Boolean(suggested?.length);
+  const changePlatform = (next: string) => {
+    if (platform === next) return;
+    setChosenPlatform(next);
+    // Never submit an unsent local playlist label or a draft on filter changes.
+    if (search.lastQuery && search.lastQuery === query.trim()) {
+      void search.run(query, next);
+    } else search.reset();
+  };
+  const broaden = platform && (
+    <Button
+      variant="secondary"
+      className="mt-3 mr-2"
+      disabled={busy || isOffline}
+      onClick={() => {
+        setChosenPlatform("");
+        setQuery(search.lastQuery);
+        void search.run(search.lastQuery, "");
+      }}
+    >
+      {t("Search all platforms")}
+    </Button>
+  );
 
   const select = (game: Game) => {
     if (
@@ -158,29 +200,12 @@ export function EmulatorGamePicker({
 
   return (
     <div className={clsx("relative grid gap-5", busy && "opacity-70")}>
-      {suggested?.length ? (
-        <section>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-faint">
-            {t("Best guesses from the database")}
-          </div>
-          <GameGrid
-            games={suggested}
-            contentDisplay={contentDisplay}
-            platformLabel={candidatesPlatform}
-            currentGame={currentGame}
-            busy={busy}
-            onSelect={select}
-            onSelectAndShare={selectAndShare}
-          />
-        </section>
-      ) : null}
-
       <section>
         <form
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!isOffline && !busy) void search.run(query);
+            if (!isOffline && !busy) void search.run(query, platform);
           }}
         >
           <div className="relative min-w-0 flex-1">
@@ -194,7 +219,7 @@ export function EmulatorGamePicker({
               disabled={isOffline || busy}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={
-                searchesAllConsoles
+                multiple
                   ? t("Search games by title or IGDB ID")
                   : t("Search {{platformLabel}} games by title or IGDB ID", {
                       platformLabel,
@@ -214,6 +239,12 @@ export function EmulatorGamePicker({
               />
             ) : null}
           </div>
+          <EmulatorPlatformSelect
+            emulatorId={emulatorId}
+            value={platform}
+            disabled={isOffline || busy}
+            onChange={changePlatform}
+          />
           <Button
             type="submit"
             icon={Search}
@@ -224,16 +255,33 @@ export function EmulatorGamePicker({
           </Button>
         </form>
         <p className="mt-2 text-xs text-text-faint">
-          {searchesAllConsoles
+          {!searchLabel
             ? t("Searches the IGDB game database.")
             : t(
                 "Searches the IGDB game database for {{platformLabel}} games. Up to 50 results.",
-                { platformLabel },
+                { platformLabel: searchLabel },
               )}
         </p>
       </section>
 
-      <div role="status" aria-live="polite">
+      {showSuggested && suggested && (
+        <section>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-faint">
+            {t("Best guesses from the database")}
+          </div>
+          <GameGrid
+            games={suggested}
+            contentDisplay={contentDisplay}
+            platformLabel={multiple ? undefined : platformLabel}
+            currentGame={currentGame}
+            busy={busy}
+            onSelect={select}
+            onSelectAndShare={selectAndShare}
+          />
+        </section>
+      )}
+
+      <div role="status" aria-live="polite" className="empty:hidden">
         {isOffline ? (
           <StatePanel tone="warning">
             {t(
@@ -260,20 +308,21 @@ export function EmulatorGamePicker({
             <Button
               className="mt-3"
               variant="secondary"
-              onClick={() => void search.run(search.lastQuery)}
+              onClick={() => void search.run(search.lastQuery, platform)}
             >
               {t("Try again")}
             </Button>
+            {broaden}
           </StatePanel>
         ) : search.state === "done" && search.results.length === 0 ? (
           <StatePanel>
             <div className="font-medium text-text">
-              {searchesAllConsoles
+              {!searchLabel
                 ? t("No game found for “{{lastQuery}}”.", {
                     lastQuery: search.lastQuery,
                   })
                 : t("No {{platformLabel}} game found for “{{lastQuery}}”.", {
-                    platformLabel,
+                    platformLabel: searchLabel,
                     lastQuery: search.lastQuery,
                   })}
             </div>
@@ -282,6 +331,7 @@ export function EmulatorGamePicker({
                 "Check the spelling, try the English name, or add it as a custom game.",
               )}
             </div>
+            {broaden}
             <Button
               className="mt-3"
               variant="secondary"
@@ -303,14 +353,14 @@ export function EmulatorGamePicker({
             <GameGrid
               games={search.results}
               contentDisplay={contentDisplay}
-              platformLabel={candidatesPlatform}
+              platformLabel={searchLabel}
               currentGame={currentGame}
               busy={busy}
               onSelect={select}
               onSelectAndShare={selectAndShare}
             />
           </section>
-        ) : (
+        ) : showSuggested ? null : (
           <StatePanel>
             <Trans
               t={t}
