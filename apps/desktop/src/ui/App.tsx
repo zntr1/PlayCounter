@@ -74,6 +74,7 @@ import {
 import { BackToTopButton } from "./BackToTopButton";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { RequestWarning } from "./RequestWarning";
+import { RequiredUpdateDialog } from "./RequiredUpdateDialog";
 import { UpdateNotice } from "./UpdateNotice";
 import { NotificationBell } from "./NotificationBell";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
@@ -116,6 +117,7 @@ import { useProfileStageArt } from "./account/stageArt";
 import { Button, IconButton } from "./primitives";
 import { useNeedsReviewCount } from "./views/discoveredReviewCount";
 import { NowPlayingView } from "./views/NowPlayingView";
+import { useSettingsOps } from "./views/settings/settingsOps";
 import { useFocusMode } from "./focusMode";
 import { HelpButton, TourOverlay, WelcomePrompt } from "./tour/TourUI";
 import {
@@ -518,6 +520,9 @@ export function App() {
   const [installProgress, setInstallProgress] =
     useState<InstallProgress | null>(null);
   const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [installFailed, setInstallFailed] = useState(false);
+  // "Continue for now" on a failed required update, until the next start.
+  const [requiredPostponed, setRequiredPostponed] = useState(false);
   const [startupNotesOpen, setStartupNotesOpen] = useState(false);
   const [devToolsEnabled, setDevToolsEnabled] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -912,7 +917,8 @@ export function App() {
       try {
         const result = await checkForUpdate();
         outcome = result.status;
-        loud = result.status === "available" && result.loud;
+        // A required update's window brings PlayCounter forward itself.
+        loud = result.status === "available" && result.loud && !result.required;
         if (!cancelled && result.status === "available") {
           setStartupUpdate(result);
           useAppStore.getState().setAvailableUpdate(result);
@@ -1072,9 +1078,32 @@ export function App() {
     tourProgress,
   ]);
 
+  // docs/release-notes.md, "Required": the window waits for a running game,
+  // the welcome, a guide, What's new and an install started in Settings.
+  const gameRunning = useAppStore((state) => state.activeSessions.length > 0);
+  const settingsInstalling = useSettingsOps((state) => state.installingUpdate);
+  const requiredUpdateOpen =
+    startupUpdate?.status === "available" &&
+    startupUpdate.required !== undefined &&
+    !requiredPostponed &&
+    !settingsInstalling &&
+    activeTourId === null &&
+    !shouldShowWelcome(tourProgress) &&
+    !currentNotesOpen &&
+    (installingUpdate || !gameRunning);
+
+  // Every check that finds the update sets it anew, so a window closed to the
+  // tray comes forward again with the next one.
+  useEffect(() => {
+    if (!requiredUpdateOpen || installingUpdate) return;
+    void invoke("show_main_window_for_update").catch(() => undefined);
+    // Only when the window opens or a check found the update again.
+  }, [requiredUpdateOpen, startupUpdate]);
+
   async function handleInstallStartupUpdate() {
     setStartupNotesOpen(false);
     setInstallingUpdate(true);
+    setInstallFailed(false);
     setInstallProgress(null);
 
     try {
@@ -1085,6 +1114,7 @@ export function App() {
       }
     } catch {
       setInstallingUpdate(false);
+      setInstallFailed(true);
     }
   }
 
@@ -1772,6 +1802,18 @@ export function App() {
         <Suspense fallback={null}>
           <ConsoleMode />
         </Suspense>
+      ) : null}
+      {requiredUpdateOpen ? (
+        <RequiredUpdateDialog
+          installedVersion={appVersion}
+          version={startupUpdate.version}
+          notice={startupUpdate.required ?? {}}
+          installing={installingUpdate}
+          progress={installProgress}
+          failed={installFailed}
+          onInstall={() => void handleInstallStartupUpdate()}
+          onPostpone={() => setRequiredPostponed(true)}
+        />
       ) : null}
       <ToastViewport />
       <WelcomePrompt />

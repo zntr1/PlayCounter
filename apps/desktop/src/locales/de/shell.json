@@ -196,5 +196,13 @@
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Halte {{viewButton}} und {{bumper}} zwei Sekunden lang, um zum laufenden Spiel zurückzukehren",
   "Tier list": "Tierliste",
   "Your games from S to F, in your order": "Deine Spiele von S bis F, in deiner Reihenfolge",
-  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Zwei Spiele mit derselben .exe? Melde es direkt beim Spiel in „Meine Spiele“: „Falsche Zuordnung melden“, dann „Mehrere Spiele nutzen diesen Dateinamen“."
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Zwei Spiele mit derselben .exe? Melde es direkt beim Spiel in „Meine Spiele“: „Falsche Zuordnung melden“, dann „Mehrere Spiele nutzen diesen Dateinamen“.",
+  "Important security update": "Wichtiges Sicherheitsupdate",
+  "Your version has a security hole, and this update closes it. PlayCounter restarts afterwards. Your games and playtime stay as they are.": "Deine Version hat eine Sicherheitslücke, dieses Update schließt sie. PlayCounter startet danach neu. Deine Spiele und deine Spielzeit bleiben erhalten.",
+  "Update now": "Jetzt aktualisieren",
+  "The update didn't work": "Das Update hat nicht geklappt",
+  "Check your internet connection and try again, or download it yourself.": "Prüfe deine Internetverbindung und versuch es nochmal, oder lade es selbst herunter.",
+  "Try again": "Erneut versuchen",
+  "Download it yourself": "Selbst herunterladen",
+  "Continue for now": "Vorerst weiter"
 }

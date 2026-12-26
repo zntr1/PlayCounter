@@ -30,10 +30,7 @@ export function UpdateNotice({
   // (docs/visit-mode-plan.md).
   const visiting = useVisiting();
   if (closedVersion === version) return null;
-  const share =
-    progress?.totalBytes && progress.totalBytes > 0
-      ? Math.min(100, (progress.downloadedBytes / progress.totalBytes) * 100)
-      : null;
+  const share = installShare(progress);
   return (
     <NoticeCard
       tone="accent"
@@ -96,7 +93,14 @@ export function UpdateNotice({
   );
 }
 
-function formatInstallProgress(progress: InstallProgress | null) {
+/** How much of the download is done, in percent; null while unknown. */
+export function installShare(progress: InstallProgress | null) {
+  return progress?.totalBytes && progress.totalBytes > 0
+    ? Math.min(100, (progress.downloadedBytes / progress.totalBytes) * 100)
+    : null;
+}
+
+export function formatInstallProgress(progress: InstallProgress | null) {
   if (!progress) return t("preparing update");
 
   const downloaded = formatBytes(progress.downloadedBytes);

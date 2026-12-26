@@ -300,6 +300,25 @@ export function toWhatsNew(
   };
 }
 
+/** latest.json's "required_notice": the window's own title and text. */
+export function sanitizeRequiredNotice(
+  value: unknown,
+): Partial<Record<AppLanguage, { title?: string; text?: string }>> {
+  if (!value || typeof value !== "object") return {};
+  const notice: ReturnType<typeof sanitizeRequiredNotice> = {};
+  for (const [language, raw] of Object.entries(value)) {
+    if (!isAppLanguage(language) || !raw || typeof raw !== "object") continue;
+    const title = cleanText(raw.title, MAX_RELEASE_NOTE_TITLE_LENGTH);
+    const text = cleanText(raw.text, MAX_RELEASE_NOTE_LINE_LENGTH);
+    if (!title && !text) continue;
+    notice[language] = {
+      ...(title ? { title } : {}),
+      ...(text ? { text } : {}),
+    };
+  }
+  return notice;
+}
+
 /** The update manifest's notes_translations, for the languages the app has. */
 export function sanitizeTranslatedNotes(
   value: unknown,

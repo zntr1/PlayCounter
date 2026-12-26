@@ -59,6 +59,32 @@ describe("native updater resources", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("reads a required release with its own title and text", async () => {
+    const update = available();
+    update.rawJson.minimum_version = "1.5.0";
+    update.rawJson.required_notice = {
+      en: { title: " Save your library ", text: "This stops data loss." },
+      de: { title: "Rette deine Bibliothek", text: 5 },
+      xx: { title: "Unknown language" },
+      fr: "broken",
+    };
+    vi.mocked(check).mockResolvedValueOnce(update);
+    expect(await checkForUpdate()).toMatchObject({
+      required: {
+        en: { title: "Save your library", text: "This stops data loss." },
+        de: { title: "Rette deine Bibliothek" },
+      },
+    });
+  });
+
+  it("is required without a text of its own, and not without the field", async () => {
+    const update = available();
+    update.rawJson.minimum_version = "2.0.0";
+    vi.mocked(check).mockResolvedValueOnce(update);
+    expect(await checkForUpdate()).toMatchObject({ required: {} });
+    expect(await checkForUpdate()).not.toHaveProperty("required");
+  });
+
   it("handles null, failed requests and malformed metadata", async () => {
     vi.mocked(check)
       .mockResolvedValueOnce(null)

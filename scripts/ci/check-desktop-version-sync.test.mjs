@@ -95,4 +95,38 @@ describe("desktop version check", () => {
       );
     }
   });
+
+  // docs/release-notes.md, "Required".
+  it("accepts a required release, with and without its own text", async () => {
+    await check(["One line"], { announce: true, required: true });
+    await check(["One line"], {
+      announce: true,
+      required: true,
+      requiredTitle: "Title",
+      requiredText: "Text",
+    });
+    await check(["One line"], { announce: true, required: false });
+  });
+
+  it("refuses a required release that is quiet", async () => {
+    await assert.rejects(
+      check(["One line"], { announce: false, required: true }),
+      /required release has to be loud/,
+    );
+  });
+
+  it("refuses a required value or text that would do nothing", async () => {
+    for (const extra of [
+      { required: "yes" },
+      { requiredTitle: "Title" },
+      { required: false, requiredText: "Text" },
+      { required: true, requiredTitle: " " },
+      { required: true, requiredText: "x".repeat(601) },
+    ]) {
+      await assert.rejects(
+        check(["One line"], { announce: true, ...extra }),
+        /"required/,
+      );
+    }
+  });
 });

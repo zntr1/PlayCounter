@@ -196,5 +196,13 @@
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "Segure {{viewButton}} e {{bumper}} por dois segundos para voltar ao jogo em execução",
   "Tier list": "Lista de tiers",
   "Your games from S to F, in your order": "Seus jogos de S a F, na sua ordem",
-  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Dois jogos com o mesmo .exe? Informe isso no jogo em Meus jogos: “Informar associação incorreta” e depois “Vários jogos usam este nome de arquivo”."
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "Dois jogos com o mesmo .exe? Informe isso no jogo em Meus jogos: “Informar associação incorreta” e depois “Vários jogos usam este nome de arquivo”.",
+  "Important security update": "Atualização de segurança importante",
+  "Your version has a security hole, and this update closes it. PlayCounter restarts afterwards. Your games and playtime stay as they are.": "Sua versão tem uma falha de segurança, e esta atualização a corrige. Depois, o PlayCounter reinicia. Seus jogos e seu tempo de jogo são mantidos.",
+  "Update now": "Atualizar agora",
+  "The update didn't work": "A atualização não funcionou",
+  "Check your internet connection and try again, or download it yourself.": "Verifique sua conexão com a internet e tente de novo, ou baixe manualmente.",
+  "Try again": "Tentar novamente",
+  "Download it yourself": "Baixar manualmente",
+  "Continue for now": "Continuar por enquanto"
 }

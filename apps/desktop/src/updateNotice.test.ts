@@ -4,6 +4,7 @@ import {
   UPDATE_RECHECK_MS,
   UPDATE_RETRY_MS,
   updateIsLoud,
+  updateIsRequired,
 } from "./updateNotice";
 
 describe("update notice", () => {
@@ -110,5 +111,25 @@ describe("loud or quiet update", () => {
     expect(updateIsLoud("1.8.0-test.5", "1.8.0-test.5")).toBe(false);
     expect(updateIsLoud("1.8.0-test.4", "1.8.0")).toBe(true);
     expect(updateIsLoud("1.8.1-test.1", "1.8.0")).toBe(false);
+  });
+});
+
+// docs/release-notes.md, "Required": latest.json names the newest required
+// release; every older version has to update.
+describe("required update", () => {
+  it("is required while the installed version is older", () => {
+    expect(updateIsRequired("1.10.0", "1.11.0")).toBe(true);
+    expect(updateIsRequired("1.11.0-test.1", "1.11.0-test.2")).toBe(true);
+  });
+
+  it("is not required for the same or a newer version", () => {
+    expect(updateIsRequired("1.11.0", "1.11.0")).toBe(false);
+    expect(updateIsRequired("1.12.0", "1.11.0")).toBe(false);
+  });
+
+  it("is not required when the field is missing or unreadable", () => {
+    for (const value of [undefined, null, "", "soon", 2, {}]) {
+      expect(updateIsRequired("1.10.0", value)).toBe(false);
+    }
   });
 });

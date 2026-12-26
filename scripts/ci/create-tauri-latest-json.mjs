@@ -56,7 +56,10 @@ if (macOsArm64Artifact) {
 // A test build (1.7.4-test.5) carries the notes of the release it leads to.
 const releaseVersion = version.replace(/-test\.\d+$/, "");
 const releaseNotes = await readReleaseNotes(releaseVersion);
-const announcedVersion = await readAnnouncedVersion(releaseVersion);
+const announcedVersion = (await newestRelease(releaseVersion, "announce"))
+  ?.version;
+const requiredRelease = await newestRelease(releaseVersion, "required");
+const requiredNotice = formatRequiredNotice(requiredRelease);
 const manifest = {
   version,
   // Every app version reads the English "notes"; versions with languages
@@ -73,6 +76,18 @@ const manifest = {
     ? {
         announced_version:
           announcedVersion === releaseVersion ? version : announcedVersion,
+      }
+    : {}),
+  // docs/release-notes.md, "Required": every version older than the newest
+  // required release up to this one has to update. The window shows that
+  // release's own title and text, if it has any.
+  ...(requiredRelease
+    ? {
+        minimum_version:
+          requiredRelease.version === releaseVersion
+            ? version
+            : requiredRelease.version,
+        ...(requiredNotice ? { required_notice: requiredNotice } : {}),
       }
     : {}),
   pub_date: new Date().toISOString(),
@@ -118,7 +133,8 @@ async function readReleaseNotes(releaseVersion) {
   }
 }
 
-async function readAnnouncedVersion(releaseVersion) {
+// The newest release up to this one whose entry sets the flag to true.
+async function newestRelease(releaseVersion, flag) {
   let catalog;
   try {
     catalog = JSON.parse(await readFile(releaseNotesPath, "utf8"));
@@ -130,16 +146,35 @@ async function readAnnouncedVersion(releaseVersion) {
   if (!release) return undefined;
   let newest;
   for (const entry of catalog) {
-    if (!entry || typeof entry !== "object" || entry.announce !== true) {
+    if (!entry || typeof entry !== "object" || entry[flag] !== true) {
       continue;
     }
     const numbers = versionNumbers(entry.version);
     if (!numbers || compareNumbers(numbers, release) > 0) continue;
     if (!newest || compareNumbers(numbers, newest.numbers) > 0) {
-      newest = { version: entry.version, numbers };
+      newest = { entry, numbers };
     }
   }
-  return newest?.version;
+  return newest?.entry;
+}
+
+// Language -> title and text of a required release; undefined without any.
+function formatRequiredNotice(entry) {
+  if (!entry) return undefined;
+  const notice = {};
+  for (const [language, text] of Object.entries({
+    en: entry,
+    ...entry.translations,
+  })) {
+    const title = text?.requiredTitle?.trim();
+    const body = text?.requiredText?.trim();
+    if (!title && !body) continue;
+    notice[language] = {
+      ...(title ? { title } : {}),
+      ...(body ? { text: body } : {}),
+    };
+  }
+  return Object.keys(notice).length > 0 ? notice : undefined;
 }
 
 function versionNumbers(version) {

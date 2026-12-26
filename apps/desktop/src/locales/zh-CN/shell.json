@@ -196,5 +196,13 @@
   "Hold {{viewButton}} plus {{bumper}} for two seconds to return to the running game": "按住 {{viewButton}} 和 {{bumper}} 两秒，返回正在游玩的游戏",
   "Tier list": "评级榜",
   "Your games from S to F, in your order": "按你的顺序，从 S 到 F 排列你的游戏",
-  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "两个游戏的 .exe 相同？请在“我的游戏”中的该游戏上报告：“报告错误匹配”，然后选择“多个游戏使用此文件名”。"
+  "Two games with the same .exe? Report it from the game in My Games: “Report Wrong Match”, then “Several games use this file name”.": "两个游戏的 .exe 相同？请在“我的游戏”中的该游戏上报告：“报告错误匹配”，然后选择“多个游戏使用此文件名”。",
+  "Important security update": "重要安全更新",
+  "Your version has a security hole, and this update closes it. PlayCounter restarts afterwards. Your games and playtime stay as they are.": "你的版本存在安全漏洞，此更新会将其修复。之后 PlayCounter 会重启。你的游戏和游戏时间都会保留。",
+  "Update now": "立即更新",
+  "The update didn't work": "更新失败",
+  "Check your internet connection and try again, or download it yourself.": "请检查网络连接后重试，或自行下载。",
+  "Try again": "重试",
+  "Download it yourself": "自行下载",
+  "Continue for now": "暂时继续"
 }

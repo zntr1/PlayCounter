@@ -39,6 +39,40 @@ version is older than that, so a player who closed the card of a loud 1.8.0
 still sees a card when 1.8.1 is quiet. Apps up to 1.7.3 don't read the field
 and offer every update loudly.
 
+## Required
+
+For a release that closes a security hole or stops data loss, never for a
+feature:
+
+```json
+{
+  "version": "1.12.0",
+  "announce": true,
+  "required": true,
+  "requiredTitle": "Important security update",
+  "requiredText": "Your version has a security hole, and this update closes it."
+}
+```
+
+- Every older version shows a window with one button, "Update now". It has no
+  x and ignores Escape. While a game runs it waits; the game keeps being
+  tracked.
+- When the update fails, the window offers "Try again", "Download it yourself"
+  and "Continue for now", which closes it until the next start.
+- `requiredTitle` (80 characters at most) and `requiredText` (600) are
+  optional. Without them the window shows its standard text about a security
+  hole, so write your own for anything else. Once set, they are needed in every
+  language, next to `headline` under `translations`; the translation guard
+  checks that.
+- A required release has to be loud; the version-sync check refuses it
+  otherwise.
+
+`latest.json` names the newest required release up to this one in
+`minimum_version` and its texts in `required_notice`. A later normal release
+keeps both, so a player who skipped the required one still sees its window.
+Apps up to 1.10.0 don't read the fields and only show the card. The Steam copy
+never checks for updates and doesn't show the window either.
+
 ## Points: title, text, hint, picture
 
 From 1.5.0 on, "What's new" shows one feature per page with a picture. Each

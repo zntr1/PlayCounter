@@ -80,6 +80,32 @@ if (typeof releaseNote.announce !== "boolean") {
     `${releaseNotesPath}: the entry doesn't say whether version ${tauriConfig.version} is loud or quiet. Add "announce": true (every player sees the update) or false (only Settings shows it), see docs/release-notes.md.`,
   );
 }
+// docs/release-notes.md, "Required".
+const { required, requiredTitle, requiredText } = releaseNote;
+if (required !== undefined && typeof required !== "boolean") {
+  throw new Error(`${releaseNotesPath}: "required" has to be true or false.`);
+}
+if (required && !releaseNote.announce) {
+  throw new Error(
+    `${releaseNotesPath}: a required release has to be loud. Set "announce": true for version ${tauriConfig.version}.`,
+  );
+}
+for (const [name, value, limit] of [
+  ["requiredTitle", requiredTitle, 80],
+  ["requiredText", requiredText, 600],
+]) {
+  if (value === undefined) continue;
+  if (!required) {
+    throw new Error(
+      `${releaseNotesPath}: "${name}" only counts with "required": true.`,
+    );
+  }
+  if (!filled(value) || value.length > limit) {
+    throw new Error(
+      `${releaseNotesPath}: "${name}" has to be a text of at most ${limit} characters.`,
+    );
+  }
+}
 
 process.stdout.write(`Desktop version ${tauriConfig.version} is in sync.\n`);
 

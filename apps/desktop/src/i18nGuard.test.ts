@@ -277,6 +277,37 @@ describe("release notes", () => {
     expect(problems).toEqual([]);
   });
 
+  // docs/release-notes.md, "Required".
+  it("has a required release's own title and text in every language", () => {
+    const problems: string[] = [];
+    for (const note of notes) {
+      const translations = (note.translations ?? {}) as Record<
+        string,
+        Record<string, unknown> | undefined
+      >;
+      for (const field of ["requiredTitle", "requiredText"] as const) {
+        const english = (note as Record<string, unknown>)[field];
+        for (const language of otherLanguages) {
+          if (filled(english) !== filled(translations[language]?.[field]))
+            problems.push(
+              `${note.version}: ${language} ${field} doesn't match the English one`,
+            );
+        }
+        for (const text of [
+          english,
+          ...Object.values(translations).map((entry) => entry?.[field]),
+        ]) {
+          if (typeof text === "string" && text.includes("\u2014"))
+            problems.push(`${note.version}: em dash in ${field}`);
+          const limit = field === "requiredTitle" ? 80 : 600;
+          if (typeof text === "string" && text.length > limit)
+            problems.push(`${note.version}: ${field} over ${limit} characters`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("has a picture for every point that names one", () => {
     const missing = notes.flatMap((note) =>
       (Array.isArray(note.highlights) ? note.highlights : [])

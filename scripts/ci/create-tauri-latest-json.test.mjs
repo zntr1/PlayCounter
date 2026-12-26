@@ -291,6 +291,72 @@ describe("latest.json", () => {
     });
   });
 
+  // docs/release-notes.md, "Required".
+  describe("the newest required release", () => {
+    const manifest = async (entries) => {
+      await writeFile(
+        join(root, "releaseNotes.json"),
+        JSON.stringify(
+          entries.map((entry) => ({
+            headline: "Headline",
+            highlights: ["One"],
+            announce: true,
+            ...entry,
+          })),
+        ),
+      );
+      await createManifest();
+      return JSON.parse(await readFile(manifestPath(), "utf8"));
+    };
+
+    it("is named with its title and text in every language", async () => {
+      const result = await manifest([
+        {
+          version: "9.9.9",
+          required: true,
+          requiredTitle: "Title",
+          requiredText: "Text",
+          translations: {
+            de: {
+              headline: "Kopf",
+              highlights: ["Eins"],
+              requiredTitle: "Titel",
+              requiredText: "Der Text",
+            },
+          },
+        },
+      ]);
+      assert.equal(result.minimum_version, "9.9.9");
+      assert.deepEqual(result.required_notice, {
+        en: { title: "Title", text: "Text" },
+        de: { title: "Titel", text: "Der Text" },
+      });
+    });
+
+    it("stays named after a normal release, with its own text", async () => {
+      const result = await manifest([
+        { version: "10.0.0", required: true, requiredTitle: "Later" },
+        { version: "9.9.9", requiredTitle: "Not required" },
+        { version: "9.9.8", required: true, requiredTitle: "Newest" },
+        { version: "9.9.7", required: true, requiredTitle: "Older" },
+      ]);
+      assert.equal(result.minimum_version, "9.9.8");
+      assert.deepEqual(result.required_notice, { en: { title: "Newest" } });
+    });
+
+    it("needs no text of its own", async () => {
+      const result = await manifest([{ version: "9.9.9", required: true }]);
+      assert.equal(result.minimum_version, "9.9.9");
+      assert.equal("required_notice" in result, false);
+    });
+
+    it("is left out when no release is required", async () => {
+      const result = await manifest([{ version: "9.9.9" }]);
+      assert.equal("minimum_version" in result, false);
+      assert.equal("required_notice" in result, false);
+    });
+  });
+
   it("refuses an installer that changed after signing", async () => {
     await writeInstaller(Buffer.concat([installer, Buffer.from("x")]));
     await assert.rejects(createManifest(), /does not match the file/);

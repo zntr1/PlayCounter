@@ -39,13 +39,29 @@ export function updateIsLoud(
   installedVersion: string,
   announcedVersion: unknown,
 ): boolean {
-  if (typeof announcedVersion !== "string") return false;
+  return isOlder(installedVersion, announcedVersion);
+}
+
+/**
+ * docs/release-notes.md, "Required": latest.json names the newest required
+ * release up to the offered one. Every older version has to update. Without a
+ * readable name nothing is required.
+ */
+export function updateIsRequired(
+  installedVersion: string,
+  minimumVersion: unknown,
+): boolean {
+  return isOlder(installedVersion, minimumVersion);
+}
+
+function isOlder(installedVersion: string, otherVersion: unknown): boolean {
+  if (typeof otherVersion !== "string") return false;
   const installed = versionNumbers(installedVersion);
-  const announced = versionNumbers(announcedVersion);
-  if (!installed || !announced) return false;
+  const other = versionNumbers(otherVersion);
+  if (!installed || !other) return false;
   for (let index = 0; index < installed.length; index += 1) {
-    if (installed[index] !== announced[index]) {
-      return installed[index] < announced[index];
+    if (installed[index] !== other[index]) {
+      return installed[index] < other[index];
     }
   }
   return false;
