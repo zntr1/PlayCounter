@@ -130,7 +130,7 @@ function parseEnvelope(raw: string): BackupEnvelope {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error(t("The selected file is not valid JSON."));
+    throw new Error(t("This file isn't a readable PlayCounter backup."));
   }
 
   if (

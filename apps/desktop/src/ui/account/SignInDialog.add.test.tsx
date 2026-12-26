@@ -304,7 +304,7 @@ describe("leaving games out", () => {
     await toggle("Hades");
     expect(text()).toContain("2 games skipped.");
     expect(text()).toContain(
-      "Unselected games won't be added to your account — they stay safely in the backup file.",
+      "Unselected games won't be added to your account. They stay safely in the backup file.",
     );
   });
 
@@ -373,7 +373,7 @@ describe("while the library is added", () => {
 
     expect(text()).toContain("Stardew Valley");
     expect(text()).toContain("Adding your library to your account");
-    expect(text()).toContain("Entries sent: 3 of 8");
+    expect(text()).toContain("Synced 3 of 8 items");
     expect(button("Add to my account")).toBeUndefined();
     expect(button("Not now, sign out")).toBeUndefined();
     for (const tick of ticks()) {

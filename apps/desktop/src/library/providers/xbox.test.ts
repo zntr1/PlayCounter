@@ -46,7 +46,7 @@ describe("Xbox library provider", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(
       scanXboxLibrary({ apiEndpoint: "http://api.example.com" }),
-    ).rejects.toThrow("HTTPS");
+    ).rejects.toThrow("secure connection");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -476,7 +476,7 @@ describe("Xbox library provider", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(scanXboxLibrary({ apiEndpoint: endpoint })).rejects.toThrow(
-      "Xbox import returned invalid game data.",
+      "Could not load your Xbox games right now. Please try again.",
     );
   });
 

@@ -555,7 +555,7 @@ export function DiscoveredView() {
     context: { origin: "discovered" },
     resultInstruction: suggestionTarget?.sharedFile
       ? t("Pick the game in this folder.")
-      : t("Pick the exact game to unlock sharing."),
+      : t("Pick a game from the database to share this match with the community."),
     onKnownGame: (game) => {
       if (!suggestionTarget) return;
       const { exeName, exePath } = suggestionTarget;
@@ -1191,7 +1191,7 @@ export function DiscoveredView() {
                   clearSearch();
                 }
               }}
-              placeholder={t("Search apps...")}
+              placeholder={t("Search apps…")}
               className="w-56 pl-9"
             />
           </div>
@@ -1215,7 +1215,7 @@ export function DiscoveredView() {
       {isOffline ? (
         <div className="text-sm text-text-muted">
           {t(
-            "Community features are paused while offline. Local tracking, scanning, and triage still work.",
+            "Community features are paused while offline. Tracking, scanning, and sorting apps on this PC still work.",
           )}
         </div>
       ) : null}
@@ -1483,7 +1483,7 @@ function notifyIgnoredProcessSuggestionOutcome(
       tone: "error",
       title: t("{{exeName}} ignored", { exeName }),
       detail: t(
-        "It comes back when you restart PlayCounter - the ignore file could not be saved.",
+        "It will come back when you restart PlayCounter because the ignore list couldn't be saved.",
       ),
     });
     return;
@@ -1513,7 +1513,7 @@ function notifyBulkIgnoredOutcome(
       tone: "error",
       title,
       detail: t(
-        "Couldn't save your ignore list — these apps will reappear when you restart PlayCounter.",
+        "Couldn't save your ignore list. These apps will reappear when you restart PlayCounter.",
       ),
     });
     return;
@@ -2697,7 +2697,7 @@ function DiscoveredExecutableRow({
                     isOffline
                       ? t("Database matching unavailable offline")
                       : isRetrying
-                        ? t("Retrying...")
+                        ? t("Retrying…")
                         : t("Retry database match")
                   }
                   disabled={isOffline || isPending || isRetrying}
@@ -2756,11 +2756,11 @@ function DiscoveredExecutableRow({
       >
         {matchedName && (
           <ContextMenuItem icon={Copy} onClick={handleCopyMatchedName}>
-            {t("Copy Game Name")}
+            {t("Copy game name")}
           </ContextMenuItem>
         )}
         <ContextMenuItem icon={Copy} onClick={handleCopyExe}>
-          {t("Copy File Name")}
+          {t("Copy file name")}
         </ContextMenuItem>
         {allowTrackingChanges &&
         (executable.status === "userIgnored" ||
@@ -2775,7 +2775,7 @@ function DiscoveredExecutableRow({
                   contextMenu.close();
                 }}
               >
-                {t("Restore Executable")}
+                {t("Restore app")}
               </ContextMenuItem>
             ) : executable.status === "unmatched" ? (
               <ContextMenuItem
@@ -2785,7 +2785,7 @@ function DiscoveredExecutableRow({
                   contextMenu.close();
                 }}
               >
-                {t("Ignore Executable")}
+                {t("Ignore app")}
               </ContextMenuItem>
             ) : null}
           </>
@@ -2799,7 +2799,7 @@ function DiscoveredExecutableRow({
               contextMenu.close();
             }}
           >
-            {t("Retry Database Match")}
+            {t("Retry database match")}
           </ContextMenuItem>
         ) : null}
       </ContextMenu>

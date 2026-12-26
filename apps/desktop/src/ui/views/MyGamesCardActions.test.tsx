@@ -706,7 +706,7 @@ it("sends a different game for the reported file, not the user's own file on the
   await reportFromCard();
   await clickButtonWith("a different game");
   const input = document.querySelector<HTMLInputElement>(
-    'input[placeholder="Search by game title or IGDB ID..."]',
+    'input[placeholder="Search by game title or IGDB ID…"]',
   )!;
   await act(() => {
     Object.getOwnPropertyDescriptor(

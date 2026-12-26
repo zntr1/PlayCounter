@@ -1,8 +1,8 @@
 {
-  "Loading your games..": "Wczytywanie twoich gier..",
+  "Loading your games…": "Wczytywanie twoich gier…",
   "Try again": "Spróbuj ponownie",
   "PlayCounter couldn't start. Please try again.": "Nie udało się uruchomić PlayCounter. Spróbuj ponownie.",
-  "Couldn't finish leaving guest mode. Check access to the owner's data and try again.": "Nie udało się dokończyć wyjścia z trybu gościa. Sprawdź dostęp do danych właściciela i spróbuj ponownie.",
+  "Couldn't switch back to the owner's library. Close any other PlayCounter windows and try again.": "Nie udało się wrócić do biblioteki właściciela. Zamknij inne okna PlayCounter i spróbuj ponownie.",
   "Window controls": "Sterowanie oknem",
   "Minimize window": "Minimalizuj okno",
   "Minimize": "Minimalizuj",

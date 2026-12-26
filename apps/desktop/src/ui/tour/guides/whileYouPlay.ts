@@ -105,7 +105,7 @@ export function whileYouPlayGuide(): TourDefinition {
         optional: true,
         title: t("Its corner, and its own pause"),
         body: t(
-          "Pick a corner with <b>Timer position</b>. In-game clicks pass right through it — hover over the clock to reveal a pause button.",
+          "Pick a corner with <b>Timer position</b>. In-game clicks pass right through it; hover over the clock to reveal a pause button.",
         ),
       },
       {

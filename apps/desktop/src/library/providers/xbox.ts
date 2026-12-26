@@ -185,7 +185,7 @@ async function signInToXbox(
   ) {
     throw new Error(
       t(
-        "Xbox sign-in requires an HTTPS API connection (or a local development server).",
+        "Xbox sign-in needs a secure connection to PlayCounter. Check your connection and try again.",
       ),
     );
   }
@@ -334,7 +334,7 @@ async function signInToXbox(
         throw new Error(xboxImportFailureMessage(result));
       }
       if (result.status !== "pending") {
-        throw new Error(t("Xbox import returned an invalid status."));
+        throw new Error(t("Could not load your Xbox games right now. Please try again."));
       }
       if (result.stage) reportProgress(result.stage);
 
@@ -616,13 +616,13 @@ function parseXboxImportStart(value: unknown): XboxImportStartResponse {
     typeof record.authorizeUrl !== "string" ||
     !record.authorizeUrl
   ) {
-    throw new Error(t("Xbox import returned an invalid sign-in response."));
+    throw new Error(t("Something went wrong while starting Xbox sign-in. Please try again."));
   }
   let url: URL;
   try {
     url = new URL(record.authorizeUrl);
   } catch {
-    throw new Error(t("Xbox import returned an invalid sign-in URL."));
+    throw new Error(t("Something went wrong while starting Xbox sign-in. Please try again."));
   }
   if (
     url.origin !== "https://login.microsoftonline.com" ||
@@ -642,7 +642,7 @@ function parseXboxImportStart(value: unknown): XboxImportStartResponse {
 function parseXboxImportResult(value: unknown): ParsedXboxImportResult {
   const record = asRecord(value);
   if (!record || typeof record.status !== "string") {
-    throw new Error(t("Xbox import returned an invalid status."));
+    throw new Error(t("Could not load your Xbox games right now. Please try again."));
   }
   const loginReady = record.loginReady === true;
   if (record.status === "pending") {
@@ -651,7 +651,7 @@ function parseXboxImportResult(value: unknown): ParsedXboxImportResult {
       record.stage !== "authorization" &&
       record.stage !== "history"
     ) {
-      throw new Error(t("Xbox import returned an invalid progress stage."));
+      throw new Error(t("Could not load your Xbox games right now. Please try again."));
     }
     return {
       status: "pending",
@@ -663,7 +663,7 @@ function parseXboxImportResult(value: unknown): ParsedXboxImportResult {
   }
   if (record.status === "done") {
     if (!Array.isArray(record.games)) {
-      throw new Error(t("Xbox import returned an invalid game list."));
+      throw new Error(t("Could not load your Xbox games right now. Please try again."));
     }
     const account = parseXboxAccount(record.account);
     return {
@@ -675,20 +675,20 @@ function parseXboxImportResult(value: unknown): ParsedXboxImportResult {
   }
   if (record.status === "failed" && isXboxFailureReason(record.reason)) {
     if (record.stage !== undefined && !isXboxFailureStage(record.stage)) {
-      throw new Error(t("Xbox import returned an invalid failure stage."));
+      throw new Error(t("Could not load your Xbox games right now. Please try again."));
     }
     if (
       record.accountLabel !== undefined &&
       (typeof record.accountLabel !== "string" || !record.accountLabel.trim())
     ) {
-      throw new Error(t("Xbox import returned an invalid account label."));
+      throw new Error(t("Could not load your Xbox games right now. Please try again."));
     }
     if (
       record.errorCode !== undefined &&
       (typeof record.errorCode !== "string" || !record.errorCode.trim())
     ) {
       throw new Error(
-        t("Xbox import returned an invalid Microsoft error code."),
+        t("Could not load your Xbox games right now. Please try again."),
       );
     }
     return {
@@ -704,7 +704,7 @@ function parseXboxImportResult(value: unknown): ParsedXboxImportResult {
         : {}),
     };
   }
-  throw new Error(t("Xbox import returned an invalid status."));
+  throw new Error(t("Could not load your Xbox games right now. Please try again."));
 }
 
 /** The account the server names: a key made from the Xbox user id and the
@@ -735,7 +735,7 @@ function parseXboxImportGame(value: unknown): ParsedXboxImportGame {
       (typeof record.providerLastPlayedAt !== "string" ||
         !Number.isFinite(Date.parse(record.providerLastPlayedAt))))
   ) {
-    throw new Error(t("Xbox import returned invalid game data."));
+    throw new Error(t("Could not load your Xbox games right now. Please try again."));
   }
   // A broken list never costs the game its import: it is just left out.
   const achievements = parseAchievementList(record.achievements);

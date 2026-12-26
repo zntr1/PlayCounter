@@ -81,7 +81,7 @@ async function startShared(token: string) {
       <div className="grid justify-items-start gap-3">
         <p role="alert">
           {share === "gone"
-            ? t("This link opens nothing. It was turned off or never existed.")
+            ? t("This link doesn't work anymore. It was turned off or never existed.")
             : t("The list couldn't be loaded.")}
         </p>
         {share === "failed" ? (

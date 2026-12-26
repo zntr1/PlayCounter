@@ -292,7 +292,7 @@ export const dosboxAdapter: EmulatorAdapter = {
   platformLabel: "DOS",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("DOS games, mappings, and emulator playtime");
+    return t("DOS games, matches, and emulator playtime");
   },
   exeNames: [
     "dosbox.exe",

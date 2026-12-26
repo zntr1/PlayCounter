@@ -539,7 +539,7 @@ export function MoveLibraryWindow({
         title={t("Moving your library")}
         detail={
           upload
-            ? t("Entries sent: {{done}} of {{total}}", {
+            ? t("Synced {{done}} of {{total}} items", {
                 done: count(upload.done),
                 total: count(upload.total),
               })
@@ -623,7 +623,7 @@ export function MoveLibraryWindow({
           done
             ? t("Sign in on another PC, and it shows this library too.")
             : t(
-                "Your new account is empty — we'll sync this PC's library into it.",
+                "Your new account is empty, so we'll sync this PC's library into it.",
               )
         }
       />

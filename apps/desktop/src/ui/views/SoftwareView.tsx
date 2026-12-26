@@ -298,7 +298,7 @@ export function SoftwareView() {
               emitTourEvent(
                 "demo.step-completed",
                 t(
-                  "Software tracks daily time instead of sessions — that's what each app's stats show.",
+                  "Software tracks daily time instead of sessions, so that's what each app's stats show.",
                 ),
               );
           }}
@@ -699,7 +699,7 @@ function SoftwareMenu({
           onChangeArt();
         }}
       >
-        {t("Change Art")}
+        {t("Change art")}
       </ContextMenuItem>
       {row.localArt ? (
         <ContextMenuItem
@@ -709,7 +709,7 @@ function SoftwareMenu({
             setToolArt(row.exeNames, null);
           }}
         >
-          {t("Use Default Art")}
+          {t("Use default art")}
         </ContextMenuItem>
       ) : null}
       <ContextMenuItem
@@ -719,7 +719,7 @@ function SoftwareMenu({
           void navigator.clipboard.writeText(row.exeNames.join(", "));
         }}
       >
-        {t("Copy File Name")}
+        {t("Copy file name")}
       </ContextMenuItem>
       <ContextMenuSeparator />
       {row.local ? (
@@ -744,7 +744,7 @@ function SoftwareMenu({
         </ContextMenuItem>
       ) : null}
       <ContextMenuItem icon={EyeOff} onClick={() => void ignore()}>
-        {t("Ignore This App")}
+        {t("Ignore this app")}
       </ContextMenuItem>
     </ContextMenu>
   );

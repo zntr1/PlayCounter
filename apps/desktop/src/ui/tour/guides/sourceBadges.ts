@@ -37,7 +37,7 @@ export function sourceBadgesGuide(): TourDefinition {
         anchor: a("demo-legend-community"),
         title: t("Community"),
         body: t(
-          "The PlayCounter community database links file names to the right games. You can share a match that's missing - once it's reviewed and approved, everyone's PlayCounter recognizes that file automatically.",
+          "The PlayCounter community database links file names to the right games. You can share a missing match. Once it's reviewed and approved, everyone's PlayCounter recognizes that file automatically.",
         ),
       },
       {
@@ -73,7 +73,7 @@ export function sourceBadgesGuide(): TourDefinition {
         anchor: a("demo-launcher-examples"),
         title: t("Launcher and emulator badges"),
         body: t(
-          "In the app, launcher badges (like Steam, PlayStation, or Nintendo) and emulator badges (like Dolphin) appear beside a game's name to show its source — not whether it's currently installed.",
+          "In the app, launcher badges (like Steam, PlayStation, or Nintendo) and emulator badges (like Dolphin) appear beside a game's name to show its source, not whether it's currently installed.",
         ),
       },
     ],

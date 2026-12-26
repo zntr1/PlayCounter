@@ -57,7 +57,7 @@ describe("what the sign-in window says when no code comes", () => {
           code: "sign-in-unavailable",
         }),
       ),
-    ).toBe("Sign-in is not available on this server yet.");
+    ).toBe("Sign-in isn't available right now. Please try again later.");
     expect(signInError(new TypeError("fetch failed"))).toBe(
       "Could not reach PlayCounter. Check your connection and try again.",
     );

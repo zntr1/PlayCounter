@@ -117,7 +117,7 @@ export function MediaContextMenu({
       addToast({
         tone: "success",
         title: tg("Unlinked from game"),
-        detail: tg("Your file on disk was not touched."),
+        detail: tg("Your file wasn't moved or deleted."),
       });
     } catch (error) {
       console.error("unlink media file failed", error);
@@ -133,7 +133,7 @@ export function MediaContextMenu({
       addToast({
         tone: "success",
         title: tg("Hidden from this game"),
-        detail: tg("Your file on disk was not touched."),
+        detail: tg("Your file wasn't moved or deleted."),
       });
     } catch (error) {
       console.error("hide media file failed", error);
@@ -149,7 +149,7 @@ export function MediaContextMenu({
       addToast({
         tone: "success",
         title: tg("Folder unlinked"),
-        detail: tg("Your files on disk were not touched."),
+        detail: tg("Your files weren't moved or deleted."),
       });
     } catch (error) {
       console.error("unlink media folder failed", error);

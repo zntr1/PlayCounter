@@ -23,7 +23,7 @@ export const xemuAdapter: EmulatorAdapter = {
   label: "xemu",
   platformLabel: "Xbox",
   get subtitle() {
-    return t("Xbox games, mappings, and emulator playtime");
+    return t("Xbox games, matches, and emulator playtime");
   },
   exeNames: ["xemu.exe"],
   launch: xbox.launch(mountedDvd),
@@ -77,7 +77,7 @@ export const flycastAdapter: EmulatorAdapter = {
   label: "Flycast",
   platformLabel: "Dreamcast",
   get subtitle() {
-    return t("Dreamcast games, mappings, and emulator playtime");
+    return t("Dreamcast games, matches, and emulator playtime");
   },
   exeNames: ["flycast.exe"],
   launch: dreamcast.launch(flycastDisc),

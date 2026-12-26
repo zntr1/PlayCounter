@@ -64,15 +64,15 @@ export function RequestWarning({
         <NoticeCard
           tone="warning"
           icon={<Clock3 size={18} />}
-          title={t("Online requests paused")}
+          title={t("PlayCounter is busy right now")}
           text={t(
-            "The server is temporarily busy. Background lookups will retry automatically. Other actions can be tried again after this pause.",
+            "The server is busy for a moment. Automatic lookups will retry on their own, and you can try other actions again once the timer finishes.",
           )}
           aside={
             <span
               role="timer"
               aria-live="off"
-              aria-label={t("Time until requests can resume")}
+              aria-label={t("Ready again in")}
               className="shrink-0 rounded-full bg-warning/15 px-2 font-mono text-xs font-semibold leading-5 tabular-nums text-warning"
             >
               {countdown}

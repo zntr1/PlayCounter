@@ -299,7 +299,7 @@ export function NowPlayingView() {
               onClick={() => setActiveView("discovered")}
               className="mt-5"
             >
-              {t("Game not showing up? Review unmatched processes")}
+              {t("Game not showing up? Review unrecognized apps")}
             </Button>
           </div>
         </Panel>

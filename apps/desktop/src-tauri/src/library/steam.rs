@@ -553,7 +553,7 @@ fn read_manifest_index(
                     .components()
                     .any(|component| !matches!(component, Component::Normal(_) | Component::CurDir))
             {
-                warnings.push(format!("Ignored unsafe install path in {file_name}."));
+                warnings.push(format!("Skipped a folder path in {file_name} that PlayCounter couldn't safely read."));
                 continue;
             }
             result.insert(
@@ -603,7 +603,7 @@ fn read_vdf(path: PathBuf) -> Result<BTreeMap<String, vdf::Value>, String> {
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("Could not read {}: {error}", path_string(&path)))?;
     vdf::parse(contents.trim_start_matches('\u{feff}'))
-        .map_err(|error| format!("Could not parse {}: {error}", path_string(&path)))
+        .map_err(|error| format!("Couldn't read {}: {error}", path_string(&path)))
 }
 
 fn parse_u64(value: Option<&str>) -> u64 {

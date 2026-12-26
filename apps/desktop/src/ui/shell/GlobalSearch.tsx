@@ -26,11 +26,11 @@ const t = getT("shell");
    since their own panels and fields take Escape first. */
 
 function librarySearchPlaceholder() {
-  return t("Search games...");
+  return t("Search games…");
 }
 
 function historySearchPlaceholder() {
-  return t("Search history...");
+  return t("Search history…");
 }
 
 export function GlobalSearch() {

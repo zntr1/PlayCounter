@@ -20,7 +20,7 @@ export function launchErrorDetail(error: unknown) {
     if (typeof message === "string" && message.trim())
       return nativeText(message);
   }
-  return t("The operating system did not provide more details.");
+  return t("No extra details were available.");
 }
 
 export function launchErrorMessage(error: unknown, gameName: string) {
@@ -47,7 +47,7 @@ export function launchErrorMessage(error: unknown, gameName: string) {
     case "invalidPath":
       return {
         title: t("Launch file is not valid"),
-        detail: t("PlayCounter can only start .exe files with a full path."),
+        detail: t("Pick an .exe file saved on this PC so PlayCounter can start it."),
       };
     case "unsupported":
       return {

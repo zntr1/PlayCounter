@@ -1470,7 +1470,7 @@ it("shows only the running session's playthrough note when switching assignments
   await click("Playthroughs");
   expect(document.querySelector("textarea")).toBeNull();
   expect(document.body.textContent).toContain(
-    "Add a note — goals, plans, or reminders…",
+    "Add a note: goals, plans, or reminders…",
   );
   expect(useAppStore.getState().journalTarget?.playthroughId).toBe(second);
   await clickLabel("Close");

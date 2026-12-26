@@ -8,11 +8,11 @@
   "Running": "Em execução",
   "{{format}} today": "{{format}} hoje",
   "(running)": "(em execução)",
-  "Change Art": "Alterar imagem",
-  "Use Default Art": "Usar imagem padrão",
-  "Copy File Name": "Copiar nome do arquivo",
+  "Change art": "Alterar imagem",
+  "Use default art": "Usar imagem padrão",
+  "Copy file name": "Copiar nome do arquivo",
   "Not Software": "Não é software",
-  "Ignore This App": "Ignorar este app",
+  "Ignore this app": "Ignorar este app",
   "Cards": "Cartões",
   "List": "Lista",
   "{{label}} view": "Visualização {{label}}",
@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} está de volta em Descobertos",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Sua sugestão compartilhada foi retirada. Adicione-o como um jogo ou ignore-o.",
   "Add it as a game there, or ignore it.": "Adicione-o como um jogo lá, ou ignore-o.",
-  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Software registra o tempo por dia em vez de sessões — é isso que as estatísticas de cada app mostram."
+  "Software tracks daily time instead of sessions, so that's what each app's stats show.": "Software registra o tempo por dia em vez de sessões, e é isso que as estatísticas de cada app mostram."
 }

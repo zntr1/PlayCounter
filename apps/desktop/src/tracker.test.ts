@@ -1554,7 +1554,7 @@ describe("tracker request deadlines", () => {
     await health;
     expect(useAppStore.getState().backendHealth).toMatchObject({
       status: "offline",
-      detail: "Health check timed out",
+      detail: "PlayCounter couldn't reach its server in time.",
     });
     await checkBackendHealth();
     expect(useAppStore.getState().backendHealth.status).toBe("online");

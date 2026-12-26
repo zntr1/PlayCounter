@@ -8,11 +8,11 @@
   "Running": "En ejecución",
   "{{format}} today": "{{format}} hoy",
   "(running)": "(en ejecución)",
-  "Change Art": "Cambiar imagen",
-  "Use Default Art": "Usar imagen predeterminada",
-  "Copy File Name": "Copiar nombre de archivo",
+  "Change art": "Cambiar imagen",
+  "Use default art": "Usar imagen predeterminada",
+  "Copy file name": "Copiar nombre de archivo",
   "Not Software": "No es software",
-  "Ignore This App": "Ignorar esta aplicación",
+  "Ignore this app": "Ignorar esta aplicación",
   "Cards": "Tarjetas",
   "List": "Lista",
   "{{label}} view": "Vista {{label}}",
@@ -35,7 +35,7 @@
   "PlayCounter no longer counts it. Its hours stay stored.": "PlayCounter ya no la cuenta. Sus horas se conservan.",
   "Could not ignore the app": "No se pudo ignorar la aplicación",
   "{{name}} is back in Discovered": "{{name}} está de regreso en Descubiertos",
-  "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Tu sugerencia compartida se retiró. Agrégala allí como juego o ignórala.",
-  "Add it as a game there, or ignore it.": "Agrégala allí como juego o ignórala.",
-  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Software registra tiempo diario en lugar de sesiones: eso es lo que muestran las estadísticas de cada aplicación."
+  "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Tu sugerencia compartida se retiró. Añádela allí como juego o ignórala.",
+  "Add it as a game there, or ignore it.": "Añádela allí como juego o ignórala.",
+  "Software tracks daily time instead of sessions, so that's what each app's stats show.": "Software registra tiempo diario en lugar de sesiones: eso es lo que muestran las estadísticas de cada aplicación."
 }

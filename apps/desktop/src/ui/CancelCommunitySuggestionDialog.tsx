@@ -41,7 +41,7 @@ export function CancelCommunitySuggestionDialog({
       <p className="text-sm leading-6 text-text-muted">
         <Trans
           t={t}
-          i18nKey="Your suggestion for <file>{{file}}</file> is still awaiting community review. Cancelling removes it from the review queue. {{game}} stays tracked here as a private custom game, and nothing in your history changes. You can suggest it again anytime."
+          i18nKey="Your suggestion for <file>{{file}}</file> hasn't been reviewed yet. Canceling takes it out of review, while {{game}} stays tracked on this PC with all your playtime intact. You can suggest it again anytime."
           values={{ file: exeName, game: gameName }}
           components={{ file: <span className="font-mono" /> }}
         />

@@ -52,7 +52,7 @@ export function ImportShelves({
   return (
     <div
       role="tablist"
-      aria-label={t("Import readiness")}
+      aria-label={t("Import status")}
       className="grid grid-cols-2 gap-3 xl:grid-cols-4"
     >
       {IMPORT_GROUP_ORDER.map((group) => {

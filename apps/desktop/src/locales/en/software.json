@@ -8,11 +8,11 @@
   "Running": "Running",
   "{{format}} today": "{{format}} today",
   "(running)": "(running)",
-  "Change Art": "Change Art",
-  "Use Default Art": "Use Default Art",
-  "Copy File Name": "Copy File Name",
+  "Change art": "Change art",
+  "Use default art": "Use default art",
+  "Copy file name": "Copy file name",
   "Not Software": "Not Software",
-  "Ignore This App": "Ignore This App",
+  "Ignore this app": "Ignore this app",
   "Cards": "Cards",
   "List": "List",
   "{{label}} view": "{{label}} view",
@@ -37,5 +37,5 @@
   "{{name}} is back in Discovered": "{{name}} is back in Discovered",
   "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.": "Your shared suggestion is withdrawn. Add it as a game there, or ignore it.",
   "Add it as a game there, or ignore it.": "Add it as a game there, or ignore it.",
-  "Software tracks daily time instead of sessions — that's what each app's stats show.": "Software tracks daily time instead of sessions — that's what each app's stats show."
+  "Software tracks daily time instead of sessions, so that's what each app's stats show.": "Software tracks daily time instead of sessions, so that's what each app's stats show."
 }

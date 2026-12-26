@@ -1,8 +1,8 @@
 {
-  "Loading your games..": "Cargando tus juegos…",
+  "Loading your games…": "Cargando tus juegos…",
   "Try again": "Reintentar",
   "PlayCounter couldn't start. Please try again.": "No se pudo iniciar PlayCounter. Vuelve a intentarlo.",
-  "Couldn't finish leaving guest mode. Check access to the owner's data and try again.": "No se pudo terminar de salir del modo invitado. Comprueba el acceso a los datos del propietario y vuelve a intentarlo.",
+  "Couldn't switch back to the owner's library. Close any other PlayCounter windows and try again.": "No se pudo volver a la biblioteca del propietario. Cierra otras ventanas de PlayCounter e inténtalo de nuevo.",
   "Window controls": "Controles de la ventana",
   "Minimize window": "Minimizar ventana",
   "Minimize": "Minimizar",

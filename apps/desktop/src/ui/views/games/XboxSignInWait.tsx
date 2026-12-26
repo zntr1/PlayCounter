@@ -25,7 +25,7 @@ export function XboxSignInWait({
     if (!url) return;
     try {
       if (!navigator.clipboard?.writeText) {
-        throw new Error(t("PlayCounter cannot reach the clipboard right now."));
+        throw new Error(t("Couldn't copy right now. Please try again."));
       }
       await navigator.clipboard.writeText(url);
       addToast({

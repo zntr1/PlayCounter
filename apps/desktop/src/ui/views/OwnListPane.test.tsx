@@ -177,7 +177,7 @@ const more = async (item: string) => {
 const openSaved = async (list = saved()) => {
   await act(async () => useAppStore.setState({ tierLists: [list] }));
   await openLists();
-  await click("Own lists");
+  await click("My lists");
   await click(list.name);
 };
 
@@ -544,7 +544,7 @@ describe("the Official Lists", () => {
     await click("Genres");
     await click("Soulslikes");
     await press("Elden Ring", "1");
-    await more("Copy to own lists");
+    await more("Copy to my lists");
     await click("Save");
     expect(lists()[0]).toMatchObject({
       name: "Soulslikes",
@@ -617,7 +617,7 @@ describe("the top of the page", () => {
     await openLists();
     expect(menu()).toEqual([
       "My ratings3",
-      "Own lists",
+      "My lists",
       "Official Lists",
       "New list",
       "Paste a link",
@@ -635,7 +635,7 @@ describe("the top of the page", () => {
       }),
     );
     await openLists();
-    await click("Own lists");
+    await click("My lists");
     expect(menu().slice(5)).toEqual(["Genres of mine", "Music", "Replay"]);
     await click("Music");
     await click("Soundtracks");
@@ -645,7 +645,7 @@ describe("the top of the page", () => {
 
   it("has no Own lists while there are none", async () => {
     await openLists();
-    expect(menu()).not.toContain("Own lists");
+    expect(menu()).not.toContain("My lists");
   });
 
   it("puts a list into a category, spelled as the player has it, and takes it out", async () => {
@@ -740,7 +740,7 @@ describe("where the list is saved", () => {
     expect(text()).toContain("Couldn't be saved on this PC");
     await act(async () => useAppStore.getState().setActiveView("history"));
     expect(useAppStore.getState().activeView).toBe("tierList");
-    expect(text()).toContain("They're lost when PlayCounter closes.");
+    expect(text()).toContain("They won't be kept if you close PlayCounter");
     await click("Stay");
     expect(names('[data-tier-row="s"]')).toEqual(["WotLK"]);
   });
@@ -760,7 +760,7 @@ describe("another PC changed the open list too", () => {
     await click("Show the first one");
     expect(names('[data-tier-row="f"]')).toEqual(["WotLK"]);
     await openLists();
-    await click("Own lists");
+    await click("My lists");
     await click("WoW again? (second version)");
     await click("Keep both");
     expect(lists()[1].copyOf).toBeUndefined();
@@ -813,7 +813,7 @@ it("copies the visible Official List even when the draft could not be written", 
   });
   await press("Elden Ring", "1");
   expect(names("[data-tier-row]")).toEqual(["Elden Ring"]);
-  await more("Copy to own lists");
+  await more("Copy to my lists");
   await click("Save");
   expect(Object.values(lists()[0].places).flat()).toHaveLength(1);
 });

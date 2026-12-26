@@ -475,7 +475,7 @@ pub fn launch_app(external_id: &str, mode: &str) -> Result<(), LaunchError> {
         let aumid = find_application_user_model_id(title_id).ok_or_else(|| {
             LaunchError::new(
                 LaunchErrorKind::NotFound,
-                "The local Xbox game registration could not be found.",
+                "Windows doesn't list this Xbox game as installed anymore.",
             )
         })?;
         activate_application(&aumid)?;

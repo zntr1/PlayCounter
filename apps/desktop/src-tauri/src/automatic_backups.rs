@@ -32,7 +32,7 @@ fn backup_directory(app: &tauri::AppHandle, directory: Option<String>) -> Result
             .join("automatic"),
     };
     if !path.is_absolute() {
-        return Err("Choose an absolute backup folder path.".to_string());
+        return Err("Pick a full folder location on this PC for your backups.".to_string());
     }
     Ok(path)
 }

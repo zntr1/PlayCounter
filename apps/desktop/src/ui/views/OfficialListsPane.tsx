@@ -173,7 +173,7 @@ export function OfficialListsPane({
                       setCopying(mine);
                     }}
                   >
-                    {own("Copy to own lists")}
+                    {own("Copy to my lists")}
                   </ContextMenuItem>
                   <ContextMenuItem
                     icon={Link2}
@@ -218,7 +218,7 @@ export function OfficialListsPane({
       ) : null}
       {copying ? (
         <ListNameDialog
-          title={own("Copy to own lists")}
+          title={own("Copy to my lists")}
           initial={listText(list.title, language)}
           onSave={(name) => {
             const id = crypto.randomUUID();

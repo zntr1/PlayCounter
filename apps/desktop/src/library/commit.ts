@@ -338,7 +338,7 @@ export function commitLibraryImports(commits: readonly LibraryImportCommit[]) {
   };
   const result = persistAppState(persistableState(candidate));
   if (result.status === "suspended")
-    throw new Error(t("PlayCounter is being reset."));
+    throw new Error(t("PlayCounter is resetting. Please wait a moment."));
   if (result.status === "failed") throw result.error;
   useAppStore.setState({
     libraryImports,

@@ -540,7 +540,7 @@ it("keeps Battle.net manual review available when the initial suggestion search 
   await choose("Only installed games");
   await click("Find games");
   await click("OK");
-  expect(container.textContent).toContain("No safe suggestion found");
+  expect(container.textContent).toContain("No confident match found");
   expect(
     container.querySelector<HTMLInputElement>(
       'input[placeholder="Search by game title or IGDB ID"]',

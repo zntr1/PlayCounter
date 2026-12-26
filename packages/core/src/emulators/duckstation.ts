@@ -138,7 +138,7 @@ export const duckstationAdapter: EmulatorAdapter = {
   platformLabel: "PlayStation",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("PlayStation games, mappings, and emulator playtime");
+    return t("PlayStation games, matches, and emulator playtime");
   },
   exeNames: [
     "duckstation-qt-x64-releaseltcg.exe",

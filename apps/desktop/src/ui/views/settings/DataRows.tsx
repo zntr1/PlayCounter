@@ -65,7 +65,7 @@ export function ExportDataRow({ level, disabled: off }: SettingsRowProps) {
         visiting
           ? offDuringVisitText()
           : t(
-              "Save your history, notes, playthroughs, shelves, game cache, and settings to a JSON file you can copy to another PC.",
+              "Save your games, play history, notes, playthroughs, shelves, and settings to a backup file you can copy to another PC.",
             )
       }
       control={
@@ -208,7 +208,7 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
                   "Adds anything missing from your library, locally and in your account. Nothing is overwritten or deleted, and you'll preview the changes first.",
                 )
               : t(
-                  "This replaces your current play history, game cache, and settings with the contents of the backup file. Your current data is saved to a backup file first, and PlayCounter reloads when the import finishes.",
+                  "This replaces your current games, play history, and settings with the contents of the backup file. Your current data is saved to a safety backup first, and PlayCounter reloads when the import finishes.",
                 )}
           </p>
         </Modal>

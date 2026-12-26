@@ -99,7 +99,7 @@ export function gameAchievementsGuide(): TourDefinition {
               "Steam, Xbox, GOG, Epic Games, and PlayStation all report achievements. Games with achievements show them in Details.",
             )
           : t(
-              "The launchers know achievements per game: Steam and Xbox. A game that has some shows them in its Details.",
+              "Steam and Xbox report achievements per game. Games with achievements show them in Details.",
             ),
         task: t("Right-click the sample card and pick <b>Achievements</b>."),
       },

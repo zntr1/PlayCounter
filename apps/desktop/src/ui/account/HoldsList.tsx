@@ -113,7 +113,7 @@ export function comingItems(): ComingItem[] {
       true,
       Pencil,
       t("Changes from the phone"),
-      t("Edit status, tiers, and notes on playcounter.app/me — not just view them"),
+      t("Edit status, tiers, and notes on playcounter.app/me, not just view them"),
     ),
     item(
       "phone-apps",

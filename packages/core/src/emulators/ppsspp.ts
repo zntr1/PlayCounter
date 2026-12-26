@@ -114,7 +114,7 @@ export const ppssppAdapter: EmulatorAdapter = {
   platformLabel: "PSP",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("PSP games, mappings, and emulator playtime");
+    return t("PSP games, matches, and emulator playtime");
   },
   exeNames: ["ppssppwindows64.exe", "ppssppwindows.exe", "ppssppwindowsarm64.exe"],
   launch: {

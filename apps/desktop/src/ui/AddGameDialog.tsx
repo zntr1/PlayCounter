@@ -565,7 +565,7 @@ export function AddGameDialog({
         <p className="text-sm leading-6 text-text-muted">
           <Trans
             t={t}
-            i18nKey="PlayCounter does not know <file>{{file}}</file> yet. Add and share sends it to community review together with <game>{{game}}</game>. Only the file name and the game name are sent. On this PC only sends nothing."
+            i18nKey="PlayCounter doesn't recognize <file>{{file}}</file> yet. Choose “Add and share” to send just the file name and <game>{{game}}</game> for review, or “Add on this PC only” to keep it private."
             values={{ file: step.file.exeName, game: selected?.name ?? "" }}
             components={{
               file: <span className="font-semibold text-text" />,

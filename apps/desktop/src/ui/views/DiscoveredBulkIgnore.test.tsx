@@ -201,7 +201,7 @@ describe("Discovered bulk selection and ignore", () => {
 
     // Filtering clears previous selections so hidden apps are not ignored by accident.
     const searchInput = container.querySelector<HTMLInputElement>(
-      '[placeholder="Search apps..."]',
+      '[placeholder="Search apps…"]',
     )!;
     await typeInto(searchInput, "adobe");
     expect(container.textContent).toContain("Select apps to ignore");

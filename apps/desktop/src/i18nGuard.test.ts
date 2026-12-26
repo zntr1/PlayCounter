@@ -193,6 +193,20 @@ describe("language files", () => {
       Object.values(GAME_STATUSES).filter((label) => !(label in myGames)),
     ).toEqual([]);
   });
+
+  it("uses no em dashes in any language file", () => {
+    const problems: string[] = [];
+    for (const language of languages) {
+      for (const file of englishFiles) {
+        for (const [key, value] of Object.entries(texts(language, file))) {
+          if (key.includes("\u2014") || value.includes("\u2014")) {
+            problems.push(`${language}/${file}: "${key}"`);
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 });
 
 /* Release notes ─────────────────────────────────────────────────────────── */
@@ -277,6 +291,51 @@ describe("release notes", () => {
         .map((image) => `assets/whats-new/${note.version}/${image}.webp`),
     );
     expect(missing).toEqual([]);
+  });
+
+  it("uses no em dashes in release notes", () => {
+    const problems: string[] = [];
+    const check = (label: string, value: unknown) => {
+      if (typeof value === "string" && value.includes("\u2014")) {
+        problems.push(label);
+      }
+    };
+    for (const note of notes) {
+      check(`${note.version}/en/headline`, note.headline);
+      (Array.isArray(note.highlights) ? note.highlights : []).forEach(
+        (point, index) => {
+          const own = asPoint(point);
+          if (own) {
+            check(`${note.version}/en/h[${index}].title`, own.title);
+            check(`${note.version}/en/h[${index}].text`, own.text);
+            check(`${note.version}/en/h[${index}].hint`, own.hint);
+          } else {
+            check(`${note.version}/en/h[${index}]`, point);
+          }
+        },
+      );
+      const translations = (note.translations ?? {}) as Record<
+        string,
+        NoteText | undefined
+      >;
+      for (const language of otherLanguages) {
+        const text = translations[language];
+        check(`${note.version}/${language}/headline`, text?.headline);
+        (Array.isArray(text?.highlights) ? text.highlights : []).forEach(
+          (point, index) => {
+            const own = asPoint(point);
+            if (own) {
+              check(`${note.version}/${language}/h[${index}].title`, own.title);
+              check(`${note.version}/${language}/h[${index}].text`, own.text);
+              check(`${note.version}/${language}/h[${index}].hint`, own.hint);
+            } else {
+              check(`${note.version}/${language}/h[${index}]`, point);
+            }
+          },
+        );
+      }
+    }
+    expect(problems).toEqual([]);
   });
 });
 
@@ -882,7 +941,7 @@ function nativePatterns() {
         .map(escape)
         .join("\\{[^}]*\\}")
         .replace(
-          /emulator (program|content)/,
+          /emulator (program|game file)/,
           "(?:emulator $1|\\{label\\})",
         )}$`,
     ),

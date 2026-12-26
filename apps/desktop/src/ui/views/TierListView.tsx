@@ -815,7 +815,7 @@ export function TierListView() {
                 </h3>
                 <p className="mb-2 text-xs text-text-faint">
                   {t(
-                    "Not in {{shelf}}. Your shelf won't change — games added here stay on this list only until you leave.",
+                    "Not in {{shelf}}. Your shelf won't change, and games added here stay on this list only until you leave.",
                     { shelf: shelfName },
                   )}
                 </p>
@@ -827,7 +827,7 @@ export function TierListView() {
             <CatalogResults
               search={catalog}
               note={t(
-                "Click or drag a game to add it here temporarily — it won't be saved when you leave.",
+                "Click or drag a game to add it here temporarily. It won't be saved when you leave.",
               )}
             >
               {catalogGames.map((game) => coverButton(game, 112, true))}
@@ -952,7 +952,7 @@ export function TierListView() {
             {listNotStored ? (
               <p>
                 {t(
-                  "Your last changes couldn't be saved on this PC. They're lost when PlayCounter closes.",
+                  "Couldn't save your latest changes on this PC. They won't be kept if you close PlayCounter, so try again or free up some disk space.",
                 )}
               </p>
             ) : null}

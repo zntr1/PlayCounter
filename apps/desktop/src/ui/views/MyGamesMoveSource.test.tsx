@@ -205,7 +205,7 @@ it("moves every selected game beyond the current render window and leaves filter
   });
   await act(() => root.render(<LibraryTestShell />));
   const search = container.querySelector<HTMLInputElement>(
-    '[placeholder="Search games..."]',
+    '[placeholder="Search games…"]',
   )!;
   await act(() => {
     Object.getOwnPropertyDescriptor(

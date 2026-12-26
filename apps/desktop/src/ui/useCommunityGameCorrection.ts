@@ -255,7 +255,7 @@ export function useCommunityGameCorrection({
         void linkServerKnownFiles(result.igdbGame);
         return;
       }
-      if (result.id === undefined) throw new Error(t("Unexpected response"));
+      if (result.id === undefined) throw new Error(t("Something went wrong. Please try again."));
       setState("saved");
       if (result.rejected) {
         onRejected(result.id, result.reviewNote, { selection: chosen });

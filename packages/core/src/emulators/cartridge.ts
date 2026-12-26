@@ -39,7 +39,7 @@ export const project64Adapter: EmulatorAdapter = {
   label: "Project64",
   platformLabel: "Nintendo 64",
   get subtitle() {
-    return t("Nintendo 64 games, mappings, and emulator playtime");
+    return t("Nintendo 64 games, matches, and emulator playtime");
   },
   exeNames: ["project64.exe"],
   ...cartridge(["z64", "n64", "v64", "rom", "zip", "7z"], (title) =>
@@ -56,7 +56,7 @@ export const snes9xAdapter: EmulatorAdapter = {
   label: "Snes9x",
   platformLabel: "SNES",
   get subtitle() {
-    return t("SNES games, mappings, and emulator playtime");
+    return t("SNES games, matches, and emulator playtime");
   },
   exeNames: [
     "snes9x.exe",
@@ -80,7 +80,7 @@ export const mesenAdapter: EmulatorAdapter = {
   label: "Mesen",
   platformLabel: "Mesen",
   get subtitle() {
-    return t("Mesen games, mappings, and emulator playtime");
+    return t("Mesen games, matches, and emulator playtime");
   },
   exeNames: ["mesen.exe"],
   ...cartridge(

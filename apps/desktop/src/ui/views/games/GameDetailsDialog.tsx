@@ -1078,7 +1078,7 @@ export function GameDetailsDialog({
       <p className="text-sm text-text-muted">
         {game.source === "custom"
           ? t(
-              "This is your own entry, so there is no database record behind it. Open on IGDB searches by name instead.",
+              "You added this game yourself, so it isn't linked to the game database. “Open on IGDB” will search by name instead.",
             )
           : t(
               "This game is not linked to an IGDB entry yet, so there is nothing to show here. Open on IGDB searches by name instead.",

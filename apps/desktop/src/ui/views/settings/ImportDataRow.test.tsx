@@ -131,7 +131,7 @@ describe("Import data on a PC without an account", () => {
     await show();
     expect(text()).toContain("Replace all local data with a backup file.");
     await click("Import");
-    expect(text()).toContain("This replaces your current play history");
+    expect(text()).toContain("This replaces your current games, play history");
     await click("Choose file");
     expect(mocks.importLocalData).toHaveBeenCalledOnce();
   });
@@ -146,7 +146,7 @@ describe("Import data on a signed-in PC", () => {
     expect(text()).not.toContain("Replace all local data");
     await click("Import");
     expect(text()).toContain("Nothing is overwritten or deleted");
-    expect(text()).not.toContain("This replaces your current play history");
+    expect(text()).not.toContain("This replaces your current games, play history");
   });
 
   it("shows what the file adds, with what comes back, and adds it on the yes", async () => {
@@ -253,7 +253,7 @@ describe("Import data on a signed-in PC", () => {
     );
     expect(text()).toContain("Add this backup to your library");
     expect(text()).toContain("Adding the backup to your library");
-    expect(text()).toContain("Entries sent: 1 of 4");
+    expect(text()).toContain("Synced 1 of 4 items");
     await act(async () => finish());
     useAccount.setState({ upload: null });
   });

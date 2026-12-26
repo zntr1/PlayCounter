@@ -80,7 +80,7 @@ export function ForgetImportDialog({
         <p>{forgetText(provider)}</p>
         <p>
           {t(
-            "{{forgetLibraryLabel}} badges and imported playtime floors will disappear. You can import the library again at any time.",
+            "{{forgetLibraryLabel}} badges and imported playtime totals will be removed. You can import the library again anytime.",
             { forgetLibraryLabel: label },
           )}
         </p>

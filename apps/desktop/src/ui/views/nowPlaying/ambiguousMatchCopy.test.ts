@@ -4,7 +4,7 @@ import { ambiguousMatchCopy, formatAgo } from "./ambiguousMatchCopy";
 describe("ambiguousMatchCopy", () => {
   it("asks which game for several candidates", () => {
     const copy = ambiguousMatchCopy({ candidateCount: 3 });
-    expect(copy.eyebrow).toBe("Unidentified process");
+    expect(copy.eyebrow).toBe("Unrecognized app");
     expect(copy.headline).toBe("Which game is {exe}?");
     expect(copy.description).toContain("3 games in the database");
   });

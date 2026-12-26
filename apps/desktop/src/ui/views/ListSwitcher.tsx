@@ -85,7 +85,7 @@ export function ListSwitcher({
         {t("My ratings")}
       </ContextMenuItem>
       {tierLists.length ? (
-        <ContextMenuSubmenu label={t("Own lists")} current={ownId !== null}>
+        <ContextMenuSubmenu label={t("My lists")} current={ownId !== null}>
           {categories.map(({ name, lists }) => (
             <ContextMenuSubmenu
               key={name}

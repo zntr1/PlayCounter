@@ -44,11 +44,11 @@ it("explains the pause, counts down silently, and disappears without sending req
   await act(async () => {
     await rateLimitedFetch(`${endpoint}/api/match-processes`);
   });
-  expect(container.textContent).toContain("Online requests paused");
+  expect(container.textContent).toContain("PlayCounter is busy right now");
   expect(container.textContent).toContain(
-    "Background lookups will retry automatically",
+    "Automatic lookups will retry on their own",
   );
-  expect(container.textContent).toContain("Other actions can be tried again");
+  expect(container.textContent).toContain("you can try other actions again");
   expect(container.textContent).not.toContain("429");
   const timer = container.querySelector('[role="timer"]')!;
   expect(timer.textContent).toBe("20s");
@@ -138,7 +138,7 @@ it("closes the pause notice for the rest of this pause and shows the next pause 
       createElement(RequestWarning, { apiEndpoint: endpoint, runtimeError: null }),
     ),
   );
-  expect(container.textContent).toContain("Online requests paused");
+  expect(container.textContent).toContain("PlayCounter is busy right now");
 
   await act(() => closeButton()!.click());
   expect(container.textContent).toBe("");
@@ -153,7 +153,7 @@ it("closes the pause notice for the rest of this pause and shows the next pause 
   await act(async () => {
     await rateLimitedFetch(endpoint);
   });
-  expect(container.textContent).toContain("Online requests paused");
+  expect(container.textContent).toContain("PlayCounter is busy right now");
   expect(container.querySelector('[role="timer"]')?.textContent).toBe("20s");
 });
 

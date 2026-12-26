@@ -122,7 +122,7 @@ export const cemuAdapter: EmulatorAdapter = {
   platformLabel: "Wii U",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("Wii U games, mappings, and emulator playtime");
+    return t("Wii U games, matches, and emulator playtime");
   },
   exeNames: ["cemu.exe"],
   launch: {

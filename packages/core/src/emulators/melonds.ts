@@ -103,7 +103,7 @@ export const melondsAdapter: EmulatorAdapter = {
   platformLabel: "Nintendo DS",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("Nintendo DS games, mappings, and emulator playtime");
+    return t("Nintendo DS games, matches, and emulator playtime");
   },
   exeNames: ["melonds.exe"],
   launch: {

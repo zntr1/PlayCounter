@@ -261,7 +261,7 @@ it("through Steam they go along, and the window says so", async () => {
 
   await clickMenuItem("Startup arguments…");
   expect(dialog()!.textContent).toContain(
-    "Passed to Rocket League when you click “Play” — from its launch file or through Steam.",
+    "Passed to Rocket League when you click “Play” (from its launch file or through Steam).",
   );
   await type("-dx11 -nomovie");
   await save();

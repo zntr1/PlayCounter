@@ -1,8 +1,8 @@
 {
-  "Loading your games..": "Загружаем ваши игры..",
+  "Loading your games…": "Загрузка ваших игр…",
   "Try again": "Повторить",
   "PlayCounter couldn't start. Please try again.": "Не удалось запустить PlayCounter. Попробуйте ещё раз.",
-  "Couldn't finish leaving guest mode. Check access to the owner's data and try again.": "Не удалось завершить выход из гостевого режима. Проверьте доступ к данным владельца и попробуйте снова.",
+  "Couldn't switch back to the owner's library. Close any other PlayCounter windows and try again.": "Не удалось вернуться к библиотеке владельца. Закройте другие окна PlayCounter и попробуйте снова.",
   "Window controls": "Управление окном",
   "Minimize window": "Свернуть окно",
   "Minimize": "Свернуть",

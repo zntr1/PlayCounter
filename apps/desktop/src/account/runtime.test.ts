@@ -2589,7 +2589,7 @@ describe("Import data on a signed-in PC adds the file", () => {
       command === "pick_and_read_json_file" ? "not json" : null,
     );
     await expect(addBackupToLibrary(yes)).rejects.toThrow(
-      "The selected file is not valid JSON.",
+      "This file isn't a readable PlayCounter backup.",
     );
     expect(pushed(server)).toEqual([]);
     expect(reload).not.toHaveBeenCalled();

@@ -474,7 +474,7 @@ describe("without an account", () => {
     expect(text()).toContain("Moving your library");
     expect(text()).toContain("Getting your library ready…");
     await act(async () => useAccount.setState({ upload: { done: 3, total: 10 } }));
-    expect(text()).toContain("Entries sent: 3 of 10");
+    expect(text()).toContain("Synced 3 of 10 items");
     expect(
       document
         .querySelector('[role="progressbar"]')
@@ -703,7 +703,7 @@ describe("on a PC the server signed out", () => {
   it("says that signing in again goes on where the PC stopped", async () => {
     await render(createElement(AccountView));
     expect(text()).toContain(
-      "This PC was signed out of phil@example.com. Sign in again to pick up where you left off — anything tracked since then will sync to your account.",
+      "This PC was signed out of phil@example.com. Sign in again to pick up where you left off. Anything tracked since then will sync to your account.",
     );
   });
 
@@ -1105,7 +1105,7 @@ describe("with an account", () => {
     await render(createElement(AccountView));
     await click("Sign out");
     await click("Sign out and remove my data");
-    expect(text()).toContain("Recent play and edits may still be on this PC only.");
+    expect(text()).toContain("Your latest playtime and changes haven't finished syncing yet.");
     await click("Retry upload");
     expect(runtime.endVisitHere).toHaveBeenLastCalledWith({ discard: false });
     expect(runtime.endVisitHere).toHaveBeenCalledTimes(2);
@@ -1976,7 +1976,7 @@ describe("sharing the player card", () => {
     );
     expect(lastToast()).toMatchObject({
       tone: "error",
-      title: "The picture could not be made",
+      title: "Couldn't create the picture",
     });
   });
 

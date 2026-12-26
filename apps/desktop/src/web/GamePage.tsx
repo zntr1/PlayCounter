@@ -274,7 +274,7 @@ export function GamePage({ id }: { id: string }) {
           ) : null}
           <p className="flex items-center gap-2 text-[12.5px] text-text-faint md:col-span-2">
             <Lock size={13} />
-            {t("Status, tier and notes are changed in the PlayCounter app.")}
+            {t("Edit statuses, tiers, and notes in the PlayCounter desktop app.")}
           </p>
         </div>
       </div>

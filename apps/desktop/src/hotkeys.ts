@@ -168,7 +168,7 @@ export function saveHotkey(key: HotkeySetting, shortcut: string | null) {
       if (shortcut && listened[key] && !lifecycle?.unlisten) {
         throw new Error(
           t(
-            "The session hotkey listener is unavailable. Restart PlayCounter and try again.",
+            "Keyboard shortcuts aren't responding right now. Restart PlayCounter and try again.",
           ),
         );
       }

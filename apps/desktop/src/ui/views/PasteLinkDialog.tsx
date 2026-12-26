@@ -118,7 +118,7 @@ export function PasteLinkDialog({
         ) : found === "gone" ? (
           <p role="alert">
             {lists(
-              "This link opens nothing. It was turned off or never existed.",
+              "This link doesn't work anymore. It was turned off or never existed.",
             )}
           </p>
         ) : found === "failed" ? (

@@ -50,7 +50,7 @@ describe("JSON requests", () => {
       name: "RateLimitError",
       status: 429,
       message:
-        "The server is temporarily busy. Please try this action again after the pause.",
+        "PlayCounter is busy right now. Please wait a moment and try again.",
     });
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);

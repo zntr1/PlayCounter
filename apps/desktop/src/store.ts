@@ -1105,7 +1105,7 @@ function persistSoon() {
         tone: "error",
         title: t("Changes could not be saved"),
         detail: t(
-          "Local storage is unavailable or full. Your in-memory history was kept.",
+          "PlayCounter couldn't save to this PC because storage is full or unavailable. Your sessions are still loaded for now, so free up space or export a backup before closing.",
         ),
       });
     }

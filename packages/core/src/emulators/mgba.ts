@@ -168,7 +168,7 @@ export const mgbaAdapter: EmulatorAdapter = {
   // A getter, so the text follows the current language.
   get subtitle() {
     return t(
-      "Game Boy and Game Boy Advance games, mappings, and emulator playtime",
+      "Game Boy and Game Boy Advance games, matches, and emulator playtime",
     );
   },
   exeNames: ["mgba.exe", "mgba-sdl.exe"],

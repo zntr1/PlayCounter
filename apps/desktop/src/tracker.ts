@@ -715,7 +715,7 @@ async function finishTrackerStartup() {
     useAppStore
       .getState()
       .setRuntimeError(
-        t("Tauri command failed: {{error}}", { error: formatError(error) }),
+        t("PlayCounter couldn't finish that action: {{error}}", { error: formatError(error) }),
       );
   }
 
@@ -1122,7 +1122,7 @@ async function loadIgnoredProcesses() {
     useAppStore.getState().setIgnoredProcesses(launcherBlacklist, null);
     logRuntime(`ignored process list failed: ${formatError(error)}`);
     useAppStore.getState().setRuntimeError(
-      t("Ignored process list failed: {{error}}", {
+      t("Couldn't load your ignored apps list: {{error}}", {
         error: formatError(error),
       }),
     );
@@ -1579,7 +1579,7 @@ export async function chooseLaunchTarget(
   });
   if (typeof selected !== "string") return null;
   if (!isWindowsExecutablePath(selected)) {
-    throw new Error(t("Pick an .exe file with a full Windows path."));
+    throw new Error(t("Pick an .exe file saved on this PC."));
   }
   const baseName = launchFileBaseName(selected);
   const exeName =
@@ -1616,7 +1616,7 @@ export async function chooseEmulatorBinary(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorBinaryPath(emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} program with a full Windows path.", {
+      t("Pick a supported {{label}} program saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -1655,7 +1655,7 @@ export async function chooseEmulatorLaunchFile(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(mapping.emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} game file with a full Windows path.", {
+      t("Pick a supported {{label}} game file saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -1886,7 +1886,7 @@ export async function startEmulatorGame(
   if (typeof selected !== "string") return null;
   if (!isValidEmulatorContentPath(emulatorId, selected)) {
     throw new Error(
-      t("Pick a supported {{label}} game file with a full Windows path.", {
+      t("Pick a supported {{label}} game file saved on this PC.", {
         label: adapter.label,
       }),
     );
@@ -3365,7 +3365,7 @@ async function queryProcessMatches(
           "match API unavailable; leaving uncached executables pending",
         );
       } else {
-        matchLookupError = t("Match API failed: {{error}}", {
+        matchLookupError = t("Couldn't look up this game right now: {{error}}", {
           error: formatError(error),
         });
         state.setRuntimeError(matchLookupError);
@@ -4462,7 +4462,7 @@ export async function searchEmulatorGames(
     platform &&
     (response.ok ? response.data.platform !== platform : response.status === 400)
   ) {
-    throw new Error(getT("emulators")("This server cannot filter by platform."));
+    throw new Error(getT("emulators")("Platform filtering isn't available right now."));
   }
   if (response.status === 400) {
     // Older backends without this emulator's resolver reject the emulatorId
@@ -4559,7 +4559,7 @@ export async function shareEmulatorMapping(
       body.status !== "rejected" &&
       body.status !== "already_curated"
     ) {
-      throw new Error(t("Invalid emulator suggestion response."));
+      throw new Error(t("PlayCounter couldn't finish sharing that emulator match. Try again in a moment."));
     }
     const share: EmulatorMappingShare = {
       status: body.status,
@@ -5440,7 +5440,7 @@ export async function markExecutableAsSoftware(
     );
     if (!response.ok) throw responseError(response);
     const result = response.data;
-    if (result.id === undefined) throw new Error(t("Unexpected response"));
+    if (result.id === undefined) throw new Error(t("Something went wrong. Please try again."));
     const entry = useAppStore.getState().exeCache.get(exeName.toLowerCase());
     if (entry?.state !== "tool") return { kind: "submitted" };
     if (result.verified) {
@@ -7216,7 +7216,7 @@ export async function checkBackendHealth() {
     const detail =
       error instanceof DOMException &&
       (error.name === "AbortError" || error.name === "TimeoutError")
-        ? t("Health check timed out")
+        ? t("PlayCounter couldn't reach its server in time.")
         : formatError(error);
     setBackendHealth("offline", detail);
   }
@@ -7395,7 +7395,7 @@ export function persist() {
       tone: "error",
       title: t("Changes could not be saved"),
       detail: t(
-        "Local storage is unavailable or full. Your in-memory history was kept.",
+        "PlayCounter couldn't save to this PC because storage is full or unavailable. Your sessions are still loaded for now, so free up space or export a backup before closing.",
       ),
     });
   }
@@ -8167,7 +8167,7 @@ export async function cancelCommunitySuggestion(
     return { kind: "offline" };
   }
   if (!state.installUuid) {
-    return { kind: "failed", error: t("No install identity available.") };
+    return { kind: "failed", error: t("PlayCounter couldn't verify this installation. Restart the app and try again.") };
   }
   if (isUnavailable(communityCancelUnavailable, state.settings.apiEndpoint)) {
     return { kind: "unavailable" };
@@ -8390,7 +8390,7 @@ export async function submitLocalLinkToCommunity(
       applyLocalLinkGameMatch(ref, result.igdbGame);
       return { kind: "already-known" };
     }
-    if (result.id === undefined) throw new Error(t("Unexpected response"));
+    if (result.id === undefined) throw new Error(t("Something went wrong. Please try again."));
     if (result.verified) {
       // This match was approved before the import. Apply it as database truth
       // instead of making the imported link look like a freshly approved
@@ -9377,7 +9377,7 @@ export function setGamePlaytime(params: {
   aliases?: GameAliasRef[];
 }) {
   if (!Number.isFinite(params.targetSeconds)) {
-    throw new Error(t("Playtime must be a finite number"));
+    throw new Error(t("Enter a valid playtime."));
   }
   const targetSeconds = Math.max(0, Math.round(params.targetSeconds));
   if (targetSeconds > 0 && targetSeconds < 60) {
@@ -10070,7 +10070,7 @@ async function runProcessScan(reason: string) {
     useAppStore
       .getState()
       .setRuntimeError(
-        t("Process scan failed: {{error}}", { error: formatError(error) }),
+        t("Couldn't check running games: {{error}}", { error: formatError(error) }),
       );
   }
 }

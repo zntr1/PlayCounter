@@ -525,7 +525,7 @@ it("playstation: a game's details name no PC install and no PC game files", asyn
   const details =
     container.querySelector('section[aria-label="Horizon Zero Dawn"]')
       ?.textContent ?? "";
-  expect(details).toContain("Concept ID");
+  expect(details).toContain("PlayStation ID");
   expect(details).not.toContain("On this PC");
   expect(details).not.toContain("Game files");
 });

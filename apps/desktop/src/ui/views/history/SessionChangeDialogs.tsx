@@ -550,7 +550,7 @@ export function EditSessionDialog({
       >
         <p className="text-sm leading-6 text-text-muted">
           {t(
-            "Pick the two you know: click them or change them. The third one fills in.",
+            "Enter any two (start, end, or length) and the third fills in automatically.",
           )}
         </p>
         <span id={`${ids}-hours`} className="sr-only">
@@ -727,7 +727,7 @@ export function SplitSessionDialog({
       >
         <p className="text-sm leading-6 text-text-muted">
           {t(
-            "Move the knob to where the session splits. If the game kept running while you were away, pick a break: that time is removed.",
+            "Drag the slider to where you want to split the session. If you left the game running while away, add a break to remove that time.",
           )}
         </p>
         <div className="mt-4 rounded-lg border border-border bg-surface-hover p-4">
@@ -1201,7 +1201,7 @@ export function CombineSessionDialog({
                     className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm"
                     style={countedGap}
                   />
-                  {t("The {{duration}} between them count as playtime.", {
+                  {t("The {{duration}} gap between them will count as playtime.", {
                     duration: formatDuration(
                       picked.gapMs / 1000,
                       showDurationDays,

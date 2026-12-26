@@ -125,7 +125,7 @@ export const rpcs3Adapter: EmulatorAdapter = {
   platformLabel: "PlayStation 3",
   // A getter, so the text follows the current language.
   get subtitle() {
-    return t("PlayStation 3 games, mappings, and emulator playtime");
+    return t("PlayStation 3 games, matches, and emulator playtime");
   },
   exeNames: ["rpcs3.exe"],
   launch: {

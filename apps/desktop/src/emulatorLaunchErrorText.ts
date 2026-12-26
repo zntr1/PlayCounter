@@ -23,7 +23,7 @@ function errorDetail(error: unknown) {
     if (typeof message === "string" && message.trim())
       return nativeText(message);
   }
-  return t("The operating system did not provide more details.");
+  return t("No extra details were available.");
 }
 
 export function emulatorLaunchErrorMessage(error: unknown, gameName: string) {
@@ -46,7 +46,7 @@ export function emulatorLaunchErrorMessage(error: unknown, gameName: string) {
       return {
         title: t("Launch file is not valid"),
         detail: t(
-          "Choose a supported emulator or content file with a full Windows path.",
+          "Pick a supported emulator or game file saved on this PC.",
         ),
       };
     case "unsupported":

@@ -279,7 +279,7 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
           tone: "info",
           title: t("{{label}} is still busy", { label }),
           detail: t(
-            "Stop the current emulated game first. PlayCounter only replaces {{label}} automatically when it is safely idle.",
+            "Close the current game in {{label}} before starting another one.",
             { label },
           ),
         });
@@ -624,7 +624,7 @@ export function EmulatorView({ emulatorId }: EmulatorViewProps) {
         >
           <p className="text-sm leading-6 text-text-muted">
             {t(
-              "PlayCounter asks you again the next time it shows up - right away if the emulator is running. Recorded playtime stays in History.",
+              "PlayCounter asks you again the next time it shows up (right away if the emulator is running). Recorded playtime stays in History.",
             )}
           </p>
         </Modal>

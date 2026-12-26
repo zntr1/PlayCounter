@@ -227,7 +227,7 @@ export function LibraryPage() {
       </div>
       {games.length === 0 ? (
         <p className="px-2.5 py-10 text-center text-text-muted">
-          {t("Your account holds no games yet.")}
+          {t("No games in your account yet.")}
         </p>
       ) : filtered.length === 0 ? (
         <div className="px-2.5 py-10 text-center text-text-muted">

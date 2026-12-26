@@ -428,7 +428,7 @@ function views(): Record<ViewId, ViewMeta> {
     },
     discovered: {
       label: t("Discovered"),
-      subtitle: t("Apps found on your system, ready to match"),
+      subtitle: t("Apps found on this PC, ready to match"),
       icon: ListChecks,
       component: <DiscoveredView />,
     },
@@ -2117,7 +2117,7 @@ function AppStatusIndicator({
   const environment = stageBadge(BUILD_STAGE);
   const title = health.checkedAt
     ? `${health.detail ?? health.status} - ${new Date(health.checkedAt).toLocaleTimeString(appLocale())} - ${apiEndpoint}`
-    : t("Checking backend health - {{apiEndpoint}}", { apiEndpoint });
+    : t("Checking connection to PlayCounter ({{apiEndpoint}})", { apiEndpoint });
 
   if (compact) {
     return (

@@ -80,7 +80,7 @@ export function ambiguousMatchCopy({
 
   if (candidateCount === 0) {
     return {
-      eyebrow: t("Unidentified process"),
+      eyebrow: t("Unrecognized app"),
       headline: t("Which game is {exe}?"),
       description: t(
         "PlayCounter found this app running, but no game in the database uses this file name. Tell it once and it will remember.",
@@ -89,7 +89,7 @@ export function ambiguousMatchCopy({
   }
 
   return {
-    eyebrow: t("Unidentified process"),
+    eyebrow: t("Unrecognized app"),
     headline: t("Which game is {exe}?"),
     description:
       candidateCount === 1

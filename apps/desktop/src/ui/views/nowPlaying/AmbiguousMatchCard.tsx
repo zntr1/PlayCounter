@@ -369,8 +369,8 @@ export function AmbiguousMatchCard({
             autoFocus={customEntryOpen}
             placeholder={
               isOffline
-                ? t("Offline - track it under a name you type...")
-                : t("Track it under a name you type...")
+                ? t("Offline: track it under a name you type…")
+                : t("Track it under a name you type…")
             }
             className="h-9 min-w-0 flex-1"
           />
@@ -676,7 +676,7 @@ export function notifyNegativeReportOutcome(
       tone: "error",
       title: t("{{exeName}} ignored", { exeName }),
       detail: t(
-        "It comes back when you restart PlayCounter - the ignore file could not be saved.",
+        "It will come back when you restart PlayCounter because the ignore list couldn't be saved.",
       ),
     });
     return;
@@ -728,7 +728,7 @@ export function notifyDismissOutcome(
     detail: outcome.ignoreFileUpdated
       ? t("Only on this PC. Nothing was reported.")
       : t(
-          "It comes back when you restart PlayCounter - the ignore file could not be saved.",
+          "It will come back when you restart PlayCounter because the ignore list couldn't be saved.",
         ),
   });
 }

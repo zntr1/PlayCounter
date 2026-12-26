@@ -760,7 +760,7 @@ export function AddLibraryWindow({
         </b>{" "}
         {from === "pc"
           ? t(
-              "Unselected games won't be added to your account — they stay safely in the backup file.",
+              "Unselected games won't be added to your account. They stay safely in the backup file.",
             )
           : t("Unselected games won't be added. Your backup file stays untouched.")}
       </>
@@ -797,7 +797,7 @@ export function AddLibraryWindow({
               working === "loading"
                 ? t("PlayCounter will restart in a moment.")
                 : upload
-                  ? t("Entries sent: {{done}} of {{total}}", {
+                  ? t("Synced {{done}} of {{total}} items", {
                       done: count(upload.done),
                       total: count(upload.total),
                     })

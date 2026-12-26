@@ -392,7 +392,7 @@ function OpenViewer() {
               </h3>
               <p className="relative z-10 max-w-md text-sm text-white/70">
                 {t(
-                  "PlayCounter doesn't support this video format directly. Your file is safe — open it in your default player.",
+                  "PlayCounter doesn't support this video format directly. Your file is safe, and you can open it in your default player.",
                 )}
               </p>
               {!web ? (

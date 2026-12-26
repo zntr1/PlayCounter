@@ -57,15 +57,15 @@ fn manifests_dir() -> Option<PathBuf> {
 }
 
 fn read_manifest(path: &Path) -> Result<Manifest, String> {
-    let file = fs::File::open(path).map_err(|_| "Could not read an Epic Games manifest.")?;
+    let file = fs::File::open(path).map_err(|_| "Couldn't read one of Epic Games' install files.")?;
     let mut data = Vec::new();
     file.take(MAX_MANIFEST_BYTES + 1)
         .read_to_end(&mut data)
-        .map_err(|_| "Could not read an Epic Games manifest.")?;
+        .map_err(|_| "Couldn't read one of Epic Games' install files.")?;
     if data.len() as u64 > MAX_MANIFEST_BYTES {
-        return Err("An Epic Games manifest exceeds the size limit.".into());
+        return Err("One of Epic Games' install files is too large to read.".into());
     }
-    serde_json::from_slice(&data).map_err(|_| "Could not read an Epic Games manifest.".into())
+    serde_json::from_slice(&data).map_err(|_| "Couldn't read one of Epic Games' install files.".into())
 }
 
 /// All manifests the launcher wrote, plus whether any could not be read.
@@ -201,9 +201,9 @@ fn find_executables(
         .unwrap_or(&manifest.app_name);
     if executables.is_empty() {
         return Err(if capped {
-            format!("The executable scan for {name} was incomplete. Try again after Epic Games finishes updating.")
+            format!("The file scan for {name} was incomplete. Try again after Epic Games finishes updating.")
         } else {
-            format!("{name} has no installed game executable yet. Finish installing it in Epic Games, then scan again.")
+            format!("{name} has no game file yet. Finish installing it in Epic Games, then scan again.")
         });
     }
     Ok(executables)

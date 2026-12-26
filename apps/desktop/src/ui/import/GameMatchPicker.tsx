@@ -186,5 +186,5 @@ export function GameMatchPicker({
 }
 
 function noSuggestionMessage() {
-  return t("No safe suggestion found. Search for the game by name.");
+  return t("No confident match found. Search for the game by name.");
 }

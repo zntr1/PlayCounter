@@ -256,8 +256,8 @@ describe.each([
         }),
       );
     });
-    expect(document.body.textContent).not.toContain("Ignore This App");
-    expect(document.body.textContent).not.toContain("Change Art");
+    expect(document.body.textContent).not.toContain("Ignore this app");
+    expect(document.body.textContent).not.toContain("Change art");
   });
 });
 
