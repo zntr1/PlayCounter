@@ -76,6 +76,7 @@ function trailerPlayer(overlay) {
 
 // Lucide outlines for the app's own view names (ISC license).
 const icons = {
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   games:
     '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258l-.017-.151A4 4 0 0 0 17.32 5z"/>',
@@ -141,10 +142,13 @@ function gameGlyph(file) {
   return `<svg class="game-glyph" viewBox="0 0 24 24" ${paint} aria-hidden="true" focusable="false">${inner}</svg>`;
 }
 
+const signIn = "/me/";
+const signInButton = `<a class="button secondary" href="${signIn}">${icon("user")}Sign in</a>`;
+
 function navigation() {
   const links =
     '<a href="/#features">Features</a><a href="/#imports">Imports</a><a href="/#emulators">Emulators</a><a href="/tierlists/">Tier lists</a><a href="/guides/">Guides</a>';
-  return `<a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><nav class="desktop-nav" aria-label="Main">${links}</nav><div class="nav-actions"><a class="nav-download" href="${site.download}">Download <span aria-hidden="true">↓</span></a></div><details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile">${links}<a href="${site.download}">Download for Windows</a></nav></details></div></header>`;
+  return `<a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="/" aria-label="PlayCounter home">${brand}</a><nav class="desktop-nav" aria-label="Main">${links}</nav><div class="nav-actions">${signInButton}<a class="nav-download" href="${site.download}">Download <span aria-hidden="true">↓</span></a></div><details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile">${links}<a href="${signIn}">Sign in</a><a href="${site.download}">Download for Windows</a></nav></details></div></header>`;
 }
 
 function footer() {
@@ -431,9 +435,7 @@ function home() {
         `<section class="emulator-group"><h3>${esc(title)}</h3><ul class="emulator-list">${emulators.map((item) => `<li><span class="provider-logo ${item.id}"><img src="${item.logo}" width="42" height="42" alt="" loading="lazy" /></span><span class="emulator-name"><strong>${esc(item.name)}</strong><span>${esc(item.systems)}</span></span></li>`).join("")}</ul></section>`,
     )
     .join("");
-  // The optional account. The library in a browser (/me/) is online but not
-  // advertised here yet (scripts/landing/README.md).
-  const account = `<section id="account" class="section account-section"><div class="wrap account-row"><div class="account-copy"><p class="eyebrow">Account · Optional</p><h2>Your library, on every PC.</h2><p class="account-lede">PlayCounter works without an account. If you play on more than one PC, make one in the app, in <strong>Settings → Account</strong>.</p><ul class="account-points"><li><strong>The same on every PC</strong><span>Sign in on another PC and your games, hours and sessions are there. Name your PCs, and My History shows where you played.</span></li><li><strong>A profile to show</strong><span>Your favorites, badges and tier lists on one page, with a player card you can share as a picture.</span></li><li><strong>Soon on your iPhone</strong><span>The PlayCounter app for iPhone is on its way: your library and history on your phone, and the game running on your PC on your lock screen.</span></li><li><strong>No password</strong><span>You sign in with your email address and a code we send you.</span></li></ul></div>${screenshot("profile", { sizes: "(min-width: 1260px) 760px, (min-width: 900px) 62vw, calc(100vw - 32px)" })}</div></section>`;
+  const account = `<section id="account" class="section account-section"><div class="wrap account-row"><div class="account-copy"><p class="eyebrow">Account · Optional</p><h2>Your library, on every PC.</h2><p class="account-lede">PlayCounter works without an account. To create one, open <strong>Settings → Account</strong> in the app.</p><ul class="account-points"><li><strong>The same on every PC</strong><span>Sign in on another PC and your games, hours and sessions are there. Name your PCs, and My History shows where you played.</span></li><li><strong>A profile to show</strong><span>Your favorites, badges and tier lists on one page, with a player card you can share as a picture.</span></li><li><strong>Soon on your iPhone</strong><span>The PlayCounter app for iPhone is on its way: your library and history on your phone, and the game running on your PC on your lock screen.</span></li><li><strong>No password</strong><span>Use your PlayCounter email address and we’ll send you a sign-in code.</span></li></ul>${signInButton}</div>${screenshot("profile", { sizes: "(min-width: 1260px) 760px, (min-width: 900px) 62vw, calc(100vw - 32px)" })}</div></section>`;
   const selected = [
     "check-playtime-battle-net",
     "check-playtime-world-of-warcraft",

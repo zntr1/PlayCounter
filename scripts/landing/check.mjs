@@ -55,6 +55,8 @@ const files = new Map(expectedHtml.map((path) => [canonicalPath(path), path]));
 const titles = new Set();
 const descriptions = new Set();
 const incoming = new Map();
+// The web library has its own build, so the local file checks skip /me/.
+const signIn = /<a\b[^>]*\bhref="\/me\/"/;
 let checkedLinks = 0;
 
 for (const path of expectedHtml) {
@@ -75,6 +77,22 @@ for (const path of expectedHtml) {
     `Expected one main heading: ${path}`,
   );
   assert(html.includes('<main id="main"'), `Missing main landmark: ${path}`);
+  assert.match(
+    html.match(/<div class="nav-actions">.*?<\/div>/s)?.[0] ?? "",
+    signIn,
+    `Missing desktop sign-in link: ${path}`,
+  );
+  assert.match(
+    html.match(/<nav aria-label="Mobile">.*?<\/nav>/s)?.[0] ?? "",
+    signIn,
+    `Missing mobile sign-in link: ${path}`,
+  );
+  if (path === "index.html")
+    assert.match(
+      html.match(/<section id="account".*?<\/section>/s)?.[0] ?? "",
+      signIn,
+      "Missing homepage account sign-in link",
+    );
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(ids.length, new Set(ids).size, `Duplicate fragment ID: ${path}`);
   const noindex = content(html, "robots").includes("noindex");

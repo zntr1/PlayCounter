@@ -86,12 +86,12 @@ in `docs/whats-new/capture.cjs`; Cyberpunk 2077's time-to-beat numbers in them
 are samples, not IGDB's. The older versioned files (`*-v1-2-0`, `*-v1-6-0`,
 `*-v1-7-0`, `*-v1-8-3`) are no longer used by the site, except `playcounter-social-v1-2-0`.
 
-The library in a browser (`/me/`) is online, but the site does not link to it or
-mention it until it is ready: the header's Sign in button, the phone picture and
-the texts about it were taken out for 1.10.0. The page is built from
-`apps/desktop` into `landing/me` by `pnpm web:build` (the deploy workflow runs it
-after the checks), so it is not one of this site's pages. Its picture
-`playcounter-web-library-2026-11.webp` stays for later; it was captured with
+Keep the **Sign in** links to `/me/` in the desktop header, mobile menu and
+homepage account section. Existing players use them to open their library.
+Leave the browser library out of release notes until it is ready to announce.
+The deployment workflow runs `pnpm web:build` after the landing checks to build
+the library from `apps/desktop` into `landing/me`.
+The earlier `playcounter-web-library-2026-11.webp` screenshot was captured with
 `docs/landing-screenshots/capture-web.cjs` (local only).
 
 The homepage hero is a video frame (`site.trailer` in `site.mjs`, files in
