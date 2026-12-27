@@ -2077,6 +2077,52 @@ describe("storage runs full on a signed-in PC", () => {
   });
 });
 
+// docs/unlimited-sessions-plan.md, step 3: what a run reads of the sessions
+// is kept while the list stays the same.
+describe("a session's note on a signed-in PC", () => {
+  async function signedInWithNote() {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(DESKTOP, [session(2, 2), { ...session(1, 1), note: "First boss" }]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    await syncNow();
+    server.requests.length = 0;
+    return server;
+  }
+
+  it("is sent when it changes, and nothing else is", async () => {
+    const server = await signedInWithNote();
+
+    useAppStore.setState((state) => ({
+      recentSessions: state.recentSessions.map((entry) =>
+        entry.id === 1 ? { ...entry, note: "Second boss" } : entry,
+      ),
+    }));
+    persist();
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(pushed(server)).toEqual(["1"]);
+    expect(server.content("session", "1")).toMatchObject({
+      note: "Second boss",
+    });
+  });
+
+  it("goes out of the account when the player takes notes out, though the list is the same", async () => {
+    const server = await signedInWithNote();
+
+    await setAccountHolds({ notes: false, softwareTime: false });
+
+    expect(server.content("session", "1")).not.toHaveProperty("note");
+    expect(useAppStore.getState().recentSessions[1]).toMatchObject({
+      note: "First boss",
+    });
+  });
+});
+
 // docs/unlimited-sessions-plan.md, step 1: the account must not get changes
 // this PC does not have after a restart.
 describe("while changes can't be saved on this PC", () => {

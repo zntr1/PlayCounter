@@ -179,6 +179,24 @@ describe("sessions", () => {
       ).toEqual([seenHere]);
     });
 
+    it("finds it among several of that game, also one that was just added", () => {
+      const first = session(1, "2026-11-01T18:00:00.000Z", live);
+      const second = session(1, "2026-11-02T18:00:00.000Z", live);
+      const onPc = session(1, "2026-11-01T18:00:00.000Z");
+      // The laptop saw the second evening longer, and so did a third PC
+      // whose session came to the laptop.
+      const longer = session(2, "2026-11-02T18:00:00.000Z", live);
+      const longest = session(3, "2026-11-02T18:00:00.000Z", live);
+
+      const { saved, report } = addLibrary(
+        { sessions: [second, onPc, first] },
+        { sessions: [longer, longest] },
+      );
+
+      expect(sessionsOf(saved)).toEqual([longest, onPc, first]);
+      expect(report.consoleSessionsJoined).toBe(2);
+    });
+
     it("keeps two that do not overlap, and two of different games", () => {
       const evening = session(2, "2026-11-01T18:00:00.000Z", live);
       const nextDay = session(2, "2026-11-02T18:00:00.000Z", live);

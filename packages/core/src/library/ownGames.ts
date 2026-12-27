@@ -35,6 +35,7 @@ import type { GameAliasRef } from "../gameTypes";
 import type { LibraryGameKind } from "../ui/libraryGameKind";
 import {
   compareMyGames,
+  dateMs,
   earliestAddedAt,
   mergeLastPlayedEvidence,
   shouldPromoteActiveGame,
@@ -473,7 +474,7 @@ export function buildOwnGames({
       const previous = existing.exeLastRanAt[exeKey];
       if (
         previous === undefined ||
-        Date.parse(endedOrStartedAt) > Date.parse(previous)
+        dateMs(endedOrStartedAt) > dateMs(previous)
       ) {
         existing.exeLastRanAt[exeKey] = endedOrStartedAt;
       }

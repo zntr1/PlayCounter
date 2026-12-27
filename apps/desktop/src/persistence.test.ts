@@ -109,7 +109,9 @@ describe("session persistence", () => {
     });
     const session = makeSession(1);
     const state = makeState([session]);
-    const expected = JSON.parse(JSON.stringify(createPersistedPayload(state)));
+    const expected = JSON.parse(
+      JSON.stringify(createPersistedPayload(makeState([{ ...session }]))),
+    );
     const normalize = vi.spyOn(sessionPersistence, "normalizeSessions");
     const stringify = vi.spyOn(JSON, "stringify");
     expect(persistAppState(state).status).toBe("saved");
@@ -148,6 +150,28 @@ describe("session persistence", () => {
     // A running session's progress goes to the small save.
     expect(setItem.mock.calls[1][0]).toBe(LIVE_STORAGE_KEY);
     expect(setItem.mock.calls[1][1]).toContain("2026-09-06T10:00:00Z");
+  });
+
+  it("gives the account sync the same list while no session changed", () => {
+    const state = makeState([makeSession(1), makeSession(2)]);
+    const first = createPersistedPayload(state);
+
+    // Saved newest first, whatever the order in the app.
+    expect(first.sessions.map(({ id }) => id)).toEqual([2, 1]);
+    expect(createPersistedPayload(state).sessions).toBe(first.sessions);
+    expect(
+      createPersistedPayload({
+        ...state,
+        recentSessions: [...state.recentSessions],
+      }).sessions,
+    ).toBe(first.sessions);
+
+    const edited = { ...state.recentSessions[0], note: "Second boss next" };
+    const next = createPersistedPayload({
+      ...state,
+      recentSessions: [edited, state.recentSessions[1]],
+    });
+    expect(next.sessions).toEqual([state.recentSessions[1], edited]);
   });
 
   it("immediately saves settings and history changes", () => {

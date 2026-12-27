@@ -14,6 +14,7 @@ import {
   quantileThresholds,
   rangeSeconds,
   resolveHistorySelection,
+  sessionStartMs,
   summaryStats,
   topGames,
   weekdayHourMatrix,
@@ -96,10 +97,12 @@ export function getHistoryAnalytics(
   ) {
     const today = new Date(dayKey);
     const tomorrowMs = addDays(today, 1).getTime();
-    const starts = sessions
-      .map((session) => Date.parse(session.startedAt))
-      .filter((value) => Number.isFinite(value));
-    const firstSessionMs = starts.length > 0 ? Math.min(...starts) : null;
+    let firstSessionMs: number | null = null;
+    for (const session of sessions) {
+      const startMs = sessionStartMs(session);
+      // Never true for a start that can't be read.
+      if (startMs < (firstSessionMs ?? Infinity)) firstSessionMs = startMs;
+    }
     const historyDaily =
       firstSessionMs === null
         ? new Map<string, DailyTotal>()
@@ -108,7 +111,7 @@ export function getHistoryAnalytics(
       dayKey,
       resolveIgdbId,
       resolveGame,
-      allTimeStats: summaryStats(sessions, nowMs),
+      allTimeStats: summaryStats(sessions, nowMs, null, historyDaily),
       historyDaily,
       firstSessionMs,
       selections: new Map(),
@@ -121,10 +124,12 @@ export function getHistoryAnalytics(
   if (!selected) {
     const selectedRange = resolveHistorySelection(selection, nowMs);
     const previousRange = previousHistoryRange(selection, nowMs);
-    const rangeStats =
-      selection.kind === "all"
-        ? cached.allTimeStats
-        : summaryStats(sessions, nowMs, selectedRange);
+    const daily = selectedRange
+      ? dailyTotals(sessions, selectedRange.fromMs, selectedRange.toMs)
+      : cached.historyDaily;
+    const rangeStats = selectedRange
+      ? summaryStats(sessions, nowMs, selectedRange, daily)
+      : cached.allTimeStats;
     const rhythm = weekdayHourMatrix(sessions, nowMs, selectedRange);
     const games = topGames(
       sessions,
@@ -153,6 +158,7 @@ export function getHistoryAnalytics(
         selectedRange,
         resolveGame,
         resolveIgdbId,
+        daily,
       ),
       habits: playHabits(rhythm, rangeStats, games),
     };

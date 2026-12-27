@@ -28,6 +28,7 @@ import {
 } from "@playcounter/core/historyStats";
 import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { heatmapColor, heatmapColors } from "./ui/charts/chartUtils";
+import { getHistoryAnalytics } from "./ui/views/history/HistoryInsights";
 
 beforeAll(() => {
   const runtime = globalThis as typeof globalThis & {
@@ -846,5 +847,38 @@ describe("all time leaderboard", () => {
       },
     ]);
     expect(games.reduce((sum, game) => sum + game.share, 0)).toBeCloseTo(1);
+  });
+});
+
+// docs/unlimited-sessions-plan.md, step 3: one value per session as an
+// argument each is more than a call takes.
+describe("a very long history", () => {
+  const nowMs = Date.UTC(2026, 11, 27, 12);
+  const long = Array.from({ length: 150_000 }, (_unused, index) =>
+    session(new Date(nowMs - (index + 1) * 3_600_000).toISOString(), 1_800, {
+      id: index,
+    }),
+  );
+
+  it("still has its numbers and highlights", () => {
+    expect(summaryStats(long, nowMs).sessionCount).toBe(150_000);
+    expect(
+      historyHighlights(long, nowMs, null, () => ({
+        name: "Test Game",
+        coverUrl: "",
+      })).map((highlight) => highlight.kind),
+    ).toContain("mostPlayed");
+  });
+
+  it("still opens My History", () => {
+    const analytics = getHistoryAnalytics(
+      long,
+      { kind: "all" },
+      nowMs,
+      undefined as never,
+      () => ({ name: "Test Game", coverUrl: "" }),
+    );
+    expect(analytics.firstSessionMs).toBe(nowMs - 150_000 * 3_600_000);
+    expect(analytics.allTimeStats.sessionCount).toBe(150_000);
   });
 });

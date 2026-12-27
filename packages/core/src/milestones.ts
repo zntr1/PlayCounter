@@ -1,6 +1,11 @@
 import type { ArchivedPhoneGames } from "./sessionArchive";
 import { VERIFIED_COUNTS, type Session } from "@playcounter/shared";
-import { dailyTotals, getSessionGameKey, summaryStats } from "./historyStats";
+import {
+  dailyTotals,
+  getSessionGameKey,
+  sessionStartMs,
+  summaryStats,
+} from "./historyStats";
 import {
   gameSecondsKey,
   gameSecondsRefFromKey,
@@ -392,7 +397,7 @@ export function recordedSecondsByGame(
   }
   for (const session of input.sessions) {
     game(getSessionGameKey(session, input.resolveIgdbId)).sessions.push({
-      startedMs: Date.parse(session.startedAt),
+      startedMs: sessionStartMs(session),
       seconds: Math.max(0, session.durationSeconds ?? 0),
       console: isConsoleSession(session),
       phone: session.origin === "iphone",

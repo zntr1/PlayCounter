@@ -25,6 +25,10 @@ export function sessionStart(kind: string, content: unknown) {
 export function createLocalRecordReader() {
   let remembered = new WeakMap<object, Remembered>();
   let rememberedFor = "";
+  /** The sessions' records of the last read. They stay as they are while the
+   *  list is the same one (persistence.ts, sessionsToSave). */
+  let sessions: { list: unknown; records: [string, LocalRecord][] } | null =
+    null;
   return function read(
     saved: Record<string, unknown>,
     options: {
@@ -41,11 +45,13 @@ export function createLocalRecordReader() {
     if (choice !== rememberedFor) {
       remembered = new WeakMap();
       rememberedFor = choice;
+      sessions = null;
     }
-    const records = new Map<string, LocalRecord>();
+    const kept = sessions?.list === saved.sessions ? sessions : null;
+    const records = new Map<string, LocalRecord>(kept?.records);
     const heldBack = new Set<string>();
     eachSavedRecord(
-      saved,
+      kept ? { ...saved, sessions: undefined } : saved,
       {
         record(kind, key, content, source) {
           if (kind === "folded" && !options.folded) return;
@@ -67,6 +73,10 @@ export function createLocalRecordReader() {
       },
       holds,
     );
+    sessions = kept ?? {
+      list: saved.sessions,
+      records: [...records].filter(([, { kind }]) => kind === "session"),
+    };
     return { records, heldBack };
   };
 }

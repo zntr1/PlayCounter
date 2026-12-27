@@ -332,10 +332,23 @@ function serializeLaunchArguments(map?: ReadonlyMap<string, string>) {
   return entries;
 }
 
+let lastSessions: { input: Session[]; saved: Session[] } | undefined;
+
+/** The sessions as they are saved, newest first. The same list again while
+ *  no session changed: what the account sync read of it still holds then. */
+function sessionsToSave(input: Session[]): Session[] {
+  if (lastSessions && samePersistedValue(lastSessions.input, input)) {
+    lastSessions.input = input;
+  } else {
+    lastSessions = { input, saved: normalizeSessions(input) };
+  }
+  return lastSessions.saved;
+}
+
 export function createPersistedPayload(
   state: PersistableAppState,
 ): PersistedPayload {
-  return buildPersistedPayload(state, normalizeSessions(state.recentSessions));
+  return buildPersistedPayload(state, sessionsToSave(state.recentSessions));
 }
 
 function buildPersistedPayload(
@@ -505,8 +518,6 @@ function archiveRemovedSessions(payload: PersistedPayload, removed: Session[]) {
 
 type EncodedField = { value: unknown; json: string | undefined };
 type PersistenceCache = {
-  sessionsInput?: Session[];
-  sessions?: Session[];
   /** Shallow snapshot of the last successfully persisted PersistableAppState. */
   lastInput?: PersistableAppState;
   /** Projection returned for lastInput, reused when nothing persisted changed. */
@@ -766,14 +777,7 @@ export function persistAppState(state: PersistableAppState): PersistResult {
   ) {
     return { status: "saved", ...cache.lastProjection };
   }
-  if (
-    !cache.sessions ||
-    !samePersistedValue(cache.sessionsInput, state.recentSessions)
-  ) {
-    cache.sessions = normalizeSessions(state.recentSessions);
-  }
-  cache.sessionsInput = state.recentSessions;
-  const payload = buildPersistedPayload(state, cache.sessions);
+  const payload = createPersistedPayload(state);
   try {
     const wrote = writePayload(storage, cache, payload);
     const savedProjection = projection(payload);

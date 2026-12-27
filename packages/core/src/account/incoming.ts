@@ -184,7 +184,11 @@ export function takeIncoming(input: {
         continue;
       }
     }
-    if (kind === "session" && !mine) {
+    if (
+      kind === "session" &&
+      !mine &&
+      (theirs as Session).origin === "playstation"
+    ) {
       // Another PC's session of play on the PlayStation that this PC saw
       // live too (both were running): one evening, one session, the longer
       // (docs/account-merge-plan.md, Part A, rule 1).
