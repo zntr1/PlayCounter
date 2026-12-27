@@ -530,6 +530,18 @@ async function syncInTurn(
       throw new DOMException("Aborted", "AbortError");
     }
   };
+  let notSaved = false;
+  /** The library as the sync reads it. Saving can have failed since the sync
+   *  was asked for or while it ran (see runSync). */
+  const savedHere = () => {
+    assertCurrent();
+    if (useAppStore.getState().saveFailed) {
+      notSaved = true;
+      // i18n-exempt: ends the sync, never shown
+      throw new Error("Not saved on this PC");
+    }
+    return currentSaved();
+  };
   const hooks = appHooks;
   const run = ++latestRun;
   useAccount.setState({ syncing: true });
@@ -542,7 +554,7 @@ async function syncInTurn(
       () => {
         if (queued?.options === options) queued = null;
         assertCurrent();
-        return snapshot ?? currentSaved();
+        return snapshot ?? savedHere();
       },
       {
         get pull() {
@@ -558,10 +570,7 @@ async function syncInTurn(
                   assertCurrent();
                   hooks.load(next);
                 },
-                saved: () => {
-                  assertCurrent();
-                  return currentSaved();
-                },
+                saved: savedHere,
                 foundHere,
                 ...(isVisiting() ? {} : { backUp: backUpThisPc }),
               },
@@ -571,7 +580,9 @@ async function syncInTurn(
     ));
   } catch {
     // What this PC knows of the account could not be read or written.
-    status = { state: "offline" };
+    status = notSaved
+      ? { state: "stopped", reason: "not-saved" }
+      : { state: "offline" };
   }
   if (sync !== running) return null;
   if (notesTakenOut) {
@@ -875,8 +886,15 @@ export async function addBackupToLibrary(
   return running.whileIdle(async () => {
     if (sync !== running || !session) return { cancelled: true as const };
     // Joined again with what the app holds now: the window may have been
-    // open for a while.
-    const { saved, report, folded } = addLibrary(currentSaved(), data, options);
+    // open for a while, and a sync may have brought the file's totals.
+    const totalsOf = String(data.installUuid ?? "").toLowerCase();
+    const { saved, report, folded } = addLibrary(currentSaved(), data, {
+      ...options,
+      totalsHeld: new Set([
+        ...(options.totalsHeld ?? []),
+        ...(running.hasTotals(totalsOf) ? [totalsOf] : []),
+      ]),
+    });
     saveImported({
       ...saved,
       ...(folded

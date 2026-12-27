@@ -26,18 +26,20 @@ export type MissingSessions =
   /** It was removed when it is noted here (by record key). */
   | { noted: ReadonlySet<string> }
   /** A library from before the notes: it was removed, unless the library has
-   *  totals and the session is older than all in it. Then it is in those. */
-  | { hasTotals: boolean };
+   *  totals and the session is older than all in it. Then it is in those.
+   *  `removed`: noted since the update, before the first sync. */
+  | { hasTotals: boolean; removed?: ReadonlySet<string> };
 
 export function missingSessions(
   saved: Record<string, unknown>,
 ): MissingSessions {
-  if (saved.sessionRule === SESSION_RULE) {
-    const removed = readRemovedSessions(saved.removedSessions);
-    return { noted: new Set(removed?.ids.map(String)) };
-  }
+  const removed = new Set(
+    readRemovedSessions(saved.removedSessions)?.ids.map(String),
+  );
+  if (saved.sessionRule === SESSION_RULE) return { noted: removed };
   const { archivedSeconds } = saved;
   return {
+    removed,
     hasTotals: typeof archivedSeconds === "number" && archivedSeconds > 0,
   };
 }

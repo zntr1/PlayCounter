@@ -217,6 +217,21 @@ describe("PlayCounter was closed before it synced, and starts again", () => {
         }),
       ).toEqual([2_499, 2_529, 1, "synced"]);
     });
+
+    it("sends the delete of a combined session, also of the oldest beside totals", async () => {
+      expect(
+        await restart(
+          oldLibrary(rows(60), { archivedSeconds: 1_800 }),
+          (here) => change(here, combineSessions(here.sessions, 1, 2)!),
+        ),
+      ).toEqual([59, 59, 1, "synced"]);
+      expect(
+        await restart(
+          oldLibrary(rows(60), { archivedSeconds: 1_800 }),
+          (here) => change(here, here.sessions.slice(0, -1)),
+        ),
+      ).toEqual([59, 59, 1, "synced"]);
+    });
   });
 });
 

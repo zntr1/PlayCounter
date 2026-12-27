@@ -145,6 +145,10 @@ export function planChanges(input: {
   const deletes: PlannedChange[] = [];
   /** Sessions that are gone here, and nobody wrote down why. */
   const lost = new Map<string, Confirmed>();
+  const removedHere =
+    "noted" in missingSessions
+      ? missingSessions.noted
+      : missingSessions.removed;
   let notedDeletes = 0;
   let held = 0;
   const heldOfKind = new Map<string, number>();
@@ -177,10 +181,8 @@ export function planChanges(input: {
     }
     const notes = kind === "session" && "noted" in missingSessions;
     const noted =
-      kind === "session" &&
-      (known.removed ||
-        ("noted" in missingSessions && missingSessions.noted.has(key)));
-    if (known.adopt && !notes) {
+      kind === "session" && (known.removed || removedHere?.has(key) === true);
+    if (known.adopt && !notes && !noted) {
       // The app did not keep it. That is this PC's matter.
       settle.set(id, { ...without(known, "adopt"), here: false });
       continue;

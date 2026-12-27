@@ -73,6 +73,7 @@ import {
   STORAGE_KEY,
   writePersistedRecord,
 } from "../persistence";
+import { splitSession } from "../sessionEdits";
 import { createBackupContents, importLocalData } from "../backup";
 import { applyLanguage } from "../i18n";
 import { persistableState, useAppStore, useRuntimeLog, useToolUsage } from "../store";
@@ -2394,6 +2395,99 @@ describe("while changes can't be saved on this PC", () => {
     expect(useAccount.getState().status).toMatchObject({ state: "synced" });
   });
 
+  // After a restart the PC would have the whole session again and get the
+  // second half from the account: 45 minutes instead of 30.
+  const splitInHalf = () => {
+    const middle = Date.parse(session(1, 1).startedAt) + 15 * 60_000;
+    useAppStore.setState(({ recentSessions }) => ({
+      recentSessions: splitSession(
+        recentSessions,
+        1,
+        { startMs: middle, endMs: middle },
+        10,
+      )!,
+    }));
+    persist();
+    expect(useAppStore.getState().saveFailed).toBe(true);
+  };
+
+  it("sends nothing of it with a sync that was waiting already", async () => {
+    const server = fakeAccountServer();
+    const { signedIn } = accountServerFor(server, "DESKTOP");
+    let release = () => {};
+    let pulling = () => {};
+    const pulls = new Promise<void>((resolve) => (pulling = resolve));
+    let wait: Promise<void> | null = null;
+    configureAccountRuntime({
+      server: {
+        ...signedIn,
+        pull: async (after) => {
+          pulling();
+          await wait;
+          return signedIn.pull(after);
+        },
+      },
+      stateStore: memorySyncState,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    const storage = storageThatCanBeFull();
+
+    wait = new Promise((resolve) => (release = resolve));
+    const running = syncNow();
+    await pulls;
+    const waiting = syncNow();
+    storage.full = true;
+    splitInHalf();
+    release();
+
+    await running;
+    expect(await waiting).toEqual({ state: "stopped", reason: "not-saved" });
+    expect(server.content("session", "10")).toBeUndefined();
+    expect(server.content("session", "1")).toEqual(session(1, 1));
+  });
+
+  it("sends nothing of it with the rest of a sync that already runs", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    let release = () => {};
+    let took = () => {};
+    const taken = new Promise<void>((resolve) => (took = resolve));
+    const goOn = new Promise<void>((resolve) => (release = resolve));
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => ({
+        ...store,
+        save: async (changes, cursor, contents) => {
+          await store.save(changes, cursor, contents);
+          if (!changes.has("session 2")) return;
+          took();
+          await goOn;
+        },
+      }),
+      app: { load: loadSavedDataWhileRunning },
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    const storage = storageThatCanBeFull();
+    await server
+      .api("LAPTOP")
+      .push([
+        { kind: "session", key: "2", baseVersion: 0, content: session(2, 2) },
+      ]);
+
+    const running = syncNow();
+    // The laptop's session is here and saved; the sync looks again next.
+    await taken;
+    storage.full = true;
+    splitInHalf();
+    release();
+
+    expect(await running).toEqual({ state: "stopped", reason: "not-saved" });
+    expect(server.content("session", "10")).toBeUndefined();
+    expect(server.content("session", "1")).toEqual(session(1, 1));
+  });
+
   it("drops the sync an earlier save had asked for", async () => {
     const { server, storage } = await signedInPc();
     useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
@@ -3099,6 +3193,34 @@ describe("Import data on a signed-in PC adds the file", () => {
     expect(useAppStore.getState().archivedSeconds).toBe(7_200);
     persist();
     expect(readPersistedRecord().addedTotals).toBeUndefined();
+  });
+
+  it("counts the totals of a file once when a sync brings them while the window is open", async () => {
+    const server = await desktopSignedIn();
+    configureAccountRuntime({ app: { load: loadSavedDataWhileRunning } });
+    fileWith(server, {
+      installUuid: LAPTOP,
+      sessions: [session(90, 9)],
+      archivedSeconds: 7_200,
+    });
+    await server.api("LAPTOP").push([
+      {
+        kind: "folded",
+        key: LAPTOP,
+        baseVersion: 0,
+        content: { archivedSeconds: 7_200 },
+      },
+    ]);
+
+    await addBackupToLibrary(async () => {
+      await syncNow();
+      return true;
+    });
+    await startAgain();
+    await syncNow();
+
+    expect(useAppStore.getState().archivedSeconds).toBe(7_200);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
   });
 
   it("does not send the totals of a file once the account's library replaced it", async () => {
