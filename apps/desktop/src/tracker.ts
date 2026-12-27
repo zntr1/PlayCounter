@@ -205,6 +205,7 @@ import {
 } from "@playcounter/core/hydratePersistedState";
 import type { GameAliasRef } from "@playcounter/core/gameTypes";
 import { sanitizePersistedShape } from "@playcounter/core/persistedShape";
+import { sameData } from "@playcounter/core/sameData";
 import { HIDDEN_DIGITS,sessionTimeHidden } from "./playtimeVisibility";
 import { normalizeCollapsedSections } from "./sectionCollapse";
 import { normalizeSessions } from "@playcounter/core/sessionPersistence";
@@ -909,6 +910,12 @@ export function hydrate(options: {
   logRuntime(
     `hydrate loaded cache=${persisted.exeCache?.length ?? 0}, blacklist=${persisted.blacklist?.length ?? 0}, sessions=${persisted.sessions?.length ?? 0}`,
   );
+  if (running) {
+    library.recentSessions = keepUnchanged(
+      running.recentSessions,
+      library.recentSessions,
+    );
+  }
   if (!options.webCopy) sessionsLoaded(library.recentSessions, persisted);
   useAppStore.setState({
     ...library,
@@ -1003,6 +1010,17 @@ export function hydrate(options: {
   });
   useToolUsage.setState({ toolUsage: sanitizeToolUsage(persisted.toolUsage) });
   if (!options.webCopy && (needsSave || seededSeenContributionStatus)) persist();
+}
+
+/** `after`, with the sessions of `before` that say the same: what is
+ *  remembered of each (its packed text, its mark for the account, its dates)
+ *  is not worked out again for a whole history when one session changed. */
+function keepUnchanged(before: Session[], after: Session[]) {
+  const known = new Map(before.map((session) => [session.id, session]));
+  return after.map((session) => {
+    const old = known.get(session.id);
+    return old && sameData(old, session) ? old : session;
+  });
 }
 
 /** Resolves once no process scan runs. */
