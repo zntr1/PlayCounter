@@ -313,7 +313,6 @@
   "This is not a PlayCounter backup file.": "To nie jest plik kopii zapasowej PlayCounter.",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "Ta kopia została utworzona w nowszej wersji PlayCounter (format kopii {{version}}). Zaktualizuj PlayCounter przed jej importem.",
   "PlayCounter is resetting. Please wait a moment.": "PlayCounter jest resetowany. Poczekaj chwilę.",
-  "This backup contains {{count}} sessions, above this version's safe limit of {{limit}}. No local data was changed.": "Ta kopia zawiera sesje w liczbie {{count}}, powyżej bezpiecznego limitu tej wersji ({{limit}}). Nie zmieniono żadnych danych lokalnych.",
   "Keyboard shortcuts aren't responding right now. Restart PlayCounter and try again.": "Skróty klawiszowe teraz nie odpowiadają. Uruchom PlayCounter ponownie i spróbuj jeszcze raz.",
   "Display {{number}}": "Ekran {{number}}",
   "This backup file has invalid data at {{path}} and couldn't be imported. Nothing in your library was changed.": "Ten plik kopii zapasowej zawiera nieprawidłowe dane w {{path}} i nie udało się go zaimportować. Nic w twojej bibliotece nie zostało zmienione.",

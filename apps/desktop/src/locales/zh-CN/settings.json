@@ -298,7 +298,6 @@
   "This is not a PlayCounter backup file.": "这不是 PlayCounter 备份文件。",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "此备份由较新版本的 PlayCounter 创建（备份格式 {{version}}）。请先更新 PlayCounter 再导入。",
   "PlayCounter is resetting. Please wait a moment.": "PlayCounter 正在重置，请稍候。",
-  "This backup contains {{count}} sessions, above this version's safe limit of {{limit}}. No local data was changed.": "此备份包含 {{count}} 次游玩，超过此版本 {{limit}} 次的安全上限。本地数据未作任何更改。",
   "Keyboard shortcuts aren't responding right now. Restart PlayCounter and try again.": "键盘快捷键暂时无响应。请重启 PlayCounter 后重试。",
   "Display {{number}}": "显示器 {{number}}",
   "This backup file has invalid data at {{path}} and couldn't be imported. Nothing in your library was changed.": "此备份文件在 {{path}} 处包含无效数据，无法导入。你的游戏库未做任何更改。",

@@ -11,7 +11,6 @@ import {
   journalCounters,
 } from "@playcounter/core/counters";
 import { milestoneMetrics } from "@playcounter/core/milestones";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { readPersistedRecord } from "./persistence";
 import {
   createGameIdentityResolver,
@@ -233,8 +232,8 @@ describe("changing History sessions", () => {
     expect(shownHours()).toBe(2.5);
   });
 
-  it("archives the oldest session when a split goes over the limit", () => {
-    const sessions = Array.from({ length: MAX_STORED_SESSIONS }, (_, index) =>
+  it("keeps the oldest session when a split makes the list longer than 2,500", () => {
+    const sessions = Array.from({ length: 2_500 }, (_, index) =>
       session(
         "10:00",
         "11:00",
@@ -253,11 +252,10 @@ describe("changing History sessions", () => {
     });
 
     const state = useAppStore.getState();
-    expect(state.recentSessions).toHaveLength(MAX_STORED_SESSIONS);
-    expect(state.recentSessions.some((s) => s.id === oldest.id)).toBe(false);
-    expect(state.archivedSeconds).toBe(H);
-    expect(state.archivedGameSeconds).toEqual({ "community:7": H });
+    expect(state.recentSessions).toHaveLength(2_501);
+    expect(state.recentSessions.at(-1)).toEqual(oldest);
+    expect(state.archivedSeconds).toBe(0);
     // Only the 10-minute break is gone from the total.
-    expect(shownHours()).toBeCloseTo(MAX_STORED_SESSIONS - 10 / 60, 6);
+    expect(shownHours()).toBeCloseTo(2_500 - 10 / 60, 6);
   });
 });

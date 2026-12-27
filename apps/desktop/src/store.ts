@@ -27,7 +27,6 @@ import type {
 import { withPcName, type PcNames } from "@playcounter/core/pcNames";
 import type { OwnTierList } from "@playcounter/core/ownTierList";
 import {
-  foldSessionsIntoArchive,
   mergePhoneGame,
   type ArchivedPhoneGames,
 } from "@playcounter/core/sessionArchive";
@@ -80,12 +79,11 @@ import {
   type PersistedProjection,
 } from "./persistence";
 import { toggleCollapsedSection } from "./sectionCollapse";
-import { splitStoredSessions } from "@playcounter/core/sessionPersistence";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import { applyTheme, normalizeAccentColor } from "./theme";
 import {
   applyFormats,
   applyLanguage,
-  formatNumericDate,
   getT,
   type LanguageSetting,
 } from "./i18n";
@@ -188,7 +186,6 @@ export {
   canSwitchApprovedSuggestionToCommunity,
   createGameIdentityResolver,
   fileMatchSource,
-  foldSessionsIntoArchive,
   gameMetadataConflictsWithRef,
   gameMetadataKey,
   getGameJournal,
@@ -968,19 +965,6 @@ function sameArrayItems<T>(left: readonly T[], right: readonly T[]) {
   );
 }
 
-function sameNumberRecord(
-  left: Record<string, number>,
-  right: Record<string, number>,
-) {
-  if (left === right) return true;
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  return (
-    leftKeys.length === rightKeys.length &&
-    leftKeys.every((key) => left[key] === right[key])
-  );
-}
-
 /** Applies the persisted projection back to useAppStore only when something
  *  actually changed, so no-op saves never trigger a store-wide selector sweep. */
 export function applyPersistedProjection(result: PersistedProjection) {
@@ -999,71 +983,21 @@ export function applyPersistedProjection(result: PersistedProjection) {
     )
       ? current.notifications
       : result.notifications;
-    const archivedGameSeconds = sameNumberRecord(
-      current.archivedGameSeconds,
-      result.archivedGameSeconds,
-    )
-      ? current.archivedGameSeconds
-      : result.archivedGameSeconds;
-    const archivedConsoleSeconds = sameNumberRecord(
-      current.archivedConsoleSeconds,
-      result.archivedConsoleSeconds,
-    )
-      ? current.archivedConsoleSeconds
-      : result.archivedConsoleSeconds;
-    // A new archive only when sessions really left History.
-    const archivedCounts =
-      result.archivedCounts === current.archivedCounts ||
-      JSON.stringify(result.archivedCounts) ===
-        JSON.stringify(current.archivedCounts)
-        ? current.archivedCounts
-        : result.archivedCounts;
     if (
       recentSessions === current.recentSessions &&
-      notifications === current.notifications &&
-      result.archivedSeconds === current.archivedSeconds &&
-      sameNumberRecord(
-        current.archivedPlaythroughSeconds,
-        result.archivedPlaythroughSeconds,
-      ) &&
-      archivedGameSeconds === current.archivedGameSeconds &&
-      archivedConsoleSeconds === current.archivedConsoleSeconds &&
-      result.archivedPhoneGames === current.archivedPhoneGames &&
-      archivedCounts === current.archivedCounts
+      notifications === current.notifications
     ) {
       return current;
     }
-    return {
-      recentSessions,
-      notifications,
-      archivedSeconds: result.archivedSeconds,
-      archivedGameSeconds,
-      archivedPlaythroughSeconds: result.archivedPlaythroughSeconds,
-      archivedConsoleSeconds,
-      archivedPhoneGames: result.archivedPhoneGames,
-      archivedCounts,
-    };
+    return { recentSessions, notifications };
   });
 }
 
 // A lap saves the previous session and switches the live one in a single
-// store update, with exactly the same history limits as a normal game exit.
+// store update, exactly like a normal game exit.
 export function historyWithSession(state: AppState, session: Session) {
-  const { kept, removed } = splitStoredSessions([
-    session,
-    ...state.recentSessions,
-  ]);
   return {
-    recentSessions: kept,
-    ...foldSessionsIntoArchive(
-      state.archivedSeconds,
-      state.archivedGameSeconds,
-      removed,
-      state.archivedPlaythroughSeconds,
-      state.archivedConsoleSeconds,
-      state.archivedCounts,
-      state.archivedPhoneGames,
-    ),
+    recentSessions: normalizeSessions([session, ...state.recentSessions]),
   };
 }
 
@@ -1080,30 +1014,7 @@ function persistSoon() {
     if (result.status !== "failed") {
       applyPersistedProjection(result);
     }
-    if (result.status === "trimmed") {
-      const oldest = result.removed.at(-1)?.startedAt;
-      if (result.removed.length > 0) {
-        state.addRuntimeLogEntry(
-          `storage quota reached; removed ${result.removed.length} oldest sessions`,
-        );
-        state.addToast({
-          tone: "error",
-          title: t("History storage was full"),
-          detail: oldest
-            ? t(
-                "{{count}} oldest sessions, ending around {{date}}, were archived so new data could be saved.",
-                {
-                  count: result.removed.length,
-                  date: formatNumericDate(oldest),
-                },
-              )
-            : t(
-                "{{count}} oldest sessions were archived so new data could be saved.",
-                { count: result.removed.length },
-              ),
-        });
-      }
-    } else if (result.status === "failed") {
+    if (result.status === "failed") {
       useAppStore.setState({ saveFailed: true });
       state.addRuntimeLogEntry("local persistence failed after retry");
       state.addToast({

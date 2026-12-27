@@ -14,7 +14,6 @@ import {
   withAddedAt,
   type ExeCacheEntry,
 } from "./store";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { manualLaunchTargetKey } from "@playcounter/core/gameLaunch";
 import {
   DISCOVERED_REVIEW_REMINDER_ID,
@@ -899,8 +898,8 @@ describe("game seconds state", () => {
     });
   });
 
-  it("keeps lifetime increasing when a new session exceeds the retained cap", () => {
-    const sessions = Array.from({ length: MAX_STORED_SESSIONS }, (_, index) => {
+  it("keeps every session when a new one makes the list longer than 2,500", () => {
+    const sessions = Array.from({ length: 2_500 }, (_, index) => {
       const startedAt = new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString();
       return {
         id: index,
@@ -913,10 +912,9 @@ describe("game seconds state", () => {
       };
     });
     useAppStore.setState({ recentSessions: sessions });
-    const before = sessions.length * 60;
     const startedAt = new Date(Date.UTC(2026, 5, 1)).toISOString();
     useAppStore.getState().addSession({
-      id: MAX_STORED_SESSIONS,
+      id: 2_500,
       gameId: 1,
       source: "community",
       exeName: "game.exe",
@@ -925,14 +923,9 @@ describe("game seconds state", () => {
       durationSeconds: 60,
     });
     const state = useAppStore.getState();
-    const lifetime =
-      state.archivedSeconds +
-      state.recentSessions.reduce(
-        (total, session) => total + (session.durationSeconds ?? 0),
-        0,
-      );
-    expect(state.recentSessions).toHaveLength(MAX_STORED_SESSIONS);
-    expect(lifetime).toBe(before + 60);
+    expect(state.recentSessions).toHaveLength(2_501);
+    expect(state.recentSessions.at(-1)?.id).toBe(0);
+    expect(state.archivedSeconds).toBe(0);
   });
 });
 

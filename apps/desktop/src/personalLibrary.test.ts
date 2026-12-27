@@ -29,7 +29,6 @@ import {
   persistAppState,
   STORAGE_KEY,
 } from "./persistence";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 
@@ -584,7 +583,7 @@ describe("bulk shelf assignment", () => {
 });
 
 describe("durable playthrough time", () => {
-  it("keeps default time through the session cap and returns deleted playthrough time to it", () => {
+  it("keeps default time beside another playthrough and returns deleted playthrough time to it", () => {
     const readDefault = () => {
       const state = useAppStore.getState();
       return defaultPlaythroughTime(
@@ -595,31 +594,27 @@ describe("durable playthrough time", () => {
       );
     };
     useAppStore.setState({
-      recentSessions: Array.from({ length: MAX_STORED_SESSIONS }, (_, i) =>
-        session(i + 1),
-      ),
+      recentSessions: Array.from({ length: 20 }, (_, i) => session(i + 1)),
     });
-    const initialSeconds = MAX_STORED_SESSIONS * 90;
+    const initialSeconds = 20 * 90;
     expect(readDefault().seconds).toBe(initialSeconds);
     const replay = useAppStore.getState().createPlaythrough(game, "Replay")!;
     expect(readDefault().seconds).toBe(initialSeconds);
-    useAppStore.getState().addSession(session(MAX_STORED_SESSIONS + 1, replay));
-    expect(readDefault()).toEqual({
-      seconds: initialSeconds,
-      archivedSeconds: 90,
-    });
+    useAppStore.getState().addSession(session(21, replay));
+    expect(readDefault().seconds).toBe(initialSeconds);
+    // Totals of sessions an earlier version folded.
     useAppStore.setState({
       archivedSeconds: 590,
       archivedGameSeconds: { "igdb:42": 590 },
       archivedPlaythroughSeconds: { [replay]: 500 },
     });
     expect(readDefault()).toEqual({
-      seconds: initialSeconds,
+      seconds: initialSeconds + 90,
       archivedSeconds: 90,
     });
     useAppStore.getState().deletePlaythrough(game, replay);
     expect(readDefault()).toEqual({
-      seconds: initialSeconds + 590,
+      seconds: initialSeconds + 90 + 590,
       archivedSeconds: 590,
     });
     expect(
@@ -630,55 +625,6 @@ describe("durable playthrough time", () => {
     );
     expect(() => validateBackupData(data, "data")).not.toThrow();
     expect(data.sessions).toEqual(useAppStore.getState().recentSessions);
-  });
-
-  it("keeps totals through the session cap and storage quota fallback", () => {
-    const id = useAppStore.getState().createPlaythrough(game, "First run")!;
-    const history = Array.from({ length: MAX_STORED_SESSIONS }, (_, i) =>
-      session(i + 1, id),
-    );
-    useAppStore.setState({ recentSessions: history });
-    useAppStore.getState().addSession(session(MAX_STORED_SESSIONS + 1, id));
-    let state = useAppStore.getState();
-    expect(state.archivedPlaythroughSeconds[id]).toBe(90);
-    expect(
-      playthroughSeconds(
-        id,
-        state.recentSessions,
-        state.archivedPlaythroughSeconds,
-      ),
-    ).toBe((MAX_STORED_SESSIONS + 1) * 90);
-    for (const _text of ["plain", "packed"])
-      vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
-        throw new DOMException("full", "QuotaExceededError");
-      });
-    const result = persistAppState(state);
-    expect(result.status).toBe("trimmed");
-    expect(
-      playthroughSeconds(
-        id,
-        result.sessions,
-        result.archivedPlaythroughSeconds,
-      ),
-    ).toBe((MAX_STORED_SESSIONS + 1) * 90);
-    expect(
-      JSON.parse(localStorage.getItem(STORAGE_KEY)!).archivedPlaythroughSeconds[
-        id
-      ],
-    ).toBe(result.archivedPlaythroughSeconds[id]);
-  });
-
-  it("archives overflow passed directly to persistence rather than losing the excess time", () => {
-    const id = useAppStore.getState().createPlaythrough(game, "First run")!;
-    useAppStore.setState({
-      recentSessions: Array.from({ length: MAX_STORED_SESSIONS + 3 }, (_, i) =>
-        session(i + 1, id),
-      ),
-    });
-    const payload = createPersistedPayload(useAppStore.getState());
-    expect(payload.sessions).toHaveLength(MAX_STORED_SESSIONS);
-    expect(payload.archivedPlaythroughSeconds[id]).toBe(270);
-    expect(payload.archivedSeconds).toBe(270);
   });
 
   it("transfers complete journals in backups and rejects broken references", () => {

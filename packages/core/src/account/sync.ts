@@ -1,10 +1,4 @@
 import type { AccountHolds, AccountRecord, Session } from "@playcounter/shared";
-import type { ArchivedCounts } from "../counters";
-import {
-  MAX_STORED_SESSIONS,
-  splitStoredSessions,
-} from "../sessionPersistence";
-import { foldSessionsIntoArchive, readPhoneArchive } from "../sessionArchive";
 import { addLibrary, type Added, type AddReport } from "./addLibrary";
 import { leaveOutGames } from "./addPreview";
 import { AccountApiError, type AccountApi } from "./api";
@@ -35,6 +29,8 @@ import {
   TOOL_TIME_KIND,
   withoutCopiedToolTime,
 } from "./records";
+import { missingSessions } from "./removedSessions";
+import { normalizeSessions } from "../sessionPersistence";
 import type { SyncStateStore } from "./syncState";
 import { OWN_TIER_LIST_KIND } from "../ownTierList";
 
@@ -218,37 +214,6 @@ function hasLibrary(saved: Record<string, unknown>) {
 const addRank = (kind: string) =>
   kind === "folded" ? 0 : kind === "import" ? 1 : 2;
 
-/**
- * The account keeps every session, a PC the newest ones: the rest is folded
- * into the PC's totals, as the app does with its own. Changes `saved`, and
- * gives the sessions that left the list.
- */
-export function keepNewestSessions(
-  saved: Record<string, unknown>,
-  limit = MAX_STORED_SESSIONS,
-) {
-  const { kept, removed } = splitStoredSessions(
-    (Array.isArray(saved.sessions) ? saved.sessions : []) as Session[],
-    limit,
-  );
-  saved.sessions = kept;
-  if (removed.length > 0) {
-    Object.assign(
-      saved,
-      foldSessionsIntoArchive(
-        asNumber(saved.archivedSeconds),
-        asRecord<number>(saved.archivedGameSeconds),
-        removed,
-        asRecord<number>(saved.archivedPlaythroughSeconds),
-        asRecord<number>(saved.archivedConsoleSeconds),
-        asRecord(saved.archivedCounts) as ArchivedCounts,
-        readPhoneArchive(saved.archivedPhoneGames),
-      ),
-    );
-  }
-  return removed;
-}
-
 function summarize(
   records: Iterable<{ kind: string; content?: unknown }>,
 ): LibrarySummary {
@@ -289,6 +254,23 @@ const ROUNDS = 3;
  *  characters here, and a character can be three bytes. */
 const BATCH = { maxChanges: 500, maxBytes: 600_000 };
 
+/** The account's library as a PC saves it, the newest session first. */
+function libraryFrom(
+  live: AccountRecord[],
+  pc: Record<string, unknown>,
+  options: Parameters<typeof savedFromRecords>[2],
+) {
+  const saved = savedFromRecords(
+    live.map(({ kind, key, content }) => ({ kind, key, content })),
+    pc,
+    options,
+  );
+  if (Array.isArray(saved.sessions)) {
+    saved.sessions = normalizeSessions(saved.sessions as Session[]);
+  }
+  return saved;
+}
+
 const asNumber = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : 0;
 const asRecord = <T>(value: unknown) =>
@@ -320,8 +302,6 @@ export function createAccountSync(deps: {
   api: AccountApi;
   store: SyncStateStore;
   now?: () => number;
-  /** How many sessions this PC keeps (sessionPersistence.ts). */
-  sessionLimit?: number;
   /** What the account holds, as this PC last heard. Absent: everything. */
   holds?: () => AccountHolds;
   /** The server said what the account holds, with an answer of a sync.
@@ -329,7 +309,6 @@ export function createAccountSync(deps: {
   onHolds?: (holds: AccountHolds | null) => void;
 }) {
   const now = deps.now ?? Date.now;
-  const sessionLimit = deps.sessionLimit ?? MAX_STORED_SESSIONS;
   const read = createLocalRecordReader();
   // Asked for where it is used: an answer in the middle of a run can change
   // it, and what is sent or taken after that follows the new choice.
@@ -502,7 +481,7 @@ export function createAccountSync(deps: {
       local,
       heldBack,
       confirmed,
-      sessionLimit,
+      missingSessions: missingSessions(fresh),
       notHeld: kindsNotHeld(holds),
     });
     if (plan.suspicious) return false;
@@ -782,7 +761,15 @@ export function createAccountSync(deps: {
         live
           ? // Held here, or deleted here since: the next plan sends this
             // PC's record on top of it, or the delete.
-            { version, hash: theirHash, here: true, ...startOf(record) }
+            {
+              version,
+              hash: theirHash,
+              here: true,
+              ...(known.gone && kind === "session"
+                ? { removed: true as const }
+                : {}),
+              ...startOf(record),
+            }
           : // Deleted in the account as it is now, and here it is back (or
             // was never gone): the next plan sends it again.
             { version, hash: "", here: false, gone: true },
@@ -886,7 +873,7 @@ export function createAccountSync(deps: {
         local: records,
         heldBack,
         confirmed,
-        sessionLimit,
+        missingSessions: missingSessions(current),
         notHeld: kindsNotHeld(holds),
         afterStart: firstSinceStart,
       });
@@ -1077,24 +1064,20 @@ export function createAccountSync(deps: {
       return { kind: "cancelled" };
     }
 
-    const taken = savedFromRecords(
-      live.map(({ kind, key, content }) => ({ kind, key, content })),
+    const taken = libraryFrom(
+      live,
       // On a fresh sign-in "only the account" must not keep this PC's
       // unowned software time. The first sync would upload it as new.
       // A repair within an existing sign-in keeps this PC's own counts.
       options.add && !options.sameAccount ? { ...saved, toolUsage: {} } : saved,
       { foundHere: options.foundHere, holds: holdsNow() },
     );
-    keepNewest(taken);
 
     // Only now: a no above leaves what this PC knew as it was.
     await knowOnly(newest, after);
     await persist();
     return { kind: "take", saved: taken };
   }
-
-  const keepNewest = (saved: Record<string, unknown>) =>
-    keepNewestSessions(saved, sessionLimit);
 
   /** Forgets what this PC knew, and knows the account's records as they
    *  were just read: the library it loads next is made from them. */
@@ -1123,7 +1106,7 @@ export function createAccountSync(deps: {
    * This PC's library is added to the account's
    * (docs/account-merge-plan.md, Part A). The account's library is there,
    * the PC's is added; what the joined library holds more than the account,
-   * or holds changed, is sent, before this PC folds any session away.
+   * or holds changed, is sent.
    * "replace": the player wants only the account's library.
    */
   async function addToAccount(
@@ -1143,11 +1126,10 @@ export function createAccountSync(deps: {
     }
     /** The account's library as it was just read, with `pc` added to it. */
     const joinWith = (pc: Record<string, unknown>) => {
-      const there = savedFromRecords(
-        live.map(({ kind, key, content }) => ({ kind, key, content })),
-        pc,
-        { foundHere: options.foundHere, holds },
-      );
+      const there = libraryFrom(live, pc, {
+        foundHere: options.foundHere,
+        holds,
+      });
       const added = addLibrary(there, pc, {
         deleted,
         totalsHeld,
@@ -1251,30 +1233,16 @@ export function createAccountSync(deps: {
       return { kind: "failed", status: failure(error) };
     }
 
-    // Only now, with every session in the account, the ones beyond this
-    // PC's list are folded into its totals: still sessions in the account.
-    const library = { ...added.saved };
-    for (const session of keepNewest(library)) {
-      const id = recordId("session", String(session.id));
-      const known = confirmed.get(id);
-      if (!known || known.gone) continue;
-      const { adopt: _adopt, ...rest } = known;
-      note(id, { ...rest, here: false });
-    }
     await persist();
     return {
       kind: "added",
-      saved: library,
+      saved: added.saved,
       sent,
       backupPath,
       // Joined afresh from what the account held and what this PC holds
       // now: a session that ended meanwhile is in it, and unknown to the
       // account, so the first sync after the start sends it.
-      finish: (now) => {
-        const again = { ...joinWith(kept(joining(now))).added.saved };
-        keepNewest(again);
-        return again;
-      },
+      finish: (now) => joinWith(kept(joining(now))).added.saved,
     };
   }
 
@@ -1300,21 +1268,12 @@ export function createAccountSync(deps: {
       } = {},
     ) => inTurn(() => runOnce(typeof saved === "function" ? saved() : saved, options)),
 
-    /**
-     * The save took these sessions out of this PC's list and put them into
-     * its totals, because storage was full (persistence.ts). They are still
-     * sessions in the account, like the ones that left the list of 2,500:
-     * this PC no longer holds them, and never deletes them.
-     */
-    movedToTotals: (sessionIds: readonly number[]) =>
-      inTurn(async () => {
-        if (!loaded) await load();
-        for (const sessionId of sessionIds) {
-          const id = recordId("session", String(sessionId));
-          const known = confirmed.get(id);
-          if (known?.here && !known.gone) note(id, { ...known, here: false });
-        }
-        await persist();
+    /** The ones of these sessions the account does not have (any more), as
+     *  far as this PC knows. */
+    notInAccount: (sessionIds: readonly number[]) =>
+      sessionIds.filter((sessionId) => {
+        const known = confirmed.get(recordId("session", String(sessionId)));
+        return !known || known.gone;
       }),
 
     /**
@@ -1340,10 +1299,9 @@ export function createAccountSync(deps: {
     /**
      * A library was added to this PC's while it is signed in (an imported
      * file). `saved` is the joined library with all its sessions: what the
-     * account lacks of it is sent now, before this PC folds any session
-     * away. `folded`: the added library's folded totals, kept in the
-     * account as that install's own record; sent last, so they are in only
-     * when everything else is.
+     * account lacks of it is sent now. `folded`: the added library's folded
+     * totals, kept in the account as that install's own record; sent last,
+     * so they are in only when everything else is.
      *
      * Any status but "synced" or "behind": the caller saves nothing.
      */

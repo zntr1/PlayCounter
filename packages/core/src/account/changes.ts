@@ -3,6 +3,7 @@ import type {
   AccountRecordPushResult,
 } from "@playcounter/shared";
 import { isKnownRecord } from "./records";
+import type { MissingSessions } from "./removedSessions";
 
 /* Which records a PC has to send (docs/accounts-plan.md, "How the data
    travels"): the ones that differ from what the account has, and nothing
@@ -37,6 +38,9 @@ export type Confirmed = {
   gone?: true;
   /** The account has a newer version this PC has not taken yet. */
   behind?: true;
+  /** A session the sync itself gave up here (the shorter of two for one
+   *  evening on the PlayStation): the next plan deletes it in the account. */
+  removed?: true;
   /** A session's start, for the list of sessions a PC keeps. */
   at?: number;
 };
@@ -73,8 +77,8 @@ export function planChanges(input: {
   /** Ids of records this PC has but keeps to itself. */
   heldBack: ReadonlySet<string>;
   confirmed: ReadonlyMap<string, Confirmed>;
-  /** How many sessions a PC keeps before it folds the oldest into totals. */
-  sessionLimit: number;
+  /** What it means that a session of the account is missing here. */
+  missingSessions: MissingSessions;
   /** Kinds the account does not hold, by the player's choice. The server
    *  deleted their records when the choice was made and takes none: this PC
    *  forgets what it knew of them and sends nothing. */
@@ -86,22 +90,25 @@ export function planChanges(input: {
    *  the one launcher, and that is sent. */
   afterStart?: boolean;
 }): Plan {
-  const { local, confirmed } = input;
+  const { local, confirmed, missingSessions } = input;
   const changes: PlannedChange[] = [];
   const settle = new Map<string, Confirmed>();
   let behind = 0;
 
-  let sessions = 0;
   let oldestSession = Infinity;
   for (const record of local.values()) {
-    if (record.kind !== "session") continue;
-    sessions += 1;
-    if (record.at !== undefined)
+    if (record.kind === "session" && record.at !== undefined)
       oldestSession = Math.min(oldestSession, record.at);
   }
 
   for (const [id, record] of local) {
-    const known = confirmed.get(id);
+    let known = confirmed.get(id);
+    if (known?.removed) {
+      // It is here again.
+      const { removed: _removed, ...rest } = known;
+      known = rest;
+      settle.set(id, known);
+    }
     if (known?.behind) {
       behind += 1;
       continue;
@@ -136,9 +143,13 @@ export function planChanges(input: {
   }
 
   const deletes: PlannedChange[] = [];
+  /** Sessions that are gone here, and nobody wrote down why. */
+  const lost = new Map<string, Confirmed>();
+  let notedDeletes = 0;
   let held = 0;
   const heldOfKind = new Map<string, number>();
-  const deletedOfKind = new Map<string, number>();
+  /** What is missing of each kind, without what was noted as removed. */
+  const missingOfKind = new Map<string, number>();
   for (const [id, known] of confirmed) {
     const space = id.indexOf(" ");
     const kind = id.slice(0, space);
@@ -164,7 +175,12 @@ export function planChanges(input: {
       behind += 1;
       continue;
     }
-    if (known.adopt) {
+    const notes = kind === "session" && "noted" in missingSessions;
+    const noted =
+      kind === "session" &&
+      (known.removed ||
+        ("noted" in missingSessions && missingSessions.noted.has(key)));
+    if (known.adopt && !notes) {
       // The app did not keep it. That is this PC's matter.
       settle.set(id, { ...without(known, "adopt"), here: false });
       continue;
@@ -174,38 +190,52 @@ export function planChanges(input: {
       continue;
     }
     if (!isKnownRecord(kind, key) || WRITE_ONCE.has(kind)) continue;
-    if (
-      kind === "session" &&
-      sessions >= input.sessionLimit &&
-      known.at !== undefined &&
-      known.at <= oldestSession
-    ) {
-      // It left the list of sessions this PC keeps: folded into totals here,
-      // still a session in the account.
-      settle.set(id, { ...known, here: false });
-      continue;
+    if (kind === "session" && !noted) {
+      if ("noted" in missingSessions) {
+        lost.set(id, { ...without(known, "adopt"), behind: true });
+        continue;
+      }
+      if (
+        missingSessions.hasTotals &&
+        known.at !== undefined &&
+        known.at <= oldestSession
+      ) {
+        // Folded into totals here, still a session in the account.
+        settle.set(id, { ...known, here: false });
+        continue;
+      }
     }
     deletes.push({
       id,
       hash: "",
       change: { kind, key, baseVersion: known.version, deleted: true },
     });
-    deletedOfKind.set(kind, (deletedOfKind.get(kind) ?? 0) + 1);
+    if (noted) notedDeletes += 1;
+    else missingOfKind.set(kind, (missingOfKind.get(kind) ?? 0) + 1);
   }
 
+  /** Lost ones count: the rest of the library may be gone as well. */
+  const many = (count: number, share: number, of = 0) =>
+    count > MANY_DELETES && count >= share * of;
+  if (lost.size > 0) missingOfKind.set("session", lost.size);
   const lostAKind =
     input.afterStart === true &&
-    [...deletedOfKind].some(
-      ([kind, count]) =>
-        count > MANY_DELETES &&
-        count >= HALF_OF_A_KIND * (heldOfKind.get(kind) ?? 0),
-    );
-  if (
-    lostAKind ||
-    (deletes.length > MANY_DELETES && deletes.length >= NEARLY_ALL * held)
-  ) {
+    ([...missingOfKind].some(([kind, count]) =>
+      many(count, HALF_OF_A_KIND, heldOfKind.get(kind)),
+    ) ||
+      // A mistake that notes the whole list must not empty the account.
+      (notedDeletes > 0 &&
+        many(
+          notedDeletes + lost.size,
+          NEARLY_ALL,
+          heldOfKind.get("session"),
+        )));
+  if (lostAKind || many(deletes.length + lost.size, NEARLY_ALL, held)) {
     return { changes: [], settle, behind, suspicious: true };
   }
+  // The account's come back.
+  for (const [id, known] of lost) settle.set(id, known);
+  behind += lost.size;
   return {
     changes: [...changes, ...deletes],
     settle,

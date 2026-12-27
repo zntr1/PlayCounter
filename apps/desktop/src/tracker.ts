@@ -101,7 +101,6 @@ import {
   getGameJournal,
   personalGameIdentity,
   reconcileSessionPlaythroughs,
-  foldSessionsIntoArchive,
   type ActiveSession,
   type AmbiguousProcessMatch,
   type ExeCacheEntry,
@@ -188,6 +187,7 @@ import {
   isPersistenceSuspended,
   persistAppState,
   readPersistedRecord,
+  sessionsLoaded,
   restorePersistedText,
   STORAGE_KEY,
   writePersistedRecord,
@@ -207,7 +207,7 @@ import type { GameAliasRef } from "@playcounter/core/gameTypes";
 import { sanitizePersistedShape } from "@playcounter/core/persistedShape";
 import { HIDDEN_DIGITS,sessionTimeHidden } from "./playtimeVisibility";
 import { normalizeCollapsedSections } from "./sectionCollapse";
-import { normalizeSessions,splitStoredSessions } from "@playcounter/core/sessionPersistence";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import {
   combineSessions,
   splitSession,
@@ -364,7 +364,6 @@ import {
   appLocale,
   applyFormats,
   applyLanguage,
-  formatNumericDate,
   getT,
   subscribeLanguage,
 } from "./i18n";
@@ -910,6 +909,7 @@ export function hydrate(options: {
   logRuntime(
     `hydrate loaded cache=${persisted.exeCache?.length ?? 0}, blacklist=${persisted.blacklist?.length ?? 0}, sessions=${persisted.sessions?.length ?? 0}`,
   );
+  if (!options.webCopy) sessionsLoaded(library.recentSessions, persisted);
   useAppStore.setState({
     ...library,
     installUuid: persisted.installUuid ?? null,
@@ -7484,30 +7484,7 @@ export function persist() {
   if (result.status !== "failed") {
     applyPersistedProjection(result);
   }
-  if (result.status === "trimmed") {
-    const oldest = result.removed.at(-1)?.startedAt;
-    if (result.removed.length > 0) {
-      logRuntime(
-        `storage quota reached; removed ${result.removed.length} oldest sessions`,
-      );
-      state.addToast({
-        tone: "error",
-        title: t("History storage was full"),
-        detail: oldest
-          ? t(
-              "{{count}} oldest sessions, ending around {{date}}, were archived so new data could be saved.",
-              {
-                count: result.removed.length,
-                date: formatNumericDate(oldest),
-              },
-            )
-          : t(
-              "{{count}} oldest sessions were archived so new data could be saved.",
-              { count: result.removed.length },
-            ),
-      });
-    }
-  } else if (result.status === "failed") {
+  if (result.status === "failed") {
     logRuntime("local persistence failed after retry");
     useAppStore.setState({ saveFailed: true });
     state.addToast({
@@ -9574,24 +9551,12 @@ export function removeHistorySession(sessionId: number) {
   evaluateAndStoreMilestones();
 }
 
-// Edit, split and combine store like a new session does: sorted, the oldest
-// beyond the limit moved into the archive, achievements checked again.
+// Edit, split and combine store like a new session does: sorted, and
+// achievements checked again.
 function changeHistorySessions(change: HistoryChange, message: string) {
-  useAppStore.setState((state) => {
-    const { kept, removed } = splitStoredSessions(change.recentSessions);
-    return {
-      ...change,
-      recentSessions: kept,
-      ...foldSessionsIntoArchive(
-        state.archivedSeconds,
-        state.archivedGameSeconds,
-        removed,
-        state.archivedPlaythroughSeconds,
-        state.archivedConsoleSeconds,
-        state.archivedCounts,
-        state.archivedPhoneGames,
-      ),
-    };
+  useAppStore.setState({
+    ...change,
+    recentSessions: normalizeSessions(change.recentSessions),
   });
   logRuntime(message);
   evaluateAndStoreMilestones();

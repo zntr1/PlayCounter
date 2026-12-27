@@ -20,6 +20,9 @@ const DEVICE_LOCAL_KEYS = [
   "libraryInstalls",
   "scopedExeLinks",
   "ignoredExeFolders",
+  // What this PC still has to tell its account (account/removedSessions.ts).
+  "sessionRule",
+  "removedSessions",
 ];
 
 const NOTIFICATION_STATE_KEYS = [

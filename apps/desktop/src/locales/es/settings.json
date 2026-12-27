@@ -308,7 +308,6 @@
   "This is not a PlayCounter backup file.": "Este no es un archivo de copia de seguridad de PlayCounter.",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "Esta copia de seguridad la creó una versión más reciente de PlayCounter (formato de copia {{version}}). Actualiza PlayCounter antes de importarla.",
   "PlayCounter is resetting. Please wait a moment.": "PlayCounter se está restableciendo. Espera un momento.",
-  "This backup contains {{count}} sessions, above this version's safe limit of {{limit}}. No local data was changed.": "Esta copia de seguridad contiene {{count}} sesiones, más que el límite seguro de {{limit}} de esta versión. No se cambió ningún dato local.",
   "Keyboard shortcuts aren't responding right now. Restart PlayCounter and try again.": "Los atajos de teclado no responden ahora mismo. Reinicia PlayCounter e inténtalo de nuevo.",
   "Display {{number}}": "Pantalla {{number}}",
   "This backup file has invalid data at {{path}} and couldn't be imported. Nothing in your library was changed.": "Este archivo de copia de seguridad tiene datos no válidos en {{path}} y no se pudo importar. No se cambió nada en tu biblioteca.",

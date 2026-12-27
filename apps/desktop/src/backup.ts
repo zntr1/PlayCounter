@@ -22,11 +22,7 @@ import {
   suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
-import {
-  filterPersistableSessions,
-  MAX_STORED_SESSIONS,
-  normalizeSessions,
-} from "@playcounter/core/sessionPersistence";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import { getT } from "./i18n";
 
 export { createTransferData };
@@ -226,19 +222,6 @@ export async function chooseBackupFile(): Promise<BackupFile | null> {
     );
   }
 
-  if (Array.isArray(data.sessions)) {
-    const persistableCount = filterPersistableSessions(
-      data.sessions as Session[],
-    ).length;
-    if (persistableCount > MAX_STORED_SESSIONS) {
-      throw new Error(
-        t(
-          "This backup contains {{count}} sessions, above this version's safe limit of {{limit}}. No local data was changed.",
-          { count: persistableCount, limit: MAX_STORED_SESSIONS },
-        ),
-      );
-    }
-  }
   return {
     data,
     exportedAt: envelope.exportedAt,

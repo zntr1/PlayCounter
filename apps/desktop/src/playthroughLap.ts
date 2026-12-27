@@ -36,27 +36,6 @@ function nextLapName(journal: GameJournal, hasDefault: boolean) {
   );
 }
 
-function storedHistory(state: AppState) {
-  const {
-    recentSessions,
-    archivedSeconds,
-    archivedGameSeconds,
-    archivedConsoleSeconds,
-    archivedPhoneGames,
-    archivedCounts,
-    archivedPlaythroughSeconds,
-  } = state;
-  return {
-    recentSessions,
-    archivedSeconds,
-    archivedGameSeconds,
-    archivedConsoleSeconds,
-    archivedPhoneGames,
-    archivedCounts,
-    archivedPlaythroughSeconds,
-  };
-}
-
 // This is one state transition. A lap never runs the game's exit, achievement,
 // process detection or launch paths, even when the running session changes id.
 export function prepareLap(
@@ -113,15 +92,8 @@ export function prepareLap(
     lapCarryMs: carryMs,
     ...(previous.pausedAt ? { pausedAt: at } : {}),
   };
-  const history = historyWithSession(state, saved);
-  // At the history limit the split folded the oldest session into totals.
-  // Undo must also bring that session back, provided nothing else changed.
-  const before =
-    history.recentSessions.length <= state.recentSessions.length
-      ? storedHistory(state)
-      : undefined;
   const patch = {
-    ...history,
+    ...historyWithSession(state, saved),
     ...(next
       ? {
           gameJournals: writeJournal(
@@ -147,7 +119,6 @@ export function prepareLap(
         active.startedAt !== at ||
         active.playthroughId !== live.playthroughId ||
         !sameData(old, saved) ||
-        (before && !sameData(storedHistory(now), history)) ||
         now.recentSessions.some((s) => s.id === nextId) ||
         now.activeSessions.some((s) => s.id === previous.id)
       )
@@ -216,11 +187,7 @@ export function prepareLap(
               ),
             }
           : {}),
-        ...(before ?? {
-          recentSessions: now.recentSessions.filter(
-            (s) => s.id !== previous.id,
-          ),
-        }),
+        recentSessions: now.recentSessions.filter((s) => s.id !== previous.id),
         activeSessions: now.activeSessions.map((s) =>
           s.id === nextId ? restored : s,
         ),

@@ -1,5 +1,5 @@
 import type { Session, Settings } from "@playcounter/shared";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createPersistedPayload,
   listenToSaves,
@@ -7,9 +7,12 @@ import {
   persistAppState,
   readPersistedRecord,
   readPersistedText,
+  removalsSynced,
+  sessionsLoaded,
   STORAGE_KEY,
   writePersistedRecord,
 } from "./persistence";
+import { useAccount } from "./account/session";
 import { isPackedText } from "@playcounter/core/packedSessions";
 import * as sessionPersistence from "@playcounter/core/sessionPersistence";
 import type { AppNotification } from "@playcounter/core/notificationTypes";
@@ -20,11 +23,7 @@ import type {
   EmulatorObservation,
   KnownEmulator,
 } from "@playcounter/core/emulators/types";
-import {
-  MAX_STORED_SESSIONS,
-  normalizeSessions,
-  splitStoredSessions,
-} from "@playcounter/core/sessionPersistence";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 
 function makeSession(index: number): Session {
   const startedAt = new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString();
@@ -480,41 +479,21 @@ describe("session persistence", () => {
     ]);
   });
 
-  it("sorts newest-first and enforces the measured cap", () => {
-    const sessions = Array.from(
-      { length: MAX_STORED_SESSIONS + 10 },
-      (_, index) => makeSession(index),
+  it("sorts newest-first and keeps every session", () => {
+    const sessions = Array.from({ length: 2_510 }, (_, index) =>
+      makeSession(index),
     );
     const normalized = normalizeSessions(sessions.reverse());
-    expect(normalized).toHaveLength(MAX_STORED_SESSIONS);
-    expect(normalized[0].id).toBe(MAX_STORED_SESSIONS + 9);
+    expect(normalized).toHaveLength(2_510);
+    expect(normalized[0].id).toBe(2_509);
   });
 
-  it("partitions a sorted full window without keeping and archiving a backdated session", () => {
-    const sessions = Array.from({ length: MAX_STORED_SESSIONS }, (_, index) =>
-      makeSession(index + 1),
-    );
-    const backdated = makeSession(0);
-    const { kept, removed } = splitStoredSessions([backdated, ...sessions]);
-    expect(kept).toHaveLength(MAX_STORED_SESSIONS);
-    expect(removed).toEqual([backdated]);
-    expect(new Set([...kept, ...removed])).toHaveProperty(
-      "size",
-      MAX_STORED_SESSIONS + 1,
-    );
-  });
-
-  it("reports exactly which sessions were trimmed on quota retry", () => {
-    const setItem = vi
-      .fn()
-      // Neither the plain nor the packed text fits.
-      .mockImplementationOnce(() => {
-        throw new DOMException("full", "QuotaExceededError");
-      })
-      .mockImplementationOnce(() => {
-        throw new DOMException("full", "QuotaExceededError");
-      })
-      .mockImplementationOnce(() => undefined);
+  // docs/unlimited-sessions-plan.md, "Decided": full storage means the save
+  // fails, with a message, and not that old sessions lose their details.
+  it("fails when storage is full, and throws nothing away", () => {
+    const setItem = vi.fn(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       value: { getItem: () => null, setItem },
@@ -523,25 +502,13 @@ describe("session persistence", () => {
       makeSession(index),
     );
     const result = persistAppState(makeState(sessions));
-    expect(result.status).toBe("trimmed");
-    if (result.status === "trimmed") {
-      expect(result.removed).toHaveLength(2);
-      expect(result.sessions).toHaveLength(18);
-      expect(result.archivedSeconds).toBe(120);
-      expect(result.archivedGameSeconds["unknown:1"]).toBe(120);
-      const serialized = JSON.parse(setItem.mock.calls[2][1]);
-      expect(serialized.archivedSeconds).toBe(120);
-      expect(serialized.archivedGameSeconds["unknown:1"]).toBe(120);
-      expect(serialized.playtimeAdjustments).toEqual({
-        "community:42": 600,
-      });
-      expect(serialized.awardedMilestones).toHaveLength(1);
-      expect(serialized.awardedMilestoneIds).toEqual(["milestone:total:10"]);
-    }
-    expect(setItem).toHaveBeenCalledTimes(3);
+    expect(result.status).toBe("failed");
+    expect(result.sessions).toHaveLength(20);
+    // Plain and packed.
+    expect(setItem).toHaveBeenCalledTimes(2);
   });
 
-  it("drops notifications before trimming sessions under quota pressure", () => {
+  it("leaves notifications out before the save fails", () => {
     const setItem = vi
       .fn()
       // Neither the plain nor the packed text fits.
@@ -922,6 +889,132 @@ describe("saves while games, software and emulators run", () => {
 });
 
 // docs/unlimited-sessions-plan.md, step 4.
+// docs/unlimited-sessions-plan.md, step 2.
+describe("what a save notes of the sessions that were removed", () => {
+  let full = false;
+  const values = new Map<string, string>();
+  const saved = () => readPersistedRecord();
+  const save = (...sessions: Session[]) => persistAppState(makeState(sessions));
+  const signIn = (accountId: string | null) =>
+    useAccount.setState({
+      session: accountId
+        ? {
+            accountId,
+            email: "phil@example.com",
+            displayName: null,
+            since: "",
+            deviceId: "pc",
+            deviceName: "PC",
+          }
+        : null,
+      ended: null,
+    });
+  const [one, two, three] = [1, 2, 3].map(makeSession);
+
+  beforeEach(() => {
+    full = false;
+    values.clear();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (full) throw new DOMException("full", "QuotaExceededError");
+          values.set(key, value);
+        },
+      },
+    });
+    signIn(null);
+    sessionsLoaded([], {});
+    save(three, two, one);
+  });
+  afterEach(() => signIn(null));
+
+  it("nothing without an account, and by this version's rule", () => {
+    save(three, one);
+    expect(saved().sessionRule).toBe(2);
+    expect(saved()).not.toHaveProperty("removedSessions");
+    // What went before the sign-in is no matter of the account.
+    signIn("a");
+    save(three);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
+  });
+
+  it("the ones that went, for as long as they are gone", () => {
+    signIn("a");
+    save(three, one);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2] });
+    save(three);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2, 1] });
+    save(three, two);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
+  });
+
+  it("also after a restart, and nothing of what a loaded library lacks", () => {
+    signIn("a");
+    save(three, one);
+    sessionsLoaded([three], { ...saved(), sessionRule: 2 });
+    save(three);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2] });
+  });
+
+  it("with the save that goes through, not with one that failed", () => {
+    signIn("a");
+    full = true;
+    expect(save(three, one).status).toBe("failed");
+    expect(save(three).status).toBe("failed");
+    full = false;
+    expect(saved()).not.toHaveProperty("removedSessions");
+    save(three, one);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2] });
+  });
+
+  it("while the sign-in ran out, and no longer after a sign-out or in another account", () => {
+    signIn("a");
+    save(three, one);
+    useAccount.setState({
+      session: null,
+      ended: { accountId: "a", email: "phil@example.com" },
+    });
+    save(three);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2, 1] });
+    signIn("b");
+    save(three);
+    expect(createPersistedPayload(makeState([three])).removedSessions).toBe(
+      undefined,
+    );
+    signIn(null);
+    expect(createPersistedPayload(makeState([three])).removedSessions).toBe(
+      undefined,
+    );
+  });
+
+  it("until the account has the deletes, though nothing else changes", () => {
+    signIn("a");
+    const state = makeState([three]);
+    persistAppState(state);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2, 1] });
+    removalsSynced(() => [2]);
+    persistAppState(state);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
+    removalsSynced((ids) => ids);
+    persistAppState(state);
+    expect(saved()).not.toHaveProperty("removedSessions");
+  });
+
+  it("a library of an earlier version keeps its rule until the account was reached", () => {
+    signIn("a");
+    sessionsLoaded([three, two, one], {});
+    save(three, two);
+    expect(saved()).not.toHaveProperty("sessionRule");
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
+    removalsSynced(() => []);
+    save(three, two);
+    expect(saved().sessionRule).toBe(2);
+    expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
+  });
+});
+
 describe("a long history is saved packed", () => {
   /** localStorage with room for `limit` characters. */
   function storageWithRoom(limit = Infinity) {

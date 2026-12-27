@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { playedSeconds } from "@playcounter/core/sessionTime";
 import { entryDuration } from "./ui/journalTimeline";
 import { setPlaytimeShown } from "./playtimeVisibility";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import {
   recordsFromSaved,
   savedFromRecords,
@@ -273,24 +272,19 @@ it("uses the live timer target for the hotkey and leaves other sessions alone", 
   expect(showCurrentSessionOverlay).toHaveBeenCalledOnce();
 });
 
-it("folds old history at the storage limit without losing time", () => {
-  const recentSessions = Array.from(
-    { length: MAX_STORED_SESSIONS },
-    (_, i) => ({
-      ...game,
-      id: 100 + i,
-      startedAt: new Date(start - (i + 1) * 60000).toISOString(),
-      endedAt: new Date(start - i * 60000).toISOString(),
-      durationSeconds: 60,
-    }),
-  );
+it("keeps every session when a lap makes the list longer than 2,500, also after undo", () => {
+  const recentSessions = Array.from({ length: 2_500 }, (_, i) => ({
+    ...game,
+    id: 100 + i,
+    startedAt: new Date(start - (i + 1) * 60000).toISOString(),
+    endedAt: new Date(start - i * 60000).toISOString(),
+    durationSeconds: 60,
+  }));
   useAppStore.setState({ recentSessions });
   startNextPlaythrough(game.id);
-  expect(state().recentSessions).toHaveLength(MAX_STORED_SESSIONS);
-  expect(state().archivedSeconds).toBe(60);
-  expect(total() + state().archivedSeconds).toBe(MAX_STORED_SESSIONS * 60 + 45);
-  state().toasts[0].action!.run();
+  expect(state().recentSessions).toHaveLength(2_501);
   expect(state().archivedSeconds).toBe(0);
+  state().toasts[0].action!.run();
   expect(state().recentSessions).toEqual(recentSessions);
 });
 

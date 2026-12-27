@@ -70,10 +70,18 @@ import {
   readPersistedRecord,
   restorePersistedText,
   STORAGE_KEY,
+  writePersistedRecord,
 } from "../persistence";
+import { createBackupContents, importLocalData } from "../backup";
 import { applyLanguage } from "../i18n";
 import { persistableState, useAppStore, useRuntimeLog, useToolUsage } from "../store";
-import { finishVisitPlay, hydrate, loadSavedDataWhileRunning, persist } from "../tracker";
+import {
+  editHistorySession,
+  finishVisitPlay,
+  hydrate,
+  loadSavedDataWhileRunning,
+  persist,
+} from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
 // this PC's library; an account with data replaces it after a backup;
@@ -239,6 +247,25 @@ function thisPc(installUuid: string, sessions: Session[]) {
   useToolUsage.setState({ toolUsage: {} });
   useAppStore.setState({ installUuid, recentSessions: sessions });
   persistAppState(persistableState());
+}
+
+/** This PC's storage, which takes no library while `full` is set. */
+function storageThatCanBeFull() {
+  const real = globalThis.localStorage;
+  const storage = { full: false };
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => real.getItem(key),
+    removeItem: (key: string) => real.removeItem(key),
+    setItem: (key: string, value: string) => {
+      if (storage.full && key === STORAGE_KEY)
+        throw new DOMException("full", "QuotaExceededError");
+      real.setItem(key, value);
+    },
+    get length() {
+      return real.length;
+    },
+  });
+  return storage;
 }
 
 const reload = vi.fn();
@@ -2020,61 +2047,231 @@ describe("a PC whose sign-in the server ended signs in again", () => {
 
 // docs/accounts-plan.md, "Step 2": something changed on the desktop is on
 // the laptop the next time the laptop asks. No reload, no button.
-// docs/account-merge-plan.md, B1: "A full storage is not a delete."
-describe("storage runs full on a signed-in PC", () => {
-  it("keeps the sessions the save moved into the totals as sessions in the account", async () => {
+// docs/unlimited-sessions-plan.md, step 2: a session is deleted in the
+// account only when it is written down that it was removed here.
+describe("a session that is gone on a signed-in PC", () => {
+  /** A PC in step with its account, and how its app starts again. */
+  async function signedInPc(
+    sessions: Session[] = [session(3, 3), session(2, 2), session(1, 1)],
+  ) {
     const server = fakeAccountServer();
-    const store = memorySyncState();
+    const memory = memorySyncState();
+    let closing = false;
+    const store = {
+      ...memory,
+      clear: async () => (closing ? undefined : memory.clear()),
+    };
     configureAccountRuntime({
       server: accountServerFor(server, "DESKTOP").signedIn,
       stateStore: () => store,
     });
-    const played = Array.from({ length: 20 }, (_unused, index) =>
-      session(index + 1, index + 1),
-    );
-    thisPc(DESKTOP, played);
+    thisPc(DESKTOP, sessions);
     await signInWithCode("phil@example.com", "481526", async () => true);
-    server.requests.length = 0;
-
-    // A session ends, and the save does not fit, plain or packed.
-    const real = globalThis.localStorage;
-    let tooLarge = 2;
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: {
-        getItem: (key: string) => real.getItem(key),
-        removeItem: (key: string) => real.removeItem(key),
-        setItem: (key: string, value: string) => {
-          if (tooLarge > 0 && key === STORAGE_KEY) {
-            tooLarge -= 1;
-            throw new DOMException("full", "QuotaExceededError");
-          }
-          real.setItem(key, value);
-        },
+    await syncNow();
+    invokeMock.mockImplementation(async (command: string) =>
+      command === "account_token_load" ? "token-of-DESKTOP" : null,
+    );
+    return {
+      server,
+      /** PlayCounter closes, and starts again from what is saved.
+       *  `between`: what happens to the saved data meanwhile. */
+      async restart(between: () => void = () => {}) {
+        const { session: signedIn } = useAccount.getState();
+        // Signing out ends this run; here nothing is forgotten by it.
+        closing = true;
+        await signOutOfAccount();
+        closing = false;
+        setAccountSession(signedIn);
+        between();
+        useAppStore.setState(useAppStore.getInitialState(), true);
+        hydrate();
+        await startAccount({
+          ready: async () => {},
+          load: loadSavedDataWhileRunning,
+        });
       },
-    });
-    let result;
-    try {
-      useAppStore.setState({ recentSessions: [session(21, 21), ...played] });
-      result = persistAppState(useAppStore.getState());
-    } finally {
-      Object.defineProperty(globalThis, "localStorage", {
-        configurable: true,
-        value: real,
-      });
-    }
-    // The oldest tenth of 21 sessions went into the totals.
-    expect(result).toMatchObject({ status: "trimmed" });
-    expect(result.sessions).toHaveLength(18);
-    await vi.advanceTimersByTimeAsync(3_000);
+    };
+  }
 
-    // Only the new session went out; nothing was deleted.
-    expect(pushed(server)).toEqual(["21"]);
-    for (const id of ["1", "2", "3"]) {
-      expect(server.content("session", id)).toMatchObject({ id: Number(id) });
-    }
-    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  const here = () => useAppStore.getState().recentSessions.map(({ id }) => id);
+  const inAccount = (server: ReturnType<typeof fakeAccountServer>) =>
+    [...server.records.values()]
+      .filter((record) => record.kind === "session" && !record.deleted)
+      .map((record) => Number(record.key))
+      .sort((left, right) => right - left);
+  const keep = (ids: number[]) => {
+    useAppStore.setState((state) => ({
+      recentSessions: state.recentSessions.filter(({ id }) => ids.includes(id)),
+    }));
+    persist();
+  };
+  const noted = () => readPersistedRecord().removedSessions;
+
+  it("is deleted in the account when the player removed it, and then no longer noted", async () => {
+    const { server } = await signedInPc();
+
+    keep([3, 1]);
+    expect(noted()).toEqual({ accountId: "account-1", ids: [2] });
+    await syncNow();
+    expect(inAccount(server)).toEqual([3, 1]);
+
+    persist();
+    expect(noted()).toBeUndefined();
   });
+
+  it("is deleted after a restart that came before the sync", async () => {
+    const many = Array.from({ length: 60 }, (_unused, index) => ({
+      ...session(index + 1, 1),
+      startedAt: new Date(Date.UTC(2026, 9, 1, index)).toISOString(),
+      endedAt: new Date(Date.UTC(2026, 9, 1, index, 30)).toISOString(),
+    })).reverse();
+    const { server, restart } = await signedInPc(many);
+
+    // The older half: before the notes this stopped the sync.
+    keep(many.slice(0, 30).map(({ id }) => id));
+    await restart();
+
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+    expect(here()).toHaveLength(30);
+    expect(inAccount(server)).toHaveLength(30);
+  });
+
+  it("comes back when nobody removed it", async () => {
+    const { server, restart } = await signedInPc();
+
+    await restart(() => {
+      const saved = readPersistedRecord();
+      writePersistedRecord({
+        ...saved,
+        sessions: (saved.sessions as Session[]).filter(({ id }) => id !== 2),
+      });
+    });
+
+    expect(here()).toEqual([3, 2, 1]);
+    expect(inAccount(server)).toEqual([3, 2, 1]);
+  });
+
+  it("is noted by the save that went through, after one that failed", async () => {
+    const { server, restart } = await signedInPc();
+    const storage = storageThatCanBeFull();
+    storage.full = true;
+    keep([3, 1]);
+    storage.full = false;
+    expect(useAppStore.getState().saveFailed).toBe(true);
+    expect(noted()).toBeUndefined();
+
+    // A second try, and PlayCounter closes before the account heard of it.
+    persist();
+    expect(noted()).toEqual({ accountId: "account-1", ids: [2] });
+    await restart();
+    expect(here()).toEqual([3, 1]);
+    expect(inAccount(server)).toEqual([3, 1]);
+  });
+
+  it("is not noted here when another PC removed it", async () => {
+    const { server, restart } = await signedInPc();
+    await restart();
+    const version = server.records.get("session 2")!.version;
+    await server
+      .api("LAPTOP")
+      .push([
+        { kind: "session", key: "2", baseVersion: version, deleted: true },
+      ]);
+    await syncNow();
+    expect(here()).toEqual([3, 1]);
+    expect(noted()).toBeUndefined();
+  });
+
+  it("waits with a library of an earlier version until the account was reached once", async () => {
+    const { server, restart } = await signedInPc();
+
+    // Removed under the earlier version, which noted nothing.
+    server.failing = "offline";
+    server.failAfter = 0;
+    await restart(() => {
+      const { sessionRule: _rule, ...saved } = readPersistedRecord();
+      writePersistedRecord({
+        ...saved,
+        sessions: (saved.sessions as Session[]).filter(({ id }) => id !== 2),
+      });
+    });
+    persist();
+    expect(readPersistedRecord().sessionRule).toBeUndefined();
+    expect(inAccount(server)).toEqual([3, 2, 1]);
+
+    server.failing = null;
+    server.failAfter = Infinity;
+    await syncNow();
+    expect(inAccount(server)).toEqual([3, 1]);
+    expect(here()).toEqual([3, 1]);
+    persist();
+    expect(readPersistedRecord().sessionRule).toBe(2);
+  });
+
+  it("is in no backup file as a note", async () => {
+    await signedInPc();
+    keep([3, 1]);
+    const { data } = JSON.parse(createBackupContents());
+    expect(data.sessions).toHaveLength(2);
+    expect(data).not.toHaveProperty("removedSessions");
+    expect(data).not.toHaveProperty("sessionRule");
+  });
+
+  it("an edit of the oldest of 20,000 sessions counts once: after a restart, on a second PC, from a backup", async () => {
+    const many = Array.from({ length: 20_000 }, (_unused, index) => {
+      const start = Date.UTC(2022, 0, 1, index * 2);
+      return {
+        ...session(index + 1, 1),
+        startedAt: new Date(start).toISOString(),
+        endedAt: new Date(start + 5_400_000).toISOString(),
+        durationSeconds: 5_400,
+      };
+    }).reverse();
+    const { server, restart } = await signedInPc(many);
+    const startMs = Date.parse(many.at(-1)!.startedAt);
+    editHistorySession(1, { startMs, endMs: startMs + 3_600_000 });
+    persist();
+    await restart();
+
+    const expected = (sessions: Session[]) => {
+      expect(sessions).toHaveLength(20_000);
+      expect(sessions.at(-1)).toMatchObject({ id: 1, durationSeconds: 3_600 });
+      expect(
+        sessions.reduce((sum, { durationSeconds }) => sum + durationSeconds!, 0),
+      ).toBe(20_000 * 5_400 - 1_800);
+      expect(useAppStore.getState().archivedSeconds).toBe(0);
+    };
+    expected(useAppStore.getState().recentSessions);
+    const backup = createBackupContents();
+
+    // A second PC takes the account's library.
+    await signOutOfAccount();
+    thisPc(LAPTOP, []);
+    const laptop = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "LAPTOP").signedIn,
+      stateStore: () => laptop,
+    });
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    expected(useAppStore.getState().recentSessions);
+
+    // A PC without an account imports the backup.
+    await signOutOfAccount();
+    thisPc(LAPTOP, []);
+    vi.mocked(open).mockResolvedValue("C:\\old\\backup.json");
+    invokeMock.mockImplementation(
+      async (command: string, args?: { value: string }) =>
+        command === "pick_and_read_json_file"
+          ? backup
+          : (args?.value ?? null),
+    );
+    await importLocalData();
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    hydrate();
+    expected(useAppStore.getState().recentSessions);
+  }, 30_000);
 });
 
 // docs/unlimited-sessions-plan.md, step 3: what a run reads of the sessions
@@ -2137,21 +2334,7 @@ describe("while changes can't be saved on this PC", () => {
     thisPc(DESKTOP, [session(1, 1)]);
     await signInWithCode("phil@example.com", "481526", async () => true);
     server.requests.length = 0;
-    const real = globalThis.localStorage;
-    const storage = { full: false };
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => real.getItem(key),
-      removeItem: (key: string) => real.removeItem(key),
-      setItem: (key: string, value: string) => {
-        if (storage.full && key === STORAGE_KEY)
-          throw new DOMException("full", "QuotaExceededError");
-        real.setItem(key, value);
-      },
-      get length() {
-        return real.length;
-      },
-    });
-    return { server, storage };
+    return { server, storage: storageThatCanBeFull() };
   }
 
   it("sends and asks nothing, says so, and goes on once saving works again", async () => {
@@ -2646,8 +2829,8 @@ describe("Import data on a signed-in PC adds the file", () => {
     expect(server.content("session", "2")).toMatchObject({ id: 2 });
   });
 
-  it("sends the file's sessions before this PC folds the ones beyond its list", async () => {
-    // A PC whose list is full: 2,500 sessions of this year.
+  it("keeps all sessions of this PC and of the file, however many there are", async () => {
+    // 2,500 sessions of this year.
     const full = Array.from({ length: 2_500 }, (_unused, index) => {
       const startedAt = new Date(Date.UTC(2026, 0, 1, index)).toISOString();
       return {
@@ -2666,36 +2849,24 @@ describe("Import data on a signed-in PC adds the file", () => {
     fileWith(server, { installUuid: LAPTOP, sessions: old });
 
     await addBackupToLibrary(yes);
-
-    // The account has them as sessions.
-    expect(server.content("session", "90")).toMatchObject({ id: 90 });
-    expect(server.content("session", "91")).toMatchObject({ id: 91 });
-    // This PC keeps its newest 2,500 and folds the two into its totals.
-    const saved = readPersistedRecord();
-    expect((saved.sessions as Session[]).length).toBe(2_500);
-    expect(sessionIds()).not.toContain(90);
-    expect(saved.archivedSeconds).toBe(3_600);
-    // Totals of sessions the account has are never sent as totals.
-    expect(server.records.has(`folded ${DESKTOP}`)).toBe(false);
-
-    // The next start deletes nothing and sends nothing.
-    server.requests.length = 0;
+    expect(sessionIds()).toHaveLength(2_502);
+    expect(sessionIds().slice(-2)).toEqual([91, 90]);
+    expect(readPersistedRecord().archivedSeconds ?? 0).toBe(0);
     await startAgain();
     expect(useAccount.getState().status).toMatchObject({ state: "synced" });
-    expect(pushed(server)).toEqual([]);
-    expect(server.records.get("session 90")).toMatchObject({ deleted: false });
+    expect(server.content("session", "90")).toMatchObject({ id: 90 });
+    expect(server.content("session", "91")).toMatchObject({ id: 91 });
 
-    // The same file once more: its two sessions are in this PC's totals
-    // now, and are not added a second time.
-    reload.mockClear();
+    // The next start sends nothing, and the same file adds nothing.
+    server.requests.length = 0;
+    await startAgain();
     const asked: { preview: { games: unknown[] } }[] = [];
     await addBackupToLibrary(async (question) => {
       asked.push(question);
       return true;
     });
     expect(asked[0].preview.games).toEqual([]);
-    expect(readPersistedRecord().archivedSeconds).toBe(3_600);
-    expect((readPersistedRecord().sessions as Session[]).length).toBe(2_500);
+    expect(sessionIds()).toHaveLength(2_502);
     expect(pushed(server)).toEqual([]);
   });
 

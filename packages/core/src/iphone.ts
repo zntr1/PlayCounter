@@ -200,6 +200,10 @@ type TextRecord = {
   content: string | null;
 };
 
+/** The phone shows the newest ones; the older ones count in the totals. More
+ *  than that has not been measured on a real device. */
+const SESSIONS_ON_IPHONE = 2_500;
+
 let loaded: HydratedState | null = null;
 /** The contents as the app holds them, for the kinds it can change. */
 let held = new Map<string, unknown>();
@@ -249,7 +253,11 @@ export function load(recordsJson: string, optionsJson = "{}") {
   );
   loaded = hydratePersistedState(
     sanitizePersistedShape(saved) as PersistedState,
-    { baseSettings: createDefaultSettings(""), apiEndpoint: "" },
+    {
+      baseSettings: createDefaultSettings(""),
+      apiEndpoint: "",
+      sessionLimit: SESSIONS_ON_IPHONE,
+    },
   ).state;
 }
 

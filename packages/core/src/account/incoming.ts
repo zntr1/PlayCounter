@@ -196,13 +196,17 @@ export function takeIncoming(input: {
         sameConsolePlay(seen.session, theirs as Session),
       );
       if (twins.some((seen) => outlasts(seen.session, theirs as Session))) {
-        // This PC's stays. The other is not taken, and is known as held
-        // here: the next plan deletes it in the account, as if the player
-        // had removed it.
+        // This PC's stays. The other is not taken: the next plan deletes it
+        // in the account, as if the player had removed it.
+        taken.confirmed.set(id, { ...inAccount, removed: true });
         continue;
       }
       for (const seen of twins) {
         taken.apply.push({ kind, key: seen.key, deleted: true });
+        const twinId = recordId(kind, seen.key);
+        const twin = confirmed.get(twinId);
+        if (twin && !twin.gone)
+          taken.confirmed.set(twinId, { ...twin, removed: true });
       }
     }
     taken.apply.push({ kind, key, content: theirs });

@@ -280,7 +280,7 @@ export function splitDuration(totalSeconds: number) {
 }
 
 /** When a run was first and last played. Empty when its sessions are gone
- *  (only the newest 2,500 are kept) or it only has imported hours. */
+ *  (counted in totals by an earlier version) or it only has imported hours. */
 export function runDates(sessions: readonly Session[]): {
   startedAt?: string;
   lastPlayedAt?: string;

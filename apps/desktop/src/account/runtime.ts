@@ -7,7 +7,6 @@ import type {
   ContributionsResponse,
   CreateSharePayload,
   ProfileBadgeId,
-  Session,
 } from "@playcounter/shared";
 import {
   chooseBackupFile,
@@ -24,10 +23,10 @@ import {
   createPersistedPayload,
   isPersistenceSuspended,
   listenToSaves,
+  removalsSynced,
   suspendPersistenceForReset,
   STORAGE_KEY,
   writePersistedRecord,
-  type PersistedPayload,
 } from "../persistence";
 import { persistableState, useAppStore, useToolUsage } from "../store";
 import { hasToolTime } from "../toolUsage";
@@ -68,12 +67,12 @@ import {
 } from "./softwareTime";
 import {
   createAccountSync,
-  keepNewestSessions,
   type AccountSync,
   type JoinStep,
   type RunningApp,
   type SyncStatus,
 } from "@playcounter/core/account/sync";
+import { SESSION_RULE } from "@playcounter/core/account/removedSessions";
 import type { SyncStateStore } from "@playcounter/core/account/syncState";
 import { indexedDbSyncState } from "./syncStateDb";
 import { endVisit, parkForVisit, undoVisitStart } from "./visit";
@@ -212,15 +211,8 @@ function onFocus() {
   void syncNow();
 }
 
-function onSaved(_payload: PersistedPayload, moved: Session[]) {
+function onSaved() {
   saveRevision += 1;
-  if (moved.length > 0) {
-    // Storage was full and the save put these sessions into the totals.
-    // Told at once, ahead of the run below: they are no deletes.
-    void sync
-      ?.movedToTotals(moved.map((session) => session.id))
-      .catch(() => {});
-  }
   saveTimer ??= setTimeout(() => {
     saveTimer = undefined;
     void runSync({});
@@ -587,6 +579,7 @@ async function syncInTurn(
   // Runs complete in order. A focus or save can already have queued the
   // next one, whose changes are visible on the card.
   useAccount.setState({ status, syncing: run !== latestRun });
+  if (status.state === "synced") removalsSynced(running.notInAccount);
   // The card may already have been built while the first sync was running.
   sendCardSoon();
   logLeftOut(status);
@@ -742,7 +735,12 @@ export async function backUpThisPc() {
 function loadTaken(saved: Saved, session?: AccountSession) {
   // Never leave the new account signed in over the previous library when
   // writing fails (for example if localStorage is full).
-  writePersistedRecord(saved);
+  writePersistedRecord({
+    ...saved,
+    // Just compared with the account: nothing here waits to be deleted.
+    sessionRule: SESSION_RULE,
+    removedSessions: undefined,
+  });
   if (session) setAccountSession(withHolds(session));
   try {
     sessionStorage.setItem(SHOW_AFTER_RELOAD, "1");
@@ -809,10 +807,8 @@ export async function takeAccountLibrary(
  * since the file was saved comes back. `confirm` shows what would be added
  * before anything changes; a no changes nothing.
  *
- * What the account lacks is sent before anything is saved here: sessions of
- * the file that fall behind this PC's newest ones are folded into its
- * totals, and have to be sessions in the account by then. So without the
- * account in reach nothing is added, and this throws with words for the
+ * What the account lacks is sent before anything is saved here. So without
+ * the account in reach nothing is added, and this throws with words for the
  * player.
  *
  * Null: this PC has no account. The import replaces there, as before
@@ -874,13 +870,6 @@ export async function addBackupToLibrary(
       t("Your account could not be reached. Nothing was changed on this PC."),
     );
   }
-  // The sessions this PC will not keep are in the account now: noted as
-  // folded here, never as deleted.
-  await running.movedToTotals(
-    keepNewestSessions({ ...sending.saved }).map((session) => session.id),
-  );
-
-  if (sync !== running) return { cancelled: true };
   // From here on nothing waits. Joined once more, so a session that ended
   // while the file was sent is in what is saved; the next sync sends it.
   const saved: Saved = {
@@ -889,7 +878,6 @@ export async function addBackupToLibrary(
     suppressStartupNotificationsOnce: true,
     suppressContributionNotificationsOnce: true,
   };
-  keepNewestSessions(saved);
   // The next start says what came.
   rememberAddedNotice(addedSummary(preview, leftOut, "file"));
   // Until the app has started again, the library it still holds is the old

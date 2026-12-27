@@ -91,7 +91,7 @@ import {
   readPhoneArchive,
   type ArchivedPhoneGames,
 } from "./sessionArchive";
-import { splitStoredSessions } from "./sessionPersistence";
+import { normalizeSessions } from "./sessionPersistence";
 import { resolveMyGamesPresentationSettings } from "./ui/myGamesPresentation";
 
 /* The saved data, read into the state the library is counted from
@@ -138,6 +138,9 @@ export type PersistedState = {
   emulatorObservations?: EmulatorObservation[];
   knownEmulators?: KnownEmulator[];
   sessions?: Session[];
+  /** account/removedSessions.ts */
+  sessionRule?: unknown;
+  removedSessions?: unknown;
   activeSession?: ActiveSession;
   activeSessions?: ActiveSession[];
   blacklist?: string[];
@@ -182,6 +185,8 @@ export type HydrateOptions = {
   apiEndpoint: string;
   /** The app already runs: what runs now keeps its open window. */
   whileRunning?: boolean;
+  /** Keep only the newest sessions; the older ones count in the totals. */
+  sessionLimit?: number;
 };
 
 const positiveInteger = (value: unknown): value is number =>
@@ -977,22 +982,22 @@ export function hydratePersistedState(
   const gameMetadataMap = new Map(
     (persisted.gameMetadata ?? []).map((game) => [gameMetadataKey(game), game]),
   );
-  const { kept: hydratedSessions, removed: hydratedOverflow } =
-    splitStoredSessions(
-      (persisted.sessions ?? []).map((saved) => {
-        const session = withUsablePc(saved);
-        return session.counts === undefined
-          ? inferSuggestionStatus(session)
-          : withCounts(
-              inferSuggestionStatus(session),
-              sanitizeCounts(session.counts),
-            );
-      }),
-    );
+  const allSessions = normalizeSessions(
+    (persisted.sessions ?? []).map((saved) => {
+      const session = withUsablePc(saved);
+      return session.counts === undefined
+        ? inferSuggestionStatus(session)
+        : withCounts(
+            inferSuggestionStatus(session),
+            sanitizeCounts(session.counts),
+          );
+    }),
+  );
+  const hydratedSessions = allSessions.slice(0, options.sessionLimit);
   const hydratedArchive = foldSessionsIntoArchive(
     Math.max(0, persisted.archivedSeconds ?? 0),
     sanitizeGameSecondsRecord(persisted.archivedGameSeconds, { signed: false }),
-    hydratedOverflow,
+    allSessions.slice(hydratedSessions.length),
     sanitizePlaythroughSeconds(persisted.archivedPlaythroughSeconds),
     sanitizeGameSecondsRecord(persisted.archivedConsoleSeconds, {
       signed: false,
