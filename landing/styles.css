@@ -232,6 +232,19 @@ main[id] {
   display: flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
+}
+.nav-actions .button {
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.nav-actions .icon {
+  width: 16px;
+  height: 16px;
 }
 .nav-download {
   display: inline-flex;
@@ -1953,6 +1966,10 @@ td {
 }
 
 @media (max-width: 1100px) {
+  .nav-wrap,
+  .desktop-nav {
+    gap: 18px;
+  }
   .game-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
