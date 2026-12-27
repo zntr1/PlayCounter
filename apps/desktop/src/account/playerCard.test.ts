@@ -78,6 +78,23 @@ describe("the player's card", () => {
     expect(card.playtimeSeconds).toBe(4 * HOUR);
   });
 
+  it("shows a hidden game only in the tiers", () => {
+    const done = { status: "completed", statusAt: "2026-05-01T00:00:00Z" } as const;
+    const card = build([
+      game("Visible", 1, 1, { facts: { ...done, tier: "A" } }),
+      game("On a hidden shelf", 4, 2, {
+        facts: { ...done, hidden: true, tier: "S", favorite: true },
+      }),
+    ]);
+    const names = (games: { name: string }[]) => games.map(({ name }) => name);
+    expect(names(card.shown)).toEqual(["Visible"]);
+    expect(names(card.top)).toEqual(["Visible"]);
+    expect(names(card.finishedThisYear)).toEqual(["Visible"]);
+    expect(card.tiers.map((row) => row.tier)).toEqual(["S", "A"]);
+    expect(card.places).toEqual([{ place: "none", seconds: 5 * HOUR }]);
+    expect(card.finished).toBe(2);
+  });
+
   it("adds up the hours of every game and counts every game, played or not", () => {
     expect(build(library).playtimeSeconds).toBe(
       (97 + 212 + 186 + 141 + 88 + 12 + 3) * HOUR,

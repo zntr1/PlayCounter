@@ -194,7 +194,7 @@ const tierTone = (tier: string): CSSProperties =>
 function favoriteGame(card: PlayerCardData, picked: CardGame | null) {
   return (
     picked ??
-    card.library.find((game) => game.favorite) ??
+    card.shown.find((game) => game.favorite) ??
     card.top[0] ??
     null
   );
@@ -348,7 +348,7 @@ function FavoriteBlock({
 }
 
 function FavoritePicker({ onClose }: { onClose: () => void }) {
-  const library = usePlayerCard((state) => state.card?.library) ?? [];
+  const library = usePlayerCard((state) => state.card?.shown) ?? [];
   const profile = useAppStore((state) => state.playerProfile);
   const update = useAppStore((state) => state.updatePlayerProfile);
   const picked = profileGame(profile.favorite, library);
@@ -839,7 +839,7 @@ function ShelfBlock({
     state.personalShelves.find((entry) => entry.id === shelfId),
   );
   if (!shelf) return <BlockHeading block="shelf" />;
-  const games = card.library.filter((game) => game.shelfIds.includes(shelf.id));
+  const games = card.shown.filter((game) => game.shelfIds.includes(shelf.id));
   return (
     <>
       <BlockHeading
@@ -1076,9 +1076,9 @@ export function Showcase({
   if (!card) return null;
 
   const blocks = showcaseOf(profile);
-  const favorite = favoriteGame(card, profileGame(profile.favorite, card.library));
+  const favorite = favoriteGame(card, profileGame(profile.favorite, card.shown));
   const shelfGames = profile.shelfId
-    ? card.library.filter((game) => game.shelfIds.includes(profile.shelfId!))
+    ? card.shown.filter((game) => game.shelfIds.includes(profile.shelfId!))
         .length
     : 0;
   const shown = editing

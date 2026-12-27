@@ -41,7 +41,6 @@ import {
   type PersistedState,
 } from "./hydratePersistedState";
 import { ownGamesFromState } from "./library/ownGames";
-import { AUTOMATIC_CROP } from "./account/profile";
 import { providerFloorKey } from "./library/playtimeFloor";
 import { setPerFolderFiles } from "./library/perFolderFiles";
 import { normalizePlayCounterLibraryEntry } from "./library/playcounterLibrary";
@@ -79,6 +78,9 @@ import {
   effectiveTotalSeconds,
   nextAdjustmentSeconds,
 } from "./playtimeAdjustments";
+import { buildPlayerCard, playtimePlaces } from "./account/playerCard";
+import { AUTOMATIC_CROP, profileGame, showcaseOf } from "./account/profile";
+import { profileBadges } from "./account/profileBadges";
 import { setTextSource, type TextValues } from "./text";
 
 /* What the iPhone app asks the core for. It runs this in JavaScriptCore:
@@ -294,7 +296,14 @@ function libraryGames(nowMs: number) {
  * The iPhone resolves current IGDB art without changing a game's identity. */
 export function profilePicture(nowMs: number) {
   const state = library();
-  const games = libraryGames(nowMs);
+  const games = libraryGames(nowMs).filter(
+    (game) =>
+      !journalHiddenIn(
+        getGameJournal(state, { ...game, gameName: game.name }),
+        state.personalShelves,
+        "all",
+      ),
+  );
   const picture = state.playerProfile.picture;
   const key = picture && providerFloorKey(picture.game);
   const picked = key && games.find((game) => providerFloorKey(game) === key);
@@ -329,53 +338,199 @@ export function profilePicture(nowMs: number) {
 }
 
 export function games(nowMs: number) {
+  return projectGames(nowMs, false);
+}
+
+/** Build the card from the very same library as the game list, in one pass. */
+export function gamesWithProfile(nowMs: number) {
+  return projectGames(nowMs, true);
+}
+
+function projectGames(nowMs: number, withProfile: boolean) {
   const state = library();
   const identity = identityOf(state);
   const filling = state.personalShelves.filter(
     (shelf) => shelf.filters && !needsPc(shelf),
   );
-  return JSON.stringify(
-    libraryGames(nowMs).map((game): IphoneGame => {
-      const journal = getGameJournal(state, { ...game, gameName: game.name });
-      const hidden = journalHiddenIn(journal, state.personalShelves, "all");
+  const own = libraryGames(nowMs);
+  const journals = new Map<(typeof own)[number], GameJournal>();
+  const games = own.map((game): IphoneGame => {
+    const journal = getGameJournal(state, { ...game, gameName: game.name });
+    if (withProfile) journals.set(game, journal);
+    const hidden = journalHiddenIn(journal, state.personalShelves, "all");
+    return {
+      key: identity({ ...game, gameName: game.name }),
+      gameId: game.gameId,
+      source: game.source,
+      igdbId: game.igdbId,
+      name: game.name,
+      coverUrl: game.coverUrl,
+      totalSeconds: game.totalSeconds,
+      sessionCount: game.sessionCount,
+      lastPlayedAt:
+        game.hasLastPlayedEvidence || game.sessionCount > 0
+          ? game.lastPlayedAt
+          : undefined,
+      addedAt: game.addedAt,
+      providers: [...new Set(game.libraryImports.map((it) => it.provider))],
+      emulators: game.emulatorIds,
+      status: journal.status,
+      tier: journal.tier,
+      favorite: journal.favorite,
+      note: journal.note,
+      shelfIds: journal.shelfIds,
+      // A shelf that narrows all games leaves out what is hidden there.
+      filledShelfIds: hidden
+        ? []
+        : filling
+            .filter((shelf) =>
+              matchesLibraryFilters(game, journal, shelf.filters!, nowMs),
+            )
+            .map((shelf) => shelf.id),
+      hidden,
+      removable:
+        held.has(`library igdb#${game.igdbId}`) &&
+        game.sessionCount === 0 &&
+        game.archivedSeconds === 0 &&
+        game.libraryImports.length === 0 &&
+        game.exeNames.length === 0 &&
+        game.emulatorIds.length === 0,
+    };
+  });
+  if (!withProfile) return JSON.stringify(games);
+
+  // Hidden games count in the hours and tiers, as on the desktop. The card
+  // leaves them out of the picture and the showcase (card.shown).
+  const hidden = new Set(own.filter((_, i) => games[i].hidden));
+  const visible = own.filter((game) => !hidden.has(game));
+  const card = buildPlayerCard(
+    own,
+    (game) => {
+      const journal = journals.get(game)!;
       return {
-        key: identity({ ...game, gameName: game.name }),
-        gameId: game.gameId,
-        source: game.source,
-        igdbId: game.igdbId,
-        name: game.name,
-        coverUrl: game.coverUrl,
-        totalSeconds: game.totalSeconds,
-        sessionCount: game.sessionCount,
-        lastPlayedAt:
-          game.hasLastPlayedEvidence || game.sessionCount > 0
-            ? game.lastPlayedAt
-            : undefined,
-        addedAt: game.addedAt,
-        providers: [...new Set(game.libraryImports.map((it) => it.provider))],
-        emulators: game.emulatorIds,
-        status: journal.status,
-        tier: journal.tier,
-        favorite: journal.favorite,
-        note: journal.note,
-        shelfIds: journal.shelfIds,
-        // A shelf that narrows all games leaves out what is hidden there.
-        filledShelfIds: hidden
-          ? []
-          : filling
-              .filter((shelf) =>
-                matchesLibraryFilters(game, journal, shelf.filters!, nowMs),
-              )
-              .map((shelf) => shelf.id),
-        hidden,
-        removable:
-          held.has(`library igdb#${game.igdbId}`) &&
-          game.sessionCount === 0 &&
-          game.archivedSeconds === 0 &&
-          game.libraryImports.length === 0 &&
-          game.exeNames.length === 0 &&
-          game.emulatorIds.length === 0,
+        ...journal,
+        hidden: hidden.has(game),
+        completedAt: journal.playthroughs.flatMap((run) =>
+          run.completedAt ? [run.completedAt] : [],
+        ),
       };
+    },
+    new Date(nowMs),
+  );
+  const profile = state.playerProfile;
+  const picked = profileGame(profile.picture?.game, card.shown);
+  const picture = picked ?? card.top[0];
+  const crop = (picked && profile.picture) || AUTOMATIC_CROP;
+  const banner = profileGame(profile.banner?.game, card.shown);
+  const favorite =
+    profileGame(profile.favorite, card.shown) ??
+    card.shown.find((game) => game.favorite) ??
+    card.top[0];
+  const keys = new Map(
+    own.map((game) => [
+      providerFloorKey(game),
+      identity({ ...game, gameName: game.name }),
+    ]),
+  );
+  const keyOf = (game: { key: string }) => keys.get(game.key)!;
+
+  // One count per game and launcher. A newer reading can rename an account.
+  // Only names leave the core, never account identifiers or login state.
+  const sources = new Map<
+    string,
+    {
+      count: number;
+      names: Map<string, { name: string; readAt: string }>;
+    }
+  >();
+  for (const game of visible) {
+    const counted = new Set<string>();
+    for (const { provider, entry } of game.libraryImports) {
+      let source = sources.get(provider);
+      if (!source) {
+        source = { count: 0, names: new Map() };
+        sources.set(provider, source);
+      }
+      if (!counted.has(provider)) source.count++;
+      counted.add(provider);
+      for (const { key, name, readAt } of entry.accounts ?? []) {
+        const old = source.names.get(key);
+        if (name?.trim() && (!old || readAt > old.readAt)) {
+          source.names.set(key, { name: name.trim(), readAt });
+        }
+      }
+    }
+  }
+  const times = new Map<string, number>(
+    playtimePlaces(visible).map((row) => [row.place, row.seconds]),
+  );
+  const launchers = Array.from(sources, ([id, source]) => ({
+    id,
+    count: source.count,
+    seconds: times.get(id) ?? 0,
+    names: [
+      ...new Set(Array.from(source.names.values(), (item) => item.name)),
+    ].sort(),
+  })).sort(
+    (a, b) =>
+      b.seconds - a.seconds || b.count - a.count || a.id.localeCompare(b.id),
+  );
+  const badges = profileBadges({
+    since: undefined,
+    helped: 0,
+    milestoneIds: state.awardedMilestones.flatMap((award) => [
+      award.id,
+      ...(award.aliasIds ?? []),
+    ]),
+    finished: card.finished,
+    emulators: card.emulators,
+  });
+  return JSON.stringify({
+    games,
+    profile: {
+      picture: picture && {
+        key: keyOf(picture),
+        cover: state.customCoverArt[keyOf(picture)],
+        x: crop.x,
+        y: crop.y,
+        zoom: crop.zoom,
+      },
+      banner: banner && {
+        key: keyOf(banner),
+        y: profile.banner?.y ?? 40,
+        art: state.customHeroArt[
+          `${banner.source ?? "custom"}:${banner.gameId}`
+        ],
+      },
+      launchers,
+      badges,
+      seconds: card.playtimeSeconds,
+      games: card.games,
+      finished: card.finished,
+      sessions: card.library.reduce((sum, game) => sum + game.sessions, 0),
+      blocks: showcaseOf(profile),
+      shelfId: profile.shelfId,
+      favorite: favorite && keyOf(favorite),
+      tiers: card.tiers.map((row) => ({
+        tier: row.tier,
+        keys: row.games.map(keyOf),
+      })),
+      top: card.top.slice(0, 5).map(keyOf),
+      places: card.places,
+      finishedThisYear: card.finishedThisYear.map(keyOf),
+    },
+  });
+}
+
+/** These badges change independently of the records cursor. */
+export function accountBadges(since: string, helped: number) {
+  return JSON.stringify(
+    profileBadges({
+      since,
+      helped,
+      milestoneIds: [],
+      finished: 0,
+      emulators: 0,
     }),
   );
 }
