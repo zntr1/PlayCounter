@@ -12,8 +12,6 @@ permissions:
 env:
   NODE_VERSION: "22"
   PNPM_VERSION: "9.15.4"
-  AZURE_RELEASE_BASE_URL: https://stplaycountereuw.blob.core.windows.net/releases-test
-  AZURE_STORAGE_CONTAINER: releases-test
 
 # Every push to test builds and publishes a test build, numbered after the
 # release it leads to plus the run (1.7.4-test.5, scripts/ci/test-version.mjs).
@@ -187,11 +185,19 @@ jobs:
           EOF
 
   publish-desktop:
-    name: Publish desktop artifacts
+    name: Publish Windows test update on GitHub
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test' && github.repository == 'zntr1/PlayCounter'
+    permissions:
+      contents: write
+    concurrency:
+      group: desktop-test-release
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: test
     needs:
       - build-desktop-windows
+    env:
+      TEST_VERSION: ${{ needs.build-desktop-windows.outputs.version }}
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -204,8 +210,6 @@ jobs:
       # The same number the installer was built with, for latest.json.
       - name: Number the test build
         shell: bash
-        env:
-          TEST_VERSION: ${{ needs.build-desktop-windows.outputs.version }}
         run: |
           set -euo pipefail
           test -n "${TEST_VERSION}"
@@ -217,38 +221,18 @@ jobs:
           name: desktop-windows-bundle
           path: .deploy/desktop/windows
 
-      - name: Create updater manifest
-        run: node scripts/ci/create-tauri-latest-json.mjs ".deploy/desktop/windows" "${{ env.AZURE_RELEASE_BASE_URL }}" .deploy/desktop/latest.json
-
-      - name: Upload desktop artifacts to Azure Blob Storage
-        env:
-          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
-          AZURE_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_KEY }}
+      - name: Verify the signed installer and prepare the test release
         run: |
           set -euo pipefail
-          container="${AZURE_STORAGE_CONTAINER:-releases}"
+          # GitHub can rename assets containing spaces or parentheses.
+          src=".deploy/desktop/windows/nsis/PlayCounter (Test)_${TEST_VERSION}_x64-setup.exe"
+          dst=".deploy/test/PlayCounter-Test_${TEST_VERSION}_x64-setup.exe"
+          mkdir -p .deploy/test
+          cp "$src" "$dst"
+          cp "$src.sig" "$dst.sig"
+          node scripts/ci/create-tauri-latest-json.mjs .deploy/test
 
-          find .deploy/desktop -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.sig' \) -print0 | while IFS= read -r -d '' file; do
-            blob_name="$(basename "$file")"
-            case "$file" in
-              *desktop-macos-x86_64-bundle*) blob_name="macos-x86_64-${blob_name}" ;;
-              *desktop-macos-aarch64-bundle*) blob_name="macos-aarch64-${blob_name}" ;;
-            esac
-
-            az storage blob upload \
-              --account-name "$AZURE_STORAGE_ACCOUNT" \
-              --account-key "$AZURE_STORAGE_KEY" \
-              --container-name "$container" \
-              --name "$blob_name" \
-              --file "$file" \
-              --overwrite true
-          done
-
-          az storage blob upload \
-            --account-name "$AZURE_STORAGE_ACCOUNT" \
-            --account-key "$AZURE_STORAGE_KEY" \
-            --container-name "$container" \
-            --name latest.json \
-            --file .deploy/desktop/latest.json \
-            --content-type application/json \
-            --overwrite true
+      - name: Publish the test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/publish-test-update.mjs

@@ -99,10 +99,17 @@ describe("latest.json", () => {
       join(root, "tauri.conf.json"),
       JSON.stringify({ version: "9.9.9", plugins: { updater: { pubkey } } }),
     );
-  const createManifest = () =>
+  const createManifest = (useDefault = false) =>
     run(
       process.execPath,
-      [script, "bundle", "https://example.test/releases/", "out/latest.json"],
+      useDefault
+        ? [script, "bundle"]
+        : [
+            script,
+            "bundle",
+            "https://example.test/releases/",
+            "out/latest.json",
+          ],
       {
         cwd: root,
         env: {
@@ -113,6 +120,53 @@ describe("latest.json", () => {
       },
     );
   const manifestPath = () => join(root, "out", "latest.json");
+
+  it("uses the matching GitHub release by default", async () => {
+    await createManifest(true);
+    const result = JSON.parse(
+      await readFile(join(root, "bundle", "latest.json")),
+    );
+    assert.equal(
+      result.platforms["windows-x86_64"].url,
+      "https://github.com/zntr1/PlayCounter/releases/download/v9.9.9/PlayCounter_9.9.9_x64-setup.exe",
+    );
+  });
+
+  it("keeps test downloads on the test app's dedicated prerelease", async () => {
+    const config = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../apps/desktop/src-tauri/tauri.test.conf.json",
+          import.meta.url,
+        ),
+      ),
+    );
+    const [endpoint] = config.plugins.updater.endpoints;
+    assert.equal(
+      endpoint,
+      "https://github.com/zntr1/PlayCounter/releases/download/desktop-test/latest.json",
+    );
+    const version = "9.9.9-test.123";
+    const name = `PlayCounter-Test_${version}_x64-setup.exe`;
+    const dir = join(root, "bundle", "nsis");
+    await rm(dir, { recursive: true });
+    await mkdir(dir);
+    await writeFile(join(dir, name), installer);
+    await writeFile(join(dir, name + ".sig"), signature);
+    await writeFile(
+      join(root, "tauri.conf.json"),
+      JSON.stringify({ version, plugins: { updater: { pubkey: testPubkey } } }),
+    );
+    await createManifest(true);
+    const result = JSON.parse(
+      await readFile(join(root, "bundle", "latest.json")),
+    );
+    assert.equal(result.version, version);
+    assert.deepEqual(result.platforms["windows-x86_64"], {
+      signature,
+      url: new URL(name, endpoint).href,
+    });
+  });
 
   it("describes the signed Windows installer for the configured version", async () => {
     await createManifest();
