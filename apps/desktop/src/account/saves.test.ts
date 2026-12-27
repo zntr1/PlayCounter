@@ -63,7 +63,7 @@ function storage(setItem: (key: string, value: string) => void = () => {}) {
   // A new object each time: what was saved before belongs to the old one.
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: { setItem },
+    value: { getItem: () => null, setItem },
   });
 }
 
@@ -119,7 +119,8 @@ describe("telling the account sync what was saved", () => {
     let writes = 0;
     storage(() => {
       writes += 1;
-      if (writes === 1) throw new DOMException("full", "QuotaExceededError");
+      // Neither the plain nor the packed text fits.
+      if (writes <= 2) throw new DOMException("full", "QuotaExceededError");
     });
     const heard: { sessions: Session[]; moved: Session[] }[] = [];
     listenToSaves((payload, moved) => {

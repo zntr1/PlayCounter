@@ -182,7 +182,7 @@ describe("approved community suggestion switch", () => {
 beforeEach(() => {
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: { setItem: vi.fn() },
+    value: { getItem: () => null, setItem: vi.fn() },
   });
   useAppStore.setState({
     installUuid: null,

@@ -16,6 +16,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: relaunchMock }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "1.8.0" }));
 
+import type { Session } from "@playcounter/shared";
+import { packSavedText } from "@playcounter/core/packedSessions";
 import { AUTOMATIC_BACKUP_STORAGE_KEY } from "../automaticBackups";
 import { LIVE_STORAGE_KEY, STORAGE_KEY } from "../persistence";
 import { DEFAULT_API_ENDPOINT } from "../store";
@@ -383,6 +385,42 @@ describe("a step of a visit fails", () => {
     );
     expect(isVisiting()).toBe(false);
     expect(parked).toBeNull();
+  });
+
+  /** The owner has a long history: their library is saved packed. */
+  function ownersLongHistory() {
+    ownersPc();
+    const text = packSavedText({
+      sessions: [{ id: 1, note: "owner's" }] as unknown as Session[],
+      settings: {},
+    });
+    localStorage.setItem(STORAGE_KEY, text);
+    return text;
+  }
+
+  it("brings a packed library back as it was, at the sign-out", async () => {
+    const text = ownersLongHistory();
+    await parkForVisit();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ sessions: ["guest's"] }));
+    await endVisit();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(text);
+  });
+
+  it("brings a packed library back when a restart interrupts the visit", async () => {
+    const text = ownersLongHistory();
+    await parkForVisit();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ sessions: ["guest's"] }));
+    marked = false;
+    expect(await checkVisitAtStart()).toBe("ended");
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(text);
+  });
+
+  it("refuses to start with a damaged packed library", async () => {
+    const text = ownersLongHistory().slice(0, -3);
+    localStorage.setItem(STORAGE_KEY, text);
+    await expect(parkForVisit()).rejects.toThrow();
+    expect(parked).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(text);
   });
 
   it("refuses to start with an unreadable owner save", async () => {

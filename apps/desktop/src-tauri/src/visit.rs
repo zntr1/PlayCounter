@@ -20,6 +20,9 @@ use crate::library::kept_logins::{seal, unseal};
 #[derive(Default)]
 pub struct VisitMark(AtomicBool);
 
+/// What a library with a long history starts with; plain JSON follows
+/// (packages/core/src/packedSessions.ts).
+const PACKED_MARK: char = '~';
 const STATE_FILE: &str = "state.json";
 const RECOVERY_FILE: &str = "state-recovery.json";
 /// The names of the owner's folders, one per line. Written before any of
@@ -133,6 +136,7 @@ pub(crate) fn parked_state_at(places: &Places) -> Result<Option<String>, String>
             continue;
         };
         if let Some(saved) = back.get("playcounter:v1") {
+            let saved = saved.strip_prefix(PACKED_MARK).unwrap_or(saved);
             if serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(saved).is_err() {
                 continue;
             }
@@ -529,6 +533,29 @@ mod tests {
             assert!(parked_state_at(&places).is_err());
             assert!(places.parked.join(STARTED_FILE).exists());
         }
+    }
+
+    /// A long history is saved packed: one character, then JSON
+    /// (packages/core/src/packedSessions.ts).
+    #[test]
+    fn a_packed_library_comes_back_unchanged() {
+        let (_temp, places) = setup();
+        let state = r#"{"playcounter:v1":"~{\"sessions\":{\"v\":1,\"entries\":[],\"rows\":[]}}"}"#;
+        park_at(&places, state).unwrap();
+        assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some(state));
+
+        // The first copy is broken: the second one is taken.
+        for broken in [
+            r#"{"playcounter:v1":"~{\"sessions\":{\"v\":1,"}"#,
+            r#"{"playcounter:v1":"~"}"#,
+            r#"{"playcounter:v1":"~~{}"}"#,
+            r#"{"playcounter:v1":"~[]"}"#,
+        ] {
+            fs::write(places.parked.join(STATE_FILE), broken).unwrap();
+            assert_eq!(parked_state_at(&places).unwrap().as_deref(), Some(state));
+        }
+        fs::write(places.parked.join(RECOVERY_FILE), r#"{"playcounter:v1":"~{"}"#).unwrap();
+        assert!(parked_state_at(&places).is_err());
     }
 
     #[test]

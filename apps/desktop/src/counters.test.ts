@@ -405,9 +405,10 @@ describe("saving and backups", () => {
         finished(i + 1, { deaths: 1 }),
       ),
     });
-    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    });
+    for (const _text of ["plain", "packed"])
+      vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
     const result = persistAppState(useAppStore.getState());
     expect(result.status).toBe("trimmed");
     if (result.status !== "trimmed") return;

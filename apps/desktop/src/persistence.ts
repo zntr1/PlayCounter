@@ -33,6 +33,13 @@ import type { ClosedPlayerMessages } from "./playerMessages";
 import type { PlayerProfile } from "@playcounter/core/account/profile";
 import type { PcNames } from "@playcounter/core/pcNames";
 import type { OwnTierList } from "@playcounter/core/ownTierList";
+import {
+  isPackedText,
+  markPacked,
+  packSavedText,
+  packSessions,
+  readSavedText,
+} from "@playcounter/core/packedSessions";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -59,6 +66,8 @@ const MAX_LIVE_SAVE_LENGTH = 8_192;
 /** Ties a LIVE_STORAGE_KEY save to the STORAGE_KEY write it continues. */
 const SAVE_ID_FIELD = "saveId";
 export const MAX_STORED_NOTIFICATIONS = 100;
+/** A longer list is saved packed (packedSessions.ts). */
+const MAX_PLAIN_SESSIONS = 2_500;
 
 export type PersistableAppState = {
   gameJournals?: Record<string, GameJournal>;
@@ -524,6 +533,8 @@ type PersistenceCache = {
   lastProjection?: PersistedProjection;
   /** The fields as STORAGE_KEY holds them. */
   fields?: Map<string, EncodedField>;
+  /** Whether STORAGE_KEY holds the sessions packed. */
+  packed?: boolean;
   /** SAVE_ID_FIELD of that STORAGE_KEY write. */
   saveId?: string;
   /** LIVE_STORAGE_KEY as written since then, if it was. */
@@ -681,6 +692,23 @@ function newSaveId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+/** Writes STORAGE_KEY as `text` makes it, packed when the plain text doesn't
+ *  fit. Returns whether it is packed. */
+function writeWhole(
+  storage: Storage,
+  packed: boolean,
+  text: (packed: boolean) => string,
+) {
+  try {
+    storage.setItem(STORAGE_KEY, text(packed));
+    return packed;
+  } catch (error) {
+    if (packed || !isQuotaExceeded(error)) throw error;
+  }
+  storage.setItem(STORAGE_KEY, text(true));
+  return true;
+}
+
 function writePayload(
   storage: Storage,
   cache: PersistenceCache,
@@ -689,6 +717,14 @@ function writePayload(
   const fields = new Map<string, EncodedField>();
   const liveValues = new Map<string, unknown>();
   const liveChanges: LiveChange[] = [];
+  // Once packed it stays packed: a list that got shorter could need more room
+  // than before otherwise, and not fit.
+  cache.packed ??= isPackedText(storage.getItem(STORAGE_KEY));
+  const packed = cache.packed || payload.sessions.length > MAX_PLAIN_SESSIONS;
+  const packedSessions = () => ({
+    value: payload.sessions,
+    json: packSessions(payload.sessions),
+  });
   let changed = !cache.fields;
   for (const [key, value] of Object.entries(payload)) {
     const previous = cache.fields?.get(key);
@@ -700,9 +736,12 @@ function writePayload(
       liveValues.set(key, value);
       collectChanges(previous.value, value, [key], liveChanges);
     } else {
-      const json = JSON.stringify(value);
-      fields.set(key, { value, json });
-      if (!previous || previous.json !== json) changed = true;
+      const field =
+        key === "sessions" && packed
+          ? packedSessions()
+          : { value, json: JSON.stringify(value) };
+      fields.set(key, field);
+      if (!previous || previous.json !== field.json) changed = true;
     }
   }
   if (cache.fields?.size !== fields.size) changed = true;
@@ -732,13 +771,16 @@ function writePayload(
   }
   const saveId = newSaveId();
   // A LIVE_STORAGE_KEY left from before carries another save id: ignored.
-  const serialized = `{${[
-    `${JSON.stringify(SAVE_ID_FIELD)}:${JSON.stringify(saveId)}`,
-    ...[...fields]
-      .filter(([, field]) => field.json !== undefined)
-      .map(([key, field]) => `${JSON.stringify(key)}:${field.json}`),
-  ].join(",")}}`;
-  storage.setItem(STORAGE_KEY, serialized);
+  cache.packed = writeWhole(storage, packed, (asPacked) => {
+    if (asPacked && !packed) fields.set("sessions", packedSessions());
+    const json = `{${[
+      `${JSON.stringify(SAVE_ID_FIELD)}:${JSON.stringify(saveId)}`,
+      ...[...fields]
+        .filter(([, field]) => field.json !== undefined)
+        .map(([key, field]) => `${JSON.stringify(key)}:${field.json}`),
+    ].join(",")}}`;
+    return asPacked ? markPacked(json) : json;
+  });
   cache.fields = fields;
   cache.saveId = saveId;
   cache.liveJson = undefined;
@@ -865,7 +907,7 @@ function withLiveChanges(record: Record<string, unknown>, raw: string | null) {
   if (!isPlainRecord(live) || live[SAVE_ID_FIELD] !== saveId) return record;
   if (applyLiveChanges(record, live.changes)) return record;
   // Changes that don't fit are dropped: STORAGE_KEY is whole on its own.
-  const whole = JSON.parse(raw) as Record<string, unknown>;
+  const whole = readSavedText(raw) as Record<string, unknown>;
   delete whole[SAVE_ID_FIELD];
   return whole;
 }
@@ -877,7 +919,7 @@ export function readPersistedRecord(
   let record: Record<string, unknown>;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
-    record = JSON.parse(raw ?? "{}") as Record<string, unknown>;
+    record = readSavedText(raw ?? "{}") as Record<string, unknown>;
   } catch {
     onParseError?.();
     return {};
@@ -890,7 +932,9 @@ export function readPersistedText(): string | null {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return null;
   try {
-    return JSON.stringify(withLiveChanges(JSON.parse(raw), raw));
+    return JSON.stringify(
+      withLiveChanges(readSavedText(raw) as Record<string, unknown>, raw),
+    );
   } catch {
     // Unreadable data is kept exactly as it is.
     return raw;
@@ -908,5 +952,14 @@ export function writePersistedRecord(data: Record<string, unknown>) {
   if (persistenceSuspended) throw new Error(t("PlayCounter is resetting. Please wait a moment."));
   persistenceCaches.delete(localStorage);
   const { [SAVE_ID_FIELD]: _saveId, ...record } = data;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+  const sessions = Array.isArray(record.sessions) ? record.sessions : [];
+  writeWhole(
+    localStorage,
+    sessions.length > MAX_PLAIN_SESSIONS ||
+      isPackedText(localStorage.getItem(STORAGE_KEY)),
+    (packed) =>
+      packed
+        ? packSavedText({ ...record, sessions })
+        : JSON.stringify(record),
+  );
 }

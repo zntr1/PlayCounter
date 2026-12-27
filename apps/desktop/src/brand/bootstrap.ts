@@ -3,6 +3,7 @@ import {
   systemLocales,
   type AppLanguage,
 } from "../appLanguages";
+import { readSavedSettings } from "@playcounter/core/packedSessions";
 import deBoot from "../locales/de/boot.json";
 import enBoot from "../locales/en/boot.json";
 import ptBRBoot from "../locales/pt-BR/boot.json";
@@ -64,10 +65,9 @@ void startApp().catch((error: unknown) => {
 
 function savedLanguageSetting() {
   try {
-    const saved = JSON.parse(
-      localStorage.getItem("playcounter:v1") || "null",
-    ) as { settings?: { language?: unknown } } | null;
-    const language = saved?.settings?.language;
+    const language = readSavedSettings(
+      localStorage.getItem("playcounter:v1"),
+    )?.language;
     return typeof language === "string" ? language : undefined;
   } catch {
     return undefined;

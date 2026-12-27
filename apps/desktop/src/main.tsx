@@ -5,6 +5,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./ui/App";
 import { hydrateCurrentCovers } from "./currentCovers";
+import { readSavedSettings } from "@playcounter/core/packedSessions";
 import { applyTheme, normalizeAccentColor } from "./theme";
 import { applyFormats, applyLanguage, setSystemDatePattern } from "./i18n";
 import "./styles.css";
@@ -23,24 +24,13 @@ const languageReady = applyLanguage(persistedAppearance.language).catch(
 
 function readPersistedAppearance() {
   try {
-    const raw = localStorage.getItem("playcounter:v1");
-    const parsed = raw
-      ? (JSON.parse(raw) as {
-          settings?: {
-            theme?: unknown;
-            accentColor?: unknown;
-            language?: unknown;
-            formatRegion?: unknown;
-            clockFormat?: unknown;
-          };
-        })
-      : null;
-    const language = parsed?.settings?.language;
-    const region = parsed?.settings?.formatRegion;
-    const clock = parsed?.settings?.clockFormat;
+    const settings = readSavedSettings(localStorage.getItem("playcounter:v1"));
+    const language = settings?.language;
+    const region = settings?.formatRegion;
+    const clock = settings?.clockFormat;
     return {
-      theme: parsed?.settings?.theme === "light" ? "light" : "dark",
-      accentColor: normalizeAccentColor(parsed?.settings?.accentColor),
+      theme: settings?.theme === "light" ? "light" : "dark",
+      accentColor: normalizeAccentColor(settings?.accentColor),
       language: typeof language === "string" ? language : undefined,
       formatRegion: typeof region === "string" ? region : null,
       clockFormat: clock === "24h" || clock === "12h" ? clock : "auto",

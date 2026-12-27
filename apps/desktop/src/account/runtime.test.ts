@@ -2036,17 +2036,17 @@ describe("storage runs full on a signed-in PC", () => {
     await signInWithCode("phil@example.com", "481526", async () => true);
     server.requests.length = 0;
 
-    // A session ends, and the save does not fit: the first write fails.
+    // A session ends, and the save does not fit, plain or packed.
     const real = globalThis.localStorage;
-    let full = true;
+    let tooLarge = 2;
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
       value: {
         getItem: (key: string) => real.getItem(key),
         removeItem: (key: string) => real.removeItem(key),
         setItem: (key: string, value: string) => {
-          if (full && key === STORAGE_KEY) {
-            full = false;
+          if (tooLarge > 0 && key === STORAGE_KEY) {
+            tooLarge -= 1;
             throw new DOMException("full", "QuotaExceededError");
           }
           real.setItem(key, value);

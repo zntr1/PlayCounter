@@ -855,7 +855,7 @@ describe("all time leaderboard", () => {
 describe("a very long history", () => {
   const nowMs = Date.UTC(2026, 11, 27, 12);
   const long = Array.from({ length: 150_000 }, (_unused, index) =>
-    session(new Date(nowMs - (index + 1) * 3_600_000).toISOString(), 1_800, {
+    session(new Date(nowMs - (index + 1) * 60_000).toISOString(), 60, {
       id: index,
     }),
   );
@@ -878,7 +878,7 @@ describe("a very long history", () => {
       undefined as never,
       () => ({ name: "Test Game", coverUrl: "" }),
     );
-    expect(analytics.firstSessionMs).toBe(nowMs - 150_000 * 3_600_000);
+    expect(analytics.firstSessionMs).toBe(nowMs - 150_000 * 60_000);
     expect(analytics.allTimeStats.sessionCount).toBe(150_000);
   });
 });

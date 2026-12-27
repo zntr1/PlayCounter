@@ -648,9 +648,10 @@ describe("durable playthrough time", () => {
         state.archivedPlaythroughSeconds,
       ),
     ).toBe((MAX_STORED_SESSIONS + 1) * 90);
-    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    });
+    for (const _text of ["plain", "packed"])
+      vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
     const result = persistAppState(state);
     expect(result.status).toBe("trimmed");
     expect(

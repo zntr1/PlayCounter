@@ -10,6 +10,7 @@ import {
   STORAGE_KEY,
   writePersistedRecord,
 } from "./persistence";
+import { isPackedText } from "@playcounter/core/packedSessions";
 import * as sessionPersistence from "@playcounter/core/sessionPersistence";
 import type { AppNotification } from "@playcounter/core/notificationTypes";
 import type { ExeCacheEntry } from "./store";
@@ -105,7 +106,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const session = makeSession(1);
     const state = makeState([session]);
@@ -178,7 +179,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const state = makeState([makeSession(1)]);
     persistAppState(state);
@@ -203,7 +204,7 @@ describe("session persistence", () => {
     });
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const state = makeState([makeSession(1)]);
     expect(persistAppState(state).status).toBe("failed");
@@ -215,7 +216,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const state = makeState([makeSession(1)]);
     persistAppState(state);
@@ -229,7 +230,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -259,7 +260,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const target = {
       exeName: "Launcher.exe",
@@ -281,7 +282,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const binary = {
       emulatorId: "dolphin",
@@ -317,7 +318,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -339,7 +340,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -369,7 +370,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const session: Session = {
       ...makeSession(7),
@@ -398,7 +399,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -430,7 +431,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -447,7 +448,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -465,7 +466,7 @@ describe("session persistence", () => {
     const setItem = vi.fn();
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
 
     persistAppState({
@@ -506,13 +507,17 @@ describe("session persistence", () => {
   it("reports exactly which sessions were trimmed on quota retry", () => {
     const setItem = vi
       .fn()
+      // Neither the plain nor the packed text fits.
+      .mockImplementationOnce(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      })
       .mockImplementationOnce(() => {
         throw new DOMException("full", "QuotaExceededError");
       })
       .mockImplementationOnce(() => undefined);
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const sessions = Array.from({ length: 20 }, (_, index) =>
       makeSession(index),
@@ -524,7 +529,7 @@ describe("session persistence", () => {
       expect(result.sessions).toHaveLength(18);
       expect(result.archivedSeconds).toBe(120);
       expect(result.archivedGameSeconds["unknown:1"]).toBe(120);
-      const serialized = JSON.parse(setItem.mock.calls[1][1]);
+      const serialized = JSON.parse(setItem.mock.calls[2][1]);
       expect(serialized.archivedSeconds).toBe(120);
       expect(serialized.archivedGameSeconds["unknown:1"]).toBe(120);
       expect(serialized.playtimeAdjustments).toEqual({
@@ -533,19 +538,23 @@ describe("session persistence", () => {
       expect(serialized.awardedMilestones).toHaveLength(1);
       expect(serialized.awardedMilestoneIds).toEqual(["milestone:total:10"]);
     }
-    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(setItem).toHaveBeenCalledTimes(3);
   });
 
   it("drops notifications before trimming sessions under quota pressure", () => {
     const setItem = vi
       .fn()
+      // Neither the plain nor the packed text fits.
+      .mockImplementationOnce(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      })
       .mockImplementationOnce(() => {
         throw new DOMException("full", "QuotaExceededError");
       })
       .mockImplementationOnce(() => undefined);
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      value: { setItem },
+      value: { getItem: () => null, setItem },
     });
     const notification: AppNotification = {
       id: "suggestion-rejected:test",
@@ -561,7 +570,7 @@ describe("session persistence", () => {
     expect(result.status).toBe("trimmed");
     expect(result.sessions).toHaveLength(2);
     expect(result.notifications).toEqual([]);
-    const serialized = JSON.parse(setItem.mock.calls[1][1]);
+    const serialized = JSON.parse(setItem.mock.calls[2][1]);
     expect(serialized.notifications).toEqual([]);
     expect(serialized.sessions).toHaveLength(2);
     expect(serialized.playtimeAdjustments).toEqual({
@@ -909,5 +918,161 @@ describe("saves while games, software and emulators run", () => {
     } finally {
       listenToSaves(null);
     }
+  });
+});
+
+// docs/unlimited-sessions-plan.md, step 4.
+describe("a long history is saved packed", () => {
+  /** localStorage with room for `limit` characters. */
+  function storageWithRoom(limit = Infinity) {
+    const values = new Map<string, string>();
+    const room = { limit };
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        get length() {
+          return values.size;
+        },
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          if (value.length > room.limit) {
+            throw new DOMException("full", "QuotaExceededError");
+          }
+          values.set(key, value);
+        },
+        removeItem: (key: string) => void values.delete(key),
+        clear: () => values.clear(),
+      },
+    });
+    return { values, room, text: () => values.get(STORAGE_KEY)! };
+  }
+  const many = (count: number, extra: Partial<Session> = {}) =>
+    Array.from({ length: count }, (_unused, index) => ({
+      ...makeSession(count - index),
+      ...extra,
+    }));
+  const readSessions = () => readPersistedRecord().sessions;
+
+  it("from 2,501 sessions on; everyone else's stays plain", () => {
+    const { text } = storageWithRoom();
+    writePersistedRecord({ sessions: many(2_500) });
+    expect(isPackedText(text())).toBe(false);
+    writePersistedRecord({ sessions: many(2_501) });
+    expect(isPackedText(text())).toBe(true);
+    expect(readSessions()).toEqual(many(2_501));
+  });
+
+  it("and stays packed when the list gets shorter, also after a restart", () => {
+    const { text } = storageWithRoom();
+    const note = "x".repeat(1_500);
+    writePersistedRecord({ sessions: many(2_501, { note }) });
+    const before = text().length;
+
+    // The cache is new here, as after a restart.
+    const list = many(2_501, { note }).slice(1);
+    persistAppState(makeState(list));
+    expect(isPackedText(text())).toBe(true);
+    expect(text().length).toBeLessThan(before + 1_000);
+    expect(readSessions()).toEqual(list);
+
+    persistAppState(makeState(list.slice(0, 3)));
+    expect(isPackedText(text())).toBe(true);
+    expect(readSessions()).toEqual(list.slice(0, 3));
+  });
+
+  it("when the plain text does not fit", () => {
+    const { text, room } = storageWithRoom();
+    const state = makeState(many(300));
+    persistAppState(state);
+    expect(isPackedText(text())).toBe(false);
+    room.limit = text().length + 10;
+
+    const longer = { ...state, recentSessions: many(320) };
+    expect(persistAppState(longer).status).toBe("saved");
+    expect(isPackedText(text())).toBe(true);
+    expect(readSessions()).toEqual(many(320));
+
+    writePersistedRecord({ sessions: many(330) });
+    expect(readSessions()).toEqual(many(330));
+  });
+
+  it("a backup or library that is put back is packed when it doesn't fit", () => {
+    const { text } = storageWithRoom(20_000);
+    writePersistedRecord({ sessions: many(200), settings });
+    expect(isPackedText(text())).toBe(true);
+    expect(readPersistedRecord()).toEqual({ sessions: many(200), settings });
+  });
+
+  it("is written anew only when something changed", () => {
+    const { text } = storageWithRoom();
+    writePersistedRecord({ sessions: many(2_501) });
+    const state = makeState(many(2_500));
+    persistAppState(state);
+    const saved = text();
+    persistAppState({ ...state, recentSessions: [...state.recentSessions] });
+    persistAppState({
+      ...state,
+      recentSessions: state.recentSessions.map((entry) => ({ ...entry })),
+    });
+    expect(text()).toBe(saved);
+    const edited = many(2_500);
+    edited[2_499] = { ...edited[2_499], durationSeconds: 61 };
+    persistAppState({ ...state, recentSessions: edited });
+    expect(readSessions()).toEqual(edited);
+  });
+
+  it("holds what ran since then, and is read without it when that doesn't fit", () => {
+    const { values } = storageWithRoom();
+    writePersistedRecord({ sessions: many(2_501) });
+    const state = makeState(many(2_500));
+    persistAppState(state);
+    persistAppState({
+      ...state,
+      activeSessions: [{ checkpointedAt: "2026-09-06T10:00:00Z" }],
+    });
+    expect(values.get(LIVE_STORAGE_KEY)).toContain("2026-09-06T10:00:00Z");
+    expect(readPersistedRecord()).toMatchObject({
+      sessions: state.recentSessions,
+      activeSessions: [{ checkpointedAt: "2026-09-06T10:00:00Z" }],
+    });
+
+    const live = JSON.parse(values.get(LIVE_STORAGE_KEY)!);
+    live.changes = [[["archivedSeconds"], 5], [["nowhere", "at", "all"], 1]];
+    values.set(LIVE_STORAGE_KEY, JSON.stringify(live));
+    expect(readPersistedRecord()).toMatchObject({
+      sessions: state.recentSessions,
+      activeSessions: [],
+      archivedSeconds: 0,
+    });
+  });
+
+  it("is a plain backup file", () => {
+    storageWithRoom();
+    writePersistedRecord({ sessions: many(2_501), settings });
+    expect(JSON.parse(readPersistedText()!)).toEqual({
+      sessions: many(2_501),
+      settings,
+    });
+  });
+
+  it("is plain again after a reset", () => {
+    const { text } = storageWithRoom();
+    writePersistedRecord({ sessions: many(2_501) });
+    persistAppState(makeState(many(2)));
+    localStorage.clear();
+    writePersistedRecord({ sessions: many(2) });
+    expect(isPackedText(text())).toBe(false);
+  });
+
+  it("damaged, it counts as unreadable and stays as it is", () => {
+    const { values, text } = storageWithRoom();
+    writePersistedRecord({ sessions: many(2_501) });
+    const damaged = text().slice(0, -5);
+    values.set(STORAGE_KEY, damaged);
+    const onParseError = vi.fn();
+    expect(readPersistedRecord(onParseError)).toEqual({});
+    expect(onParseError).toHaveBeenCalledOnce();
+    expect(readPersistedText()).toBe(damaged);
+    expect(text()).toBe(damaged);
   });
 });
