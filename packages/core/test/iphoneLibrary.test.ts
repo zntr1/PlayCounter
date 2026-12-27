@@ -354,8 +354,13 @@ describe("the iPhone player card", () => {
       blocks: ["shelf", "favorite"],
       shelfId: "my-shelf",
     });
+    const before = snapshot().profile;
     apply(hideGames(JSON.stringify([ELDEN]), true, "Hidden", NOW));
     const { profile } = snapshot();
+    // The same totals and tiers as on the desktop, one game less.
+    for (const same of ["seconds", "places", "sessions", "finished", "tiers"])
+      expect(profile[same]).toEqual(before[same]);
+    expect(profile.games).toBe(before.games - 1);
     expect(profile.picture).toEqual({
       key: "igdb#113112",
       x: 50,
@@ -363,7 +368,10 @@ describe("the iPhone player card", () => {
       zoom: 1,
     });
     expect(profile.banner).toBeNull();
-    expect(JSON.stringify(profile)).not.toContain(ELDEN);
+    expect(profile.favorite).not.toBe(ELDEN);
+    expect(profile.top).not.toContain(ELDEN);
+    expect(profile.finishedThisYear).not.toContain(ELDEN);
+    expect(JSON.parse(profilePicture(NOW)).igdbId).toBe(113112);
   });
 
   it("keeps the most recent launcher name without exposing account keys", () => {

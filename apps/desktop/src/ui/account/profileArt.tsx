@@ -44,7 +44,7 @@ export function useProfileArt(profile: PlayerProfile) {
   const card = usePlayerCard((state) => state.card);
   const remembered = useAccount((state) => state.session?.picture ?? "");
   const coverOf = useCoverLookup();
-  const library = card?.library ?? [];
+  const library = card?.shown ?? [];
   const picked = profileGame(profile.picture?.game, library);
   // "Automatic": the most played game.
   const pictureGame: CardGame | null = picked ?? card?.top[0] ?? null;
@@ -124,7 +124,7 @@ export function useWideArt(game: CardGame | null, load = true) {
 
 /** Every cover of the player's library, as the library shows them. */
 export function useLibraryCovers(): string[] {
-  const library = usePlayerCard((state) => state.card?.library);
+  const library = usePlayerCard((state) => state.card?.shown);
   const coverOf = useCoverLookup();
   return useMemo(
     () =>

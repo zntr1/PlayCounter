@@ -417,7 +417,7 @@ export function ProfileArtDialog({
 }) {
   const saved = useAppStore((state) => state.playerProfile);
   const update = useAppStore((state) => state.updatePlayerProfile);
-  const library = usePlayerCard((state) => state.card?.library) ?? [];
+  const library = usePlayerCard((state) => state.card?.shown) ?? [];
   const [tab, setTab] = useState(firstTab);
   const [draft, setDraft] = useState<PlayerProfile>(() => ({
     picture: saved.picture,

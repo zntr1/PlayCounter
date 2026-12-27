@@ -78,7 +78,7 @@ import {
   effectiveTotalSeconds,
   nextAdjustmentSeconds,
 } from "./playtimeAdjustments";
-import { buildPlayerCard } from "./account/playerCard";
+import { buildPlayerCard, playtimePlaces } from "./account/playerCard";
 import { AUTOMATIC_CROP, profileGame, showcaseOf } from "./account/profile";
 import { profileBadges } from "./account/profileBadges";
 import { setTextSource, type TextValues } from "./text";
@@ -288,7 +288,14 @@ function libraryGames(nowMs: number) {
  * The iPhone resolves current IGDB art without changing a game's identity. */
 export function profilePicture(nowMs: number) {
   const state = library();
-  const games = libraryGames(nowMs);
+  const games = libraryGames(nowMs).filter(
+    (game) =>
+      !journalHiddenIn(
+        getGameJournal(state, { ...game, gameName: game.name }),
+        state.personalShelves,
+        "all",
+      ),
+  );
   const picture = state.playerProfile.picture;
   const key = picture && providerFloorKey(picture.game);
   const picked = key && games.find((game) => providerFloorKey(game) === key);
@@ -384,14 +391,17 @@ function projectGames(nowMs: number, withProfile: boolean) {
   });
   if (!withProfile) return JSON.stringify(games);
 
-  // Hidden games must not reappear as an automatic portrait or in a showcase.
-  const visible = own.filter((_, i) => !games[i].hidden);
+  // Hidden games count in the hours and tiers, as on the desktop. The card
+  // leaves them out of the picture and the showcase (card.shown).
+  const hidden = new Set(own.filter((_, i) => games[i].hidden));
+  const visible = own.filter((game) => !hidden.has(game));
   const card = buildPlayerCard(
-    visible,
+    own,
     (game) => {
       const journal = journals.get(game)!;
       return {
         ...journal,
+        hidden: hidden.has(game),
         completedAt: journal.playthroughs.flatMap((run) =>
           run.completedAt ? [run.completedAt] : [],
         ),
@@ -400,16 +410,16 @@ function projectGames(nowMs: number, withProfile: boolean) {
     new Date(nowMs),
   );
   const profile = state.playerProfile;
-  const picked = profileGame(profile.picture?.game, card.library);
+  const picked = profileGame(profile.picture?.game, card.shown);
   const picture = picked ?? card.top[0];
   const crop = (picked && profile.picture) || AUTOMATIC_CROP;
-  const banner = profileGame(profile.banner?.game, card.library);
+  const banner = profileGame(profile.banner?.game, card.shown);
   const favorite =
-    profileGame(profile.favorite, card.library) ??
-    card.library.find((game) => game.favorite) ??
+    profileGame(profile.favorite, card.shown) ??
+    card.shown.find((game) => game.favorite) ??
     card.top[0];
   const keys = new Map(
-    visible.map((game) => [
+    own.map((game) => [
       providerFloorKey(game),
       identity({ ...game, gameName: game.name }),
     ]),
@@ -444,7 +454,7 @@ function projectGames(nowMs: number, withProfile: boolean) {
     }
   }
   const times = new Map<string, number>(
-    card.places.map((row) => [row.place, row.seconds]),
+    playtimePlaces(visible).map((row) => [row.place, row.seconds]),
   );
   const launchers = Array.from(sources, ([id, source]) => ({
     id,

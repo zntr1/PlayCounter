@@ -19,7 +19,8 @@ import { comparePositions } from "../tierList";
 
 /** What the player keeps about a game (its journal), as the card needs it. */
 export type CardFacts = {
-  /** Hidden from All games by a shelf. Still available for tiers and hours. */
+  /** Hidden from All games by a shelf. Counts in the hours and the tiers, but
+   *  the profile shows it nowhere else (PlayerCardData.shown). */
   hidden?: boolean;
   tier?: string;
   /** The game's place inside its tier (tierList.ts). */
@@ -63,7 +64,7 @@ export type PlayerCardData = {
   playtimeSeconds: number;
   /** Visible in All games, before search or filters. */
   games: number;
-  /** Every game with playtime, most played first. */
+  /** Every shown game with playtime, most played first. */
   top: CardGame[];
   /** The rated games by tier, best tier first; in the player's order, the
    *  games without a place most played first. */
@@ -72,7 +73,7 @@ export type PlayerCardData = {
   rated: number;
   /** Most time first; adds up to playtimeSeconds. */
   places: { place: CardPlace; seconds: number }[];
-  /** Finished this year, newest first. */
+  /** Shown games finished this year, newest first. */
   finishedThisYear: CardGame[];
   /** Games with status Finished or a finished playthrough, any year. */
   finished: number;
@@ -80,8 +81,10 @@ export type PlayerCardData = {
   backlog: number;
   /** Emulators with time on them. */
   emulators: number;
-  /** Every game, most played first: what the profile picks from. */
+  /** Every game, most played first, hidden ones too: for the Tier list. */
   library: CardGame[];
+  /** The library without hidden games: what the profile picks from. */
+  shown: CardGame[];
 };
 
 type LibraryGame = {
@@ -138,23 +141,34 @@ function gamePlaces(game: LibraryGame): [CardPlace, number][] {
   return places;
 }
 
+/** The hours of these games by place, most first. */
+export function playtimePlaces(
+  games: readonly LibraryGame[],
+): PlayerCardData["places"] {
+  const places = new Map<CardPlace, number>();
+  for (const game of games) {
+    for (const [place, seconds] of gamePlaces(game)) {
+      places.set(place, (places.get(place) ?? 0) + seconds);
+    }
+  }
+  return [...places]
+    .filter(([, seconds]) => seconds > 0)
+    .sort((left, right) => right[1] - left[1])
+    .map(([place, seconds]) => ({ place, seconds }));
+}
+
 export function buildPlayerCard<Game extends LibraryGame>(
   games: readonly Game[],
   factsOf: (game: Game) => CardFacts,
   now: Date = new Date(),
 ): PlayerCardData {
   const year = now.getFullYear();
-  const places = new Map<CardPlace, number>();
   const emulators = new Set<string>();
-  let visible = 0;
+  const hidden = new Set<CardGame>();
   let finished = 0;
   let backlog = 0;
   const library = games.map((game): CardGame => {
     const facts = factsOf(game);
-    if (!facts.hidden) visible += 1;
-    for (const [place, seconds] of gamePlaces(game)) {
-      places.set(place, (places.get(place) ?? 0) + seconds);
-    }
     if (game.totalSeconds > 0) {
       for (const id of game.emulatorIds ?? []) emulators.add(id);
     }
@@ -175,7 +189,7 @@ export function buildPlayerCard<Game extends LibraryGame>(
     const tier = (GAME_TIERS as readonly string[]).includes(facts.tier ?? "")
       ? (facts.tier as GameTier)
       : undefined;
-    return {
+    const entry: CardGame = {
       key: providerFloorKey(game),
       gameId: game.gameId,
       source: game.source,
@@ -201,15 +215,18 @@ export function buildPlayerCard<Game extends LibraryGame>(
       })),
       ...(finishedAt ? { finishedAt } : {}),
     };
+    if (facts.hidden) hidden.add(entry);
+    return entry;
   });
   library.sort(
     (left, right) =>
       right.seconds - left.seconds || left.name.localeCompare(right.name),
   );
+  const shown = library.filter((game) => !hidden.has(game));
   return {
     playtimeSeconds: games.reduce((sum, game) => sum + game.totalSeconds, 0),
-    games: visible,
-    top: library.filter((game) => game.seconds > 0),
+    games: shown.length,
+    top: shown.filter((game) => game.seconds > 0),
     tiers: GAME_TIERS.map((tier) => {
       // The player's order from the Tier list page, then the most played.
       const rated = library
@@ -218,11 +235,8 @@ export function buildPlayerCard<Game extends LibraryGame>(
       return { tier, games: rated, count: rated.length };
     }).filter((row) => row.count > 0),
     rated: library.filter((game) => game.tier).length,
-    places: [...places]
-      .filter(([, seconds]) => seconds > 0)
-      .sort((left, right) => right[1] - left[1])
-      .map(([place, seconds]) => ({ place, seconds })),
-    finishedThisYear: library
+    places: playtimePlaces(games),
+    finishedThisYear: shown
       .filter((game) => game.finishedAt)
       .sort(
         (left, right) =>
@@ -232,5 +246,6 @@ export function buildPlayerCard<Game extends LibraryGame>(
     backlog,
     emulators: emulators.size,
     library,
+    shown,
   };
 }
