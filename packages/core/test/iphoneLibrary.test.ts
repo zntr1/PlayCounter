@@ -6,6 +6,7 @@ import {
   addShelf,
   editGame,
   games,
+  gamesWithProfile,
   hideGames,
   load,
   merge,
@@ -326,5 +327,101 @@ describe("hiding", () => {
       own: 1,
       hiddenIn: ["all", "new"],
     });
+  });
+});
+
+describe("the iPhone player card", () => {
+  const snapshot = () => JSON.parse(gamesWithProfile(NOW));
+  it("uses the chosen crop and showcase, and falls back when a game is hidden", () => {
+    const game = { ...PICK, gameId: 1001, igdbId: 119133, name: "Elden Ring" };
+    open([
+      ...fixture(),
+      {
+        kind: "value",
+        key: "profile",
+        content: {
+          picture: { game, x: -1, y: 80, zoom: 2 },
+          banner: { game, y: 42 },
+          showcase: ["shelf", "unknown", "favorite", "shelf"],
+          shelfId: "my-shelf",
+        },
+      },
+    ]);
+    expect(snapshot().games).toEqual(all());
+    expect(snapshot().profile).toMatchObject({
+      picture: { key: ELDEN, x: 0, y: 80, zoom: 2 },
+      banner: { key: ELDEN, y: 42 },
+      blocks: ["shelf", "favorite"],
+      shelfId: "my-shelf",
+    });
+    apply(hideGames(JSON.stringify([ELDEN]), true, "Hidden", NOW));
+    const { profile } = snapshot();
+    expect(profile.picture).toEqual({
+      key: "igdb#113112",
+      x: 50,
+      y: 22,
+      zoom: 1,
+    });
+    expect(profile.banner).toBeNull();
+    expect(JSON.stringify(profile)).not.toContain(ELDEN);
+  });
+
+  it("keeps the most recent launcher name without exposing account keys", () => {
+    const start = fixture();
+    const entry = start.find((item) => item.kind === "import")!
+      .content as Record<string, unknown>;
+    const reading = {
+      key: "internal-key",
+      name: "Nova",
+      seconds: 90000,
+      readAt: "2026-06-05T00:00:00Z",
+    };
+    entry.accounts = [reading];
+    open([
+      ...start,
+      {
+        kind: "import",
+        key: "steam:1001",
+        content: {
+          ...entry,
+          externalId: "1001",
+          gameId: 1001,
+          igdbId: 119133,
+          name: "Elden Ring",
+          providerSeconds: 0,
+          accounts: [
+            {
+              ...reading,
+              seconds: 0,
+              readAt: "2026-06-04T00:00:00Z",
+              name: "Old",
+            },
+          ],
+        },
+      },
+    ]);
+    const { profile } = snapshot();
+    expect(profile.launchers).toMatchObject([
+      { id: "steam", names: ["Nova"], count: 2 },
+    ]);
+    expect(JSON.stringify(profile)).not.toContain("internal-key");
+    expect(
+      profile.places.reduce(
+        (sum: number, row: { seconds: number }) => sum + row.seconds,
+        0,
+      ),
+    ).toBeCloseTo(profile.seconds);
+  });
+
+  it("starts empty after switching libraries", () => {
+    open(fixture());
+    expect(snapshot().profile.picture).toBeDefined();
+    open([]);
+    expect(snapshot().profile).toMatchObject({
+      games: 0,
+      top: [],
+      launchers: [],
+    });
+    expect(snapshot().profile.picture).toBeUndefined();
   });
 });
