@@ -510,6 +510,13 @@ function logLeftOut(status: SyncStatus) {
 function runSync(options: { pull?: boolean }, snapshot?: Saved) {
   const running = sync;
   if (!running || isPersistenceSuspended()) return Promise.resolve(null);
+  if (useAppStore.getState().saveFailed) {
+    // After a restart this PC would not have what it sends now, and would
+    // send its old state on top. The next save that works syncs again.
+    const status: SyncStatus = { state: "stopped", reason: "not-saved" };
+    useAccount.setState({ status });
+    return Promise.resolve(status);
+  }
   if (!snapshot && queued?.owner === running) {
     if (options.pull) queued.options.pull = true;
     return queued.result;

@@ -131,6 +131,18 @@ it("keeps saved data untouched when loading it fails", async () => {
   expectNothingRan();
 });
 
+it("exports the saved data, not the empty app, when loading it failed", async () => {
+  breakLoading.current = true;
+  storage.set(STORAGE_KEY, save);
+  await startApp();
+  const { createBackupContents } = await import("./backup");
+
+  const { data } = JSON.parse(createBackupContents());
+
+  expect(data.sessions.length).toBeGreaterThan(0);
+  expect(data.sessions).toEqual(JSON.parse(save).sessions);
+});
+
 it("still restores a backup over data that failed to load", async () => {
   storage.set(STORAGE_KEY, "{");
   const { persistence } = await startApp();

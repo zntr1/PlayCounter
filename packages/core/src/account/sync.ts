@@ -65,7 +65,9 @@ export type SyncStatus =
   | { state: "behind"; records: number; leftOut?: readonly LeftOut[] }
   | {
       state: "stopped";
-      reason: "data-missing" | "account-full" | "record-too-large";
+      /** "not-saved": the app cannot save its changes on this PC, so it does
+       *  not sync them either. Set by the app, never by a run. */
+      reason: "data-missing" | "account-full" | "record-too-large" | "not-saved";
     };
 
 export type RunResult = {

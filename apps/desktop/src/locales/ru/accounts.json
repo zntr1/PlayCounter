@@ -106,6 +106,7 @@
   "Tracking continues. Your changes will sync once you update PlayCounter.": "Учёт продолжается. Изменения синхронизируются после обновления PlayCounter.",
   "Most of your synced library is missing on this PC. Don't worry, nothing was deleted from your account.": "На этом ПК отсутствует почти вся синхронизированная библиотека. Не переживайте: в вашем аккаунте ничего не удалено.",
   "Your account is full. Tracking continues locally, but new changes won't sync.": "В аккаунте закончилось место. Учёт продолжается локально, но новые изменения не синхронизируются.",
+  "Changes can't be saved on this PC right now, so syncing is paused. It continues once saving works again.": "Сейчас изменения не удаётся сохранить на этом ПК, поэтому синхронизация приостановлена. Она продолжится, когда сохранение снова заработает.",
   "An item is too large to sync. Tracking continues locally, but syncing is paused.": "Одна из записей слишком велика для синхронизации. Учёт продолжается локально, но синхронизация приостановлена.",
   "{{name}} is too large to sync and stays on this PC. Everything else still syncs.": "Запись «{{name}}» слишком велика для синхронизации и останется на этом ПК. Всё остальное синхронизируется как обычно.",
   "Some items (including {{name}}) are too large to sync and stay on this PC. Everything else still syncs.": "Некоторые записи (включая «{{name}}») слишком велики для синхронизации и останутся на этом ПК. Всё остальное синхронизируется как обычно.",

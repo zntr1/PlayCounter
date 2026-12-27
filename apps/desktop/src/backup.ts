@@ -6,10 +6,16 @@ import {
   normalizeFeedbackReplyCursor,
   type FeedbackReplyCursor,
 } from "./notifications";
-import { DEFAULT_API_ENDPOINT, type ExeCacheEntry } from "./store";
+import {
+  DEFAULT_API_ENDPOINT,
+  persistableState,
+  type ExeCacheEntry,
+} from "./store";
 import { createTransferData } from "@playcounter/core/transferData";
 import { readWatchFolders } from "./library/watchFolderState";
 import {
+  createPersistedPayload,
+  isPersistenceSuspended,
   readPersistedRecord,
   restorePersistedText,
   STORAGE_KEY,
@@ -98,8 +104,17 @@ function defaultExportName() {
 
 export type ExportResult = { path: string } | { cancelled: true };
 
+/** This PC's data as the running app holds it, with changes that could not be
+ *  saved. While saving is off the app may hold less than what is saved (the
+ *  data failed to load), or older data than what was just written. */
+function currentData(): Record<string, unknown> {
+  return isPersistenceSuspended()
+    ? readPersistedRaw()
+    : createPersistedPayload(persistableState());
+}
+
 export function createBackupContents(
-  source: Record<string, unknown> = readPersistedRaw(),
+  source: Record<string, unknown> = currentData(),
 ): string {
   const envelope: BackupEnvelope = {
     format: BACKUP_FORMAT,

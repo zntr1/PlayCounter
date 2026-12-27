@@ -73,7 +73,7 @@ import {
 } from "../persistence";
 import { applyLanguage } from "../i18n";
 import { persistableState, useAppStore, useRuntimeLog, useToolUsage } from "../store";
-import { finishVisitPlay, hydrate, loadSavedDataWhileRunning } from "../tracker";
+import { finishVisitPlay, hydrate, loadSavedDataWhileRunning, persist } from "../tracker";
 
 // From docs/accounts-plan.md, "Signing in and out": an empty account takes
 // this PC's library; an account with data replaces it after a backup;
@@ -2074,6 +2074,74 @@ describe("storage runs full on a signed-in PC", () => {
       expect(server.content("session", id)).toMatchObject({ id: Number(id) });
     }
     expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+});
+
+// docs/unlimited-sessions-plan.md, step 1: the account must not get changes
+// this PC does not have after a restart.
+describe("while changes can't be saved on this PC", () => {
+  /** A signed-in PC with one session, and a switch for its storage. */
+  async function signedInPc() {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    configureAccountRuntime({
+      server: accountServerFor(server, "DESKTOP").signedIn,
+      stateStore: () => store,
+    });
+    thisPc(DESKTOP, [session(1, 1)]);
+    await signInWithCode("phil@example.com", "481526", async () => true);
+    server.requests.length = 0;
+    const real = globalThis.localStorage;
+    const storage = { full: false };
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => real.getItem(key),
+      removeItem: (key: string) => real.removeItem(key),
+      setItem: (key: string, value: string) => {
+        if (storage.full && key === STORAGE_KEY)
+          throw new DOMException("full", "QuotaExceededError");
+        real.setItem(key, value);
+      },
+      get length() {
+        return real.length;
+      },
+    });
+    return { server, storage };
+  }
+
+  it("sends and asks nothing, says so, and goes on once saving works again", async () => {
+    const { server, storage } = await signedInPc();
+    storage.full = true;
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persist();
+    expect(useAppStore.getState().saveFailed).toBe(true);
+
+    // The tick, and the button in Settings.
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    expect(await syncNow()).toEqual({ state: "stopped", reason: "not-saved" });
+    expect(server.requests).toEqual([]);
+    expect(useAccount.getState().status).toEqual({
+      state: "stopped",
+      reason: "not-saved",
+    });
+
+    storage.full = false;
+    persist();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(pushed(server)).toEqual(["2"]);
+    expect(useAccount.getState().status).toMatchObject({ state: "synced" });
+  });
+
+  it("drops the sync an earlier save had asked for", async () => {
+    const { server, storage } = await signedInPc();
+    useAppStore.setState({ recentSessions: [session(2, 2), session(1, 1)] });
+    persist();
+    storage.full = true;
+    useAppStore.setState({ recentSessions: [session(3, 3), session(2, 2)] });
+    persist();
+
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(server.requests).toEqual([]);
   });
 });
 

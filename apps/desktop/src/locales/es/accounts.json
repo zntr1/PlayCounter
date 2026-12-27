@@ -106,6 +106,7 @@
   "Tracking continues. Your changes will sync once you update PlayCounter.": "El registro continúa. Tus cambios se sincronizarán en cuanto actualices PlayCounter.",
   "Most of your synced library is missing on this PC. Don't worry, nothing was deleted from your account.": "Falta casi toda tu biblioteca sincronizada en este PC. No te preocupes: no se ha borrado nada de tu cuenta.",
   "Your account is full. Tracking continues locally, but new changes won't sync.": "Tu cuenta está llena. El registro sigue funcionando en local, pero los nuevos cambios no se sincronizarán.",
+  "Changes can't be saved on this PC right now, so syncing is paused. It continues once saving works again.": "Ahora mismo no se pueden guardar los cambios en este PC, así que la sincronización está en pausa. Continuará cuando se puedan volver a guardar.",
   "An item is too large to sync. Tracking continues locally, but syncing is paused.": "Un elemento es demasiado grande para sincronizarse. El registro sigue en local, pero la sincronización está en pausa.",
   "{{name}} is too large to sync and stays on this PC. Everything else still syncs.": "{{name}} es demasiado grande para sincronizarse y se queda en este PC. Todo lo demás sigue sincronizándose.",
   "Some items (including {{name}}) are too large to sync and stay on this PC. Everything else still syncs.": "Algunos elementos (entre ellos {{name}}) son demasiado grandes para sincronizarse y se quedan en este PC. Todo lo demás sigue sincronizándose.",

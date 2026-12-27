@@ -106,6 +106,7 @@
   "Tracking continues. Your changes will sync once you update PlayCounter.": "Śledzenie działa dalej. Twoje zmiany zsynchronizują się po aktualizacji PlayCounter.",
   "Most of your synced library is missing on this PC. Don't worry, nothing was deleted from your account.": "Na tym komputerze brakuje większości zsynchronizowanej biblioteki. Spokojnie, z twojego konta nic nie zostało usunięte.",
   "Your account is full. Tracking continues locally, but new changes won't sync.": "Twoje konto jest pełne. Śledzenie działa dalej lokalnie, ale nowe zmiany nie będą się synchronizować.",
+  "Changes can't be saved on this PC right now, so syncing is paused. It continues once saving works again.": "Zmian nie można teraz zapisać na tym komputerze, dlatego synchronizacja jest wstrzymana. Zostanie wznowiona, gdy zapisywanie znów będzie działać.",
   "An item is too large to sync. Tracking continues locally, but syncing is paused.": "Jeden z wpisów jest za duży, aby go zsynchronizować. Śledzenie działa dalej lokalnie, ale synchronizacja jest wstrzymana.",
   "{{name}} is too large to sync and stays on this PC. Everything else still syncs.": "{{name}} jest za duży do synchronizacji i zostaje na tym komputerze. Cała reszta dalej się synchronizuje.",
   "Some items (including {{name}}) are too large to sync and stay on this PC. Everything else still syncs.": "Niektóre wpisy (w tym {{name}}) są za duże do synchronizacji i zostają na tym komputerze. Cała reszta dalej się synchronizuje.",
