@@ -6,6 +6,7 @@ import {
   sanitizeCounts,
   withCounts,
 } from "@playcounter/core/counters";
+import { sessionStartMs } from "@playcounter/core/historyStats";
 import { isSamePc } from "@playcounter/core/pcNames";
 
 /* Edit, split and combine History sessions. A session stays "start to end":
@@ -45,7 +46,7 @@ function withTimes(
 
 function newestFirst(sessions: Session[]) {
   return sessions.sort(
-    (left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt),
+    (left, right) => sessionStartMs(right) - sessionStartMs(left),
   );
 }
 
@@ -203,14 +204,15 @@ export function sessionNeighbours(
   const byGame = new Map<string, Session[]>();
   for (const session of sessions) {
     const key = gameKey(session);
-    byGame.set(key, [...(byGame.get(key) ?? []), session]);
+    const games = byGame.get(key);
+    if (games) games.push(session);
+    else byGame.set(key, [session]);
   }
   const neighbours = new Map<number, SessionNeighbours>();
   for (const games of byGame.values()) {
     games.sort(
       (left, right) =>
-        sessionTimes(left).startMs - sessionTimes(right).startMs ||
-        left.id - right.id,
+        sessionStartMs(left) - sessionStartMs(right) || left.id - right.id,
     );
     games.forEach((session, index) =>
       neighbours.set(session.id, {

@@ -28,7 +28,11 @@ import {
 } from "@playcounter/core/historyStats";
 import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { heatmapColor, heatmapColors } from "./ui/charts/chartUtils";
-import { getHistoryAnalytics } from "./ui/views/history/HistoryInsights";
+import {
+  getHistoryAnalytics,
+  getHistoryCharts,
+  hasCachedHistoryInsights,
+} from "./ui/views/history/HistoryInsights";
 
 beforeAll(() => {
   const runtime = globalThis as typeof globalThis & {
@@ -880,5 +884,42 @@ describe("a very long history", () => {
     );
     expect(analytics.firstSessionMs).toBe(nowMs - 150_000 * 60_000);
     expect(analytics.allTimeStats.sessionCount).toBe(150_000);
+  });
+
+  it("works out the charts only once Insights shows them", () => {
+    const sessions = long.slice(0, 100);
+    const args = [
+      sessions,
+      { kind: "all" },
+      nowMs,
+      undefined as never,
+      () => ({ name: "Test Game", coverUrl: "" }),
+    ] as const satisfies Parameters<typeof getHistoryAnalytics>;
+    const analytics = getHistoryAnalytics(...args);
+    expect(hasCachedHistoryInsights(sessions, nowMs)).toBe(false);
+
+    const charts = getHistoryCharts(...args);
+    expect(hasCachedHistoryInsights(sessions, nowMs)).toBe(true);
+    expect(charts.chart).toEqual(bucketSessions(sessions, null, nowMs));
+    expect(charts.seasons).toEqual(gameSeasons(sessions, null, nowMs));
+    expect(charts.rhythm).toEqual(weekdayHourMatrix(sessions, nowMs, null));
+    expect(charts.games).toBe(analytics.games);
+  });
+
+  it("asks once per session which game it belongs to", () => {
+    const sessions = long.slice(0, 100);
+    let asked = 0;
+    const resolver = () => {
+      asked += 1;
+      return undefined;
+    };
+    getHistoryCharts(sessions, { kind: "all" }, nowMs, resolver, () => ({
+      name: "Test Game",
+      coverUrl: "",
+    }));
+    sessionMarkers(sessions, resolver);
+    expect(asked).toBe(100);
+    // Other metadata, another answer.
+    expect(getSessionGameKey(sessions[0]!, () => 7)).toBe("igdb#7");
   });
 });

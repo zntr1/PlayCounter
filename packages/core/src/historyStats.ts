@@ -81,20 +81,33 @@ type ResolvedGame = { name: string; coverUrl: string };
 
 const hourMs = 3_600_000;
 
+/* A session is never changed in place (persistence.ts), and My History asks
+   for its game and its dates many times: each is read once per session. The
+   game also depends on the resolver, which is a new one when the metadata
+   changed. */
+const gameKeys = new WeakMap<object, WeakMap<Session, string>>();
+const noResolver = {};
+
 export function getSessionGameKey(
   session: Session,
   resolveIgdbId?: GameIdentityResolver,
 ) {
-  return resolvedCanonicalGameKey(session, resolveIgdbId);
+  const by = resolveIgdbId ?? noResolver;
+  let keys = gameKeys.get(by);
+  if (!keys) gameKeys.set(by, (keys = new WeakMap()));
+  let key = keys.get(session);
+  if (key === undefined) {
+    key = resolvedCanonicalGameKey(session, resolveIgdbId);
+    keys.set(session, key);
+  }
+  return key;
 }
 
-/* A session is never changed in place (persistence.ts), and My History asks
-   for these dates many times: each is read once per session. */
-const starts = new WeakMap<Session, number>();
+const starts = new WeakMap<object, number>();
 const intervals = new WeakMap<Session, HistoryRange | null>();
 
 /** When the session started, in milliseconds. NaN when it can't be read. */
-export function sessionStartMs(session: Session) {
+export function sessionStartMs(session: Pick<Session, "startedAt">) {
   let ms = starts.get(session);
   if (ms === undefined) {
     ms = Date.parse(session.startedAt);
@@ -1331,7 +1344,11 @@ export function sessionMarkers(
       });
       continue;
     }
-    const gapDays = gapDaysBetween(game.lastEndMs, interval.fromMs);
+    // Counting the days is slow, and most sessions are far from such a gap.
+    const gapDays =
+      interval.fromMs - game.lastEndMs < (COMEBACK_MIN_DAYS - 2) * 86_400_000
+        ? 0
+        : gapDaysBetween(game.lastEndMs, interval.fromMs);
     if (gapDays >= COMEBACK_MIN_DAYS) {
       mark(session.id, { comebackDays: gapDays });
     }

@@ -1,3 +1,5 @@
+import { sessionStartMs } from "./historyStats";
+
 export const MIN_SESSION_DURATION_SECONDS = 60;
 
 export function isPersistableSession(session: {
@@ -22,6 +24,6 @@ export function normalizeSessions<
   T extends { durationSeconds: number | null; startedAt: string },
 >(sessions: T[]): T[] {
   return filterPersistableSessions(sessions).sort(
-    (left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt),
+    (left, right) => sessionStartMs(right) - sessionStartMs(left),
   );
 }

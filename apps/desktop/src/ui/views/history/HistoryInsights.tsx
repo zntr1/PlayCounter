@@ -45,13 +45,18 @@ type CachedSelectionAnalytics = {
   /** The period to compare with; null for all time. */
   previousRange: HistoryRange | null;
   previousSeconds: number;
+  rangeStats: ReturnType<typeof summaryStats>;
+  games: ReturnType<typeof topGames>;
+  highlights: ReturnType<typeof historyHighlights>;
+  /** Not there until Insights shows them (getHistoryCharts). */
+  charts?: CachedCharts;
+};
+
+type CachedCharts = {
   chart: ReturnType<typeof bucketSessions>;
   previousChart: ReturnType<typeof bucketSessions> | null;
-  rangeStats: ReturnType<typeof summaryStats>;
   rhythm: ReturnType<typeof weekdayHourMatrix>;
-  games: ReturnType<typeof topGames>;
   seasons: ReturnType<typeof gameSeasons>;
-  highlights: ReturnType<typeof historyHighlights>;
   habits: PlayHabits;
 };
 
@@ -80,7 +85,47 @@ function selectionKey(selection: HistorySelection) {
   return JSON.stringify(selection);
 }
 
+/** The numbers above the tabs, for every tab. */
 export function getHistoryAnalytics(
+  sessions: Session[],
+  selection: HistorySelection,
+  nowMs: number,
+  resolveIgdbId: GameIdentityResolver,
+  resolveGame: (session: Session) => ResolvedGame,
+) {
+  const { cached, selected } = selectedAnalytics(
+    sessions,
+    selection,
+    nowMs,
+    resolveIgdbId,
+    resolveGame,
+  );
+  return { ...cached, ...selected };
+}
+
+/** The same, and what only the charts of Insights need. */
+export function getHistoryCharts(
+  ...args: Parameters<typeof getHistoryAnalytics>
+) {
+  const { cached, selected } = selectedAnalytics(...args);
+  const [sessions, , nowMs, resolveIgdbId] = args;
+  const { selectedRange, previousRange, rangeStats, games } = selected;
+  if (!selected.charts) {
+    const rhythm = weekdayHourMatrix(sessions, nowMs, selectedRange);
+    selected.charts = {
+      chart: bucketSessions(sessions, selectedRange, nowMs, resolveIgdbId),
+      previousChart: previousRange
+        ? bucketSessions(sessions, previousRange, nowMs, resolveIgdbId)
+        : null,
+      rhythm,
+      seasons: gameSeasons(sessions, selectedRange, nowMs, resolveIgdbId),
+      habits: playHabits(rhythm, rangeStats, games),
+    };
+  }
+  return { ...cached, ...selected, ...selected.charts };
+}
+
+function selectedAnalytics(
   sessions: Session[],
   selection: HistorySelection,
   nowMs: number,
@@ -130,7 +175,6 @@ export function getHistoryAnalytics(
     const rangeStats = selectedRange
       ? summaryStats(sessions, nowMs, selectedRange, daily)
       : cached.allTimeStats;
-    const rhythm = weekdayHourMatrix(sessions, nowMs, selectedRange);
     const games = topGames(
       sessions,
       resolveGame,
@@ -144,14 +188,8 @@ export function getHistoryAnalytics(
       previousSeconds: previousRange
         ? rangeSeconds(sessions, previousRange)
         : 0,
-      chart: bucketSessions(sessions, selectedRange, nowMs, resolveIgdbId),
-      previousChart: previousRange
-        ? bucketSessions(sessions, previousRange, nowMs, resolveIgdbId)
-        : null,
       rangeStats,
-      rhythm,
       games,
-      seasons: gameSeasons(sessions, selectedRange, nowMs, resolveIgdbId),
       highlights: historyHighlights(
         sessions,
         nowMs,
@@ -160,19 +198,18 @@ export function getHistoryAnalytics(
         resolveIgdbId,
         daily,
       ),
-      habits: playHabits(rhythm, rangeStats, games),
     };
     cached.selections.set(key, selected);
   }
 
-  return { ...cached, ...selected };
+  return { cached, selected };
 }
 
 export function hasCachedHistoryInsights(sessions: Session[], nowMs: number) {
   const cached = historyAnalyticsCache.get(sessions);
   return (
     cached?.dayKey === localDayKey(nowMs) &&
-    cached.selections.has(selectionKey({ kind: "all" }))
+    cached.selections.get(selectionKey({ kind: "all" }))?.charts !== undefined
   );
 }
 
@@ -247,13 +284,7 @@ export const HistoryInsights = memo(function HistoryInsights({
     historyDaily,
   } = useMemo(
     () =>
-      getHistoryAnalytics(
-        sessions,
-        selection,
-        nowMs,
-        resolveIgdbId,
-        resolveGame,
-      ),
+      getHistoryCharts(sessions, selection, nowMs, resolveIgdbId, resolveGame),
     [nowMs, resolveGame, resolveIgdbId, selection, sessions],
   );
   const gamesByKey = useMemo(() => {

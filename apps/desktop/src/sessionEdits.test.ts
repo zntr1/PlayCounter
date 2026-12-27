@@ -369,6 +369,26 @@ describe("sessionNeighbours", () => {
   });
 });
 
+// docs/unlimited-sessions-plan.md, step 7: each session copied its game's list.
+it("finds the neighbours of 60,000 sessions of one game right away", () => {
+  const sessions = Array.from({ length: 60_000 }, (_unused, index) => {
+    const startMs = at("10:00") - index * 3_600_000;
+    return session("10:00", "11:00", {
+      id: index,
+      startedAt: new Date(startMs).toISOString(),
+      endedAt: new Date(startMs + 1_800_000).toISOString(),
+      durationSeconds: 1_800,
+    });
+  });
+  const startedAt = performance.now();
+  const neighbours = sessionNeighbours(sessions, gameKey);
+  expect(performance.now() - startedAt).toBeLessThan(1_500);
+  expect(neighbours.get(100)).toEqual({
+    before: sessions[101],
+    after: sessions[99],
+  });
+});
+
 describe("overlappingSession", () => {
   it("finds an overlap with the same game, not with another game", () => {
     const edited = session("20:00", "21:00");
