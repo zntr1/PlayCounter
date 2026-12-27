@@ -7,11 +7,11 @@ import type {
   ContributionsResponse,
   CreateSharePayload,
   ProfileBadgeId,
-  Session,
 } from "@playcounter/shared";
 import {
   chooseBackupFile,
   createBackupContents,
+  saveImported,
   type ImportResult,
 } from "../backup";
 import { dismissLauncherGames } from "../library/libraryAutoAddState";
@@ -24,10 +24,10 @@ import {
   createPersistedPayload,
   isPersistenceSuspended,
   listenToSaves,
+  notesSynced,
   suspendPersistenceForReset,
   STORAGE_KEY,
   writePersistedRecord,
-  type PersistedPayload,
 } from "../persistence";
 import { persistableState, useAppStore, useToolUsage } from "../store";
 import { hasToolTime } from "../toolUsage";
@@ -68,12 +68,13 @@ import {
 } from "./softwareTime";
 import {
   createAccountSync,
-  keepNewestSessions,
   type AccountSync,
   type JoinStep,
   type RunningApp,
   type SyncStatus,
 } from "@playcounter/core/account/sync";
+import { readAddedTotals } from "@playcounter/core/account/addedTotals";
+import { SESSION_RULE } from "@playcounter/core/account/removedSessions";
 import type { SyncStateStore } from "@playcounter/core/account/syncState";
 import { indexedDbSyncState } from "./syncStateDb";
 import { endVisit, parkForVisit, undoVisitStart } from "./visit";
@@ -212,15 +213,8 @@ function onFocus() {
   void syncNow();
 }
 
-function onSaved(_payload: PersistedPayload, moved: Session[]) {
+function onSaved() {
   saveRevision += 1;
-  if (moved.length > 0) {
-    // Storage was full and the save put these sessions into the totals.
-    // Told at once, ahead of the run below: they are no deletes.
-    void sync
-      ?.movedToTotals(moved.map((session) => session.id))
-      .catch(() => {});
-  }
   saveTimer ??= setTimeout(() => {
     saveTimer = undefined;
     void runSync({});
@@ -510,6 +504,13 @@ function logLeftOut(status: SyncStatus) {
 function runSync(options: { pull?: boolean }, snapshot?: Saved) {
   const running = sync;
   if (!running || isPersistenceSuspended()) return Promise.resolve(null);
+  if (useAppStore.getState().saveFailed) {
+    // After a restart this PC would not have what it sends now, and would
+    // send its old state on top. The next save that works syncs again.
+    const status: SyncStatus = { state: "stopped", reason: "not-saved" };
+    useAccount.setState({ status });
+    return Promise.resolve(status);
+  }
   if (!snapshot && queued?.owner === running) {
     if (options.pull) queued.options.pull = true;
     return queued.result;
@@ -529,6 +530,18 @@ async function syncInTurn(
       throw new DOMException("Aborted", "AbortError");
     }
   };
+  let notSaved = false;
+  /** The library as the sync reads it. Saving can have failed since the sync
+   *  was asked for or while it ran (see runSync). */
+  const savedHere = () => {
+    assertCurrent();
+    if (useAppStore.getState().saveFailed) {
+      notSaved = true;
+      // i18n-exempt: ends the sync, never shown
+      throw new Error("Not saved on this PC");
+    }
+    return currentSaved();
+  };
   const hooks = appHooks;
   const run = ++latestRun;
   useAccount.setState({ syncing: true });
@@ -541,7 +554,7 @@ async function syncInTurn(
       () => {
         if (queued?.options === options) queued = null;
         assertCurrent();
-        return snapshot ?? currentSaved();
+        return snapshot ?? savedHere();
       },
       {
         get pull() {
@@ -557,10 +570,7 @@ async function syncInTurn(
                   assertCurrent();
                   hooks.load(next);
                 },
-                saved: () => {
-                  assertCurrent();
-                  return currentSaved();
-                },
+                saved: savedHere,
                 foundHere,
                 ...(isVisiting() ? {} : { backUp: backUpThisPc }),
               },
@@ -570,7 +580,9 @@ async function syncInTurn(
     ));
   } catch {
     // What this PC knows of the account could not be read or written.
-    status = { state: "offline" };
+    status = notSaved
+      ? { state: "stopped", reason: "not-saved" }
+      : { state: "offline" };
   }
   if (sync !== running) return null;
   if (notesTakenOut) {
@@ -580,6 +592,7 @@ async function syncInTurn(
   // Runs complete in order. A focus or save can already have queued the
   // next one, whose changes are visible on the card.
   useAccount.setState({ status, syncing: run !== latestRun });
+  if (status.state === "synced") notesSynced(running);
   // The card may already have been built while the first sync was running.
   sendCardSoon();
   logLeftOut(status);
@@ -735,7 +748,13 @@ export async function backUpThisPc() {
 function loadTaken(saved: Saved, session?: AccountSession) {
   // Never leave the new account signed in over the previous library when
   // writing fails (for example if localStorage is full).
-  writePersistedRecord(saved);
+  writePersistedRecord({
+    ...saved,
+    // Just compared with the account: nothing here waits to be deleted.
+    sessionRule: SESSION_RULE,
+    removedSessions: undefined,
+    addedTotals: undefined,
+  });
   if (session) setAccountSession(withHolds(session));
   try {
     sessionStorage.setItem(SHOW_AFTER_RELOAD, "1");
@@ -764,34 +783,34 @@ export async function takeAccountLibrary(
     if (sync !== running) return "cancelled";
     joined = await running.join(currentSaved(), {
       foundHere,
-      // An account that turned out empty has nothing to take.
-      confirm: async (step) =>
-        step.kind === "replace"
-          ? Boolean(
-              await confirm({
-                ...step,
-                cards: { account: account.card, here: cardHere() },
-                holds: account.holds ?? HOLDS_EVERYTHING,
-              }),
-            )
-          : false,
+      confirm: async (step) => {
+        // An account that turned out empty has nothing to take.
+        if (step.kind !== "replace") return false;
+        const yes = await confirm({
+          ...step,
+          cards: { account: account.card, here: cardHere() },
+          holds: account.holds ?? HOLDS_EVERYTHING,
+        });
+        if (!yes) return false;
+        // Before the sync forgets anything: without the file this throws,
+        // and the PC and what it knows of the account stay as they were.
+        await backUpThisPc();
+        return true;
+      },
     });
   } catch {
     return "failed";
   }
   if (sync !== running || joined.kind === "cancelled") return "cancelled";
   if (joined.kind !== "take") return "failed";
-  stopListening();
   try {
-    await backUpThisPc();
+    loadTaken(joined.saved);
   } catch {
-    // Without the backup nothing is replaced. What this PC knew of the
-    // account is gone with the take, so it starts over at the next start.
+    // The PC keeps its library, and what the sync knows now belongs to the
+    // other one. It starts over: what both have is compared, nothing deleted.
     await running.forget().catch(() => {});
     return "failed";
   }
-  if (sync !== running) return "cancelled";
-  loadTaken(joined.saved);
   return "reloading";
 }
 
@@ -802,11 +821,10 @@ export async function takeAccountLibrary(
  * since the file was saved comes back. `confirm` shows what would be added
  * before anything changes; a no changes nothing.
  *
- * What the account lacks is sent before anything is saved here: sessions of
- * the file that fall behind this PC's newest ones are folded into its
- * totals, and have to be sessions in the account by then. So without the
- * account in reach nothing is added, and this throws with words for the
- * player.
+ * Saved here first (docs/unlimited-sessions-plan.md, step 6). After the
+ * restart the sync sends what the account lacks, also later when the account
+ * is not in reach or the connection breaks. When it cannot be saved, nothing
+ * was sent, and this throws with words for the player.
  *
  * Null: this PC has no account. The import replaces there, as before
  * (backup.ts, importLocalData).
@@ -824,16 +842,32 @@ export async function addBackupToLibrary(
   if (!file) return { cancelled: true };
 
   const known = await running.known();
+  const { status, session } = useAccount.getState();
+  if (status?.state === "stopped" && status.reason === "data-missing") {
+    // The file could bring back a part. The sync would go on then, and take
+    // the rest for removed.
+    throw new Error(
+      t(
+        "Most of your synced library is missing on this PC. Don't worry, nothing was deleted from your account.",
+      ),
+    );
+  }
   const own = useAppStore.getState().installUuid?.toLowerCase();
+  const there = currentSaved();
+  const waiting = readAddedTotals(there.addedTotals)?.byInstall ?? {};
   const options: AddOptions = {
     deleted: known.deleted,
     // A backup is the way to get back what was deleted.
     bringBackDeleted: true,
     held: known.held,
     // This PC's own totals are in its library, whatever the account has.
-    totalsHeld: new Set([...known.totalsHeld, ...(own ? [own] : [])]),
+    // So are the ones of a file imported before, on their way there.
+    totalsHeld: new Set([
+      ...known.totalsHeld,
+      ...Object.keys(waiting),
+      ...(own ? [own] : []),
+    ]),
   };
-  const there = currentSaved();
   const shown = addLibrary(there, file.data, options);
   const preview = addPreview(
     { there, joined: shown.saved, report: shown.report },
@@ -847,58 +881,50 @@ export async function addBackupToLibrary(
   const data = leaveOutGames(file.data, leftOut, shown.saved).saved;
 
   const backupPath = await backUpThisPc();
-  if (sync !== running) return { cancelled: true };
-  // Joined again with what the app holds now: the window may have been open
-  // for a while.
-  const sending = addLibrary(currentSaved(), data, options);
-  // The window shows how far it is; it stays until the app starts again.
-  const { status } = await running
-    .sendAdded(sending.saved, sending.folded, (done, total) =>
-      useAccount.setState({ upload: { done, total } }),
-    )
-    .catch((error: unknown) => {
-      useAccount.setState({ upload: null });
-      throw error;
+  // No sync runs meanwhile: what one takes would be missing in the library
+  // that is saved, and look removed at the next start.
+  return running.whileIdle(async () => {
+    if (sync !== running || !session) return { cancelled: true as const };
+    // Joined again with what the app holds now: the window may have been
+    // open for a while, and a sync may have brought the file's totals.
+    const totalsOf = String(data.installUuid ?? "").toLowerCase();
+    const { saved, report, folded } = addLibrary(currentSaved(), data, {
+      ...options,
+      totalsHeld: new Set([
+        ...(options.totalsHeld ?? []),
+        ...(running.hasTotals(totalsOf) ? [totalsOf] : []),
+      ]),
     });
-  if (sync !== running) return { cancelled: true };
-  if (status.state !== "synced" && status.state !== "behind") {
-    useAccount.setState({ upload: null });
-    throw new Error(
-      t("Your account could not be reached. Nothing was changed on this PC."),
-    );
-  }
-  // The sessions this PC will not keep are in the account now: noted as
-  // folded here, never as deleted.
-  await running.movedToTotals(
-    keepNewestSessions({ ...sending.saved }).map((session) => session.id),
-  );
-
-  if (sync !== running) return { cancelled: true };
-  // From here on nothing waits. Joined once more, so a session that ended
-  // while the file was sent is in what is saved; the next sync sends it.
-  const saved: Saved = {
-    ...addLibrary(currentSaved(), data, options).saved,
-    // Milestones the joined library reaches are no news of the next start.
-    suppressStartupNotificationsOnce: true,
-    suppressContributionNotificationsOnce: true,
-  };
-  keepNewestSessions(saved);
-  // The next start says what came.
-  rememberAddedNotice(addedSummary(preview, leftOut, "file"));
-  // Until the app has started again, the library it still holds is the old
-  // one: nothing of it may be compared with the account any more.
-  stopListening();
-  generation += 1;
-  sync = null;
-  writePersistedRecord(saved);
-  // Nothing the app still does is saved over it (see loadTaken).
-  suspendPersistenceForReset();
-  window.location.reload();
-  return {
-    imported: true,
-    backupPath,
-    sessions: sending.report.kinds.session?.added ?? 0,
-  };
+    saveImported({
+      ...saved,
+      ...(folded
+        ? {
+            addedTotals: {
+              accountId: session.accountId,
+              byInstall: { ...waiting, [folded.installUuid]: folded.totals },
+            },
+          }
+        : {}),
+      // Milestones the joined library reaches are no news of the next start.
+      suppressStartupNotificationsOnce: true,
+      suppressContributionNotificationsOnce: true,
+    });
+    // The next start says what came.
+    rememberAddedNotice(addedSummary(preview, leftOut, "file"));
+    // Until the app has started again, the library it still holds is the old
+    // one: nothing of it may be compared with the account any more.
+    stopListening();
+    generation += 1;
+    sync = null;
+    // Nothing the app still does is saved over it (see loadTaken).
+    suspendPersistenceForReset();
+    window.location.reload();
+    return {
+      imported: true as const,
+      backupPath,
+      sessions: report.kinds.session?.added ?? 0,
+    };
+  });
 }
 
 /** Has a 6-digit code sent to the address, in a mail in the language

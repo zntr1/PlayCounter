@@ -28,6 +28,11 @@ import {
 } from "@playcounter/core/historyStats";
 import { gameLifetimeTotals } from "@playcounter/core/milestones";
 import { heatmapColor, heatmapColors } from "./ui/charts/chartUtils";
+import {
+  getHistoryAnalytics,
+  getHistoryCharts,
+  hasCachedHistoryInsights,
+} from "./ui/views/history/HistoryInsights";
 
 beforeAll(() => {
   const runtime = globalThis as typeof globalThis & {
@@ -846,5 +851,75 @@ describe("all time leaderboard", () => {
       },
     ]);
     expect(games.reduce((sum, game) => sum + game.share, 0)).toBeCloseTo(1);
+  });
+});
+
+// docs/unlimited-sessions-plan.md, step 3: one value per session as an
+// argument each is more than a call takes.
+describe("a very long history", () => {
+  const nowMs = Date.UTC(2026, 11, 27, 12);
+  const long = Array.from({ length: 150_000 }, (_unused, index) =>
+    session(new Date(nowMs - (index + 1) * 60_000).toISOString(), 60, {
+      id: index,
+    }),
+  );
+
+  it("still has its numbers and highlights", () => {
+    expect(summaryStats(long, nowMs).sessionCount).toBe(150_000);
+    expect(
+      historyHighlights(long, nowMs, null, () => ({
+        name: "Test Game",
+        coverUrl: "",
+      })).map((highlight) => highlight.kind),
+    ).toContain("mostPlayed");
+  });
+
+  it("still opens My History", () => {
+    const analytics = getHistoryAnalytics(
+      long,
+      { kind: "all" },
+      nowMs,
+      undefined as never,
+      () => ({ name: "Test Game", coverUrl: "" }),
+    );
+    expect(analytics.firstSessionMs).toBe(nowMs - 150_000 * 60_000);
+    expect(analytics.allTimeStats.sessionCount).toBe(150_000);
+  });
+
+  it("works out the charts only once Insights shows them", () => {
+    const sessions = long.slice(0, 100);
+    const args = [
+      sessions,
+      { kind: "all" },
+      nowMs,
+      undefined as never,
+      () => ({ name: "Test Game", coverUrl: "" }),
+    ] as const satisfies Parameters<typeof getHistoryAnalytics>;
+    const analytics = getHistoryAnalytics(...args);
+    expect(hasCachedHistoryInsights(sessions, nowMs)).toBe(false);
+
+    const charts = getHistoryCharts(...args);
+    expect(hasCachedHistoryInsights(sessions, nowMs)).toBe(true);
+    expect(charts.chart).toEqual(bucketSessions(sessions, null, nowMs));
+    expect(charts.seasons).toEqual(gameSeasons(sessions, null, nowMs));
+    expect(charts.rhythm).toEqual(weekdayHourMatrix(sessions, nowMs, null));
+    expect(charts.games).toBe(analytics.games);
+  });
+
+  it("asks once per session which game it belongs to", () => {
+    const sessions = long.slice(0, 100);
+    let asked = 0;
+    const resolver = () => {
+      asked += 1;
+      return undefined;
+    };
+    getHistoryCharts(sessions, { kind: "all" }, nowMs, resolver, () => ({
+      name: "Test Game",
+      coverUrl: "",
+    }));
+    sessionMarkers(sessions, resolver);
+    expect(asked).toBe(100);
+    // Other metadata, another answer.
+    expect(getSessionGameKey(sessions[0]!, () => 7)).toBe("igdb#7");
   });
 });

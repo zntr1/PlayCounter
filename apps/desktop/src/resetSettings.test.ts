@@ -168,7 +168,8 @@ it("reports a failed settings save without replacing preferences or trimming his
   expect(useAppStore.getState().settings).toBe(before.settings);
   expect(useAppStore.getState().recentSessions).toBe(before.recentSessions);
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
-  expect(write).toHaveBeenCalledOnce();
+  // Plain, then packed.
+  expect(write).toHaveBeenCalledTimes(2);
 });
 
 it("does not reset app preferences when startup access fails, and allows retry", async () => {

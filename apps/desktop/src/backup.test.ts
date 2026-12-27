@@ -39,7 +39,7 @@ import {
   STORAGE_KEY,
 } from "./persistence";
 import { validateBackupData } from "./backupValidation";
-import { DEFAULT_API_ENDPOINT, useAppStore } from "./store";
+import { DEFAULT_API_ENDPOINT, useAppStore, useToolUsage } from "./store";
 import { hydrate } from "./tracker";
 
 const installUuid = "550e8400-e29b-41d4-a716-446655440000";
@@ -384,6 +384,7 @@ describe("backup transfer data", () => {
         sessions: [],
       }),
     );
+    hydrate();
     invokeMock.mockResolvedValue("backup.json");
 
     await expect(exportLocalData()).resolves.toEqual({ path: "backup.json" });
@@ -413,6 +414,63 @@ describe("backup transfer data", () => {
         filterName: "PlayCounter backup",
       }),
     );
+  });
+});
+
+// docs/unlimited-sessions-plan.md, step 1: when saving failed, PlayCounter
+// says to export a backup. That file has to hold what could not be saved.
+describe("a backup while changes could not be saved", () => {
+  const unsaved = {
+    ...validSession,
+    id: 2,
+    source: "igdb" as const,
+    gameName: "Game",
+    startedAt: "2026-08-20T00:00:00.000Z",
+    endedAt: "2026-08-20T00:10:00.000Z",
+    durationSeconds: 600,
+  };
+  const saved = { ...unsaved, ...validSession };
+
+  /** One session is saved; the next one ends while storage is full. */
+  function playWhileStorageIsFull() {
+    const values = installLocalStorage(null);
+    useAppStore.setState(useAppStore.getInitialState(), true);
+    useAppStore.setState({ installUuid, recentSessions: [saved] });
+    expect(persistAppState(useAppStore.getState()).status).toBe("saved");
+    vi.mocked(localStorage.setItem).mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    useAppStore.setState({ recentSessions: [unsaved, saved] });
+    expect(persistAppState(useAppStore.getState()).status).toBe("failed");
+    return values;
+  }
+  const sessionsIn = (command: string) => {
+    const call = invokeMock.mock.calls.find(([name]) => name === command);
+    const { data } = JSON.parse(call?.[1]?.contents as string);
+    return data.sessions.map((entry: { id: number }) => entry.id);
+  };
+
+  it("holds the session that could not be saved", async () => {
+    playWhileStorageIsFull();
+    invokeMock.mockResolvedValue("backup.json");
+
+    await exportLocalData();
+
+    expect(sessionsIn("pick_and_write_json_file")).toEqual([2, 1]);
+  });
+
+  it("holds it too in the file that is written before an import", async () => {
+    playWhileStorageIsFull();
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "pick_and_read_json_file")
+        return backup({ installUuid, sessions: [] });
+      if (command === "backup_local_data") return "automatic-backup.json";
+      return undefined;
+    });
+
+    await expect(importLocalData()).rejects.toThrow("full");
+
+    expect(sessionsIn("backup_local_data")).toEqual([2, 1]);
   });
 });
 
@@ -1171,10 +1229,8 @@ describe("backups and software time saved during play", () => {
   it("exports the newest software time and chosen art without local exe paths", async () => {
     const artUrl = "https://cdn2.steamgriddb.com/grid/discord.png";
     playWithDiscord();
-    const state = useAppStore.getState();
-    persistAppState({
-      ...state,
-      settings: { ...state.settings, apiEndpoint: "http://localhost:3003" },
+    useAppStore.getState().setApiEndpoint("http://localhost:3003");
+    useToolUsage.setState({
       toolUsage: {
         "discord.exe": {
           exePath: String.raw`C:\Users\Alice\AppData\Local\Discord\Discord.exe`,

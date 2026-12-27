@@ -81,14 +81,51 @@ type ResolvedGame = { name: string; coverUrl: string };
 
 const hourMs = 3_600_000;
 
+/* A session is never changed in place (persistence.ts), and My History asks
+   for its game and its dates many times: each is read once per session. The
+   game also depends on the resolver, which is a new one when the metadata
+   changed. */
+const gameKeys = new WeakMap<object, WeakMap<Session, string>>();
+const noResolver = {};
+
 export function getSessionGameKey(
   session: Session,
   resolveIgdbId?: GameIdentityResolver,
 ) {
-  return resolvedCanonicalGameKey(session, resolveIgdbId);
+  const by = resolveIgdbId ?? noResolver;
+  let keys = gameKeys.get(by);
+  if (!keys) gameKeys.set(by, (keys = new WeakMap()));
+  let key = keys.get(session);
+  if (key === undefined) {
+    key = resolvedCanonicalGameKey(session, resolveIgdbId);
+    keys.set(session, key);
+  }
+  return key;
+}
+
+const starts = new WeakMap<object, number>();
+const intervals = new WeakMap<Session, HistoryRange | null>();
+
+/** When the session started, in milliseconds. NaN when it can't be read. */
+export function sessionStartMs(session: Pick<Session, "startedAt">) {
+  let ms = starts.get(session);
+  if (ms === undefined) {
+    ms = Date.parse(session.startedAt);
+    starts.set(session, ms);
+  }
+  return ms;
 }
 
 function sessionInterval(session: Session): HistoryRange | null {
+  let interval = intervals.get(session);
+  if (interval === undefined) {
+    interval = readInterval(session);
+    intervals.set(session, interval);
+  }
+  return interval;
+}
+
+function readInterval(session: Session): HistoryRange | null {
   const fromMs = Date.parse(session.startedAt);
   if (!Number.isFinite(fromMs)) return null;
 
@@ -438,6 +475,19 @@ export function historyBucketUnits(days: number): {
   return { overview: "month", detailed: "week" };
 }
 
+/** Making a format is slow, and a chart asks for the same few per bar. */
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormat(options: Intl.DateTimeFormatOptions) {
+  const key = `${appLocale()} ${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(appLocale(), options);
+    formats.set(key, format);
+  }
+  return format;
+}
+
 /** Days from fromMs to the day before toMs: "Oct 3 – 19", "Wed, Nov 4",
  *  with the year when it is not this year's. */
 export function formatHistoryDays(fromMs: number, toMs: number, nowMs: number) {
@@ -452,18 +502,12 @@ export function formatHistoryDays(fromMs: number, toMs: number, nowMs: number) {
       : {}),
   };
   if (startOfLocalDay(fromMs).getTime() === lastMs)
-    return new Date(fromMs).toLocaleDateString(appLocale(), {
-      weekday: "short",
-      ...options,
-    });
-  return new Intl.DateTimeFormat(appLocale(), options).formatRange(
-    new Date(fromMs),
-    new Date(lastMs),
-  );
+    return dateFormat({ weekday: "short", ...options }).format(fromMs);
+  return dateFormat(options).formatRange(fromMs, lastMs);
 }
 
 function formatHour(ms: number) {
-  return new Date(ms).toLocaleTimeString(appLocale(), { hour: "numeric" });
+  return dateFormat({ hour: "numeric" }).format(ms);
 }
 
 function topKey(gameSeconds: Map<string, number>) {
@@ -556,38 +600,28 @@ function unitDescriptors(
     if (unit === "hour") {
       return {
         label: formatHour(fromMs),
-        tooltip: new Intl.DateTimeFormat(appLocale(), {
-          hour: "numeric",
-        }).formatRange(new Date(fromMs), new Date(toMs)),
+        tooltip: dateFormat({ hour: "numeric" }).formatRange(fromMs, toMs),
       };
     }
     if (unit === "day") {
       const label =
         rangeDays > 14
-          ? new Date(fromMs).toLocaleDateString(appLocale(), {
-              month: "short",
-              day: "numeric",
-            })
+          ? dateFormat({ month: "short", day: "numeric" }).format(fromMs)
           : fromMs === todayMs
             ? t("Today")
-            : new Date(fromMs).toLocaleDateString(appLocale(), {
-                weekday: "short",
-              });
+            : dateFormat({ weekday: "short" }).format(fromMs);
       return {
         label,
-        tooltip: new Date(fromMs).toLocaleDateString(appLocale(), {
+        tooltip: dateFormat({
           weekday: "short",
           month: "short",
           day: "numeric",
-        }),
+        }).format(fromMs),
       };
     }
     if (unit === "week") {
       return {
-        label: new Date(fromMs).toLocaleDateString(appLocale(), {
-          month: "short",
-          day: "numeric",
-        }),
+        label: dateFormat({ month: "short", day: "numeric" }).format(fromMs),
         tooltip: formatHistoryDays(fromMs, toMs, nowMs),
       };
     }
@@ -597,26 +631,28 @@ function unitDescriptors(
     const withYear =
       spansYears && (index === 0 || new Date(fromMs).getMonth() === 0);
     return {
-      label: new Date(fromMs).toLocaleDateString(
-        appLocale(),
+      label: dateFormat(
         withYear ? { month: "short", year: "numeric" } : { month: "short" },
-      ),
+      ).format(fromMs),
       tooltip: whole
-        ? new Date(fromMs).toLocaleDateString(appLocale(), {
-            month: "long",
-            year: "numeric",
-          })
+        ? dateFormat({ month: "long", year: "numeric" }).format(fromMs)
         : formatHistoryDays(fromMs, toMs, nowMs),
     };
   });
 }
 
-function allTimeRange(sessions: Session[], nowMs: number): HistoryRange | null {
+/** The start of the first session with playtime; Infinity without one. */
+function firstPlayMs(sessions: Session[]) {
   let firstMs = Number.POSITIVE_INFINITY;
   for (const session of sessions) {
     const interval = sessionInterval(session);
     if (interval && interval.fromMs < firstMs) firstMs = interval.fromMs;
   }
+  return firstMs;
+}
+
+function allTimeRange(sessions: Session[], nowMs: number): HistoryRange | null {
+  const firstMs = firstPlayMs(sessions);
   return Number.isFinite(firstMs)
     ? { fromMs: startOfLocalDay(firstMs).getTime(), toMs: tomorrowStart(nowMs) }
     : null;
@@ -925,10 +961,12 @@ function dateKeyToLocalMs(key: string) {
   return new Date(year, month - 1, day).getTime();
 }
 
+/** `daily`: the range's dailyTotals, when the caller has them already. */
 export function summaryStats(
   sessions: Session[],
   nowMs: number,
   range: HistoryRange | null = null,
+  daily?: ReadonlyMap<string, DailyTotal>,
 ): SummaryStats {
   const overlap = (session: Session) => {
     const interval = sessionInterval(session);
@@ -937,16 +975,12 @@ export function summaryStats(
   const overlaps = sessions.map(overlap).filter((seconds) => seconds > 0);
   const totalSeconds = overlaps.reduce((sum, seconds) => sum + seconds, 0);
 
-  let daily = new Map<string, DailyTotal>();
-  if (overlaps.length > 0) {
-    const intervals = sessions
-      .map(sessionInterval)
-      .filter((value): value is HistoryRange => value !== null);
-    const fromMs = range?.fromMs ?? Math.min(...intervals.map((v) => v.fromMs));
-    const toMs =
-      range?.toMs ?? addLocalDays(startOfLocalDay(nowMs).getTime(), 1);
-    daily = dailyTotals(sessions, fromMs, toMs);
-  }
+  if (overlaps.length === 0) daily = new Map();
+  daily ??= dailyTotals(
+    sessions,
+    range?.fromMs ?? firstPlayMs(sessions),
+    range?.toMs ?? tomorrowStart(nowMs),
+  );
   const activeKeys = [...daily]
     .filter(([, total]) => total.seconds > 0)
     .map(([key]) => key)
@@ -1090,7 +1124,7 @@ type StreakSpan = {
   seconds: number;
 };
 
-function longestStreakSpan(daily: Map<string, DailyTotal>) {
+function longestStreakSpan(daily: ReadonlyMap<string, DailyTotal>) {
   const activeKeys = [...daily]
     .filter(([, total]) => total.seconds > 0)
     .map(([key]) => key)
@@ -1130,6 +1164,12 @@ export function historyHighlights(
   range: HistoryRange | null,
   resolveGame: (session: Session) => ResolvedGame,
   resolveIgdbId?: GameIdentityResolver,
+  /** The range's dailyTotals, when the caller has them already. */
+  daily: ReadonlyMap<string, DailyTotal> = dailyTotals(
+    sessions,
+    range?.fromMs ?? firstPlayMs(sessions),
+    range?.toMs ?? tomorrowStart(nowMs),
+  ),
 ): HistoryHighlight[] {
   const result: HistoryHighlight[] = [];
   const counted: Array<{
@@ -1159,10 +1199,6 @@ export function historyHighlights(
     });
   }
 
-  const fromMs =
-    range?.fromMs ?? Math.min(...counted.map((entry) => entry.interval.fromMs));
-  const toMs = range?.toMs ?? addLocalDays(startOfLocalDay(nowMs).getTime(), 1);
-  const daily = dailyTotals(sessions, fromMs, toMs);
   const streak = longestStreakSpan(daily);
   if (streak && streak.days >= 2)
     result.push({ kind: "bestStreak", ...streak });
@@ -1308,7 +1344,11 @@ export function sessionMarkers(
       });
       continue;
     }
-    const gapDays = gapDaysBetween(game.lastEndMs, interval.fromMs);
+    // Counting the days is slow, and most sessions are far from such a gap.
+    const gapDays =
+      interval.fromMs - game.lastEndMs < (COMEBACK_MIN_DAYS - 2) * 86_400_000
+        ? 0
+        : gapDaysBetween(game.lastEndMs, interval.fromMs);
     if (gapDays >= COMEBACK_MIN_DAYS) {
       mark(session.id, { comebackDays: gapDays });
     }
@@ -1411,7 +1451,7 @@ export type HistoryMonthGroup = {
 export function groupSessionsByDay(sessions: Session[]): HistoryMonthGroup[] {
   const months: HistoryMonthGroup[] = [];
   for (const session of sessions) {
-    const startedMs = Date.parse(session.startedAt);
+    const startedMs = sessionStartMs(session);
     if (!Number.isFinite(startedMs)) continue;
     const seconds = Math.max(0, session.durationSeconds ?? 0);
     const dateKey = localDateKey(startedMs);

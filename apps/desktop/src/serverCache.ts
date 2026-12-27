@@ -3,7 +3,7 @@
    ask the server about the whole library again.
 
    IndexedDB, not localStorage: the app's own data lives in localStorage, and
-   when that is full the oldest sessions are dropped (persistence.ts). Not in
+   when that is full nothing can be saved any more (persistence.ts). Not in
    backups (the server answers again); "Reset local data" clears all webview
    storage, this database included. */
 const DATABASE = "playcounter-server-cache";

@@ -7,7 +7,6 @@ import {
   recordsFromSaved,
   savedFromRecords,
 } from "@playcounter/core/account/records";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { invokeMock, openMock } = vi.hoisted(() => ({
@@ -625,33 +624,6 @@ describe("rule 11: the PC survives", () => {
     }
   });
 
-  it("not the fold of a session past the newest 2,500: its time counts as before", () => {
-    const list = Array.from({ length: MAX_STORED_SESSIONS + 1 }, (_, index) =>
-      played({
-        id: index + 1,
-        startedAt: new Date(
-          Date.parse(START) - index * 7_200_000,
-        ).toISOString(),
-        pc: "LAPTOP",
-      }),
-    );
-    useAppStore.setState({ recentSessions: list });
-    storage.set(
-      "playcounter:v1",
-      JSON.stringify({
-        ...createPersistedPayload(useAppStore.getState()),
-        sessions: list,
-        archivedSeconds: 0,
-        archivedGameSeconds: {},
-      }),
-    );
-    hydrate();
-    expect(sessions()).toHaveLength(MAX_STORED_SESSIONS);
-    expect(useAppStore.getState().archivedSeconds).toBe(3600);
-    expect(
-      JSON.stringify(readPersistedRecord().archivedGameSeconds),
-    ).not.toContain("LAPTOP");
-  });
 });
 
 describe("rule 13: a PC that is no usable name is dropped, the session stays", () => {

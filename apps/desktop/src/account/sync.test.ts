@@ -39,6 +39,7 @@ type Save = Record<string, unknown>;
 function desktopSave(extra: Save = {}): Save {
   return {
     installUuid: DESKTOP,
+    sessionRule: 2,
     settings: { theme: "dark", language: "de", contentScale: 1.25 },
     sessions: [session(1, day(1)), session(2, day(2))],
     gameJournals: { "igdb:113112": { note: "Bow build", tier: "S" } },
@@ -63,7 +64,7 @@ function desktopSave(extra: Save = {}): Save {
 function pc(
   server: ReturnType<typeof fakeAccountServer>,
   name: string,
-  options: { appVersion?: string; sessionLimit?: number } = {},
+  options: { appVersion?: string } = {},
 ) {
   const store = memorySyncState();
   const clock = { now: Date.parse("2026-11-22T10:00:00.000Z") };
@@ -75,7 +76,6 @@ function pc(
       api: server.api(name, options.appVersion),
       store,
       now: () => clock.now,
-      sessionLimit: options.sessionLimit ?? 2_500,
       holds: () => heard.holds ?? HOLDS_EVERYTHING,
       onHolds: (holds) => {
         heard.holds = holds;
@@ -94,6 +94,10 @@ function pc(
   return machine;
 }
 
+/** What the save notes when the player removes sessions (persistence.ts). */
+const removed = (...ids: number[]) => ({
+  removedSessions: { accountId: "account-1", ids },
+});
 const pushes = (server: ReturnType<typeof fakeAccountServer>) =>
   server.requests.flatMap((request) =>
     "push" in request ? [request.push] : [],
@@ -551,16 +555,16 @@ describe("when this PC's data is gone", () => {
   });
 });
 
-// docs/account-merge-plan.md, B1: "A full storage is not a delete." The save
-// says which sessions it moved into the totals (persistence.ts), and the
-// sync treats them like sessions that left the list of 2,500.
-describe("storage ran full and the oldest sessions went into this PC's totals", () => {
+// docs/account-merge-plan.md, B1: "A full storage is not a delete." Up to
+// version 1.10.0 a full storage put the oldest sessions into the totals.
+describe("storage ran full under an earlier version and the oldest sessions went into this PC's totals", () => {
   const sessions = Array.from({ length: 100 }, (_unused, index) =>
     session(index + 1, new Date(Date.UTC(2026, 9, 1, index)).toISOString()),
   );
   /** The save after the app moved the oldest tenth. */
   const trimmed = () =>
     desktopSave({
+      sessionRule: undefined,
       sessions: sessions.slice(10),
       archivedSeconds: 10 * 1800,
       archivedGameSeconds: { "igdb:119171": 10 * 1800 },
@@ -574,9 +578,6 @@ describe("storage ran full and the oldest sessions went into this PC's totals", 
     const server = fakeAccountServer();
     const desktop = pc(server, "DESKTOP");
     await desktop.sync.join(desktopSave({ sessions }));
-    await desktop.sync.movedToTotals(
-      sessions.slice(0, 10).map((moved) => moved.id),
-    );
     server.requests.length = 0;
     return { server, desktop };
   }
@@ -714,7 +715,7 @@ describe("a new PC signs in and everything is there", () => {
     });
   });
 
-  it("folds the account's sessions beyond the PC's list into totals, and never deletes them in the account", async () => {
+  it("gets every session, and the totals another PC folded before", async () => {
     const server = fakeAccountServer();
     const desktop = pc(server, "DESKTOP");
     await desktop.sync.join(
@@ -725,7 +726,7 @@ describe("a new PC signs in and everything is there", () => {
       }),
     );
 
-    const laptop = pc(server, "LAPTOP", { sessionLimit: 3 });
+    const laptop = pc(server, "LAPTOP");
     const joined = await laptop.sync.join({
       installUuid: LAPTOP,
       settings: {},
@@ -733,31 +734,16 @@ describe("a new PC signs in and everything is there", () => {
     if (joined.kind !== "take") throw new Error("expected to take the account");
     expect(
       (joined.saved.sessions as { id: number }[]).map((entry) => entry.id),
-    ).toEqual([5, 4, 3]);
-    // The desktop's folded 7,200 s, plus sessions 1 and 2 (10 and 20 minutes).
-    expect(joined.saved.archivedSeconds).toBe(7_200 + 600 + 1_200);
+    ).toEqual([5, 4, 3, 2, 1]);
+    expect(joined.saved.archivedSeconds).toBe(7_200);
     expect(joined.saved.archivedGameSeconds).toEqual({
-      "igdb:119171": 7_200 + 600 + 1_200,
+      "igdb:119171": 7_200,
     });
 
     await laptop.restart();
     server.requests.length = 0;
     expect((await laptop.sync.run(joined.saved)).sent).toBe(0);
-    // The laptop plays; its oldest kept session leaves its list.
-    const played = {
-      ...joined.saved,
-      sessions: [
-        session(6, day(6)),
-        session(5, day(5), 50),
-        session(4, day(4), 40),
-      ],
-    };
-    expect((await laptop.sync.run(played)).sent).toBe(1);
-    expect(sentKeys(server)).toEqual(["session 6"]);
-    for (const key of ["1", "2", "3"]) {
-      expect(server.content("session", key)).toMatchObject({ id: Number(key) });
-    }
-    // The laptop's own totals never go to the account: the sessions are there.
+    // The desktop's totals are the desktop's: the laptop sends none.
     expect(server.records.has(`folded ${LAPTOP}`)).toBe(false);
   });
 });
@@ -1041,9 +1027,8 @@ describe("another PC's changes arrive while the app runs", () => {
   function running(
     server: ReturnType<typeof fakeAccountServer>,
     name: string,
-    options: { sessionLimit?: number } = {},
   ) {
-    const machine = pc(server, name, options);
+    const machine = pc(server, name);
     const app = {
       saved: {} as Save,
       /** How often the app was given new saved data. */
@@ -1094,7 +1079,11 @@ describe("another PC's changes arrive while the app runs", () => {
 
   /** Both PCs signed in, both apps running, both in step with the account. */
   async function desktopAndLaptop(
-    options: { sessions?: unknown[]; laptopSessionLimit?: number } = {},
+    options: {
+      sessions?: unknown[];
+      /** The laptop had a version that folds: it kept this many. */
+      laptopKept?: number;
+    } = {},
   ) {
     const server = fakeAccountServer();
     const desktop = running(server, "DESKTOP");
@@ -1102,13 +1091,22 @@ describe("another PC's changes arrive while the app runs", () => {
       options.sessions ? { sessions: options.sessions } : {},
     );
     await desktop.sync.join(desktop.app.saved);
-    const laptop = running(server, "LAPTOP", {
-      sessionLimit: options.laptopSessionLimit,
-    });
+    const laptop = running(server, "LAPTOP");
     const joined = await laptop.sync.join(laptopOwn);
     if (joined.kind !== "take") throw new Error("expected to take the account");
-    laptop.app.saved = joined.saved;
+    laptop.app.saved = { ...joined.saved, sessionRule: 2 };
+    if (options.laptopKept !== undefined) {
+      const all = joined.saved.sessions as { durationSeconds: number }[];
+      laptop.change({
+        sessionRule: undefined,
+        sessions: all.slice(0, options.laptopKept),
+        archivedSeconds: all
+          .slice(options.laptopKept)
+          .reduce((sum, { durationSeconds }) => sum + durationSeconds, 0),
+      });
+    }
     await laptop.syncNow();
+    laptop.change({ sessionRule: 2 });
     await desktop.syncNow();
     server.requests.length = 0;
     return { server, desktop, laptop };
@@ -1185,7 +1183,10 @@ describe("another PC's changes arrive while the app runs", () => {
      *  there; the laptop has not heard of it yet. */
     async function removedOnTheDesktop(count: number) {
       const pcs = await desktopAndLaptop({ sessions: thirty });
-      pcs.desktop.change({ sessions: thirty.slice(count) });
+      pcs.desktop.change({
+        sessions: thirty.slice(count),
+        ...removed(...thirty.slice(0, count).map(({ id }) => id)),
+      });
       expect(await pcs.desktop.syncNow()).toMatchObject({ sent: count });
       pcs.laptop.app.events.length = 0;
       return pcs;
@@ -1485,7 +1486,7 @@ describe("another PC's changes arrive while the app runs", () => {
       ];
       const { server, desktop, laptop } = await desktopAndLaptop({
         sessions: three,
-        laptopSessionLimit: 2,
+        laptopKept: 2,
       });
       expect(laptop.app.saved.sessions).toEqual([three[2], three[1]]);
       expect(laptop.app.saved.archivedSeconds).toBe(1800);
@@ -2011,13 +2012,17 @@ describe("the account holds what the player chose", () => {
       ...session(id, day(id)),
       note: `Evening ${id}`,
     });
-    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    const desktop = pc(server, "DESKTOP");
     await desktop.sync.join({
       installUuid: DESKTOP,
       sessions: [noted(1), noted(2)],
     });
-    // A third session: the first leaves the desktop's list.
-    const later = { installUuid: DESKTOP, sessions: [noted(2), noted(3)] };
+    // An earlier version folded the first when the third came.
+    const later = {
+      installUuid: DESKTOP,
+      sessions: [noted(2), noted(3)],
+      archivedSeconds: 1_800,
+    };
     await desktop.sync.run(later, { pull: true });
     expect(server.content("session", "1")).toMatchObject({ note: "Evening 1" });
 
@@ -2256,7 +2261,8 @@ describe("the server's database is set back", () => {
       sessions: [session(3, day(3)), session(1, day(1))],
       gameJournals: journal("Spear build"),
     });
-    await desktop.sync.run(now);
+    // The account has the delete after this: it is no longer noted.
+    await desktop.sync.run({ ...now, ...removed(2) });
     expect(live(server, "session")).toEqual(["1", "3"]);
     return { server, desktop, backup, now };
   }
@@ -2316,10 +2322,14 @@ describe("the server's database is set back", () => {
 
   it("sends again what it does not hold itself: a session it folded into its totals since", async () => {
     const server = fakeAccountServer();
-    // This PC keeps two sessions; the account keeps them all.
-    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    // An earlier version kept two sessions; the account keeps them all.
+    const desktop = pc(server, "DESKTOP");
     const save = (...ids: number[]) =>
-      desktopSave({ sessions: ids.map((id) => session(id, day(id))) });
+      desktopSave({
+        sessionRule: undefined,
+        sessions: ids.map((id) => session(id, day(id))),
+        archivedSeconds: 1_800 * (Math.min(...ids) - 1),
+      });
     await desktop.sync.join(save(2, 1));
     const backup = server.backup();
     await desktop.sync.run(save(3, 2));
@@ -2402,7 +2412,10 @@ describe("the server's database is set back", () => {
       ],
     };
     await laptop.sync.run(laptopSaved);
-    const desktopNow = desktopSave({ sessions: [session(1, day(1))] });
+    const desktopNow = desktopSave({
+      sessions: [session(1, day(1))],
+      ...removed(2),
+    });
     await desktop.sync.run(desktopNow, { pull: false });
 
     server.restore(backup);
@@ -2460,9 +2473,11 @@ describe("the server's database is set back", () => {
 
   it("sends its totals again as it first sent them, never what they have grown to", async () => {
     const server = fakeAccountServer();
-    const desktop = pc(server, "DESKTOP", { sessionLimit: 2 });
+    const desktop = pc(server, "DESKTOP");
     const save = (archived: number, ...ids: number[]) =>
       desktopSave({
+        // An earlier version, which kept two sessions.
+        sessionRule: undefined,
         sessions: ids.map((id) => session(id, day(id))),
         archivedSeconds: archived,
         archivedGameSeconds: { "igdb:119171": archived },

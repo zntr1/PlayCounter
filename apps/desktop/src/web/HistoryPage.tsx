@@ -172,7 +172,7 @@ export function HistoryPage() {
         </div>
       ) : byDay.length ? (
         <p className="mt-6 text-center text-[12.5px] text-text-faint">
-          {t("Latest {{count}} sessions, synced from your PCs.", { count: 2500 })}
+          {t("Sessions synced from your account.")}
         </p>
       ) : null}
     </div>

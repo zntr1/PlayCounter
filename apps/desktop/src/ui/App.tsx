@@ -62,6 +62,7 @@ import {
   useLoginWarningCount,
 } from "../library/loginHealth";
 import { importProfile } from "@playcounter/core/library/importProfiles";
+import { readSavedSettings } from "@playcounter/core/packedSessions";
 import { PlayCounterLoader } from "../brand/PlayCounterLoader";
 import { PlayCounterWordmark } from "../brand/PlayCounterWordmark";
 import {
@@ -2064,12 +2065,8 @@ async function syncLaunchOnStartupPreference() {
 
 function readPersistedLaunchOnStartup() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return true;
-    const parsed = JSON.parse(raw) as {
-      settings?: { launchOnStartup?: unknown };
-    };
-    return parsed.settings?.launchOnStartup !== false;
+    const settings = readSavedSettings(localStorage.getItem(STORAGE_KEY));
+    return settings?.launchOnStartup !== false;
   } catch {
     return true;
   }

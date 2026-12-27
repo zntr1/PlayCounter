@@ -8,16 +8,19 @@ import type { FeedbackReplyCursor } from "./notifications";
 import type { AppNotification } from "@playcounter/core/notificationTypes";
 import type { DiscoveredReviewReminder } from "./discoveredReminder";
 import type { AwardedMilestone } from "@playcounter/core/milestones";
-import {
-  foldSessionsIntoArchive,
-  type ArchivedPhoneGames,
-} from "@playcounter/core/sessionArchive";
+import type { ArchivedPhoneGames } from "@playcounter/core/sessionArchive";
 import type { ArchivedCounts } from "@playcounter/core/counters";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import {
-  normalizeSessions,
-  MAX_STORED_SESSIONS,
-  isPersistableSession,
-} from "@playcounter/core/sessionPersistence";
+  readAddedTotals,
+  type AddedTotals,
+} from "@playcounter/core/account/addedTotals";
+import type { AccountSync } from "@playcounter/core/account/sync";
+import {
+  readRemovedSessions,
+  SESSION_RULE,
+  type RemovedSessions,
+} from "@playcounter/core/account/removedSessions";
 import {
   type GameJournal,
   type PersonalShelf,
@@ -33,6 +36,14 @@ import type { ClosedPlayerMessages } from "./playerMessages";
 import type { PlayerProfile } from "@playcounter/core/account/profile";
 import type { PcNames } from "@playcounter/core/pcNames";
 import type { OwnTierList } from "@playcounter/core/ownTierList";
+import {
+  isPackedText,
+  markPacked,
+  packSavedText,
+  packSessions,
+  readSavedText,
+} from "@playcounter/core/packedSessions";
+import { useAccount } from "./account/session";
 import { getT } from "./i18n";
 
 const t = getT("settings");
@@ -59,6 +70,8 @@ const MAX_LIVE_SAVE_LENGTH = 8_192;
 /** Ties a LIVE_STORAGE_KEY save to the STORAGE_KEY write it continues. */
 const SAVE_ID_FIELD = "saveId";
 export const MAX_STORED_NOTIFICATIONS = 100;
+/** A longer list is saved packed (packedSessions.ts). */
+const MAX_PLAIN_SESSIONS = 2_500;
 
 export type PersistableAppState = {
   gameJournals?: Record<string, GameJournal>;
@@ -196,27 +209,22 @@ export type PersistedPayload = {
   discordInviteSnoozedAt?: string;
   discordInviteDone?: boolean;
   closedPlayerMessages?: ClosedPlayerMessages;
+  /** What the account sync has to know (removedSessions.ts and
+   *  addedTotals.ts in core). */
+  sessionRule?: typeof SESSION_RULE;
+  removedSessions?: RemovedSessions;
+  addedTotals?: AddedTotals;
 };
 
 export type PersistedProjection = Pick<
   PersistedPayload,
-  | "sessions"
-  | "notifications"
-  | "archivedSeconds"
-  | "archivedGameSeconds"
-  | "archivedPlaythroughSeconds"
-  | "archivedConsoleSeconds"
-  | "archivedPhoneGames"
-> & { archivedCounts: ArchivedCounts };
+  "sessions" | "notifications"
+>;
 
 export type PersistResult =
   | ({ status: "suspended" } & PersistedProjection)
   | ({ status: "saved" } & PersistedProjection)
-  | ({
-      status: "trimmed";
-      removed: Session[];
-      droppedNotifications: number;
-    } & PersistedProjection)
+  | ({ status: "trimmed"; droppedNotifications: number } & PersistedProjection)
   | ({ status: "failed"; error: unknown } & PersistedProjection);
 
 const PERSISTABLE_STATE_KEYS = Object.keys({
@@ -332,17 +340,113 @@ function serializeLaunchArguments(map?: ReadonlyMap<string, string>) {
   return entries;
 }
 
+let lastSessions: { input: Session[]; saved: Session[] } | undefined;
+
+/** The sessions as they are saved, newest first. The same list again while
+ *  no session changed: what the account sync read of it still holds then. */
+function sessionsToSave(input: Session[]): Session[] {
+  if (lastSessions && samePersistedValue(lastSessions.input, input)) {
+    lastSessions.input = input;
+  } else {
+    lastSessions = { input, saved: normalizeSessions(input) };
+  }
+  return lastSessions.saved;
+}
+
+/** The sessions as they were last saved or loaded, and what was noted then.
+ *  What the next save no longer has of them was removed here. */
+let lastKept: {
+  sessions: Session[];
+  removed: RemovedSessions | null;
+  rule: typeof SESSION_RULE | undefined;
+  addedTotals: AddedTotals | null;
+} = { sessions: [], removed: null, rule: undefined, addedTotals: null };
+
+/**
+ * What the account sync has to know: the sessions that are gone, and the
+ * totals an imported file brought. The first is worked out for each save, so
+ * none of the places that remove sessions has to think of it, and a save that
+ * failed loses nothing.
+ */
+function notesForAccount(
+  sessions: Session[],
+): Pick<PersistedPayload, "sessionRule" | "removedSessions" | "addedTotals"> {
+  const { session, ended } = useAccount.getState();
+  const accountId = (session ?? ended)?.accountId;
+  if (!accountId) return { sessionRule: SESSION_RULE };
+  const ids = new Set(
+    lastKept.removed?.accountId === accountId ? lastKept.removed.ids : [],
+  );
+  if (sessions !== lastKept.sessions) {
+    for (const { id } of lastKept.sessions) ids.add(id);
+  }
+  if (ids.size > 0) for (const { id } of sessions) ids.delete(id);
+  const { addedTotals } = lastKept;
+  return {
+    sessionRule: lastKept.rule,
+    removedSessions: ids.size > 0 ? { accountId, ids: [...ids] } : undefined,
+    addedTotals:
+      addedTotals?.accountId === accountId ? addedTotals : undefined,
+  };
+}
+
+/** Data was loaded, at the start or because another PC changed something:
+ *  what the app holds now is where removals are counted from. */
+export function sessionsLoaded(
+  sessions: Session[],
+  saved: {
+    sessionRule?: unknown;
+    removedSessions?: unknown;
+    addedTotals?: unknown;
+  },
+) {
+  lastKept = {
+    sessions,
+    removed: readRemovedSessions(saved.removedSessions),
+    rule: saved.sessionRule === SESSION_RULE ? SESSION_RULE : undefined,
+    addedTotals: readAddedTotals(saved.addedTotals),
+  };
+}
+
+/**
+ * The account has what this PC changed: the sessions it no longer has and the
+ * totals it has now need no note any more. Written with the next save.
+ */
+export function notesSynced(
+  account: Pick<AccountSync, "notInAccount" | "hasTotals">,
+) {
+  const { removed, rule, addedTotals } = lastKept;
+  const done = new Set(removed ? account.notInAccount(removed.ids) : []);
+  const byInstall = Object.entries(addedTotals?.byInstall ?? {});
+  const waiting = byInstall.filter(([key]) => !account.hasTotals(key));
+  if (
+    done.size === 0 &&
+    waiting.length === byInstall.length &&
+    rule === SESSION_RULE
+  ) {
+    return;
+  }
+  lastKept = {
+    ...lastKept,
+    removed: removed && {
+      ...removed,
+      ids: removed.ids.filter((id) => !done.has(id)),
+    },
+    rule: SESSION_RULE,
+    addedTotals:
+      addedTotals && waiting.length > 0
+        ? { ...addedTotals, byInstall: Object.fromEntries(waiting) }
+        : null,
+  };
+  const cache = persistenceCaches.get(localStorage);
+  if (cache) cache.lastInput = undefined;
+}
+
 export function createPersistedPayload(
   state: PersistableAppState,
 ): PersistedPayload {
-  return buildPersistedPayload(state, normalizeSessions(state.recentSessions));
-}
-
-function buildPersistedPayload(
-  state: PersistableAppState,
-  sessions: Session[],
-): PersistedPayload {
-  const payload: PersistedPayload = {
+  const sessions = sessionsToSave(state.recentSessions);
+  return {
     installUuid: state.installUuid ?? undefined,
     gameJournals: state.gameJournals ?? {},
     personalShelves: state.personalShelves ?? [],
@@ -459,16 +563,8 @@ function buildPersistedPayload(
       Object.keys(state.closedPlayerMessages ?? {}).length > 0
         ? state.closedPlayerMessages
         : undefined,
+    ...notesForAccount(sessions),
   };
-  if (state.recentSessions.length > MAX_STORED_SESSIONS) {
-    const kept = new Set(sessions);
-    const removed = state.recentSessions.filter(
-      (session) => !kept.has(session) && isPersistableSession(session),
-    );
-    if (removed.length)
-      Object.assign(payload, archiveRemovedSessions(payload, removed));
-  }
-  return payload;
 }
 
 function isQuotaExceeded(error: unknown) {
@@ -482,37 +578,19 @@ function projection(payload: PersistedPayload): PersistedProjection {
   return {
     sessions: payload.sessions,
     notifications: payload.notifications,
-    archivedSeconds: payload.archivedSeconds,
-    archivedGameSeconds: payload.archivedGameSeconds,
-    archivedPlaythroughSeconds: payload.archivedPlaythroughSeconds,
-    archivedConsoleSeconds: payload.archivedConsoleSeconds,
-    archivedPhoneGames: payload.archivedPhoneGames,
-    archivedCounts: payload.archivedCounts ?? {},
   };
-}
-
-function archiveRemovedSessions(payload: PersistedPayload, removed: Session[]) {
-  return foldSessionsIntoArchive(
-    payload.archivedSeconds,
-    payload.archivedGameSeconds,
-    removed,
-    payload.archivedPlaythroughSeconds,
-    payload.archivedConsoleSeconds,
-    payload.archivedCounts,
-    payload.archivedPhoneGames,
-  );
 }
 
 type EncodedField = { value: unknown; json: string | undefined };
 type PersistenceCache = {
-  sessionsInput?: Session[];
-  sessions?: Session[];
   /** Shallow snapshot of the last successfully persisted PersistableAppState. */
   lastInput?: PersistableAppState;
   /** Projection returned for lastInput, reused when nothing persisted changed. */
   lastProjection?: PersistedProjection;
   /** The fields as STORAGE_KEY holds them. */
   fields?: Map<string, EncodedField>;
+  /** Whether STORAGE_KEY holds the sessions packed. */
+  packed?: boolean;
   /** SAVE_ID_FIELD of that STORAGE_KEY write. */
   saveId?: string;
   /** LIVE_STORAGE_KEY as written since then, if it was. */
@@ -540,22 +618,25 @@ let loadFailed = false;
 
 /* The account sync (account/sync.ts) is told what was saved, after it was
    saved. Without an account there is no listener, and a save does what it
-   always did.
-
-   `moved`: the sessions this save took out of the list and put into the
-   totals because storage was full. They are not deleted: in an account they
-   stay sessions (docs/account-merge-plan.md, B1). */
-type SavedListener = (payload: PersistedPayload, moved: Session[]) => void;
+   always did. */
+type SavedListener = (payload: PersistedPayload) => void;
 let savedListener: SavedListener | null = null;
 
 export function listenToSaves(listener: SavedListener | null) {
   savedListener = listener;
 }
 
-function tellSaved(payload: PersistedPayload, moved: Session[] = []) {
-  if (!savedListener) return;
+/** After a save went through. `wrote`: it changed what is saved. */
+function afterSave(payload: PersistedPayload, wrote: boolean) {
+  lastKept = {
+    sessions: payload.sessions,
+    removed: payload.removedSessions ?? null,
+    rule: payload.sessionRule,
+    addedTotals: payload.addedTotals ?? null,
+  };
+  if (!savedListener || !wrote) return;
   try {
-    savedListener(payload, moved);
+    savedListener(payload);
   } catch {
     // Whatever the listener does, the save itself has succeeded.
   }
@@ -670,6 +751,23 @@ function newSaveId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+/** Writes STORAGE_KEY as `text` makes it, packed when the plain text doesn't
+ *  fit. Returns whether it is packed. */
+function writeWhole(
+  storage: Storage,
+  packed: boolean,
+  text: (packed: boolean) => string,
+) {
+  try {
+    storage.setItem(STORAGE_KEY, text(packed));
+    return packed;
+  } catch (error) {
+    if (packed || !isQuotaExceeded(error)) throw error;
+  }
+  storage.setItem(STORAGE_KEY, text(true));
+  return true;
+}
+
 function writePayload(
   storage: Storage,
   cache: PersistenceCache,
@@ -678,6 +776,14 @@ function writePayload(
   const fields = new Map<string, EncodedField>();
   const liveValues = new Map<string, unknown>();
   const liveChanges: LiveChange[] = [];
+  // Once packed it stays packed: a list that got shorter could need more room
+  // than before otherwise, and not fit.
+  cache.packed ??= isPackedText(storage.getItem(STORAGE_KEY));
+  const packed = cache.packed || payload.sessions.length > MAX_PLAIN_SESSIONS;
+  const packedSessions = () => ({
+    value: payload.sessions,
+    json: packSessions(payload.sessions),
+  });
   let changed = !cache.fields;
   for (const [key, value] of Object.entries(payload)) {
     const previous = cache.fields?.get(key);
@@ -689,9 +795,12 @@ function writePayload(
       liveValues.set(key, value);
       collectChanges(previous.value, value, [key], liveChanges);
     } else {
-      const json = JSON.stringify(value);
-      fields.set(key, { value, json });
-      if (!previous || previous.json !== json) changed = true;
+      const field =
+        key === "sessions" && packed
+          ? packedSessions()
+          : { value, json: JSON.stringify(value) };
+      fields.set(key, field);
+      if (!previous || previous.json !== field.json) changed = true;
     }
   }
   if (cache.fields?.size !== fields.size) changed = true;
@@ -721,13 +830,16 @@ function writePayload(
   }
   const saveId = newSaveId();
   // A LIVE_STORAGE_KEY left from before carries another save id: ignored.
-  const serialized = `{${[
-    `${JSON.stringify(SAVE_ID_FIELD)}:${JSON.stringify(saveId)}`,
-    ...[...fields]
-      .filter(([, field]) => field.json !== undefined)
-      .map(([key, field]) => `${JSON.stringify(key)}:${field.json}`),
-  ].join(",")}}`;
-  storage.setItem(STORAGE_KEY, serialized);
+  cache.packed = writeWhole(storage, packed, (asPacked) => {
+    if (asPacked && !packed) fields.set("sessions", packedSessions());
+    const json = `{${[
+      `${JSON.stringify(SAVE_ID_FIELD)}:${JSON.stringify(saveId)}`,
+      ...[...fields]
+        .filter(([, field]) => field.json !== undefined)
+        .map(([key, field]) => `${JSON.stringify(key)}:${field.json}`),
+    ].join(",")}}`;
+    return asPacked ? markPacked(json) : json;
+  });
   cache.fields = fields;
   cache.saveId = saveId;
   cache.liveJson = undefined;
@@ -766,20 +878,13 @@ export function persistAppState(state: PersistableAppState): PersistResult {
   ) {
     return { status: "saved", ...cache.lastProjection };
   }
-  if (
-    !cache.sessions ||
-    !samePersistedValue(cache.sessionsInput, state.recentSessions)
-  ) {
-    cache.sessions = normalizeSessions(state.recentSessions);
-  }
-  cache.sessionsInput = state.recentSessions;
-  const payload = buildPersistedPayload(state, cache.sessions);
+  const payload = createPersistedPayload(state);
   try {
     const wrote = writePayload(storage, cache, payload);
     const savedProjection = projection(payload);
     cache.lastInput = snapshotPersistableInput(state);
     cache.lastProjection = savedProjection;
-    if (wrote) tellSaved(payload);
+    afterSave(payload, wrote);
     return { status: "saved", ...savedProjection };
   } catch (error) {
     if (!isQuotaExceeded(error)) {
@@ -793,10 +898,9 @@ export function persistAppState(state: PersistableAppState): PersistResult {
         const trimmedProjection = projection(withoutNotifications);
         cache.lastInput = undefined;
         cache.lastProjection = undefined;
-        if (wrote) tellSaved(withoutNotifications);
+        afterSave(withoutNotifications, wrote);
         return {
           status: "trimmed",
-          removed: [],
           droppedNotifications: payload.notifications.length,
           ...trimmedProjection,
         };
@@ -811,37 +915,8 @@ export function persistAppState(state: PersistableAppState): PersistResult {
       }
     }
 
-    if (payload.sessions.length === 0) {
-      return { status: "failed", error, ...projection(payload) };
-    }
-
-    const removeCount = Math.max(1, Math.ceil(payload.sessions.length * 0.1));
-    const sessions = payload.sessions.slice(0, -removeCount);
-    const removed = payload.sessions.slice(-removeCount);
-    const archive = archiveRemovedSessions(payload, removed);
-    const trimmedPayload = {
-      ...withoutNotifications,
-      ...archive,
-      sessions,
-    };
-    try {
-      const wrote = writePayload(storage, cache, trimmedPayload);
-      cache.lastInput = undefined;
-      cache.lastProjection = undefined;
-      if (wrote) tellSaved(trimmedPayload, removed);
-      return {
-        status: "trimmed",
-        removed,
-        droppedNotifications: payload.notifications.length,
-        ...projection(trimmedPayload),
-      };
-    } catch (retryError) {
-      return {
-        status: "failed",
-        error: retryError,
-        ...projection(payload),
-      };
-    }
+    // Full, and nothing is thrown away for it: the player is told.
+    return { status: "failed", error, ...projection(payload) };
   }
 }
 
@@ -861,7 +936,7 @@ function withLiveChanges(record: Record<string, unknown>, raw: string | null) {
   if (!isPlainRecord(live) || live[SAVE_ID_FIELD] !== saveId) return record;
   if (applyLiveChanges(record, live.changes)) return record;
   // Changes that don't fit are dropped: STORAGE_KEY is whole on its own.
-  const whole = JSON.parse(raw) as Record<string, unknown>;
+  const whole = readSavedText(raw) as Record<string, unknown>;
   delete whole[SAVE_ID_FIELD];
   return whole;
 }
@@ -873,7 +948,7 @@ export function readPersistedRecord(
   let record: Record<string, unknown>;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
-    record = JSON.parse(raw ?? "{}") as Record<string, unknown>;
+    record = readSavedText(raw ?? "{}") as Record<string, unknown>;
   } catch {
     onParseError?.();
     return {};
@@ -886,7 +961,9 @@ export function readPersistedText(): string | null {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return null;
   try {
-    return JSON.stringify(withLiveChanges(JSON.parse(raw), raw));
+    return JSON.stringify(
+      withLiveChanges(readSavedText(raw) as Record<string, unknown>, raw),
+    );
   } catch {
     // Unreadable data is kept exactly as it is.
     return raw;
@@ -904,5 +981,14 @@ export function writePersistedRecord(data: Record<string, unknown>) {
   if (persistenceSuspended) throw new Error(t("PlayCounter is resetting. Please wait a moment."));
   persistenceCaches.delete(localStorage);
   const { [SAVE_ID_FIELD]: _saveId, ...record } = data;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+  const sessions = Array.isArray(record.sessions) ? record.sessions : [];
+  writeWhole(
+    localStorage,
+    sessions.length > MAX_PLAIN_SESSIONS ||
+      isPackedText(localStorage.getItem(STORAGE_KEY)),
+    (packed) =>
+      packed
+        ? packSavedText({ ...record, sessions })
+        : JSON.stringify(record),
+  );
 }

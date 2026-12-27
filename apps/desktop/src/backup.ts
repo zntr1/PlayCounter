@@ -6,21 +6,24 @@ import {
   normalizeFeedbackReplyCursor,
   type FeedbackReplyCursor,
 } from "./notifications";
-import { DEFAULT_API_ENDPOINT, type ExeCacheEntry } from "./store";
+import {
+  DEFAULT_API_ENDPOINT,
+  persistableState,
+  type ExeCacheEntry,
+} from "./store";
 import { createTransferData } from "@playcounter/core/transferData";
+import { SESSION_RULE } from "@playcounter/core/account/removedSessions";
 import { readWatchFolders } from "./library/watchFolderState";
 import {
+  createPersistedPayload,
+  isPersistenceSuspended,
   readPersistedRecord,
   restorePersistedText,
   STORAGE_KEY,
   suspendPersistenceForReset,
   writePersistedRecord,
 } from "./persistence";
-import {
-  filterPersistableSessions,
-  MAX_STORED_SESSIONS,
-  normalizeSessions,
-} from "@playcounter/core/sessionPersistence";
+import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import { getT } from "./i18n";
 
 export { createTransferData };
@@ -98,8 +101,17 @@ function defaultExportName() {
 
 export type ExportResult = { path: string } | { cancelled: true };
 
+/** This PC's data as the running app holds it, with changes that could not be
+ *  saved. While saving is off the app may hold less than what is saved (the
+ *  data failed to load), or older data than what was just written. */
+function currentData(): Record<string, unknown> {
+  return isPersistenceSuspended()
+    ? readPersistedRaw()
+    : createPersistedPayload(persistableState());
+}
+
 export function createBackupContents(
-  source: Record<string, unknown> = readPersistedRaw(),
+  source: Record<string, unknown> = currentData(),
 ): string {
   const envelope: BackupEnvelope = {
     format: BACKUP_FORMAT,
@@ -211,24 +223,25 @@ export async function chooseBackupFile(): Promise<BackupFile | null> {
     );
   }
 
-  if (Array.isArray(data.sessions)) {
-    const persistableCount = filterPersistableSessions(
-      data.sessions as Session[],
-    ).length;
-    if (persistableCount > MAX_STORED_SESSIONS) {
-      throw new Error(
-        t(
-          "This backup contains {{count}} sessions, above this version's safe limit of {{limit}}. No local data was changed.",
-          { count: persistableCount, limit: MAX_STORED_SESSIONS },
-        ),
-      );
-    }
-  }
   return {
     data,
     exportedAt: envelope.exportedAt,
     ...(sourceApiEndpoint !== undefined ? { sourceApiEndpoint } : {}),
   };
+}
+
+/** Saves an imported library. When it doesn't fit, what was saved stays. */
+export function saveImported(data: Record<string, unknown>) {
+  try {
+    writePersistedRecord(data);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    throw new Error(
+      t(
+        "PlayCounter couldn't save this backup because storage is full or unavailable. Nothing was changed.",
+      ),
+    );
+  }
 }
 
 /**
@@ -249,6 +262,9 @@ export async function importLocalData(): Promise<ImportResult> {
   data.discoveredReviewReminder = null;
   data.suppressStartupNotificationsOnce = true;
   data.suppressContributionNotificationsOnce = true;
+  // When this PC's sign-in ran out: what the file lacks was not removed by
+  // the player, and comes back from the account with the next sign-in.
+  data.sessionRule = SESSION_RULE;
 
   const existing = localStorage.getItem(STORAGE_KEY);
   data.feedbackReplyCursor = restoreFeedbackReplyCursor(
@@ -272,7 +288,7 @@ export async function importLocalData(): Promise<ImportResult> {
   } catch {
     delete data.lastSeenReleaseNotesVersion;
   }
-  writePersistedRecord(data);
+  saveImported(data);
   if (typeof data.installUuid === "string") {
     try {
       const installUuid = await invoke<string>("adopt_install_uuid", {
@@ -280,7 +296,7 @@ export async function importLocalData(): Promise<ImportResult> {
       });
       data.installUuid = installUuid;
       data.contributionOwnerUuid = installUuid;
-      writePersistedRecord(data);
+      saveImported(data);
     } catch (error) {
       restorePersistedText(existing);
       throw error;

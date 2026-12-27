@@ -1,8 +1,9 @@
+import { readSavedSettings } from "@playcounter/core/packedSessions";
+
 try {
-  const saved = JSON.parse(localStorage.getItem("playcounter:v1") || "null");
+  const settings = readSavedSettings(localStorage.getItem("playcounter:v1"));
   document.documentElement.dataset.theme =
-    saved?.settings?.theme === "light" ? "light" : "dark";
+    settings?.theme === "light" ? "light" : "dark";
 } catch {
   /* Keep the same default dark theme as the app. */
 }
-export {};

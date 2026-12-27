@@ -276,6 +276,16 @@ export function addLibrary(
   {
     const list = [...thereSessions];
     const ids = new Set(list.map((session) => session.id));
+    /** Where the play on the PlayStation is in the list, by game. */
+    const consolePlay = new Map<string, number[]>();
+    const noteConsolePlay = (session: Session, index: number) => {
+      if (session.origin !== "playstation") return;
+      const key = gameSecondsKey(session);
+      const places = consolePlay.get(key);
+      if (places) places.push(index);
+      else consolePlay.set(key, [index]);
+    };
+    list.forEach(noteConsolePlay);
     const byGame = new Map<string, GameSessions>();
     const cameBack = new Map<string, GameSessions>();
     const notTaken = new Map<string, GameSessions>();
@@ -306,8 +316,13 @@ export function addLibrary(
         sharedSessions += 1;
         continue;
       }
-      const twin = list.findIndex((other) => sameConsolePlay(other, session));
-      if (twin >= 0) {
+      const twin =
+        session.origin === "playstation"
+          ? consolePlay
+              .get(gameSecondsKey(session))
+              ?.find((index) => sameConsolePlay(list[index], session))
+          : undefined;
+      if (twin !== undefined) {
         // Two running PCs saw the same play on the console: one, the longer.
         report.consoleSessionsJoined += 1;
         count("session").same += 1;
@@ -324,6 +339,7 @@ export function addLibrary(
         tally(notTaken, session);
         continue;
       }
+      noteConsolePlay(session, list.length);
       list.push(session);
       ids.add(session.id);
       newSessions.push(session);

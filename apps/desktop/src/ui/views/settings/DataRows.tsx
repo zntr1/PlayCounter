@@ -96,7 +96,7 @@ export function ImportDataRow({ level, disabled: off }: SettingsRowProps) {
   // account's: nothing is replaced (docs/account-merge-plan.md).
   const signedIn = useAccount((state) => state.session !== null);
   /** What the file would add, shown before anything changes; after the
-   *  yes the same window shows the upload until the app starts again. */
+   *  yes the same window stays until the app starts again. */
   const [adding, setAdding] = useState<{
     preview: AddPreview;
     savedAt: string;

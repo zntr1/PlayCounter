@@ -24,6 +24,7 @@ import {
   groupSessionsByDay,
   historySelectionFromDays,
   sessionMarkers,
+  sessionStartMs,
   withLifetimeTotals,
   type HistoryHighlight,
   type HistorySelection,
@@ -581,7 +582,7 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
   const timelineSessions = useMemo(() => {
     if (!selectedRange) return gameFilteredSessions;
     return gameFilteredSessions.filter((session) => {
-      const startedAt = Date.parse(session.startedAt);
+      const startedAt = sessionStartMs(session);
       return (
         startedAt >= selectedRange.fromMs && startedAt < selectedRange.toMs
       );
@@ -592,11 +593,11 @@ function HistoryPage({ scene }: { scene?: HistoryGuideScene } = {}) {
     const result = [...timelineSessions];
     result.sort((left, right) => {
       if (sort === "oldest") {
-        return Date.parse(left.startedAt) - Date.parse(right.startedAt);
+        return sessionStartMs(left) - sessionStartMs(right);
       }
       return (
         (right.durationSeconds ?? 0) - (left.durationSeconds ?? 0) ||
-        Date.parse(right.startedAt) - Date.parse(left.startedAt)
+        sessionStartMs(right) - sessionStartMs(left)
       );
     });
     return result;

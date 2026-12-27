@@ -107,6 +107,33 @@ describe("saved data is loaded into the app while it runs", () => {
     expect(state.recentSessions.map((session) => session.id)).toEqual([2, 1]);
   });
 
+  // docs/unlimited-sessions-plan.md, step 7: with 25,000 sessions, one from
+  // another PC made the window stand still, because all were worked out anew.
+  it("keeps the sessions that did not change, and takes the one that did", () => {
+    const second = {
+      ...hadesSession,
+      id: 2,
+      startedAt: "2026-11-21T18:00:00.000Z",
+      note: "Theseus",
+    };
+    loadSavedDataWhileRunning({
+      ...savedNow(),
+      sessions: [second, hadesSession],
+    });
+    const before = useAppStore.getState().recentSessions;
+
+    loadSavedDataWhileRunning({
+      ...savedNow(),
+      sessions: [{ ...second, note: "Elysium" }, hadesSession],
+    });
+    const after = useAppStore.getState().recentSessions;
+    expect(after.map(({ id, note }) => [id, note])).toEqual([
+      [2, "Elysium"],
+      [1, undefined],
+    ]);
+    expect(after[1]).toBe(before[1]);
+  });
+
   it("keeps the page the player is on, a running session and an open journal", () => {
     const playing = [
       { ...hadesSession, id: 9, endedAt: null, durationSeconds: null },

@@ -173,6 +173,14 @@ function syncDetail(status: SyncStatus | null): {
           action: "take",
         };
       }
+      if (status.reason === "not-saved") {
+        return {
+          text: t(
+            "Changes can't be saved on this PC right now, so syncing is paused. It continues once saving works again.",
+          ),
+          action: null,
+        };
+      }
       return {
         text:
           status.reason === "account-full"

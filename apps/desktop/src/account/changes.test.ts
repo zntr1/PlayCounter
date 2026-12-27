@@ -15,9 +15,9 @@ import {
 import { contentHash } from "@playcounter/core/account/hash";
 
 // Written from docs/accounts-plan.md: only changes travel; the server only
-// takes a change made on top of the version it has; a session that leaves the
-// PC's list of 2,500 is not a delete; totals folded before go to the account
-// once; a PC never deletes what it does not know.
+// takes a change made on top of the version it has; a session an earlier
+// version folded into totals is not a delete; totals folded before go to the
+// account once; a PC never deletes what it does not know.
 
 type Value = { kind: string; key: string; content: unknown };
 const id = (value: { kind: string; key: string }) =>
@@ -81,10 +81,12 @@ type PlanOptions = {
   heldBack?: string[];
   /** The first plan after PlayCounter loaded its data. */
   afterStart?: boolean;
+  /** A library of an earlier version, with totals of sessions it folded. */
+  hasTotals?: boolean;
 };
 
 /** A PC: what the account has as far as this PC knows, and one sync run. */
-function pc(account = fakeAccount(), sessionLimit = 2_500) {
+function pc(account = fakeAccount()) {
   const confirmed = new Map<string, Confirmed>();
   return {
     account,
@@ -94,7 +96,7 @@ function pc(account = fakeAccount(), sessionLimit = 2_500) {
         local: local(values),
         heldBack: new Set(options.heldBack ?? []),
         confirmed,
-        sessionLimit,
+        missingSessions: { hasTotals: options.hasTotals ?? false },
         afterStart: options.afterStart,
       }),
     /** Plans, sends and notes the answer. Returns what was sent. */
@@ -230,24 +232,24 @@ describe("only changes travel", () => {
   });
 });
 
-describe("the list of 2,500 sessions", () => {
+// A library that notes what is removed: removedSessions.test.ts.
+describe("a library of an earlier version, which kept the newest 2,500 sessions", () => {
   // Three stand in for 2,500.
   const day = (n: number) =>
     `2026-11-${String(n).padStart(2, "0")}T10:00:00.000Z`;
 
-  it("does not send a delete for the oldest session when a new one pushes it out of the full list", () => {
-    const desktop = pc(fakeAccount(), 3);
+  it("does not send a delete for the oldest session when a new one pushed it into the totals", () => {
+    const desktop = pc();
     desktop.sync([
       session("1", day(1)),
       session("2", day(2)),
       session("3", day(3)),
     ]);
 
-    const { sent } = desktop.sync([
-      session("2", day(2)),
-      session("3", day(3)),
-      session("4", day(4)),
-    ]);
+    const { sent } = desktop.sync(
+      [session("2", day(2)), session("3", day(3)), session("4", day(4))],
+      { hasTotals: true },
+    );
     expect(sent).toEqual([
       {
         kind: "session",
@@ -269,19 +271,18 @@ describe("the list of 2,500 sessions", () => {
     ).toEqual([]);
   });
 
-  it("sends a delete for a session removed from inside the full list", () => {
-    const desktop = pc(fakeAccount(), 3);
+  it("sends a delete for a session removed from inside the list", () => {
+    const desktop = pc();
     desktop.sync([
       session("1", day(1)),
       session("2", day(2)),
       session("3", day(3)),
     ]);
-    // The player deletes session 2 and plays again: the list is full again.
-    const { sent } = desktop.sync([
-      session("1", day(1)),
-      session("3", day(3)),
-      session("4", day(4)),
-    ]);
+    // The player deletes session 2 and plays again.
+    const { sent } = desktop.sync(
+      [session("1", day(1)), session("3", day(3)), session("4", day(4))],
+      { hasTotals: true },
+    );
     expect(sent).toEqual([
       {
         kind: "session",
@@ -293,26 +294,25 @@ describe("the list of 2,500 sessions", () => {
     ]);
   });
 
-  it("sends a delete for any session removed while the list is not full", () => {
-    const desktop = pc(fakeAccount(), 3);
+  it("sends a delete for any session removed while there are no totals", () => {
+    const desktop = pc();
     desktop.sync([session("1", day(1)), session("2", day(2))]);
     expect(desktop.sync([session("2", day(2))]).sent).toEqual([
       { kind: "session", key: "1", baseVersion: 1, deleted: true },
     ]);
   });
 
-  it("does not send deletes when several old sessions leave the full list at once", () => {
-    const desktop = pc(fakeAccount(), 3);
+  it("does not send deletes when several old sessions went into the totals at once", () => {
+    const desktop = pc();
     desktop.sync([
       session("1", day(1)),
       session("2", day(2)),
       session("3", day(3)),
     ]);
-    const { sent } = desktop.sync([
-      session("3", day(3)),
-      session("4", day(4)),
-      session("5", day(5)),
-    ]);
+    const { sent } = desktop.sync(
+      [session("3", day(3)), session("4", day(4)), session("5", day(5))],
+      { hasTotals: true },
+    );
     expect(sent.map((change) => change.key)).toEqual(["4", "5"]);
   });
 });
@@ -497,13 +497,14 @@ describe("after a start, one kind of data that is gone", () => {
     expect(sent).toHaveLength(20);
   });
 
-  it("does not count sessions that left this PC's list of 2,500", () => {
-    const desktop = pc(fakeAccount(), 30);
+  it("does not count sessions that went into this PC's totals", () => {
+    const desktop = pc();
     desktop.sync(sessions(60));
 
     // The 30 newest stay; the older ones are in this PC's totals.
     const { sent, plan } = desktop.sync(sessions(60).slice(30), {
       afterStart: true,
+      hasTotals: true,
     });
     expect(plan.suspicious).toBe(false);
     expect(sent).toEqual([]);
@@ -744,7 +745,7 @@ describe("a kind the account no longer holds", () => {
       local: local([shelf]),
       heldBack: new Set(),
       confirmed,
-      sessionLimit: 2_500,
+      missingSessions: { hasTotals: false },
       notHeld: new Set(["tool-time"]),
     });
     expect(plan.suspicious).toBe(false);
@@ -768,7 +769,7 @@ describe("a kind the account no longer holds", () => {
       local: new Map(),
       heldBack: new Set(),
       confirmed,
-      sessionLimit: 2_500,
+      missingSessions: { hasTotals: false },
       notHeld: new Set(["tool-time"]),
     });
     expect(plan.suspicious).toBe(false);

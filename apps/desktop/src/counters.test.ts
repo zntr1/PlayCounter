@@ -13,7 +13,6 @@ import { applyLanguage } from "./i18n";
 import { emptyJournal, mergeJournals } from "@playcounter/core/personalLibrary";
 import { createPersistedPayload, persistAppState } from "./persistence";
 import { combineSessions, splitSession } from "./sessionEdits";
-import { MAX_STORED_SESSIONS } from "@playcounter/core/sessionPersistence";
 import { createTransferData } from "./backup";
 import { validateBackupData } from "./backupValidation";
 import {
@@ -219,45 +218,6 @@ describe("counters of a game", () => {
 });
 
 describe("totals", () => {
-  it("stay the same when sessions leave History past the limit: game, playthrough and default playthrough", () => {
-    const ng = useAppStore.getState().createPlaythrough(eldenRing, "NG+")!;
-    useAppStore.getState().setActivePlaythrough(eldenRing, null);
-    const history = Array.from({ length: MAX_STORED_SESSIONS }, (_, i) =>
-      finished(i + 10, { deaths: 1 }, i % 2 ? { playthroughId: ng } : {}),
-    );
-    useAppStore.setState({ recentSessions: history });
-    const before = {
-      main: tallies(null).get("deaths"),
-      ng: tallies(ng).get("deaths"),
-    };
-    expect(before.main).toMatchObject({ playthrough: 1250, all: 2500 });
-    // One more session: the oldest leaves History.
-    useAppStore
-      .getState()
-      .addSession(finished(MAX_STORED_SESSIONS + 10, { deaths: 3 }));
-    expect(useAppStore.getState().recentSessions).toHaveLength(
-      MAX_STORED_SESSIONS,
-    );
-    expect(tallies(null).get("deaths")).toMatchObject({
-      playthrough: 1253,
-      all: 2503,
-    });
-    expect(tallies(ng).get("deaths")?.playthrough).toBe(
-      before.ng!.playthrough,
-    );
-  });
-
-  it("stay the same when the storage is full and persistence archives sessions itself", () => {
-    useAppStore.setState({
-      recentSessions: Array.from({ length: MAX_STORED_SESSIONS + 3 }, (_, i) =>
-        finished(i + 1, { deaths: 2 }),
-      ),
-    });
-    const payload = createPersistedPayload(useAppStore.getState());
-    expect(payload.sessions).toHaveLength(MAX_STORED_SESSIONS);
-    expect(payload.archivedCounts).toEqual({ "igdb:119133": { ":deaths": 6 } });
-  });
-
   it("of a deleted playthrough go to the default one, archive included", () => {
     const ng = useAppStore.getState().createPlaythrough(eldenRing, "NG+")!;
     useAppStore.setState({
@@ -397,25 +357,5 @@ describe("saving and backups", () => {
         "not a game": { ":deaths": 1 },
       }),
     ).toEqual({ "igdb:119133": { ":deaths": 5 } });
-  });
-
-  it("go through a quota trim with the archive in step", () => {
-    useAppStore.setState({
-      recentSessions: Array.from({ length: 10 }, (_, i) =>
-        finished(i + 1, { deaths: 1 }),
-      ),
-    });
-    vi.mocked(localStorage.setItem).mockImplementationOnce(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    });
-    const result = persistAppState(useAppStore.getState());
-    expect(result.status).toBe("trimmed");
-    if (result.status !== "trimmed") return;
-    const archived = result.archivedCounts["igdb:119133"]?.[":deaths"] ?? 0;
-    const kept = result.sessions.reduce(
-      (sum, session) => sum + (session.counts?.deaths ?? 0),
-      0,
-    );
-    expect(kept + archived).toBe(10);
   });
 });

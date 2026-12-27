@@ -2,6 +2,10 @@ import { getVersion } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { AccountApiError } from "@playcounter/core/account/api";
+import {
+  readSavedSettings,
+  readSavedText,
+} from "@playcounter/core/packedSessions";
 import { accountServer } from "./http";
 import { VISIT_STORAGE_KEY } from "@playcounter/core/account/visitFlag";
 
@@ -64,7 +68,7 @@ function hasGuestSession() {
 // never become the only copy waiting for the owner at the end of a visit.
 function checkOwnerSave(saved: string | undefined) {
   if (saved === undefined) return;
-  const library: unknown = JSON.parse(saved);
+  const library = readSavedText(saved);
   if (!library || typeof library !== "object" || Array.isArray(library)) {
     // i18n-exempt: diagnostic for the localized recovery screen
     throw new Error("Invalid parked save");
@@ -236,8 +240,8 @@ export function trustedVisitEndpoint(
 function visitEndpoint(): string {
   const fallback = defaultVisitEndpoint();
   try {
-    const saved = JSON.parse(localStorage.getItem("playcounter:v1") ?? "{}");
-    return trustedVisitEndpoint(saved?.settings?.apiEndpoint) ?? fallback;
+    const settings = readSavedSettings(localStorage.getItem("playcounter:v1"));
+    return trustedVisitEndpoint(settings?.apiEndpoint) ?? fallback;
   } catch {
     return fallback;
   }

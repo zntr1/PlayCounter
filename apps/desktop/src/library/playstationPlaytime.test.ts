@@ -4,9 +4,9 @@ import { milestoneMetrics } from "@playcounter/core/milestones";
 import { persistAppState } from "../persistence";
 import {
   createGameIdentityResolver,
-  foldSessionsIntoArchive,
   useAppStore,
 } from "../store";
+import { foldSessionsIntoArchive } from "@playcounter/core/sessionArchive";
 import { hydrate, setGamePlaytime } from "../tracker";
 import { commitLibraryImports } from "./commit";
 import { providerFloors } from "@playcounter/core/library/playtimeFloor";

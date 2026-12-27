@@ -8,8 +8,8 @@ import type { GameIdentityResolver } from "../store";
    History filters on (getSessionGameKey), so the two views can never disagree
    about which sessions belong to a game.
 
-   Caveat the UI has to state rather than hide: only the newest
-   MAX_STORED_SESSIONS sessions survive on disk, older ones are folded into
+   Caveat the UI has to state rather than hide: up to version 1.10.0 only the
+   newest 2,500 sessions were kept, older ones were folded into
    archivedGameSeconds. Totals stay right; "first played" and "longest session"
    describe the retained window. */
 

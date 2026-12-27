@@ -43,6 +43,7 @@ type Server = ReturnType<typeof fakeAccountServer>;
 function desktopSave(extra: Save = {}): Save {
   return {
     installUuid: DESKTOP,
+    sessionRule: 2,
     settings: { theme: "dark", language: "de", contentScale: 1.25 },
     sessions: [session(1, day(1)), session(2, day(2))],
     gameJournals: { "igdb:113112": { note: "Bow build", tier: "S" } },
@@ -64,6 +65,7 @@ function desktopSave(extra: Save = {}): Save {
 function laptopSave(extra: Save = {}): Save {
   return {
     installUuid: LAPTOP,
+    sessionRule: 2,
     settings: { theme: "light", contentScale: 0.9 },
     sessions: [session(91, day(10), 40), session(90, day(9), 20)],
     gameJournals: {
@@ -79,7 +81,6 @@ function laptopSave(extra: Save = {}): Save {
 function pc(
   server: Server,
   name: string,
-  options: { sessionLimit?: number } = {},
 ) {
   const store = memorySyncState();
   const make = () =>
@@ -87,7 +88,6 @@ function pc(
       api: server.api(name),
       store,
       now: () => Date.parse("2026-11-22T10:00:00.000Z"),
-      sessionLimit: options.sessionLimit ?? 2_500,
     });
   const machine = {
     sync: make(),
@@ -143,9 +143,8 @@ async function account(extra: Save = {}) {
 async function add(
   server: Server,
   saved: Save = laptopSave(),
-  options: { sessionLimit?: number } = {},
 ) {
-  const laptop = pc(server, "LAPTOP", options);
+  const laptop = pc(server, "LAPTOP");
   const joined = await laptop.sync.join(saved, {
     add: true,
     confirm: async () => true,
@@ -403,7 +402,10 @@ describe("what was deleted in the account", () => {
   it("stays deleted at a sign-in, also when the PC that signs in still has it", async () => {
     const { server, desktop } = await account();
     // The player deletes session 2 on the desktop.
-    desktop.app.saved = desktopSave({ sessions: [session(1, day(1))] });
+    desktop.app.saved = desktopSave({
+      sessions: [session(1, day(1))],
+      removedSessions: { accountId: "account-1", ids: [2] },
+    });
     await desktop.syncNow();
     expect(server.records.get("session 2")).toMatchObject({ deleted: true });
 
@@ -590,8 +592,8 @@ describe("totals of sessions that left History", () => {
   });
 });
 
-describe("a PC keeps the newest sessions and the account all of them", () => {
-  it("sends this PC's sessions before it folds the ones beyond its list", async () => {
+describe("old sessions of a PC that joins", () => {
+  it("are sent, and stay on the PC", async () => {
     const { server } = await account({
       sessions: [5, 6, 7].map((n) => session(n, day(n))),
     });
@@ -600,36 +602,16 @@ describe("a PC keeps the newest sessions and the account all of them", () => {
       laptopSave({
         sessions: [session(2, day(2), 20), session(1, day(1), 10)],
       }),
-      { sessionLimit: 3 },
     );
 
-    // The account has them as sessions.
     expect(server.content("session", "1")).toMatchObject({ id: 1 });
     expect(server.content("session", "2")).toMatchObject({ id: 2 });
-    // This PC keeps the newest three and folds its own two older ones.
-    expect(ids(joined.saved)).toEqual([7, 6, 5]);
-    expect(joined.saved.archivedSeconds).toBe(600 + 1_200);
-    expect(joined.saved.archivedGameSeconds).toEqual({
-      "igdb:119171": 600 + 1_200,
-    });
-    // Totals of sessions the account has are never sent as totals.
-    expect(server.records.has(`folded ${LAPTOP}`)).toBe(false);
+    expect(ids(joined.saved)).toEqual([7, 6, 5, 2, 1]);
+    expect(joined.saved.archivedSeconds ?? 0).toBe(0);
 
     await laptop.restart();
     server.requests.length = 0;
     expect((await laptop.sync.run(joined.saved)).sent).toBe(0);
-    // The laptop plays; nothing that left its list is deleted in the account.
-    const played = {
-      ...joined.saved,
-      sessions: [session(8, day(8)), session(7, day(7)), session(6, day(6))],
-    };
-    expect((await laptop.sync.run(played)).sent).toBe(1);
-    expect(sentKeys(server)).toEqual(["session 8"]);
-    for (const key of ["1", "2", "5"]) {
-      expect(server.records.get(`session ${key}`)).toMatchObject({
-        deleted: false,
-      });
-    }
   });
 });
 
@@ -646,15 +628,21 @@ describe("what a PC knows of its account, for a file that is added", () => {
       laptopSave({
         sessions: [session(2, day(2), 20), session(1, day(1), 10)],
       }),
-      { sessionLimit: 3 },
     );
     // The desktop deletes session 7; the laptop hears of it.
     desktop.app.saved = desktopSave({
       sessions: [5, 6].map((n) => session(n, day(n))),
+      removedSessions: { accountId: "account-1", ids: [7] },
       archivedSeconds: 7_200,
     });
     await desktop.syncNow();
-    let held = joined.saved;
+    // An earlier version on the laptop kept three sessions.
+    let held: Save = {
+      ...joined.saved,
+      sessionRule: undefined,
+      sessions: [7, 6, 5].map((n) => session(n, day(n))),
+      archivedSeconds: 7_200 + 600 + 1_200,
+    };
     await laptop.sync.run(held, {
       pull: true,
       app: {
@@ -673,61 +661,46 @@ describe("what a PC knows of its account, for a file that is added", () => {
 });
 
 describe("a library is added while this PC is signed in: an imported file", () => {
-  /** The desktop, signed in, with what `sendAdded` gives back. */
-  async function desktopAdds(
-    saved: Save,
-    folded: { installUuid: string; totals: Save } | null = null,
-  ) {
-    const { server, desktop } = await account();
-    const result = await desktop.sync.sendAdded(saved, folded);
-    return { server, desktop, result };
-  }
+  const totals = { archivedSeconds: 3_600 };
+  /** The joined library as it is saved, with the file's totals noted. */
+  const joined = desktopSave({
+    sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
+    archivedSeconds: 3_600,
+    addedTotals: { accountId: "account-1", byInstall: { [LAPTOP]: totals } },
+  });
 
-  it("sends what the account lacks, and deletes nothing", async () => {
-    const joined = desktopSave({
-      sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
+  it("sends what the account lacks and the file's folded totals as its install's record, and deletes nothing", async () => {
+    const { server, desktop } = await account();
+    expect(await desktop.sync.run(joined)).toMatchObject({
+      sent: 2,
+      status: { state: "synced" },
     });
-    const { server, result } = await desktopAdds(joined);
-    expect(result).toMatchObject({ sent: 1, status: { state: "synced" } });
-    expect(sentKeys(server)).toEqual(["session 90"]);
+    expect(sentKeys(server).sort()).toEqual([`folded ${LAPTOP}`, "session 90"]);
+    expect(server.content("folded", LAPTOP)).toEqual(totals);
     expect(server.records.get("session 1")).toMatchObject({ deleted: false });
   });
 
-  it("sends the file's folded totals as its install's record, after everything else, and once", async () => {
-    const totals = { archivedSeconds: 3_600 };
-    const joined = desktopSave({
-      sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
-      archivedSeconds: 3_600,
-    });
-    const { server, desktop } = await desktopAdds(joined, {
-      installUuid: LAPTOP,
-      totals,
-    });
-    expect(sentKeys(server)).toEqual(["session 90", `folded ${LAPTOP}`]);
-    expect(server.content("folded", LAPTOP)).toEqual(totals);
+  it("sends the totals once, also while they are still noted and after the note is gone", async () => {
+    const { server, desktop } = await account();
+    expect(desktop.sync.hasTotals(LAPTOP)).toBe(false);
+    await desktop.sync.run(joined);
+    expect(desktop.sync.hasTotals(LAPTOP)).toBe(true);
 
-    // The sum is this PC's own matter from here on.
     server.requests.length = 0;
     expect((await desktop.sync.run(joined)).sent).toBe(0);
-    expect(
-      (await desktop.sync.sendAdded(joined, { installUuid: LAPTOP, totals }))
-        .sent,
-    ).toBe(0);
+    // The sum is this PC's own matter from here on.
+    const later = { ...joined, addedTotals: undefined };
+    expect((await desktop.sync.run(later)).sent).toBe(0);
     expect(sentKeys(server)).toEqual([]);
+    expect(server.content("folded", LAPTOP)).toEqual(totals);
   });
 
-  it("says so when the account cannot be reached, so that nothing is saved here", async () => {
-    const { server, desktop } = await account();
-    server.failing = "offline";
-    server.failAfter = 0;
-    const result = await desktop.sync.sendAdded(
-      desktopSave({
-        sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
-      }),
-      null,
-    );
-    expect(result.status).toEqual({ state: "offline" });
-    expect(server.content("session", "90")).toBeUndefined();
+  it("sends them inside this PC's own totals when nothing of it is in the account yet", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(joined);
+    expect(server.content("folded", DESKTOP)).toEqual(totals);
+    expect(server.content("folded", LAPTOP)).toBeUndefined();
   });
 });
 

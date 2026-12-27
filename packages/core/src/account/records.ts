@@ -221,6 +221,11 @@ const PC_FIELDS = [
   "seenContributionStatus",
   "contributionCounts",
   "emulatorContributionCounts",
+  // What the player removed here and the account does not know yet
+  // (removedSessions.ts), and what an imported file brought (addedTotals.ts).
+  "sessionRule",
+  "removedSessions",
+  "addedTotals",
   // Which sections are folded: how PlayCounter looks on this PC.
   "collapsedSections",
   // Memory lane's "Not played" answers: on this PC only (Phil's call,

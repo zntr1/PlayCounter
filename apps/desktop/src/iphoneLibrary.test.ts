@@ -58,3 +58,29 @@ it("counts the same games and hours as the desktop app", () => {
     games.map((g) => [g.name, g.totalSeconds, g.sessionCount, g.status]),
   ).toEqual(desktop);
 });
+
+// docs/unlimited-sessions-plan.md, "Decided": the iPhone keeps 2,500 until
+// more was measured on a real device.
+it("shows the newest 2,500 sessions and counts the older ones", () => {
+  const records = Array.from({ length: 2_510 }, (_unused, index) => {
+    const start = Date.UTC(2025, 0, 1, index);
+    return {
+      kind: "session",
+      key: String(index + 1),
+      content: {
+        id: index + 1,
+        gameId: 119171,
+        source: "igdb",
+        gameName: "Hades",
+        exeName: "Hades.exe",
+        startedAt: new Date(start).toISOString(),
+        endedAt: new Date(start + 1_800_000).toISOString(),
+        durationSeconds: 1_800,
+      },
+    };
+  });
+  iphone.load(JSON.stringify(records));
+  const [game] = JSON.parse(iphone.games(NOW)) as iphone.IphoneGame[];
+  expect(game.totalSeconds).toBe(2_510 * 1_800);
+  expect(game.sessionCount).toBe(2_500);
+});

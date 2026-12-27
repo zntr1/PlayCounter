@@ -95,13 +95,17 @@ export function takeIncoming(input: {
       // Totals a PC folded before its library was added to the account:
       // numbers without sessions, which this PC adds to its own. Once: the
       // record is written once and known from here on (skipped above), and
-      // a PC that took the whole account has them from there.
-      if (!deleted && key.toLowerCase() !== ownTotals) {
+      // a PC that took the whole account has them from there. And one that
+      // imported a file of that install has them from the file.
+      const imported = local.get(id);
+      if (!deleted && !imported && key.toLowerCase() !== ownTotals) {
         taken.apply.push({ kind, key, content: record.content });
       }
       taken.confirmed.set(
         id,
-        deleted ? gone : { version, hash: "", here: false },
+        deleted
+          ? gone
+          : { version, hash: imported?.hash ?? "", here: Boolean(imported) },
       );
       continue;
     }
@@ -109,8 +113,12 @@ export function takeIncoming(input: {
 
     const mine = local.get(id);
     // On purpose not held here: an app ignored on this PC, a cover that is a
-    // file here, a session folded into this PC's totals.
-    if (heldBack.has(id) || (known && !known.gone && !known.here && !mine)) {
+    // file here, a session folded into this PC's totals. Version 0 is none of
+    // these: it came once and could not be loaded (sync.ts, markBehind).
+    if (
+      heldBack.has(id) ||
+      (known && known.version > 0 && !known.gone && !known.here && !mine)
+    ) {
       taken.confirmed.set(
         id,
         deleted
@@ -184,7 +192,11 @@ export function takeIncoming(input: {
         continue;
       }
     }
-    if (kind === "session" && !mine) {
+    if (
+      kind === "session" &&
+      !mine &&
+      (theirs as Session).origin === "playstation"
+    ) {
       // Another PC's session of play on the PlayStation that this PC saw
       // live too (both were running): one evening, one session, the longer
       // (docs/account-merge-plan.md, Part A, rule 1).
@@ -192,13 +204,17 @@ export function takeIncoming(input: {
         sameConsolePlay(seen.session, theirs as Session),
       );
       if (twins.some((seen) => outlasts(seen.session, theirs as Session))) {
-        // This PC's stays. The other is not taken, and is known as held
-        // here: the next plan deletes it in the account, as if the player
-        // had removed it.
+        // This PC's stays. The other is not taken: the next plan deletes it
+        // in the account, as if the player had removed it.
+        taken.confirmed.set(id, { ...inAccount, removed: true });
         continue;
       }
       for (const seen of twins) {
         taken.apply.push({ kind, key: seen.key, deleted: true });
+        const twinId = recordId(kind, seen.key);
+        const twin = confirmed.get(twinId);
+        if (twin && !twin.gone)
+          taken.confirmed.set(twinId, { ...twin, removed: true });
       }
     }
     taken.apply.push({ kind, key, content: theirs });

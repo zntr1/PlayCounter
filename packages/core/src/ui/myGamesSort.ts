@@ -48,14 +48,29 @@ function addedTime(game: Pick<MyGamesSortValue, "addedAt">) {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
+/** My Games compares every session's dates each time it is built. */
+const readDates = new Map<string, number>();
+
+/** Date.parse, each text read once. */
+export function dateMs(text: string) {
+  let ms = readDates.get(text);
+  if (ms === undefined) {
+    // More than the dates of 50,000 sessions: old ones are among them.
+    if (readDates.size > 100_000) readDates.clear();
+    ms = Date.parse(text);
+    readDates.set(text, ms);
+  }
+  return ms;
+}
+
 /** The earliest valid date: a game joined when its first route in appeared. */
 export function earliestAddedAt(
   current: string | undefined,
   candidate: string | undefined,
 ) {
-  const candidateTime = Date.parse(candidate ?? "");
+  const candidateTime = dateMs(candidate ?? "");
   if (!Number.isFinite(candidateTime)) return current;
-  const currentTime = Date.parse(current ?? "");
+  const currentTime = dateMs(current ?? "");
   return Number.isFinite(currentTime) && currentTime <= candidateTime
     ? current
     : candidate;
@@ -101,11 +116,11 @@ export function mergeLastPlayedEvidence(
   candidate: string,
   currentIsPlayEvidence: boolean,
 ) {
-  const candidateTime = Date.parse(candidate);
+  const candidateTime = dateMs(candidate);
   if (!Number.isFinite(candidateTime)) return current;
   if (!currentIsPlayEvidence) return candidate;
 
-  const currentTime = Date.parse(current);
+  const currentTime = dateMs(current);
   return !Number.isFinite(currentTime) || candidateTime > currentTime
     ? candidate
     : current;
