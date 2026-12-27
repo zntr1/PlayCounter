@@ -220,6 +220,45 @@ describe("PlayCounter was closed before it synced, and starts again", () => {
   });
 });
 
+describe("another PC's session could not be loaded, and PlayCounter starts again", () => {
+  it("brings it with the next sync, and what is changed on it later", async () => {
+    const server = fakeAccountServer();
+    const store = memorySyncState();
+    const here = library(rows(3));
+    await pc(server, "a", store).join(here);
+    const other = server.api("b", "1.11.0");
+    await other.push([
+      { kind: "session", key: "9", baseVersion: 0, content: session(9) },
+    ]);
+    const { status } = await pc(server, "a", store).run(() => here, {
+      pull: true,
+      app: {
+        saved: () => here,
+        load: () => {
+          throw new Error("full");
+        },
+      },
+    });
+    expect(status).toMatchObject({ state: "behind" });
+
+    const again = pc(server, "a", store);
+    expect((await run(again, here)).status).toMatchObject({ state: "synced" });
+    expect(here.sessions).toContainEqual(session(9));
+
+    await other.push([
+      {
+        kind: "session",
+        key: "9",
+        baseVersion: server.records.get("session 9")!.version,
+        content: { ...session(9), note: "Later" },
+      },
+    ]);
+    await run(again, here);
+    expect(here.sessions).toContainEqual({ ...session(9), note: "Later" });
+    expect(here.sessions).toHaveLength(4);
+  });
+});
+
 describe("a PC that just took the account's library", () => {
   async function taken(count: number) {
     const server = fakeAccountServer();

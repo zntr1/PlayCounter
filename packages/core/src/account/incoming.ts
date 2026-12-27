@@ -113,8 +113,12 @@ export function takeIncoming(input: {
 
     const mine = local.get(id);
     // On purpose not held here: an app ignored on this PC, a cover that is a
-    // file here, a session folded into this PC's totals.
-    if (heldBack.has(id) || (known && !known.gone && !known.here && !mine)) {
+    // file here, a session folded into this PC's totals. Version 0 is none of
+    // these: it came once and could not be loaded (sync.ts, markBehind).
+    if (
+      heldBack.has(id) ||
+      (known && known.version > 0 && !known.gone && !known.here && !mine)
+    ) {
       taken.confirmed.set(
         id,
         deleted

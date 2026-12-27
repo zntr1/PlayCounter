@@ -2586,6 +2586,37 @@ describe("another PC's changes arrive while the app runs", () => {
     expect(useAppStore.getState().recentSessions).toHaveLength(5);
     expect(useAccount.getState().status).toMatchObject({ state: "synced" });
   });
+
+  it("brings the new sessions with the next sync, after the backup file failed", async () => {
+    const played = Array.from({ length: 25 }, (_unused, index) =>
+      session(index + 1, index + 1),
+    );
+    const server = await laptopInStep(loadSavedDataWhileRunning, played);
+    let noRoom = true;
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === "backup_local_data" && noRoom) throw new Error("full");
+      return command === "account_token_load" ? "token-of-LAPTOP" : null;
+    });
+    // On the desktop: 20 sessions removed, one played.
+    await server.api("DESKTOP").push([
+      ...played.slice(0, 20).map((removed) => ({
+        kind: "session",
+        key: String(removed.id),
+        baseVersion: server.records.get(`session ${removed.id}`)!.version,
+        deleted: true as const,
+      })),
+      { kind: "session", key: "30", baseVersion: 0, content: session(30, 30) },
+    ]);
+
+    expect(await syncNow()).toMatchObject({ state: "behind" });
+    expect(useAppStore.getState().recentSessions).toHaveLength(25);
+
+    noRoom = false;
+    expect(await syncNow()).toMatchObject({ state: "synced" });
+    expect(useAppStore.getState().recentSessions.map(({ id }) => id)).toEqual([
+      30, 25, 24, 23, 22, 21,
+    ]);
+  });
 });
 
 // docs/accounts-plan.md, "Step 3b: software time, counted per PC, shown as
