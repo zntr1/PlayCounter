@@ -1,4 +1,5 @@
 import type { AccountHolds } from "@playcounter/shared";
+import { readAddedTotals } from "./addedTotals";
 import type { LocalRecord } from "./changes";
 import { contentHash } from "./hash";
 import { eachSavedRecord, HOLDS_EVERYTHING, recordId } from "./records";
@@ -32,7 +33,9 @@ export function createLocalRecordReader() {
   return function read(
     saved: Record<string, unknown>,
     options: {
-      /** The totals this PC folded travel only with its first upload. */
+      /** The totals this PC folded travel only with its first upload. They
+       *  include the ones of imported files, which are records of their own
+       *  after that (addedTotals.ts). */
       folded: boolean;
       /** What the account holds; everything when not named. */
       holds?: AccountHolds;
@@ -73,6 +76,17 @@ export function createLocalRecordReader() {
       },
       holds,
     );
+    if (!options.folded) {
+      const added = readAddedTotals(saved.addedTotals)?.byInstall ?? {};
+      for (const [key, totals] of Object.entries(added)) {
+        records.set(recordId("folded", key), {
+          kind: "folded",
+          key,
+          hash: contentHash(totals),
+          content: () => totals,
+        });
+      }
+    }
     sessions = kept ?? {
       list: saved.sessions,
       records: [...records].filter(([, { kind }]) => kind === "session"),

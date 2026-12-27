@@ -12,6 +12,7 @@ import {
   type ExeCacheEntry,
 } from "./store";
 import { createTransferData } from "@playcounter/core/transferData";
+import { SESSION_RULE } from "@playcounter/core/account/removedSessions";
 import { readWatchFolders } from "./library/watchFolderState";
 import {
   createPersistedPayload,
@@ -229,6 +230,20 @@ export async function chooseBackupFile(): Promise<BackupFile | null> {
   };
 }
 
+/** Saves an imported library. When it doesn't fit, what was saved stays. */
+export function saveImported(data: Record<string, unknown>) {
+  try {
+    writePersistedRecord(data);
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error;
+    throw new Error(
+      t(
+        "PlayCounter couldn't save this backup because storage is full or unavailable. Nothing was changed.",
+      ),
+    );
+  }
+}
+
 /**
  * Replaces all local data with the contents of a chosen backup file. Before
  * overwriting, the current local data is written to a timestamped backup file
@@ -247,6 +262,9 @@ export async function importLocalData(): Promise<ImportResult> {
   data.discoveredReviewReminder = null;
   data.suppressStartupNotificationsOnce = true;
   data.suppressContributionNotificationsOnce = true;
+  // When this PC's sign-in ran out: what the file lacks was not removed by
+  // the player, and comes back from the account with the next sign-in.
+  data.sessionRule = SESSION_RULE;
 
   const existing = localStorage.getItem(STORAGE_KEY);
   data.feedbackReplyCursor = restoreFeedbackReplyCursor(
@@ -270,7 +288,7 @@ export async function importLocalData(): Promise<ImportResult> {
   } catch {
     delete data.lastSeenReleaseNotesVersion;
   }
-  writePersistedRecord(data);
+  saveImported(data);
   if (typeof data.installUuid === "string") {
     try {
       const installUuid = await invoke<string>("adopt_install_uuid", {
@@ -278,7 +296,7 @@ export async function importLocalData(): Promise<ImportResult> {
       });
       data.installUuid = installUuid;
       data.contributionOwnerUuid = installUuid;
-      writePersistedRecord(data);
+      saveImported(data);
     } catch (error) {
       restorePersistedText(existing);
       throw error;

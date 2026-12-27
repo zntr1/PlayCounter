@@ -1276,6 +1276,13 @@ export function createAccountSync(deps: {
         return !known || known.gone;
       }),
 
+    /** Whether the account has the folded totals of this install, as far as
+     *  this PC knows. */
+    hasTotals: (installUuid: string) => {
+      const known = confirmed.get(recordId("folded", installUuid));
+      return known !== undefined && known.version > 0 && !known.behind;
+    },
+
     /**
      * What this PC knows of its account, for a library that is added to its
      * own (an imported file, addLibrary.ts): the records that were deleted
@@ -1296,59 +1303,8 @@ export function createAccountSync(deps: {
         return { deleted, held, totalsHeld };
       }),
 
-    /**
-     * A library was added to this PC's while it is signed in (an imported
-     * file). `saved` is the joined library with all its sessions: what the
-     * account lacks of it is sent now. `folded`: the added library's folded
-     * totals, kept in the account as that install's own record; sent last,
-     * so they are in only when everything else is.
-     *
-     * Any status but "synced" or "behind": the caller saves nothing.
-     */
-    sendAdded: (
-      saved: Record<string, unknown>,
-      folded: Added["folded"],
-      /** Changes the server has answered, of all there are to send. */
-      onProgress?: (done: number, total: number) => void,
-    ) =>
-      inTurn(async (): Promise<RunResult> => {
-        const result = await runOnce(saved, { pull: false, onProgress });
-        const { state } = result.status;
-        if ((state !== "synced" && state !== "behind") || !folded) {
-          return result;
-        }
-        const id = recordId("folded", folded.installUuid);
-        if (confirmed.has(id)) return result;
-        let sent = result.sent;
-        try {
-          await send(
-            [
-              {
-                id,
-                hash: "",
-                change: {
-                  kind: "folded",
-                  key: folded.installUuid,
-                  baseVersion: 0,
-                  content: folded.totals,
-                },
-              },
-            ],
-            {
-              accepted: (count) => {
-                sent += count;
-              },
-            },
-          );
-        } catch (error) {
-          await persist();
-          return { ...result, sent, status: failure(error) };
-        }
-        return { ...result, sent };
-      }),
-
     /** Runs `task` while no sync runs, and no sync starts meanwhile: for a
-     *  change to the account a sync's answer must not cross. */
+     *  change to the account or the library a sync's answer must not cross. */
     whileIdle: <T>(task: () => Promise<T>) => inTurn(task),
 
     /**

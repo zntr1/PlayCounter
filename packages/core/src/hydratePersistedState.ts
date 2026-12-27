@@ -141,6 +141,8 @@ export type PersistedState = {
   /** account/removedSessions.ts */
   sessionRule?: unknown;
   removedSessions?: unknown;
+  /** account/addedTotals.ts */
+  addedTotals?: unknown;
   activeSession?: ActiveSession;
   activeSessions?: ActiveSession[];
   blacklist?: string[];

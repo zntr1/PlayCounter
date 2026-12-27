@@ -299,6 +299,7 @@
   "This removes {{count}} saved paths for regular games. Emulator programs and game files stay intact._other": "Damit werden {{count}} gespeicherte Pfade für normale Spiele entfernt. Emulator-Programme und Spieldateien bleiben erhalten.",
   "Ignored and hidden": "Ignoriert und ausgeblendet",
   "Saved automatic backup settings could not be read.": "Die gespeicherten Einstellungen für automatische Sicherungen konnten nicht gelesen werden.",
+  "PlayCounter couldn't save this backup because storage is full or unavailable. Nothing was changed.": "PlayCounter konnte diese Sicherung nicht speichern, da der Speicher voll oder nicht verfügbar ist. Es wurde nichts geändert.",
   "This file isn't a readable PlayCounter backup.": "Diese Datei ist keine lesbare PlayCounter-Sicherung.",
   "This is not a PlayCounter backup file.": "Das ist keine PlayCounter-Sicherungsdatei.",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "Diese Sicherung stammt von einer neueren PlayCounter-Version (Sicherungsformat {{version}}). Aktualisiere PlayCounter, bevor du sie importierst.",

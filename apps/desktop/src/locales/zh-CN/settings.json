@@ -294,6 +294,7 @@
   "This removes {{count}} saved paths for regular games. Emulator programs and game files stay intact._other": "这会删除 {{count}} 个普通游戏的已保存路径。模拟器程序和游戏文件保持不变。",
   "Ignored and hidden": "已忽略并隐藏",
   "Saved automatic backup settings could not be read.": "无法读取保存的自动备份设置。",
+  "PlayCounter couldn't save this backup because storage is full or unavailable. Nothing was changed.": "由于存储空间已满或不可用，PlayCounter 无法保存此备份。没有任何更改。",
   "This file isn't a readable PlayCounter backup.": "此文件不是有效的 PlayCounter 备份文件。",
   "This is not a PlayCounter backup file.": "这不是 PlayCounter 备份文件。",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "此备份由较新版本的 PlayCounter 创建（备份格式 {{version}}）。请先更新 PlayCounter 再导入。",

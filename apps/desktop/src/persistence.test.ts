@@ -7,7 +7,7 @@ import {
   persistAppState,
   readPersistedRecord,
   readPersistedText,
-  removalsSynced,
+  notesSynced,
   sessionsLoaded,
   STORAGE_KEY,
   writePersistedRecord,
@@ -989,15 +989,48 @@ describe("what a save notes of the sessions that were removed", () => {
     );
   });
 
+  /** The account holds none of the sessions and no totals. */
+  const nothingThere = {
+    notInAccount: (ids: readonly number[]) => [...ids],
+    hasTotals: () => false,
+  };
+
+  it("the totals of an imported file too, until its account has them", () => {
+    signIn("a");
+    const byInstall = {
+      laptop: { archivedSeconds: 60 },
+      attic: { archivedSeconds: 30 },
+    };
+    const addedTotals = { accountId: "a", byInstall };
+    sessionsLoaded([three], { sessionRule: 2, addedTotals });
+    const state = makeState([three]);
+    persistAppState(state);
+    expect(saved().addedTotals).toEqual(addedTotals);
+
+    notesSynced({ ...nothingThere, hasTotals: (key) => key === "laptop" });
+    persistAppState(state);
+    expect(saved().addedTotals).toEqual({
+      accountId: "a",
+      byInstall: { attic: { archivedSeconds: 30 } },
+    });
+    // Never for another account.
+    signIn("b");
+    expect(createPersistedPayload(state).addedTotals).toBeUndefined();
+    signIn("a");
+    notesSynced({ ...nothingThere, hasTotals: () => true });
+    persistAppState(state);
+    expect(saved()).not.toHaveProperty("addedTotals");
+  });
+
   it("until the account has the deletes, though nothing else changes", () => {
     signIn("a");
     const state = makeState([three]);
     persistAppState(state);
     expect(saved().removedSessions).toEqual({ accountId: "a", ids: [2, 1] });
-    removalsSynced(() => [2]);
+    notesSynced({ ...nothingThere, notInAccount: () => [2] });
     persistAppState(state);
     expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
-    removalsSynced((ids) => ids);
+    notesSynced(nothingThere);
     persistAppState(state);
     expect(saved()).not.toHaveProperty("removedSessions");
   });
@@ -1008,7 +1041,7 @@ describe("what a save notes of the sessions that were removed", () => {
     save(three, two);
     expect(saved()).not.toHaveProperty("sessionRule");
     expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });
-    removalsSynced(() => []);
+    notesSynced({ ...nothingThere, notInAccount: () => [] });
     save(three, two);
     expect(saved().sessionRule).toBe(2);
     expect(saved().removedSessions).toEqual({ accountId: "a", ids: [1] });

@@ -309,6 +309,7 @@
   "This removes {{count}} saved paths for regular games. Emulator programs and game files stay intact._other": "Это удалит {{count}} сохранённых пути обычных игр. Программы эмуляторов и файлы игр не затрагиваются.",
   "Ignored and hidden": "Игнорируется и скрыт",
   "Saved automatic backup settings could not be read.": "Не удалось прочитать сохранённые настройки автоматического копирования.",
+  "PlayCounter couldn't save this backup because storage is full or unavailable. Nothing was changed.": "PlayCounter не смог сохранить эту резервную копию, потому что хранилище заполнено или недоступно. Ничего не изменилось.",
   "This file isn't a readable PlayCounter backup.": "Этот файл не является корректной резервной копией PlayCounter.",
   "This is not a PlayCounter backup file.": "Это не файл резервной копии PlayCounter.",
   "This backup was created by a newer PlayCounter version (backup format {{version}}). Update PlayCounter before importing it.": "Эта копия создана более новой версией PlayCounter (формат копии {{version}}). Обновите PlayCounter перед импортом.",

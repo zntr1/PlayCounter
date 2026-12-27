@@ -235,7 +235,7 @@ describe("Import data on a signed-in PC", () => {
     expect(answers).toEqual([{ leaveOut: ["celeste"] }]);
   });
 
-  it("stays open while the file is added and shows how far the upload is", async () => {
+  it("stays open while the file is added", async () => {
     let finish: () => void = () => {};
     mocks.addBackupToLibrary.mockImplementation(
       async (
@@ -250,14 +250,10 @@ describe("Import data on a signed-in PC", () => {
     await click("Import");
     await click("Choose file");
     await click("Add to my library");
-    await act(async () =>
-      useAccount.setState({ upload: { done: 1, total: 4 } }),
-    );
     expect(text()).toContain("Add this backup to your library");
     expect(text()).toContain("Adding the backup to your library");
-    expect(text()).toContain("Synced 1 of 4 items");
+    expect(text()).toContain("Getting your library ready…");
     await act(async () => finish());
-    useAccount.setState({ upload: null });
   });
 
   // Phil, 2026-12-26: the file could not be imported at all then.

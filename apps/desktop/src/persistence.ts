@@ -12,6 +12,11 @@ import type { ArchivedPhoneGames } from "@playcounter/core/sessionArchive";
 import type { ArchivedCounts } from "@playcounter/core/counters";
 import { normalizeSessions } from "@playcounter/core/sessionPersistence";
 import {
+  readAddedTotals,
+  type AddedTotals,
+} from "@playcounter/core/account/addedTotals";
+import type { AccountSync } from "@playcounter/core/account/sync";
+import {
   readRemovedSessions,
   SESSION_RULE,
   type RemovedSessions,
@@ -204,9 +209,11 @@ export type PersistedPayload = {
   discordInviteSnoozedAt?: string;
   discordInviteDone?: boolean;
   closedPlayerMessages?: ClosedPlayerMessages;
-  /** Both: what the account sync has to know (removedSessions.ts in core). */
+  /** What the account sync has to know (removedSessions.ts and
+   *  addedTotals.ts in core). */
   sessionRule?: typeof SESSION_RULE;
   removedSessions?: RemovedSessions;
+  addedTotals?: AddedTotals;
 };
 
 export type PersistedProjection = Pick<
@@ -352,16 +359,18 @@ let lastKept: {
   sessions: Session[];
   removed: RemovedSessions | null;
   rule: typeof SESSION_RULE | undefined;
-} = { sessions: [], removed: null, rule: undefined };
+  addedTotals: AddedTotals | null;
+} = { sessions: [], removed: null, rule: undefined, addedTotals: null };
 
 /**
- * What the account sync has to know of the sessions that are gone. Worked out
- * for each save, so none of the places that remove sessions has to think of
- * it, and a save that failed loses nothing.
+ * What the account sync has to know: the sessions that are gone, and the
+ * totals an imported file brought. The first is worked out for each save, so
+ * none of the places that remove sessions has to think of it, and a save that
+ * failed loses nothing.
  */
-function removedHere(
+function notesForAccount(
   sessions: Session[],
-): Pick<PersistedPayload, "sessionRule" | "removedSessions"> {
+): Pick<PersistedPayload, "sessionRule" | "removedSessions" | "addedTotals"> {
   const { session, ended } = useAccount.getState();
   const accountId = (session ?? ended)?.accountId;
   if (!accountId) return { sessionRule: SESSION_RULE };
@@ -372,9 +381,12 @@ function removedHere(
     for (const { id } of lastKept.sessions) ids.add(id);
   }
   if (ids.size > 0) for (const { id } of sessions) ids.delete(id);
+  const { addedTotals } = lastKept;
   return {
     sessionRule: lastKept.rule,
     removedSessions: ids.size > 0 ? { accountId, ids: [...ids] } : undefined,
+    addedTotals:
+      addedTotals?.accountId === accountId ? addedTotals : undefined,
   };
 }
 
@@ -382,23 +394,38 @@ function removedHere(
  *  what the app holds now is where removals are counted from. */
 export function sessionsLoaded(
   sessions: Session[],
-  saved: { sessionRule?: unknown; removedSessions?: unknown },
+  saved: {
+    sessionRule?: unknown;
+    removedSessions?: unknown;
+    addedTotals?: unknown;
+  },
 ) {
   lastKept = {
     sessions,
     removed: readRemovedSessions(saved.removedSessions),
     rule: saved.sessionRule === SESSION_RULE ? SESSION_RULE : undefined,
+    addedTotals: readAddedTotals(saved.addedTotals),
   };
 }
 
 /**
- * The account has what this PC changed. `notInAccount` picks the sessions it
- * no longer has: they need no note any more. Written with the next save.
+ * The account has what this PC changed: the sessions it no longer has and the
+ * totals it has now need no note any more. Written with the next save.
  */
-export function removalsSynced(notInAccount: (ids: number[]) => number[]) {
-  const { removed, rule } = lastKept;
-  const done = new Set(removed ? notInAccount(removed.ids) : []);
-  if (done.size === 0 && rule === SESSION_RULE) return;
+export function notesSynced(
+  account: Pick<AccountSync, "notInAccount" | "hasTotals">,
+) {
+  const { removed, rule, addedTotals } = lastKept;
+  const done = new Set(removed ? account.notInAccount(removed.ids) : []);
+  const byInstall = Object.entries(addedTotals?.byInstall ?? {});
+  const waiting = byInstall.filter(([key]) => !account.hasTotals(key));
+  if (
+    done.size === 0 &&
+    waiting.length === byInstall.length &&
+    rule === SESSION_RULE
+  ) {
+    return;
+  }
   lastKept = {
     ...lastKept,
     removed: removed && {
@@ -406,6 +433,10 @@ export function removalsSynced(notInAccount: (ids: number[]) => number[]) {
       ids: removed.ids.filter((id) => !done.has(id)),
     },
     rule: SESSION_RULE,
+    addedTotals:
+      addedTotals && waiting.length > 0
+        ? { ...addedTotals, byInstall: Object.fromEntries(waiting) }
+        : null,
   };
   const cache = persistenceCaches.get(localStorage);
   if (cache) cache.lastInput = undefined;
@@ -532,7 +563,7 @@ export function createPersistedPayload(
       Object.keys(state.closedPlayerMessages ?? {}).length > 0
         ? state.closedPlayerMessages
         : undefined,
-    ...removedHere(sessions),
+    ...notesForAccount(sessions),
   };
 }
 
@@ -601,6 +632,7 @@ function afterSave(payload: PersistedPayload, wrote: boolean) {
     sessions: payload.sessions,
     removed: payload.removedSessions ?? null,
     rule: payload.sessionRule,
+    addedTotals: payload.addedTotals ?? null,
   };
   if (!savedListener || !wrote) return;
   try {

@@ -661,61 +661,46 @@ describe("what a PC knows of its account, for a file that is added", () => {
 });
 
 describe("a library is added while this PC is signed in: an imported file", () => {
-  /** The desktop, signed in, with what `sendAdded` gives back. */
-  async function desktopAdds(
-    saved: Save,
-    folded: { installUuid: string; totals: Save } | null = null,
-  ) {
-    const { server, desktop } = await account();
-    const result = await desktop.sync.sendAdded(saved, folded);
-    return { server, desktop, result };
-  }
+  const totals = { archivedSeconds: 3_600 };
+  /** The joined library as it is saved, with the file's totals noted. */
+  const joined = desktopSave({
+    sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
+    archivedSeconds: 3_600,
+    addedTotals: { accountId: "account-1", byInstall: { [LAPTOP]: totals } },
+  });
 
-  it("sends what the account lacks, and deletes nothing", async () => {
-    const joined = desktopSave({
-      sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
+  it("sends what the account lacks and the file's folded totals as its install's record, and deletes nothing", async () => {
+    const { server, desktop } = await account();
+    expect(await desktop.sync.run(joined)).toMatchObject({
+      sent: 2,
+      status: { state: "synced" },
     });
-    const { server, result } = await desktopAdds(joined);
-    expect(result).toMatchObject({ sent: 1, status: { state: "synced" } });
-    expect(sentKeys(server)).toEqual(["session 90"]);
+    expect(sentKeys(server).sort()).toEqual([`folded ${LAPTOP}`, "session 90"]);
+    expect(server.content("folded", LAPTOP)).toEqual(totals);
     expect(server.records.get("session 1")).toMatchObject({ deleted: false });
   });
 
-  it("sends the file's folded totals as its install's record, after everything else, and once", async () => {
-    const totals = { archivedSeconds: 3_600 };
-    const joined = desktopSave({
-      sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
-      archivedSeconds: 3_600,
-    });
-    const { server, desktop } = await desktopAdds(joined, {
-      installUuid: LAPTOP,
-      totals,
-    });
-    expect(sentKeys(server)).toEqual(["session 90", `folded ${LAPTOP}`]);
-    expect(server.content("folded", LAPTOP)).toEqual(totals);
+  it("sends the totals once, also while they are still noted and after the note is gone", async () => {
+    const { server, desktop } = await account();
+    expect(desktop.sync.hasTotals(LAPTOP)).toBe(false);
+    await desktop.sync.run(joined);
+    expect(desktop.sync.hasTotals(LAPTOP)).toBe(true);
 
-    // The sum is this PC's own matter from here on.
     server.requests.length = 0;
     expect((await desktop.sync.run(joined)).sent).toBe(0);
-    expect(
-      (await desktop.sync.sendAdded(joined, { installUuid: LAPTOP, totals }))
-        .sent,
-    ).toBe(0);
+    // The sum is this PC's own matter from here on.
+    const later = { ...joined, addedTotals: undefined };
+    expect((await desktop.sync.run(later)).sent).toBe(0);
     expect(sentKeys(server)).toEqual([]);
+    expect(server.content("folded", LAPTOP)).toEqual(totals);
   });
 
-  it("says so when the account cannot be reached, so that nothing is saved here", async () => {
-    const { server, desktop } = await account();
-    server.failing = "offline";
-    server.failAfter = 0;
-    const result = await desktop.sync.sendAdded(
-      desktopSave({
-        sessions: [session(90, day(9)), session(2, day(2)), session(1, day(1))],
-      }),
-      null,
-    );
-    expect(result.status).toEqual({ state: "offline" });
-    expect(server.content("session", "90")).toBeUndefined();
+  it("sends them inside this PC's own totals when nothing of it is in the account yet", async () => {
+    const server = fakeAccountServer();
+    const desktop = pc(server, "DESKTOP");
+    await desktop.sync.join(joined);
+    expect(server.content("folded", DESKTOP)).toEqual(totals);
+    expect(server.content("folded", LAPTOP)).toBeUndefined();
   });
 });
 

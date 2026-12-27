@@ -95,13 +95,17 @@ export function takeIncoming(input: {
       // Totals a PC folded before its library was added to the account:
       // numbers without sessions, which this PC adds to its own. Once: the
       // record is written once and known from here on (skipped above), and
-      // a PC that took the whole account has them from there.
-      if (!deleted && key.toLowerCase() !== ownTotals) {
+      // a PC that took the whole account has them from there. And one that
+      // imported a file of that install has them from the file.
+      const imported = local.get(id);
+      if (!deleted && !imported && key.toLowerCase() !== ownTotals) {
         taken.apply.push({ kind, key, content: record.content });
       }
       taken.confirmed.set(
         id,
-        deleted ? gone : { version, hash: "", here: false },
+        deleted
+          ? gone
+          : { version, hash: imported?.hash ?? "", here: Boolean(imported) },
       );
       continue;
     }
