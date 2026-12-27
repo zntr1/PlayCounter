@@ -8,8 +8,6 @@ const bundleRoots = bundleRootsArg
   .split(",")
   .map((root) => resolve(process.cwd(), root.trim()))
   .filter(Boolean);
-const releaseBaseUrl =
-  process.argv[3] ?? "https://stplaycountereuw.blob.core.windows.net/releases";
 const latestPath = resolve(
   process.cwd(),
   process.argv[4] ?? join(bundleRoots[0], "latest.json"),
@@ -34,6 +32,11 @@ if (!version || typeof version !== "string") {
 if (!updaterPubkey || typeof updaterPubkey !== "string") {
   throw new Error(`Missing updater pubkey in ${tauriConfigPath}`);
 }
+
+const releaseTag = /-test\.\d+$/.test(version) ? "desktop-test" : `v${version}`;
+const releaseBaseUrl =
+  process.argv[3] ??
+  `https://github.com/zntr1/PlayCounter/releases/download/${releaseTag}`;
 
 const files = (await Promise.all(bundleRoots.map(listFiles))).flat();
 const platforms = {};

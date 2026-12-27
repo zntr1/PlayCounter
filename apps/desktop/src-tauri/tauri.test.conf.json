@@ -13,7 +13,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://stplaycountereuw.blob.core.windows.net/releases-test/latest.json"
+        "https://github.com/zntr1/PlayCounter/releases/download/desktop-test/latest.json"
       ]
     }
   }
