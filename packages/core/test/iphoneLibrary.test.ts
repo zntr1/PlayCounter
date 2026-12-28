@@ -8,10 +8,12 @@ import {
   games,
   gamesWithProfile,
   hideGames,
+  history,
   load,
   merge,
   profilePicture,
   removeGame,
+  sessions,
   setPlaytime,
   shelves,
   type IphoneGame,
@@ -172,6 +174,39 @@ describe("adding a game", () => {
   it("never offers to take out what was played", () => {
     open(fixture());
     expect(game(ELDEN)!.removable).toBe(false);
+  });
+});
+
+describe("a long history", () => {
+  it("comes with every session, and with the figures over all of them", () => {
+    const hour = 3_600_000;
+    const all = Array.from({ length: 5_000 }, (_, i) => {
+      // The oldest one is the longest.
+      const startMs = NOW - (i + 1) * 6 * hour;
+      const seconds = i === 4_999 ? 7_200 : 3_600;
+      return {
+        kind: "session",
+        key: String(i + 1),
+        content: {
+          id: i + 1,
+          gameId: 1001,
+          igdbId: 119133,
+          source: "igdb",
+          gameName: "Elden Ring",
+          coverUrl: "",
+          exeName: "eldenring.exe",
+          startedAt: new Date(startMs).toISOString(),
+          endedAt: new Date(startMs + seconds * 1000).toISOString(),
+          durationSeconds: seconds,
+        },
+      };
+    });
+    open(all);
+    const { summary } = JSON.parse(history(NOW, NOW - 24 * hour, NOW));
+    expect(summary.sessionCount).toBe(5_000);
+    expect(summary.longestSessionSeconds).toBe(7_200);
+    expect(JSON.parse(sessions())).toHaveLength(5_000);
+    expect(game(ELDEN)?.totalSeconds).toBe(5_001 * 3_600);
   });
 });
 

@@ -210,9 +210,11 @@ type TextRecord = {
   content: string | null;
 };
 
-/** The phone shows the newest ones; the older ones count in the totals. More
- *  than that has not been measured on a real device. */
-const SESSIONS_ON_IPHONE = 2_500;
+/** The phone shows the newest ones; the older ones count only in the games'
+ *  totals. High enough that nobody gets there: reading 10,000 takes about
+ *  0.3 s in JavaScriptCore without its compiler on an M-series Mac, 2,500
+ *  take half of that. */
+const SESSIONS_ON_IPHONE = 20_000;
 
 let loaded: HydratedState | null = null;
 /** The contents as the app holds them, for the kinds it can change. */
