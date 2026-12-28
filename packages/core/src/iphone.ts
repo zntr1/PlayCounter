@@ -1730,11 +1730,12 @@ export function changeSession(id: number, changeJson: string) {
     : JSON.stringify([{ kind: "session", key, content: JSON.stringify(next) }]);
 }
 
-/** Takes a session out of the history, on every device. */
+/** Takes a session out of the history, on every device: any of them, as on a
+ *  PC. What a PC measured can go, but not become something else. */
 export function deleteSession(id: number) {
   library();
   const key = String(id);
-  return isChangeable(held.get(`session ${key}`))
+  return isObject(held.get(`session ${key}`))
     ? JSON.stringify([{ kind: "session", key, content: null }])
     : "[]";
 }

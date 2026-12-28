@@ -427,10 +427,12 @@ describe("a session typed in on the iPhone", () => {
     expect(change({ ...times, dayOnly: true }).dayOnly).toBe(true);
   });
 
-  it("is the only kind that changes here: a PC's own are the PC's", () => {
+  it("is the only kind that changes here: a PC's own can only go", () => {
     open(fixture());
     expect(() => changeSession(5, "{}")).toThrow();
-    expect(deleteSession(5)).toBe("[]");
+    expect(JSON.parse(deleteSession(5))).toEqual([
+      { kind: "session", key: "5", content: null },
+    ]);
     expect(deleteSession(123456)).toBe("[]");
   });
 });

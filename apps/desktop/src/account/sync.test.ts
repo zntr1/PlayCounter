@@ -1441,6 +1441,42 @@ describe("another PC's changes arrive while the app runs", () => {
     expect(pushes(server)).toEqual([]);
   });
 
+  it("takes out a session the iPhone deleted, also on the PC that recorded it, and never brings it back", async () => {
+    const played = [1, 2, 3].map((id) => session(id, day(id)));
+    const { server, desktop, laptop } = await desktopAndLaptop({
+      sessions: played,
+    });
+    // It was not running when the session went.
+    await laptop.restart();
+    const { version } = server.records.get("session 2")!;
+    const phone = server.api("iPhone");
+    await phone.push([
+      { kind: "session", key: "2", deleted: true, baseVersion: version },
+    ]);
+    server.requests.length = 0;
+    const left = (machine: typeof desktop) =>
+      (machine.app.saved.sessions as { id: number }[])
+        .map(({ id }) => id)
+        .sort();
+    for (const machine of [desktop, laptop, desktop, laptop]) {
+      expect(await machine.syncNow()).toMatchObject(synced);
+      expect(left(machine)).toEqual([1, 3]);
+      await machine.restart();
+    }
+    // What is played afterwards goes out alone.
+    desktop.change({
+      sessions: [
+        ...(desktop.app.saved.sessions as unknown[]),
+        session(4, day(4)),
+      ],
+    });
+    await desktop.syncNow();
+    await laptop.syncNow();
+    expect(sentKeys(server)).toEqual(["session 4"]);
+    expect(left(laptop)).toEqual([1, 3, 4]);
+    expect(server.content("session", "2")).toBeUndefined();
+  });
+
   // docs/session-pc-plan.md, rules 17 and 21 to 23.
   describe("two PCs name the same PC", () => {
     const named = (name?: string) => ({
