@@ -16,6 +16,7 @@ import {
   type AccountRecordValue,
 } from "./account/records";
 import {
+  controllerCounterId,
   COUNTER_LIMIT,
   COUNTER_NAME_LIMIT,
   counterName,
@@ -27,6 +28,7 @@ import {
   sameCounterName,
   sanitizeCounts,
   withCounts,
+  withoutCounter,
   type Counts,
   type GameCounter,
 } from "./counters";
@@ -37,7 +39,11 @@ import {
   getGameJournal,
   resolvedCanonicalGameKey,
 } from "./gameIdentity";
-import { gameSecondsKey, gameSecondsKeys } from "./gameSeconds";
+import {
+  gameSecondsKey,
+  gameSecondsKeys,
+  gameSecondsRefFromKey,
+} from "./gameSeconds";
 import type { GameMetadata } from "./gameTypes";
 import { dailyTotals, summaryStats } from "./historyStats";
 import {
@@ -49,9 +55,18 @@ import { ownGamesFromState } from "./library/ownGames";
 import { providerFloorKey } from "./library/playtimeFloor";
 import { setPerFolderFiles } from "./library/perFolderFiles";
 import { normalizePlayCounterLibraryEntry } from "./library/playcounterLibrary";
+import {
+  GAME_HOURS,
+  MONTH_HOURS,
+  TOTAL_HOURS,
+  milestoneMetrics,
+  parseMilestoneId,
+} from "./milestones";
 import { sanitizePersistedShape } from "./persistedShape";
 import { iphoneComputerName, withPcName } from "./pcNames";
 import {
+  defaultPlaythroughCompletion,
+  defaultPlaythroughTime,
   emptyJournal,
   hiddenGameKeys,
   journalHiddenIn,
@@ -68,6 +83,8 @@ import {
   type GameStatus,
   type GameTier,
   type PersonalShelf,
+  type Playthrough,
+  type PlaythroughCompletion,
 } from "./personalLibrary";
 import {
   phoneGameId,
@@ -88,6 +105,7 @@ import { buildPlayerCard, playtimePlaces } from "./account/playerCard";
 import { AUTOMATIC_CROP, profileGame, showcaseOf } from "./account/profile";
 import { profileBadges } from "./account/profileBadges";
 import { setTextSource, type TextValues } from "./text";
+import { placement, tierRows } from "./tierList";
 
 /* What the iPhone app asks the core for. It runs this in JavaScriptCore:
    everything goes in and comes out as JSON text, and the loaded library stays
@@ -124,6 +142,8 @@ export type IphoneGame = {
   emulators: string[];
   status: string | null;
   tier?: string;
+  /** Its place in the tier, small first; absent until the player ordered it. */
+  tierPos?: number;
   favorite: boolean;
   note: string;
   /** Shelves the player put it on; not the ones that fill themselves. */
@@ -150,6 +170,8 @@ export type IphoneSession = {
   /** Only the day is known, not the time of day (phonePlay.ts). */
   dayOnly?: boolean;
   note?: string;
+  /** The named playthrough it belongs to; absent in the game's first one. */
+  playthroughId?: string;
   /** What was counted in it, in the counters' order. */
   counted: { id: string; name: string; count: number }[];
   /** A shelf keeps its game out of the history: not listed there, and not in
@@ -188,6 +210,8 @@ export type CounterChange = {
   name?: string;
   shown?: boolean;
   isNew?: boolean;
+  /** Takes it off the game. */
+  gone?: boolean;
 };
 
 /** What the player changed about a game; what is absent stays. */
@@ -386,6 +410,7 @@ function projectGames(nowMs: number, withProfile: boolean) {
       emulators: game.emulatorIds,
       status: journal.status,
       tier: journal.tier,
+      tierPos: journal.tierPos,
       favorite: journal.favorite,
       note: journal.note,
       shelfIds: journal.shelfIds,
@@ -629,6 +654,13 @@ export function sessions() {
         count: session.counts![counter.id],
       }));
   };
+  // A playthrough that is gone leaves its sessions to the first one, as on
+  // a PC (reconcileSessionPlaythroughs).
+  const runs = new Map(
+    Object.values(state.gameJournals).flatMap((journal) =>
+      journal.playthroughs.map((it) => [it.id, identity(journal.game)]),
+    ),
+  );
   return JSON.stringify(
     [...state.recentSessions]
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
@@ -646,6 +678,11 @@ export function sessions() {
           console: session.console,
           dayOnly: session.dayOnly,
           note: session.note,
+          playthroughId:
+            session.playthroughId &&
+            runs.get(session.playthroughId) === identity(session)
+              ? session.playthroughId
+              : undefined,
           counted: counted(session),
           hidden: hidden.has(identity(session)),
         }),
@@ -1114,8 +1151,9 @@ export function counters(key: string, nowMs: number) {
 /**
  * The records to store for a change to a game's counters, as editGame
  * answers; none when the name is empty or another counter of the game has
- * it, or the game has no room for one more. A counter is never deleted here:
- * its counts are in the sessions, which are the PCs' to write.
+ * it, or the game has no room for one more. A deleted counter leaves its
+ * counts in the sessions of the PCs, which are theirs to write; without the
+ * counter no device shows them. Those of the iPhone's own sessions go.
  */
 export function editCounter(key: string, changeJson: string, nowMs: number) {
   const change = JSON.parse(changeJson) as CounterChange;
@@ -1129,6 +1167,7 @@ export function editCounter(key: string, changeJson: string, nowMs: number) {
     if (taken) return "[]";
   }
   const known = list.find((it) => it.id === change.id);
+  if (change.gone) return known ? deleteCounter(key, known.id, nowMs) : "[]";
   if (change.isNew ? known || list.length >= COUNTER_LIMIT : !known)
     return "[]";
   const next: GameCounter = {
@@ -1147,14 +1186,372 @@ export function editCounter(key: string, changeJson: string, nowMs: number) {
     ? list.map((it) => (it.id === change.id ? next : it))
     : [...list, next];
   return writeGame(key, nowMs, (stored) => ({
-    // What a newer PlayCounter keeps in a counter stays in it.
-    counters: wanted.map((it) => ({
-      ...(Array.isArray(stored.counters) ? stored.counters : []).find(
-        (raw) => isObject(raw) && raw.id === it.id,
-      ),
-      ...it,
-    })),
+    counters: keepingUnknown(stored.counters, wanted),
   }));
+}
+
+/** What a newer PlayCounter keeps in an entry of a list stays in it. */
+const keepingUnknown = <T extends { id: string }>(
+  stored: unknown,
+  wanted: readonly T[],
+) =>
+  wanted.map((it) => ({
+    ...(Array.isArray(stored) ? stored : []).find(
+      (raw) => isObject(raw) && raw.id === it.id,
+    ),
+    ...it,
+  }));
+
+function deleteCounter(key: string, id: string, nowMs: number) {
+  const { state, identity, before } = journalOf(key, nowMs);
+  const left = journalCounters(before).filter((it) => it.id !== id);
+  const records = JSON.parse(
+    writeGame(key, nowMs, (stored) => ({
+      counters: keepingUnknown(stored.counters, left),
+      // The controller's counter went with it: none until one is picked.
+      ...(controllerCounterId(before) === id
+        ? { controllerCounterId: null }
+        : {}),
+    })),
+  ) as unknown[];
+  for (const session of state.recentSessions) {
+    if (!session.counts?.[id] || identity(session) !== key) continue;
+    const stored = held.get(`session ${session.id}`);
+    if (!isChangeable(stored)) continue;
+    records.push({
+      kind: "session",
+      key: String(session.id),
+      content: JSON.stringify(
+        withCounts(stored, withoutCounter(session.counts, id)),
+      ),
+    });
+  }
+  return JSON.stringify(records);
+}
+
+export type IphonePlaythrough = {
+  /** Null: the one every game begins with. */
+  id: string | null;
+  name: string;
+  note: string;
+  completedAt: string | null;
+  completion: PlaythroughCompletion;
+  /** New sessions belong to it. */
+  active: boolean;
+  seconds: number;
+  sessionCount: number;
+  lastPlayedAt?: string;
+  /** It has been played, so it can be finished. */
+  played: boolean;
+};
+
+/** A game's playthroughs, the newest first and the game's first one last. */
+export function playthroughs(key: string, nowMs: number) {
+  const { state, identity, before } = journalOf(key, nowMs);
+  const sessions = state.recentSessions.filter((it) => identity(it) === key);
+  const known = new Set(before.playthroughs.map((it) => it.id));
+  const runOf = (session: Session) =>
+    session.playthroughId && known.has(session.playthroughId)
+      ? session.playthroughId
+      : null;
+  const archivedOfGame = Object.entries(state.archivedGameSeconds).reduce(
+    (sum, [stored, seconds]) => {
+      const ref = gameSecondsRefFromKey(stored);
+      return ref && identity(ref) === key ? sum + Math.max(0, seconds) : sum;
+    },
+    0,
+  );
+  const archived = (id: string | null) =>
+    id !== null
+      ? Math.max(0, state.archivedPlaythroughSeconds[id] ?? 0)
+      : defaultPlaythroughTime(
+          before,
+          [],
+          archivedOfGame,
+          state.archivedPlaythroughSeconds,
+        ).archivedSeconds;
+  const project = (
+    id: string | null,
+    fields: Pick<
+      IphonePlaythrough,
+      "name" | "note" | "completedAt" | "completion"
+    >,
+  ): IphonePlaythrough => {
+    const own = sessions.filter((it) => runOf(it) === id);
+    const older = archived(id);
+    return {
+      id,
+      ...fields,
+      active: before.activePlaythroughId === id,
+      seconds: own.reduce(
+        (sum, it) => sum + Math.max(0, it.durationSeconds ?? 0),
+        older,
+      ),
+      sessionCount: own.length,
+      lastPlayedAt: own.reduce<string | undefined>(
+        (last, it) => (!last || it.startedAt > last ? it.startedAt : last),
+        undefined,
+      ),
+      played: own.length > 0 || older > 0,
+    };
+  };
+  return JSON.stringify([
+    ...[...before.playthroughs]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((it) =>
+        project(it.id, {
+          name: it.name,
+          note: it.note,
+          completedAt: it.completedAt,
+          completion: it.completion ?? "finished",
+        }),
+      ),
+    project(null, {
+      name: before.defaultPlaythrough?.name ?? "",
+      note: before.note,
+      completedAt: before.defaultPlaythrough?.completedAt ?? null,
+      completion: defaultPlaythroughCompletion(before),
+    }),
+  ]);
+}
+
+/** What the player did with one playthrough; `id` null is the first one. */
+export type IphonePlaythroughChange = { id: string | null } & (
+  | { kind: "start"; name: string }
+  | {
+      kind: "edit";
+      name?: string;
+      note?: string;
+      /** A date finishes it, null opens it again. */
+      completedAt?: string | null;
+      completion?: PlaythroughCompletion;
+    }
+  | { kind: "use" }
+  | { kind: "delete" }
+);
+
+/**
+ * The records to store for it, as editGame answers. By the rules of
+ * playthroughChanges.ts on a PC: a new one takes the next sessions, a
+ * finished one no longer does, and the sessions of a deleted one go back to
+ * the first. The iPhone does not touch the PCs' sessions for that: every
+ * device takes a playthrough that is gone for the first one.
+ */
+export function changePlaythrough(
+  key: string,
+  changeJson: string,
+  nowMs: number,
+) {
+  const change = JSON.parse(changeJson) as IphonePlaythroughChange;
+  const { before } = journalOf(key, nowMs);
+  const { id } = change;
+  const known = before.playthroughs.find((it) => it.id === id);
+  if (change.kind === "start") {
+    const name = change.name.trim().slice(0, NAME_LIMIT);
+    if (!id || known || !name) return "[]";
+    const added: Playthrough = {
+      id,
+      name,
+      note: "",
+      completedAt: null,
+      createdAt: new Date(nowMs).toISOString(),
+    };
+    return writeGame(key, nowMs, (stored) => ({
+      playthroughs: keepingUnknown(stored.playthroughs, [
+        ...before.playthroughs,
+        added,
+      ]),
+      activePlaythroughId: id,
+    }));
+  }
+  if (id !== null && !known) return "[]";
+  const withRuns = (
+    change: (run: Playthrough) => Playthrough | null,
+    active: string | null = before.activePlaythroughId,
+  ) =>
+    writeGame(key, nowMs, (stored) => ({
+      playthroughs: keepingUnknown(
+        stored.playthroughs,
+        before.playthroughs.flatMap((it) => {
+          const next = it.id === id ? change(it) : it;
+          return next ? [next] : [];
+        }),
+      ),
+      activePlaythroughId: active,
+    }));
+  if (change.kind === "delete") {
+    return id === null
+      ? "[]"
+      : withRuns(
+          () => null,
+          before.activePlaythroughId === id ? null : before.activePlaythroughId,
+        );
+  }
+  if (change.kind === "use") {
+    return before.activePlaythroughId === id
+      ? "[]"
+      : writeGame(key, nowMs, () => ({ activePlaythroughId: id }));
+  }
+  const name = change.name?.trim().slice(0, NAME_LIMIT);
+  if (
+    (change.name !== undefined && !name) ||
+    (change.completedAt && !Number.isFinite(Date.parse(change.completedAt)))
+  ) {
+    return "[]";
+  }
+  const note =
+    change.note === undefined || !heldNotes
+      ? undefined
+      : change.note
+          .slice(0, Math.max(NOTE_LIMIT, (known?.note ?? before.note).length))
+          .trim();
+  const completed = <
+    T extends { completedAt?: string | null; completion?: string },
+  >(
+    run: T,
+  ): T => {
+    if (change.completedAt === undefined && !change.completion) return run;
+    const completedAt =
+      change.completedAt === undefined ? run.completedAt : change.completedAt;
+    // Undefined takes it out of what is stored, too.
+    return {
+      ...run,
+      completedAt,
+      completion: completedAt
+        ? (change.completion ?? run.completion ?? "finished")
+        : undefined,
+    };
+  };
+  if (id === null) {
+    const run = completed(before.defaultPlaythrough ?? {});
+    const next = name ? { ...run, name } : run;
+    const set = {
+      ...(contentHash(next) === contentHash(before.defaultPlaythrough ?? {})
+        ? {}
+        : { defaultPlaythrough: next }),
+      ...(note === undefined || note === before.note ? {} : { note }),
+    };
+    return writeGame(key, nowMs, (stored) =>
+      "defaultPlaythrough" in set
+        ? {
+            ...set,
+            defaultPlaythrough: {
+              ...(isObject(stored.defaultPlaythrough)
+                ? stored.defaultPlaythrough
+                : {}),
+              ...next,
+            },
+          }
+        : set,
+    );
+  }
+  const next = {
+    ...completed(known!),
+    ...(name ? { name } : {}),
+    ...(note === undefined ? {} : { note }),
+  };
+  if (contentHash(next) === contentHash(known)) return "[]";
+  return withRuns(
+    () => next,
+    change.completedAt && before.activePlaythroughId === id
+      ? null
+      : before.activePlaythroughId,
+  );
+}
+
+/** The records to store for a game that lands in `tier` right before
+ *  another, or at its end (docs/tier-list-plan.md in the desktop repo). */
+export function placeInTier(
+  key: string,
+  tier: GameTier,
+  before: string | null,
+  nowMs: number,
+) {
+  const { state, identity } = gameOf(key, nowMs);
+  const row = tierRows(
+    libraryGames(nowMs).map((game) => {
+      const journal = getGameJournal(state, { ...game, gameName: game.name });
+      return {
+        key: identity({ ...game, gameName: game.name }),
+        name: game.name,
+        seconds: game.totalSeconds,
+        tier: journal.tier,
+        tierPos: journal.tierPos,
+      };
+    }),
+  )[tier];
+  if (before === key) return "[]";
+  const at = new Date(nowMs).toISOString();
+  const records: unknown[] = [];
+  for (const [game, tierPos] of placement(row, key, before)) {
+    const kept = journalOf(game, nowMs).before;
+    records.push(
+      ...(JSON.parse(
+        writeGame(game, nowMs, () =>
+          game === key && kept.tier !== tier
+            ? { tier, tierAt: at, tierPos }
+            : kept.tierPos === tierPos
+              ? {}
+              : { tierPos },
+        ),
+      ) as unknown[]),
+    );
+  }
+  return JSON.stringify(records);
+}
+
+export type IphoneMilestone = {
+  id: string;
+  category: string;
+  /** Hours, or contributions. */
+  threshold: number;
+  /** "2026-12" of a month, the game's key of a game. */
+  scope: string;
+  gameName?: string;
+  coverUrl?: string;
+  awardedAt: string;
+};
+
+/** The milestones the PCs awarded, the newest first, and how far the next
+ *  ones are. Only a PC awards them. */
+export function milestones(nowMs: number) {
+  const state = library();
+  const metrics = milestoneMetrics({
+    sessions: state.recentSessions,
+    archivedSeconds: state.archivedSeconds,
+    archivedGameSeconds: state.archivedGameSeconds,
+    archivedConsoleSeconds: state.archivedConsoleSeconds,
+    archivedPhoneGames: state.archivedPhoneGames,
+    playtimeAdjustments: state.playtimeAdjustments,
+    verifiedContributions: 0,
+    resolveIgdbId: createGameIdentityResolver(
+      state.gameMetadata,
+      state.exeCache,
+      state.libraryImports,
+    ),
+    now: new Date(nowMs),
+  });
+  const earned = state.awardedMilestones.flatMap((it): IphoneMilestone[] => {
+    const parsed = parseMilestoneId(it.id);
+    return parsed && parsed.category !== "streak"
+      ? [
+          {
+            id: it.id,
+            ...parsed,
+            gameName: it.gameName ?? metrics.games.get(parsed.scope)?.name,
+            coverUrl: it.coverUrl || metrics.games.get(parsed.scope)?.coverUrl,
+            awardedAt: it.awardedAt,
+          },
+        ]
+      : [];
+  });
+  return JSON.stringify({
+    earned: earned.sort((a, b) => b.awardedAt.localeCompare(a.awardedAt)),
+    totalHours: metrics.totalHours,
+    monthHours: metrics.monthHours,
+    month: metrics.monthKey,
+    steps: { total: TOTAL_HOURS, month: MONTH_HOURS, game: GAME_HOURS },
+  });
 }
 
 /** The record to store for a session's new note, as editGame answers. */
@@ -1261,6 +1658,8 @@ export type SessionChange = {
   counts?: Counts;
   /** Left out while the account holds no notes. */
   note?: string;
+  /** The playthrough it moves to; null for the game's first one. */
+  playthroughId?: string | null;
 };
 
 /** The record to store for a session's new times, counts and note, as
@@ -1293,6 +1692,16 @@ export function changeSession(id: number, changeJson: string) {
     const { note: _note, ...rest } = next;
     const note = change.note.slice(0, SESSION_NOTE_LIMIT).trim();
     next = note ? { ...rest, note } : rest;
+  }
+  if (change.playthroughId !== undefined) {
+    const {
+      playthroughId: _playthroughId,
+      playthroughLap: _playthroughLap,
+      ...rest
+    } = next;
+    next = change.playthroughId
+      ? { ...rest, playthroughId: change.playthroughId }
+      : rest;
   }
   // The hash does not mind the order of the fields.
   return contentHash(next) === contentHash(stored)
