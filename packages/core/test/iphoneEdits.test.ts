@@ -340,6 +340,17 @@ describe("a session typed in on the iPhone", () => {
     expect(add({ startMs: typed.endMs - 59_000 })).toEqual([]);
     expect(add({ endMs: NOW + HOUR })).toEqual([]);
     expect(add({ endMs: null })).toEqual([]);
+    expect(add({ seconds: 59 })).toEqual([]);
+  });
+
+  it("does not count its pauses", () => {
+    open(fixture());
+    const [{ content }] = add({ seconds: 5400.4 });
+    expect(content).toMatchObject({
+      endedAt: new Date(typed.endMs).toISOString(),
+      durationSeconds: 5400,
+    });
+    expect(add({ seconds: 9000 })[0].content.durationSeconds).toBe(7200);
   });
 
   it("has no note when the account holds none", () => {

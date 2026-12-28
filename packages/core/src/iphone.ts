@@ -1182,6 +1182,8 @@ export type TypedSession = {
   token: string;
   startMs: number;
   endMs: number;
+  /** Played in between, less than that with pauses. */
+  seconds?: number;
   counts?: Counts;
   note?: string;
   /** Timed: it belongs to the playthrough the player is in. */
@@ -1205,9 +1207,16 @@ export function addSession(key: string, sessionJson: string, nowMs: number) {
   const { ref, before } = journalOf(key, nowMs);
   const typed = JSON.parse(sessionJson) as TypedSession;
   const id = phoneSessionId("typed", typed.token);
+  const { durationSeconds: whole, ...times } = isTime(
+    typed.startMs,
+    typed.endMs,
+  )
+    ? sessionTimes(typed.startMs, typed.endMs)
+    : { durationSeconds: 0 };
+  const seconds = Math.min(whole, Math.round(typed.seconds ?? whole));
   if (
     held.has(`session ${id}`) ||
-    !isTime(typed.startMs, typed.endMs) ||
+    !(seconds >= 60) ||
     typed.endMs > nowMs + MINUTE_MS
   ) {
     return "[]";
@@ -1228,7 +1237,8 @@ export function addSession(key: string, sessionJson: string, nowMs: number) {
     communitySuggestionNote: ref.communitySuggestionNote,
     // It ran elsewhere: no file of the game's has a part in it.
     exeName: "",
-    ...sessionTimes(typed.startMs, typed.endMs),
+    ...(times as Pick<Session, "startedAt" | "endedAt">),
+    durationSeconds: seconds,
     origin: "manual",
     ...(counts ? { counts } : {}),
     ...(note && heldNotes ? { note } : {}),
