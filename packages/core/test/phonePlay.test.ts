@@ -334,6 +334,11 @@ describe("recordPhonePlay", () => {
       key: gone[0],
       content: { dayOnly: true, durationSeconds: 90 },
     });
+    // Deleted before the account had it, nobody else knows of it.
+    open([]);
+    expect(run([game({ days: [day({ made: first.made })] })]).records).toEqual(
+      [],
+    );
     open(more.records);
     const later = run([
       game({ days: [day({ made: more.made, seconds: 720 })] }),

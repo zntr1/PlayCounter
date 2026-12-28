@@ -153,6 +153,7 @@
       "note": "Alle Bots gefunden 🤖",
       "counted": [
         {
+          "id": "deaths",
           "name": "Deaths",
           "count": 12
         }

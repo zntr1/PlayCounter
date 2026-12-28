@@ -383,6 +383,11 @@ describe("a session typed in on the iPhone", () => {
       counts: { wins: 2 },
     });
     expect(change({ counts: { deaths: 4 } })).toEqual([]);
+    expect(change({ ...times, note: " At last " })[0]).toMatchObject({
+      note: "At last",
+      durationSeconds: 3600,
+    });
+    expect(change({ note: "" })[0]).not.toHaveProperty("note");
     expect(change({ ...times, endMs: times.startMs })).toEqual([]);
     expect(change({})).toEqual([]);
     expect(JSON.parse(deleteSession(id))).toEqual([
@@ -617,7 +622,7 @@ describe("counters", () => {
     ]);
     expect(
       JSON.parse(sessions()).find((it: { id: number }) => it.id === 7).counted,
-    ).toEqual([{ name: "Deaths", count: 12 }]);
+    ).toEqual([{ id: "deaths", name: "Deaths", count: 12 }]);
   });
 
   it("can be added, renamed and hidden", () => {

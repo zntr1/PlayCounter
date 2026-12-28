@@ -151,7 +151,7 @@ export type IphoneSession = {
   dayOnly?: boolean;
   note?: string;
   /** What was counted in it, in the counters' order. */
-  counted: { name: string; count: number }[];
+  counted: { id: string; name: string; count: number }[];
   /** A shelf keeps its game out of the history: not listed there, and not in
    *  the history's figures. The game's own page shows it. */
   hidden: boolean;
@@ -622,6 +622,7 @@ export function sessions() {
     return known
       .filter((counter) => session.counts![counter.id])
       .map((counter) => ({
+        id: counter.id,
         name: counterName(counter),
         count: session.counts![counter.id],
       }));
@@ -1250,10 +1251,12 @@ export type SessionChange = {
   dayOnly?: boolean;
   /** Only the counters that changed; zero clears one. */
   counts?: Counts;
+  /** Left out while the account holds no notes. */
+  note?: string;
 };
 
-/** The record to store for a session's new times and counts, as editGame
- *  answers. Times that are not named stay as they were recorded. */
+/** The record to store for a session's new times, counts and note, as
+ *  editGame answers. What is not named stays as it was recorded. */
 export function changeSession(id: number, changeJson: string) {
   library();
   const key = String(id);
@@ -1276,6 +1279,11 @@ export function changeSession(id: number, changeJson: string) {
       next,
       sanitizeCounts({ ...(next.counts as Counts), ...change.counts }),
     );
+  }
+  if (change.note !== undefined && heldNotes) {
+    const { note: _note, ...rest } = next;
+    const note = change.note.slice(0, SESSION_NOTE_LIMIT).trim();
+    next = note ? { ...rest, note } : rest;
   }
   // The hash does not mind the order of the fields.
   return contentHash(next) === contentHash(stored)
@@ -1513,9 +1521,11 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
         const before = day.made.find((it) => it.id === session.id);
         const stored = held.get(`session ${key}`);
         if (!isObject(stored)) {
-          const fresh = deleted.has(key)
-            ? phoneSessionSince(before, session)
-            : session;
+          // Made before and not there: deleted before the account had it.
+          const fresh =
+            before || deleted.has(key)
+              ? phoneSessionSince(before, session)
+              : session;
           // Until then it counts from the moment it was deleted.
           remembered.push(fresh ? session : (before ?? session));
           if (!fresh) continue;
