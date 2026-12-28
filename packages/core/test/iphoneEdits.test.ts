@@ -399,6 +399,11 @@ describe("a session typed in on the iPhone", () => {
       durationSeconds: 3600,
     });
     expect(change({ note: "" })[0]).not.toHaveProperty("note");
+    // Its breaks stay out of it.
+    expect(change({ ...times, seconds: 1800 })[0]).toMatchObject({
+      durationSeconds: 1800,
+    });
+    expect(change({ ...times, seconds: 30 })).toEqual([]);
     expect(change({ ...times, endMs: times.startMs })).toEqual([]);
     expect(change({})).toEqual([]);
     expect(JSON.parse(deleteSession(id))).toEqual([

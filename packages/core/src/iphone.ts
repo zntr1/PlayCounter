@@ -1192,14 +1192,20 @@ export type TypedSession = {
 
 const MINUTE_MS = 60_000;
 
-const isTime = (startMs: number, endMs: number) =>
-  Number.isFinite(startMs) && endMs - startMs >= MINUTE_MS;
-
-const sessionTimes = (startMs: number, endMs: number) => ({
-  startedAt: new Date(startMs).toISOString(),
-  endedAt: new Date(endMs).toISOString(),
-  durationSeconds: Math.round((endMs - startMs) / 1000),
-});
+/** The times of a session to store, null when less than a minute was played.
+ *  `seconds`: played in between, less than the whole of it with pauses. */
+function sessionTimes(startMs: number, endMs: number, seconds?: number) {
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+  const whole = Math.round((endMs - startMs) / 1000);
+  const durationSeconds = Math.min(whole, Math.round(seconds ?? whole));
+  // Also when it is no number.
+  if (!(durationSeconds >= 60)) return null;
+  return {
+    startedAt: new Date(startMs).toISOString(),
+    endedAt: new Date(endMs).toISOString(),
+    durationSeconds,
+  };
+}
 
 /** A session away from any PC, like "Log session" on one: `origin: "manual"`.
  *  None when it is there already or shorter than a minute. */
@@ -1207,18 +1213,8 @@ export function addSession(key: string, sessionJson: string, nowMs: number) {
   const { ref, before } = journalOf(key, nowMs);
   const typed = JSON.parse(sessionJson) as TypedSession;
   const id = phoneSessionId("typed", typed.token);
-  const { durationSeconds: whole, ...times } = isTime(
-    typed.startMs,
-    typed.endMs,
-  )
-    ? sessionTimes(typed.startMs, typed.endMs)
-    : { durationSeconds: 0 };
-  const seconds = Math.min(whole, Math.round(typed.seconds ?? whole));
-  if (
-    held.has(`session ${id}`) ||
-    !(seconds >= 60) ||
-    typed.endMs > nowMs + MINUTE_MS
-  ) {
+  const times = sessionTimes(typed.startMs, typed.endMs, typed.seconds);
+  if (held.has(`session ${id}`) || !times || typed.endMs > nowMs + MINUTE_MS) {
     return "[]";
   }
   const counts = sanitizeCounts(typed.counts);
@@ -1237,8 +1233,7 @@ export function addSession(key: string, sessionJson: string, nowMs: number) {
     communitySuggestionNote: ref.communitySuggestionNote,
     // It ran elsewhere: no file of the game's has a part in it.
     exeName: "",
-    ...(times as Pick<Session, "startedAt" | "endedAt">),
-    durationSeconds: seconds,
+    ...times,
     origin: "manual",
     ...(counts ? { counts } : {}),
     ...(note && heldNotes ? { note } : {}),
@@ -1257,6 +1252,7 @@ export type SessionChange = {
   /** Both or none. */
   startMs?: number;
   endMs?: number;
+  seconds?: number;
   /** The day stays all that is known: the times only say how long. */
   dayOnly?: boolean;
   /** Only the counters that changed; zero clears one. */
@@ -1276,12 +1272,13 @@ export function changeSession(id: number, changeJson: string) {
   const change = JSON.parse(changeJson) as SessionChange;
   let next = stored;
   if (change.startMs !== undefined && change.endMs !== undefined) {
-    if (!isTime(change.startMs, change.endMs)) return "[]";
+    const times = sessionTimes(change.startMs, change.endMs, change.seconds);
+    if (!times) return "[]";
     const { dayOnly, ...timed } = stored;
     next = {
       ...timed,
       ...(dayOnly && change.dayOnly ? { dayOnly } : {}),
-      ...sessionTimes(change.startMs, change.endMs),
+      ...times,
     };
   }
   if (change.counts) {
