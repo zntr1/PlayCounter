@@ -306,3 +306,23 @@ describe("milestones", () => {
     expect(now.steps.total[0]).toBe(10);
   });
 });
+
+describe("a journal that lacks its lists", () => {
+  it.each([
+    { note: "From the PC" },
+    { note: "From the PC", playthroughs: null, counters: null },
+    { game: { gameId: 4072, igdbId: 72 }, note: "From the PC" },
+  ])("keeps no part of the library from loading: %j", (content) => {
+    for (const key of [JOURNAL, "igdb:1"]) {
+      open([session(1, 2), { kind: "journal", key, content }]);
+      expect(JSON.parse(games(NOW))).toHaveLength(1);
+      expect(JSON.parse(sessions())).toHaveLength(1);
+      expect(JSON.parse(milestones(NOW)).totalHours).toBe(2);
+      expect(runs()).toHaveLength(1);
+      expect(JSON.parse(counters(GAME, NOW))).toHaveLength(1);
+      change({ id: "run", kind: "start", name: "Again" });
+      expect(runs().map((it) => it.id)).toEqual(["run", null]);
+      expect(apply(placeInTier(GAME, "S", null, NOW))).toHaveLength(1);
+    }
+  });
+});

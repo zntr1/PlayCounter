@@ -295,7 +295,27 @@ export function load(recordsJson: string, optionsJson = "{}") {
       sessionLimit: SESSIONS_ON_IPHONE,
     },
   ).state;
+  loaded.gameJournals = wholeJournals(loaded.gameJournals);
 }
+
+/** A record can hold a journal without a part every journal has. A missing
+ *  list is read as an empty one, and one that names no game belongs to none.
+ *  What is stored stays as it is (`held`). */
+const wholeJournals = (journals: Record<string, GameJournal>) => {
+  const list = <T>(value: T[]) => (Array.isArray(value) ? value : []);
+  return Object.fromEntries(
+    Object.entries(journals)
+      .filter(([, it]) => isObject(it) && isObject(it.game))
+      .map(([key, it]) => [
+        key,
+        {
+          ...it,
+          playthroughs: list(it.playthroughs),
+          shelfIds: list(it.shelfIds),
+        },
+      ]),
+  );
+};
 
 /** Forgets the library, as after signing out. */
 export function unload() {
@@ -823,7 +843,7 @@ function writeGame(
   const records = [];
   for (const it of keys) {
     const stored = held.get(`journal ${it}`) as GameJournal | undefined;
-    const before = stored ?? emptyJournal(ref);
+    const before = stored?.game ? stored : { ...emptyJournal(ref), ...stored };
     const changed = set(before);
     if (Object.keys(changed).length === 0) return "[]";
     records.push({
