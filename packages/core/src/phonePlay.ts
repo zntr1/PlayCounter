@@ -154,20 +154,62 @@ export function phoneSession(
  * `stored` with what iOS measured since; the same object when that is
  * nothing new. `before`: the session as this iPhone last made it. Unknown
  * after a new installation: then the account's counts, unless more was played.
+ *
+ * Times the player corrected stay corrected: only what was played since is
+ * added to them.
  */
 export function phoneSessionAgain(
   stored: Record<string, unknown>,
   before: PhoneMade | undefined,
   made: PhoneMade,
+  day: Pick<PhoneDay, "fromMs" | "toMs" | "readAtMs">,
 ) {
   const next = times(made);
-  if (!before) {
-    const held =
-      typeof stored.durationSeconds === "number" ? stored.durationSeconds : 0;
-    return made.seconds > held ? { ...stored, ...next } : stored;
-  }
+  const held =
+    typeof stored.durationSeconds === "number" ? stored.durationSeconds : 0;
+  if (!before) return made.seconds > held ? { ...stored, ...next } : stored;
   if (before.startMs === made.startMs && before.seconds === made.seconds) {
     return stored;
   }
-  return { ...stored, ...next };
+  const startMs = Date.parse(String(stored.startedAt));
+  if (
+    !Number.isFinite(startMs) ||
+    (startMs === before.startMs && held === before.seconds)
+  ) {
+    return { ...stored, ...next };
+  }
+  const seconds = held + made.seconds - before.seconds;
+  if (seconds === held || seconds < MIN_SESSION_DURATION_SECONDS) return stored;
+  // Without a time of day it still has to lie in its day.
+  const latest = Math.min(day.toMs, day.readAtMs) - seconds * 1000;
+  return {
+    ...stored,
+    ...times({
+      ...made,
+      startMs: stored.dayOnly
+        ? Math.max(day.fromMs, Math.min(startMs, latest))
+        : startMs,
+      seconds,
+    }),
+  };
+}
+
+/**
+ * What came on top of a session the player deleted. Only of one that stands
+ * for a day's play without a time of day: more of that is a new session of
+ * the same day. Null: nothing worth one yet.
+ */
+export function phoneSessionSince(
+  before: PhoneMade | undefined,
+  made: PhoneMade,
+): PhoneMade | null {
+  if (!before || !made.dayOnly) return null;
+  const seconds = made.seconds - before.seconds;
+  return seconds < MIN_SESSION_DURATION_SECONDS
+    ? null
+    : {
+        ...made,
+        seconds,
+        startMs: made.startMs + (made.seconds - seconds) * 1000,
+      };
 }

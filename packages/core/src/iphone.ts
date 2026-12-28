@@ -20,10 +20,14 @@ import {
   COUNTER_NAME_LIMIT,
   counterName,
   counterTallies,
+  DEATHS_COUNTER_ID,
   gameArchivedCounts,
   journalCounters,
   orderedCounters,
   sameCounterName,
+  sanitizeCounts,
+  withCounts,
+  type Counts,
   type GameCounter,
 } from "./counters";
 import { createDefaultSettings } from "./defaultSettings";
@@ -71,6 +75,7 @@ import {
   phoneSessionAgain,
   phoneSessionId,
   phoneSessions,
+  phoneSessionSince,
   type PhoneDay,
   type PhoneGameRef,
   type PhoneMade,
@@ -90,8 +95,8 @@ import { setTextSource, type TextValues } from "./text";
    record exactly as the server sent it and changes single fields in it
    (editGame, editSession), with mergeRecord when another device changed the
    record too. It makes records of its own for the sessions played on the iPhone
-   itself (recordPhonePlay), and for what Add game, New shelf and Hide do on a
-   PC. A record's content stays JSON text on the Swift side: reading
+   itself (recordPhonePlay) or typed in (addSession), and for what Add game,
+   New shelf and Hide do on a PC. A record's content stays JSON text on the Swift side: reading
    it there could drop what the app does not know, or write a number
    differently. */
 
@@ -1170,6 +1175,123 @@ export function editSession(id: number, note: string) {
   ]);
 }
 
+/** A session the player typed in on the iPhone, or timed there by hand. */
+export type TypedSession = {
+  /** The app's own mark for it, so that it is written once. */
+  token: string;
+  startMs: number;
+  endMs: number;
+  counts?: Counts;
+  note?: string;
+  /** Timed: it belongs to the playthrough the player is in. */
+  timed?: boolean;
+};
+
+const MINUTE_MS = 60_000;
+
+const isTime = (startMs: number, endMs: number) =>
+  Number.isFinite(startMs) && endMs - startMs >= MINUTE_MS;
+
+const sessionTimes = (startMs: number, endMs: number) => ({
+  startedAt: new Date(startMs).toISOString(),
+  endedAt: new Date(endMs).toISOString(),
+  durationSeconds: Math.round((endMs - startMs) / 1000),
+});
+
+/** A session away from any PC, like "Log session" on one: `origin: "manual"`.
+ *  None when it is there already or shorter than a minute. */
+export function addSession(key: string, sessionJson: string, nowMs: number) {
+  const { ref, before } = journalOf(key, nowMs);
+  const typed = JSON.parse(sessionJson) as TypedSession;
+  const id = phoneSessionId("typed", typed.token);
+  if (
+    held.has(`session ${id}`) ||
+    !isTime(typed.startMs, typed.endMs) ||
+    typed.endMs > nowMs + MINUTE_MS
+  ) {
+    return "[]";
+  }
+  const counts = sanitizeCounts(typed.counts);
+  const note = typed.note?.slice(0, SESSION_NOTE_LIMIT).trim();
+  const session: Session = {
+    id,
+    playthroughId: (typed.timed && before.activePlaythroughId) || undefined,
+    gameId: ref.gameId,
+    igdbId: ref.igdbId,
+    gameName: ref.gameName,
+    coverUrl: ref.coverUrl,
+    source: ref.source ?? undefined,
+    communitySuggestionId: ref.communitySuggestionId,
+    communitySuggestionVerified: ref.communitySuggestionVerified,
+    communitySuggestionStatus: ref.communitySuggestionStatus,
+    communitySuggestionNote: ref.communitySuggestionNote,
+    // It ran elsewhere: no file of the game's has a part in it.
+    exeName: "",
+    ...sessionTimes(typed.startMs, typed.endMs),
+    origin: "manual",
+    ...(counts ? { counts } : {}),
+    ...(note && heldNotes ? { note } : {}),
+  };
+  return JSON.stringify([
+    { kind: "session", key: String(id), content: sent("session", session) },
+  ]);
+}
+
+/** Sessions the iPhone may change: those it made or that were typed in. A
+ *  PC's own are the PC's. */
+const isChangeable = (value: unknown): value is Record<string, unknown> =>
+  isObject(value) && (value.origin === "iphone" || value.origin === "manual");
+
+export type SessionChange = {
+  /** Both or none. */
+  startMs?: number;
+  endMs?: number;
+  /** The day stays all that is known: the times only say how long. */
+  dayOnly?: boolean;
+  /** Only the counters that changed; zero clears one. */
+  counts?: Counts;
+};
+
+/** The record to store for a session's new times and counts, as editGame
+ *  answers. Times that are not named stay as they were recorded. */
+export function changeSession(id: number, changeJson: string) {
+  library();
+  const key = String(id);
+  const stored = held.get(`session ${key}`);
+  // i18n-exempt: a mistake in the app's code, never shown to the player
+  if (!isChangeable(stored)) throw new Error("This session cannot change.");
+  const change = JSON.parse(changeJson) as SessionChange;
+  let next = stored;
+  if (change.startMs !== undefined && change.endMs !== undefined) {
+    if (!isTime(change.startMs, change.endMs)) return "[]";
+    const { dayOnly, ...timed } = stored;
+    next = {
+      ...timed,
+      ...(dayOnly && change.dayOnly ? { dayOnly } : {}),
+      ...sessionTimes(change.startMs, change.endMs),
+    };
+  }
+  if (change.counts) {
+    next = withCounts(
+      next,
+      sanitizeCounts({ ...(next.counts as Counts), ...change.counts }),
+    );
+  }
+  // The hash does not mind the order of the fields.
+  return contentHash(next) === contentHash(stored)
+    ? "[]"
+    : JSON.stringify([{ kind: "session", key, content: JSON.stringify(next) }]);
+}
+
+/** Takes a session out of the history, on every device. */
+export function deleteSession(id: number) {
+  library();
+  const key = String(id);
+  return isChangeable(held.get(`session ${key}`))
+    ? JSON.stringify([{ kind: "session", key, content: null }])
+    : "[]";
+}
+
 /** A game played on this iPhone, with the days to write. */
 export type PhonePlayGame = {
   /** The app's name on the Home Screen. */
@@ -1179,8 +1301,33 @@ export type PhonePlayGame = {
   /** The catalog's game; none when it does not know it. */
   igdbId?: number;
   gameId?: number;
+  /** The player said which game this app is: sessions of another one move. */
+  moves?: boolean;
   days: PhoneDay[];
 };
+
+/** A session of the iPhone under the game the player named. A playthrough
+ *  and counters of the player's own belong to the game it leaves. */
+function movedTo(stored: Record<string, unknown>, ref: PhoneGameRef) {
+  if (
+    stored.gameId === ref.gameId &&
+    stored.source === ref.source &&
+    stored.igdbId === ref.igdbId
+  ) {
+    return stored;
+  }
+  const {
+    igdbId: _igdbId,
+    playthroughId: _playthroughId,
+    playthroughLap: _playthroughLap,
+    ...rest
+  } = stored;
+  const deaths = sanitizeCounts(stored.counts)?.[DEATHS_COUNTER_ID];
+  return withCounts<Record<string, unknown> & { counts?: Counts }>(
+    { ...rest, counts: undefined, ...ref },
+    deaths ? { [DEATHS_COUNTER_ID]: deaths } : undefined,
+  );
+}
 
 /** Which game of the library it is, else the one to make. */
 function phoneGameRef(
@@ -1337,7 +1484,8 @@ function reconcilePhoneDay(
  * for each game and day, and give back the next time.
  *
  * A day whose time is gone (the player said it is no game) loses its
- * sessions. One a PC deleted (`gone`) does not come back.
+ * sessions. One that was deleted (`gone`) does not come back: only what was
+ * played after that does.
  */
 export function recordPhonePlay(inputJson: string, nowMs: number) {
   const { device, games, gone } = JSON.parse(inputJson) as {
@@ -1359,22 +1507,31 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
     for (const day of game.days) {
       const previous = previousPhonePlay(device, game.app, day, timed);
       const next = reconcilePhoneDay(device, game.app, day, previous);
+      const remembered: PhoneMade[] = [];
       for (const session of next) {
         const key = String(session.id);
         const before = day.made.find((it) => it.id === session.id);
         const stored = held.get(`session ${key}`);
         if (!isObject(stored)) {
-          if (deleted.has(key)) continue;
-          const content = JSON.stringify(phoneSession(ref, session, pc));
+          const fresh = deleted.has(key)
+            ? phoneSessionSince(before, session)
+            : session;
+          // Until then it counts from the moment it was deleted.
+          remembered.push(fresh ? session : (before ?? session));
+          if (!fresh) continue;
+          const content = JSON.stringify(phoneSession(ref, fresh, pc));
           records.push({ kind: "session", key, content });
           continue;
         }
+        remembered.push(session);
         if (stored.origin !== "iphone" || (stored.pc && stored.pc !== pc))
           continue;
+        const named = stored.pc ? stored : { ...stored, pc };
         const again = phoneSessionAgain(
-          stored.pc ? stored : { ...stored, pc },
+          game.moves ? movedTo(named, ref) : named,
           before,
           session,
+          day,
         );
         if (again === stored) continue;
         records.push({
@@ -1389,7 +1546,7 @@ export function recordPhonePlay(inputJson: string, nowMs: number) {
           continue;
         records.push({ kind: "session", key, content: null });
       }
-      made.push({ app: game.app, day: day.day, made: next });
+      made.push({ app: game.app, day: day.day, made: remembered });
     }
   }
   return JSON.stringify({ records, made });

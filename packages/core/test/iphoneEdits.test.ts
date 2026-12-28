@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  addSession,
+  changeSession,
   counters,
+  deleteSession,
   deleteShelf,
   editCounter,
   editGame,
@@ -276,6 +279,138 @@ describe("editSession", () => {
     open(fixture());
     for (const { id } of JSON.parse(sessions()) as { id: number }[])
       expect(() => editSession(id, "x")).not.toThrow();
+  });
+});
+
+describe("a session typed in on the iPhone", () => {
+  const HOUR = 3_600_000;
+  const typed = {
+    token: "a",
+    startMs: NOW - 3 * HOUR,
+    endMs: NOW - HOUR,
+    note: " On the PS5 ",
+    counts: { deaths: 4, none: 0 },
+  };
+  const add = (patch = {}) =>
+    (
+      JSON.parse(
+        addSession(ELDEN, JSON.stringify({ ...typed, ...patch }), NOW),
+      ) as Value[]
+    ).map((it) => ({ ...it, content: JSON.parse(it.content as string) }));
+  const list = () =>
+    JSON.parse(sessions()) as {
+      id: number;
+      gameKey: string;
+      seconds: number;
+      dayOnly?: boolean;
+    }[];
+
+  it("counts for its game like one logged on a PC", () => {
+    const records = fixture();
+    open(records);
+    const before = game(ELDEN);
+    const [added] = add();
+    expect(added).toMatchObject({
+      kind: "session",
+      key: String(added.content.id),
+      content: {
+        origin: "manual",
+        igdbId: 119133,
+        exeName: "",
+        startedAt: new Date(typed.startMs).toISOString(),
+        endedAt: new Date(typed.endMs).toISOString(),
+        durationSeconds: 7200,
+        note: "On the PS5",
+        counts: { deaths: 4 },
+      },
+    });
+    expect(added.content).not.toHaveProperty("pc");
+    apply(records, [added]);
+    expect(game(ELDEN).totalSeconds).toBe(before.totalSeconds + 7200);
+    expect(game(ELDEN).sessionCount).toBe(before.sessionCount + 1);
+    expect(list().find((it) => it.id === added.content.id)?.gameKey).toBe(
+      ELDEN,
+    );
+    // Sent again, it is the same one.
+    expect(add()).toEqual([]);
+  });
+
+  it("needs a minute, and an end that has been", () => {
+    open(fixture());
+    expect(add({ startMs: typed.endMs - 59_000 })).toEqual([]);
+    expect(add({ endMs: NOW + HOUR })).toEqual([]);
+    expect(add({ endMs: null })).toEqual([]);
+  });
+
+  it("has no note when the account holds none", () => {
+    open(fixture(), { holds: { notes: false, softwareTime: true } });
+    expect(add()[0].content).not.toHaveProperty("note");
+  });
+
+  it("belongs to the playthrough the player is in when it was timed", () => {
+    const records = fixture();
+    const journal = records.find(
+      (it) => it.kind === "journal" && it.key === ELDEN,
+    )!.content as Record<string, unknown>;
+    journal.playthroughs = [
+      { id: "ng", name: "NG+", note: "", createdAt: AT, status: null },
+    ];
+    journal.activePlaythroughId = "ng";
+    open(records);
+    expect(add({ timed: true })[0].content.playthroughId).toBe("ng");
+    expect(add()[0].content).not.toHaveProperty("playthroughId");
+  });
+
+  it("can get other times and counts, and go", () => {
+    const records = fixture();
+    open(records);
+    const [added] = add();
+    const stored = { ...added, content: { ...added.content, newField: 1 } };
+    apply(records, [stored]);
+    const id = added.content.id as number;
+    const change = (patch: object) =>
+      (JSON.parse(changeSession(id, JSON.stringify(patch))) as Value[]).map(
+        (it) => JSON.parse(it.content as string),
+      );
+    const times = { startMs: NOW - 2 * HOUR, endMs: NOW - HOUR };
+    expect(change(times)[0]).toEqual({
+      ...stored.content,
+      startedAt: new Date(times.startMs).toISOString(),
+      durationSeconds: 3600,
+    });
+    expect(change({ counts: { deaths: 0, wins: 2 } })[0]).toEqual({
+      ...stored.content,
+      counts: { wins: 2 },
+    });
+    expect(change({ counts: { deaths: 4 } })).toEqual([]);
+    expect(change({ ...times, endMs: times.startMs })).toEqual([]);
+    expect(change({})).toEqual([]);
+    expect(JSON.parse(deleteSession(id))).toEqual([
+      { kind: "session", key: String(id), content: null },
+    ]);
+  });
+
+  it("knows its time of day once the player set it", () => {
+    const records = fixture();
+    open(records);
+    const [added] = add();
+    const content = { ...added.content, origin: "iphone", dayOnly: true };
+    apply(records, [{ ...added, content }]);
+    const id = added.content.id as number;
+    const change = (patch: object) =>
+      JSON.parse(
+        JSON.parse(changeSession(id, JSON.stringify(patch)))[0].content,
+      );
+    const times = { startMs: NOW - 2 * HOUR, endMs: NOW - HOUR };
+    expect(change(times)).not.toHaveProperty("dayOnly");
+    expect(change({ ...times, dayOnly: true }).dayOnly).toBe(true);
+  });
+
+  it("is the only kind that changes here: a PC's own are the PC's", () => {
+    open(fixture());
+    expect(() => changeSession(5, "{}")).toThrow();
+    expect(deleteSession(5)).toBe("[]");
+    expect(deleteSession(123456)).toBe("[]");
   });
 });
 

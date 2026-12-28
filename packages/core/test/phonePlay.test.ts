@@ -289,16 +289,109 @@ describe("recordPhonePlay", () => {
     open([{ ...first.records[0], content: edited }]);
     const same = game({ days: [day({ made: first.made })] });
     expect(run([same]).records).toEqual([]);
+    // Five minutes more were played: they come on top of the correction.
     const more = game({ days: [day({ made: first.made, seconds: 900 })] });
-    expect(run([more]).records[0].content).toMatchObject({
+    const again = run([more]);
+    expect(again.records[0].content).toMatchObject({
       note: "On the train",
       counts: { deaths: 3 },
       newField: true,
-      durationSeconds: 900,
+      startedAt: edited.startedAt,
+      durationSeconds: 600,
     });
-    // Deleted there, it stays deleted.
+    open(again.records);
+    const later = game({ days: [day({ made: again.made, seconds: 1000 })] });
+    expect(run([later]).records[0].content.durationSeconds).toBe(700);
+  });
+
+  it("keeps a corrected session inside its day", () => {
     open([]);
-    expect(run([more], [first.records[0].key]).records).toEqual([]);
+    const first = run([game()]);
+    const startedAt = new Date(FROM + 23 * HOUR).toISOString();
+    const edited = { ...first.records[0].content, startedAt };
+    open([{ ...first.records[0], content: edited }]);
+    const more = game({
+      days: [day({ made: first.made, seconds: 600 + 3 * 3600 })],
+    });
+    const [{ content }] = run([more]).records;
+    expect(content.durationSeconds).toBe(600 + 3 * 3600);
+    expect(Date.parse(content.endedAt)).toBe(FROM + 24 * HOUR);
+  });
+
+  it("brings back only what was played after a session was deleted", () => {
+    open([]);
+    const first = run([game()]);
+    const gone = [first.records[0].key];
+    const next = (seconds: number, made: PhoneMade[]) =>
+      run([game({ days: [day({ made, seconds })] })], gone);
+    expect(next(600, first.made).records).toEqual([]);
+    // Half a minute is no session yet, and not forgotten either.
+    const short = next(630, first.made);
+    expect(short.records).toEqual([]);
+    expect(short.made).toEqual(first.made);
+    const more = next(690, short.made);
+    expect(more.records[0]).toMatchObject({
+      key: gone[0],
+      content: { dayOnly: true, durationSeconds: 90 },
+    });
+    open(more.records);
+    const later = run([
+      game({ days: [day({ made: more.made, seconds: 720 })] }),
+    ]);
+    expect(later.records[0].content.durationSeconds).toBe(120);
+  });
+
+  it("moves its sessions to the game the player names", () => {
+    open([]);
+    const wrong = game({ days: [day({ stretches: [stretch(8, 300)] })] });
+    const first = run([wrong]);
+    const played = first.records.map((it, at) => ({
+      ...it,
+      content: {
+        ...it.content,
+        note: `Note ${at}`,
+        playthroughId: "ng+",
+        counts: { deaths: 2, wins: 5 },
+      },
+    }));
+    open(played);
+    const right = {
+      ...wrong,
+      name: "Chess",
+      igdbId: 42,
+      gameId: 7,
+      days: [day({ made: first.made, stretches: [stretch(8, 300)] })],
+    };
+    // Only when the player said so: a PC may have moved them on purpose.
+    expect(run([right]).records).toEqual([]);
+    const moved = run([{ ...right, moves: true }]).records;
+    expect(moved).toHaveLength(2);
+    for (const [at, { key, content }] of moved.entries()) {
+      expect(key).toBe(played[at].key);
+      expect(content).toMatchObject({
+        gameId: 7,
+        igdbId: 42,
+        gameName: "Chess",
+        note: `Note ${at}`,
+        counts: { deaths: 2 },
+        startedAt: played[at].content.startedAt,
+        durationSeconds: played[at].content.durationSeconds,
+      });
+      expect(content.counts).not.toHaveProperty("wins");
+      expect(content).not.toHaveProperty("playthroughId");
+    }
+    open(moved);
+    expect(run([{ ...right, moves: true }]).records).toEqual([]);
+    // To a title the catalog does not know, the catalog's id goes.
+    const own = {
+      ...right,
+      name: "Mine",
+      igdbId: undefined,
+      gameId: undefined,
+    };
+    const [{ content }] = run([{ ...own, moves: true }]).records;
+    expect(content).toMatchObject({ source: "custom", gameName: "Mine" });
+    expect(content).not.toHaveProperty("igdbId");
   });
 
   it("adds nothing again after a new installation", () => {
