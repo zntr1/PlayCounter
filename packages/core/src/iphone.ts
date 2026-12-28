@@ -1316,7 +1316,7 @@ export function playthroughs(key: string, nowMs: number) {
 }
 
 /** What the player did with one playthrough; `id` null is the first one. */
-export type IphonePlaythroughChange = { id: string | null } & (
+export type IphonePlaythroughChange = { id?: string | null } & (
   | { kind: "start"; name: string }
   | {
       kind: "edit";
@@ -1344,7 +1344,8 @@ export function changePlaythrough(
 ) {
   const change = JSON.parse(changeJson) as IphonePlaythroughChange;
   const { before } = journalOf(key, nowMs);
-  const { id } = change;
+  // Swift leaves an empty id out.
+  const id = change.id ?? null;
   const known = before.playthroughs.find((it) => it.id === id);
   if (change.kind === "start") {
     const name = change.name.trim().slice(0, NAME_LIMIT);
