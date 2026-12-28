@@ -1024,10 +1024,7 @@ describe("a PC that already syncs takes the account's library again", () => {
 // runs". The rules there, one by one.
 describe("another PC's changes arrive while the app runs", () => {
   /** A PC whose app runs: what the app holds, and how it loads saved data. */
-  function running(
-    server: ReturnType<typeof fakeAccountServer>,
-    name: string,
-  ) {
+  function running(server: ReturnType<typeof fakeAccountServer>, name: string) {
     const machine = pc(server, name);
     const app = {
       saved: {} as Save,
@@ -1116,6 +1113,40 @@ describe("another PC's changes arrive while the app runs", () => {
     gameJournals: { "igdb:113112": journal },
   });
   const synced = { status: { state: "synced" } };
+
+  it("keeps the notes of both PCs when the server takes them out of the account", async () => {
+    const noted = [1, 2].map((id) => ({
+      ...session(id, day(id)),
+      note: `Evening ${id}`,
+    }));
+    const { server, desktop, laptop } = await desktopAndLaptop({
+      sessions: noted,
+    });
+    const journals = desktop.app.saved.gameJournals;
+    expect(JSON.stringify(journals)).toContain("note");
+    server.setHolds({ notes: false, softwareTime: true });
+    expect(JSON.stringify([...server.records.values()])).not.toContain(
+      "Evening",
+    );
+    // One changes the very record before it hears of it.
+    laptop.change(hades({ note: "On the couch", tier: "A" }));
+    for (const machine of [laptop, desktop, laptop, desktop]) {
+      expect(await machine.syncNow()).toMatchObject(synced);
+    }
+    expect(server.content("journal", "igdb:113112")).toEqual({ tier: "A" });
+    for (const { app } of [desktop, laptop]) {
+      const sessions = app.saved.sessions as { id: number; note?: string }[];
+      expect(new Map(sessions.map(({ id, note }) => [id, note]))).toEqual(
+        new Map(noted.map(({ id, note }) => [id, note])),
+      );
+    }
+    expect(laptop.app.saved.gameJournals).toEqual({
+      "igdb:113112": { note: "On the couch", tier: "A" },
+    });
+    expect(desktop.app.saved.gameJournals).toEqual({
+      "igdb:113112": { note: "Bow build", tier: "A" },
+    });
+  });
 
   describe("rule 1: changed, added, deleted", () => {
     it("puts a changed record, an added one and a deleted one into the running app, and sends nothing for them", async () => {
@@ -2058,18 +2089,31 @@ describe("the account holds what the player chose", () => {
   it("loses its notes when the player takes them out, and gets them back when they are put in again", async () => {
     const server = fakeAccountServer();
     const desktop = pc(server, "DESKTOP");
-    await desktop.sync.join(desktopSave());
-    expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
+    let saved = desktopSave();
+    const app = {
+      saved: () => saved,
+      load: (next: Save) => {
+        saved = next;
+      },
+    };
+    const journal = { note: "Bow build", tier: "S" };
+    await desktop.sync.join(saved);
+    expect(journalOf(server)).toEqual(journal);
 
+    // The server takes them out at once, before any PC syncs. This PC keeps
+    // its own.
     server.setHolds({ notes: false, softwareTime: true });
-    await desktop.sync.run(desktopSave(), { pull: true });
-    await desktop.sync.run(desktopSave(), { pull: true });
     expect(journalOf(server)).toEqual({ tier: "S" });
+    for (let run = 0; run < 2; run += 1) {
+      await desktop.sync.run(saved, { pull: true, app });
+      expect(journalOf(server)).toEqual({ tier: "S" });
+      expect(saved.gameJournals).toEqual({ "igdb:113112": journal });
+    }
 
     server.setHolds({ notes: true, softwareTime: true });
-    await desktop.sync.run(desktopSave(), { pull: true });
-    await desktop.sync.run(desktopSave(), { pull: true });
-    expect(journalOf(server)).toEqual({ note: "Bow build", tier: "S" });
+    await desktop.sync.run(saved, { pull: true, app });
+    await desktop.sync.run(saved, { pull: true, app });
+    expect(journalOf(server)).toEqual(journal);
   });
 });
 
@@ -2737,21 +2781,38 @@ it("retries the entire failed transaction before advancing the durable cursor", 
   const joined = await laptop.join({ installUuid: LAPTOP });
   if (joined.kind !== "take") throw new Error("expected download");
   let current = joined.saved;
-  const app = { saved: () => current, load: (next: Save) => { current = next; } };
+  const app = {
+    saved: () => current,
+    load: (next: Save) => {
+      current = next;
+    },
+  };
   await laptop.run(current, { app, pull: true });
-  await desktop.sync.run(desktopSave({
-    sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
-    gameJournals: { "igdb:113112": { note: "updated" } },
-  }));
-  vi.spyOn(store, "save").mockRejectedValueOnce(new Error("transaction aborted"));
-  await expect(laptop.run(current, { app, pull: true })).rejects.toThrow("aborted");
+  await desktop.sync.run(
+    desktopSave({
+      sessions: [session(1, day(1)), session(2, day(2)), session(3, day(3))],
+      gameJournals: { "igdb:113112": { note: "updated" } },
+    }),
+  );
+  vi.spyOn(store, "save").mockRejectedValueOnce(
+    new Error("transaction aborted"),
+  );
+  await expect(laptop.run(current, { app, pull: true })).rejects.toThrow(
+    "aborted",
+  );
   expect((await store.load()).cursor).toBeLessThan(server.version);
-  expect((await laptop.run(current, { app, pull: true })).status.state).toBe("synced");
+  expect((await laptop.run(current, { app, pull: true })).status.state).toBe(
+    "synced",
+  );
   const durable = await store.load();
   expect(durable.cursor).toBe(server.version);
   for (const id of ["session 3", "journal igdb:113112"]) {
-    expect(durable.records.get(id)?.version).toBe(server.records.get(id)?.version);
-    expect((await store.contents([id])).get(id)).toEqual(server.records.get(id)?.content);
+    expect(durable.records.get(id)?.version).toBe(
+      server.records.get(id)?.version,
+    );
+    expect((await store.contents([id])).get(id)).toEqual(
+      server.records.get(id)?.content,
+    );
   }
   const restart = make();
   expect((await restart.run(current, { app, pull: true })).sent).toBe(0);

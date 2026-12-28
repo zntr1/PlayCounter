@@ -11,6 +11,7 @@ import {
   AccountApiError,
   type AccountApi,
 } from "@playcounter/core/account/api";
+import { recordWithoutNotes } from "@playcounter/core/account/records";
 
 /* The account server's rules, small enough to read at a glance, for tests of
    the desktop's sync: a change is taken only on top of the version the
@@ -46,10 +47,29 @@ export function fakeAccountServer(options: { pageRecords?: number } = {}) {
     card: null as AccountCard | null,
     /** What the player chose that the account holds; null: not chosen. */
     holds: null as AccountHolds | null,
-    /** The player's choice arrives. As the real server: software time the
-     *  account no longer holds is deleted at once, record by record. */
+    /** The player's choice arrives. As the real server: what the account no
+     *  longer holds goes at once, record by record: notes out of their
+     *  records, software time with its records. */
     setHolds(holds: AccountHolds) {
       server.holds = holds;
+      if (!holds.notes) {
+        for (const record of [...records.values()].sort(
+          (left, right) => left.version - right.version,
+        )) {
+          if (record.deleted) continue;
+          const { kind, key } = record;
+          const content = recordWithoutNotes(kind, record.content);
+          if (!content) continue;
+          version += 1;
+          records.set(id({ kind, key }), {
+            kind,
+            key,
+            version,
+            deleted: false,
+            content,
+          });
+        }
+      }
       if (holds.softwareTime) return;
       const counts = [...records.values()]
         .filter((record) => record.kind === SOFTWARE_TIME && !record.deleted)
