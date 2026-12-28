@@ -151,7 +151,7 @@ const ENTRY_LISTS: Record<string, EntryList> = {
  *  changed, so its order is a record of its own: kind "order", under the
  *  kind of the entries, holding their keys in order. */
 const ORDERED_LISTS = ["personalShelves"];
-const ORDER_KIND = "order";
+export const ORDER_KIND = "order";
 
 /** `items` with the entries `order` names first, in its order. The others
  *  keep their place behind them. The same list when nothing moves. */

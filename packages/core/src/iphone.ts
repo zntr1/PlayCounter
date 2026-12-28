@@ -10,6 +10,7 @@ import { contentHash } from "./account/hash";
 import { mergeRecord } from "./account/merge";
 import {
   HOLDS_EVERYTHING,
+  ORDER_KIND,
   recordWithoutNotes,
   savedFromRecords,
   type AccountRecordValue,
@@ -161,6 +162,8 @@ export type IphoneShelf = {
   needsPc: boolean;
   /** The one hideGames puts games on. */
   forHiding: boolean;
+  /** It keeps its games out of the library. */
+  hides: boolean;
 };
 
 export type IphoneCounter = {
@@ -217,6 +220,7 @@ const HELD_KINDS = new Set([
   "game",
   "adjustment",
   "shelf",
+  ORDER_KIND,
 ]);
 
 function library() {
@@ -545,6 +549,7 @@ export function shelves() {
         fills: shelf.filters !== undefined,
         needsPc: needsPc(shelf),
         forHiding: shelf.id === HIDING_SHELF_ID,
+        hides: shelfHides(shelf, "all"),
       }),
     ),
   );
@@ -974,6 +979,67 @@ export function addShelf(id: string, name: string) {
       content: JSON.stringify({ id, name: trimmed } satisfies PersonalShelf),
     },
   ]);
+}
+
+const shelfOrder = (ids: string[]) => ({
+  kind: ORDER_KIND,
+  key: "shelf",
+  content: JSON.stringify(ids),
+});
+
+/** A shelf's new name. None when it is empty, the same, or the shelf is gone. */
+export function renameShelf(id: string, name: string) {
+  const { personalShelves } = library();
+  const stored = held.get(`shelf ${id}`);
+  const trimmed = name.trim().slice(0, NAME_LIMIT);
+  if (!isObject(stored) || !trimmed || stored.name === trimmed) return "[]";
+  return JSON.stringify([
+    {
+      kind: "shelf",
+      key: id,
+      content: JSON.stringify({ ...stored, name: trimmed }),
+    },
+    // Without one, the shelf changed last is the last in the list.
+    ...(held.has(`${ORDER_KIND} shelf`)
+      ? []
+      : [shelfOrder(personalShelves.map((shelf) => shelf.id))]),
+  ]);
+}
+
+/** The shelves `idsJson` names, in its order. The app does not list every
+ *  shelf: one it leaves out stays in its place. */
+export function orderShelves(idsJson: string) {
+  const before = library().personalShelves.map((shelf) => shelf.id);
+  const moved = [...new Set(JSON.parse(idsJson) as string[])].filter((id) =>
+    before.includes(id),
+  );
+  const places = new Set(moved);
+  const after = before.map((id) => (places.has(id) ? moved.shift()! : id));
+  if (after.every((id, index) => id === before[index])) return "[]";
+  return JSON.stringify([shelfOrder(after)]);
+}
+
+/** Takes a shelf away, and its games off it, as a PC does
+ *  (deletePersonalShelf). The games and what is kept about them stay. */
+export function deleteShelf(id: string) {
+  library();
+  if (!held.has(`shelf ${id}`)) return "[]";
+  const records: { kind: string; key: string; content: string | null }[] = [];
+  for (const [name, stored] of held) {
+    if (!name.startsWith("journal ") || !isObject(stored)) continue;
+    const { shelfIds } = stored;
+    if (!Array.isArray(shelfIds) || !shelfIds.includes(id)) continue;
+    records.push({
+      kind: "journal",
+      key: name.slice("journal ".length),
+      content: sent("journal", {
+        ...stored,
+        shelfIds: shelfIds.filter((it) => it !== id),
+      }),
+    });
+  }
+  records.push({ kind: "shelf", key: id, content: null });
+  return JSON.stringify(records);
 }
 
 /** The shelf hideGames makes. One id, so two devices make one shelf. */

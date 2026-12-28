@@ -135,7 +135,8 @@
       "name": "Soulslikes",
       "fills": false,
       "needsPc": false,
-      "forHiding": false
+      "forHiding": false,
+      "hides": false
     }
   ],
   "sessions": [

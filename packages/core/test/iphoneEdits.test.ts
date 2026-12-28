@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   counters,
+  deleteShelf,
   editCounter,
   editGame,
   editSession,
@@ -10,8 +11,10 @@ import {
   history,
   load,
   merge,
+  orderShelves,
   readPull,
   readPush,
+  renameShelf,
   sessions,
   shelves,
   withoutNotes,
@@ -19,6 +22,7 @@ import {
   type GamePatch,
   type IphoneCounter,
   type IphoneGame,
+  type IphoneShelf,
 } from "../src/iphone";
 
 type Value = { kind: string; key: string; content: unknown };
@@ -298,6 +302,99 @@ describe("a shelf that hides its games", () => {
   });
 });
 
+describe("the player's shelves", () => {
+  const three = () => [
+    ...fixture().filter((it) => it.kind !== "shelf" && it.kind !== "order"),
+    ...["shelf-souls", "b", "c"].map((id) => ({
+      kind: "shelf",
+      key: id,
+      content: { id, name: id, later: true, ...(id === "b" ? HIDES : {}) },
+    })),
+  ];
+  const HIDES = { hiddenIn: ["all"] };
+  const list = () => JSON.parse(shelves()) as IphoneShelf[];
+  const ids = () => list().map((it) => it.id);
+  const read = (json: string) =>
+    (
+      JSON.parse(json) as {
+        kind: string;
+        key: string;
+        content: string | null;
+      }[]
+    ).map((it) => ({
+      ...it,
+      content: it.content === null ? null : JSON.parse(it.content),
+    }));
+
+  it("say which ones hide their games", () => {
+    open(three());
+    expect(list().map((it) => it.hides)).toEqual([false, true, false]);
+  });
+
+  it("get a new name and keep the rest, unknown fields too", () => {
+    const records = three();
+    open(records);
+    const edits = read(renameShelf("b", "  Later  "));
+    expect(edits).toEqual([
+      {
+        kind: "shelf",
+        key: "b",
+        content: { id: "b", name: "Later", later: true, hiddenIn: ["all"] },
+      },
+      // It would move to the end otherwise.
+      { kind: "order", key: "shelf", content: ["shelf-souls", "b", "c"] },
+    ]);
+    apply(records, edits);
+    expect(list()[1]).toMatchObject({ name: "Later", hides: true });
+    expect(read(renameShelf("c", "Last"))).toHaveLength(1);
+    for (const [id, name] of [
+      ["b", " "],
+      ["b", "Later"],
+      ["gone", "Later"],
+    ]) {
+      expect(renameShelf(id, name)).toBe("[]");
+    }
+  });
+
+  it("move, and one that was left out stays in its place", () => {
+    const records = three();
+    open(records);
+    const edits = read(
+      orderShelves(JSON.stringify(["c", "gone", "shelf-souls"])),
+    );
+    expect(edits).toEqual([
+      { kind: "order", key: "shelf", content: ["c", "b", "shelf-souls"] },
+    ]);
+    apply(records, edits);
+    expect(ids()).toEqual(["c", "b", "shelf-souls"]);
+    expect(orderShelves(JSON.stringify(["c", "shelf-souls"]))).toBe("[]");
+    expect(orderShelves("[]")).toBe("[]");
+  });
+
+  it("go without their games", () => {
+    const records = three();
+    open(records);
+    const before = game(ELDEN);
+    expect(before.shelfIds).toContain("shelf-souls");
+    const edits = read(deleteShelf("shelf-souls"));
+    expect(edits.at(-1)).toEqual({
+      kind: "shelf",
+      key: "shelf-souls",
+      content: null,
+    });
+    apply(
+      records.filter((it) => it.key !== "shelf-souls"),
+      edits.filter((it) => it.content !== null),
+    );
+    expect(ids()).toEqual(["b", "c"]);
+    expect(game(ELDEN)).toEqual({
+      ...before,
+      shelfIds: before.shelfIds.filter((id) => id !== "shelf-souls"),
+    });
+    expect(deleteShelf("shelf-souls")).toBe("[]");
+  });
+});
+
 describe("shelves that fill themselves", () => {
   const filled = (filters: object, more: Value[] = []) => {
     const records = [
@@ -330,6 +427,7 @@ describe("shelves that fill themselves", () => {
       fills: true,
       needsPc: false,
       forHiding: false,
+      hides: false,
     });
   });
 
@@ -359,6 +457,7 @@ describe("shelves that fill themselves", () => {
     expect(JSON.parse(shelves()).at(-1)).toMatchObject({
       needsPc: true,
       forHiding: false,
+      hides: false,
     });
   });
 });
