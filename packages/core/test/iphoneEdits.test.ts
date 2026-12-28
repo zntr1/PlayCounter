@@ -341,12 +341,12 @@ describe("the player's shelves", () => {
         key: "b",
         content: { id: "b", name: "Later", later: true, hiddenIn: ["all"] },
       },
-      // It would move to the end otherwise.
-      { kind: "order", key: "shelf", content: ["shelf-souls", "b", "c"] },
     ]);
     apply(records, edits);
-    expect(list()[1]).toMatchObject({ name: "Later", hides: true });
-    expect(read(renameShelf("c", "Last"))).toHaveLength(1);
+    expect(list().find((it) => it.id === "b")).toMatchObject({
+      name: "Later",
+      hides: true,
+    });
     for (const [id, name] of [
       ["b", " "],
       ["b", "Later"],

@@ -220,7 +220,6 @@ const HELD_KINDS = new Set([
   "game",
   "adjustment",
   "shelf",
-  ORDER_KIND,
 ]);
 
 function library() {
@@ -981,15 +980,9 @@ export function addShelf(id: string, name: string) {
   ]);
 }
 
-const shelfOrder = (ids: string[]) => ({
-  kind: ORDER_KIND,
-  key: "shelf",
-  content: JSON.stringify(ids),
-});
-
 /** A shelf's new name. None when it is empty, the same, or the shelf is gone. */
 export function renameShelf(id: string, name: string) {
-  const { personalShelves } = library();
+  library();
   const stored = held.get(`shelf ${id}`);
   const trimmed = name.trim().slice(0, NAME_LIMIT);
   if (!isObject(stored) || !trimmed || stored.name === trimmed) return "[]";
@@ -999,10 +992,6 @@ export function renameShelf(id: string, name: string) {
       key: id,
       content: JSON.stringify({ ...stored, name: trimmed }),
     },
-    // Without one, the shelf changed last is the last in the list.
-    ...(held.has(`${ORDER_KIND} shelf`)
-      ? []
-      : [shelfOrder(personalShelves.map((shelf) => shelf.id))]),
   ]);
 }
 
@@ -1016,7 +1005,9 @@ export function orderShelves(idsJson: string) {
   const places = new Set(moved);
   const after = before.map((id) => (places.has(id) ? moved.shift()! : id));
   if (after.every((id, index) => id === before[index])) return "[]";
-  return JSON.stringify([shelfOrder(after)]);
+  return JSON.stringify([
+    { kind: ORDER_KIND, key: "shelf", content: JSON.stringify(after) },
+  ]);
 }
 
 /** Takes a shelf away, and its games off it, as a PC does
