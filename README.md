@@ -2,415 +2,139 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/desktop/public/brand/playcounter-logo-on-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="apps/desktop/public/brand/playcounter-logo-on-light.svg" />
-  <img src="apps/desktop/public/brand/playcounter-logo-on-light.svg" alt="PlayCounter" width="400" />
+  <img src="apps/desktop/public/brand/playcounter-logo-on-light.svg" alt="PlayCounter" width="380" />
 </picture>
 
 ### Every session counts.
 
-**PlayCounter** is the free, open-source playtime tracker for Windows.<br />
-It follows your games by itself, whatever you start them from, and keeps them all in one library.
+**A free game library and automatic playtime tracker for Windows and Linux.**<br />
+Start your games the way you always do. See your hours across launchers, emulators, and standalone games in one place. No account required.
 
-[![Latest release](https://img.shields.io/github/v/release/zntr1/PlayCounter?label=download&sort=semver)](https://github.com/zntr1/PlayCounter/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/t2nG3jaEEY)
-[![Translation status](https://hosted.weblate.org/widget/playcounter/svg-badge.svg)](https://hosted.weblate.org/projects/playcounter/)
+**[Windows installer](https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter-Setup.exe)** &nbsp;·&nbsp;
+**[Linux AppImage (beta)](https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter.AppImage)**
 
-**[Download for Windows](https://github.com/zntr1/PlayCounter/releases/latest)** &nbsp;·&nbsp;
-[Website](https://playcounter.app) &nbsp;·&nbsp;
-[Guides](https://playcounter.app/guides/) &nbsp;·&nbsp;
-[Trailer](https://playcounter.app/#trailer) &nbsp;·&nbsp;
-[Discord](https://discord.gg/t2nG3jaEEY)
+[![Latest stable release](https://img.shields.io/github/v/release/zntr1/PlayCounter?label=latest)](https://github.com/zntr1/PlayCounter/releases/latest) &nbsp; [Release notes and checksums](https://github.com/zntr1/PlayCounter/releases/latest)
 
-<img src="docs/screenshots/my-games.webp" alt="PlayCounter My Games: Elden Ring pinned as a banner, the launchers Steam, Xbox, Battle.net, Epic Games, GOG, PlayStation and Nintendo in the sidebar, 14 games with 753 hours played, shelves and game covers" width="100%" />
+<img src="docs/screenshots/my-games.webp" alt="My Games with Elden Ring pinned above a shelf of game covers, playtime totals, and launcher filters" width="100%" />
+
+[Website](https://playcounter.app/) · [Trailer](https://playcounter.app/#trailer) · [Guides](https://playcounter.app/guides/) · [Discord](https://discord.gg/t2nG3jaEEY) · [Issues](https://github.com/zntr1/PlayCounter/issues)
 
 </div>
 
-PlayCounter watches what's actually running on your PC and records playtime for
-recognized games, regardless of how they were launched: Steam, Epic, GOG, EA,
-Ubisoft, Battle.net, an emulator, a PC port like Ship of Harkinian, a shortcut
-or a plain `.exe`. Unknown games can be added locally or submitted as community
-matches for review. Sessions and history stay on your PC, and the free,
-open-source app does not require an account.
+> **A note about the source code**<br />
+> I now develop PlayCounter in a private repository. Downloads, updates, and bug reports stay here on GitHub. [Why I made this change](#why-i-moved-development-to-a-private-repository)
 
-Different AI models supported me in developing this application.
+## Quick start
 
-**On this page:** [What PlayCounter does](#what-playcounter-does) ·
-[Download](#download) · [Privacy](#privacy) ·
-[Open source](#why-the-desktop-client-is-open-source) ·
-[Help translate](#help-translate) · [Development](#development)
+- On **Windows (x64)**, download [PlayCounter-Setup.exe](https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter-Setup.exe), run the installer, and open PlayCounter.
+- On **Linux (beta)**, download [PlayCounter.AppImage](https://github.com/zntr1/PlayCounter/releases/latest/download/PlayCounter.AppImage) to the folder where you want to keep it. Open the file's **Properties**, allow it to run as a program, then launch it. Requires an x86-64 PC with glibc 2.39 or newer. [Linux installation guide](https://playcounter.app/playcounter-on-linux/)
 
-## What PlayCounter does
+Leave PlayCounter running in the system tray and start a game as usual. Check **Now Playing** for the live timer, and **My History** for your session once you quit. No import needed. If the timer doesn't start, [check for the game in Discovered](https://playcounter.app/game-not-detected/).
 
-### Start a game. That's it.
-
-Open a game the way you always do. PlayCounter recognizes it, shows a live
-session timer and saves the session when you quit. There is nothing to set up
-per launcher, and you never have to start a game through PlayCounter. It can sit
-in the tray the whole time.
-
-<img src="docs/screenshots/now-playing.webp" alt="Now Playing for Elden Ring: a live session timer at 1:26:01 with a pause button, 131 hours total playtime, 19 sessions, and counters for bosses and deaths with minus and plus buttons" width="100%" />
-
-### One library for every game
-
-My Games brings every game together with its cover, total hours and sessions,
-whatever it came from. Sort and filter it, put games on shelves, give them a
-status (In progress, On hold, Finished, Want to play, Want to replay, Not
-planned) and a tier from S to F, and pick your own covers and banners.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/covers.webp" alt="My Games in the Covers view: only the game covers, with Baldur's Gate 3 pointed at and showing its playtime and a Play button, and Cyberpunk 2077 marked as running" />
-      <br />
-      <b>Covers view.</b> Just your covers, big and calm. Standard cards, large
-      cards and a list are one click away.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/game-details.webp" alt="Game details for Elden Ring: a description, total playtime, sessions, first and last played, a row of screenshots, and tabs for Achievements, How long to beat, Screenshots, Files and Counters" />
-      <br />
-      <b>Game details.</b> Playtime, sessions, achievements, how long to beat,
-      screenshots, files and counters of one game in one place.
-    </td>
-  </tr>
-</table>
-
-### Your earlier hours come along
-
-Tracking works without any import. The imports are worth it anyway: they bring
-in the playtime your launchers and consoles already recorded, so a game doesn't
-start at zero. You review every game before it comes in.
-
-| From        | What comes in                                                                 | How                                           |
-| ----------- | ----------------------------------------------------------------------------- | --------------------------------------------- |
-| Steam       | Games, playtime, achievements                                                 | Reads the Steam accounts on this PC           |
-| Xbox        | Games, the playtime games report to Xbox, achievements                        | Microsoft sign-in                             |
-| Epic Games  | Games, playtime, achievements                                                 | Epic sign-in, or installed games without one  |
-| GOG         | Games, playtime, achievements                                                 | GOG sign-in, or installed games without one   |
-| PlayStation | PS5 and PS4 games, playtime, trophies, and what you play right now            | PlayStation sign-in                           |
-| Nintendo    | Switch games and playtime, read again about once an hour                      | Nintendo Account sign-in                      |
-| Battle.net  | Your game list (Battle.net shares no playtime; its games are tracked anyway) | Installed games, or Battle.net sign-in        |
-
-Each launcher counts once and several accounts of one launcher add up.
-PlayCounter compares the launcher totals with the time it tracked itself and
-shows the higher number; console hours from PlayStation and Nintendo are added
-on top. Hours from any other launcher can be set by hand.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/launcher-accounts.webp" alt="Launcher accounts: cards for Steam, Xbox, Battle.net, Epic Games, GOG and PlayStation, each with its sign-in state and an Import games button" />
-      <br />
-      <b>Launcher accounts.</b> Sign in once. The sign-ins stay on your PC,
-      encrypted by Windows.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/playstation.webp" alt="Now Playing with Ghost of Tsushima running on a PS5: a live session timer, the label Playing on PS5 and the total playtime" />
-      <br />
-      <b>Live from PlayStation.</b> A game you start on your PS5 or PS4 shows up
-      in Now Playing within about a minute.
-    </td>
-  </tr>
-</table>
-
-### While you play
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/paused.webp" alt="Now Playing for Cyberpunk 2077 with a paused session: the clock stands at 41:18 and a button resumes it" />
-      <br />
-      <b>Timer and pause.</b> A small timer can sit in a corner of your game.
-      Pause a session without closing the game, or let it pause by itself when
-      you step away. A reminder can tell you to take a break.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/counters.webp" alt="The Counters tab for Elden Ring: 240 deaths this playthrough, 7.5 per hour played, and a chart of the deaths in the last 12 sessions" />
-      <br />
-      <b>Counters.</b> Count deaths, bosses or anything else with a key, a
-      controller combo or the + button, and see the numbers per session.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/screenshots.webp" alt="A screenshot of Elden Ring opened in PlayCounter, with the date it was taken and the caption “Made it to the castle at last”" />
-      <br />
-      <b>Screenshots.</b> One key saves a picture of your game, no Steam or Game
-      Bar needed. Add a caption right away. With HDR on, bright highlights are
-      kept instead of cut off.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/sessions.webp" alt="My History listing the sessions of the last days, each with its game, start and end time, length and the screenshots taken in it" />
-      <br />
-      <b>Pictures on their session.</b> Every screenshot shows up on the session
-      it was taken in. A session can carry a note, too.
-    </td>
-  </tr>
-</table>
-
-### Look back
-
-My History shows where your hours went: one big number for any dates you pick,
-compared with the time before, your longest session, best streak and most played
-game, and every session with its date and length. Sessions can be edited, split
-and combined.
-
-<img src="docs/screenshots/my-history.webp" alt="My History for October 2026: 66 hours played across 9 days, 38 sessions, the longest session, the best streak and the most played game, and a strip of the whole history to pick days from" width="100%" />
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/how-long-to-beat.webp" alt="How long to beat for Cyberpunk 2077: main story 26 hours, main plus extras 62 hours, completionist 106 hours, and a bar at the 28 hours played so far" />
-      <br />
-      <b>How long to beat.</b> How long a game takes, how far you are and how
-      much is left. Sort your library by the shortest main story to find a game
-      for tonight.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/achievements.webp" alt="Rocket League's achievements in PlayCounter: 30 of 88 unlocked from Epic Games, sorted by newest unlock, each with its unlock date, XP and share of players" />
-      <br />
-      <b>Achievements.</b> What you unlocked on Steam, Xbox, Epic Games and GOG,
-      and your PlayStation trophies. PlayCounter adds its own milestones for the
-      hours you put in.
-    </td>
-  </tr>
-</table>
-
-### From the couch
-
-Use PlayCounter with an Xbox or PlayStation controller: move through your
-library, start and stop games, open details and switch tabs. F11 puts it in
-fullscreen for the TV.
-
-<img src="docs/screenshots/controller.webp" alt="My Games in controller mode: Factorio is selected with Play on A and Details on Y, and a bar at the bottom shows the buttons for navigate, select, back, scroll, details, card size and fullscreen" width="100%" />
-
-### Emulators and PC ports
-
-PlayCounter recognizes individual games in 24 emulators on Windows. Each
-game gets its own cover, playtime total and sessions.
-
-| System | Emulator |
-| --- | --- |
-| NES, Famicom and other Mesen systems | Mesen |
-| SNES | Snes9x, Mesen |
-| Nintendo 64 | Project64 |
-| Game Boy, Game Boy Color, Game Boy Advance | mGBA, Mesen |
-| Nintendo DS, DSi | melonDS |
-| Nintendo 3DS | Azahar |
-| GameCube, Wii | Dolphin |
-| Wii U | Cemu |
-| Nintendo Switch | Ryujinx, Eden, yuzu, suyu |
-| PlayStation | DuckStation |
-| PlayStation 2 | PCSX2 |
-| PlayStation 3 | RPCS3 |
-| PlayStation 4 | shadPS4 |
-| PSP | PPSSPP |
-| PlayStation Vita | Vita3K |
-| Xbox | xemu |
-| Xbox 360 | Xenia |
-| Dreamcast | Flycast |
-| DOS | DOSBox |
-| Android | BlueStacks |
-| Many consoles, from the NES to the PlayStation | RetroArch |
-
-- Leave Project64's ROM browser enabled so PlayCounter can tell when you
-  stop emulation. Snes9x detection uses the Windows version's title bar.
-- Mesen shows a ROM's filename without the extension. Give different games
-  distinct names, even if they run on different systems.
-- In Vita3K, install the game first. To launch it through PlayCounter, select
-  the installed game's `ux0/app/<ID>/eboot.bin`.
-- xemu tracks the mounted ISO or XISO until you eject it or close xemu.
-  Games installed only on the virtual hard drive aren't detected.
-- Flycast uses the open Dreamcast disc image or a matching startup file.
-  A window title alone can be customized, so it stays local for review.
-- RetroArch names the game in its history. If games are not recognized, turn it
-  on in RetroArch under Settings > Playlists > History. For a game in a `.7z`
-  archive, PlayCounter may ask you once.
-
-PC ports and recompiled games run as normal Windows programs, so they are
-tracked like any other game. Ship of Harkinian, 2 Ship 2 Harkinian and Zelda 64:
-Recompiled are recognized; a port PlayCounter doesn't know yet can be matched
-once in Discovered.
-
-### Everything else
+Already installed? Check for updates in **Settings → About**.
 
 <details>
-<summary><b>The full feature list</b></summary>
+<summary><strong>Explore the full feature list</strong></summary>
 
-- Detects recognized games by watching running processes, with no per-launcher
-  setup and no requirement to launch through PlayCounter
-- Add local entries for games or other processes you choose to track
-- Automatic executable-to-game matching against the API
-- Steam, Xbox, Epic Games, GOG, PlayStation and Nintendo imports for available
-  previous playtime, with game matching and review before import; several
-  accounts of one launcher add up, and overlapping provider totals are not
-  added together. Battle.net import brings in the game list (Battle.net shares
-  no playtime)
-- Live PS5 and PS4 sessions through the optional PlayStation sign-in
-- Nintendo Switch playtime through the optional Nintendo Account sign-in, read
-  again about once an hour
-- PC ports and recompiled games are tracked like any other game: Ship of
-  Harkinian, 2 Ship 2 Harkinian and Zelda 64: Recompiled are recognized, and a
-  port PlayCounter doesn't know yet can be matched once in Discovered
-- Watched folders that add games from your game folders and new launcher
-  installs
-- [Per-game emulator detection](#emulators-and-pc-ports) with local review for uncertain matches
-- Searchable game library with launcher tabs, grid, list and covers-only
-  layouts, shelves (also shelves that hide their games), statuses, S to F tiers
-  and custom covers and banners
-- Screenshots with a hotkey, with an optional caption, shown on the session
-  they were taken in and in game details. With HDR on, the HDR picture is
-  converted so bright highlights are kept instead of cut off
-- Counters per game (deaths, bosses or anything else), counted with a hotkey,
-  a controller or in the app
-- Pause and resume a running session, or let it pause by itself when you step
-  away, and a live timer on your game
-- Controller navigation and a fullscreen mode for the TV
-- Session history and statistics for any dates, with editing, splitting and
-  combining of sessions, manual entries and playtime adjustments
-- A manual timer for play away from this PC, like a console: start it on a
-  game, stop it, and it is saved as a session
-- Optional software tracking: how long apps like Discord or Spotify run, on
-  their own Software page, apart from games
-- Achievements for lifetime hours, monthly goals and per-game milestones, plus
-  each game's Steam, Xbox, Epic Games and GOG achievements and PlayStation
-  trophies
-- How long to beat for each game, with your progress
-- Journal with notes and playthroughs for every game, plus a note for every
-  session (also from a hotkey while you play)
-- Help & guides with step-by-step guides that use sample games
-- Available in English, German, French, Polish, Russian, Portuguese (Brazil),
-  Spanish and Chinese
-- Optional Play, Stop and Force stop for your games right from the library,
-  desktop popups, a break reminder and configurable shortcuts
-- Local backup export and import, plus daily or weekly automatic snapshots in
-  app data or a chosen folder (while PlayCounter runs, with catch-up on next
-  launch and configurable retention)
-- Current / "now playing" view with a system-tray indicator
-- Community suggestions and one-time local choices for unknown or ambiguous exes
-- Configurable polling and unmatched-retry intervals plus an executable blacklist
-- Built-in auto-updater
+### Tracking and history
+
+- Track recognized games across launchers, standalone installs, PC ports, and individual titles in supported emulators.
+- Pause the timer manually, or let it pause automatically when you step away (on supported desktops). Set break reminders or show a live timer overlay while you play.
+- Time console sessions manually, add missed sessions, adjust playtime totals, or split and combine sessions.
+- Compare date ranges in **My History** to see your longest session, best streak, and most played games.
+- Track time in other apps separately from your games.
+
+### Library and imports
+
+- Import games and available playtime from Steam, Xbox, Epic Games, GOG, PlayStation, Nintendo, and RecompLauncher, plus your Battle.net game list. Overlapping Steam and Xbox hours are counted only once.
+- See live PS4 and PS5 sessions with **Live from PlayStation**, and import Switch playtime through your Nintendo Account.
+- Add multiple games at once, organize them on shelves, set their status, and choose custom covers and banners.
+- Browse older games by platform and era in **Memory lane**. Build a tier list and share it as an image or link.
+- View story length estimates, achievements, PlayStation trophies, and playtime milestones.
+
+### Playthroughs and media
+
+- Track separate hours and notes for each playthrough. Add notes to individual sessions, or count deaths and bosses with a hotkey.
+- Take screenshots, add captions, arrows, and stickers, and view them right on the session where you took them.
+- Link screenshot and video clip folders to any game, including OBS recordings.
+
+### Launching and controls
+
+- Launch games directly from your library, pick between multiple launch options, or browse full screen with a controller.
+- On Linux, install and update Epic Games and GOG titles, manage your download queue, and pick a Proton version per game.
+- Customize keyboard shortcuts, switch between light and dark themes, or hide playtime while streaming.
+
+### Storage and sync
+
+- Keep your history stored locally, export backups anytime, or schedule automatic snapshots.
+- Sign in with an optional PlayCounter account to sync your library and playtime across Windows and Linux PCs.
 
 </details>
 
-<sub>Screenshots show the 1.7.3 interface with example data. Game artwork and
-trademarks belong to their owners.</sub>
+## Where did those hours go?
 
-## Download
+<p>
+  <img src="docs/screenshots/now-playing.webp" alt="Now Playing showing a live Cyberpunk 2077 timer, a note, and separate totals for this playthrough and the whole game" width="49%" />
+  <img src="docs/screenshots/my-history.webp" alt="My History showing 30 days of playtime, daily bars, the longest session, and the most played game" width="49%" />
+</p>
 
-**[Download the latest release for Windows →](https://github.com/zntr1/PlayCounter/releases/latest)**
+- **While you play**, pause the timer, take a screenshot, or count deaths with a hotkey. Add a note so you remember where to go next.
+- **When you come back**, continue the same playthrough or start a fresh run with its own hours and notes.
+- **Look back** over a weekend or a whole year. See which games took up the most time, split a session at midnight, or add one you missed.
 
-The official release page includes release notes, checksums and available
-security-scan results for checking your download. The public installer is for
-Windows; macOS and Linux are planned. PlayCounter is also coming to Steam.
+## Bring your old games along
 
-## Privacy
+Import games and available playtime from **Steam, Xbox, Epic Games, GOG, PlayStation, Nintendo**, and **RecompLauncher**. For Battle.net, PlayCounter imports your game list without playtime. You can also [add past hours manually](https://playcounter.app/adjust-total-playtime/).
 
-- Play tracking happens **locally** on your machine - your history stays there.
-- Presence reporting automatically sends your pseudonymous installation ID on
-  startup and hourly while running, including in the tray. These reports contain
-  no game names or history. The server keeps first/latest report timestamps;
-  inactive records are removed after 30 days during hourly cleanup. This is used to determine, whether
-  stronger hardware capacity for the PlayCounter online services are needed.
-- Automatic game matching sends the required process identifier to the API. On
-  Windows this is the executable filename, never its full path.
-- Feedback and community game submissions are only sent when you choose those
-  actions. No PlayCounter account is required.
-- The on-demand Steam importer reads local Steam files and sends only AppIDs
-  from the selected local account for metadata resolution; account names,
-  playtime, and install paths are not uploaded.
-- The optional Xbox importer uses Microsoft sign-in in your browser. The API
-  temporarily handles authorization and Xbox game data for that import; the app
-  does not see your Microsoft password. So the next import needs no new
-  sign-in, the app keeps Microsoft's refresh token on your PC, encrypted with
-  Windows data protection.
-- The optional Epic Games, GOG, Battle.net, PlayStation and Nintendo importers
-  open the service's own sign-in page; PlayCounter does not see your password.
-  Playtime, achievements and trophies are read from the service on your PC and
-  stay there. Only game identifiers and, for games the API doesn't recognise,
-  game titles are sent to the API to resolve names and cover art (for Nintendo
-  games, only titles). Sign-ins kept for
-  the next import stay on your PC, encrypted with Windows data protection;
-  **Sign out** under **Launcher accounts** deletes them.
-- With **Live from PlayStation** on, the app asks Sony about once a minute which
-  game your console is running; those sessions stay on your PC.
-- Emulator detection reads local emulator process information and window
-  titles; for BlueStacks it reads BlueStacks' own log to see which app is in
-  front. Online matching can send extracted game identifiers (like a disc
-  serial, title ID or Android package), filenames or titles; full command lines
-  are not uploaded in those automatic matching requests.
-- Screenshots are saved as files in your Pictures folder and are never
-  uploaded.
-- A blacklist lets you exclude any executable from tracking.
+<p>
+  <img src="docs/screenshots/retroarch.webp" alt="RetroArch library with separate playtime for Chrono Trigger and a local match to review for Final Fantasy III" width="49%" />
+  <img src="docs/screenshots/memory-lane.webp" alt="Memory lane showing a PlayStation 2 game in its case with Played, Not played, and Want to play choices" width="49%" />
+</p>
 
-See the [privacy policy](https://playcounter.app/datenschutz#en) for data flows
-and retention details.
+- **Emulated games** get their own covers, hours, and sessions, even when you play them all in RetroArch. [See supported emulators and setup](https://playcounter.app/playtime-tracker-for-emulators/).
+- **Memory lane** lets you flip through the games you grew up with. Pick a platform and era, then mark what you've played or still want to try.
+- **My Games** keeps your shelves, achievements, and trophies in one place. Check how long a game takes to finish, or share a tier list with friends.
 
-## Why the desktop client is open source
+## Play from the couch
 
-PlayCounter watches your running processes to know when a game starts and stops.
-That only works if you trust it. The complete desktop client is open so you can
-inspect the process scanner, local storage, and every network request the app
-makes. Public contracts document the data exchanged with the matching service.
+Open **Console mode** to browse your shelves, pick a game, and launch it with your controller.
 
-The production API, database migrations, ingestion pipeline, and operational
-deployment code are maintained privately. This does not change the MIT rights
-for backend versions that were already published. The exact historical boundary
-and the current public/private split are documented in [BACKEND.md](./BACKEND.md).
+<img src="docs/screenshots/console-mode.webp" alt="Console mode with Elden Ring selected, a row of recent games, and controller prompts for Play and Details" width="100%" />
 
-## Help translate
+## PlayCounter on Linux (beta)
 
-PlayCounter is available in English, German, French, Polish, Russian,
-Portuguese (Brazil), Spanish and Chinese. Spot a wrong or clumsy translation?
-Fix it on **[Weblate](https://hosted.weblate.org/projects/playcounter/)**: no coding
-needed. Read the short guide on the project page first; it explains the
-glossary and the placeholders like `{{game}}`.
+Track native Linux games and Windows games running through Proton or Wine. Launch games from Steam, Heroic, or Lutris. You can also install and update Epic Games and GOG titles, and choose a Proton version for each game.
 
-## Development
+<img src="docs/screenshots/linux-home.webp" alt="Linux Home with a shortcut to resume Cyberpunk 2077 in Steam, a download in progress, and recently played games" width="100%" />
 
-This is a pnpm + Turborepo monorepo:
+## Why I moved development to a private repository
 
-| Path              | Description                                                        |
-| ----------------- | ------------------------------------------------------------------ |
-| `apps/desktop`    | Tauri 2 + React 19 + TypeScript desktop app (Rust process scanner) |
-| `packages/core`   | Library, history and sync logic every PlayCounter app counts with  |
-| `packages/shared` | Public TypeScript API and local model contracts                    |
-| `landing`         | Marketing landing page                                             |
+For at least 15 years, I wanted to build something like PlayCounter. In May 2026, I finally sat down and did it. Since then, I've spent just about every spare minute on it, weekends and holidays included. I love working on PlayCounter, and I've poured my heart into it.
 
-Requires [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/) (via Corepack),
-and the [Rust toolchain](https://www.rust-lang.org/tools/install) plus the
-[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+When I first put it on GitHub, hardly anyone knew me or the app. I was asking you to install something that checks which programs are running on your PC, so I wanted you to be able to look through the code and see for yourself what it does.
 
-```bash
-corepack enable
-pnpm install
-```
+To me, the best part of open source is sharing what you've built and getting to work on it together. That's what I hoped would happen with PlayCounter. Over the past few months, though, I've seen people copy the whole project and try to sell it while still using the servers I pay for.
 
-Run the desktop app in dev mode:
+Honestly, that hurt. We're still a small community. I cover the server bills, Steam and iOS fees, and the AI tools I use for development. I'm still figuring out how much it'll cost to keep things running as we grow.
 
-```bash
-pnpm desktop:dev
-```
+I want to be excited about sharing an update with you. Lately, though, I've been worrying about how quickly someone could take what I've built for us and put a price tag on it.
 
-A second copy next to it, with saved data of its own, to try what needs two
-PCs:
+That's why I've decided to keep the code for new versions private. I understand if you're disappointed, especially if being open source was one of the reasons you trusted PlayCounter.
 
-```bash
-pnpm desktop:dev:pc2
-```
+If you're wondering whether PlayCounter is safe to install, feel free to [join our Discord](https://discord.gg/t2nG3jaEEY) and ask the people who use it whether they trust it and why. I've also written a [guide on what PlayCounter sends online and how to verify your download](https://playcounter.app/is-playcounter-safe/).
 
-Build the desktop app:
+I'm still here, working on PlayCounter just as before. It's free to use, you can track your games without an account, and you'll keep getting updates as usual. Thank you to everyone who's reported a bug, helped with a translation, or told me about a game PlayCounter missed.
 
-```bash
-pnpm desktop:build
-```
+### What happens to the public code?
 
-The production client uses the matching service at `api.playcounter.app`.
-Desktop tests mock that boundary and do not require access to the private
-backend repository.
+The [source code for v1.10.0](https://github.com/zntr1/PlayCounter/tree/v1.10.0) and all previously published code remain available under the [MIT license](./LICENSE).
 
-## License
+GitHub automatically generates "Source code" archives from this public repository. For releases after v1.10.0, those archives only contain older code and can't be used to build the app you download.
 
-[MIT](./LICENSE) © zntr1. The license covers the files in the current public
-repository. Previously published backend copies retain the MIT rights documented
-in [BACKEND.md](./BACKEND.md).
+## Privacy and support
+
+PlayCounter checks running processes to recognize games and saves your sessions locally on your PC. If you choose to sync with a PlayCounter account, your library is also stored on the server so you can use it across PCs.
+
+Automatic matching can send executable filenames or emulator game identifiers to the matching service. PlayCounter also sends a pseudonymous installation ID at startup and roughly once an hour. These reports contain no game names or play history. [Read the privacy policy](https://playcounter.app/datenschutz#en).
+
+If a game is missing, try the [detection guide](https://playcounter.app/game-not-detected/). For bugs, [open an issue](https://github.com/zntr1/PlayCounter/issues) with your PlayCounter version, operating system, and steps to reproduce the problem. Remove any private details from screenshots and logs before posting.
